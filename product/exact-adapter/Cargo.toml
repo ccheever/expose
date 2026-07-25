@@ -1,0 +1,16 @@
+[package]
+name = "expose-exact-adapter"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_exact_adapter"
+path = "src/lib.rs"
+
+[dependencies]
+expose-input = { path = "../input" }
+expose-scene = { path = "../scene" }
+expose-semantics = { path = "../semantics" }
+
+[dev-dependencies]
+expose-backend-headless = { path = "../backend-headless" }

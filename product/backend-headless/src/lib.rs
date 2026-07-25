@@ -140,29 +140,119 @@ fn render_layer(frame: &mut Frame, surface: &Surface, surface_device: DeviceRect
             let device = local_rect_to_device(layer, surface, layer.rect);
             blend_rect(frame, device, clip_device, *color, layer_alpha);
         }
+        Content::RoundedRect {
+            fill,
+            border,
+            border_width,
+            radius,
+        } => {
+            let device = local_rect_to_device(layer, surface, layer.rect);
+            let transform_scale = layer.transform.sx.abs().min(layer.transform.sy.abs());
+            let radius = (*radius * transform_scale)
+                .round()
+                .clamp(0.0, i32::MAX as f32) as i32;
+            let border_width = (*border_width * transform_scale)
+                .round()
+                .clamp(0.0, i32::MAX as f32) as i32;
+            blend_rounded_rect(
+                frame,
+                device,
+                clip_device,
+                *fill,
+                *border,
+                border_width,
+                radius,
+                layer_alpha,
+            );
+        }
         Content::GlyphBlocks { text, color } => {
-            let text_clip = clip_device.intersect(local_rect_to_device(layer, surface, layer.rect));
-            if text_clip.is_empty() {
-                return;
-            }
+            render_glyph_blocks(
+                frame,
+                surface,
+                layer,
+                clip_device,
+                text,
+                *color,
+                1,
+                1,
+                false,
+                layer_alpha,
+            );
+        }
+        Content::StyledGlyphBlocks {
+            text,
+            color,
+            font_size,
+            font_weight,
+        } => {
+            // Quantization is deliberate and recorded by the scene value:
+            // the in-tree face has seven rows, so 24px becomes three-pixel
+            // blocks. Weight >= 600 receives one deterministic emboldening
+            // column per source glyph pixel.
+            let vertical_scale = (*font_size / font5x7::HEIGHT as f32)
+                .round()
+                .clamp(1.0, 32.0) as i32;
+            // Exact's admitted 24px count leaf provides a 12px-per-character
+            // budget. The fixed face advances six source pixels, so quantize
+            // the horizontal axis independently from its seven-row height;
+            // the strict 16px label then uses the one-pixel minimum.
+            let horizontal_scale = (*font_size / 12.0).round().clamp(1.0, 32.0) as i32;
+            render_glyph_blocks(
+                frame,
+                surface,
+                layer,
+                clip_device,
+                text,
+                *color,
+                horizontal_scale,
+                vertical_scale,
+                *font_weight >= 600,
+                layer_alpha,
+            );
+        }
+    }
+}
 
-            let mut pen_x = layer.rect.x;
-            let pen_y = layer.rect.y;
-            for ch in text.chars() {
-                for (row, bits) in font5x7::rows(ch).iter().copied().enumerate() {
-                    for column in 0..font5x7::WIDTH {
-                        let mask = 1u8 << (font5x7::WIDTH - 1 - column);
-                        if bits & mask != 0 {
-                            let pixel =
-                                Rect::new(pen_x + column as f32, pen_y + row as f32, 1.0, 1.0);
-                            let device = local_rect_to_device(layer, surface, pixel);
-                            blend_rect(frame, device, text_clip, *color, layer_alpha);
-                        }
-                    }
+#[allow(clippy::too_many_arguments)]
+fn render_glyph_blocks(
+    frame: &mut Frame,
+    surface: &Surface,
+    layer: &Layer,
+    clip_device: DeviceRect,
+    text: &str,
+    color: Color,
+    horizontal_scale: i32,
+    vertical_scale: i32,
+    bold: bool,
+    layer_alpha: u32,
+) {
+    let text_clip = clip_device.intersect(local_rect_to_device(layer, surface, layer.rect));
+    if text_clip.is_empty() {
+        return;
+    }
+
+    let horizontal_scale = horizontal_scale.max(1) as f32;
+    let vertical_scale = vertical_scale.max(1) as f32;
+    let bold_extension = if bold { 1.0 } else { 0.0 };
+    let mut pen_x = layer.rect.x;
+    let pen_y = layer.rect.y;
+    for ch in text.chars() {
+        for (row, bits) in font5x7::rows(ch).iter().copied().enumerate() {
+            for column in 0..font5x7::WIDTH {
+                let mask = 1u8 << (font5x7::WIDTH - 1 - column);
+                if bits & mask != 0 {
+                    let pixel = Rect::new(
+                        pen_x + column as f32 * horizontal_scale,
+                        pen_y + row as f32 * vertical_scale,
+                        horizontal_scale + bold_extension,
+                        vertical_scale,
+                    );
+                    let device = local_rect_to_device(layer, surface, pixel);
+                    blend_rect(frame, device, text_clip, color, layer_alpha);
                 }
-                pen_x += font5x7::ADVANCE;
             }
         }
+        pen_x += font5x7::ADVANCE * horizontal_scale;
     }
 }
 
@@ -188,6 +278,106 @@ fn blend_rect(frame: &mut Frame, rect: DeviceRect, clip: DeviceRect, color: Colo
     // Source alpha = content alpha * layer alpha, fixed integer rounding.
     let src_a = (color.a as u32 * alpha + 127) / 255;
     fill_device_rect(frame, rect, color, src_a as u8);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn blend_rounded_rect(
+    frame: &mut Frame,
+    rect: DeviceRect,
+    clip: DeviceRect,
+    fill: Color,
+    border: Option<Color>,
+    border_width: i32,
+    radius: i32,
+    alpha: u32,
+) {
+    let outer = rect.intersect(clip).intersect(frame_bounds(frame));
+    if outer.is_empty() {
+        return;
+    }
+    // Compute extents wider than `i32`: snapped finite `f32` edges saturate
+    // independently, so a hostile scene can otherwise overflow subtraction
+    // before the framebuffer intersection makes it harmless.
+    let half_width = (i64::from(rect.x1) - i64::from(rect.x0)).max(0) / 2;
+    let half_height = (i64::from(rect.y1) - i64::from(rect.y0)).max(0) / 2;
+    let maximum_inset = half_width.min(half_height).min(i64::from(i32::MAX)) as i32;
+    let radius = radius.max(0).min(maximum_inset);
+    let border_width = border_width.max(0).min(maximum_inset);
+    let inner = DeviceRect {
+        x0: rect.x0 + border_width,
+        y0: rect.y0 + border_width,
+        x1: rect.x1 - border_width,
+        y1: rect.y1 - border_width,
+    };
+    let inner_radius = (radius - border_width).max(0);
+    let border = border.filter(|_| border_width > 0);
+    let width = frame.width as usize;
+
+    for y in outer.y0..outer.y1 {
+        let row = y as usize * width;
+        for x in outer.x0..outer.x1 {
+            if !rounded_rect_contains_pixel(rect, radius, x, y) {
+                continue;
+            }
+            let color = if let Some(border_color) = border {
+                if inner.is_empty() || !rounded_rect_contains_pixel(inner, inner_radius, x, y) {
+                    border_color
+                } else {
+                    fill
+                }
+            } else {
+                fill
+            };
+            let source_alpha = (color.a as u32 * alpha + 127) / 255;
+            blend_pixel(
+                &mut frame.pixels[(row + x as usize) * 4..][..4],
+                color,
+                source_alpha,
+            );
+        }
+    }
+}
+
+fn rounded_rect_contains_pixel(rect: DeviceRect, radius: i32, x: i32, y: i32) -> bool {
+    if x < rect.x0 || x >= rect.x1 || y < rect.y0 || y >= rect.y1 {
+        return false;
+    }
+    if radius <= 0 {
+        return true;
+    }
+
+    // Pixel centers and circle coordinates are doubled so corner admission is
+    // integer-only and therefore bit-identical across host architectures.
+    let px = i128::from(x) * 2 + 1;
+    let py = i128::from(y) * 2 + 1;
+    let left = (i128::from(rect.x0) + i128::from(radius)) * 2;
+    let right = (i128::from(rect.x1) - i128::from(radius)) * 2;
+    let top = (i128::from(rect.y0) + i128::from(radius)) * 2;
+    let bottom = (i128::from(rect.y1) - i128::from(radius)) * 2;
+    let dx = if px < left {
+        left - px
+    } else if px > right {
+        px - right
+    } else {
+        0
+    };
+    let dy = if py < top {
+        top - py
+    } else if py > bottom {
+        py - bottom
+    } else {
+        0
+    };
+    let radius = i128::from(radius) * 2;
+    dx * dx + dy * dy <= radius * radius
+}
+
+fn blend_pixel(pixel: &mut [u8], color: Color, alpha: u32) {
+    let inverse = 255 - alpha;
+    pixel[0] = ((color.r as u32 * alpha + pixel[0] as u32 * inverse + 127) / 255) as u8;
+    pixel[1] = ((color.g as u32 * alpha + pixel[1] as u32 * inverse + 127) / 255) as u8;
+    pixel[2] = ((color.b as u32 * alpha + pixel[2] as u32 * inverse + 127) / 255) as u8;
+    pixel[3] = ((255 * alpha + pixel[3] as u32 * inverse + 127) / 255) as u8;
 }
 
 /// Source-over blend of `color` at alpha `a` into every pixel of `rect`.
@@ -249,6 +439,51 @@ mod tests {
         assert_eq!(pixel(&frame, 8, 8), [200, 100, 50, 255]);
         assert_eq!(pixel(&frame, 23, 23), [200, 100, 50, 255]);
         assert_eq!(pixel(&frame, 24, 24), [0, 0, 0, 255]); // outside
+    }
+
+    #[test]
+    fn rounded_rect_preserves_radius_fill_and_inside_border() {
+        let scene = scene_with_layer(vec![Op::SetContent {
+            layer: LayerId(1),
+            content: Content::RoundedRect {
+                fill: Color::rgb(0x25, 0x63, 0xeb),
+                border: Some(Color::rgb(0x60, 0xa5, 0xfa)),
+                border_width: 1.0,
+                radius: 8.0,
+            },
+        }]);
+        let frame = HeadlessBackend::new().render(&scene, 64, 64);
+
+        assert_eq!(pixel(&frame, 8, 8), [0, 0, 0, 255]); // rounded-away corner
+        assert_eq!(pixel(&frame, 16, 8), [0x60, 0xa5, 0xfa, 255]); // border
+        assert_eq!(pixel(&frame, 16, 10), [0x25, 0x63, 0xeb, 255]); // fill
+        assert_eq!(pixel(&frame, 16, 16), [0x25, 0x63, 0xeb, 255]); // center
+    }
+
+    #[test]
+    fn rounded_rect_extreme_snapped_edges_do_not_overflow() {
+        let mut frame = Frame::new(2, 2);
+        blend_rounded_rect(
+            &mut frame,
+            DeviceRect {
+                x0: i32::MIN,
+                y0: i32::MIN,
+                x1: i32::MAX,
+                y1: i32::MAX,
+            },
+            DeviceRect {
+                x0: 0,
+                y0: 0,
+                x1: 2,
+                y1: 2,
+            },
+            Color::rgb(1, 2, 3),
+            Some(Color::rgb(4, 5, 6)),
+            i32::MAX,
+            i32::MAX,
+            255,
+        );
+        assert_eq!(frame.pixels.len(), 16);
     }
 
     #[test]
@@ -361,6 +596,39 @@ mod tests {
         let frame = HeadlessBackend::new().render(&scene, 32, 32);
         assert_eq!(pixel(&frame, 6, 3), [100, 50, 25, 255]); // transformed A
         assert_eq!(pixel(&frame, 8, 3), [0, 0, 0, 255]); // clipped by width=3
+    }
+
+    #[test]
+    fn styled_bitmap_text_quantizes_size_and_weight_deterministically() {
+        let mut scene = Scene::new();
+        scene
+            .apply(
+                &Transaction::new()
+                    .push(Op::CreateSurface {
+                        surface: SurfaceId(1),
+                        rect: Rect::new(0.0, 0.0, 64.0, 32.0),
+                    })
+                    .push(Op::CreateLayer {
+                        surface: SurfaceId(1),
+                        layer: LayerId(1),
+                        rect: Rect::new(0.0, 0.0, 64.0, 32.0),
+                        content: Content::StyledGlyphBlocks {
+                            text: "A".to_string(),
+                            color: Color::rgb(255, 255, 255),
+                            font_size: 24.0,
+                            font_weight: 700,
+                        },
+                    }),
+            )
+            .unwrap();
+
+        let frame = HeadlessBackend::new().render(&scene, 64, 32);
+        // 24 / seven source rows rounds to three vertical pixels, while the
+        // admitted 0.5em advance uses two horizontal pixels per source block.
+        // Bold adds one deterministic horizontal pixel.
+        assert_eq!(pixel(&frame, 2, 0), [255, 255, 255, 255]);
+        assert_eq!(pixel(&frame, 2, 3), [255, 255, 255, 255]); // bold extension
+        assert_eq!(pixel(&frame, 3, 3), [0, 0, 0, 255]);
     }
 
     #[test]

@@ -1,0 +1,834 @@
+#!/usr/bin/env python3
+"""Offline fixtures for the LLP 0143 one-shot acquisition producer."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+from pathlib import Path
+from types import SimpleNamespace
+
+
+ROOT = Path(__file__).resolve().parent
+SPEC = importlib.util.spec_from_file_location("llp0143_acquire", ROOT / "acquire.py")
+assert SPEC is not None and SPEC.loader is not None
+acquire = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(acquire)
+
+
+def executable_script(path: Path, body: str) -> Path:
+    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+    path.chmod(0o755)
+    return path.resolve(strict=True)
+
+
+class FakeRepository:
+    def __init__(self, root: Path, name: str) -> None:
+        self.root = root
+        self.commit = "a" * 40 if name == "Expose" else acquire.EXACT_COMMIT
+        self.tree = "b" * 40 if name == "Expose" else acquire.EXACT_TREE
+        self.gitlinks: list[dict[str, str]] = []
+        self.tracked: dict[str, tuple[str, str]] = {}
+        self.name = name
+        self.label = name
+
+    def blob_id(self, relative: str) -> str:
+        return acquire.git_blob_sha1((self.root / relative).read_bytes())
+
+
+class AcquisitionUnitTests(unittest.TestCase):
+    def test_normative_exact_identities_are_fixed(self) -> None:
+        self.assertEqual(
+            acquire.EXACT_LOCK_SHA256,
+            "ec48cfd16127ace3b26941df636e4989a74d123723ddea64071ffffd45117b6f",
+        )
+        self.assertEqual(acquire.EXACT_COMMIT, "fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f")
+        self.assertEqual(acquire.EXACT_TREE, "f900cd86e9e8c70bef8492fb87b2315133ec6b77")
+        self.assertEqual(acquire.TAFFY_TREE, "27e0fb66d1710e895e9fe730d0bda9b8868a1a45")
+
+    def test_cargo_allowlist_and_forbidden_verbs_never_execute(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = root / "workspace"
+            target = root / "target"
+            vendor = root / "vendor"
+            workspace.mkdir()
+            target.mkdir()
+            manifest = workspace / "Cargo.toml"
+            manifest.write_text("[package]\nname='fixture'\nversion='0.1.0'\n", encoding="ascii")
+            log = root / "cargo-log.jsonl"
+            fake = executable_script(
+                root / "fake-cargo",
+                """
+import json, os, pathlib, sys
+log = pathlib.Path(os.environ["FAKE_CARGO_LOG"])
+with log.open("a", encoding="utf-8") as stream:
+    stream.write(json.dumps(sys.argv[1:]) + "\\n")
+args = sys.argv[1:]
+manifest = pathlib.Path(args[args.index("--manifest-path") + 1])
+if args[0] == "generate-lockfile":
+    (manifest.parent / "Cargo.lock").write_text("version = 4\\n", encoding="ascii")
+elif args[0] == "vendor":
+    pathlib.Path(args[-1]).mkdir(parents=True)
+elif args[0] == "metadata":
+    print('{"packages":[],"resolve":{"nodes":[],"root":"fixture"}}')
+""",
+            )
+            runner = acquire.CargoRunner(
+                fake,
+                workspace,
+                manifest,
+                vendor,
+                {
+                    "FAKE_CARGO_LOG": str(log),
+                    "HOME": str(root / "home"),
+                    "PATH": "",
+                },
+                target,
+            )
+            runner.generate_lockfile()
+            runner.vendor_dependencies()
+            runner.metadata()
+            before = log.read_text(encoding="utf-8")
+            for forbidden in (
+                ["build"],
+                ["check"],
+                ["test"],
+                ["run"],
+                ["rustc"],
+                ["fetch"],
+                ["vendor", "--versioned-dirs", "--manifest-path", str(manifest), str(vendor)],
+                ["metadata", "--locked", "--format-version", "1", "--manifest-path", str(manifest)],
+            ):
+                with self.assertRaises(acquire.AcquisitionError):
+                    runner.invoke(forbidden)
+            self.assertEqual(log.read_text(encoding="utf-8"), before)
+            commands = [json.loads(line) for line in before.splitlines()]
+            self.assertEqual([command[0] for command in commands], [
+                "generate-lockfile",
+                "vendor",
+                "metadata",
+            ])
+            self.assertIn("--locked", commands[1])
+            self.assertIn("--versioned-dirs", commands[1])
+            self.assertIn("--locked", commands[2])
+            self.assertIn("--offline", commands[2])
+
+    def test_canonical_paths_reject_symlink_alias_and_prefix_collision(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "source"
+            sibling = base / "source-lookalike"
+            root.mkdir()
+            sibling.mkdir()
+            alias = base / "alias"
+            os.symlink(root, alias)
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.canonical_existing_dir(alias, "alias")
+            file = sibling / "Cargo.toml"
+            file.write_text("", encoding="ascii")
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.map_canonical_path(file, [("<SOURCE>", root)], "manifest")
+
+    def test_generated_query_wrapper_uses_fixed_interpreter_with_empty_path(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve(strict=True)
+            source = (ROOT / "rustc_query_wrapper.py").read_bytes()
+            generated = root / "wrapper"
+            generated.write_bytes(
+                acquire.render_fixed_interpreter_script(
+                    source, Path(sys.executable).resolve(strict=True)
+                )
+            )
+            generated.chmod(0o755)
+            fake_rustc = executable_script(
+                root / "rustc",
+                "import sys\nprint(' '.join(sys.argv[1:]))\n",
+            )
+            completed = subprocess.run(
+                [str(generated), str(fake_rustc), "-vV"],
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env={"HOME": str(root), "LANG": "C", "LC_ALL": "C", "PATH": "", "TZ": "UTC"},
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(completed.stdout, "-vV\n")
+
+    def test_dynamic_capture_verifier_import_never_writes_source_bytecode(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve(strict=True)
+            (root / "acquire.py").write_text("# fixture\n", encoding="ascii")
+            (root / "capture_toolchain.py").write_bytes(
+                (ROOT / "capture_toolchain.py").read_bytes()
+            )
+            previous = sys.dont_write_bytecode
+            sys.dont_write_bytecode = False
+            try:
+                with mock.patch.object(acquire, "__file__", str(root / "acquire.py")):
+                    module = acquire.capture_toolchain_module()
+                self.assertEqual(module.FORMAT_HOST, acquire.FORMAT_NATIVE_HOST)
+                self.assertFalse((root / "__pycache__").exists())
+            finally:
+                sys.dont_write_bytecode = previous
+
+    def test_template_rendering_is_single_pass_and_complete(self) -> None:
+        template = (
+            b'path = "{{EXPOSE_ROOT}}/product/x"\n'
+            b'other = "{{EXACT_ROOT}}/kernel"\n'
+        )
+        rendered = acquire.render_template(
+            template,
+            Path('/tmp/expose "quoted"'),
+            Path("/tmp/exact"),
+        )
+        self.assertNotIn(b"{{", rendered)
+        self.assertIn(b'expose \\"quoted\\"', rendered)
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.render_template(b'path="{{EXPOSE_ROOT}}"\n', Path("/a"), Path("/b"))
+
+    def test_registry_closure_detects_tamper_and_nonregular_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            vendor = Path(directory) / "vendor"
+            package = vendor / "fixture-1.0.0"
+            package.mkdir(parents=True)
+            source = package / "src.rs"
+            source.write_text("one\n", encoding="ascii")
+            expected = acquire.scan_registry_closure(vendor, "a" * 64, "b" * 64)
+            acquire.verify_registry_closure(vendor, expected)
+            source.write_text("two\n", encoding="ascii")
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.verify_registry_closure(vendor, expected)
+            source.write_text("one\n", encoding="ascii")
+            os.symlink("src.rs", package / "alias")
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.scan_registry_closure(vendor, "a" * 64, "b" * 64)
+
+    def test_registry_closure_canonicalizes_only_the_executable_mode_bit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            vendor = Path(directory) / "vendor"
+            package = vendor / "fixture-1.0.0"
+            package.mkdir(parents=True)
+            source = package / "src.rs"
+            source.write_text("fixture\n", encoding="ascii")
+            source.chmod(0o644)
+            first = acquire.scan_registry_closure(vendor, "a" * 64, "b" * 64)
+            entry = next(item for item in first["entries"] if item["path"].endswith("src.rs"))
+            self.assertEqual(
+                set(entry), {"executable", "path", "sha256", "size"}
+            )
+            self.assertFalse(entry["executable"])
+            source.chmod(0o600)
+            second = acquire.scan_registry_closure(vendor, "a" * 64, "b" * 64)
+            self.assertEqual(acquire.canonical_bytes(first), acquire.canonical_bytes(second))
+            source.chmod(0o700)
+            third = acquire.scan_registry_closure(vendor, "a" * 64, "b" * 64)
+            self.assertNotEqual(acquire.canonical_bytes(first), acquire.canonical_bytes(third))
+
+    def test_output_publication_rolls_back_after_late_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory).resolve(strict=True)
+            real_replace = os.replace
+            calls = 0
+
+            def fail_second(source: object, destination: object) -> None:
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError("fixture late publication failure")
+                real_replace(source, destination)
+
+            with mock.patch.object(acquire.os, "replace", side_effect=fail_second):
+                with self.assertRaises(OSError):
+                    acquire.publish_files(
+                        output,
+                        {
+                            "Cargo.lock": b"lock\n",
+                            "input.lock": b"status\n",
+                            "resolved-graph.v1.json": b"graph\n",
+                        },
+                    )
+            self.assertFalse((output / "Cargo.lock").exists())
+            self.assertFalse((output / "input.lock").exists())
+            self.assertFalse((output / "resolved-graph.v1.json").exists())
+
+    def test_vendor_checksum_requires_exact_regular_file_set(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            vendor = Path(directory)
+            package = vendor / "fixture-1.2.3"
+            package.mkdir()
+            cargo_toml = package / "Cargo.toml"
+            cargo_toml.write_text("[package]\nname='fixture'\nversion='1.2.3'\n", encoding="ascii")
+            package_checksum = "c" * 64
+            checksum = {
+                "files": {"Cargo.toml": acquire.sha256_file(cargo_toml)},
+                "package": package_checksum,
+            }
+            (package / ".cargo-checksum.json").write_text(
+                json.dumps(checksum, separators=(",", ":"), sort_keys=True),
+                encoding="utf-8",
+            )
+            metadata = {
+                "packages": [
+                    {
+                        "checksum": package_checksum,
+                        "name": "fixture",
+                        "source": "registry+https://github.com/rust-lang/crates.io-index",
+                        "version": "1.2.3",
+                    }
+                ]
+            }
+            acquire.verify_vendor_packages(metadata, vendor)
+            (package / "unmanifested").write_text("x", encoding="ascii")
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.verify_vendor_packages(metadata, vendor)
+
+    def test_taffy_registry_or_wrong_path_is_rejected(self) -> None:
+        base = {
+            "manifest_path": "<EXACT>/vendor/taffy/Cargo.toml",
+            "name": "taffy",
+            "source": None,
+            "version": "0.9.2",
+        }
+        proof = acquire.prove_taffy([base])
+        self.assertEqual(proof["tree"], acquire.TAFFY_TREE)
+        registry = dict(base, source="registry+https://github.com/rust-lang/crates.io-index")
+        wrong_path = dict(base, manifest_path="<CLOSURE>/taffy-0.9.2/Cargo.toml")
+        for package in (registry, wrong_path):
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.prove_taffy([package])
+
+    def test_native_host_manifest_uses_closed_stable_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve(strict=True)
+            cas = root / "cas"
+            cas.mkdir()
+            tool_sha = "a" * 64
+            regular = {
+                "mode": 0o755,
+                "path": "tool",
+                "root": "toolchain",
+                "sha256": tool_sha,
+                "size": 7,
+                "type": "regular",
+            }
+            closure = {
+                "allowed_cross_root_symlinks": [],
+                "deployment_target": "fixture-deployment",
+                "entries": [
+                    {
+                        "mode": 0o755,
+                        "path": ".",
+                        "root": "toolchain",
+                        "type": "directory",
+                    },
+                    regular,
+                ],
+                "format": acquire.FORMAT_NATIVE_CLOSURE,
+                "host_id": "fixture-host",
+                "roots": {"toolchain": "/fixture/toolchain"},
+                "target_triple": "fixture-unknown-linux-gnu",
+            }
+            closure_raw = acquire.canonical_bytes(closure)
+            closure_sha = acquire.sha256_bytes(closure_raw)
+            closure_path = (
+                cas
+                / "native-toolchain"
+                / "sha256"
+                / closure_sha
+                / "manifest.v1.json"
+            )
+            closure_path.parent.mkdir(parents=True)
+            closure_path.write_bytes(closure_raw)
+            tools = []
+            for name in sorted(acquire.REQUIRED_NATIVE_TOOL_ROLES):
+                version_output = f"{name} fixture"
+                if name in {"cargo", "rustc"}:
+                    version_output = (
+                        f"{name} 1.93.1 (fixture 2026-01-01)\nrelease: 1.93.1"
+                    )
+                tools.append(
+                    {
+                        "declared_entry": "toolchain:tool",
+                        "declared_path": "/fixture/toolchain/tool",
+                        "name": name,
+                        "resolved_entry": "toolchain:tool",
+                        "sha256": tool_sha,
+                        "version_args": ["--version"],
+                        "version_exit": 0,
+                        "version_output": version_output,
+                    }
+                )
+            identity = {
+                "entry": "toolchain:tool",
+                "mode": 0o755,
+                "sha256": tool_sha,
+                "size": 7,
+                "type": "regular",
+            }
+            spec_value = {
+                "allowed_cross_root_symlinks": [],
+                "deployment_target": "fixture-deployment",
+                "format": "exact-native-toolchain-capture-spec-v1",
+                "host_id": "fixture-host",
+                "native_link_inputs": ["toolchain:tool"],
+                "roots": [{"name": "toolchain", "path": "/fixture/toolchain"}],
+                "target_triple": "fixture-unknown-linux-gnu",
+                "tools": [
+                    {
+                        "name": name,
+                        "path": "/fixture/toolchain/tool",
+                        "version_args": ["--version"],
+                    }
+                    for name in sorted(acquire.REQUIRED_NATIVE_TOOL_ROLES)
+                ],
+            }
+            spec_path = root / "spec.json"
+            spec_path.write_text(json.dumps(spec_value), encoding="utf-8")
+            host = {
+                "capture_program_sha256": "b" * 64,
+                "capture_spec_sha256": acquire.sha256_file(spec_path),
+                "closure": {
+                    "byte_size": len(closure_raw),
+                    "format": acquire.FORMAT_NATIVE_CLOSURE,
+                    "sha256": closure_sha,
+                    "storage_pointer": f"cas://native-toolchain/sha256/{closure_sha}",
+                },
+                "deployment_target": "fixture-deployment",
+                "format": acquire.FORMAT_NATIVE_HOST,
+                "host_id": "fixture-host",
+                "native_link_inputs": [
+                    {
+                        "declared_entry": "toolchain:tool",
+                        "identities": [identity],
+                        "resolved_entry": "toolchain:tool",
+                    }
+                ],
+                "roots": {"toolchain": "/fixture/toolchain"},
+                "target_triple": "fixture-unknown-linux-gnu",
+                "tools": tools,
+            }
+            host_path = root / "host.json"
+            host_path.write_bytes(acquire.canonical_bytes(host))
+            bound, _ = acquire.consume_bound_host_manifest(
+                host_path, cas, spec_path, "b" * 64
+            )
+            self.assertEqual(bound["native_link_inputs"][0]["identities"], [identity])
+            acquire.require_pinned_rust_release(bound)
+            wrong_release = copy.deepcopy(bound)
+            next(
+                item for item in wrong_release["tools"] if item["name"] == "rustc"
+            )["version_output"] = "rustc 1.93.0 (fixture)\nrelease: 1.93.0"
+            with self.assertRaisesRegex(acquire.AcquisitionError, "pinned release"):
+                acquire.require_pinned_rust_release(wrong_release)
+
+            wrong_spec = copy.deepcopy(spec_value)
+            wrong_spec["tools"][0]["path"] = "/fixture/toolchain/other"
+            spec_path.write_text(json.dumps(wrong_spec), encoding="utf-8")
+            host["capture_spec_sha256"] = acquire.sha256_file(spec_path)
+            host_path.write_bytes(acquire.canonical_bytes(host))
+            with self.assertRaisesRegex(acquire.AcquisitionError, "exact capture spec"):
+                acquire.consume_bound_host_manifest(host_path, cas, spec_path, "b" * 64)
+
+            spec_path.write_text(json.dumps(spec_value), encoding="utf-8")
+            host["capture_spec_sha256"] = acquire.sha256_file(spec_path)
+            host["unknown"] = True
+            host_path.write_bytes(acquire.canonical_bytes(host))
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.consume_bound_host_manifest(
+                    host_path, cas, spec_path, "b" * 64
+                )
+
+    def test_graph_is_path_normalized_and_order_independent(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            expose_root = base / "expose"
+            exact_root = base / "exact"
+            integration_root = base / "integration"
+            closure_root = base / "closure"
+            for path in (expose_root, exact_root, integration_root, closure_root):
+                path.mkdir()
+            expose_manifest = expose_root / "product" / "scene" / "Cargo.toml"
+            exact_manifest = exact_root / "vendor" / "taffy" / "Cargo.toml"
+            integration_manifest = integration_root / "Cargo.toml"
+            registry_manifest = closure_root / "fixture-1.0.0" / "Cargo.toml"
+            for path in (
+                expose_manifest,
+                exact_manifest,
+                integration_manifest,
+                registry_manifest,
+            ):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("[package]\n", encoding="ascii")
+            target_sources = {
+                "integration": integration_root / "src" / "main.rs",
+                "scene": expose_manifest.parent / "src" / "lib.rs",
+                "taffy": exact_manifest.parent / "src" / "lib.rs",
+                "fixture": registry_manifest.parent / "src" / "lib.rs",
+            }
+            for path in target_sources.values():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("pub fn fixture() {}\n", encoding="ascii")
+            ids = {
+                "integration": "path+file:///volatile#integration@0.1.0",
+                "scene": "path+file:///volatile#scene@0.1.0",
+                "taffy": "path+file:///volatile#taffy@0.9.2",
+                "fixture": "registry+index#fixture@1.0.0",
+            }
+            packages = [
+                {
+                    "checksum": None,
+                    "id": ids["integration"],
+                    "manifest_path": str(integration_manifest),
+                    "name": "integration",
+                    "source": None,
+                    "targets": [
+                        {
+                            "crate_types": ["bin"],
+                            "kind": ["bin"],
+                            "name": "integration",
+                            "src_path": str(target_sources["integration"]),
+                        }
+                    ],
+                    "version": "0.1.0",
+                },
+                {
+                    "checksum": None,
+                    "id": ids["scene"],
+                    "manifest_path": str(expose_manifest),
+                    "name": "expose-scene",
+                    "source": None,
+                    "targets": [
+                        {
+                            "crate_types": ["lib"],
+                            "kind": ["lib"],
+                            "name": "expose_scene",
+                            "src_path": str(target_sources["scene"]),
+                        }
+                    ],
+                    "version": "0.1.0",
+                },
+                {
+                    "checksum": None,
+                    "id": ids["taffy"],
+                    "manifest_path": str(exact_manifest),
+                    "name": "taffy",
+                    "source": None,
+                    "targets": [
+                        {
+                            "crate_types": ["lib"],
+                            "kind": ["lib"],
+                            "name": "taffy",
+                            "src_path": str(target_sources["taffy"]),
+                        }
+                    ],
+                    "version": "0.9.2",
+                },
+                {
+                    "checksum": "d" * 64,
+                    "id": ids["fixture"],
+                    "manifest_path": str(registry_manifest),
+                    "name": "fixture",
+                    "source": "registry+https://github.com/rust-lang/crates.io-index",
+                    "targets": [
+                        {
+                            "crate_types": ["lib"],
+                            "kind": ["lib"],
+                            "name": "fixture",
+                            "src_path": str(target_sources["fixture"]),
+                        }
+                    ],
+                    "version": "1.0.0",
+                },
+            ]
+            nodes = [
+                {
+                    "deps": [
+                        {
+                            "dep_kinds": [{"kind": None, "target": None}],
+                            "name": "scene",
+                            "pkg": ids["scene"],
+                        },
+                        {
+                            "dep_kinds": [{"kind": "build", "target": "cfg(unix)"}],
+                            "name": "fixture_build",
+                            "pkg": ids["fixture"],
+                        },
+                        {
+                            "dep_kinds": [{"kind": None, "target": None}],
+                            "name": "taffy",
+                            "pkg": ids["taffy"],
+                        },
+                    ],
+                    "features": [],
+                    "id": ids["integration"],
+                },
+                {"deps": [], "features": [], "id": ids["scene"]},
+                {"deps": [], "features": ["std"], "id": ids["taffy"]},
+                {"deps": [], "features": [], "id": ids["fixture"]},
+            ]
+            metadata = {
+                "packages": packages,
+                "resolve": {"nodes": nodes, "root": ids["integration"]},
+            }
+            roots = [
+                ("<EXPOSE>", expose_root),
+                ("<EXACT>", exact_root),
+                ("<INTEGRATION>", integration_root),
+                ("<CLOSURE>", closure_root),
+            ]
+            expose_repository = FakeRepository(expose_root, "Expose")
+            exact_repository = FakeRepository(exact_root, "Exact")
+            exact_repository.gitlinks = [
+                {"object": "1" * 40, "path": "vendor/ibex"}
+            ]
+            kwargs = {
+                "roots": roots,
+                "expose_repository": expose_repository,
+                "exact_repository": exact_repository,
+                "integration_manifest": integration_manifest,
+                "template_blob": "e" * 40,
+                "template_sha256": "f" * 64,
+            }
+            first = acquire.canonical_resolved_graph(metadata, **kwargs)
+            shuffled = copy.deepcopy(metadata)
+            shuffled["packages"].reverse()
+            shuffled["resolve"]["nodes"].reverse()
+            shuffled["resolve"]["nodes"][-1]["deps"].reverse()
+            second = acquire.canonical_resolved_graph(shuffled, **kwargs)
+            self.assertEqual(acquire.canonical_bytes(first), acquire.canonical_bytes(second))
+            encoded = acquire.canonical_bytes(first)
+            self.assertNotIn(str(base).encode(), encoded)
+            self.assertIn(b"<EXACT>/vendor/taffy/Cargo.toml", encoded)
+            edge = next(item for item in first["edges"] if item["name"] == "fixture_build")
+            self.assertEqual(edge["kinds"], [{"kind": "build", "target": "cfg(unix)"}])
+            self.assertEqual(
+                first["unreachable_gitlinks"][0]["proof"],
+                "uninitialized-empty-gitlink-and-no-resolved-manifest-target-"
+                "tracked-build-source-token-or-literal-include-path-reaches-it",
+            )
+
+            target_sources["taffy"].write_text(
+                'const BAD: &str = include_str!("../../ibex/Cargo.toml");\n',
+                encoding="ascii",
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "literal source path"):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            target_sources["taffy"].write_text("pub fn fixture() {}\n", encoding="ascii")
+            ibex_target = exact_root / "vendor" / "ibex" / "src" / "lib.rs"
+            ibex_target.parent.mkdir(parents=True)
+            ibex_target.write_text("pub fn forbidden() {}\n", encoding="ascii")
+            metadata["packages"][2]["targets"][0]["src_path"] = str(ibex_target)
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "manifest or target reaches gitlink"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+
+    def make_fake_git(
+        self,
+        directory: Path,
+        root: Path,
+        *,
+        status: bytes = b"",
+        flags: bytes = b"H Cargo.toml\0",
+        index: bytes | None = None,
+        head: bytes | None = None,
+    ) -> Path:
+        if index is None:
+            object_id = acquire.git_blob_sha1((root / "Cargo.toml").read_bytes()).encode()
+            index = b"100644 " + object_id + b" 0\tCargo.toml\0"
+        if head is None:
+            records: list[bytes] = []
+            for record in index.split(b"\0"):
+                if not record:
+                    continue
+                header, path = record.split(b"\t", 1)
+                mode, object_id, stage = header.split(b" ")
+                self.assertEqual(stage, b"0")
+                object_type = b"commit" if mode == b"160000" else b"blob"
+                records.append(mode + b" " + object_type + b" " + object_id + b"\t" + path)
+            head = b"\0".join(records) + b"\0"
+        responses = {
+            "rev-parse --show-toplevel": str(root).encode(),
+            "rev-parse HEAD": b"2" * 40,
+            "rev-parse HEAD^{tree}": b"3" * 40,
+            "status --porcelain=v2 -z --untracked-files=all --ignored=matching --ignore-submodules=all": status,
+            "ls-files -v -z": flags,
+            "ls-files -s -z": index,
+            "ls-tree -r -z --full-tree HEAD": head,
+        }
+        encoded = {key: list(value) for key, value in responses.items()}
+        return executable_script(
+            directory / "fake-git",
+            f"""
+import json, sys
+responses = json.loads({json.dumps(json.dumps(encoded))})
+args = sys.argv[3:]
+key = " ".join(args)
+if key not in responses:
+    print("unexpected fake-git command: " + key, file=sys.stderr)
+    sys.exit(9)
+sys.stdout.buffer.write(bytes(responses[key]))
+""",
+        )
+
+    def test_fake_git_rejects_status_and_index_hiding_flags(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "repo"
+            root.mkdir()
+            (root / "Cargo.toml").write_text("", encoding="ascii")
+            dirty_git = self.make_fake_git(base, root, status=b"? untracked\0")
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.GitRepository(dirty_git, root, "fixture").admit()
+            dirty_git.unlink()
+            hidden_git = self.make_fake_git(base, root, flags=b"h Cargo.toml\0")
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.GitRepository(hidden_git, root, "fixture").admit()
+
+    def test_fake_git_rehashes_worktree_and_compares_complete_head_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "repo"
+            root.mkdir()
+            manifest = root / "Cargo.toml"
+            manifest.write_text("one\n", encoding="ascii")
+            fake = self.make_fake_git(base, root)
+            manifest.write_text("two\n", encoding="ascii")
+            with self.assertRaisesRegex(acquire.AcquisitionError, "bytes differ from HEAD"):
+                acquire.GitRepository(fake, root, "fixture").admit()
+
+            fake.unlink()
+            manifest.write_text("one\n", encoding="ascii")
+            object_id = acquire.git_blob_sha1(manifest.read_bytes()).encode()
+            index = b"100644 " + object_id + b" 0\tCargo.toml\0"
+            other = b"9" * 40
+            head = b"100644 blob " + other + b"\tCargo.toml\0"
+            fake = self.make_fake_git(base, root, index=index, head=head)
+            with self.assertRaisesRegex(acquire.AcquisitionError, "index entries differ"):
+                acquire.GitRepository(fake, root, "fixture").admit()
+
+    def test_fake_git_requires_unreachable_gitlink_to_be_absent_or_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "repo"
+            root.mkdir()
+            manifest = root / "Cargo.toml"
+            manifest.write_text("", encoding="ascii")
+            gitlink = root / "vendor" / "ibex"
+            gitlink.mkdir(parents=True)
+            (gitlink / "Cargo.toml").write_text("[package]\n", encoding="ascii")
+            manifest_id = acquire.git_blob_sha1(manifest.read_bytes()).encode()
+            gitlink_id = b"4" * 40
+            index = (
+                b"100644 "
+                + manifest_id
+                + b" 0\tCargo.toml\0"
+                + b"160000 "
+                + gitlink_id
+                + b" 0\tvendor/ibex\0"
+            )
+            fake = self.make_fake_git(
+                base,
+                root,
+                flags=b"H Cargo.toml\0H vendor/ibex\0",
+                index=index,
+            )
+            repository = acquire.GitRepository(fake, root, "fixture")
+            with self.assertRaisesRegex(acquire.AcquisitionError, "absent or empty"):
+                repository.admit(allowed_gitlinks={"vendor/ibex"})
+
+            (gitlink / "Cargo.toml").unlink()
+            repository.admit(allowed_gitlinks={"vendor/ibex"})
+
+    def test_fake_git_admits_safe_symlink_and_rejects_escape(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "repo"
+            root.mkdir()
+            (root / "Cargo.toml").write_text("", encoding="ascii")
+            os.symlink("Cargo.toml", root / "safe")
+            cargo_id = acquire.git_blob_sha1((root / "Cargo.toml").read_bytes()).encode()
+            safe_id = acquire.git_blob_sha1(os.fsencode("Cargo.toml")).encode()
+            index = (
+                b"100644 " + cargo_id + b" 0\tCargo.toml\0"
+                + b"120000 " + safe_id + b" 0\tsafe\0"
+            )
+            fake = self.make_fake_git(
+                base,
+                root,
+                flags=b"H Cargo.toml\0H safe\0",
+                index=index,
+            )
+            acquire.GitRepository(fake, root, "fixture").admit()
+            fake.unlink()
+            (root / "safe").unlink()
+            outside = base / "outside"
+            outside.write_text("outside", encoding="ascii")
+            os.symlink("../outside", root / "safe")
+            escape_id = acquire.git_blob_sha1(os.fsencode("../outside")).encode()
+            escape_index = (
+                b"100644 " + cargo_id + b" 0\tCargo.toml\0"
+                + b"120000 " + escape_id + b" 0\tsafe\0"
+            )
+            fake = self.make_fake_git(
+                base,
+                root,
+                flags=b"H Cargo.toml\0H safe\0",
+                index=escape_index,
+            )
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.GitRepository(fake, root, "fixture").admit()
+
+    def test_fake_git_rejects_symlink_alias_of_gitlink_ancestor(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "repo"
+            root.mkdir()
+            manifest = root / "Cargo.toml"
+            manifest.write_text("", encoding="ascii")
+            (root / "vendor" / "ibex").mkdir(parents=True)
+            os.symlink("vendor", root / "vendor-alias")
+            manifest_id = acquire.git_blob_sha1(manifest.read_bytes()).encode()
+            link_id = acquire.git_blob_sha1(os.fsencode("vendor")).encode()
+            gitlink_id = b"4" * 40
+            index = (
+                b"100644 "
+                + manifest_id
+                + b" 0\tCargo.toml\0"
+                + b"160000 "
+                + gitlink_id
+                + b" 0\tvendor/ibex\0"
+                + b"120000 "
+                + link_id
+                + b" 0\tvendor-alias\0"
+            )
+            fake = self.make_fake_git(
+                base,
+                root,
+                flags=b"H Cargo.toml\0H vendor/ibex\0H vendor-alias\0",
+                index=index,
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "gitlink ancestor"):
+                acquire.GitRepository(fake, root, "fixture").admit(
+                    allowed_gitlinks={"vendor/ibex"}
+                )
+
+    def test_ambient_injection_is_rejected(self) -> None:
+        acquire.reject_injection_environment({"PATH": "/bin", "LANG": "C"})
+        for name in ("RUSTFLAGS", "CARGO_TARGET_X86_64_LINKER", "SDKROOT", "PKG_CONFIG_PATH"):
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.reject_injection_environment({name: "injected"})
+
+
+if __name__ == "__main__":
+    unittest.main()

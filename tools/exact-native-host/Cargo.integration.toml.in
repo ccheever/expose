@@ -1,0 +1,37 @@
+# Generated outside both repositories by acquire.py. The placeholders are
+# replaced only after the two explicit canonical roots pass source admission.
+#
+# @ref LLP 0143#hermetic-integration-build — keep Exact out of the ordinary
+# Expose workspace while binding the adapter to the immutable Exact source.
+
+[package]
+name = "expose-exact-native-host-integration"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+resolver = "2"
+
+[[bin]]
+name = "expose-exact-native-host-gate"
+path = "{{EXPOSE_ROOT}}/tools/exact-native-host/src/main.rs"
+
+[dependencies]
+exact-kernel = { path = "{{EXACT_ROOT}}/kernel", default-features = false }
+exact-native-worker = { path = "{{EXACT_ROOT}}/packages/exact-native-worker", default-features = false }
+expose-exact-adapter = { path = "{{EXPOSE_ROOT}}/product/exact-adapter" }
+expose-backend-headless = { path = "{{EXPOSE_ROOT}}/product/backend-headless" }
+expose-backend-window = { path = "{{EXPOSE_ROOT}}/product/backend-window" }
+expose-input = { path = "{{EXPOSE_ROOT}}/product/input" }
+expose-metrics = { path = "{{EXPOSE_ROOT}}/product/metrics" }
+expose-scene = { path = "{{EXPOSE_ROOT}}/product/scene" }
+expose-semantics = { path = "{{EXPOSE_ROOT}}/product/semantics" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[patch.crates-io]
+# This is part of the Exact identity, not a replaceable version-compatible
+# dependency. The graph verifier requires the pinned Exact subtree.
+taffy = { path = "{{EXACT_ROOT}}/vendor/taffy" }

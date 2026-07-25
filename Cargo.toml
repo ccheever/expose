@@ -12,6 +12,7 @@ members = [
     "product/backend-window",
     "product/metrics",
     "product/expose-host",
+    "product/exact-adapter",
     "product/fabric-adapter",
 ]
 

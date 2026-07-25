@@ -97,10 +97,32 @@ impl Color {
 pub enum Content {
     /// Solid fill of the layer rect.
     Solid(Color),
+    /// Deterministic rounded fill with an optional inside border.
+    ///
+    /// @ref LLP 0143#admitted-vertical — the Exact counter's radius and
+    /// border are producer-visible output and may not be silently flattened.
+    RoundedRect {
+        fill: Color,
+        border: Option<Color>,
+        border_width: f32,
+        radius: f32,
+    },
     /// Deterministic text. The base host renderer uses dependency-free fixed
     /// bitmap glyphs so versioned fixtures do not vary with installed fonts,
     /// locale, hinting, or antialiasing.
     GlyphBlocks { text: String, color: Color },
+    /// The same deterministic bitmap face with explicit producer-selected
+    /// size and weight. The renderer quantizes these values to integer pixel
+    /// blocks, while the scene retains the exact admitted properties.
+    ///
+    /// @ref LLP 0143#admitted-vertical — preserve the Exact counter's
+    /// font-size/weight values without consulting ambient host fonts.
+    StyledGlyphBlocks {
+        text: String,
+        color: Color,
+        font_size: f32,
+        font_weight: u16,
+    },
 }
 
 /// A layer: the unit of transform/clip/opacity within a surface. Sibling

@@ -1,0 +1,307 @@
+{
+  "allowed_cross_root_symlinks": [
+    {
+      "destination": "sysroot_lib:libasan.so.8",
+      "source": "gcc_crt:libasan.so",
+      "target": "../../../x86_64-linux-gnu/libasan.so.8"
+    },
+    {
+      "destination": "sysroot_lib:libatomic.so.1",
+      "source": "gcc_crt:libatomic.so",
+      "target": "../../../x86_64-linux-gnu/libatomic.so.1"
+    },
+    {
+      "destination": "sysroot_lib:libcc1.so.0",
+      "source": "gcc_crt:libcc1.so",
+      "target": "../../../x86_64-linux-gnu/libcc1.so.0"
+    },
+    {
+      "destination": "sysroot_lib:libgomp.so.1",
+      "source": "gcc_crt:libgomp.so",
+      "target": "../../../x86_64-linux-gnu/libgomp.so.1"
+    },
+    {
+      "destination": "sysroot_lib:libhwasan.so.0",
+      "source": "gcc_crt:libhwasan.so",
+      "target": "../../../x86_64-linux-gnu/libhwasan.so.0"
+    },
+    {
+      "destination": "sysroot_lib:libitm.so.1",
+      "source": "gcc_crt:libitm.so",
+      "target": "../../../x86_64-linux-gnu/libitm.so.1"
+    },
+    {
+      "destination": "sysroot_lib:liblsan.so.0",
+      "source": "gcc_crt:liblsan.so",
+      "target": "../../../x86_64-linux-gnu/liblsan.so.0"
+    },
+    {
+      "destination": "gcc_libexec:liblto_plugin.so",
+      "source": "gcc_crt:liblto_plugin.so",
+      "target": "../../../../libexec/gcc/x86_64-linux-gnu/13/liblto_plugin.so"
+    },
+    {
+      "destination": "sysroot_lib:libobjc.so.4",
+      "source": "gcc_crt:libobjc.so",
+      "target": "../../../x86_64-linux-gnu/libobjc.so.4"
+    },
+    {
+      "destination": "sysroot_lib:libobjc_gc.so.4",
+      "source": "gcc_crt:libobjc_gc.so",
+      "target": "../../../x86_64-linux-gnu/libobjc_gc.so.4"
+    },
+    {
+      "destination": "sysroot_lib:libquadmath.so.0",
+      "source": "gcc_crt:libquadmath.so",
+      "target": "../../../x86_64-linux-gnu/libquadmath.so.0"
+    },
+    {
+      "destination": "sysroot_lib:libstdc++.so.6",
+      "source": "gcc_crt:libstdc++.so",
+      "target": "../../../x86_64-linux-gnu/libstdc++.so.6"
+    },
+    {
+      "destination": "sysroot_lib:libtsan.so.2",
+      "source": "gcc_crt:libtsan.so",
+      "target": "../../../x86_64-linux-gnu/libtsan.so.2"
+    },
+    {
+      "destination": "sysroot_lib:libubsan.so.1",
+      "source": "gcc_crt:libubsan.so",
+      "target": "../../../x86_64-linux-gnu/libubsan.so.1"
+    },
+    {
+      "destination": "sysroot_include:llvm-18/llvm",
+      "source": "llvm_18:include/llvm",
+      "target": "../../../include/llvm-18/llvm"
+    },
+    {
+      "destination": "sysroot_include:llvm-c-18/llvm-c",
+      "source": "llvm_18:include/llvm-c",
+      "target": "../../../include/llvm-c-18/llvm-c"
+    },
+    {
+      "destination": "sysroot_lib:libclang-18.so.18",
+      "source": "llvm_18:lib/libclang-18.so",
+      "target": "../../x86_64-linux-gnu/libclang-18.so.18"
+    },
+    {
+      "destination": "sysroot_lib:libclang-18.so.18",
+      "source": "llvm_18:lib/libclang-18.so.1",
+      "target": "../../x86_64-linux-gnu/libclang-18.so.18"
+    },
+    {
+      "destination": "sysroot_lib:libclang-18.so.18",
+      "source": "llvm_18:lib/libclang-18.so.18",
+      "target": "../../x86_64-linux-gnu/libclang-18.so.18"
+    },
+    {
+      "destination": "sysroot_lib:libclang-18.so.18",
+      "source": "llvm_18:lib/libclang.so",
+      "target": "../../x86_64-linux-gnu/libclang-18.so.18"
+    },
+    {
+      "destination": "sysroot_lib:libpython3.12.so.1",
+      "source": "python_link_target:libpython3.12.so",
+      "target": "../../x86_64-linux-gnu/libpython3.12.so.1"
+    },
+    {
+      "destination": "llvm_18:lib/clang/18/include",
+      "source": "sysroot_include:clang/18.1.3/include",
+      "target": "../../../lib/llvm-18/lib/clang/18/include"
+    },
+    {
+      "destination": "llvm_18:lib/clang/18/include",
+      "source": "sysroot_include:clang/18/include",
+      "target": "../../../lib/llvm-18/lib/clang/18/include"
+    },
+    {
+      "destination": "llvm_18:lib/libLLVM.so.1",
+      "source": "sysroot_lib:libLLVM.so.18.1",
+      "target": "../llvm-18/lib/libLLVM.so.1"
+    },
+    {
+      "destination": "llvm_18:lib/libclang-cpp.so.18.1",
+      "source": "sysroot_lib:libclang-cpp.so.18",
+      "target": "../llvm-18/lib/libclang-cpp.so.18.1"
+    },
+    {
+      "destination": "llvm_18:lib/libclang-cpp.so.18.1",
+      "source": "sysroot_lib:libclang-cpp.so.18.1",
+      "target": "../llvm-18/lib/libclang-cpp.so.18.1"
+    },
+    {
+      "destination": "python_link_target:libpython3.12.a",
+      "source": "sysroot_lib:libpython3.12.a",
+      "target": "../python3.12/config-3.12-x86_64-linux-gnu/libpython3.12.a"
+    }
+  ],
+  "deployment_target": "x86_64-unknown-linux-gnu;glibc=2.39;ubuntu=24.04",
+  "format": "exact-native-toolchain-capture-spec-v1",
+  "host_id": "expo-build-1000-x86_64-unknown-linux-gnu",
+  "native_link_inputs": [
+    "gcc_crt:crtbegin.o",
+    "gcc_crt:crtbeginS.o",
+    "gcc_crt:crtbeginT.o",
+    "gcc_crt:crtend.o",
+    "gcc_crt:crtendS.o",
+    "gcc_crt:libgcc.a",
+    "gcc_crt:libgcc_eh.a",
+    "gcc_crt:libgcc_s.so",
+    "gcc_crt:libstdc++.a",
+    "gcc_crt:libstdc++.so",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libaddr2line-9a4df3979b2ca66f.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libadler2-fa28e789c10e1e7f.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/liballoc-7cb344f4415c8bb5.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libcfg_if-f448dbb239ade736.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libcompiler_builtins-804e8109b24d59c1.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libcore-ff399efebbfa82b0.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libgetopts-d3e367746211bc25.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libgimli-6a0d9f8e67558a02.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libhashbrown-0c83c3b51a9f5653.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/liblibc-fba24ed4fef3fd01.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libmemchr-fff527eebfdcd89a.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libminiz_oxide-ec844042f1e20091.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libobject-6d361988d8457911.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libpanic_abort-f3122a53b373be9e.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libpanic_unwind-35a18a1986ed2694.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libproc_macro-b1dc0c52aa2a122c.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libprofiler_builtins-55012460cf78b104.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.asan.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.dfsan.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.lsan.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.msan.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.rtsan.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.safestack.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc-stable_rt.tsan.a",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_demangle-85b1f94f9c301406.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_literal_escaper-3a3a467a525676eb.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_alloc-93ecc7719c6b3845.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_core-6ab25ed562b89751.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_std-aa432358f8c9f51d.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd-8b70f92045177692.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd-8b70f92045177692.so",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd_detect-9b165106d4196677.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libsysroot-2e21e5e9b629fe69.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libtest-a997363b7b72db11.rlib",
+    "rust_1_93_1:lib/rustlib/x86_64-unknown-linux-gnu/lib/libunwind-73ebd1fe7a5efdc8.rlib",
+    "sysroot_lib:Scrt1.o",
+    "sysroot_lib:crt1.o",
+    "sysroot_lib:crti.o",
+    "sysroot_lib:crtn.o",
+    "sysroot_lib:gcrt1.o",
+    "sysroot_lib:libBrokenLocale.so",
+    "sysroot_lib:libanl.so",
+    "sysroot_lib:libc.so",
+    "sysroot_lib:libc.so.6",
+    "sysroot_lib:libcrypt.so",
+    "sysroot_lib:libdl.so.2",
+    "sysroot_lib:libgcc_s.so.1",
+    "sysroot_lib:libm.so",
+    "sysroot_lib:libm.so.6",
+    "sysroot_lib:libpthread.so.0",
+    "sysroot_lib:libresolv.so",
+    "sysroot_lib:librt.so.1",
+    "sysroot_lib:libstdc++.so.6",
+    "sysroot_lib:libutil.so.1"
+  ],
+  "roots": [
+    {
+      "name": "gcc_crt",
+      "path": "/usr/lib/gcc/x86_64-linux-gnu/13"
+    },
+    {
+      "name": "gcc_libexec",
+      "path": "/usr/libexec/gcc/x86_64-linux-gnu/13"
+    },
+    {
+      "name": "llvm_18",
+      "path": "/usr/lib/llvm-18"
+    },
+    {
+      "name": "pkgconf",
+      "path": "/usr/bin/pkgconf"
+    },
+    {
+      "name": "pkgconfig_share",
+      "path": "/usr/share/pkgconfig"
+    },
+    {
+      "name": "python_link_target",
+      "path": "/usr/lib/python3.12/config-3.12-x86_64-linux-gnu"
+    },
+    {
+      "name": "rust_1_93_1",
+      "path": "/home/ccheever/.rustup/toolchains/1.93.1-x86_64-unknown-linux-gnu"
+    },
+    {
+      "name": "sysroot_include",
+      "path": "/usr/include"
+    },
+    {
+      "name": "sysroot_lib",
+      "path": "/usr/lib/x86_64-linux-gnu"
+    }
+  ],
+  "target_triple": "x86_64-unknown-linux-gnu",
+  "tools": [
+    {
+      "name": "archiver",
+      "path": "/usr/lib/llvm-18/bin/llvm-ar",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "c_compiler",
+      "path": "/usr/lib/llvm-18/bin/clang",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "cargo",
+      "path": "/home/ccheever/.rustup/toolchains/1.93.1-x86_64-unknown-linux-gnu/bin/cargo",
+      "version_args": [
+        "--version",
+        "--verbose"
+      ]
+    },
+    {
+      "name": "cxx_compiler",
+      "path": "/usr/lib/llvm-18/bin/clang++",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "linker",
+      "path": "/usr/lib/llvm-18/bin/ld.lld",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "pkg_config",
+      "path": "/usr/bin/pkgconf",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "ranlib",
+      "path": "/usr/lib/llvm-18/bin/llvm-ranlib",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "rustc",
+      "path": "/home/ccheever/.rustup/toolchains/1.93.1-x86_64-unknown-linux-gnu/bin/rustc",
+      "version_args": [
+        "--version",
+        "--verbose"
+      ]
+    }
+  ]
+}

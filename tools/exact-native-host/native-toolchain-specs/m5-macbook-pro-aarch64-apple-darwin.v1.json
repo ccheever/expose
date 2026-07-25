@@ -1,0 +1,130 @@
+{
+  "allowed_cross_root_symlinks": [],
+  "deployment_target": "aarch64-apple-darwin;MACOSX_DEPLOYMENT_TARGET=15.0;SDK=MacOSX26.5",
+  "format": "exact-native-toolchain-capture-spec-v1",
+  "host_id": "m5-macbook-pro-aarch64-apple-darwin",
+  "native_link_inputs": [
+    "macos_sdk:System/Library/Frameworks/AppKit.framework/AppKit.tbd",
+    "macos_sdk:System/Library/Frameworks/ApplicationServices.framework/ApplicationServices.tbd",
+    "macos_sdk:System/Library/Frameworks/Carbon.framework/Carbon.tbd",
+    "macos_sdk:System/Library/Frameworks/CoreFoundation.framework/CoreFoundation.tbd",
+    "macos_sdk:System/Library/Frameworks/CoreGraphics.framework/CoreGraphics.tbd",
+    "macos_sdk:System/Library/Frameworks/CoreServices.framework/CoreServices.tbd",
+    "macos_sdk:System/Library/Frameworks/Foundation.framework/Foundation.tbd",
+    "macos_sdk:System/Library/Frameworks/IOKit.framework/IOKit.tbd",
+    "macos_sdk:System/Library/Frameworks/Metal.framework/Metal.tbd",
+    "macos_sdk:System/Library/Frameworks/MetalKit.framework/MetalKit.tbd",
+    "macos_sdk:System/Library/Frameworks/QuartzCore.framework/QuartzCore.tbd",
+    "macos_sdk:System/Library/Frameworks/Security.framework/Security.tbd",
+    "macos_sdk:System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration.tbd",
+    "macos_sdk:usr/lib/libSystem.tbd",
+    "macos_sdk:usr/lib/libc++.tbd",
+    "macos_sdk:usr/lib/libc++abi.tbd",
+    "macos_sdk:usr/lib/libiconv.tbd",
+    "macos_sdk:usr/lib/libobjc.tbd",
+    "macos_sdk:usr/lib/libresolv.tbd",
+    "macos_sdk:usr/lib/libsqlite3.tbd",
+    "macos_sdk:usr/lib/libz.tbd",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libaddr2line-94500ed888343737.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libadler2-4a950a0ee1ccc18a.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/liballoc-b8bb800f82590d96.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libcfg_if-f642a88580f31bc5.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libcompiler_builtins-f85711a2c445f483.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libcore-f175c277c6f09c76.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libgetopts-31e53aa04645af32.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libgimli-7bbebef24573b082.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libhashbrown-e89bba462a177e8a.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/liblibc-6ba29fbfb854116a.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libmemchr-61e921359e05dbb3.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libminiz_oxide-385f10002f6e01a7.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libobject-8294e68090e3a4d4.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libpanic_abort-807d907e2d31413c.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libpanic_unwind-03ae39e24604c430.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libproc_macro-9a3d5b3ae1c68bd9.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libprofiler_builtins-e5d1a52811e770f2.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.asan.dylib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.lsan.dylib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.rtsan.dylib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc-stable_rt.tsan.dylib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc_demangle-a6818b65a9a7b7b1.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc_literal_escaper-3b3769c33c637509.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_alloc-2d0c9888e9b8c668.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_core-e7cb98edd98f5f11.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/librustc_std_workspace_std-83688fe89d16ae79.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libstd-0678d935a1510470.dylib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libstd-0678d935a1510470.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libstd_detect-1f9dc77801183404.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libsysroot-37dfe3b69ec66287.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libtest-cb97e081cf1ce070.rlib",
+    "rust_1_93_1:lib/rustlib/aarch64-apple-darwin/lib/libunwind-bff32d2c2a4e1a36.rlib"
+  ],
+  "roots": [
+    {
+      "name": "macos_sdk",
+      "path": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+    },
+    {
+      "name": "rust_1_93_1",
+      "path": "/Users/ccheever/.rustup/toolchains/1.93.1-aarch64-apple-darwin"
+    },
+    {
+      "name": "xcode_default_toolchain",
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain"
+    }
+  ],
+  "target_triple": "aarch64-apple-darwin",
+  "tools": [
+    {
+      "name": "archiver",
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar",
+      "version_args": [
+        "-V"
+      ],
+      "version_exit": 1
+    },
+    {
+      "name": "c_compiler",
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "cargo",
+      "path": "/Users/ccheever/.rustup/toolchains/1.93.1-aarch64-apple-darwin/bin/cargo",
+      "version_args": [
+        "--version",
+        "--verbose"
+      ]
+    },
+    {
+      "name": "cxx_compiler",
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++",
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "linker",
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld",
+      "version_args": [
+        "-v"
+      ]
+    },
+    {
+      "name": "ranlib",
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ranlib",
+      "version_args": [
+        "-V"
+      ]
+    },
+    {
+      "name": "rustc",
+      "path": "/Users/ccheever/.rustup/toolchains/1.93.1-aarch64-apple-darwin/bin/rustc",
+      "version_args": [
+        "--version",
+        "--verbose"
+      ]
+    }
+  ]
+}
