@@ -297,7 +297,7 @@ VERDICT: NOT READY
 
 ## Round 2 — 2026-07-24 (delta round)
 
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-2 capsule; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-2 capsule (codex session `019f9808-e4ce-7640-b470-3c6f07b8ebd4`, ~66 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `93b51afd` (rev 2), blob `cfc1f9c17cf2447deb8e6146d09941c6e0fadb97`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev1→rev2 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING; convergence per the LLP 0010 §2 addendum if no family reports a MATERIAL concern in pre-existing text
@@ -308,4 +308,194 @@ VERDICT: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Review of LLP 0142, rev 2
+
+**Revision reviewed:** blob `cfc1f9c17cf2447deb8e6146d09941c6e0fadb97`, commit `93b51af`.
+
+Rev 2 is substantially stronger: the three-artifact separation, reconnaissance floor, Tier 3 block pending a companion Spec, data-exposure dimension, and evidence trust typing are sound directions. Repository claims about Stage0, `./dev check`, Ubuntu CI, and current `product/**` cleanliness are accurate.
+
+However, unresolved material defects remain in the delta. I consulted no prior review artifacts or external sources.
+
+## Concerns
+
+### C1 — `host-analysis` has no coherent classification or authority path
+
+**Section:** Android-contamination zone and portable-core membership  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “`host-analysis` covers Expose-owned host-side analysis, extraction, and bench tooling…”  
+> “Product code may not depend on it, it may not enter any target package closure, and it exports no product contract.” (`0142:181–185`)
+
+But:
+
+> “Every non-clean entry is exact, wildcard-free, leafward in the dependency graph, tied to an Expose product contract, and pinned to Accepted admission authority.” (`0142:195–197`)
+
+These requirements conflict. Pre-admission analysis commonly produces the evidence needed to obtain admission authority, while the class explicitly exports no product contract. The repository also disproves the “host-side” boundary for the RFC’s named example: `tools/usb-trace-oracle/scenario.sh` begins:
+
+> `#!/system/bin/sh`  
+> `# Capture a stock Android USB HAL trace bundle for LLP 0132.`
+
+It executes on stock Android and locates vendor HAL processes. Likewise, the proposed composition-root exception says the root “carries no Android types or semantics itself,” while `scripts/build-nothing-phone-boot-image.sh` explicitly states:
+
+> “the bootloader expects Android boot image structures on target devices”
+
+**Resolution:** Define separate zones and authority rules for non-product analysis collectors, including device-side collectors, and for Android-aware image/build tooling. Analysis tooling should require provenance/rights authority and no-product-edge rules, not a product contract or prior per-device admission. Reconcile composition roots with the blanket “leafward” rule.
+
+### C2 — The aggregate architecture tripwire is not decidable and is fleet-evadable
+
+**Section:** Gravity policy  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “Vendor islands becoming the default provider for a third critical subsystem on one device, or for the same critical subsystem across more than one supported device class, is an architecture-level event…” (`0142:471–475`)
+
+Neither `critical subsystem`, `default provider`, nor `device class` is defined. LLP 0089 instead describes the dangerous transition as:
+
+> “The Android environment becomes the default provider for major hardware services on many devices.” (`0089:48–52`)
+
+Elsewhere in the corpus, “device class” denotes form factors such as phone versus laptop. Under that reading, one compatibility backend could become the default across arbitrarily many phone models without triggering escalation.
+
+**Resolution:** Define the counted subsystem set, default-provider test, supported posture, and whether the fleet unit is a SKU, model, family, or form factor. The threshold must cover repetition across supported devices, not merely form-factor classes; ambiguous classifications should escalate.
+
+### C3 — A schema bump can bypass the ratchet without a comparable delta
+
+**Section:** Three-artifact proof / Ratchet semantics  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “A schema version bump ships a deterministic translator proving envelope equivalence for existing baselines; a bump without one is growth.” (`0142:427–428`)
+
+But successors must pin:
+
+> “normalized-delta digest. CI follows this content-addressed chain…” (`0142:533–537`)
+
+Without a cross-schema mapping, the checker cannot determine which old atoms were retained, removed, narrowed, or widened, so it cannot produce the required normalized delta. Merely naming the change “growth” is insufficient, especially because ordinary temporary growth records can authorize growth.
+
+**Resolution:** Fail closed unless a total deterministic migration preserves comparability. A semantics-changing schema migration needs an explicit cross-version mapping and appropriately high Accepted authority; it must not be authorizable through an ordinary temporary growth record.
+
+### C4 — `Active` may omit the evidence-trust machinery required for the first backend
+
+**Section:** Runtime observations / Acceptance criteria  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+The authority section says:
+
+> “`Active` requires the registry, schemas, checker, baseline-chain validation, and escape test to be implemented.” (`0142:87–89`)
+
+The evidence rule requires:
+
+> “the evidence lattice records each class’s observer, enforcement point, trust root, bypass assumptions, loss model, and the claim it may support.” (`0142:506–509`)
+
+Yet the Active gate permits:
+
+> “a minimal v1 MAY defer the evidence-lattice and aggregate-device schemas until a second subsystem or device exists…” (`0142:921–923`)
+
+LLP 0001 defines `Active` as “Fully implemented in the codebase.” This exception permits the first backend to qualify or promote without machine-readable trust typing and permits an incomplete architecture to become Active.
+
+**Resolution:** Require the evidence-lattice schema and enforcement before any LLP 0142 qualification or promotion. The aggregate-device schema may be deferred only until before a compatibility group, second subsystem, or second device is admitted.
+
+### C5 — Retained-evidence privacy lacks valid capture and expiry semantics
+
+**Section:** Runtime observations  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “capturing real user or environmental content requires explicit owner approval recorded in the policy”  
+> “retained raw evidence lives in encrypted, access-controlled storage with a declared retention period” (`0142:515–521`)
+
+Elsewhere:
+
+> “Raw evidence may remain private but must be retrievable for qualification.” (`0142:501`)
+
+Policy-owner approval is not a sufficient authority model for content belonging to users, callers, bystanders, or other data subjects. A “declared retention period” also has no defined maximum, deletion action, or consequence for qualification when the raw evidence ceases to be retrievable.
+
+**Resolution:** Default to synthetic content. Where real content is unavoidable, require documented data-subject consent or another applicable lawful/ethical basis in addition to project approval. Define class-specific retention ceilings, deletion verification, and whether expiry invalidates qualification or triggers requalification.
+
+### C6 — Temporary growth can be renewed indefinitely
+
+**Section:** Structural growth  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “a record’s initial term is at most 90 days; one renewal is possible and must record why the deletion test was not executed. A further extension — or a replacement record covering the same normalized delta — requires either executing the deletion test or escalating to the permanent-debt path.” (`0142:597–603`)
+
+Only the initial term is capped; the renewal term is not. More importantly, merely executing the deletion test—even if it fails and proves the debt remains—unlocks a further extension. The exact-“same normalized delta” guard is also avoidable by splitting, merging, or slightly expanding equivalent debt into replacement records.
+
+**Resolution:** Cap both the renewal term and total temporary lifetime. A failed deletion test must force the permanent-debt path rather than authorize another extension. Track cumulative temporary age by affected atoms or semantic overlap so record churn cannot reset the clock.
+
+### C7 — The retrospective cure defeats the affirmative pre-action rights gate
+
+**Section:** Provenance, rights, and distribution  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “The rights gate is affirmative and precedes contact.” (`0142:824`)
+
+But:
+
+> “Evidence produced without it cannot seed a policy, lock, observation, or baseline; it is quarantined pending a 0137-style retrospective determination or reacquisition.” (`0142:833–835`)
+
+LLP 0137 restricts retrospective reconciliation to:
+
+> “Legacy evidence already consumed…”  
+> “cannot be governed retroactively by a later signature; the rule is prospective.” (`0137:509–512`)
+
+Rev 2 applies the retrospective path to any evidence, including evidence produced after the standing rule takes effect. Future violations can therefore be cured after the fact.
+
+**Resolution:** Limit retrospective reconciliation to evidence predating adoption of the standing rule, using an artifact-specific Accepted record. Post-adoption evidence produced without the gate must remain unusable unless lawfully reacquired and reanalyzed.
+
+### C8 — The standing rights floor weakens two LLP 0137 boundaries
+
+**Section:** Provenance, rights, and distribution  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+Rev 2 requires:
+
+> “the owner-signed lawful-source and modified-environment determination”  
+> “The determination names the approving owner…” (`0142:824–832`)
+
+For vendor-island execution, LLP 0137 requires:
+
+> “The project owner’s signed affirmative execution-rights determination…” (`0137:775–780`)
+
+Because LLP 0142 also defines per-policy owners, “owner” does not identify who has rights/legal authority.
+
+Rev 2 also exempts:
+
+> “Pre-Expose platform firmware already resident on a stock device…” (`0142:829–830`)
+
+LLP 0137’s narrower exemption is:
+
+> “Only firmware demonstrably loaded before any Expose-controlled stage…” (`0137:506–509`)
+
+“Resident on a stock device” can include bytes stored on a stock partition but later selected or loaded by Expose.
+
+**Resolution:** Require the project owner or an explicitly predelegated rights/legal authority named by an Accepted Decision. Use LLP 0137’s demonstrably-loaded-before-Expose firmware test verbatim.
+
+### C9 — The pre-Accepted authority criterion conflates two lifecycle gates
+
+**Section:** Acceptance criteria  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+Under “Before `Accepted`”:
+
+> “the owner/approval path for each growth class resolved … bound into the first admission Decision” (`0142:895–904`)
+
+But:
+
+> “Acceptance does not authorize a substrate. It makes these constraints available to future per-device Decisions.” (`0142:908–909`)
+
+The surrounding text makes the intended sequencing recoverable, but the acceptance checklist can be read as requiring a future admission Decision before RFC acceptance.
+
+**Resolution:** Split the checks explicitly: approve the delegation/second-reader contract before RFC acceptance; bind actual named authorities in each admission Decision before that admission takes effect.
+
+## Recommended next step
+
+Keep LLP 0142 in `Review`, resolve C1–C8, clarify C9, and run another delta review. I found no unresolved PRE-EXISTING material concern; the blocking defects above are all introduced or materially altered by rev 2.
+
+VERDICT: NOT READY
+
