@@ -642,6 +642,8 @@ elif args[0] == "metadata":
         flags: bytes = b"H Cargo.toml\0",
         index: bytes | None = None,
         head: bytes | None = None,
+        attribute_output: bytes | None = None,
+        blobs: dict[str, bytes] | None = None,
     ) -> Path:
         if index is None:
             object_id = acquire.git_blob_sha1((root / "Cargo.toml").read_bytes()).encode()
@@ -666,6 +668,26 @@ elif args[0] == "metadata":
             "ls-files -s -z": index,
             "ls-tree -r -z --full-tree HEAD": head,
         }
+        if attribute_output is None:
+            attribute_output = b"".join(
+                b"Cargo.toml\0" + name + b"\0unspecified\0"
+                for name in (
+                    b"filter",
+                    b"working-tree-encoding",
+                    b"ident",
+                    b"crlf",
+                    b"text",
+                    b"eol",
+                )
+            )
+        responses[
+            (
+                "check-attr -z --source=HEAD filter working-tree-encoding "
+                "ident crlf text eol -- Cargo.toml"
+            )
+        ] = attribute_output
+        for object_id, value in (blobs or {}).items():
+            responses[f"cat-file blob {object_id}"] = value
         encoded = {key: list(value) for key, value in responses.items()}
         return executable_script(
             directory / "fake-git",
@@ -715,6 +737,54 @@ sys.stdout.buffer.write(bytes(responses[key]))
             head = b"100644 blob " + other + b"\tCargo.toml\0"
             fake = self.make_fake_git(base, root, index=index, head=head)
             with self.assertRaisesRegex(acquire.AcquisitionError, "index entries differ"):
+                acquire.GitRepository(fake, root, "fixture").admit()
+
+    def test_fake_git_admits_only_exact_head_declared_crlf_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            root = base / "repo"
+            root.mkdir()
+            manifest = root / "Cargo.toml"
+            blob = b"[package]\nname = \"fixture\"\n"
+            manifest.write_bytes(blob.replace(b"\n", b"\r\n"))
+            object_id = acquire.git_blob_sha1(blob)
+            index = f"100644 {object_id} 0\tCargo.toml\0".encode()
+            attributes = b"".join(
+                b"Cargo.toml\0" + name + b"\0" + value + b"\0"
+                for name, value in (
+                    (b"filter", b"unspecified"),
+                    (b"working-tree-encoding", b"unspecified"),
+                    (b"ident", b"unspecified"),
+                    (b"crlf", b"unspecified"),
+                    (b"text", b"set"),
+                    (b"eol", b"crlf"),
+                )
+            )
+            fake = self.make_fake_git(
+                base,
+                root,
+                index=index,
+                attribute_output=attributes,
+                blobs={object_id: blob},
+            )
+            acquire.GitRepository(fake, root, "fixture").admit()
+
+            manifest.write_bytes(b"[package]\r\nname = \"changed\"\r\n")
+            with self.assertRaisesRegex(acquire.AcquisitionError, "bytes differ from HEAD"):
+                acquire.GitRepository(fake, root, "fixture").admit()
+
+            manifest.write_bytes(blob.replace(b"\n", b"\r\n"))
+            filtered_attributes = attributes.replace(
+                b"filter\0unspecified\0", b"filter\0set\0", 1
+            )
+            fake = self.make_fake_git(
+                base,
+                root,
+                index=index,
+                attribute_output=filtered_attributes,
+                blobs={object_id: blob},
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "bytes differ from HEAD"):
                 acquire.GitRepository(fake, root, "fixture").admit()
 
     def test_fake_git_requires_unreachable_gitlink_to_be_absent_or_empty(self) -> None:

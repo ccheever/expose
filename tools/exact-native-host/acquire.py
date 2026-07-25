@@ -77,6 +77,7 @@ SOURCE_SCAN_SUFFIXES = {
     ".toml",
 }
 MAX_SOURCE_SCAN_BYTES = 16 * 1024 * 1024
+MAX_EOL_TRANSFORM_BYTES = 16 * 1024 * 1024
 LITERAL_REACHABILITY_PATTERNS = (
     re.compile(
         r"""(?:include|include_str|include_bytes)!\s*\(\s*"(?P<path>[^"\r\n]+)"\s*\)"""
@@ -185,6 +186,54 @@ def git_blob_sha1_file(path: Path, expected_metadata: os.stat_result, label: str
     finally:
         os.close(descriptor)
     return digest.hexdigest()
+
+
+def read_race_checked_regular(
+    path: Path, expected_metadata: os.stat_result, maximum: int, label: str
+) -> bytes:
+    """Read one opened inode and reject path swaps or concurrent mutation."""
+
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise AcquisitionError(f"{label}: cannot open {path}: {exc}") from exc
+    try:
+        before = os.fstat(descriptor)
+        require(
+            stat.S_ISREG(before.st_mode)
+            and before.st_dev == expected_metadata.st_dev
+            and before.st_ino == expected_metadata.st_ino
+            and before.st_size == expected_metadata.st_size
+            and before.st_mtime_ns == expected_metadata.st_mtime_ns
+            and before.st_ctime_ns == expected_metadata.st_ctime_ns
+            and stat.S_IMODE(before.st_mode) == stat.S_IMODE(expected_metadata.st_mode),
+            f"{label}: source changed before transformed read: {path}",
+        )
+        require(before.st_size <= maximum, f"{label}: transformed file is too large: {path}")
+        value = bytearray()
+        while True:
+            block = os.read(descriptor, min(READ_CHUNK, maximum + 1 - len(value)))
+            if not block:
+                break
+            value.extend(block)
+            require(len(value) <= maximum, f"{label}: transformed file is too large: {path}")
+        after = os.fstat(descriptor)
+        require(
+            len(value) == before.st_size
+            and after.st_dev == before.st_dev
+            and after.st_ino == before.st_ino
+            and after.st_size == before.st_size
+            and after.st_mtime_ns == before.st_mtime_ns
+            and after.st_ctime_ns == before.st_ctime_ns
+            and stat.S_IMODE(after.st_mode) == stat.S_IMODE(before.st_mode),
+            f"{label}: source changed during transformed read: {path}",
+        )
+        return bytes(value)
+    finally:
+        os.close(descriptor)
 
 
 def git_blob_sha1_symlink(path: Path, expected_metadata: os.stat_result, label: str) -> str:
@@ -469,6 +518,99 @@ class GitRepository:
         require(HEX_40.fullmatch(value) is not None, f"{self.label}: invalid blob for {relative}")
         return value
 
+    def is_exact_declared_crlf_checkout(
+        self,
+        relative: str,
+        candidate: Path,
+        metadata: os.stat_result,
+        object_id: str,
+    ) -> bool:
+        """Admit only the deterministic CRLF smudge declared by HEAD.
+
+        @ref LLP 0143#fixed-exact-input — the admitted worktree must be an
+        exact deterministic projection of HEAD, including declared EOL bytes.
+
+        Git's clean status intentionally treats a ``text eol=crlf`` checkout
+        as identical to its LF blob.  Compilation reads the checkout bytes, so
+        raw-blob admission must name and verify that one built-in transform
+        instead of either rejecting a pristine tree or trusting ambient
+        filters/configuration.
+        """
+
+        attribute_names = (
+            "filter",
+            "working-tree-encoding",
+            "ident",
+            "crlf",
+            "text",
+            "eol",
+        )
+        raw = self.command(
+            "check-attr",
+            "-z",
+            "--source=HEAD",
+            *attribute_names,
+            "--",
+            relative,
+            maximum=64 * 1024,
+        )
+        fields = raw.split(b"\0")
+        require(fields and fields[-1] == b"", f"{self.label}: malformed attribute output")
+        fields.pop()
+        require(
+            len(fields) == len(attribute_names) * 3,
+            f"{self.label}: malformed attribute output",
+        )
+        attributes: dict[str, str] = {}
+        for index in range(0, len(fields), 3):
+            try:
+                path_value = fields[index].decode("utf-8")
+                name = fields[index + 1].decode("ascii")
+                value = fields[index + 2].decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise AcquisitionError(
+                    f"{self.label}: non-UTF-8 attribute output"
+                ) from exc
+            require(
+                path_value == relative
+                and name == attribute_names[index // 3]
+                and name not in attributes,
+                f"{self.label}: malformed attribute output",
+            )
+            attributes[name] = value
+        if attributes != {
+            "filter": "unspecified",
+            "working-tree-encoding": "unspecified",
+            "ident": "unspecified",
+            "crlf": "unspecified",
+            "text": "set",
+            "eol": "crlf",
+        }:
+            return False
+
+        blob = self.command(
+            "cat-file",
+            "blob",
+            object_id,
+            maximum=MAX_EOL_TRANSFORM_BYTES,
+        )
+        require(
+            git_blob_sha1(blob) == object_id,
+            f"{self.label}: transformed source object differs: {relative}",
+        )
+        # A closed v1 transform avoids ambiguous mixed/lone-CR input.
+        require(
+            b"\r" not in blob,
+            f"{self.label}: CRLF-authorized blob contains carriage returns: {relative}",
+        )
+        working = read_race_checked_regular(
+            candidate,
+            metadata,
+            MAX_EOL_TRANSFORM_BYTES,
+            self.label,
+        )
+        return working == blob.replace(b"\n", b"\r\n")
+
     def admit(
         self,
         *,
@@ -620,8 +762,12 @@ class GitRepository:
                     bool(metadata.st_mode & 0o111) == expected_executable,
                     f"{self.label}: executable-mode mismatch {relative}",
                 )
+                raw_object_id = git_blob_sha1_file(candidate, metadata, self.label)
                 require(
-                    git_blob_sha1_file(candidate, metadata, self.label) == object_id,
+                    raw_object_id == object_id
+                    or self.is_exact_declared_crlf_checkout(
+                        relative, candidate, metadata, object_id
+                    ),
                     f"{self.label}: regular-file bytes differ from HEAD: {relative}",
                 )
             else:
