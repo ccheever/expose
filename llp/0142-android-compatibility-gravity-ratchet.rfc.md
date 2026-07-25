@@ -170,8 +170,8 @@ permissions, lifecycle, storage, and public SDK behavior.
 The registry carries two independent classifications:
 
 1. **Android-contamination zone:** `clean` by default, or explicitly
-   `adapter-broker`, `vendor-island`, `kernel-firmware`, `analysis`, or
-   `target-assembly`.
+   `adapter-broker`, `vendor-island`, `kernel-firmware`, `target-runtime`,
+   `analysis`, or `target-assembly`.
 2. **Portable-core membership:** portable or target-specific under LLP 0140's
    default-in model.
 
@@ -179,32 +179,54 @@ A host tool may be Android-clean but non-portable; a device adapter is both
 non-portable and Android-aware. Today all `product/**` code is Android-clean,
 even where LLP 0140 excludes a host backend from its portable core.
 
-`analysis` covers Expose-owned analysis, extraction, and bench tooling —
-host-side or executing on a bench device's stock OS — used solely for
-collection. It may carry exact, declared Android/stock-runtime dependencies
-(shells, `adb`, stock commands, service names, root access) for that
-purpose. Product code may not depend on it, it may not enter any target
-package closure, and it exports no product contract. "Stock OS" means an
-unmodified boot chain; collection under it is not Tier 2–4 substrate
-execution, but a device-executing entry must pin a scoped bench-operation
-authority — device identity, privileges, permitted mutations,
+`analysis` covers Expose-owned analysis, extraction, decoding, and bench
+tooling — host-side or executing on a bench device's stock OS — used solely
+for collection, decoding, and analysis of observed device state, never as a
+product or target dependency. It may carry exact, declared
+Android/stock-runtime dependencies (shells, `adb`, stock commands, service
+names, root access) for that purpose. Product code may not depend on it, it
+may not enter any target package closure, and it exports no product
+contract. "Stock OS" means an unmodified boot chain. Collection under it is
+not Tier 2–4 substrate execution, but a device-executing entry must pin a
+scoped bench-operation authority — project-owner-signed or predelegated in
+an Accepted Decision, with expiry, revocation, and material-change renewal —
+covering device identity, privileges, permitted mutations,
 recovery/rollback, stop conditions, evidence handling, and recorded risk
-acceptance. Every proprietary artifact touched is subject to the rights
-floor below, and an Expose-modified boot chain leaves this zone entirely,
-requiring per-device admission authority.
+acceptance; applicable per-device bench rules (LLP 0126/0130/0134) continue
+to govern, and a bench-operation authority may be stricter, never looser.
+The zone is static: executing an entry against an Expose-modified boot
+chain or any Tier 2–4 substrate does not reclassify it but additionally
+requires Accepted per-device admission authority. Every proprietary
+artifact touched is subject to the rights floor below; LLP 0132's existing
+modified-image captures transition under the acceptance reconciliation.
+
+`target-runtime` covers Expose-owned code that executes on the target and
+carries Android-derived semantics for bring-up or substrate control without
+implementing a product backend contract — Stage0 init and its payload
+tooling, generated init wrappers, and property edits are the current
+instances. Entries are exact; the leafward and product-contract rules do
+not apply (Stage0 is PID 1), but the zone confers no product-policy
+authority and is excluded from the portable core. After this RFC activates,
+a new `target-runtime` entry requires Accepted per-device admission
+authority. The existing probe-image builders and Stage0 lanes carry their
+Android runtime semantics under their originating lane documents (LLP
+0066/0099/0114/0116; LLP 0137 covers only their stock-KMI module loading,
+and only for Nothing). None of those is an Accepted admission Decision, so
+from this RFC's perspective they are `legacy-unbaselined`: at
+initial-registry landing each is re-authorized by an Accepted per-device
+Decision, stripped of its target-runtime Android semantics, or retired.
 
 `target-assembly` covers image, boot, and packaging tooling that assembles
 Expose for a device. It may know Android packaging structures — boot
 images, partition layouts — as formats. Like `analysis`, it never itself
 enters any target package closure: a target closure admits only `clean`,
-`adapter-broker`, `vendor-island`, and `kernel-firmware` entries. Content a
-builder emits that executes on the target — runtime templates, init
-scripts, property edits — is not format work: it is classified by its
-runtime zone and needs that zone's authority, and a builder mixing both
-declares a root-owned subgraph separating the two. The existing probe-image
-builders embed Android runtime semantics under LLP 0137's admission; from
-this RFC's perspective they are `legacy-unbaselined` and must be classified
-under these rules or retired when the initial registry lands.
+`adapter-broker`, `vendor-island`, `kernel-firmware`, and `target-runtime`
+entries. Content a builder emits that executes on the target — runtime
+templates, init scripts, property edits — is not format work: it is
+classified by its runtime zone and needs that zone's authority; a builder
+mixing both declares a root-owned subgraph separating the two, and the
+registry contract defines per-emitted-node identity, controlling-input
+provenance, and digest rules.
 Contamination checks bind product code, target-runtime code, and
 package-closure inputs; the initial registry must classify the existing
 tools (for example `tools/usb-trace-oracle`, the firmware-extraction
@@ -217,6 +239,9 @@ pinned to Accepted admission authority. An `analysis` entry instead pins the
 provenance/rights determinations governing what it touches — updated
 whenever its touched artifact set changes — plus a verified no-product-edge
 check and, when device-executing, its bench-operation authority; a
+`target-runtime` entry pins its declared bring-up function and governing
+authority (originating lane document until re-authorization, Accepted
+per-device Decision thereafter); a
 `target-assembly` entry pins the image manifest it owns, with exactly one
 owner per image (a declared builder subgraph counts as its root's entry)
 and no runtime semantics exported.
@@ -294,12 +319,16 @@ versioned Expose-owned data with explicit error and lifecycle semantics.
 | Expose device adapter/broker | Locally | Expose-owned; exports only Expose contracts |
 | Vendor userspace island | Yes | Exact declared closure; no product-policy authority |
 | Kernel/firmware substrate | Yes | Separate trust ledger; not userspace-contained |
-| Analysis/bench tooling | As observed data | No product edge; rights floor governs artifacts touched |
-| Target assembly | Packaging formats only | Single owner of image edges; no runtime semantics |
+| Expose target-runtime (bring-up) | Locally, for substrate control | No product-policy authority; admission-pinned after activation |
+| Analysis/bench tooling | Declared stock-runtime deps, observation work only | Never in a target closure; device execution pins a bench-operation authority |
+| Target assembly | Packaging formats only | Never in a target closure; emitted runtime content classified by its runtime zone |
 
 Android-owned AIDL/HIDL, Binder services, bionic, properties,
 VINTF-derived configuration, and vendor buffer conventions may exist only
-inside an admitted adapter or island. Generic mainline Binder with an
+inside an admitted adapter or island, as declared dependencies of
+`analysis` entries that never enter a target closure, or within an
+authorized `target-runtime` entry — never in product code or product
+contracts. Generic mainline Binder with an
 Expose-owned protocol, and generic SELinux use, are not contamination. Checks
 classify ownership and semantics rather than keywords.
 
@@ -567,6 +596,9 @@ credited claim is valid only while its evidence is: deletion, ceiling
 expiry, irretrievability, or exceeding the posture's maximum evidence age
 expires the qualification, unless the companion Spec affirmatively defines
 a retained normalized artifact as sufficient for that exact claim.
+Retention ceilings are set by privacy class first: a claim whose evidence
+must expire is requalified, not retained longer, and the companion Spec
+carries the per-posture maximum evidence ages (Open question 8).
 
 Static and dynamic discovery are both incomplete. “Not observed” never means
 “forbidden” unless a runtime boundary enforces it. A missing scenario,
@@ -714,8 +746,9 @@ The check performs:
    checked-in generated view differs.
 9. **Checker self-test.** Checked-in known-bad fixtures — a contaminated
    crate, an expired record, an undeclared growth, a stale report, an
-   unknown or multiply-owned manifest entry, and a machine-local path —
-   must fail in the same CI run.
+   omitted builder input, an unknown, unowned, or multiply-owned manifest
+   entry, a machine-local path, and a debt-clock reset attempt through
+   replacement lineage — must fail in the same CI run.
 
 The Stage0 known-failure baseline is the implementation precedent. Unlike
 that legacy-failure baseline, a gravity baseline records an admitted
@@ -865,8 +898,8 @@ vendor image, firmware, kernel, KMI, or boot-chain change; a new device,
 process, HAL, service, IPC domain, or subsystem; transition to resident mode;
 security advisory or unexplained crash; resource regression; support or
 distribution promotion; failed escape/conformance; expired growth record;
-retained-evidence deletion or age expiry; or missed migration/retirement
-gate.
+retained-evidence deletion, irretrievability, or retention-ceiling/
+maximum-age expiry; or missed migration/retirement gate.
 
 The qualification invalidation, packaging block, deployed-device response, and
 retirement semantics in the lifecycle section apply.
@@ -895,7 +928,10 @@ presence and continued use of firmware demonstrably loaded before any
 Expose-controlled stage, inventoried separately; later Expose-controlled
 dumping, extraction, analysis, packaging, redistribution, reloading, or
 separately controlled execution of those same bytes requires the
-determination. The determination names the signing authority,
+determination; Expose-triggered firmware reset, restart, or entry-point
+selection counts as separately controlled execution unless the companion
+material defines otherwise, and ambiguity requires the determination. The
+determination names the signing authority,
 modified-environment restrictions, tool and provider exposure,
 evidence-handling rules, and any second-operator limitations. Evidence
 produced without it cannot seed a policy, lock, observation, or baseline.
@@ -986,7 +1022,7 @@ in the authority section:
 
 1. an exact initial Android-zone/portable-membership registry contract shared
    with LLP 0140, with the initial registry classifying the existing
-   analysis and target-assembly tooling;
+   analysis, target-runtime, and target-assembly entries;
 2. an Accepted companion Spec carrying the v1 schemas (policy, lock,
    observation, exception, atom/comparator, evidence lattice,
    aggregate-device, baseline chain), the canonicalization and
@@ -996,8 +1032,9 @@ in the authority section:
    minimal v1 MAY defer only the aggregate-device schema until before a
    second concurrently admitted subsystem, compatibility group, or device
    exists under this RFC (LLP 0137's Nothing work does not count),
-   recording the deferral in the Spec; and
-3. a bounded first implementation Plan that respects LLP 0138.
+   recording the deferral in the Spec;
+3. a bounded first implementation Plan that respects LLP 0138; and
+4. existing builders retrofitted with canonical manifests.
 
 No new-device or new-subsystem Tier 2–4 admission Decision may cite this
 RFC's machinery before the companion Spec it depends on is Accepted.
