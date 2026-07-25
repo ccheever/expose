@@ -13,6 +13,12 @@ set -u -o pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
+# @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
+# the mandatory gate must leave an admitted clean checkout clean on every
+# supported host, including Linux hosts whose pytest imports would otherwise
+# create untracked __pycache__ directories.
+export PYTHONDONTWRITEBYTECODE=1
+
 VERBOSE=0
 PASS=0
 FAIL=0

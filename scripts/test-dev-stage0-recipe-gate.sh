@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
 # the mandatory host gate must handle an over-ARG_MAX corpus and must not turn
-# classifier launch or parse failures into a false PASS.
+# classifier launch or parse failures into a false PASS or dirty its checkout.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,6 +43,16 @@ fi
 # Source the gate so its classifier seam can model execve/parse failures
 # without recursively running the complete developer command.
 source "$repo_root/dev"
+
+# Linux pytest collection imports repository modules. The verification spine
+# must suppress bytecode caches so a clean admitted checkout remains clean.
+mkdir "$test_tmp/python-import"
+printf 'VALUE = 1\n' >"$test_tmp/python-import/gate_fixture.py"
+PYTHONPATH="$test_tmp/python-import" python3 -c 'import gate_fixture'
+if [[ -d "$test_tmp/python-import/__pycache__" ]]; then
+  echo "dev gate allowed Python to write an untracked bytecode cache" >&2
+  exit 1
+fi
 
 compare_stage0_recipe_baseline() {
   command "$test_tmp/classifier-does-not-exist"
