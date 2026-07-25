@@ -1040,3 +1040,19 @@ see if it converges") is exhausted after rounds 4 and 5.
   0001 (model reviews are required inputs, not approvers), recording that
   final family verdicts bind rev 5 with rev 6's fixes unreviewed; or
   (c) stay in `Review` as-is.
+
+## Round 6 — 2026-07-25 (delta round, author-authorized)
+
+- **Authorization:** the author reviewed the rounds-4–5 close-out and chose option 1: one final dual-family delta round on rev 6.
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-6 capsule; session id recorded on receipt
+- **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` blob `08a8d36ec787e94bb741f4f171f5734f1e5b4131` (rev 6, introduced at commit `15daf14`; capsule taken at `e0a8810`, same blob)
+- **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
+- **Delta protocol:** instructions enumerate the complete rev5→rev6 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
+- **Capsule:** `git archive` of commit `e0a8810` extracted to a read-only session directory, structurally excluding this target's review artifacts and the loop's tracking ticket; capsule content hash `a4eb4de991b8badeea87de3d50c2c1a1b6bd93a729abf59ed934577de4b445de` (sha256 over sorted per-file sha256s)
+- **Instructions:** shared round-6 instruction file (delta enumerated inline), sha256 `015a44916564251ac46f67340f69c4241735adbfc03a17207e2df13bdcb8870a`
+- **Blindness:** structural for this loop's artifacts (excluded from the capsule); confinement to the capsule directory is instruction-based and therefore self-attested; the reviewer was told which concern areas round 5 raised (in the delta framing) but shown neither round-5 review
+- **Reviser:** the orchestrating session produced rev 6 and does not review it
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
