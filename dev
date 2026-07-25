@@ -185,27 +185,24 @@ check_stage0() {
   fi
   # Corpus validation with a shrink-only known-failures baseline.
   local baseline="scripts/checks/stage0-recipe-baseline.txt"
-  local json new stale
+  local classification json new stale
   json="$(python3 tools/stage0-check/validate.py --json 2>/dev/null)" || {
     fail "stage0-registry (validate.py errored — registry likely out of sync with C)"
     return
   }
-  new="$(BASELINE="$baseline" JSON="$json" python3 - <<'PY'
-import json, os
-data = json.loads(os.environ["JSON"])
-failing = {os.path.basename(m["recipe"]) for m in data["manifests"] if m.get("errors")}
-base = set()
-for ln in open(os.environ["BASELINE"]):
-    ln = ln.strip()
-    if ln and not ln.startswith("#"):
-        base.add(ln.split(" — ")[0].strip())
-new = sorted(failing - base)
-stale = sorted(base - failing)
-print("NEW:" + ",".join(new))
-print("STALE:" + ",".join(stale))
-PY
-)"
-  stale="${new#*STALE:}"; new="${new#NEW:}"; new="${new%%$'\n'*}"
+  # @ref LLP 0138#workstream-d-establish-one-engineering-verification-spine —
+  # Validator output can exceed Linux ARG_MAX. Feed it over stdin, and check
+  # the classifier status before interpreting output so exec/parse errors
+  # cannot become an empty "no new failures" result.
+  if ! classification="$(
+    compare_stage0_recipe_baseline "$baseline" <<<"$json"
+  )"; then
+    fail "stage0-recipes (baseline classifier errored)"
+    return
+  fi
+  stale="${classification#*STALE:}"
+  new="${classification#NEW:}"
+  new="${new%%$'\n'*}"
   if [ -n "$new" ]; then
     echo "new failing stage0 recipe(s) not in baseline: $new"
     echo "  run: python3 tools/stage0-check/validate.py   (fix the recipe or baseline it with a reason)"
@@ -214,6 +211,10 @@ PY
     [ -n "$stale" ] && echo "note: baselined recipe(s) now passing (remove from baseline): $stale"
     pass "stage0-recipes (baselined known failures unchanged)"
   fi
+}
+
+compare_stage0_recipe_baseline() {
+  python3 tools/stage0-check/compare_baseline.py "$1"
 }
 
 check_acceptance_pins() {
@@ -286,4 +287,6 @@ main() {
   esac
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
