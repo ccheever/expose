@@ -86,7 +86,7 @@ VERDICT SET: NOT READY
 
 ## Round 2 — 2026-07-25 (delta round)
 
-- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`); run identifiers recorded on receipt
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`) — workflow run `wf_2197a227-79a`, label `fable-review:llp-0145-0146-r2`; 28 tool calls, ~187k tokens, ~16.8 min
 - **Targets (lockstep cluster, hash vector):** `llp/0145-gravity-schemas-and-floors.spec.md` blob `9283954a7e51d51f6a475cfc5508cff4e72e4132` (primary) + `llp/0146-gravity-ratchet-implementation.plan.md` blob `327eca6ed2cf10281e38a9c021ad6b4fc0143bdd`, both at commit `b8ae178` (rev 2)
 - **Delta protocol:** instructions enumerate the complete rev1→rev2 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
 - **Capsule:** `git archive` of commit `b8ae178`, structurally excluding this loop's four artifact files; capsule content hash `364c0dfa500c763c75aa124b68ef8b1c73f3b7cff66a03366f8ca8317f119049`
@@ -96,4 +96,108 @@ VERDICT SET: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# LLP 0145 + LLP 0146 — blind lockstep review, round 2 (delta round)
+
+**Reviewer:** Claude (Fable family), mutually blind.
+**Reviewed identity:** capsule at commit `b8ae178` — `llp/0145-gravity-schemas-and-floors.spec.md` (blob `9283954a…`) and `llp/0146-gravity-ratchet-implementation.plan.md` (blob `327eca6e…`), i.e. rev 2 of the cluster as pinned in the Targets section. (Note for the record: the instruction file's Output section cites the hash vector as "0145 blob 2883c44…, 0146 blob 4a23c29…", which are the rev-1 *pre-image* blobs from the appended diff header `2883c44..9283954` / `4a23c29..327eca6`. The capsule files match the rev-2 post-image blobs; this review and its verdicts bind to the rev-2 capsule bytes.)
+**Method:** both targets read in full; LLP 0142, 0137 (governing sections incl. the Stock-KMI contract, tier crosswalk, Gate A-0 legacy-evidence rule), 0138 (incl. both 2026-07-25 addenda), 0140, 0001 read; LLP 0132, the 0142 residue ticket, the 0142 acceptance record, and repository reality (`dev`, `.github/workflows/check.yml`, `tools/llp-check/allowlist.txt`, `tools/stage0-check/`, `product/`, `scripts/`) checked for every factual claim I relied on. Every concern below is classified IN-DELTA or PRE-EXISTING.
+
+## Delta-response assessment
+
+Rev 2 responds to every MATERIAL area named from round 1, and most responses are sound. Verified in detail:
+
+- **Registry serialization** — §3 now defines `schema:"gravity-registry"` v1, clean-but-excluded entries (`zone:"clean"` + `membership:"excluded"`; the claim that "LLP 0140's current `backend-window` and `expose-host` exclusions are exactly this shape" is consistent with LLP 0140 §Enforcement and with LLP 0142's "Today all `product/**` code is Android-clean, even where LLP 0140 excludes a host backend"), and full emitted-node entries (node_id, builder, controlling_input, digest, runtime zone, full pin block, `frozen`). Two residual defects, C1 and C4 below.
+- **Frozen-set pin** — the rev-2 correction is factually right: the acceptance record's "Reviewed identity" pins blob `08a8d36ec787…` (commit `15daf14`), while "The accepted bytes are this commit's blob of the document" makes `a57c4c0`'s blob the accepted bytes. §3's "(the accepted bytes; note the acceptance record separately pins the earlier reviewed blob `08a8d36e…`, which is not the frozen-set pin)" matches the record exactly. The probe-image builder scripts to be enumerated exist (`scripts/build-nothing-phone-boot-probe-image.sh`, `build-phase0-init-boot-probe-image.sh`, `build-phase0-stock-kernel-probe-image.sh`, …).
+- **Canonicalization** — RFC 8785 + one LF, set-array sorting/dedup, order-significant arrays declared, `schema`+`schema_version` domain separation: complete and implementable; consistent with LLP 0142's "sorted compact JSON plus one line feed."
+- **Params grammar / atom schema** — §2 closes former Open question 1 with an unambiguous serialization (charset `[a-z0-9._-]` excludes `?`/`&`/`=`, so parsing is injective); §6's atom object satisfies LLP 0142's "every admitted atom names its reason and introducing authority" in the data, with `provenance` required for artifact-dimension atoms per Ledger B dim 1. One residual gap, C8.
+- **Lock/observation** — `symbols` (LLP 0142's lock section lists "symbols"; rev 1 omitted it), `attestation` digest closing the §9 loop, `acquired` with per-item overrides, lattice-digest binding in `completeness`, floor ≤ ceiling validation: all land correctly.
+- **Lattice** — the bypass-assumptions and loss-model columns, claim-indexed product order, cumulative-not-substitutable rule, and digest binding are coherent and consistent with LLP 0137's artifact-consistency ceiling under an unlocked boot chain. One wording tension, C7.
+- **Transition record / debt identity** — `subject`, `kind`, `successor_policy`, per-kind `proofs`, lineage-declared-detector-enforced identity, DAG-scoped 180-day lifetime from the oldest constituent's `original_admission` (equal-or-stricter than LLP 0142's per-debt-root rule — merging cannot extend any clock), `term_ordinal` mechanically bounding the single renewal, second reader named per record including renewals, records immutable. Two defects, C2 (MATERIAL) and C5.
+- **Requalification breadth (§8.11), attestation toolchain + verification contract (§9), manifest schema + fail-closed packaging (§10)** — all sound; §9's digest-pinning v1 with a signature contract required before the first promoted security claim is consistent with LLP 0142's lattice rule that promoted security claims need a measured/signed path. One leftover verb, C6.
+- **0146** — Phase 0's corrected count is **verified exactly**: `tools/llp-check/allowlist.txt` carries 15 `LLP 0099` pairs; the tree carries 16 in-code instances (`scripts/build-phase0-initramfs.sh` lines 4 and 85 share the `#stock-bootargs-clues` pair; the 17th grep hit is a docstring example in `tools/llp-check/llp_check.py`, correctly excluded). The hard-redline step is now assigned (Phase 1, step 6, with the redline-cannot-be-baselined fixture); fixture phasing is explicit with the complete §11 suite binding at the Phase 5 gate; Phase 4 is coherently split into preparation (this Plan) vs the pinned import (owner Decision), with the timing exemption grounded in obligations LLP 0138 already carries — its fallback quote "'LLP 0137 remains governing' per LLP 0138's addendum" matches 0138's addendum text "(transfer pinned obligation-by-obligation, or LLP 0137 remains governing)" — and the Phase 5 gate is now a real pass/fail list that, together with the explicit stop-short statement, maps LLP 0142's Before-Active items 1–4 and its authority-section prerequisites completely. CI reality matches the Phase 1 gate (`.github/workflows/check.yml`: `runs-on: ubuntu-24.04`, `push: branches: [main]`, `pull_request`); `product/backend-headless` and the window/`expose-host` fixtures exist for Phase 2's witness; `tools/stage0-check/tests/` exists as the §11 precedent; LLP 0132's authority note ("the existing captures transition per LLP 0142's legacy-evidence path and cannot seed an LLP 0142 policy, lock, observation, or baseline until an artifact-specific Accepted record exists") matches Phase 4 deliverable 1's first-position sequencing.
+
+No rule in either document weakens LLP 0142, 0137, or 0138; the LLP 0138 standing section mirrors the paused-work exception fields ("owner, finite time budget, proof signal, disproof signal, and advanced-outcome fields" ↔ 0138's "an owner, a finite time budget, a proof signal, a disproof signal, and which required reset outcome it advances") and the 0138 addendum's admissibility finding verbatim in substance.
+
+## Concerns
+
+### C1 — 0145 §3: the nesting rules of the registry contract contradict each other — MATERIAL, IN-DELTA
+
+Quote (§3, added in rev 2): "Paths are unique; a file governed by a directory entry takes the deepest enclosing entry, and two explicit entries whose paths overlap fail validation. Exactly one entry per path."
+
+If "overlap" means ancestor/descendant explicit pairs (the natural reading — same-path duplication is already excluded by "Paths are unique" and "Exactly one entry per path"), then no file can ever have more than one enclosing explicit entry, and the "deepest enclosing entry" rule is unreachable dead text. If instead nesting is permitted with deepest-wins, the overlap rule forbids exactly that. The two clauses cannot both be operative, and the checker cannot be implemented without choosing. This bites immediately at Phase 1: LLP 0142 requires the initial registry to classify "the firmware-extraction scripts, and the boot-image build scripts" among others, where a directory-level entry plus per-file entries (e.g., a directory-scoped `analysis` entry containing individually classified `target-assembly` builder scripts, or any future directory-level `product/` entry over the `backend-window`/`expose-host` exclusion entries) is the obvious shape — valid under deepest-wins, invalid under no-overlap.
+
+**Failure scenario:** Phase 1 lands a registry with a directory entry and a governed file entry beneath it; one implementer's validator accepts (deepest-wins), CI's rejects (overlap), or worse both accept and a later entry silently re-zones files a directory entry already governed.
+**Resolution:** pick one regime and delete the other clause. Either (a) explicit entries may nest, deepest-enclosing governs, and "overlap" is redefined as two entries at the same path (then merge it into "Paths are unique"), or (b) explicit entries may never nest, and the deepest-enclosing clause is dropped (a file not explicitly listed inherits its *single* enclosing entry or the clean default).
+
+### C2 — 0145 §6: the chain binds the checked-in policy to "some record's" successor, not the chain head — MATERIAL, IN-DELTA
+
+Quote (§6, added in rev 2): "CI follows this content-addressed chain and verifies the checked-in policy equals **some record's** `successor_policy`; Git ancestry alone is never authority."
+
+Every transition record's `successor_policy` stays in the record set forever (records are immutable history). Under the quoted rule, a checked-in policy that has been *reverted to any older admitted revision* — e.g., genesis bytes restored after a shrink, which is growth per LLP 0142 ("Deleting a constraint or budget is growth, never shrink") — still "equals some record's `successor_policy`" and passes the intrinsic check. On PRs and pushes the base/prior-SHA ratchet comparison would catch the revert, but the intrinsic check exists precisely for the remaining case: LLP 0142 — "Local or missing-base runs still validate the intrinsic content-addressed chain, so a committed growth cannot hide behind absent Git history." As specified, a committed un-shrink *can* hide behind absent Git history.
+
+**Failure scenario:** local or missing-base run (fresh clone, force-push, first push of a copied tree); policy file reverted to a predecessor `successor_policy`; intrinsic validation green; the baseline has silently grown.
+**Resolution:** bind to the chain head: the checked-in policy must equal the `successor_policy` of the terminal record for its `subject` (the unique record no other record names as `predecessor_policy`); duplicate heads or a non-head match fail.
+
+### C3 — 0145 §4/§5: the posture axes have no declared orders, and `distribution_posture`'s value set contradicts LLP 0137's axis definition — MATERIAL, IN-DELTA
+
+Quotes: §4 (added in rev 2): "the four orthogonal posture axes — `substrate_tier` (1–4), `distribution_posture` (`research | community | basic | supported | reference`), `support_tier_0059`, `product_bar_0104` — each with its own `posture-ceiling` comparator, validated jointly under LLP 0142's union-of-restrictions rule". §6 comparator table (pre-existing): "`posture-ceiling` | support/distribution claims equal or lower". §5 (added in rev 2): "Evidence age is computed from `acquired` … and looks up the maximum from the policy's `distribution_posture` (§7)".
+
+Three interlocking defects:
+
+1. **No axis has a declared order.** `posture-ceiling` means "equal or lower," but the Spec never states what "lower" is on any of the four axes. LLP 0137's crosswalk is explicit and *opposite* to §4's listing order for one adjacent pair: "`support_tier_0059` (low → high)" lists **Basic** first, "lowest tier", then Community — while §4's enum lists `community` before `basic`. An implementation that reads §4's enum as ranked concludes `basic → community` is a *lowering*.
+2. **`distribution_posture`'s value set is not LLP 0137's distribution axis.** LLP 0137: "The axes are: `substrate_tier` (Tiers 1–4 …), `distribution_posture` (development/research vs. community vs. shipping), `support_tier_0059` (Community/Basic/Supported/Reference), and `product_bar_0104`". §4 gives `distribution_posture` five values including `basic`, `supported`, `reference` — support-tier vocabulary — and omits "shipping" entirely. Rev 2 split the single rev-1 `posture` field into the four 0142 axes but left the old collapsed five-rung ladder as the distribution axis's value set, so two of the four "orthogonal" axes now carry near-duplicate vocabularies with undefined joint-validity semantics.
+3. **Evidence age keys on one axis.** §5 keys the age lookup on `distribution_posture` alone. LLP 0142 says "exceeding the posture's maximum evidence age expires the qualification" under a union-of-restrictions regime (and its Open question 8 asked for ages "at each support posture"). A policy carrying `distribution_posture: community` with `support_tier_0059: Supported` — nothing in the Spec forbids the combination — gets 365-day ages where the union of restrictions demands 180.
+
+**Failure scenario:** the ratchet comparator, reading §4's enum as ranked, classifies a `basic → community` posture change as shrink; a support/distribution *promotion* — which LLP 0137 conditions on an Accepted per-device distribution Decision and LLP 0142's redline 10 forbids "without the governing Decision" — merges through ordinary review with CI green. Alternatively (order left undeclared, incomparable-is-growth applied) every demotion is misclassified as growth, blocking the honest exit LLP 0142 designed. Either implementation is a defensible reading of the current text; they disagree on what growth *means*.
+**Resolution:** one short block declaring, per axis: the closed value set taken from its source contract (`distribution_posture` per LLP 0137's three values — or, if the five-rung ladder is deliberate, define it in this Spec, state that it subsumes 0137's axis, and reconcile the vocabulary), the total order `posture-ceiling` compares on (aligning Basic/Community with 0137's "low → high", declaring the shrink direction for `substrate_tier` and `product_bar_0104`), and that unlisted/unordered pairs are incomparable (growth). Key the §5 age lookup on the most restrictive applicable posture across the axes, or state explicitly why `distribution_posture` alone governs ages.
+
+### C4 — 0145 §3: emitted-node zone precedence — implementation-phase, IN-DELTA
+
+Quote: "`controlling_input` (repo path or input id whose zone it inherits), `digest`, its runtime zone, that zone's full pin block". When the controlling input's zone and the declared runtime zone differ (a runtime template controlled by a differently-zoned input), the entry carries both and the Spec does not say which governs or that the checker must cross-check them. LLP 0142 states both rules ("generated code inherits the zone of the controlling schema/input"; emitted target-executing content "is classified by its runtime zone"). State that the runtime zone governs target-executing emitted content and that a mismatch with the controlling input's zone is validated, not silent. No defective decision — the pin block already follows the runtime zone — so implementation-phase.
+
+### C5 — 0145 §6: `debt_root` derivation undefined for `replacement` and `split` kinds — implementation-phase, IN-DELTA
+
+Genesis (`the digest of its full domain-separated normalized delta`) and merge (`the digest of the sorted constituent `debt_root` set`) are defined; `replacement` and `split` records carry a required `debt_root` with no derivation rule, and the merge preimage's wrapper object is unstated. Since lifetime and the detector key on the lineage DAG and family overlap — not on `debt_root` — no enforcement outcome changes; but the validator cannot fail-closed on a wrong value. Define both (e.g., replacement/split inherit the sole constituent's root; splits may append a discriminator) and note that a genesis record's `debt_root` must equal its `normalized_delta` digest as a validator check.
+
+### C6 — 0145 §9: "signs" contradicts the v1 digest-pinning contract — implementation-phase, IN-DELTA (delta text now contradicts a pre-existing verb)
+
+"The stock-KMI tooling **signs** a canonical JSON projection" stands eight lines above "**v1 verification is digest-pinning:** … no cryptographic signature envelope exists yet." Change the verb to "emits"/"produces deterministically." The normative content is unambiguous; wording only.
+
+### C7 — 0145 §7: extend-only-without-bump vs extensions-are-migrations — implementation-phase, IN-DELTA
+
+"the companion registry work may strengthen it (extend-only) without a schema bump" vs "any change to lattice content or ordering that alters comparison outcomes is a schema migration under §1's authority rule, extend-only additions included." Reconcilable (extensions altering no existing comparison outcome need no bump; all others are migrations) but the reader must construct that; state it in one clause, and say what an observation bound to a superseded lattice digest is worth after a non-outcome-altering extension.
+
+### C8 — 0145 §2: per-kind param keys undefined — implementation-phase, IN-DELTA
+
+The serialization (`?k=v`…, sorted, `[a-z0-9._-]`) is closed, but the key vocabulary for the four kinds (what `k` is for `boot-minor`, `pid-path`, `alloc-index`, `instance-suffix`) and duplicate-key rejection are unstated. Validator detail; the decision (closed typed kinds, sorted `k=v`) is made.
+
+### C9 — 0145 §8 item 7: generalize LLP 0137's sink-independence rule — implementation-phase, PRE-EXISTING
+
+"Load-transaction evidence lands in two independent sinks" restates LLP 0142's floor, but the load-bearing generic lesson from LLP 0137 — "both sinks must be operational before the module transaction begins and must not depend on loading any module from the closure under test" — is device-generic safety logic absent from the generic floor. Item 10's mandatory negative tests backstop it (a closure-dependent sink fails the induced-failure retrieval test), and LLP 0137 remains stricter-where-stricter for Nothing, so no floor is weakened; but the clause is cheap and should be added before any non-Nothing Tier 3 admission Decision is drafted against §8.
+
+### C10 — 0146 Summary/Phase 5: residual "import" overstatements — implementation-phase, IN-DELTA
+
+The Summary still says the Plan will "then import Nothing without weakening LLP 0137" (echoing LLP 0142's implementation-boundary sentence) while Phase 4 now correctly *prepares* the import and assigns the pinned import to an owner Decision outside the Plan — the authority-coherent reading, since a Plan cannot fix policy (LLP 0142: "Initial baselining requires an Accepted admission Decision"). Relatedly, the stop-short list names "the Nothing pinned import Decision (Phase 4's follow-on)" as a remaining *Active prerequisite*, but LLP 0142 deliberately permits activation with unimported 0137 work remaining `legacy-unbaselined` ("Existing LLP 0137 work remains under 0137 before and after activation until its own pinned import"); the real Active gate is the disposal of every `target-runtime` key, for which the import Decision is one path (and in practice the likely one for the Nothing entries), not a distinct prerequisite. Both are conservative misstatements — they can only over-delay, never weaken — so implementation-phase: align the Summary with Phase 4 and mark the import Decision as the expected disposal vehicle rather than an independent prerequisite.
+
+### C11 — 0146 Phase 1 deliverable 2: validator enumeration is stale against rev-2 0145 — implementation-phase, IN-DELTA
+
+"(policy, lock, observation, growth record, chain record, attestation)" omits the three schemas rev 2 added: `gravity-registry` (§3), `gravity-delta` (§6), `gravity-manifest` (§10). The Phase 5 gate's "all LLP 0145 v1 schema validators green" covers them by reference, and the registry validator is implicitly needed by Phase 1's own step-1 check, but the enumeration should be refreshed (registry validator in Phase 1; delta in Phase 3; manifest in Phase 5).
+
+### C12 — 0146 Phase 4 gate: "transition records exist" should say Accepted — implementation-phase, IN-DELTA
+
+LLP 0142's retrospective path requires an "artifact-specific **Accepted** record," and LLP 0132's authority note repeats it ("cannot seed … until an artifact-specific Accepted record exists"). The gate reads "transition records exist for every LLP 0132 capture the draft policy relies on"; "per the legacy-evidence path" in deliverable 1 imports the Accepted requirement by reference, and the draft policy seeds nothing until the pinned import, so no authority leaks — but the gate wording should say "Accepted transition records" to be self-contained.
+
+## LLP 0001 standard-question notes
+
+Good idea, right shape: the cluster discharges LLP 0142's companion-Spec and companion-Plan obligations with the deferral 0142 permits (aggregate-device only, trigger and Nothing-exclusion recorded) and the lattice not deferred; the residue ticket's items 1–3 and 5 land where the ticket says (§3 registry fields/frozen-set enumeration, §10 manifest completeness, §6 debt lineage), item 6 lands as 0146 Phase 0 with a corrected, repo-verified count. Nothing weakens the governing corpus; several rules (DAG-scoped debt lifetime, fixture diagnostic-identity + valid controls, fail-closed packaging entry points) are stricter than their 0142 sources in the safe direction. The three MATERIAL items above are all small-surface, high-leverage fixes in rev-2-added text — none requires structural rework; with C1–C3 resolved I would expect this cluster to converge.
+
+**Altitude accounting:** C4–C12 identify no defective decision and are recorded as implementation-phase material; they do not bear on the verdicts. C1–C3 are defects in what registry validity, baseline-chain validity, and growth/shrink mean — Spec decisions per the review standard — and are MATERIAL.
+
+**Pre-existing text:** zero MATERIAL concerns in pre-existing text this round (C9 is the only pre-existing finding and is implementation-phase); all three MATERIAL findings are in rev-2-added text.
+
+0146 contains no unresolved MATERIAL concern of its own; its exposure to C1/C3 is through the Spec it implements, which the SET verdict carries.
+
+VERDICT 0145: NOT READY
+VERDICT 0146: READY
+VERDICT SET: NOT READY
+
