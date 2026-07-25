@@ -434,6 +434,14 @@ class InitialAcquisitionTests(unittest.TestCase):
             self.assertTrue(
                 all(command.argv[1] == "-B" for command in python_commands)
             )
+            lock_hash_command = next(
+                command
+                for command in executor.commands
+                if command.label == "Exact Cargo.lock SHA-256"
+            )
+            self.assertEqual(lock_hash_command.argv[2], "-c")
+            self.assertIn("digest.update", lock_hash_command.argv[3])
+            self.assertNotIn("file_digest", lock_hash_command.argv[3])
             acquisition_command = next(
                 command
                 for command in executor.commands

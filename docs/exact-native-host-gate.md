@@ -86,6 +86,7 @@ needed.
 | 2026-07-25T20:56:00Z | 2026-07-25T21:00:00Z | Codex pixel/resource worker | Independent fix investigation; interrupted before editing when root took over | 0.07 | 4.59 | 35.41 | no file edits |
 | 2026-07-25T21:03:06Z | 2026-07-25T21:03:32Z | Codex final host-slice reviewer | Narrow read-only verification that all three blockers were resolved | 0.01 | 4.60 | 35.40 | 36 focused tests; strict Clippy |
 | 2026-07-25T19:38:18Z | 2026-07-25T21:04:00Z | Codex root | Coordination, governing-input review, implementation review/fixes, full host/static validation, and scaffold freeze | 1.43 | 6.03 | 33.97 | `Pre-acquisition checkpoint B` below |
+| 2026-07-25T21:04:00Z | 2026-07-25T21:08:30Z | Codex root | Pristine read-only preflight, admitted-macOS-Python portability fix, regression, and scaffold amendment | 0.08 | 6.11 | 33.89 | `Preflight portability stop` below |
 
 ### Pre-acquisition checkpoint A
 
@@ -119,8 +120,8 @@ execution_started_at=2026-07-25T19:22:18Z
 first_charged_action=required machine/fleet rules and host-capacity preflight
 integration_inputs_approved_at=
 outcome=
-person_hours_used=6.03
-person_hours_remaining=33.97
+person_hours_used=6.11
+person_hours_remaining=33.89
 ```
 
 ### Pre-acquisition checkpoint B
@@ -152,3 +153,14 @@ person_hours_remaining=33.97
 - No dependency/toolchain acquisition, real capture, source handoff, GitHub
   push, integration compilation, or device action occurred. The one authorized
   transaction remains unused at this checkpoint.
+
+### Preflight portability stop
+
+The first pristine `initial_acquisition.py preflight` stopped read-only before
+creating either transaction marker because macOS `/usr/bin/python3` does not
+provide `hashlib.file_digest`. Readback proved the local receipt, local
+transaction directory, and remote transaction directory were all absent. The
+lock attestation now uses a bounded streaming SHA-256 loop compatible with the
+admitted interpreter, and all 50 offline acquisition/orchestrator fixtures pass
+with an explicit no-`file_digest` regression. This stop did not consume the
+single authorized transaction.

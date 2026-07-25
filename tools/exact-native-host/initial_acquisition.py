@@ -661,11 +661,22 @@ def attest_exact_pins(
     lock_path = canonical_existing_file(
         configuration.exact_root / "Cargo.lock", "Exact Cargo.lock"
     )
-    hash_program = (
-        "import hashlib,sys;"
-        "stream=open(sys.argv[1],'rb');"
-        "print(hashlib.file_digest(stream,'sha256').hexdigest())"
-    )
+    # macOS's admitted /usr/bin/python3 predates hashlib.file_digest().
+    # Keep this streaming so a malformedly large path can never require one
+    # unbounded allocation merely to attest the lock.
+    hash_program = """\
+import hashlib
+import sys
+
+digest = hashlib.sha256()
+with open(sys.argv[1], "rb") as stream:
+    while True:
+        block = stream.read(1024 * 1024)
+        if not block:
+            break
+        digest.update(block)
+print(digest.hexdigest())
+"""
     lock_sha256 = decode_one_line(
         executor.execute(
             Command(
