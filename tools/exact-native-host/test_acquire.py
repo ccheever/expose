@@ -373,17 +373,234 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             metadata = {
                 "packages": [
                     {
-                        "checksum": package_checksum,
+                        # Cargo metadata format 1 may omit this field.  The
+                        # dedicated lock remains the checksum authority.
                         "name": "fixture",
                         "source": "registry+https://github.com/rust-lang/crates.io-index",
                         "version": "1.2.3",
                     }
                 ]
             }
-            acquire.verify_vendor_packages(metadata, vendor)
+            locked = {
+                (
+                    "fixture",
+                    "1.2.3",
+                    "registry+https://github.com/rust-lang/crates.io-index",
+                ): package_checksum
+            }
+            acquire.verify_vendor_packages(metadata, vendor, locked)
+            wrong_record = dict(checksum, package="d" * 64)
+            (package / ".cargo-checksum.json").write_text(
+                json.dumps(wrong_record, separators=(",", ":"), sort_keys=True),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "package checksum mismatch"):
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+            (package / ".cargo-checksum.json").write_text(
+                json.dumps(checksum, separators=(",", ":"), sort_keys=True),
+                encoding="utf-8",
+            )
+            duplicate_top_key = (
+                '{"files":{"Cargo.toml":"'
+                + checksum["files"]["Cargo.toml"]
+                + '"},"package":"'
+                + package_checksum
+                + '","package":"'
+                + package_checksum
+                + '"}'
+            )
+            (package / ".cargo-checksum.json").write_text(
+                duplicate_top_key, encoding="utf-8"
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "duplicate.*package"):
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+
+            duplicate_file_key = (
+                '{"files":{"Cargo.toml":"'
+                + checksum["files"]["Cargo.toml"]
+                + '","Cargo.toml":"'
+                + checksum["files"]["Cargo.toml"]
+                + '"},"package":"'
+                + package_checksum
+                + '"}'
+            )
+            (package / ".cargo-checksum.json").write_text(
+                duplicate_file_key, encoding="utf-8"
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "duplicate.*Cargo.toml"):
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+
+            extra_top_key = dict(checksum, unexpected=True)
+            (package / ".cargo-checksum.json").write_text(
+                json.dumps(extra_top_key, separators=(",", ":"), sort_keys=True),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "keys differ"):
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+
+            (package / ".cargo-checksum.json").write_text(
+                json.dumps(checksum, separators=(",", ":"), sort_keys=True),
+                encoding="utf-8",
+            )
             (package / "unmanifested").write_text("x", encoding="ascii")
             with self.assertRaises(acquire.AcquisitionError):
-                acquire.verify_vendor_packages(metadata, vendor)
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+            (package / "unmanifested").unlink()
+
+            extra_directory = vendor / "extra-9.9.9"
+            extra_directory.mkdir()
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "top-level package set differs"
+            ):
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+            extra_directory.rmdir()
+
+            extra_file = vendor / "not-a-package"
+            extra_file.write_text("fixture\n", encoding="ascii")
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "top-level entry is not a directory"
+            ):
+                acquire.verify_vendor_packages(metadata, vendor, locked)
+            extra_file.unlink()
+
+            other_source = "registry+https://example.invalid/index"
+            duplicate_metadata = copy.deepcopy(metadata)
+            duplicate_metadata["packages"].append(
+                {
+                    "name": "fixture",
+                    "source": other_source,
+                    "version": "1.2.3",
+                }
+            )
+            duplicate_locked = {
+                **locked,
+                ("fixture", "1.2.3", other_source): package_checksum,
+            }
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "duplicate vendor directory identity"
+            ):
+                acquire.verify_vendor_packages(
+                    duplicate_metadata, vendor, duplicate_locked
+                )
+
+            case_metadata = copy.deepcopy(metadata)
+            case_metadata["packages"].append(
+                {
+                    "name": "Fixture",
+                    "source": other_source,
+                    "version": "1.2.3",
+                }
+            )
+            case_locked = {
+                **locked,
+                ("Fixture", "1.2.3", other_source): package_checksum,
+            }
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "case-folded vendor directory collision"
+            ):
+                acquire.verify_vendor_packages(case_metadata, vendor, case_locked)
+
+    def test_cargo_lock_registry_checksums_are_strict_and_authoritative(self) -> None:
+        source = "registry+https://github.com/rust-lang/crates.io-index"
+        checksum = "c" * 64
+        lock = (
+            "# This file is automatically @generated by Cargo.\n"
+            "version = 4\n"
+            "\n"
+            "[[package]]\n"
+            'name = "local"\n'
+            'version = "0.1.0"\n'
+            "\n"
+            "[[package]]\n"
+            'name = "fixture"\n'
+            'version = "1.2.3"\n'
+            f'source = "{source}"\n'
+            f'checksum = "{checksum}"\n'
+            "dependencies = [\n"
+            ' \"local\",\n'
+            "]\n"
+        ).encode("ascii")
+        expected = {("fixture", "1.2.3", source): checksum}
+        self.assertEqual(acquire.parse_registry_lock_checksums(lock), expected)
+
+        # Missing Cargo metadata checksum is the observed Cargo v1 behavior.
+        metadata = {
+            "packages": [
+                {"name": "local", "source": None, "version": "0.1.0"},
+                {"name": "fixture", "source": source, "version": "1.2.3"},
+            ]
+        }
+        self.assertEqual(
+            acquire.reconcile_registry_package_checksums(metadata, expected),
+            expected,
+        )
+
+        mismatched = copy.deepcopy(metadata)
+        mismatched["packages"][1]["checksum"] = "d" * 64
+        with self.assertRaisesRegex(acquire.AcquisitionError, "differs from Cargo.lock"):
+            acquire.reconcile_registry_package_checksums(mismatched, expected)
+
+        duplicate_metadata = copy.deepcopy(metadata)
+        duplicate_metadata["packages"].append(copy.deepcopy(metadata["packages"][1]))
+        with self.assertRaisesRegex(acquire.AcquisitionError, "duplicate registry package"):
+            acquire.reconcile_registry_package_checksums(duplicate_metadata, expected)
+
+        malformed = lock.replace(
+            f'checksum = "{checksum}"'.encode("ascii"),
+            b'checksum = "not-a-checksum"',
+        )
+        with self.assertRaisesRegex(acquire.AcquisitionError, "malformed checksum"):
+            acquire.parse_registry_lock_checksums(malformed)
+
+        duplicate = lock + (
+            "\n[[package]]\n"
+            'name = "fixture"\n'
+            'version = "1.2.3"\n'
+            f'source = "{source}"\n'
+            f'checksum = "{checksum}"\n'
+        ).encode("ascii")
+        with self.assertRaisesRegex(acquire.AcquisitionError, "duplicate registry package"):
+            acquire.parse_registry_lock_checksums(duplicate)
+
+        duplicate_path = lock + (
+            "\n[[package]]\n"
+            'name = "local"\n'
+            'version = "0.1.0"\n'
+        ).encode("ascii")
+        with self.assertRaisesRegex(acquire.AcquisitionError, "duplicate path package"):
+            acquire.parse_registry_lock_checksums(duplicate_path)
+
+        malformed_assignment = lock.replace(
+            b'name = "fixture"', b'name="fixture"'
+        )
+        with self.assertRaisesRegex(
+            acquire.AcquisitionError, "malformed package identity assignment"
+        ):
+            acquire.parse_registry_lock_checksums(malformed_assignment)
+
+        git_source = lock.replace(
+            f'source = "{source}"'.encode("ascii"),
+            b'source = "git+https://example.invalid/repository"',
+        ).replace(f'checksum = "{checksum}"\n'.encode("ascii"), b"")
+        with self.assertRaisesRegex(acquire.AcquisitionError, "unknown source is forbidden"):
+            acquire.parse_registry_lock_checksums(git_source)
+
+        absent_from_lock = copy.deepcopy(metadata)
+        with self.assertRaisesRegex(acquire.AcquisitionError, "absent from Cargo.lock"):
+            acquire.reconcile_registry_package_checksums(absent_from_lock, {})
+
+        lock_only_package = {
+            **expected,
+            ("unused", "9.9.9", source): "e" * 64,
+        }
+        self.assertEqual(
+            acquire.reconcile_registry_package_checksums(metadata, lock_only_package),
+            expected,
+        )
+
+        unterminated = lock[:-1]
+        with self.assertRaisesRegex(acquire.AcquisitionError, "unterminated final line"):
+            acquire.parse_registry_lock_checksums(unterminated)
 
     def test_taffy_registry_or_wrong_path_is_rejected(self) -> None:
         base = {
@@ -627,7 +844,6 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
                     "version": "0.9.2",
                 },
                 {
-                    "checksum": "d" * 64,
                     "id": ids["fixture"],
                     "manifest_path": str(registry_manifest),
                     "name": "fixture",
@@ -685,6 +901,13 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
                 {"object": "1" * 40, "path": "vendor/ibex"}
             ]
             kwargs = {
+                "registry_checksums": {
+                    (
+                        "fixture",
+                        "1.0.0",
+                        "registry+https://github.com/rust-lang/crates.io-index",
+                    ): "d" * 64
+                },
                 "roots": roots,
                 "expose_repository": expose_repository,
                 "exact_repository": exact_repository,
@@ -702,6 +925,10 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             encoded = acquire.canonical_bytes(first)
             self.assertNotIn(str(base).encode(), encoded)
             self.assertIn(b"<EXACT>/vendor/taffy/Cargo.toml", encoded)
+            fixture = next(
+                item for item in first["packages"] if item["name"] == "fixture"
+            )
+            self.assertEqual(fixture["checksum"], "d" * 64)
             edge = next(item for item in first["edges"] if item["name"] == "fixture_build")
             self.assertEqual(edge["kinds"], [{"kind": "build", "target": "cfg(unix)"}])
             self.assertEqual(
@@ -709,6 +936,44 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
                 "uninitialized-empty-gitlink-and-no-resolved-manifest-target-"
                 "tracked-build-source-token-or-literal-include-path-reaches-it",
             )
+
+            registry_package = next(
+                item for item in metadata["packages"] if item["name"] == "fixture"
+            )
+            wrong_manifest = registry_manifest.parent / "NotCargo.toml"
+            wrong_manifest.write_text("[package]\n", encoding="ascii")
+            registry_package["manifest_path"] = str(wrong_manifest)
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "manifest path differs from vendor identity"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            registry_package["manifest_path"] = str(registry_manifest)
+
+            outside_target = closure_root / "outside.rs"
+            outside_target.write_text("pub fn outside() {}\n", encoding="ascii")
+            lexical_escape = registry_manifest.parent / ".." / "outside.rs"
+            registry_package["targets"][0]["src_path"] = str(lexical_escape)
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "noncanonical or escaping component"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            registry_package["targets"][0]["src_path"] = str(target_sources["fixture"])
+
+            outside_directory = closure_root / "outside"
+            outside_directory.mkdir()
+            (outside_directory / "aliased.rs").write_text(
+                "pub fn outside() {}\n", encoding="ascii"
+            )
+            alias_directory = registry_manifest.parent / "alias"
+            os.symlink(outside_directory, alias_directory)
+            registry_package["targets"][0]["src_path"] = str(
+                alias_directory / "aliased.rs"
+            )
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "path is not canonical"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            registry_package["targets"][0]["src_path"] = str(target_sources["fixture"])
 
             target_sources["taffy"].write_text(
                 'const BAD: &str = include_str!("../../ibex/Cargo.toml");\n',

@@ -44,6 +44,8 @@ STATUS_AWAITING_OWNER = "INTEGRATION_INPUTS_AWAITING_OWNER"
 READ_CHUNK = 1024 * 1024
 MAX_TEMPLATE_BYTES = 4 * 1024 * 1024
 MAX_LOCK_BYTES = 32 * 1024 * 1024
+MAX_LOCK_LINE_BYTES = 64 * 1024
+MAX_LOCK_PACKAGES = 100_000
 MAX_METADATA_BYTES = 256 * 1024 * 1024
 MAX_HOST_MANIFEST_BYTES = 32 * 1024 * 1024
 MAX_NATIVE_CLOSURE_BYTES = 512 * 1024 * 1024
@@ -51,6 +53,12 @@ MAX_NATIVE_CLOSURE_BYTES = 512 * 1024 * 1024
 HEX_40 = re.compile(r"^[0-9a-f]{40}$")
 HEX_64 = re.compile(r"^[0-9a-f]{64}$")
 SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
+SAFE_VERSION = re.compile(r"^[0-9A-Za-z.+_-]+$")
+LOCK_IDENTITY_ASSIGNMENT = re.compile(
+    r'^(name|version|source|checksum) = "([^"\\\x00-\x1f\x7f]*)"$'
+)
+LOCK_IDENTITY_PREFIX = re.compile(r"^\s*(name|version|source|checksum)\s*=")
+LOCK_SOURCE = re.compile(r"^[\x21-\x7e]+$")
 REQUIRED_NATIVE_TOOL_ROLES = {
     "archiver",
     "c_compiler",
@@ -385,6 +393,38 @@ def map_canonical_path(path: Path, roots: Sequence[tuple[str, Path]], label: str
     token, root = matches[0]
     relative = canonical.relative_to(root).as_posix()
     return f"{token}/" if relative == "." else f"{token}/{relative}"
+
+
+def require_canonical_regular_within(path: Path, root: Path, label: str) -> None:
+    """Reject lexical escapes and physical aliases before graph path mapping."""
+
+    # @ref LLP 0143#initial-integration-input-approval — a registry package
+    # may name only source bytes inside its checksum-verified vendor directory.
+    require(path.is_absolute(), f"{label}: expected absolute path")
+    try:
+        relative = path.relative_to(root)
+    except ValueError as exc:
+        raise AcquisitionError(f"{label}: path is lexically outside vendor package") from exc
+    require(
+        relative.parts
+        and all(part not in ("", ".", "..") for part in relative.parts),
+        f"{label}: path has a noncanonical or escaping component",
+    )
+    require(not path.is_symlink(), f"{label}: final path is a symlink")
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError as exc:
+        raise AcquisitionError(f"{label}: cannot resolve {path}: {exc}") from exc
+    require(resolved == path, f"{label}: path is not canonical: {path} -> {resolved}")
+    require(
+        path_is_within(resolved, root),
+        f"{label}: resolved path is outside vendor package",
+    )
+    try:
+        metadata = path.stat()
+    except OSError as exc:
+        raise AcquisitionError(f"{label}: cannot stat {path}: {exc}") from exc
+    require(stat.S_ISREG(metadata.st_mode), f"{label}: expected a regular file")
 
 
 def reject_injection_environment(environment: Mapping[str, str]) -> None:
@@ -1017,28 +1057,282 @@ def verify_registry_closure(vendor_root: Path, expected: Mapping[str, Any]) -> N
     require(canonical_bytes(rebuilt) == canonical_bytes(expected), "registry closure differs")
 
 
-def verify_vendor_packages(metadata: Mapping[str, Any], vendor_root: Path) -> None:
+RegistryPackageKey = tuple[str, str, str]
+
+
+def parse_registry_lock_checksums(raw: bytes) -> dict[RegistryPackageKey, str]:
+    """Parse the registry package identities Cargo actually locked.
+
+    This deliberately accepts only Cargo's generated v4 lockfile spelling for
+    identity-bearing fields.  A general TOML parser would admit aliases and
+    representations that Cargo did not emit and would add another unpinned
+    dependency to the direct-Xcode-Python transaction.
+    """
+
+    # @ref LLP 0143#initial-integration-input-approval — registry identities
+    # come from the bounded dedicated lock, not optional Cargo metadata fields.
+    require(isinstance(raw, bytes), "Cargo.lock: expected bytes")
+    require(0 < len(raw) <= MAX_LOCK_BYTES, "Cargo.lock: invalid byte size")
+    require(raw.endswith(b"\n"), "Cargo.lock: unterminated final line")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise AcquisitionError(f"Cargo.lock: invalid UTF-8: {exc}") from exc
+    require("\r" not in text and "\x00" not in text, "Cargo.lock: forbidden control byte")
+
+    result: dict[RegistryPackageKey, str] = {}
+    path_identities: set[tuple[str, str]] = set()
+    current: dict[str, str] | None = None
+    package_count = 0
+    saw_version = False
+
+    def finish_package() -> None:
+        nonlocal current
+        if current is None:
+            return
+        name = current.get("name")
+        version = current.get("version")
+        source = current.get("source")
+        checksum = current.get("checksum")
+        require(
+            isinstance(name, str) and SAFE_NAME.fullmatch(name) is not None,
+            "Cargo.lock package: missing or malformed name",
+        )
+        require(
+            isinstance(version, str) and SAFE_VERSION.fullmatch(version) is not None,
+            f"Cargo.lock package {name}: missing or malformed version",
+        )
+        if source is None:
+            require(
+                checksum is None,
+                f"Cargo.lock package {name} {version}: path package has checksum",
+            )
+            path_identity = (name, version)
+            require(
+                path_identity not in path_identities,
+                f"Cargo.lock: duplicate path package {name} {version}",
+            )
+            path_identities.add(path_identity)
+        else:
+            require(
+                LOCK_SOURCE.fullmatch(source) is not None,
+                f"Cargo.lock package {name} {version}: malformed source",
+            )
+            require(
+                source.startswith("registry+"),
+                f"Cargo.lock package {name} {version}: Git or unknown source is forbidden",
+            )
+            require(
+                isinstance(checksum, str) and HEX_64.fullmatch(checksum) is not None,
+                f"Cargo.lock registry package {name} {version}: missing or malformed checksum",
+            )
+            key = (name, version, source)
+            require(key not in result, f"Cargo.lock: duplicate registry package {name} {version}")
+            result[key] = checksum
+        current = None
+
+    for line_number, line in enumerate(text.splitlines(), 1):
+        require(
+            len(line.encode("utf-8")) <= MAX_LOCK_LINE_BYTES,
+            f"Cargo.lock:{line_number}: line exceeds bound",
+        )
+        if line == "[[package]]":
+            finish_package()
+            package_count += 1
+            require(package_count <= MAX_LOCK_PACKAGES, "Cargo.lock: too many packages")
+            current = {}
+            continue
+        if current is None:
+            if not line or line.startswith("#"):
+                continue
+            if line == "version = 4":
+                require(not saw_version, "Cargo.lock: duplicate format version")
+                saw_version = True
+                continue
+            raise AcquisitionError(f"Cargo.lock:{line_number}: unexpected top-level record")
+        if not line or line.startswith("#"):
+            continue
+        candidate = LOCK_IDENTITY_ASSIGNMENT.fullmatch(line)
+        if candidate is not None:
+            field, value = candidate.groups()
+            require(field not in current, f"Cargo.lock:{line_number}: duplicate {field}")
+            require(value, f"Cargo.lock:{line_number}: empty {field}")
+            current[field] = value
+            continue
+        if LOCK_IDENTITY_PREFIX.match(line):
+            raise AcquisitionError(
+                f"Cargo.lock:{line_number}: malformed package identity assignment"
+            )
+        require(
+            not line.startswith("["),
+            f"Cargo.lock:{line_number}: unexpected table inside package list",
+        )
+
+    finish_package()
+    require(saw_version, "Cargo.lock: missing format version 4")
+    require(package_count > 0, "Cargo.lock: no packages")
+    return result
+
+
+def reconcile_registry_package_checksums(
+    metadata: Mapping[str, Any],
+    locked: Mapping[RegistryPackageKey, str],
+) -> dict[RegistryPackageKey, str]:
+    """Bind metadata package identities to Cargo.lock checksum authority."""
+
     packages = metadata.get("packages")
     require(isinstance(packages, list), "Cargo metadata: packages must be an array")
+    resolved: dict[RegistryPackageKey, str] = {}
     for package in packages:
         require(isinstance(package, dict), "Cargo metadata: package must be an object")
         source = package.get("source")
-        if not (isinstance(source, str) and source.startswith("registry+")):
+        if source is None:
+            require(
+                package.get("checksum") is None,
+                "Cargo metadata: path package unexpectedly has a checksum",
+            )
             continue
+        require(isinstance(source, str) and source, "Cargo metadata: invalid package source")
+        require(
+            LOCK_SOURCE.fullmatch(source) is not None and source.startswith("registry+"),
+            f"Cargo metadata: Git or unknown dependency source is forbidden: {source}",
+        )
         name = validate_name(package.get("name"), "registry package name")
         version = package.get("version")
-        require(isinstance(version, str) and version, f"registry package {name}: bad version")
-        checksum = package.get("checksum")
-        require(isinstance(checksum, str) and HEX_64.fullmatch(checksum), f"{name}: bad checksum")
-        directory = vendor_root / f"{name}-{version}"
+        require(
+            isinstance(version, str) and SAFE_VERSION.fullmatch(version) is not None,
+            f"registry package {name}: bad version",
+        )
+        key = (name, version, source)
+        require(key not in resolved, f"Cargo metadata: duplicate registry package {name} {version}")
+        require(key in locked, f"{name} {version}: registry package is absent from Cargo.lock")
+        expected = locked[key]
+        require(
+            isinstance(expected, str) and HEX_64.fullmatch(expected) is not None,
+            f"{name} {version}: Cargo.lock checksum authority is malformed",
+        )
+        metadata_checksum = package.get("checksum")
+        require(
+            metadata_checksum is None
+            or (
+                isinstance(metadata_checksum, str)
+                and HEX_64.fullmatch(metadata_checksum) is not None
+            ),
+            f"{name} {version}: malformed Cargo metadata checksum",
+        )
+        require(
+            metadata_checksum is None or metadata_checksum == expected,
+            f"{name} {version}: Cargo metadata checksum differs from Cargo.lock",
+        )
+        resolved[key] = expected
+    return resolved
+
+
+def verify_vendor_packages(
+    metadata: Mapping[str, Any],
+    vendor_root: Path,
+    locked: Mapping[RegistryPackageKey, str],
+) -> None:
+    reconcile_registry_package_checksums(metadata, locked)
+    require(
+        vendor_root.is_dir() and not vendor_root.is_symlink(),
+        "vendor closure root is invalid",
+    )
+    records: list[tuple[str, str, str]] = []
+    expected_directories: set[str] = set()
+    expected_directory_casefolds: set[str] = set()
+    for key, checksum in locked.items():
+        require(
+            isinstance(key, tuple)
+            and len(key) == 3
+            and all(isinstance(item, str) for item in key),
+            "Cargo.lock checksum authority has malformed package identity",
+        )
+        name, version, source = key
+        validate_name(name, "Cargo.lock registry package name")
+        require(
+            SAFE_VERSION.fullmatch(version) is not None,
+            f"Cargo.lock registry package {name}: bad version",
+        )
+        require(
+            LOCK_SOURCE.fullmatch(source) is not None and source.startswith("registry+"),
+            f"Cargo.lock registry package {name}: bad source",
+        )
+        require(
+            isinstance(checksum, str) and HEX_64.fullmatch(checksum) is not None,
+            f"Cargo.lock registry package {name} {version}: bad checksum",
+        )
+        directory_name = f"{name}-{version}"
+        require(
+            directory_name not in expected_directories,
+            f"{name} {version}: duplicate vendor directory identity",
+        )
+        # @ref LLP 0143#initial-integration-input-approval — vendor package
+        # identities must remain unique on both case-sensitive and folded hosts.
+        directory_casefold = directory_name.casefold()
+        require(
+            directory_casefold not in expected_directory_casefolds,
+            f"{name} {version}: case-folded vendor directory collision",
+        )
+        expected_directories.add(directory_name)
+        expected_directory_casefolds.add(directory_casefold)
+        records.append((directory_name, name, checksum))
+
+    actual_directories: set[str] = set()
+    actual_directory_casefolds: set[str] = set()
+    try:
+        top_level = list(os.scandir(vendor_root))
+    except OSError as exc:
+        raise AcquisitionError(f"cannot enumerate vendor closure root: {exc}") from exc
+    for entry in top_level:
+        try:
+            entry_metadata = entry.stat(follow_symlinks=False)
+        except OSError as exc:
+            raise AcquisitionError(f"cannot stat vendor closure entry {entry.path}: {exc}") from exc
+        require(
+            stat.S_ISDIR(entry_metadata.st_mode),
+            f"vendor closure top-level entry is not a directory: {entry.path}",
+        )
+        require(entry.name not in actual_directories, "duplicate vendor top-level entry")
+        entry_casefold = entry.name.casefold()
+        require(
+            entry_casefold not in actual_directory_casefolds,
+            "case-folded vendor top-level entry collision",
+        )
+        actual_directories.add(entry.name)
+        actual_directory_casefolds.add(entry_casefold)
+    require(
+        actual_directories == expected_directories,
+        "vendor closure top-level package set differs from Cargo.lock",
+    )
+
+    for directory_name, name, checksum in records:
+        directory = vendor_root / directory_name
         require(directory.is_dir() and not directory.is_symlink(), f"{name}: missing vendor directory")
         checksum_path = directory / ".cargo-checksum.json"
         raw = read_bounded_regular(checksum_path, 16 * 1024 * 1024, f"{name} checksum")
+
+        # @ref LLP 0143#initial-integration-input-approval — duplicate JSON
+        # names may not let the parser and checksum verifier see different bytes.
+        def reject_duplicate_key(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            parsed: dict[str, Any] = {}
+            for key, value in pairs:
+                if key in parsed:
+                    raise AcquisitionError(
+                        f"{name}: duplicate .cargo-checksum.json key: {key}"
+                    )
+                parsed[key] = value
+            return parsed
+
         try:
-            record = json.loads(raw)
+            record = json.loads(raw, object_pairs_hook=reject_duplicate_key)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise AcquisitionError(f"{name}: invalid .cargo-checksum.json: {exc}") from exc
         require(isinstance(record, dict), f"{name}: checksum record must be an object")
+        require(
+            set(record) == {"files", "package"},
+            f"{name}: checksum record keys differ from files/package",
+        )
         require(record.get("package") == checksum, f"{name}: package checksum mismatch")
         files = record.get("files")
         require(isinstance(files, dict), f"{name}: checksum files must be an object")
@@ -1269,6 +1563,7 @@ def prove_gitlinks_unreachable(
 def canonical_resolved_graph(
     metadata: Mapping[str, Any],
     *,
+    registry_checksums: Mapping[RegistryPackageKey, str],
     roots: Sequence[tuple[str, Path]],
     expose_repository: GitRepository,
     exact_repository: GitRepository,
@@ -1282,6 +1577,12 @@ def canonical_resolved_graph(
     require(isinstance(resolve, dict), "Cargo metadata: resolve must be an object")
     nodes_raw = resolve.get("nodes")
     require(isinstance(nodes_raw, list), "Cargo metadata: resolve.nodes must be an array")
+    resolved_registry_checksums = reconcile_registry_package_checksums(
+        metadata, registry_checksums
+    )
+    vendor_roots = [root for token, root in roots if token == "<CLOSURE>"]
+    require(len(vendor_roots) == 1, "canonical graph requires exactly one vendor root")
+    vendor_root = canonical_existing_dir(vendor_roots[0], "canonical graph vendor root")
 
     packages: list[dict[str, Any]] = []
     cargo_to_logical: dict[str, str] = {}
@@ -1297,8 +1598,24 @@ def canonical_resolved_graph(
         require(isinstance(version, str) and version, f"{name}: missing version")
         require(isinstance(manifest_path, str), f"{name}: missing manifest_path")
         manifest_physical = Path(manifest_path)
-        manifest_logical = map_canonical_path(manifest_physical, roots, f"{name} manifest")
         source = raw.get("source")
+        registry_directory: Path | None = None
+        if source is not None:
+            require(
+                SAFE_VERSION.fullmatch(version) is not None,
+                f"{name}: registry version is malformed",
+            )
+            registry_directory = vendor_root / f"{name}-{version}"
+            canonical_existing_dir(registry_directory, f"{name} vendor directory")
+            expected_manifest = registry_directory / "Cargo.toml"
+            require(
+                manifest_physical == expected_manifest,
+                f"{name}: registry manifest path differs from vendor identity",
+            )
+            require_canonical_regular_within(
+                manifest_physical, registry_directory, f"{name} registry manifest"
+            )
+        manifest_logical = map_canonical_path(manifest_physical, roots, f"{name} manifest")
         logical_source = logical_package_source(source, manifest_logical)
         logical_id = package_logical_id(name, version, logical_source)
         require(cargo_id not in cargo_to_logical, f"duplicate Cargo package ID: {cargo_id}")
@@ -1334,6 +1651,12 @@ def canonical_resolved_graph(
                 f"{name}: target[{target_index}] crate_types missing",
             )
             target_physical = Path(src_path)
+            if registry_directory is not None:
+                require_canonical_regular_within(
+                    target_physical,
+                    registry_directory,
+                    f"{name} target[{target_index}]",
+                )
             target_logical = map_canonical_path(
                 target_physical, roots, f"{name} target[{target_index}]"
             )
@@ -1408,13 +1731,10 @@ def canonical_resolved_graph(
             manifest_identity = {"sha256": sha256_file(manifest_physical)}
             repository = None
 
-        checksum = raw.get("checksum")
         if source is not None:
-            require(
-                isinstance(checksum, str) and HEX_64.fullmatch(checksum),
-                f"{name}: registry checksum is missing",
-            )
+            checksum = resolved_registry_checksums[(name, version, source)]
         else:
+            checksum = raw.get("checksum")
             require(checksum is None, f"{name}: path package unexpectedly has a checksum")
         record: dict[str, Any] = {
             "checksum": checksum,
@@ -2179,6 +2499,7 @@ def acquire(options: argparse.Namespace) -> dict[str, Any]:
         runner.generate_lockfile()
         lock = read_bounded_regular(workspace / "Cargo.lock", MAX_LOCK_BYTES, "integration lock")
         integration_lock_sha256 = sha256_bytes(lock)
+        registry_checksums = parse_registry_lock_checksums(lock)
         runner.vendor_dependencies()
         require(vendor.is_dir() and not vendor.is_symlink(), "Cargo vendor did not create closure")
         config_dir = workspace / ".cargo"
@@ -2212,7 +2533,7 @@ def acquire(options: argparse.Namespace) -> dict[str, Any]:
             exact_repository.text("rev-parse", "HEAD:vendor/taffy") == TAFFY_TREE,
             "Exact Taffy tree changed during acquisition",
         )
-        verify_vendor_packages(metadata, vendor)
+        verify_vendor_packages(metadata, vendor, registry_checksums)
         roots = [
             ("<EXPOSE>", expose_root),
             ("<EXACT>", exact_root),
@@ -2224,6 +2545,7 @@ def acquire(options: argparse.Namespace) -> dict[str, Any]:
                 require(not paths_overlap(first, second), "canonical graph roots overlap")
         graph = canonical_resolved_graph(
             metadata,
+            registry_checksums=registry_checksums,
             roots=roots,
             expose_repository=expose_repository,
             exact_repository=exact_repository,

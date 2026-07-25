@@ -6,8 +6,8 @@ ledger for the bounded Exact producer-to-Expose host vertical -->
 **Plan status:** Accepted
 **Execution state:** `REOPENED_PREFLIGHT_PENDING`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours hard cap; 8.69 cumulatively consumed (6.97
-before the first reopening), 31.31 remains available; the cap does not reset
+**Budget:** 40.00 person-hours hard cap; 10.06 cumulatively consumed (6.97
+before the first reopening), 29.94 remains available; the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -23,6 +23,7 @@ before the first reopening), 31.31 remains available; the cap does not reset
 | Acceptance record | `llp/acceptance-records/2026-07-25-llp-0143-acceptance.md` |
 | V1 failed transaction receipt | `docs/exact-native-host-runs/20260725T212122Z-initial-acquisition/receipt.v1.json` |
 | V2 failed transaction receipt | `docs/exact-native-host-runs/20260725T222450Z-initial-acquisition-v2/receipt.v1.json` |
+| V3 failed transaction receipt | `docs/exact-native-host-runs/20260725T232507Z-initial-acquisition-v3/receipt.v1.json` |
 
 At `2026-07-25T19:16:40Z`, Charlie Cheever explicitly accepted the exact Plan
 blob and separately authorized:
@@ -328,6 +329,84 @@ person_hours_used=8.69
 person_hours_remaining=31.31
 ```
 
+## V3 attempt disposition
+
+V3 is an immutable failed attempt within the still-open bounded acquisition
+campaign; it is not a reusable transaction identity and is not yet a terminal
+Plan outcome.
+
+- **Precondition passed:** standalone read-only preflight returned
+  `status=PREFLIGHT_PASS` before either v3 marker existed. The direct Xcode
+  Python launcher, runtime, and 1,810-entry resource tree matched the
+  previously pinned identities. `expo-build-1000` reported
+  1,793,046,532,096 available bytes, 264,075,157,504 available memory bytes,
+  load `0.0`, and 96 processors.
+- **Exactly-once result:** the first and only v3 `run` started at
+  `2026-07-25T23:25:07Z` and failed at `2026-07-25T23:26:58Z`. V3 is consumed
+  and was not rerun.
+- **Observed:** the terminal receipt records status `FAILED`, phase
+  `dependency-acquisition`, and
+  `TransactionError: dependency acquisition: command failed (2):
+  stderr='error=addr2line: bad checksum\n';
+  stdout='status=ACQUISITION_FAILED\n'`.
+- **Durable receipt:** the external receipt is 21,559 bytes with SHA-256
+  `b7ab1dd6fe3773808c1c82ac500eeb7d9b563ea353cbfc8e5d3423214bfaa062`.
+  The repository evidence copy named in `Fixed authority` is byte-for-byte
+  identical.
+- **Succeeded native evidence:** both native captures again match v1/v2
+  exactly. The macOS host manifest is 31,396 bytes at SHA-256
+  `a35fca5d96a801952ef6a1315ad789a9d936403f8b89d9b779eac2ee4d8b8242`
+  and binds the 11,542,753-byte closure
+  `82b62d948d568ffb6322fe6ba03221936e260d5bf817034ca76c2ac560e7da09`.
+  The Ubuntu manifest is 28,045 bytes at SHA-256
+  `21425de0d19d3f360bf630976ac0e2555fa7e976194a398b05a2d8e11d78e28d`
+  and binds the 2,513,608-byte closure
+  `81ad0e3f7003c6530a9964f463cedfd73a768ad13d8deb069bf408a907480f73`.
+- **Absent evidence and stopped scope:** the v3 Cargo CAS and workspace parent
+  are empty. The dedicated lock, graph, input lock, generated host-manifest
+  copies, compiled objects, linked binary, and integration execution are
+  absent. The pristine Expose and Exact clones remain clean.
+- **Root cause:** real Cargo 1.93.1 completed `generate-lockfile`, dependency
+  vendoring, and offline metadata. Cargo metadata format 1 does not supply a
+  registry-package checksum field; the verifier nevertheless required that
+  field and failed on `addr2line`, the first registry package encountered.
+  The generated lock records `addr2line` 0.26.1 at checksum
+  `59317f77929f0e679d39364702289274de2f0f0b22cbf50b2b8cff2169a0b27a`,
+  and the locally cached crate bytes match it. This is not evidence of a
+  corrupt crate.
+- **Retained correction:** derive each registry checksum from a strict parse
+  of the generated dedicated lock, join it exactly by package name, version,
+  and source to Cargo metadata, require the vendored
+  `.cargo-checksum.json.package` value and complete per-file checksum set to
+  match, and place only that lock-derived checksum in the canonical graph.
+  Missing, extra, duplicate, malformed, or conflicting identities remain
+  fatal.
+- **Host/static proof:** 62 direct-Xcode-Python acquisition/orchestrator
+  fixtures pass. A real Cargo 1.93.1 offline fixture with one active and one
+  disabled optional dependency proved that `cargo vendor --versioned-dirs`
+  materializes exactly every locked registry package while the active
+  metadata graph is a strict subset. Registry manifests and every target are
+  now confined to their exact checksum-verified package directory; duplicate
+  checksum-record keys, unknown checksum-record fields, lexical or symlink
+  escapes, and exact or case-folded package-directory collisions fail closed.
+  Independent review found no remaining pre-v4 blocker. The 78 ordinary
+  workspace tests, strict Clippy, LLP reference check, whitespace check, and
+  `./dev check` also pass.
+
+The next permitted transaction is v4, after the retained correction passes
+host/static fixtures and a fresh standalone preflight:
+
+```text
+execution_state=REOPENED_PREFLIGHT_PENDING
+next_transaction=v4
+receipt=/Users/ccheever/expose-build/llp0143/initial-acquisition-receipt-v4.json
+local_transaction=/Users/ccheever/expose-build/llp0143/transaction-v4
+remote_transaction=/var/cache/expose-build/llp0143-initial-acquisition-v4
+workspace_parent=/Users/ccheever/expose-build/llp0143/workspace-parent-v4
+cargo_cas=/Users/ccheever/expose-build/llp0143/cargo-cas-v4
+native_cas=/Users/ccheever/expose-build/llp0143/native-cas-v4
+```
+
 ## Append-only person-hour ledger
 
 Waiting for owner input or external state is not charged. Concurrent worker
@@ -381,6 +460,16 @@ needed.
 | 2026-07-25T22:28:40Z | 2026-07-25T22:32:50Z | Codex v2 evidence auditor | Independent receipt, source identity, native CAS, remote marker, absent-output, and no-retry audit | 0.07 | 8.57 | 31.43 | PASS; repository receipt copy is byte-identical |
 | 2026-07-25T22:34:23Z | 2026-07-25T22:41:31Z | Codex root | Strict query-cache suppression, fail-closed regression, v2 disposition/ledger closeout, and full host/static validation | 0.12 | 8.69 | 31.31 | 61 acquisition fixtures; strict Clippy; `./dev check`: 36 pass, 5 declared skips, 0 fail |
 | 2026-07-25T23:20:53Z | 2026-07-25T23:20:53Z | Charlie Cheever / Codex | Verbatim second reopen decision, fresh v3 grant, and advance authorization for additional independently preflighted fresh acquisition attempts recorded | 0.00 | 8.69 | 31.31 | `Second reopen and iterative acquisition authorization` above |
+| 2026-07-25T23:21:12Z | 2026-07-25T23:22:39Z | Codex authority auditor | Read-only multi-attempt authority, immutable-receipt, stop-boundary, and unchanged-cap audit | 0.02 | 8.71 | 31.29 | PASS; no Plan amendment or clarification required |
+| 2026-07-25T23:19:51Z | 2026-07-25T23:23:49Z | Codex v3 invocation auditor | Read-only v3 direct-interpreter, fresh-identity, preflight, and exactly-once invocation review | 0.07 | 8.78 | 31.22 | PASS before v3 invocation |
+| 2026-07-25T23:20:53Z | 2026-07-25T23:25:07Z | Codex v3 blocker auditor | Independent read-only v2-to-v3 blocker and fresh-root audit | 0.07 | 8.85 | 31.15 | PASS before v3 invocation |
+| 2026-07-25T23:29:39Z | 2026-07-25T23:36:15Z | Codex v3 evidence auditor | Immutable receipt, source, native-capture, absent-output, and no-retry audit | 0.11 | 8.96 | 31.04 | PASS; repository receipt copy byte-identical |
+| 2026-07-25T23:27:00Z | 2026-07-25T23:40:00Z | Codex checksum implementer | Lock-authoritative checksum join, exact lock/vendor-set verification, and fail-closed fixtures | 0.22 | 9.18 | 30.82 | 23 focused fixtures; 543 registry packages parsed from the pinned Exact lock |
+| 2026-07-25T23:28:00Z | 2026-07-25T23:40:12Z | Codex checksum design reviewer | Read-only v3 root-cause, checksum-authority, graph-subset, and vendor-path threat review | 0.20 | 9.38 | 30.62 | identified and resolved path-binding and duplicate-key blockers |
+| 2026-07-25T23:41:11Z | 2026-07-25T23:44:40Z | Codex checksum implementer | Exact registry manifest/target confinement, duplicate-key rejection, and case/path collision hardening | 0.06 | 9.44 | 30.56 | 23 focused fixtures |
+| 2026-07-25T23:41:28Z | 2026-07-25T23:45:27Z | Codex Cargo-set reviewer | Real Cargo 1.93.1 no-network lock/vendor/disabled-optional set-semantics smoke | 0.07 | 9.51 | 30.49 | vendor = lock; default graph is a strict subset |
+| 2026-07-25T23:45:44Z | 2026-07-25T23:49:32Z | Codex final pre-v4 reviewer | Read-only final checksum, closure, canonical-path, and no-compile authority audit | 0.06 | 9.57 | 30.43 | PASS; no remaining pre-v4 blocker |
+| 2026-07-25T23:20:53Z | 2026-07-25T23:50:28Z | Codex root | V3 preflight/invocation, evidence freeze, root-cause reproduction, correction review, and full host/static validation | 0.49 | 10.06 | 29.94 | v3 receipt above; 62 Python fixtures; 78 Rust tests; strict Clippy; LLP and repository checks |
 
 ### Pre-acquisition checkpoint A
 
