@@ -4,11 +4,10 @@
 ledger for the bounded Exact producer-to-Expose host vertical -->
 
 **Plan status:** Accepted
-**Execution state:** `CLOSED_OUTCOME_2`
+**Execution state:** `REOPENED_PREFLIGHT_PENDING`
 **Owner:** Charlie Cheever
 **Budget:** 40.00 person-hours hard cap; 8.69 cumulatively consumed (6.97
-before reopening), 31.31 unspent released; 0.00 remains while the gate is
-closed, and the cap does not reset
+before the first reopening), 31.31 remains available; the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -265,6 +264,70 @@ person_hours_unspent_released=31.31
 person_hours_remaining=0.00 (gate closed)
 ```
 
+## Second reopen and iterative acquisition authorization
+
+Recorded at `2026-07-25T23:20:53Z`, the first retained UTC after the owner's
+message, Charlie Cheever replied verbatim (this is not claimed as a
+finer-grained message timestamp):
+
+> Reopen LLP 0143 and authorize one fresh v3 acquisition transaction using the
+> direct Xcode framework Python, conditional on read-only preflight passing.
+>
+> If you need to do mulitple acquisition attempts to get it, doo as many as
+> you need
+
+This is the owner decision required by LLP 0143 §Outcomes to reopen the WIP
+slot after v2. The first sentence grants one fresh v3 transaction. The second
+sentence supplies advance authorization for additional sequential fresh
+acquisition transactions if a fail-closed acquisition blocker must be
+corrected before reaching the exact-byte checkpoint. It does not permit
+reusing or erasing any receipt or transaction identity.
+
+Every attempt under this authorization inherits the v3 condition and the
+constraints recorded for v2:
+
+- run standalone read-only preflight through the pinned direct Xcode framework
+  Python and require `PREFLIGHT_PASS` before creating either transaction
+  marker;
+- allocate a never-before-used `vN` receipt, local marker, remote marker,
+  workspace parent, Cargo CAS, and native CAS for each attempt;
+- consume that attempt's grant on its first `run` invocation under any
+  outcome; never invoke `run` twice against one identity;
+- after failure, freeze and copy the terminal receipt, diagnose from
+  read-only/host-static evidence, commit and validate any bounded correction,
+  and only then prepare the next fresh attempt;
+- stop the acquisition sequence immediately when
+  `INTEGRATION_INPUTS_AWAITING_OWNER` is reached. No integration compilation,
+  linking, or execution may precede Charlie's separate exact-byte approval;
+  and
+- stop for new owner/review authority rather than iterating if a correction
+  would change the Exact pin, modify Exact source, substantively amend the
+  Accepted Plan, exceed the original 40-person-hour cap, or leave the
+  acquisition boundary.
+
+The authorization does not grant a GitHub push, phone/device operation,
+integration-input approval, or later compilation/execution. It ends on the
+first successful acquisition checkpoint, owner revocation, a boundary
+requiring new authority, or the unchanged 40-person-hour ceiling.
+
+The first fresh identities are:
+
+```text
+reopened_recorded_at=2026-07-25T23:20:53Z
+execution_state=REOPENED_PREFLIGHT_PENDING
+next_transaction=v3
+transaction_authority=sequential fresh attempts until first acquisition success or governing stop
+transaction_condition=standalone read-only preflight PASS for every attempt
+receipt=/Users/ccheever/expose-build/llp0143/initial-acquisition-receipt-v3.json
+local_transaction=/Users/ccheever/expose-build/llp0143/transaction-v3
+remote_transaction=/var/cache/expose-build/llp0143-initial-acquisition-v3
+workspace_parent=/Users/ccheever/expose-build/llp0143/workspace-parent-v3
+cargo_cas=/Users/ccheever/expose-build/llp0143/cargo-cas-v3
+native_cas=/Users/ccheever/expose-build/llp0143/native-cas-v3
+person_hours_used=8.69
+person_hours_remaining=31.31
+```
+
 ## Append-only person-hour ledger
 
 Waiting for owner input or external state is not charged. Concurrent worker
@@ -317,6 +380,7 @@ needed.
 | 2026-07-25T22:28:32Z | 2026-07-25T22:34:23Z | Codex Cargo-target auditor | Independent read-only failed-phase trace and query-only rustc cache diagnosis | 0.10 | 8.50 | 31.50 | confirmed post-`generate-lockfile` `.rustc_info.json`; no compilation |
 | 2026-07-25T22:28:40Z | 2026-07-25T22:32:50Z | Codex v2 evidence auditor | Independent receipt, source identity, native CAS, remote marker, absent-output, and no-retry audit | 0.07 | 8.57 | 31.43 | PASS; repository receipt copy is byte-identical |
 | 2026-07-25T22:34:23Z | 2026-07-25T22:41:31Z | Codex root | Strict query-cache suppression, fail-closed regression, v2 disposition/ledger closeout, and full host/static validation | 0.12 | 8.69 | 31.31 | 61 acquisition fixtures; strict Clippy; `./dev check`: 36 pass, 5 declared skips, 0 fail |
+| 2026-07-25T23:20:53Z | 2026-07-25T23:20:53Z | Charlie Cheever / Codex | Verbatim second reopen decision, fresh v3 grant, and advance authorization for additional independently preflighted fresh acquisition attempts recorded | 0.00 | 8.69 | 31.31 | `Second reopen and iterative acquisition authorization` above |
 
 ### Pre-acquisition checkpoint A
 
