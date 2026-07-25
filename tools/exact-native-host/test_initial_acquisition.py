@@ -391,6 +391,56 @@ class InitialAcquisitionTests(unittest.TestCase):
             self.assertIn(transaction.REMOTE_ENDPOINT, remote.argv)
             self.assertIn("IdentitiesOnly=yes", joined)
 
+    def test_preflight_checks_effective_interpreter_environment_before_git(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            configuration, executor = self.make_fixture(Path(directory))
+            transaction.preflight(configuration, executor)
+            command = next(
+                item
+                for item in executor.commands
+                if item.label == "deep source admission"
+            )
+            helper = command.argv[3]
+            environment_check = helper.index(
+                "module.reject_injection_environment(os.environ)"
+            )
+            repository_admission = helper.index(
+                'module.GitRepository(git, expose, "Expose")'
+            )
+            self.assertLess(environment_check, repository_admission)
+            self.assertEqual(
+                dict(command.environment),
+                transaction.closed_environment("/usr/bin:/bin"),
+            )
+            self.assertFalse(configuration.receipt_path.exists())
+            self.assertFalse(configuration.local_transaction_directory.exists())
+
+    def test_nonzero_command_preserves_both_diagnostic_channels(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            program = root / "fail"
+            program.write_bytes(
+                b"#!/bin/sh\n"
+                b"printf 'acquisition-status-on-stdout\\n'\n"
+                b"printf 'launcher-detail-on-stderr\\n' >&2\n"
+                b"exit 2\n"
+            )
+            program.chmod(0o755)
+            command = transaction.Command(
+                argv=(str(program),),
+                cwd=root,
+                environment={"PATH": "/usr/bin:/bin"},
+                label="diagnostic fixture",
+                timeout_seconds=30,
+                maximum_stdout=4096,
+            )
+            with self.assertRaises(transaction.TransactionError) as raised:
+                transaction.SubprocessExecutor().execute(command)
+            message = str(raised.exception)
+            self.assertIn("command failed (2)", message)
+            self.assertIn("acquisition-status-on-stdout", message)
+            self.assertIn("launcher-detail-on-stderr", message)
+
     def test_overloaded_remote_does_not_consume_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             configuration, _ = self.make_fixture(Path(directory))

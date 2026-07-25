@@ -248,10 +248,16 @@ class SubprocessExecutor:
             len(completed.stdout) <= command.maximum_stdout,
             f"{command.label}: stdout exceeds {command.maximum_stdout} bytes",
         )
+        # @ref LLP 0143#initial-integration-input-approval — a failed
+        # single-use producer must leave the diagnostic bytes needed to name
+        # the admission boundary; the acquisition CLI deliberately emits its
+        # structured failure on stdout.
+        stderr = completed.stderr[:8192].decode("utf-8", "replace")
+        stdout = completed.stdout[:8192].decode("utf-8", "replace")
         require(
             completed.returncode == 0,
             f"{command.label}: command failed ({completed.returncode}): "
-            + completed.stderr[:8192].decode("utf-8", "replace"),
+            f"stderr={stderr!r}; stdout={stdout!r}",
         )
         return completed.stdout
 
@@ -711,6 +717,7 @@ def deep_source_admission(
 
     helper = r"""
 import importlib.util
+import os
 import pathlib
 import sys
 
@@ -720,6 +727,13 @@ if spec is None or spec.loader is None:
     raise SystemExit("cannot load acquisition verifier")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+# @ref LLP 0143#initial-integration-input-approval — inspect the environment
+# after the selected interpreter starts. Platform launchers may materialize
+# build inputs that were absent from the parent's closed environment.
+try:
+    module.reject_injection_environment(os.environ)
+except module.AcquisitionError as exc:
+    raise SystemExit(f"effective Python environment rejected: {exc}") from exc
 expose_repository = module.GitRepository(git, expose, "Expose")
 exact_repository = module.GitRepository(git, exact, "Exact")
 expose_repository.admit()

@@ -4,9 +4,9 @@
 ledger for the bounded Exact producer-to-Expose host vertical -->
 
 **Plan status:** Accepted
-**Execution state:** `IN_PROGRESS`
+**Execution state:** `CLOSED_OUTCOME_2`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours
+**Budget:** 40.00 person-hours; closed at 6.97, with 33.03 unspent released
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -20,6 +20,7 @@ ledger for the bounded Exact producer-to-Expose host vertical -->
 | Exact tree | `f900cd86e9e8c70bef8492fb87b2315133ec6b77` |
 | Named Ubuntu host | `expo-build-1000` |
 | Acceptance record | `llp/acceptance-records/2026-07-25-llp-0143-acceptance.md` |
+| Failed transaction receipt | `docs/exact-native-host-runs/20260725T212122Z-initial-acquisition/receipt.v1.json` |
 
 At `2026-07-25T19:16:40Z`, Charlie Cheever explicitly accepted the exact Plan
 blob and separately authorized:
@@ -58,6 +59,67 @@ accepted Plan:
   cannot satisfy the accepted contract, record the earliest reproducible
   Outcome 2 boundary.
 
+## Outcome-2 disposition
+
+At `2026-07-25T21:23:33Z`, LLP 0143 reached its prescribed terminal Outcome 2
+at the earliest named **dependency-acquisition environment-admission**
+boundary. This records execution of the Accepted Plan; it does not amend its
+criteria.
+
+- **Expected:** the selected Python interpreter preserves the closed parent
+  environment, the dependency producer exits zero with the exact
+  `INTEGRATION_INPUTS_AWAITING_OWNER` four-key result, and it publishes the
+  dedicated lock, canonical graph, input lock, two host-manifest copies, and
+  one Cargo-closure pointer without compiling.
+- **Observed in the immutable receipt:** the one authorized transaction
+  started at `2026-07-25T21:21:22Z`, completed and verified both native
+  captures, then the receipt-bound `acquire.py` child exited `2` in phase
+  `dependency-acquisition`. The receipt is 3,373 bytes with SHA-256
+  `e83e35eb85fec87f233c1a6416813eeba37c361fbc05c2f6591e53ae0773db92`.
+- **Independently reproduced root cause:** a read-only, no-network
+  postmortem used the receipt-identified `acquire.py`, the transaction's exact
+  closed environment, and `/usr/bin/python3 -B`. That Apple launcher
+  materialized `CPATH=/usr/local/include`,
+  `LIBRARY_PATH=/usr/local/lib`, and
+  `SDKROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk`.
+  `acquire()` therefore stopped at its first executable statement with
+  `ambient build-injection environment is set: CPATH, LIBRARY_PATH, SDKROOT`.
+  This was before path admission, temporary-workspace creation, Cargo,
+  dependency resolution, network use, compilation, linking, or execution.
+- **Receipt limitation and retained fix:** the original child printed its
+  detailed error on stdout, while the orchestrator's nonzero path retained
+  only stderr. The immutable receipt consequently preserves the phase and
+  exit code but not that inner text. The retained verifier now probes the
+  interpreter's effective environment during read-only preflight, sends
+  producer failure reasons to stderr, and records bounded stdout and stderr
+  on nonzero exits. Offline regressions cover all three properties.
+- **Succeeded evidence:** the macOS host manifest is 31,396 bytes,
+  SHA-256
+  `a35fca5d96a801952ef6a1315ad789a9d936403f8b89d9b779eac2ee4d8b8242`,
+  and binds native closure
+  `82b62d948d568ffb6322fe6ba03221936e260d5bf817034ca76c2ac560e7da09`
+  at 11,542,753 bytes. The Ubuntu host manifest is 28,045 bytes,
+  SHA-256
+  `21425de0d19d3f360bf630976ac0e2555fa7e976194a398b05a2d8e11d78e28d`,
+  and binds closure
+  `81ad0e3f7003c6530a9964f463cedfd73a768ad13d8deb069bf408a907480f73`
+  at 2,513,608 bytes.
+- **Absent evidence:** the Cargo CAS is empty. No dedicated `Cargo.lock`,
+  `input.lock`, canonical graph, generated host-manifest copies, integration
+  input acceptance record, compiled object, linked binary, or integration
+  execution exists.
+- **Remaining uncertainty:** dependency resolution and every later Exact
+  producer/adapter/window boundary were never reached. This outcome is not
+  evidence of a Cargo, network, dependency-compatibility, or Exact API defect.
+- **Owner and next experiment:** owner Charlie Cheever must explicitly reopen
+  the closed WIP slot and separately authorize any new network-capable
+  transaction. The one bounded next experiment is then to run read-only
+  preflight with the direct Xcode framework Python executable, require the
+  effective-environment probe to pass before either marker, and only under a
+  fresh one-transaction grant attempt acquisition once. The standing
+  `expo-build-*` machine authorization does not turn the consumed one-shot
+  grant into a retry.
+
 ## Append-only person-hour ledger
 
 Waiting for owner input or external state is not charged. Concurrent worker
@@ -90,6 +152,12 @@ needed.
 | 2026-07-25T21:08:30Z | 2026-07-25T21:15:30Z | Codex root | Pristine deep-source EOL stop, exact HEAD-declared CRLF admission, negatives, and full Exact rehash | 0.12 | 6.23 | 33.77 | `Declared CRLF checkout stop` below |
 | 2026-07-25T21:15:30Z | 2026-07-25T21:18:00Z | Codex root | Pinned-key preflight stop, strict ASCII key-file correction, and regression | 0.04 | 6.27 | 33.73 | `Pinned key-file encoding stop` below |
 | 2026-07-25T21:18:00Z | 2026-07-25T21:19:02Z | Codex root | Full 52-fixture acquisition regression and LLP/static validation | 0.02 | 6.29 | 33.71 | host/static PASS |
+| 2026-07-25T21:19:02Z | 2026-07-25T21:23:33Z | Codex root | Final pristine preflight, exact single authorized transaction invocation, monitoring, and terminal receipt readback | 0.08 | 6.37 | 33.63 | failed receipt above; no retry |
+| 2026-07-25T21:23:55Z | 2026-07-25T21:27:42Z | Codex postmortem reviewer | Read-only failed-receipt, exit-channel, and retained-artifact audit | 0.06 | 6.43 | 33.57 | receipt SHA-256 and diagnostic-loss finding above |
+| 2026-07-25T21:24:00Z | 2026-07-25T21:29:45Z | Codex transaction auditor | Independent read-only native-evidence/CAS/output and no-retry audit | 0.10 | 6.53 | 33.47 | both native captures revalidated; Cargo CAS empty |
+| 2026-07-25T21:24:01Z | 2026-07-25T21:28:29Z | Codex evidence auditor | Independent read-only source identities, native manifests, planned outputs, and receipt audit | 0.07 | 6.60 | 33.40 | exact succeeded/absent inventory above |
+| 2026-07-25T21:27:42Z | 2026-07-25T21:32:11Z | Codex postmortem reviewer | Read-only assessment of the controlled effective-interpreter reproduction | 0.07 | 6.67 | 33.33 | environment-admission classification above |
+| 2026-07-25T21:23:33Z | 2026-07-25T21:41:41Z | Codex root | Independent root-cause reproduction, retained preflight/diagnostic hardening, Outcome-2 evidence freeze, and full host/static validation | 0.30 | 6.97 | 33.03 | 55 acquisition fixtures; `./dev check`: 36 pass, 5 declared skips, 0 fail |
 
 ### Pre-acquisition checkpoint A
 
@@ -122,9 +190,13 @@ accepted_at=2026-07-25T19:16:40Z
 execution_started_at=2026-07-25T19:22:18Z
 first_charged_action=required machine/fleet rules and host-capacity preflight
 integration_inputs_approved_at=
-outcome=
-person_hours_used=6.29
-person_hours_remaining=33.71
+authorized_transaction_started_at=2026-07-25T21:21:22Z
+authorized_transaction_failed_at=2026-07-25T21:23:33Z
+outcome=2 (dependency-acquisition environment admission)
+outcome_closed_at=2026-07-25T21:41:41Z
+person_hours_used=6.97
+person_hours_unspent_released=33.03
+person_hours_remaining=0.00 (gate closed)
 ```
 
 ### Pre-acquisition checkpoint B

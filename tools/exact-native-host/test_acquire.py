@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib.util
+import io
 import json
 import os
 import stat
@@ -53,6 +55,23 @@ class AcquisitionUnitTests(unittest.TestCase):
         self.assertEqual(acquire.EXACT_COMMIT, "fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f")
         self.assertEqual(acquire.EXACT_TREE, "f900cd86e9e8c70bef8492fb87b2315133ec6b77")
         self.assertEqual(acquire.TAFFY_TREE, "27e0fb66d1710e895e9fe730d0bda9b8868a1a45")
+
+    def test_cli_failure_places_reason_on_stderr(self) -> None:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        options = SimpleNamespace()
+        with (
+            mock.patch.object(
+                acquire, "acquire", side_effect=acquire.AcquisitionError("fixture reason")
+            ),
+            mock.patch.object(acquire, "parser") as parser,
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            parser.return_value.parse_args.return_value = options
+            self.assertEqual(acquire.main([]), 2)
+        self.assertEqual(stdout.getvalue(), "status=ACQUISITION_FAILED\n")
+        self.assertEqual(stderr.getvalue(), "error=fixture reason\n")
 
     def test_cargo_allowlist_and_forbidden_verbs_never_execute(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -898,6 +917,17 @@ sys.stdout.buffer.write(bytes(responses[key]))
         for name in ("RUSTFLAGS", "CARGO_TARGET_X86_64_LINKER", "SDKROOT", "PKG_CONFIG_PATH"):
             with self.assertRaises(acquire.AcquisitionError):
                 acquire.reject_injection_environment({name: "injected"})
+        with self.assertRaisesRegex(
+            acquire.AcquisitionError,
+            "ambient build-injection environment is set: CPATH, LIBRARY_PATH, SDKROOT",
+        ):
+            acquire.reject_injection_environment(
+                {
+                    "CPATH": "/usr/local/include",
+                    "LIBRARY_PATH": "/usr/local/lib",
+                    "SDKROOT": "/xcode/MacOSX.sdk",
+                }
+            )
 
 
 if __name__ == "__main__":

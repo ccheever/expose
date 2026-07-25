@@ -2338,7 +2338,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
         return 0
     except AcquisitionError as exc:
         print("status=ACQUISITION_FAILED")
-        print(f"error={exc}")
+        # @ref LLP 0143#initial-integration-input-approval — the orchestrator
+        # must be able to preserve the failing admission reason even when the
+        # producer cannot return its normal four-key stdout record.
+        print(f"error={exc}", file=sys.stderr)
         return 2
 
 
