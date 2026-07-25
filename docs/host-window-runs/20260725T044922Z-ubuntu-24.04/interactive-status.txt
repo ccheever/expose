@@ -1,0 +1,14 @@
+machine_interactive_status=PASS
+viewer_transport_status=PASS
+operator_desktop_visibility_status=PASS
+operator_sequence_transcription_status=PENDING
+overall_status=PENDING_OPERATOR_SEQUENCE_CONFIRMATION
+expose_exit=0
+initial_semantics=OK
+final_semantics=ACK
+before_sha256=b6bf149359c87dd381e526c175fd081a0fd8ca9eb09375f0e74c36810cf69ec7
+after_ack_sha256=a3f668f9b22e6446ffde940b544d7a1164e8d7b7814418afa8090909f9de15cb
+viewer_framebuffer_updates=24
+viewer_rectangles=96
+viewer_pixels=2.10067_Mpixels
+input_timing_note=one-second held key/button transitions were sampled

@@ -1,0 +1,44 @@
+expose-backend-window v0.1.0 (/home/ccheever/projects/expose-clean-main/product/backend-window)
+├── expose-backend-headless feature "default"
+│   └── expose-backend-headless v0.1.0 (/home/ccheever/projects/expose-clean-main/product/backend-headless)
+│       └── expose-scene feature "default"
+│           └── expose-scene v0.1.0 (/home/ccheever/projects/expose-clean-main/product/scene)
+├── expose-scene feature "default" (*)
+├── expose-input feature "default"
+│   └── expose-input v0.1.0 (/home/ccheever/projects/expose-clean-main/product/input)
+│       └── expose-scene feature "default" (*)
+└── minifb feature "x11"
+    ├── minifb v0.28.0
+    │   ├── libc feature "default"
+    │   │   ├── libc v0.2.189
+    │   │   └── libc feature "std"
+    │   │       └── libc v0.2.189
+    │   ├── raw-window-handle feature "default"
+    │   │   └── raw-window-handle v0.6.2
+    │   └── x11-dl feature "default"
+    │       └── x11-dl v2.21.0
+    │           ├── libc feature "default" (*)
+    │           └── once_cell feature "default"
+    │               ├── once_cell v1.21.4
+    │               └── once_cell feature "std"
+    │                   ├── once_cell v1.21.4
+    │                   └── once_cell feature "alloc"
+    │                       ├── once_cell v1.21.4
+    │                       └── once_cell feature "race"
+    │                           └── once_cell v1.21.4
+    │           [build-dependencies]
+    │           └── pkg-config feature "default"
+    │               └── pkg-config v0.3.33
+    │   [build-dependencies]
+    │   └── cc feature "default"
+    │       └── cc v1.4.0
+    │           ├── find-msvc-tools feature "default"
+    │           │   └── find-msvc-tools v0.1.9
+    │           └── shlex feature "default"
+    │               ├── shlex v2.0.1
+    │               └── shlex feature "std"
+    │                   └── shlex v2.0.1
+    ├── minifb feature "libc"
+    │   └── minifb v0.28.0 (*)
+    └── minifb feature "x11-dl"
+        └── minifb v0.28.0 (*)

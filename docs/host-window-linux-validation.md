@@ -3,7 +3,13 @@
 <!-- @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — the
 visible backend must run in one named supported Linux desktop environment -->
 
-**Status:** pre-registered; not run
+**Status:** run `20260725T044922Z` clean static, viewer transport, and
+interactive machine paths passed; operator confirmed the Ubuntu desktop but
+did not transcribe the five Expose states; overall PASS not yet claimed
+
+**Evidence:** `docs/host-window-runs/20260725T044922Z-ubuntu-24.04/`
+
+Rejected preflight: `docs/host-window-runs/20260725T041820Z-ubuntu-24.04/`
 
 **Candidate environment to qualify:** Ubuntu 24.04 LTS (`x86_64`), an Xfce
 desktop session on X11 provided by TigerVNC, viewed through a loopback-only SSH

@@ -1,0 +1,11 @@
+admission_status=PASS
+source_commit=4617f828c031f8f604978df6641a7f13cf5f566c
+git_status_porcelain=<empty>
+display_number=:7
+remote_vnc_port=5907
+remote_vnc_port_before=unused
+x11_socket_before=absent
+xfce_session_file=/usr/share/xsessions/xfce.desktop
+tigervnc_version=xfce_session_version=4.18.3-1build2
+libX11_so6=/lib/x86_64-linux-gnu/libX11.so.6
+libXcursor_so1=/lib/x86_64-linux-gnu/libXcursor.so.1

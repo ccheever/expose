@@ -1,0 +1,10 @@
+machine_interactive_status=PASS
+operator_transcription_status=PENDING
+overall_status=PENDING_OPERATOR_CONFIRMATION
+expose_exit=0
+initial_semantics=OK
+final_semantics=ACK
+before_sha256=b6bf149359c87dd381e526c175fd081a0fd8ca9eb09375f0e74c36810cf69ec7
+after_ack_sha256=a3f668f9b22e6446ffde940b544d7a1164e8d7b7814418afa8090909f9de15cb
+input_timing_note=brief synthetic transitions were not sampled; one-second held key/button transitions were sampled
+capture_timing_note=the brief replay produced no state change; scrot auto-suffixed the later held-replay ACK capture, and final after-ack.png duplicates that verified frame

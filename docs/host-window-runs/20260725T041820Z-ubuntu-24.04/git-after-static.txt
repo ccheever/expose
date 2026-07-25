@@ -1,0 +1,5 @@
+git_diff_exit=0
+git_status_after=
+?? tools/stage0-check/__pycache__/
+?? tools/stock-kmi-emergency-record/__pycache__/
+?? tools/usb-trace-oracle/__pycache__/

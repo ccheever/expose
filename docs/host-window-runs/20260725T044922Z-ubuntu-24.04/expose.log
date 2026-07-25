@@ -1,0 +1,57 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running `target/debug/expose-host --window`
+Expose host window
+  Left/Right: move the orange rectangle
+  Click main surface: recolor it blue
+  Click status bar, then Enter: change OK to ACK
+  Escape or close button: exit
+
+window render baseline moving-rect v2
+frame[0].sha256=6ff2f64daef8eafa1250e44874ead6265716decc9c771fb9ec993fa59420b7a0
+frame[1].sha256=17cc5ce0100283737f69da543e80f39996638d3d8f3fca45fe8181ecdb2bd61b
+frame[2].sha256=65e37ef9b5decbd8d9d715ea68c83812bdad35ddd5cbb2caeb3cc9818f0708b0
+frame[3].sha256=cc0d6ade8c17f2bea5b1040ba76e4cd2a9464efc63aeafb216b8334ba6e336ca
+frame[4].sha256=495e79302088b20b59926fab41731f895b98f70f6766d26a39fa9f82938630bb
+frame[5].sha256=c78bbd6e6ca62b60c2b1e18fcefba24ba353f2af6627a7ebf8e32e287eae9e1c
+frame[6].sha256=793484b792f3383286484dba30b874b4001375540c8699c5641d84e92e4ff2a7
+frame[7].sha256=925707ca700f0ba28dcd62a77f4d7680f7886d5eaf27fe353d6be2e83f549295
+
+metrics v1
+host.os=linux host.arch=x86_64
+build.package=expose-host build.version=0.1.0 build.profile=debug
+backend=window
+scenario.name=moving-rect scenario.version=2
+startup_us=9767
+txn[0].apply_us=12
+txn[1].apply_us=6
+txn[2].apply_us=4
+txn[3].apply_us=3
+txn[4].apply_us=2
+txn[5].apply_us=1
+txn[6].apply_us=1
+txn[7].apply_us=1
+txn[8].apply_us=1
+frame[0].render_us=9799
+frame[1].render_us=4928
+frame[2].render_us=4879
+frame[3].render_us=4837
+frame[4].render_us=4855
+frame[5].render_us=4861
+frame[6].render_us=4859
+frame[7].render_us=4854
+memory.frame_buffer_bytes=307200
+memory.scene_layer_count=5
+
+semantics dump v1
+#1 window label="Expose Host"
+  #2 text label="EXPOSE"
+  #3 button label="Move" actions=focus,activate
+  #4 statusbar label="Status"
+    #5 text label="OK"
+
+semantics dump v1
+#1 window label="Expose Host"
+  #2 text label="EXPOSE"
+  #3 button label="Move" actions=focus,activate
+  #4 statusbar label="Status"
+    #5 text label="ACK"

@@ -1,0 +1,4 @@
+git_diff_exit=0
+git_status_after=
+
+pycache_after=

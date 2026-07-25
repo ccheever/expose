@@ -1,0 +1,4 @@
+local_listener=ssh pid 39211 TCP 127.0.0.1:15907 LISTEN
+viewer_connection=Screen Sharing pid 41618 TCP 127.0.0.1:54638 -> 127.0.0.1:15907 ESTABLISHED
+remote_connection=Xtigervnc pid 1167723 TCP 127.0.0.1:5907 <- 127.0.0.1:57596 ESTABLISHED
+transport=SSH local forward 127.0.0.1:15907 -> remote 127.0.0.1:5907

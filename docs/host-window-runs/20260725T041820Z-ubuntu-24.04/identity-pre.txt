@@ -1,0 +1,25 @@
+run_id=20260725T041820Z
+source_commit=4617f828c031f8f604978df6641a7f13cf5f566c
+git_status_porcelain=<empty>
+cargo_lock_sha256=54db9543493fe3fd8777ee588177769a1fc3c5fe092d797c435224f35bacb78e
+rustc_version_verbose=
+rustc 1.94.0 (4a4ef493e 2026-03-02)
+binary: rustc
+commit-hash: 4a4ef493e3a1488c6e321570238084b38948f6db
+commit-date: 2026-03-02
+host: x86_64-unknown-linux-gnu
+release: 1.94.0
+LLVM version: 21.1.8
+cargo_version=cargo 1.94.0 (85eff7c80 2026-01-15)
+rustfmt_version=rustfmt 1.8.0-stable (4a4ef493e3 2026-03-02)
+shellcheck_version=0.9.0
+os_release=ubuntu 24.04 (Ubuntu 24.04.4 LTS)
+uname=Linux expose-builder-pixel-a 6.8.0-100-generic #100-Ubuntu SMP PREEMPT_DYNAMIC Tue Jan 13 16:40:06 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+architecture=x86_64
+desktop=Xfce
+session_type=x11
+display_server=TigerVNC
+minifb_version=0.28.0
+minifb_features=x11
+libX11_so6=/lib/x86_64-linux-gnu/libX11.so.6
+libXcursor_so1=/lib/x86_64-linux-gnu/libXcursor.so.1

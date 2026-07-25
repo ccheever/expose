@@ -94,9 +94,14 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   readable 5×7 glyphs and synchronized visual/semantic `OK`→`ACK` state; its
   host/static tests and attended M5 readability/input observation passed at
   `2026-07-25T03:37:58Z`. See `docs/host-window.md`.
-- **Next gate:** run the pre-registered Ubuntu 24.04
-  Xfce/X11/TigerVNC interactive validation in
-  `docs/host-window-linux-validation.md`.
+- **Next gate:** rerun and obtain the five-state operator transcription for
+  Ubuntu 24.04 Xfce/X11/TigerVNC run `20260725T044922Z`. Its clean static
+  gate, frame-receiving Screen Sharing transport, loopback-only X11
+  input/pixel sequence, semantic `OK`→`ACK`, Escape exit, and teardown passed.
+  The operator confirmed the Ubuntu desktop was visible but did not transcribe
+  readable `EXPOSE`/green `OK`, left, right, blue, and yellow `ACK`; overall
+  PASS remains pending solely on that response. See
+  `docs/host-window-runs/20260725T044922Z-ubuntu-24.04/`.
   The subsequent bounded Hermes/Fabric gate is pre-registered in
   `docs/hermes-fabric-host-gate.md`.
   The gate is pinned to published React Native 0.86.0 plus its bundled Hermes

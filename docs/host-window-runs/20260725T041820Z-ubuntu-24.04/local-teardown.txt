@@ -1,0 +1,3 @@
+local_tunnel_listener_after=<none>
+local_vnc_secret_after=removed
+clipboard_after=cleared

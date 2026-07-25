@@ -1,0 +1,4 @@
+source=conversation
+operator_desktop_confirmation=ok the screen sharing is now active and i see the linux desktop (ubuntu i think)
+operator_sequence_confirmation=<not received before teardown>
+required_sequence=readable EXPOSE and green OK; left movement; right return; blue rectangle; yellow ACK

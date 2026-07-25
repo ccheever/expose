@@ -5,7 +5,8 @@ developer-visible backend presents the same scene/input fixture as CI -->
 
 **Status:** implemented; M5 macOS window creation, readable text, and
 native-input observation passed for scenario v2; supported Linux desktop
-validation pending
+static/viewer/machine validation passed; Ubuntu five-state operator
+transcription pending
 
 **Run:** `cargo run --locked -p expose-host -- --window`
 
@@ -112,7 +113,13 @@ LLP 0138 additionally requires the visible backend to run in one named,
 supported Linux desktop environment. The M5 result proves local macOS behavior
 only. The pre-registered candidate is Ubuntu 24.04 LTS with Xfce on X11 via a
 loopback-only TigerVNC session; see `docs/host-window-linux-validation.md`.
-That exact run must pass before claiming the Linux requirement complete.
+Run `20260725T044922Z` passed its clean static gate, proved a Screen Sharing
+viewer received 24 framebuffer updates, produced distinct window-only
+movement/blue/ACK frames, and exited zero through Escape. The operator
+confirmed seeing the Ubuntu desktop but did not transcribe the five Expose
+states before teardown, so the exact Linux requirement is not yet claimed
+complete. See
+`docs/host-window-runs/20260725T044922Z-ubuntu-24.04/`.
 
 The subsequent five-person-day Hermes/Fabric proof is pre-registered in
 `docs/hermes-fabric-host-gate.md`. Its effort ledger already charges the

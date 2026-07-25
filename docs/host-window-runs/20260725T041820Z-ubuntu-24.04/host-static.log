@@ -1,0 +1,415 @@
+
+== cargo fmt --all -- --check ==
+
+== cargo test --workspace --locked ==
+   Compiling expose-scene v0.1.0 (/home/ccheever/projects/expose-clean-main/product/scene)
+   Compiling pkg-config v0.3.33
+   Compiling libc v0.2.189
+   Compiling find-msvc-tools v0.1.9
+   Compiling shlex v2.0.1
+   Compiling once_cell v1.21.4
+   Compiling raw-window-handle v0.6.2
+   Compiling expose-metrics v0.1.0 (/home/ccheever/projects/expose-clean-main/product/metrics)
+   Compiling expose-semantics v0.1.0 (/home/ccheever/projects/expose-clean-main/product/semantics)
+   Compiling cc v1.4.0
+   Compiling expose-backend-headless v0.1.0 (/home/ccheever/projects/expose-clean-main/product/backend-headless)
+   Compiling expose-input v0.1.0 (/home/ccheever/projects/expose-clean-main/product/input)
+   Compiling x11-dl v2.21.0
+   Compiling minifb v0.28.0
+   Compiling expose-backend-window v0.1.0 (/home/ccheever/projects/expose-clean-main/product/backend-window)
+   Compiling expose-host v0.1.0 (/home/ccheever/projects/expose-clean-main/product/expose-host)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.04s
+     Running unittests src/lib.rs (target/debug/deps/expose_backend_headless-6f1d652c007b6600)
+
+running 9 tests
+test font5x7::tests::ascii_case_folds_and_unsupported_characters_use_replacement ... ok
+test font5x7::tests::representative_rows_and_bit_order_are_fixed ... ok
+test tests::bitmap_text_respects_layer_bounds_transform_and_opacity ... ok
+test tests::bitmap_glyphs_are_readable_and_spaces_advance ... ok
+test tests::clip_constrains_layer ... ok
+test tests::opacity_blends_with_fixed_rounding ... ok
+test tests::transform_translates_layer ... ok
+test tests::solid_fill_hits_expected_pixels ... ok
+test tests::rendering_is_deterministic_across_runs ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_backend_window-920cd9f1e9ea287c)
+
+running 5 tests
+test tests::native_keys_map_to_the_shared_input_vocabulary ... ok
+test tests::rgba_conversion_uses_documented_0rgb_encoding ... ok
+test tests::sampled_pointer_release_outside_uses_last_position ... ok
+test tests::sampled_pointer_state_emits_ordered_down_move_up ... ok
+test tests::window_backend_preserves_shared_renderer_pixels ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_host-db85577dfe825716)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/expose_host-c715cff5691d6674)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (target/debug/deps/golden-34af644f93c40795)
+
+running 3 tests
+test window_scenario_renders_to_golden_hashes ... ok
+test headless_scenario_renders_to_golden_hashes ... ok
+test repeated_runs_are_identical ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/input.rs (target/debug/deps/input-984ac6b9cd806bd4)
+
+running 3 tests
+test key_events_reach_focused_surface_and_mutate_scene ... ok
+test pointer_down_recolors_moving_layer_and_changes_pixels ... ok
+test focus_moves_between_surfaces ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/native_input.rs (target/debug/deps/native_input-bccf9ba2eede8191)
+
+running 1 test
+test sampled_native_pointer_reaches_application_and_changes_pixels ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/semantics_dump.rs (target/debug/deps/semantics_dump-65cfce222b29fecd)
+
+running 2 tests
+test scenario_semantics_dump_is_stable ... ok
+test scenario_focus_traversal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_input-036be4a4e2fa6f97)
+
+running 3 tests
+test tests::key_events_require_focus ... ok
+test tests::pointer_miss_routes_nowhere ... ok
+test tests::pointer_down_hits_topmost_and_moves_focus ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_metrics-0ba0af154d810112)
+
+running 2 tests
+test tests::identity_is_recorded ... ok
+test tests::text_format_is_stable ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_scene-786685f6133e4ed9)
+
+running 5 tests
+test hash::tests::known_vectors ... ok
+test tests::transaction_applies_atomically ... ok
+test tests::surface_hit_test_is_topmost ... ok
+test tests::transform_applies_scale_then_translate ... ok
+test tests::version_mismatch_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_semantics-91342a78046224e3)
+
+running 3 tests
+test tests::dump_is_stable ... ok
+test tests::focus_traversal_on_unfocusable_tree ... ok
+test tests::focus_traversal_wraps_both_ways ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_backend_headless
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_backend_window
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_host
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_input
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_metrics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_scene
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_semantics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+== ./dev check ==
+
+== shell-syntax (bash -n over tracked *.sh) ==
+PASS  shell-syntax (199 files)
+
+== shellcheck (severity=error, baseline: scripts/checks/shellcheck-baseline.txt) ==
+baselined legacy shellcheck errors: 4 (debt — see scripts/checks/shellcheck-baseline.txt)
+PASS  shellcheck
+
+== C host builds (cc -fsyntax-only) ==
+SKIP  c-host:macos-stage0-hid-control — needs cross-compile context on this host (missing system headers; aarch64/platform toolchain)
+PASS  c-host:drm-prop-dump
+PASS  c-phase0:expose-init
+PASS  c-phase0:expose-tool
+SKIP  c-phase0:expose_sgm_force_regulators — needs cross-compile context on this host (missing system headers; aarch64/platform toolchain)
+
+== python: usb-trace-oracle tests ==
+  PASS test_decode_collapses_runtime_pm_housekeeping
+  PASS test_decode_drops_empty_and_non_policy_sysfs_reads
+  PASS test_decode_idle_capture_without_strace
+  PASS test_decode_reads_all_strace_thread_files_once
+  PASS test_decode_stage0_events
+  PASS test_decode_synthetic_stock_capture
+usb-trace-oracle: 6/6 passed
+PASS  python-usb-trace-oracle (fallback runner; install pytest for the real thing)
+
+== script fixture tests (scripts/test-*.sh; exclusions: scripts/checks/slow-or-broken-tests.txt) ==
+PASS  script-test:test-dev-stage0-recipe-gate (1s)
+PASS  script-test:test-n-silver-cynthion-handoff-status (0s)
+PASS  script-test:test-n-silver-known-host-readiness-watch-status (0s)
+PASS  script-test:test-n-silver-known-host-readiness-watch (2s)
+PASS  script-test:test-n-silver-known-host-wrapper-guard (0s)
+PASS  script-test:test-p-green-cynthion-handoff-status (1s)
+PASS  script-test:test-p-green-cynthion-wrapper-guards (0s)
+PASS  script-test:test-p-green-diagnostic-a-operator-text (0s)
+SKIP  script-test:test-p-mustang-018-attended-preflight — excluded by manifest: hangs/times out (>30s, exit 124 under timeout); appears to wait on bench state not present on a dev host
+PASS  script-test:test-p-mustang-018-blocker-summary (8s)
+PASS  script-test:test-p-mustang-018-build-machine-wakeup-packet (3s)
+PASS  script-test:test-p-mustang-018-claim-plan (0s)
+PASS  script-test:test-p-mustang-018-dry-run-latest (0s)
+PASS  script-test:test-p-mustang-018-lock-source-ref-guard (1s)
+PASS  script-test:test-p-mustang-018-next-action (2s)
+PASS  script-test:test-p-mustang-018-review-packet (1s)
+PASS  script-test:test-p-mustang-018-reviewer-supplier-files (4s)
+PASS  script-test:test-p-mustang-018-wakeup-packet-current (4s)
+PASS  script-test:test-p-mustang-018-wakeup-packet (2s)
+PASS  script-test:test-p-mustang-d6-completion-audit (1s)
+PASS  script-test:test-p-mustang-status-d6-manifest (1s)
+PASS  script-test:test-p-mustang-watcher-source-ref-env (2s)
+PASS  script-test:test-stock-kmi-audit (9s)
+PASS  script-test:test-stock-kmi-emergency-record (13s)
+PASS  script-test:test-stock-kmi-loader (0s)
+PASS  script-test:test-stock-kmi-request-module-fixture (0s)
+PASS  script-test:test-stock-kmi-signature-policy-fixture (0s)
+
+== stage0 safety: fixture tests + recipe validator (tools/stage0-check) ==
+PASS  stage0-fixtures
+PASS  stage0-recipes (baselined known failures unchanged)
+
+== LLP reference integrity (tools/llp-check) ==
+llp-check: 141 LLP documents indexed, 856 @ref targets scanned
+
+allowlisted known-broken @refs: 103 (debt — see tools/llp-check/allowlist.txt)
+
+report-only: 67 unresolved LLP mention(s) in llp/**.md:
+  llp/0000-linked-literate-programming.explainer.md:76: LLP 9999 — no such document
+  llp/0000-linked-literate-programming.explainer.md:215: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:273: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:283: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:373: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:389: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:397: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:565: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:570: LLP 0074 — no such document
+  llp/0000-linked-literate-programming.explainer.md:575: LLP 0074 — no such document
+  ... 57 more (--verbose for all)
+
+llp-check: OK (no unresolvable @ref targets outside the allowlist)
+PASS  llp-refs
+
+== acceptance pins (scripts/validate-acceptance-pins.sh) ==
+ok: no unresolved placeholders
+ok: Stock-KMI contract section digest matches (fbe5ceee77c2f6a675294b079b54b18f8e199299708e43678ed47222bac71ab3)
+ok: all pinned headings present
+ok: content-commit blob pins verified against f029a7cba97ee860af1ba4425dc475467d80ab27
+PASS: acceptance pins valid
+PASS  acceptance-pins
+
+== rust (cargo test --workspace --locked) ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running unittests src/lib.rs (target/debug/deps/expose_backend_headless-6f1d652c007b6600)
+
+running 9 tests
+test font5x7::tests::ascii_case_folds_and_unsupported_characters_use_replacement ... ok
+test font5x7::tests::representative_rows_and_bit_order_are_fixed ... ok
+test tests::bitmap_text_respects_layer_bounds_transform_and_opacity ... ok
+test tests::bitmap_glyphs_are_readable_and_spaces_advance ... ok
+test tests::clip_constrains_layer ... ok
+test tests::opacity_blends_with_fixed_rounding ... ok
+test tests::transform_translates_layer ... ok
+test tests::solid_fill_hits_expected_pixels ... ok
+test tests::rendering_is_deterministic_across_runs ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_backend_window-920cd9f1e9ea287c)
+
+running 5 tests
+test tests::native_keys_map_to_the_shared_input_vocabulary ... ok
+test tests::rgba_conversion_uses_documented_0rgb_encoding ... ok
+test tests::sampled_pointer_release_outside_uses_last_position ... ok
+test tests::sampled_pointer_state_emits_ordered_down_move_up ... ok
+test tests::window_backend_preserves_shared_renderer_pixels ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_host-db85577dfe825716)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/expose_host-c715cff5691d6674)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (target/debug/deps/golden-34af644f93c40795)
+
+running 3 tests
+test headless_scenario_renders_to_golden_hashes ... ok
+test window_scenario_renders_to_golden_hashes ... ok
+test repeated_runs_are_identical ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/input.rs (target/debug/deps/input-984ac6b9cd806bd4)
+
+running 3 tests
+test key_events_reach_focused_surface_and_mutate_scene ... ok
+test focus_moves_between_surfaces ... ok
+test pointer_down_recolors_moving_layer_and_changes_pixels ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/native_input.rs (target/debug/deps/native_input-bccf9ba2eede8191)
+
+running 1 test
+test sampled_native_pointer_reaches_application_and_changes_pixels ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/semantics_dump.rs (target/debug/deps/semantics_dump-65cfce222b29fecd)
+
+running 2 tests
+test scenario_focus_traversal ... ok
+test scenario_semantics_dump_is_stable ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_input-036be4a4e2fa6f97)
+
+running 3 tests
+test tests::key_events_require_focus ... ok
+test tests::pointer_miss_routes_nowhere ... ok
+test tests::pointer_down_hits_topmost_and_moves_focus ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_metrics-0ba0af154d810112)
+
+running 2 tests
+test tests::identity_is_recorded ... ok
+test tests::text_format_is_stable ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_scene-786685f6133e4ed9)
+
+running 5 tests
+test hash::tests::known_vectors ... ok
+test tests::surface_hit_test_is_topmost ... ok
+test tests::transaction_applies_atomically ... ok
+test tests::transform_applies_scale_then_translate ... ok
+test tests::version_mismatch_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/expose_semantics-91342a78046224e3)
+
+running 3 tests
+test tests::dump_is_stable ... ok
+test tests::focus_traversal_on_unfocusable_tree ... ok
+test tests::focus_traversal_wraps_both_ways ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_backend_headless
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_backend_window
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_host
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_input
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_metrics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_scene
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests expose_semantics
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+PASS  rust
+
+dev check: 37 passed, 3 skipped, 0 failed

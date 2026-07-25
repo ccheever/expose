@@ -1,0 +1,11 @@
+remote_listeners=
+LISTEN 0      5      127.0.0.1:5907 0.0.0.0:*
+LISTEN 0      5          [::1]:5907    [::]:*
+listener_policy=IPv4-and-IPv6-loopback-only
+x11_socket=/tmp/.X11-unix/X7
+x11_display=:7
+dimensions=1280x800
+window_manager=_NET_SUPPORTING_WM_CHECK(WINDOW): window id # 0x600032
+xfce_session=1167731 xfce4-session
+tigervnc_process=1167723 /usr/bin/Xtigervnc :7 -interface 127.0.0.1 -localhost=1 -desktop Expose Ubuntu validation -rfbport 5907 -PasswordFile /tmp/tigervnc.T4Zy6U/vnc.passwd -SecurityTypes VncAuth -auth /home/ccheever/.Xauthority -geometry 1280x800 -depth 24
+tigervnc_package=1.13.1+dfsg-2build2
