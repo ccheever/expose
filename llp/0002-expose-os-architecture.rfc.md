@@ -37,9 +37,12 @@
 > LLP 0144.
 > The former Hermes/Fabric host slice is preserved as Expo-tier evidence but
 > is not the current renderer-host gate. LLP 0143 defines the proposed next
-> bounded Exact host vertical, but its current pin has a known public-API
-> precondition and must be amended before acceptance. Section 5 and related
-> passages below have been revised
+> bounded Exact host vertical. Exact commit
+> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies its prior source/API
+> precondition, but LLP 0143 remains a non-operative Draft pending independent
+> exact-byte review, owner acceptance, separately authorized
+> acquisition/handoff and integration-input approval, implementation, and
+> required host evidence. Section 5 and related passages below have been revised
 > accordingly. This supersedes this RFC's original Expo-primary framing;
 > passages arguing from that framing are historical rationale for the
 > secondary tier and must be read with LLP 0141's tiering.
@@ -321,8 +324,9 @@ Google's Fuchsia uses the Zircon microkernel and has a capability-based security
 ### Phase 0: Feasibility validation (weeks)
 - Boot mainline Linux on the Nothing Phone (4a) Pro, the primary bring-up target
 - Get a Wayland compositor displaying graphics with touch input
-- Land a supported public Exact streaming host-session/action API, then amend
-  and repin Draft LLP 0143 before seeking acceptance of its bounded host
+- Independently review and owner-accept the exact Draft LLP 0143 bytes that
+  pin the now-present public Exact streaming host-session/action API, then
+  clear its separate integration-input admission and prove the bounded host
   vertical
 - Validate GPU driver status (Mesa) on target hardware
 - Run only a bounded secondary-target feasibility probe (currently Pixel 10 Pro XL) once the Nothing path is understood

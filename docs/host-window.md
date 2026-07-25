@@ -121,7 +121,10 @@ Xfce/X11 environment for the LLP 0138 visible-backend requirement. See
 The bounded Hermes/Fabric proof in `docs/hermes-fabric-host-gate.md` closed
 under LLP 0138's permitted Outcome 2 at 1.44 person-days. Its host/static
 checkpoint is retained, the runtime round trip is deferred, and it gates only
-future Expo/React Native compatibility claims. The next host planning gate is
-an Exact-side public streaming host-session/action API. Draft
-`llp/0143-exact-native-expose-host-vertical.plan.md` must then be amended and
-repinned before owner review; its current bytes are blocked and non-operative.
+future Expo/React Native compatibility claims. Exact commit
+`fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now supplies the public streaming
+host-session/action façade for the next Exact host vertical. Draft
+`llp/0143-exact-native-expose-host-vertical.plan.md` pins it but remains
+non-operative pending review of the amended exact bytes, owner acceptance,
+integration-input admission, implementation, and a fresh attended Ubuntu
+native-window proof for the real Exact producer.

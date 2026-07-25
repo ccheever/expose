@@ -14,8 +14,11 @@
 > Expo/React Native remains a separate secondary compatibility tier
 > over the same framework-neutral Expose platform contracts. Hermes remains
 > the engine for Exact JS/worklet profiles and a future Expo runtime; it is
-> not the current renderer-host gate. Draft LLP 0143 records the proposed
-> bounded Exact host sequence and its known public-API precondition.
+> not the current renderer-host gate. Exact commit
+> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies Draft LLP 0143's prior
+> source/API precondition. That Plan remains non-operative pending exact-byte
+> review and owner acceptance, separately authorized acquisition/handoff and
+> integration-input approval, implementation, and required host evidence.
 
 ## Summary
 

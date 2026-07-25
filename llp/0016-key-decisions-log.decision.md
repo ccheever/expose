@@ -39,9 +39,12 @@
 > compatibility tier. The former Hermes/Fabric host slice is preserved as
 > secondary-tier evidence but is no longer the current renderer-host gate.
 > Hermes remains Exact's JS/worklet engine and the future Expo runtime. Draft
-> LLP 0143 records the proposed next bounded Exact host vertical, but its
-> current pin lacks the required public streaming session/action API and must
-> be amended and repinned before acceptance.
+> LLP 0143 records the proposed next bounded Exact host vertical. Exact commit
+> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies its prior source/API
+> precondition, but the Plan remains non-operative pending independent
+> exact-byte review, owner acceptance, separately authorized
+> acquisition/handoff and integration-input approval, implementation, and
+> required host evidence.
 
 ## Summary
 
@@ -83,9 +86,12 @@ blanket shell architecture. Draft LLP 0144 proposes separate Exact Native
 processes as the default containment boundary, keyboard-only investigation of
 compositor embedding, an independent recovery boundary, and compositor-native
 motion. None of those placement or promotion rules is Active yet. The first
-renderer-host evidence is also blocked before acceptance: Draft LLP 0143 must
-be repinned after Exact exposes a public canonical streaming
-host-session/action API.
+renderer-host evidence has not been credited yet. Exact commit
+`fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now exposes the public canonical
+streaming host-session/action API and is pinned by Draft LLP 0143; that Plan
+still requires exact-byte review and owner acceptance, separately authorized
+acquisition/handoff and integration-input approval, implementation, and
+required host evidence.
 
 ### Graphics: Vulkan + Skia (start), Vello (track)
 

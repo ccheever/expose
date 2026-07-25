@@ -31,11 +31,14 @@
 > Exact Native/no-JS profiles carry no engine; their system-UI use remains a
 > Draft LLP 0144 proposal. Expo/React Native remains a future secondary
 > compatibility tier that also uses Hermes, but Fabric bring-up is not the
-> current renderer-host gate. Blocked Draft LLP 0143 proposes the next bounded
-> Exact Native host sequence; it must be amended, repinned, reviewed, and
-> accepted after Exact supplies the missing public streaming API. Expo-primary
-> comparisons retained below are historical engine research for that future
-> tier, not current sequencing.
+> current renderer-host gate. Exact commit
+> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies Draft LLP 0143's prior
+> source/API precondition. That bounded Exact Native host Plan remains
+> non-operative pending exact-byte review and owner acceptance, separately
+> authorized acquisition/handoff and integration-input approval,
+> implementation, and required host evidence. Expo-primary comparisons
+> retained below are historical engine research for that future tier, not
+> current sequencing.
 
 ## Summary
 

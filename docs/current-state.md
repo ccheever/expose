@@ -31,10 +31,12 @@ not change that. A product-channel Decision is due by 2026-08-19.
   tier. Core Expose/Exact releases do not wait on Expo conformance. Draft LLP
   0144 separately proposes the Exact Native system-UI architecture; it is not
   yet accepted.
-- **LLP 0143** (Draft, blocked before acceptance): proposed bounded Exact
-  renderer-host counter vertical. The pinned Exact revision lacks the public
-  streaming session/action API the credited round trip requires, so these
-  bytes must be amended and repinned before owner acceptance.
+- **LLP 0143** (Draft, awaiting review and owner acceptance): proposed bounded
+  Exact renderer-host counter vertical. Exact commit
+  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now supplies the public
+  streaming session/action API and the r5 Draft pins it. No Expose
+  implementation is authorized until Charlie accepts that exact reviewed
+  pre-acceptance blob.
 - Older spine: LLP 0005 (Rust), LLP 0104 (reference-phone exit criteria),
   LLP 0120 (D6 definition, pinned at acceptance), LLP 0126/0134 (bench and
   safety rules; routing owned by LLP 0138 during the reset).
@@ -113,15 +115,34 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   blue, yellow `ACK`, zero Escape exit, and complete teardown. This closes the
   named supported-Linux visible-backend requirement. See
   `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.
-- **Next gate:** define and land a minimal public canonical Exact streaming
-  host-session/action API, then amend and repin Draft
-  `llp/0143-exact-native-expose-host-vertical.plan.md` for owner review. Do
-  not accept the current blocked Plan or copy Exact's private wire protocol.
-  A read-only recheck of clean Exact `main` at
-  `6152465455459a0786c3fe62050ba5a8809fe17b` on 2026-07-25 found the same
-  boundary: public `run_external_root()` still owns the action and shutdown
-  internally, while the live `HostCommand` and `WorkerObservation` types
-  remain crate-private.
+- **Next gate:** obtain an independent Fable-family review, then explicitly
+  accept the exact r5 Draft
+  blob `c0417a5ddb810bebbb71c2f82393273fde3f7535`
+  (SHA-256
+  `a81021127f15ef5c48939b872fbe6c8e1618790296237ba71be528c29283798c`)
+  of `llp/0143-exact-native-expose-host-vertical.plan.md`, then implement its
+  bounded host/static counter vertical. The r2 blob received Codex `READY` and
+  Fable `NOT READY`; r3 resolved Fable's four material concerns but received
+  Codex `NOT READY` on initial dependency-set admission, an unbounded
+  `NOT_STARTED` state, and native-toolchain injection. r4 closed those findings
+  but received Codex `NOT READY` because native SDK/sysroot inputs were not
+  byte-closed, protocol admission did not compare declared and decoded op
+  counts, and living LLPs retained the old API blocker. r5 adds a canonical
+  content-addressed native-toolchain/SDK closure with deny-by-default read/exec
+  admission, binds declared/decoded/materialized op counts with explicit
+  negatives, and reconciles the living corpus. Its independent Codex-family
+  binding review is `READY`; Fable-family review and exact-blob owner
+  acceptance remain pending. Exact `main` commit
+  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now exposes
+  `ExternalRootSession` with opaque projection acceptance, caller-routed
+  issued-handler actions, authenticated action receipts, and owned teardown;
+  `run_external_root()` uses the same authority. Expose must consume that
+  public seam and the pinned Exact kernel, not copy Exact's private wire
+  protocol. The pin is currently local-only and the ordinary Exact checkout
+  has an unrelated Swift modification, so credit requires a pristine detached
+  checkout, separately authorized dependency acquisition and hash-attested
+  Ubuntu handoff, then owner approval of the exact generated integration
+  lock/graph/closure/toolchain inputs before any integration compilation.
 - **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in
   `docs/hermes-fabric-host-gate.md` closed under LLP 0138's permitted Outcome
   2 at 1.44 person-days. Its frozen-input verifier, read-only builder

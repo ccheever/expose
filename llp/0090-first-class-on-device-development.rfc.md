@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
 **Revised:** 2026-07-25
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104, LLP 0119, LLP 0141
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104, LLP 0119, LLP 0141, LLP 0143, LLP 0144
 
 > **Direction note (2026-07-25):** The on-device author-to-run goal remains,
 > but this Draft's Expo-first implementation sequence is superseded. Expose
@@ -29,9 +29,12 @@ Active LLP 0141 changes the implementation center:
   reload; Exact JS/TS profiles use Hermes through `ibex`. “JavaScript is
   interpreted” is no longer a sufficient feasibility argument.
 - Exact's build, package, renderer-host, semantics/witness, and agent
-  interfaces are the primary integration points. The public streaming host
-  seam blocking Draft LLP 0143 is an upstream prerequisite for credible
-  Expose-hosted previews.
+  interfaces are the primary integration points. Exact commit
+  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies Draft LLP 0143's prior
+  public streaming source/API precondition; credible Expose-hosted previews
+  still await that Plan's exact-byte review and owner acceptance, separately
+  authorized acquisition/handoff and integration-input approval,
+  implementation, and required host evidence.
 - Expo Go/Metro/Fast Refresh ideas below remain useful design precedents and
   become implementation obligations only for a release that separately
   activates Expo/React Native compatibility.

@@ -5,10 +5,9 @@
 **Systems:** OS, Runtime, Graphics, Compositor, SDK, Apps, AI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-22
-**Revised:** 2026-07-25 (r5 — narrowed the Active decision to the
-owner-settled Exact-primary / Expo-secondary rule; moved the proposed Exact
-Native shell placement and motion architecture to Draft LLP 0144; see the
-status note and amendment ledger.)
+**Revised:** 2026-07-25 (r6 — reconcile current status after the pinned Exact
+streaming façade landed; LLP 0143 remains a non-operative Draft pending review,
+input admission, and owner acceptance; no renderer maturity claim changed.)
 (r3, 2026-07-23 — round-2 llp-super-refine feedback applied; artifacts at
 `llp/reviews/0141-exact-primary-ui-and-exact-native-shell.{fable,codex}.md`.
 Substance: compositor-embedding demoted to a keyboard-only provisional
@@ -38,7 +37,7 @@ Expo gate defined; two-mode shell hosting; Settings reclassified; service
 contracts made framework-neutral with LLP 0023/0024 authority preserved;
 "for free" withdrawn; evidence-class adoption ladder; renderer-host trust
 contract; motion coverage bar; cold/warm separated; ibex corrected.)
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0014, LLP 0016, LLP 0021, LLP 0023, LLP 0024, LLP 0031, LLP 0032, LLP 0036, LLP 0062, LLP 0069, LLP 0071, LLP 0073, LLP 0137, LLP 0138, LLP 0140, LLP 0143, LLP 0144; Exact repo: LLP 0175, LLP 0180, LLP 0297, LLP 0328, LLP 0331, LLP 0332, LLP 0334, LLP 0380, RFC 0079, RFC 0080
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0014, LLP 0016, LLP 0021, LLP 0023, LLP 0024, LLP 0031, LLP 0032, LLP 0036, LLP 0062, LLP 0069, LLP 0071, LLP 0073, LLP 0137, LLP 0138, LLP 0140, LLP 0143, LLP 0144; Exact repo: LLP 0175, LLP 0180, LLP 0297, LLP 0328, LLP 0331, LLP 0332, LLP 0333, LLP 0334, LLP 0380, RFC 0079, RFC 0080
 
 > **Activated 2026-07-25.** Charlie Cheever gave the direct owner instruction:
 > “Exact is going to be the official way to make stuff for Expose.
@@ -55,8 +54,10 @@ contract; motion coverage bar; cold/warm separated; ibex corrected.)
 > prior Draft's blanket shell mandate, process-placement choices, recovery
 > topology, or compositor-motion mapping. Those proposals moved to Draft
 > LLP 0144. The unfinished renderer host is separately evidence-gated; Draft
-> LLP 0143 is non-operative and currently has a known Exact public-API
-> precondition.
+> LLP 0143 is non-operative. Exact commit
+> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now satisfies its prior
+> public-API precondition, but the amended Plan, integration inputs, and host
+> evidence still require their own review/admission and owner acceptance.
 
 ## Summary
 
@@ -183,8 +184,9 @@ sharing a kernel.
   does not have; the Expo tier needs the Fabric/Yoga host above). The claim
   that the Exact host is the cheaper, cleaner build is a hypothesis to be
   validated by a time-boxed host vertical, not a settled fact. Draft LLP 0143
-  currently records the first proposed vertical and its known public-API
-  precondition.
+  records the first proposed vertical. Its pin-local streaming API prerequisite
+  is now present, but the Plan remains non-operative pending exact-byte review,
+  integration-input admission, and owner acceptance.
 - **Agent-native alignment.** Exact supplies strong app-local primitives —
   semantics tree and contract verification — that match
   the shape LLP 0069 already mandates (it borrowed the pattern from Exact
@@ -358,4 +360,11 @@ the owner-settled Exact-primary / optional-Expo rule. The prior Draft's Exact
 Native blanket shell mandate, process placement, recovery topology, and
 motion requirements moved to new Draft LLP 0144 rather than being attributed
 to the owner's more limited “will be useful” statement. LLP 0143 remains a
-separate non-operative evidence Plan with a known Exact API precondition.
+separate non-operative evidence Plan.
+
+**2026-07-25 (r6, current-status reconciliation):** Exact commit
+`fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` landed the public streaming
+session/action façade that LLP 0143 previously lacked. This removes that
+source/API precondition only; Draft LLP 0143 still needs reviewed exact bytes,
+owner acceptance, approved integration inputs, implementation, and host
+evidence. The Active Exact-primary decision is otherwise unchanged.
