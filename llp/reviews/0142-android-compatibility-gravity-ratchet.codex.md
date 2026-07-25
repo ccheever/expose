@@ -499,3 +499,18 @@ Keep LLP 0142 in `Review`, resolve C1–C8, clarify C9, and run another delta re
 
 VERDICT: NOT READY
 
+
+## Round 3 — 2026-07-25 (delta round)
+
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-3 capsule; session id recorded on receipt
+- **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `0733c1d` (rev 3), blob `c3418ffa22dc1e7b29198d025e4cc2c47ae21aff`
+- **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
+- **Delta protocol:** instructions enumerate the complete rev2→rev3 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING; both round-2 reviews found no PRE-EXISTING MATERIAL concern, so this round tests the rev-3 fixes and re-tests the whole under fresh eyes
+- **Capsule:** `git archive` of commit `0733c1d` extracted to a read-only session directory, structurally excluding this target's review artifacts, run journal, and orchestrator notes; capsule content hash `17bdc3037e7a07055a87b52abd747afa2c67645b4c73d76ac572410d7a36432f` (sha256 over sorted per-file sha256s)
+- **Instructions:** shared round-3 instruction file (delta enumerated inline), sha256 `fc3db01cff191bf9bffb5e8c45bf9bbcf9ad94ed66b9ba07cef9abe683713c7e`
+- **Blindness:** structural for this loop's artifacts (excluded from the capsule); confinement to the capsule directory is instruction-based and therefore self-attested; the reviewer was told which concern areas round 2 raised (in the delta framing) but shown neither round-2 review
+- **Reviser:** the orchestrating session produced rev 3 and does not review it
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
