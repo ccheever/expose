@@ -5,9 +5,9 @@
 **Systems:** OS, Runtime, Graphics, Compositor, SDK, Apps, AI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-22
-**Revised:** 2026-07-25 (r6 — reconcile current status after the pinned Exact
-streaming façade landed; LLP 0143 remains a non-operative Draft pending review,
-input admission, and owner acceptance; no renderer maturity claim changed.)
+**Revised:** 2026-07-25 (r7 — record exact-blob owner acceptance of LLP 0143;
+integration-input admission, implementation, and host evidence remain; no
+renderer maturity claim changed.)
 (r3, 2026-07-23 — round-2 llp-super-refine feedback applied; artifacts at
 `llp/reviews/0141-exact-primary-ui-and-exact-native-shell.{fable,codex}.md`.
 Substance: compositor-embedding demoted to a keyboard-only provisional
@@ -183,10 +183,11 @@ sharing a kernel.
   host on Expose (Exact's current Android host is JVM Views, which Expose
   does not have; the Expo tier needs the Fabric/Yoga host above). The claim
   that the Exact host is the cheaper, cleaner build is a hypothesis to be
-  validated by a time-boxed host vertical, not a settled fact. Draft LLP 0143
-  records the first proposed vertical. Its pin-local streaming API prerequisite
-  is now present, but the Plan remains non-operative pending exact-byte review,
-  integration-input admission, and owner acceptance.
+  validated by a time-boxed host vertical, not a settled fact. Accepted LLP
+  0143 records the first bounded vertical. Its pin-local streaming API,
+  independent reviews, owner acceptance, and operational grants are now
+  present; exact-byte integration-input admission, implementation, and host
+  evidence remain.
 - **Agent-native alignment.** Exact supplies strong app-local primitives —
   semantics tree and contract verification — that match
   the shape LLP 0069 already mandates (it borrowed the pattern from Exact
@@ -362,9 +363,16 @@ motion requirements moved to new Draft LLP 0144 rather than being attributed
 to the owner's more limited “will be useful” statement. LLP 0143 remains a
 separate non-operative evidence Plan.
 
-**2026-07-25 (r6, current-status reconciliation):** Exact commit
+**2026-07-25 (r6, source/API reconciliation):** Exact commit
 `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` landed the public streaming
 session/action façade that LLP 0143 previously lacked. This removes that
 source/API precondition only; Draft LLP 0143 still needs reviewed exact bytes,
 owner acceptance, approved integration inputs, implementation, and host
 evidence. The Active Exact-primary decision is otherwise unchanged.
+
+**2026-07-25 (r7, LLP 0143 acceptance):** Charlie Cheever accepted exact
+pre-acceptance blob `c0417a5ddb810bebbb71c2f82393273fde3f7535` after
+independent Codex- and Fable-family `READY` verdicts and separately authorized
+the bounded acquisition and `expo-build-1000` handoff. LLP 0143 is now
+`Accepted`; exact-byte integration-input approval, implementation, and host
+evidence remain.

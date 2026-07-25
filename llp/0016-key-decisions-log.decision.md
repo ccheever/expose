@@ -38,13 +38,13 @@
 > mandate. Expo/React Native remains a separate secondary
 > compatibility tier. The former Hermes/Fabric host slice is preserved as
 > secondary-tier evidence but is no longer the current renderer-host gate.
-> Hermes remains Exact's JS/worklet engine and the future Expo runtime. Draft
+> Hermes remains Exact's JS/worklet engine and the future Expo runtime.
 > LLP 0143 records the proposed next bounded Exact host vertical. Exact commit
 > `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies its prior source/API
-> precondition, but the Plan remains non-operative pending independent
-> exact-byte review, owner acceptance, separately authorized
-> acquisition/handoff and integration-input approval, implementation, and
-> required host evidence.
+> precondition. The Plan was independently reviewed and owner-accepted on
+> 2026-07-25; authorized acquisition/handoff, separate exact-byte
+> integration-input approval, implementation, and required host evidence
+> remain.
 
 ## Summary
 
@@ -88,10 +88,9 @@ compositor embedding, an independent recovery boundary, and compositor-native
 motion. None of those placement or promotion rules is Active yet. The first
 renderer-host evidence has not been credited yet. Exact commit
 `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now exposes the public canonical
-streaming host-session/action API and is pinned by Draft LLP 0143; that Plan
-still requires exact-byte review and owner acceptance, separately authorized
-acquisition/handoff and integration-input approval, implementation, and
-required host evidence.
+streaming host-session/action API and is pinned by Accepted LLP 0143. Its
+authorized acquisition/handoff, separate exact-byte integration-input
+approval, implementation, and required host evidence remain.
 
 ### Graphics: Vulkan + Skia (start), Vello (track)
 

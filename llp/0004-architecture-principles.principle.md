@@ -15,10 +15,11 @@
 > over the same framework-neutral Expose platform contracts. Hermes remains
 > the engine for Exact JS/worklet profiles and a future Expo runtime; it is
 > not the current renderer-host gate. Exact commit
-> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies Draft LLP 0143's prior
-> source/API precondition. That Plan remains non-operative pending exact-byte
-> review and owner acceptance, separately authorized acquisition/handoff and
-> integration-input approval, implementation, and required host evidence.
+> `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies LLP 0143's prior
+> source/API precondition. That Plan was independently reviewed and
+> owner-accepted on 2026-07-25; authorized acquisition/handoff, separate
+> exact-byte integration-input approval, implementation, and required host
+> evidence remain.
 
 ## Summary
 

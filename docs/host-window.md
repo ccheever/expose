@@ -123,8 +123,9 @@ under LLP 0138's permitted Outcome 2 at 1.44 person-days. Its host/static
 checkpoint is retained, the runtime round trip is deferred, and it gates only
 future Expo/React Native compatibility claims. Exact commit
 `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now supplies the public streaming
-host-session/action façade for the next Exact host vertical. Draft
-`llp/0143-exact-native-expose-host-vertical.plan.md` pins it but remains
-non-operative pending review of the amended exact bytes, owner acceptance,
-integration-input admission, implementation, and a fresh attended Ubuntu
-native-window proof for the real Exact producer.
+host-session/action façade for the next Exact host vertical. Accepted
+`llp/0143-exact-native-expose-host-vertical.plan.md` was independently
+reviewed and owner-accepted on 2026-07-25. Its generated integration inputs
+still require separate exact-byte admission before compilation; implementation
+and a fresh attended Ubuntu native-window proof for the real Exact producer
+remain.

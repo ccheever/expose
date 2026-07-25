@@ -30,11 +30,11 @@ Active LLP 0141 changes the implementation center:
   interpreted” is no longer a sufficient feasibility argument.
 - Exact's build, package, renderer-host, semantics/witness, and agent
   interfaces are the primary integration points. Exact commit
-  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies Draft LLP 0143's prior
-  public streaming source/API precondition; credible Expose-hosted previews
-  still await that Plan's exact-byte review and owner acceptance, separately
-  authorized acquisition/handoff and integration-input approval,
-  implementation, and required host evidence.
+  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies LLP 0143's prior
+  public streaming source/API precondition. That Plan was independently
+  reviewed and owner-accepted on 2026-07-25; credible Expose-hosted previews
+  still await its authorized acquisition/handoff, separate exact-byte
+  integration-input approval, implementation, and required host evidence.
 - Expo Go/Metro/Fast Refresh ideas below remain useful design precedents and
   become implementation obligations only for a release that separately
   activates Expo/React Native compatibility.

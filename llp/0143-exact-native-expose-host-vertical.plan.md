@@ -1,7 +1,7 @@
 # LLP 0143: Exact Native Expose Host Vertical
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Accepted
 **Systems:** Product, Runtime, Graphics, Input, Semantics, Build, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-25

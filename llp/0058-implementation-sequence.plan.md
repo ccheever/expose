@@ -18,13 +18,13 @@
 > explicitly deferred to a future secondary-tier activation; their checklists
 > remain here as historical planning inventory, not as current gates or
 > prerequisites for the primary path. Hermes remains Exact's JS/worklet
-> engine and the future Expo runtime. Draft LLP 0143 records the proposed
+> engine and the future Expo runtime. Accepted LLP 0143 records the proposed
 > bounded Exact host sequence. Exact commit
 > `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` satisfies its prior source/API
-> precondition, but the Plan remains non-operative pending independent
-> exact-byte review, owner acceptance, separately authorized
-> acquisition/handoff and integration-input approval, implementation, and
-> required host evidence.
+> precondition. The Plan was independently reviewed and owner-accepted on
+> 2026-07-25; authorized acquisition/handoff, separate exact-byte
+> integration-input approval, implementation, and required host evidence
+> remain.
 
 ## Overview
 
@@ -33,9 +33,10 @@ Long-range implementation inventory for turning the Expose design documents into
 This plan is now explicitly organized around **one schedule-driving goal**: clear the **Reference Phone** bar from LLP 0104 on one primary Qualcomm-family device. That means clearing LLP 0091's Bar B ("real phone viability") and enough of Bar C to make honest support claims, before treating broader platform ambitions as launch blockers.
 
 The supported public Exact streaming host-session/action API now exists at
-the commit pinned by Draft LLP 0143. The next renderer-host gates are
-independent review and exact-blob owner acceptance of that Plan, its separate
-operational authorization and integration-input approval, implementation, and
+the commit pinned by Accepted LLP 0143. Its independent review, exact-blob
+owner acceptance, and two operational grants are recorded. The next
+renderer-host gates are the authorized acquisition/handoff, separate
+exact-byte integration-input approval before compilation, implementation, and
 required evidence. Draft LLP 0144 separately owns the proposed Exact Native
 system-UI architecture. In this document, Step 4 and Step 20 are
 secondary-tier activation work and are excluded from the schedule-driving
@@ -49,10 +50,10 @@ final-user-critical work in Step 25.
 
 **Phone-lane starting point.** Scripts and docs exist
 (`phase0-getting-started.md`). The current product-side host prerequisite is
-the exact-byte review, acceptance, admission, implementation, and evidence
-sequence described by Draft LLP 0143; its Exact source/API prerequisite is
-already satisfied. This heading does not make device work a prerequisite for
-that host/static work.
+the input-admission, implementation, and evidence sequence described by
+Accepted LLP 0143; its Exact source/API, review, acceptance, and
+operational-authorization prerequisites are satisfied. This heading does not
+make device work a prerequisite for that host/static work.
 
 Nothing Phone is the only assumed primary bring-up target in Phase 0. In parallel, run a bounded feasibility probe for one non-primary research candidate per LLP 0087. The current candidate is Pixel 10 Pro XL, but it is not treated as device #2 unless it advances through the documented gates.
 
@@ -153,10 +154,10 @@ The first real phone/compositor code. Write it in Rust. This step builds the com
 This was the original Expo-primary integration milestone. Its checklist
 remains useful for a future, explicitly funded Expo/React Native compatibility
 activation, but it is **not** the current renderer-host gate and is not a
-prerequisite for the primary Exact path. Draft LLP 0143 records the
-proposed bounded Exact host vertical; its source/API precondition is satisfied,
-but its review, acceptance, admission, implementation, and evidence gates
-remain.
+prerequisite for the primary Exact path. Accepted LLP 0143 records the
+bounded Exact host vertical; its source/API, review, acceptance, and
+operational-authorization prerequisites are satisfied, but input admission,
+implementation, and evidence remain.
 
 A future activation of this step must pin the RN/Hermes/Fabric inputs and
 restore LLP 0141's published-app conformance gate before any item below
@@ -732,10 +733,10 @@ This step is only for a non-primary device that survived LLP 0087's feasibility 
 **What can be parallelized:**
 - Steps 0–3 contain serial device/compositor dependencies for the Nothing
   Phone. The bounded Exact host vertical's source/API prerequisite is
-  satisfied; execution follows only after Draft LLP 0143's exact-byte
-  acceptance, operational authorization, and integration-input admission.
-  Deferred Step 4 is not part of that serial chain. Step 0b remains separately
-  time-boxed.
+  satisfied; Accepted LLP 0143's exact-byte acceptance and operational
+  authorizations are recorded, while integration-input admission remains
+  before compilation. Deferred Step 4 is not part of that serial chain. Step
+  0b remains separately time-boxed.
 - Steps 5–9 are somewhat serial but overlap (you need IPC before services, but you can prototype services while finishing IPC)
 - Steps 10–13 (power, audio, networking, sensors) can be parallelized across people
 - Steps 14–18 (telephony, media, browser, Swift/Foundation portability, camera) can be parallelized — telephony needs audio+networking done, but browser, portability foundation work, and camera are largely independent. Media framework (Step 15) should precede browser and camera.
@@ -757,10 +758,10 @@ This step is only for a non-primary device that survived LLP 0087's feasibility 
 1. **Step 0b** — current non-primary GPU driver feasibility. A weak non-primary Vulkan path can consume time without producing a usable validation device unless it is time-boxed aggressively.
 2. **Step 1** — Nothing Phone GPU driver validation. If Turnip doesn't work on this Adreno, you're stuck.
 3. **Exact streaming host boundary and renderer-host vertical** — the pinned
-   Exact commit now exposes the canonical live session/action API; Draft LLP
-   0143 must still clear exact-byte review/acceptance and input admission, then
-   close opcode execution/layout, presentation, semantics, input/focus,
-   receipts, lifecycle, and teardown as one bounded host contract.
+   Exact commit now exposes the canonical live session/action API; Accepted LLP
+   0143 has cleared exact-byte review/acceptance and must still clear input
+   admission, then close opcode execution/layout, presentation, semantics,
+   input/focus, receipts, lifecycle, and teardown as one bounded host contract.
 4. **Step 5** — Rust Binder stack. The userspace bindings don't exist; you're writing them from scratch.
 5. **Step 14** — Telephony. Modem bring-up is notoriously painful and underdocumented.
 6. **Step 16** — Chromium build. Massive codebase, Ozone/Wayland integration, GPU sandboxing, ongoing security patches. This is a permanent maintenance burden, not a one-time build task.

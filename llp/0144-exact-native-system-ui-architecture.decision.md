@@ -5,9 +5,9 @@
 **Systems:** OS, Runtime, Graphics, Compositor, Input, Accessibility, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-25
-**Revised:** 2026-07-25 (r2 — reconcile the first-host prerequisite with the
-pinned Exact streaming façade; this Decision remains Draft and no system-UI
-architecture is accepted)
+**Revised:** 2026-07-25 (r3 — record LLP 0143 exact-blob acceptance;
+integration-input admission, implementation, and host evidence remain; this
+Decision remains Draft and no system-UI architecture is accepted)
 **Related:** LLP 0008, LLP 0010, LLP 0014, LLP 0036, LLP 0069, LLP 0071, LLP 0138, LLP 0140, LLP 0141, LLP 0143; Exact repo: LLP 0297, LLP 0331, LLP 0332, LLP 0333, LLP 0334
 
 > **Not operative while Draft.** The owner has made Exact the official,
@@ -159,12 +159,12 @@ Recorded or synthetic protocol fixtures are useful rejection evidence but do
 not replace a real pinned producer. A host counter does not promote a shell
 surface or prove mobile behavior.
 
-Draft LLP 0143 proposes the first bounded renderer-host vertical. Exact commit
+Accepted LLP 0143 defines the first bounded renderer-host vertical. Exact commit
 `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now provides the pin-local public
 streaming session/action façade that its earlier revision lacked. That removes
-the source/API precondition only: LLP 0143 remains non-operative pending review
-of its amended exact bytes, owner acceptance, exact-byte integration-input
-admission, implementation, and real host evidence.
+the source/API precondition. Independent review, exact-blob owner acceptance,
+and the operational grants are now recorded; exact-byte integration-input
+admission, implementation, and real host evidence remain.
 
 ## Reset and release discipline
 

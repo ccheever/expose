@@ -952,11 +952,14 @@ therefore offered to
 `llp/0143-exact-native-expose-host-vertical.plan.md` instead of further
 Hermes/Fabric acquisition.
 
-LLP 0143 is still `Draft`. This addendum records priority and substitution; it
-does not accept the new Plan. Implementation begins only after Charlie
-Cheever explicitly accepts the **exact bytes** of LLP 0143 and the repository
-records that identity while changing its status. If LLP 0143 is not accepted,
-the slot remains empty rather than reverting implicitly to Hermes/Fabric work.
+At the time of this addendum LLP 0143 was still `Draft`; this addendum recorded
+priority and substitution without accepting it. Charlie Cheever subsequently
+accepted the exact independently reviewed r5 blob on 2026-07-25, and the
+repository recorded that identity while changing the Plan to `Accepted`.
+Workstream C is therefore assigned to LLP 0143 under
+`llp/acceptance-records/2026-07-25-llp-0143-acceptance.md`; generated
+integration inputs still require separate exact-byte approval before
+compilation. The slot does not revert implicitly to Hermes/Fabric work.
 
 ## Addendum (2026-07-25): LLP 0142 standing architecture accepted
 
