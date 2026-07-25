@@ -226,7 +226,7 @@ check_acceptance_pins() {
 }
 
 check_rust() {
-  hdr "rust (cargo test --workspace)"
+  hdr "rust (cargo test --workspace --locked)"
   if [ ! -f Cargo.toml ]; then
     skip "rust" "no root Cargo.toml yet (product slice not landed; probe re-runs automatically once it exists)"
     return
@@ -235,7 +235,7 @@ check_rust() {
     fail "rust (Cargo.toml exists but cargo is not installed)"
     return
   fi
-  if cargo test --workspace; then
+  if cargo test --workspace --locked; then
     pass "rust"
   else
     fail "rust"

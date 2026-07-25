@@ -8,4 +8,10 @@ name = "expose_backend_window"
 path = "src/lib.rs"
 
 [dependencies]
+expose-backend-headless = { path = "../backend-headless" }
+expose-input = { path = "../input" }
 expose-scene = { path = "../scene" }
+# @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — the visible
+# Linux qualification target is Xfce/X11; keep the native dependency surface
+# aligned with that declared backend.
+minifb = { version = "=0.28.0", default-features = false, features = ["x11"] }

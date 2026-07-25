@@ -97,9 +97,9 @@ impl Color {
 pub enum Content {
     /// Solid fill of the layer rect.
     Solid(Color),
-    /// Text placeholder: each non-whitespace character renders as a solid
-    /// glyph block. No font rasterization dependency at this stage; real
-    /// glyph rendering is a later increment behind the same content variant.
+    /// Deterministic text. The base host renderer uses dependency-free fixed
+    /// bitmap glyphs so versioned fixtures do not vary with installed fonts,
+    /// locale, hinting, or antialiasing.
     GlyphBlocks { text: String, color: Color },
 }
 

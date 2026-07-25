@@ -3,8 +3,8 @@
 
 use expose_backend_headless::HeadlessBackend;
 use expose_host::{
-    handle_routed_event, initial_transaction, MOVING_LAYER, ROOT_SURFACE, STATUS_SURFACE,
-    STATUS_TEXT_LAYER, STEP_DX, TAPPED_COLOR,
+    handle_routed_event, initial_transaction, scenario_semantics_for_scene, MOVING_LAYER,
+    ROOT_SURFACE, STATUS_SURFACE, STATUS_TEXT_LAYER, STEP_DX, TAPPED_COLOR,
 };
 use expose_input::{InputEvent, InputRouter, Key, KeyEvent, KeyState, PointerEvent, PointerPhase};
 use expose_scene::backend::RenderBackend;
@@ -88,6 +88,8 @@ fn focus_moves_between_surfaces() {
     let mut scene = Scene::new();
     scene.apply(&initial_transaction()).unwrap();
     let mut router = InputRouter::new();
+    let mut backend = HeadlessBackend::new();
+    let before = backend.render(&scene, 320, 240).sha256_hex();
 
     // Tap the status surface (y >= 216) to focus it.
     router.route(&scene, pointer_down(10.0, 220.0)).unwrap();
@@ -99,6 +101,17 @@ fn focus_moves_between_surfaces() {
         Content::GlyphBlocks { text, .. } => assert_eq!(text, "ACK"),
         other => panic!("expected glyph blocks, got {other:?}"),
     }
+    let after = backend.render(&scene, 320, 240).sha256_hex();
+    assert_ne!(
+        before, after,
+        "OK to ACK must produce a visible pixel change"
+    );
+    assert!(
+        scenario_semantics_for_scene(&scene)
+            .dump()
+            .contains("#5 text label=\"ACK\""),
+        "semantic status must track the rendered scene"
+    );
 
     // Arrow keys are root-surface bindings; focused on status they no-op.
     assert!(!dispatch(&mut scene, &mut router, key(Key::ArrowRight)));

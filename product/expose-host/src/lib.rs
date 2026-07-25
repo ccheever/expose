@@ -2,7 +2,7 @@
 //! handling, and the scenario runner shared by the binary and the tests.
 //!
 // @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — the
-// versioned scenario fixture (text placeholder plus a moving rectangle over
+// versioned scenario fixture (text plus a moving rectangle over
 // fixed timesteps) is the determinism gate: it must render to identical
 // per-backend golden-image hashes across runs.
 
@@ -15,7 +15,7 @@ use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transact
 use expose_semantics::{Action, Node, NodeId, Role, SemanticsTree};
 
 pub const SCENARIO_NAME: &str = "moving-rect";
-pub const SCENARIO_VERSION: u32 = 1;
+pub const SCENARIO_VERSION: u32 = 2;
 
 pub const WIDTH: u32 = 320;
 pub const HEIGHT: u32 = 240;
@@ -37,8 +37,7 @@ pub const MOVING_COLOR: Color = Color::rgb(230, 120, 20);
 pub const TAPPED_COLOR: Color = Color::rgb(40, 120, 230);
 
 /// The initial scene as a single scripted transaction: a root surface with a
-/// solid background, a glyph-block title (text placeholder — no font
-/// rasterization yet), and a clipped, translucent moving rectangle; plus a
+/// bitmap-glyph title and a clipped, translucent moving rectangle; plus a
 /// status surface, exercising multi-surface hit-testing and focus.
 pub fn initial_transaction() -> Transaction {
     Transaction::new()
@@ -55,7 +54,7 @@ pub fn initial_transaction() -> Transaction {
         .push(Op::CreateLayer {
             surface: ROOT_SURFACE,
             layer: TITLE_LAYER,
-            rect: Rect::new(16.0, 16.0, 60.0, 12.0),
+            rect: Rect::new(16.0, 16.0, 36.0, 8.0),
             content: Content::GlyphBlocks {
                 text: "EXPOSE".to_string(),
                 color: Color::rgb(235, 235, 235),
@@ -90,7 +89,7 @@ pub fn initial_transaction() -> Transaction {
         .push(Op::CreateLayer {
             surface: STATUS_SURFACE,
             layer: STATUS_TEXT_LAYER,
-            rect: Rect::new(8.0, 6.0, 20.0, 12.0),
+            rect: Rect::new(8.0, 6.0, 18.0, 8.0),
             content: Content::GlyphBlocks {
                 text: "OK".to_string(),
                 color: Color::rgb(120, 220, 120),
@@ -160,8 +159,26 @@ fn nudge_moving_layer(scene: &Scene, dx: f32) -> Transaction {
     })
 }
 
-/// The semantic tree describing the scenario UI.
+/// The semantic tree describing the scenario UI in its initial state.
 pub fn scenario_semantics() -> SemanticsTree {
+    scenario_semantics_with_status("OK")
+}
+
+/// Derive the semantic status label from the same scene content that is
+/// rendered. This prevents input-driven visual state from diverging from the
+/// accessibility/product tree.
+///
+/// @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — visual and
+/// semantic fixtures share stable state rather than evolving independently.
+pub fn scenario_semantics_for_scene(scene: &Scene) -> SemanticsTree {
+    let status = match scene.layer(STATUS_TEXT_LAYER).map(|layer| &layer.content) {
+        Some(Content::GlyphBlocks { text, .. }) => text.as_str(),
+        _ => "",
+    };
+    scenario_semantics_with_status(status)
+}
+
+fn scenario_semantics_with_status(status: &str) -> SemanticsTree {
     SemanticsTree::new(
         Node::new(NodeId(1), Role::Window)
             .label("Expose Host")
@@ -175,7 +192,7 @@ pub fn scenario_semantics() -> SemanticsTree {
             .child(
                 Node::new(NodeId(4), Role::StatusBar)
                     .label("Status")
-                    .child(Node::new(NodeId(5), Role::Text).label("OK")),
+                    .child(Node::new(NodeId(5), Role::Text).label(status)),
             ),
     )
 }

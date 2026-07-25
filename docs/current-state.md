@@ -83,13 +83,27 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 ## Workstream 2: Host Rust product slice
 
 - **Current state:** Cargo workspace landed (`product/`: scene, input,
-  semantics, backend-headless, backend-window (stub), metrics, expose-host);
-  the headless scene/input/semantics slice renders deterministically with
-  golden SHA-256 hashes under `./dev check` on the hosted `ubuntu-24.04`
-  CI runner (floating stable Rust; toolchain pinning tracked under
-  Workstream D).
-- **Next gate:** the bounded 5-person-day Hermes/Fabric gate; then a real
-  host window in `backend-window`.
+  semantics, backend-headless, backend-window, metrics, expose-host); the
+  headless scene/input/semantics slice renders deterministically with golden
+  SHA-256 hashes under `./dev check` on the hosted `ubuntu-24.04` CI runner
+  (floating stable Rust; toolchain pinning tracked under Workstream D). A real
+  CPU-framebuffer host window now presents the same scene and routes native
+  keyboard/pointer input through the shared boundary. Local M5 macOS window
+  creation and the attended keyboard/pointer observation passed at
+  `2026-07-25T02:56:20Z` on scenario v1. Scenario v2 adds deterministic
+  readable 5×7 glyphs and synchronized visual/semantic `OK`→`ACK` state; its
+  host/static tests and attended M5 readability/input observation passed at
+  `2026-07-25T03:37:58Z`. See `docs/host-window.md`.
+- **Next gate:** run the pre-registered Ubuntu 24.04
+  Xfce/X11/TigerVNC interactive validation in
+  `docs/host-window-linux-validation.md`.
+  The subsequent bounded Hermes/Fabric gate is pre-registered in
+  `docs/hermes-fabric-host-gate.md`.
+  The gate is pinned to published React Native 0.86.0 plus its bundled Hermes
+  V1. Its five-person-day ledger conservatively charges 0.50 day for completed
+  pin/reuse/design/review work; dependency acquisition and builds have not
+  started. Host pixels are product-slice evidence, not N-CLEAR D3/D6 or an
+  item-12 bypass.
 
 ## Support gates (may block either workstream)
 

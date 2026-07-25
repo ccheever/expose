@@ -16,4 +16,5 @@ expose-scene = { path = "../scene" }
 expose-input = { path = "../input" }
 expose-semantics = { path = "../semantics" }
 expose-backend-headless = { path = "../backend-headless" }
+expose-backend-window = { path = "../backend-window" }
 expose-metrics = { path = "../metrics" }

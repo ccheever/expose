@@ -8,17 +8,13 @@
 // backend for the base slice; implements the product RenderBackend trait
 // rather than defining its own interface.
 
+mod font5x7;
+
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Content, Layer, Rect, Scene, Surface};
 
 /// Background color the framebuffer is cleared to before compositing.
 pub const CLEAR_COLOR: Color = Color::rgb(0, 0, 0);
-
-/// Placeholder glyph-block metrics (logical pixels, pre-transform). Every
-/// non-whitespace character is one solid block; whitespace only advances.
-pub const GLYPH_W: f32 = 8.0;
-pub const GLYPH_H: f32 = 12.0;
-pub const GLYPH_ADVANCE: f32 = 10.0;
 
 pub struct HeadlessBackend;
 
@@ -145,15 +141,26 @@ fn render_layer(frame: &mut Frame, surface: &Surface, surface_device: DeviceRect
             blend_rect(frame, device, clip_device, *color, layer_alpha);
         }
         Content::GlyphBlocks { text, color } => {
+            let text_clip = clip_device.intersect(local_rect_to_device(layer, surface, layer.rect));
+            if text_clip.is_empty() {
+                return;
+            }
+
             let mut pen_x = layer.rect.x;
             let pen_y = layer.rect.y;
             for ch in text.chars() {
-                if !ch.is_whitespace() {
-                    let glyph = Rect::new(pen_x, pen_y, GLYPH_W, GLYPH_H);
-                    let device = local_rect_to_device(layer, surface, glyph);
-                    blend_rect(frame, device, clip_device, *color, layer_alpha);
+                for (row, bits) in font5x7::rows(ch).iter().copied().enumerate() {
+                    for column in 0..font5x7::WIDTH {
+                        let mask = 1u8 << (font5x7::WIDTH - 1 - column);
+                        if bits & mask != 0 {
+                            let pixel =
+                                Rect::new(pen_x + column as f32, pen_y + row as f32, 1.0, 1.0);
+                            let device = local_rect_to_device(layer, surface, pixel);
+                            blend_rect(frame, device, text_clip, *color, layer_alpha);
+                        }
+                    }
                 }
-                pen_x += GLYPH_ADVANCE;
+                pen_x += font5x7::ADVANCE;
             }
         }
     }
@@ -278,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn glyph_blocks_draw_and_skip_whitespace() {
+    fn bitmap_glyphs_are_readable_and_spaces_advance() {
         let mut scene = Scene::new();
         scene
             .apply(
@@ -290,7 +297,7 @@ mod tests {
                     .push(Op::CreateLayer {
                         surface: SurfaceId(1),
                         layer: LayerId(1),
-                        rect: Rect::new(0.0, 0.0, 64.0, 12.0),
+                        rect: Rect::new(0.0, 0.0, 64.0, font5x7::LINE_HEIGHT),
                         content: Content::GlyphBlocks {
                             text: "A B".to_string(),
                             color: Color::rgb(255, 255, 255),
@@ -299,9 +306,61 @@ mod tests {
             )
             .unwrap();
         let frame = HeadlessBackend::new().render(&scene, 64, 32);
-        assert_eq!(pixel(&frame, 0, 0), [255, 255, 255, 255]); // 'A' block
-        assert_eq!(pixel(&frame, 10, 0), [0, 0, 0, 255]); // space advances
-        assert_eq!(pixel(&frame, 20, 0), [255, 255, 255, 255]); // 'B' block
+        let a: String = (0..font5x7::HEIGHT)
+            .map(|y| {
+                let row: String = (0..font5x7::WIDTH)
+                    .map(|x| {
+                        if pixel(&frame, x, y) == [255, 255, 255, 255] {
+                            '#'
+                        } else {
+                            '.'
+                        }
+                    })
+                    .collect();
+                format!("{row}\n")
+            })
+            .collect();
+        assert_eq!(
+            a,
+            concat!(".###.\n", "#...#\n", "#...#\n", "#####\n", "#...#\n", "#...#\n", "#...#\n")
+        );
+        assert_eq!(pixel(&frame, 6, 0), [0, 0, 0, 255]); // space cell
+        assert_eq!(pixel(&frame, 12, 0), [255, 255, 255, 255]); // 'B'
+    }
+
+    #[test]
+    fn bitmap_text_respects_layer_bounds_transform_and_opacity() {
+        let mut scene = Scene::new();
+        scene
+            .apply(
+                &Transaction::new()
+                    .push(Op::CreateSurface {
+                        surface: SurfaceId(1),
+                        rect: Rect::new(0.0, 0.0, 32.0, 32.0),
+                    })
+                    .push(Op::CreateLayer {
+                        surface: SurfaceId(1),
+                        layer: LayerId(1),
+                        rect: Rect::new(0.0, 0.0, 3.0, font5x7::LINE_HEIGHT),
+                        content: Content::GlyphBlocks {
+                            text: "A".to_string(),
+                            color: Color::rgb(200, 100, 50),
+                        },
+                    })
+                    .push(Op::SetTransform {
+                        layer: LayerId(1),
+                        transform: Transform::translate(5.0, 3.0),
+                    })
+                    .push(Op::SetOpacity {
+                        layer: LayerId(1),
+                        opacity: 0.5,
+                    }),
+            )
+            .unwrap();
+
+        let frame = HeadlessBackend::new().render(&scene, 32, 32);
+        assert_eq!(pixel(&frame, 6, 3), [100, 50, 25, 255]); // transformed A
+        assert_eq!(pixel(&frame, 8, 3), [0, 0, 0, 255]); // clipped by width=3
     }
 
     #[test]
