@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import importlib.util
 import json
@@ -58,17 +59,46 @@ class FakeExecutor:
         fail_label: str | None = None,
         malformed_remote_output: bool = False,
         overloaded: bool = False,
+        change_python_environment_after_acquire: bool = False,
+        mutate_python_resource_label: str | None = None,
     ) -> None:
         self.configuration = configuration
         self.fail_label = fail_label
         self.malformed_remote_output = malformed_remote_output
         self.overloaded = overloaded
+        self.change_python_environment_after_acquire = (
+            change_python_environment_after_acquire
+        )
+        self.mutate_python_resource_label = mutate_python_resource_label
         self.commands: list[transaction.Command] = []
         self.remote_host_raw = b""
         self.remote_closure_raw = b""
+        self.python_version_output = b"Python 3.9.6\n"
+        self.python_environment = transaction.closed_environment("/usr/bin:/bin")
+        module_identity = transaction.regular_file_identity(
+            configuration.python, "fixture Python module"
+        )
+        self.python_sys_path = [
+            str(configuration.python_identity_expectation.resource_root)
+        ]
+        self.python_loaded_modules = {
+            "fixture_module": {
+                "origin": module_identity["path"],
+                "sha256": module_identity["sha256"],
+                "stat": module_identity["stat"],
+                "type": "regular",
+            },
+            "sys": {"origin": "built-in", "type": "virtual"},
+        }
 
     def execute(self, command: transaction.Command) -> bytes:
         self.commands.append(command)
+        if command.label == self.mutate_python_resource_label:
+            resource = (
+                self.configuration.python_identity_expectation.resource_root
+                / "fixture.py"
+            )
+            resource.write_bytes(b"FIXTURE = 'changed during child'\\n")
         if command.label == self.fail_label:
             raise transaction.TransactionError(f"injected failure: {command.label}")
         if command.label == "Expose Git top":
@@ -93,6 +123,17 @@ class FakeExecutor:
             return (transaction.TAFFY_TREE + "\n").encode("ascii")
         if command.label == "Exact Cargo.lock SHA-256":
             return (transaction.EXACT_LOCK_SHA256 + "\n").encode("ascii")
+        if command.label == "Python version identity":
+            return self.python_version_output
+        if command.label == "Python effective identity":
+            return canonical_bytes(
+                {
+                    "environment": self.python_environment,
+                    "loaded_modules": self.python_loaded_modules,
+                    "sys_executable": str(self.configuration.python),
+                    "sys_path": self.python_sys_path,
+                }
+            )
         if command.label == "deep source admission":
             return canonical_bytes(
                 {
@@ -273,6 +314,11 @@ class FakeExecutor:
         (output / "Cargo.lock").write_bytes(lock)
         (output / "resolved-graph.v1.json").write_bytes(graph)
         (output / "input.lock").write_bytes(input_lock)
+        if self.change_python_environment_after_acquire:
+            self.python_environment = {
+                **self.python_environment,
+                "__LLP0143_POST_ACQUIRE_CHANGE": "1",
+            }
         return (
             f"status={transaction.STATUS_AWAITING_OWNER}\n"
             f"integration_lock_sha256={hashlib.sha256(lock).hexdigest()}\n"
@@ -286,6 +332,26 @@ class InitialAcquisitionTests(unittest.TestCase):
         raw = (ROOT / "known_hosts.expo-build-1000").read_bytes()
         self.assertTrue(raw.isascii())
         transaction.validate_known_hosts(raw)
+
+    def test_all_python_import_controls_except_no_bytecode_are_rejected(self) -> None:
+        controls = {
+            "PYTHONEXECUTABLE": "/bad/python",
+            "PYTHONHASHSEED": "random",
+            "PYTHONHOME": "/bad/home",
+            "PYTHONINSPECT": "1",
+            "PYTHONPATH": "/bad/imports",
+            "PYTHONSAFEPATH": "0",
+            "PYTHONSTARTUP": "/bad/startup.py",
+            "PYTHONUSERBASE": "/bad/user",
+            "PYTHONWARNINGS": "ignore",
+            "PYTHON_ARBITRARY_FUTURE_CONTROL": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        rejected = transaction.rejected_build_environment_names(controls)
+        self.assertEqual(
+            rejected,
+            sorted(set(controls) - {"PYTHONDONTWRITEBYTECODE"}),
+        )
 
     def make_fixture(
         self, base: Path, suffix: str = "one"
@@ -345,6 +411,21 @@ class InitialAcquisitionTests(unittest.TestCase):
         for directory in (workspace, cargo_cas, native_cas, receipts, transactions):
             directory.mkdir()
         fake_tool = make_executable(external / "fake-tool")
+        fake_runtime = make_executable(external / "fake-python-runtime")
+        fake_resources = external / "fake-python-resources"
+        fake_resources.mkdir()
+        (fake_resources / "fixture.py").write_bytes(b"FIXTURE = True\n")
+        resource_identity = transaction.python_resource_tree_identity(fake_resources)
+        python_identity = transaction.PythonIdentityExpectation(
+            orchestrator_executable=fake_tool,
+            selected_executable=fake_tool,
+            selected_executable_sha256=hashlib.sha256(fake_tool.read_bytes()).hexdigest(),
+            runtime=fake_runtime,
+            runtime_sha256=hashlib.sha256(fake_runtime.read_bytes()).hexdigest(),
+            resource_root=fake_resources,
+            resource_manifest_sha256=resource_identity["manifest_sha256"],
+            version_output="Python 3.9.6\n",
+        )
         configuration = transaction.Configuration(
             expose_root=expose,
             exact_root=exact,
@@ -363,21 +444,57 @@ class InitialAcquisitionTests(unittest.TestCase):
             scp=fake_tool,
             ssh_identity=fake_tool,
             minimum_remote_bytes=1,
+            python_identity_expectation=python_identity,
         )
         return configuration, FakeExecutor(configuration)
 
     def read_receipt(self, configuration: transaction.Configuration) -> dict[str, Any]:
         return json.loads(configuration.receipt_path.read_bytes())
 
+    def preflight_fixture(
+        self,
+        configuration: transaction.Configuration,
+        executor: FakeExecutor,
+    ) -> transaction.AdmittedInputs:
+        return transaction.preflight(
+            configuration,
+            executor,
+            orchestrator_executable=(
+                configuration.python_identity_expectation.orchestrator_executable
+            ),
+        )
+
+    def run_fixture(
+        self,
+        configuration: transaction.Configuration,
+        executor: FakeExecutor,
+        *,
+        clock: Any = transaction.utc_now,
+    ) -> dict[str, Any]:
+        return transaction.run_transaction(
+            configuration,
+            executor,
+            clock=clock,
+            orchestrator_executable=(
+                configuration.python_identity_expectation.orchestrator_executable
+            ),
+        )
+
     def test_read_only_preflight_uses_strict_pinned_ssh_and_writes_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             configuration, executor = self.make_fixture(Path(directory))
-            admitted = transaction.preflight(configuration, executor)
+            admitted = self.preflight_fixture(configuration, executor)
             self.assertGreater(admitted.remote_available_bytes, 1)
             self.assertFalse(configuration.receipt_path.exists())
             self.assertFalse(configuration.local_transaction_directory.exists())
             labels = [command.label for command in executor.commands]
             self.assertEqual(labels.count("remote preflight"), 1)
+            self.assertEqual(labels.count("Python version identity"), 2)
+            self.assertEqual(labels.count("Python effective identity"), 2)
+            self.assertLess(
+                labels.index("Python effective identity"),
+                labels.index("Expose Git top"),
+            )
             self.assertTrue(all("capture" not in label or "blob" in label for label in labels))
             remote = next(
                 command
@@ -391,16 +508,171 @@ class InitialAcquisitionTests(unittest.TestCase):
             self.assertIn(transaction.REMOTE_ENDPOINT, remote.argv)
             self.assertIn("IdentitiesOnly=yes", joined)
 
+    def test_python_identity_is_positive_and_receipt_bound(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            configuration, executor = self.make_fixture(Path(directory))
+            admitted = self.preflight_fixture(configuration, executor)
+            expectation = configuration.python_identity_expectation
+            self.assertEqual(
+                admitted.python_identity["orchestrator_executable"],
+                str(expectation.orchestrator_executable),
+            )
+            self.assertEqual(
+                admitted.python_identity["selected_executable_sha256"],
+                expectation.selected_executable_sha256,
+            )
+            self.assertEqual(
+                admitted.python_identity["runtime_sha256"],
+                expectation.runtime_sha256,
+            )
+            self.assertEqual(
+                admitted.python_identity["version_output"],
+                expectation.version_output,
+            )
+            self.assertEqual(
+                admitted.python_identity["resource_tree"]["manifest_sha256"],
+                expectation.resource_manifest_sha256,
+            )
+            self.assertEqual(
+                admitted.python_identity["effective_sys_path"],
+                executor.python_sys_path,
+            )
+            self.assertEqual(
+                admitted.python_identity["loaded_modules"],
+                executor.python_loaded_modules,
+            )
+            self.assertIn("selected_executable_stat", admitted.python_identity)
+            self.assertIn("runtime_stat", admitted.python_identity)
+            run_configuration = dataclasses.replace(
+                configuration,
+                receipt_path=configuration.receipt_path.with_name("run.json"),
+                local_transaction_directory=(
+                    configuration.local_transaction_directory.with_name("run")
+                ),
+            )
+            result = self.run_fixture(
+                run_configuration,
+                FakeExecutor(run_configuration),
+                clock=lambda: "2026-07-25T20:00:00Z",
+            )
+            self.assertEqual(
+                result["inputs"]["python_identity"],
+                admitted.python_identity,
+            )
+
+    def test_python_identity_mismatches_fail_before_remote_or_receipt(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            cases = (
+                "orchestrator-path",
+                "selected-path",
+                "selected-hash",
+                "runtime-hash",
+                "resource-hash",
+                "version",
+                "effective-environment",
+                "python-import-environment",
+                "sys-path-outside-resource",
+                "module-hash",
+            )
+            for index, case in enumerate(cases):
+                configuration, executor = self.make_fixture(base, f"python-{index}")
+                expectation = configuration.python_identity_expectation
+                observed = expectation.orchestrator_executable
+                if case == "orchestrator-path":
+                    other = make_executable(
+                        configuration.receipt_path.parent / "other-orchestrator"
+                    )
+                    expectation = dataclasses.replace(
+                        expectation, orchestrator_executable=other
+                    )
+                elif case == "selected-path":
+                    expectation = dataclasses.replace(
+                        expectation, selected_executable=expectation.runtime
+                    )
+                elif case == "selected-hash":
+                    expectation = dataclasses.replace(
+                        expectation, selected_executable_sha256="0" * 64
+                    )
+                elif case == "runtime-hash":
+                    expectation = dataclasses.replace(
+                        expectation, runtime_sha256="0" * 64
+                    )
+                elif case == "resource-hash":
+                    expectation = dataclasses.replace(
+                        expectation, resource_manifest_sha256="0" * 64
+                    )
+                elif case == "version":
+                    expectation = dataclasses.replace(
+                        expectation, version_output="Python 3.9.5\n"
+                    )
+                elif case == "effective-environment":
+                    executor.python_environment = {
+                        **executor.python_environment,
+                        "SDKROOT": "/untrusted/sdk",
+                    }
+                elif case == "python-import-environment":
+                    executor.python_environment = {
+                        **executor.python_environment,
+                        "PYTHONPATH": "/untrusted/imports",
+                    }
+                elif case == "sys-path-outside-resource":
+                    executor.python_sys_path.append(
+                        str(configuration.receipt_path.parent)
+                    )
+                else:
+                    executor.python_loaded_modules["fixture_module"] = {
+                        **executor.python_loaded_modules["fixture_module"],
+                        "sha256": "0" * 64,
+                    }
+                configuration = dataclasses.replace(
+                    configuration, python_identity_expectation=expectation
+                )
+                executor.configuration = configuration
+                with self.subTest(case=case):
+                    with self.assertRaises(transaction.TransactionError):
+                        transaction.preflight(
+                            configuration,
+                            executor,
+                            orchestrator_executable=observed,
+                        )
+                    self.assertNotIn(
+                        "remote preflight",
+                        [command.label for command in executor.commands],
+                    )
+                    self.assertFalse(configuration.receipt_path.exists())
+                    self.assertFalse(
+                        configuration.local_transaction_directory.exists()
+                    )
+
+    def test_selected_python_child_is_resource_tree_bracketed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            configuration, _ = self.make_fixture(Path(directory))
+            executor = FakeExecutor(
+                configuration,
+                mutate_python_resource_label="Python version identity",
+            )
+            with self.assertRaisesRegex(
+                transaction.TransactionError,
+                "resource-tree manifest SHA-256 differs",
+            ):
+                self.preflight_fixture(configuration, executor)
+            self.assertNotIn(
+                "remote preflight",
+                [command.label for command in executor.commands],
+            )
+            self.assertFalse(configuration.receipt_path.exists())
+
     def test_preflight_checks_effective_interpreter_environment_before_git(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             configuration, executor = self.make_fixture(Path(directory))
-            transaction.preflight(configuration, executor)
+            self.preflight_fixture(configuration, executor)
             command = next(
                 item
                 for item in executor.commands
                 if item.label == "deep source admission"
             )
-            helper = command.argv[3]
+            helper = command.argv[4]
             environment_check = helper.index(
                 "module.reject_injection_environment(os.environ)"
             )
@@ -412,6 +684,7 @@ class InitialAcquisitionTests(unittest.TestCase):
                 dict(command.environment),
                 transaction.closed_environment("/usr/bin:/bin"),
             )
+            self.assertEqual(command.argv[1:3], ("-I", "-B"))
             self.assertFalse(configuration.receipt_path.exists())
             self.assertFalse(configuration.local_transaction_directory.exists())
 
@@ -446,14 +719,14 @@ class InitialAcquisitionTests(unittest.TestCase):
             configuration, _ = self.make_fixture(Path(directory))
             executor = FakeExecutor(configuration, overloaded=True)
             with self.assertRaisesRegex(transaction.TransactionError, "overloaded"):
-                transaction.run_transaction(configuration, executor)
+                self.run_fixture(configuration, executor)
             self.assertFalse(configuration.receipt_path.exists())
 
     def test_positive_run_stops_at_owner_gate_and_binds_every_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             configuration, executor = self.make_fixture(Path(directory))
             before = source_file_snapshot(configuration.expose_root)
-            result = transaction.run_transaction(
+            result = self.run_fixture(
                 configuration, executor, clock=lambda: "2026-07-25T20:00:00Z"
             )
             self.assertEqual(result["status"], transaction.STATUS_AWAITING_OWNER)
@@ -480,6 +753,8 @@ class InitialAcquisitionTests(unittest.TestCase):
                 in {
                     "Exact Cargo.lock SHA-256",
                     "deep source admission",
+                    "Python version identity",
+                    "Python effective identity",
                     "local native capture",
                     "local native verify",
                     "dependency acquisition",
@@ -487,16 +762,16 @@ class InitialAcquisitionTests(unittest.TestCase):
             ]
             self.assertTrue(python_commands)
             self.assertTrue(
-                all(command.argv[1] == "-B" for command in python_commands)
+                all(command.argv[1:3] == ("-I", "-B") for command in python_commands)
             )
             lock_hash_command = next(
                 command
                 for command in executor.commands
                 if command.label == "Exact Cargo.lock SHA-256"
             )
-            self.assertEqual(lock_hash_command.argv[2], "-c")
-            self.assertIn("digest.update", lock_hash_command.argv[3])
-            self.assertNotIn("file_digest", lock_hash_command.argv[3])
+            self.assertEqual(lock_hash_command.argv[3], "-c")
+            self.assertIn("digest.update", lock_hash_command.argv[4])
+            self.assertNotIn("file_digest", lock_hash_command.argv[4])
             acquisition_command = next(
                 command
                 for command in executor.commands
@@ -505,6 +780,20 @@ class InitialAcquisitionTests(unittest.TestCase):
             self.assertEqual(
                 dict(acquisition_command.environment),
                 transaction.closed_environment("/usr/bin:/bin"),
+            )
+            labels = [command.label for command in executor.commands]
+            self.assertEqual(labels.count("Python effective identity"), 3)
+            self.assertGreater(
+                max(
+                    index
+                    for index, label in enumerate(labels)
+                    if label == "Python effective identity"
+                ),
+                labels.index("dependency acquisition"),
+            )
+            self.assertEqual(
+                receipt["evidence"]["post_acquisition_python_identity"],
+                receipt["inputs"]["python_identity"],
             )
             transfer = next(
                 command
@@ -545,7 +834,7 @@ class InitialAcquisitionTests(unittest.TestCase):
             configuration, executor = self.make_fixture(Path(directory))
             configuration.receipt_path.write_bytes(b"already consumed\n")
             with self.assertRaisesRegex(transaction.TransactionError, "already exists"):
-                transaction.run_transaction(configuration, executor)
+                self.run_fixture(configuration, executor)
             self.assertEqual(executor.commands, [])
 
     def test_dirty_source_and_existing_output_do_not_consume_receipt(self) -> None:
@@ -554,7 +843,7 @@ class InitialAcquisitionTests(unittest.TestCase):
             dirty_configuration, _ = self.make_fixture(base, "dirty")
             dirty = FakeExecutor(dirty_configuration, fail_label="Exact Git status")
             with self.assertRaisesRegex(transaction.TransactionError, "injected failure"):
-                transaction.run_transaction(dirty_configuration, dirty)
+                self.run_fixture(dirty_configuration, dirty)
             self.assertFalse(dirty_configuration.receipt_path.exists())
             self.assertNotIn(
                 "remote preflight", [command.label for command in dirty.commands]
@@ -563,7 +852,7 @@ class InitialAcquisitionTests(unittest.TestCase):
             output_configuration, output_executor = self.make_fixture(base, "output")
             (output_configuration.output_directory / "Cargo.lock").write_bytes(b"stale\n")
             with self.assertRaisesRegex(transaction.TransactionError, "output already exists"):
-                transaction.run_transaction(output_configuration, output_executor)
+                self.run_fixture(output_configuration, output_executor)
             self.assertFalse(output_configuration.receipt_path.exists())
             self.assertEqual(output_executor.commands, [])
 
@@ -574,13 +863,13 @@ class InitialAcquisitionTests(unittest.TestCase):
                 configuration, fail_label="create remote transaction marker"
             )
             with self.assertRaises(transaction.TransactionError):
-                transaction.run_transaction(configuration, first)
+                self.run_fixture(configuration, first)
             receipt = self.read_receipt(configuration)
             self.assertEqual(receipt["status"], transaction.STATUS_FAILED)
             self.assertEqual(receipt["failure"]["phase"], "create-remote-marker")
             calls_before = len(first.commands)
             with self.assertRaisesRegex(transaction.TransactionError, "already exists"):
-                transaction.run_transaction(configuration, first)
+                self.run_fixture(configuration, first)
             self.assertEqual(len(first.commands), calls_before)
 
     def test_capture_transfer_and_acquire_failures_leave_failed_receipt(self) -> None:
@@ -596,7 +885,7 @@ class InitialAcquisitionTests(unittest.TestCase):
                 executor = FakeExecutor(configuration, fail_label=label)
                 with self.subTest(label=label):
                     with self.assertRaises(transaction.TransactionError):
-                        transaction.run_transaction(configuration, executor)
+                        self.run_fixture(configuration, executor)
                     receipt = self.read_receipt(configuration)
                     self.assertEqual(receipt["status"], transaction.STATUS_FAILED)
                     self.assertIn("injected failure", receipt["failure"]["message"])
@@ -607,7 +896,7 @@ class InitialAcquisitionTests(unittest.TestCase):
             configuration, _ = self.make_fixture(Path(directory))
             executor = FakeExecutor(configuration, malformed_remote_output=True)
             with self.assertRaisesRegex(transaction.TransactionError, "output key"):
-                transaction.run_transaction(configuration, executor)
+                self.run_fixture(configuration, executor)
             receipt = self.read_receipt(configuration)
             self.assertEqual(receipt["status"], transaction.STATUS_FAILED)
             self.assertEqual(receipt["failure"]["phase"], "remote-native-capture")
@@ -616,18 +905,38 @@ class InitialAcquisitionTests(unittest.TestCase):
                 [command.label for command in executor.commands],
             )
 
+    def test_post_acquire_python_change_fails_before_artifact_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            configuration, _ = self.make_fixture(Path(directory))
+            executor = FakeExecutor(
+                configuration,
+                change_python_environment_after_acquire=True,
+            )
+            with self.assertRaisesRegex(
+                transaction.TransactionError,
+                "changed during dependency acquisition",
+            ):
+                self.run_fixture(configuration, executor)
+            receipt = self.read_receipt(configuration)
+            self.assertEqual(receipt["status"], transaction.STATUS_FAILED)
+            self.assertEqual(
+                receipt["failure"]["phase"],
+                "post-acquisition-python-reattestation",
+            )
+            self.assertNotIn("generated_artifacts", receipt["evidence"])
+
     def test_retry_after_mid_transaction_failure_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             configuration, _ = self.make_fixture(Path(directory))
             failing = FakeExecutor(configuration, fail_label="local native verify")
             with self.assertRaises(transaction.TransactionError):
-                transaction.run_transaction(configuration, failing)
+                self.run_fixture(configuration, failing)
             self.assertEqual(
                 self.read_receipt(configuration)["status"], transaction.STATUS_FAILED
             )
             fresh_executor = FakeExecutor(configuration)
             with self.assertRaisesRegex(transaction.TransactionError, "already exists"):
-                transaction.run_transaction(configuration, fresh_executor)
+                self.run_fixture(configuration, fresh_executor)
             self.assertEqual(fresh_executor.commands, [])
 
     def test_unsafe_remote_path_is_rejected_without_commands(self) -> None:
@@ -638,7 +947,7 @@ class InitialAcquisitionTests(unittest.TestCase):
                 remote_transaction_directory="/var/cache/expose-build/llp0143/a;touch-pwn",
             )
             with self.assertRaisesRegex(transaction.TransactionError, "unsafe"):
-                transaction.run_transaction(configuration, executor)
+                self.run_fixture(configuration, executor)
             self.assertEqual(executor.commands, [])
 
 

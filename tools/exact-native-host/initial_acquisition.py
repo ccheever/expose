@@ -76,6 +76,29 @@ DEFAULT_MINIMUM_REMOTE_BYTES = 10 * 1024 * 1024 * 1024
 DEFAULT_MINIMUM_REMOTE_MEMORY_BYTES = 16 * 1024 * 1024 * 1024
 DEFAULT_MAXIMUM_REMOTE_LOAD_PER_CPU = 1.0
 
+AUTHORIZED_PYTHON_EXECUTABLE = Path(
+    "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/"
+    "Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python"
+)
+AUTHORIZED_PYTHON_EXECUTABLE_SHA256 = (
+    "057446db49d0bb2e41903364c55c7bfee7ac04d17f60c20cea044f59d0b84e00"
+)
+AUTHORIZED_PYTHON_RUNTIME = Path(
+    "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/"
+    "Python3.framework/Versions/3.9/Python3"
+)
+AUTHORIZED_PYTHON_RUNTIME_SHA256 = (
+    "e631cdd2553d2c52fa9df3da34b7b751a47369428da9ef2b7625de0085c74ffe"
+)
+AUTHORIZED_PYTHON_RESOURCE_ROOT = Path(
+    "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/"
+    "Python3.framework/Versions/3.9/lib"
+)
+AUTHORIZED_PYTHON_RESOURCE_MANIFEST_SHA256 = (
+    "72596ec84b1a988537b9efeac5e684ac47a9e3b47a4e1ee3a0878535defebc04"
+)
+AUTHORIZED_PYTHON_VERSION_OUTPUT = "Python 3.9.6\n"
+
 
 class TransactionError(Exception):
     """A deterministic, fail-closed orchestration failure."""
@@ -263,6 +286,30 @@ class SubprocessExecutor:
 
 
 @dataclasses.dataclass(frozen=True)
+class PythonIdentityExpectation:
+    orchestrator_executable: Path
+    selected_executable: Path
+    selected_executable_sha256: str
+    runtime: Path
+    runtime_sha256: str
+    resource_root: Path
+    resource_manifest_sha256: str
+    version_output: str
+
+
+AUTHORIZED_PYTHON_IDENTITY = PythonIdentityExpectation(
+    orchestrator_executable=AUTHORIZED_PYTHON_EXECUTABLE,
+    selected_executable=AUTHORIZED_PYTHON_EXECUTABLE,
+    selected_executable_sha256=AUTHORIZED_PYTHON_EXECUTABLE_SHA256,
+    runtime=AUTHORIZED_PYTHON_RUNTIME,
+    runtime_sha256=AUTHORIZED_PYTHON_RUNTIME_SHA256,
+    resource_root=AUTHORIZED_PYTHON_RESOURCE_ROOT,
+    resource_manifest_sha256=AUTHORIZED_PYTHON_RESOURCE_MANIFEST_SHA256,
+    version_output=AUTHORIZED_PYTHON_VERSION_OUTPUT,
+)
+
+
+@dataclasses.dataclass(frozen=True)
 class Configuration:
     expose_root: Path
     exact_root: Path
@@ -284,6 +331,7 @@ class Configuration:
     minimum_remote_bytes: int = DEFAULT_MINIMUM_REMOTE_BYTES
     minimum_remote_memory_bytes: int = DEFAULT_MINIMUM_REMOTE_MEMORY_BYTES
     maximum_remote_load_per_cpu: float = DEFAULT_MAXIMUM_REMOTE_LOAD_PER_CPU
+    python_identity_expectation: PythonIdentityExpectation = AUTHORIZED_PYTHON_IDENTITY
 
 
 @dataclasses.dataclass(frozen=True)
@@ -292,6 +340,7 @@ class AdmittedInputs:
     checked_bytes: Mapping[str, bytes]
     checked_hashes: Mapping[str, str]
     source_identities: Mapping[str, Mapping[str, str]]
+    python_identity: Mapping[str, Any]
     remote_available_bytes: int
     remote_available_memory_bytes: int
     remote_load_1m: float
@@ -308,6 +357,229 @@ def closed_environment(path: str = "") -> dict[str, str]:
         "PATH": path,
         "PYTHONDONTWRITEBYTECODE": "1",
         "TZ": "UTC",
+    }
+
+
+def rejected_build_environment_names(environment: Mapping[str, str]) -> list[str]:
+    exact = {
+        "RUSTC",
+        "RUSTDOC",
+        "RUSTC_WRAPPER",
+        "RUSTC_WORKSPACE_WRAPPER",
+        "RUSTFLAGS",
+        "RUSTDOCFLAGS",
+        "CARGO_ENCODED_RUSTFLAGS",
+        "CARGO",
+        "CARGO_HOME",
+        "CARGO_TARGET_DIR",
+        "RUSTUP_HOME",
+        "RUSTUP_TOOLCHAIN",
+        "SDKROOT",
+        "DEVELOPER_DIR",
+        "MACOSX_DEPLOYMENT_TARGET",
+        "IPHONEOS_DEPLOYMENT_TARGET",
+        "CPATH",
+        "LIBRARY_PATH",
+        "BINDGEN_EXTRA_CLANG_ARGS",
+        "MAKEFLAGS",
+    }
+    prefixes = (
+        "CARGO_BUILD_",
+        "CARGO_TARGET_",
+        "CARGO_REGISTRIES_",
+        "CARGO_REGISTRY_",
+        "CARGO_SOURCE_",
+        "CARGO_NET_",
+        "CARGO_HTTP_",
+        "CARGO_PROFILE_",
+        "CARGO_TERM_",
+        "DYLD_",
+        "PKG_CONFIG",
+        "CMAKE_",
+    )
+    compiler_patterns = re.compile(
+        r"^(CC|CXX|AR|RANLIB|LD|CFLAGS|CXXFLAGS|CPPFLAGS|LDFLAGS)(_|$)"
+    )
+    return sorted(
+        name
+        for name in environment
+        if name in exact
+        or (name.startswith("PYTHON") and name != "PYTHONDONTWRITEBYTECODE")
+        or name.startswith(prefixes)
+        or compiler_patterns.match(name) is not None
+    )
+
+
+def stat_identity(metadata: os.stat_result) -> dict[str, int]:
+    return {
+        "device": metadata.st_dev,
+        "inode": metadata.st_ino,
+        "mode": metadata.st_mode,
+        "size": metadata.st_size,
+        "mtime_ns": metadata.st_mtime_ns,
+        "ctime_ns": metadata.st_ctime_ns,
+    }
+
+
+def regular_file_identity(path: Path, label: str) -> dict[str, Any]:
+    try:
+        before = path.lstat()
+    except OSError as exc:
+        raise TransactionError(f"{label}: cannot stat {path}: {exc}") from exc
+    raw = read_regular(path, MAX_MANIFEST_BYTES, label)
+    try:
+        after = path.lstat()
+    except OSError as exc:
+        raise TransactionError(f"{label}: cannot re-stat {path}: {exc}") from exc
+    require(
+        stat_identity(after) == stat_identity(before),
+        f"{label}: stat identity changed while hashing",
+    )
+    return {
+        "path": str(path),
+        "sha256": sha256_bytes(raw),
+        "stat": stat_identity(after),
+    }
+
+
+def python_file_pair_identity(configuration: Configuration) -> dict[str, Any]:
+    expectation = configuration.python_identity_expectation
+    selected = canonical_existing_file(
+        configuration.python, "selected Python", executable=True
+    )
+    runtime = canonical_existing_file(
+        expectation.runtime, "Python framework runtime", executable=True
+    )
+    result = {
+        "runtime": regular_file_identity(runtime, "Python framework runtime"),
+        "selected_executable": regular_file_identity(
+            selected, "selected Python executable"
+        ),
+    }
+    require(
+        result["selected_executable"]["sha256"]
+        == expectation.selected_executable_sha256,
+        "selected Python executable SHA-256 differs",
+    )
+    require(
+        result["runtime"]["sha256"] == expectation.runtime_sha256,
+        "Python framework runtime SHA-256 differs",
+    )
+    return result
+
+
+def execute_selected_python(
+    configuration: Configuration,
+    executor: CommandExecutor,
+    command: Command,
+) -> bytes:
+    require(
+        command.argv[:3] == (str(configuration.python), "-I", "-B"),
+        f"{command.label}: selected Python must use -I -B",
+    )
+    before = python_child_boundary_identity(configuration)
+    try:
+        output = executor.execute(command)
+    except Exception as command_exc:
+        try:
+            after = python_child_boundary_identity(configuration)
+            require(
+                after == before,
+                f"{command.label}: Python launcher/runtime/resource identity changed",
+            )
+        except Exception as identity_exc:
+            raise TransactionError(
+                f"{type(command_exc).__name__}: {command_exc}; additionally, "
+                f"post-child Python identity failed: "
+                f"{type(identity_exc).__name__}: {identity_exc}"
+            ) from command_exc
+        raise
+    else:
+        after = python_child_boundary_identity(configuration)
+        require(
+            after == before,
+            f"{command.label}: Python launcher/runtime/resource identity changed",
+        )
+    return output
+
+
+def python_resource_tree_identity(root: Path) -> dict[str, Any]:
+    root = canonical_existing_directory(root, "Python resource root")
+    entries: list[dict[str, Any]] = []
+    byte_size = 0
+
+    def visit(directory: Path, relative_directory: PurePosixPath) -> None:
+        nonlocal byte_size
+        try:
+            with os.scandir(directory) as scanner:
+                children = sorted(scanner, key=lambda item: item.name)
+        except OSError as exc:
+            raise TransactionError(
+                f"Python resource tree: cannot scan {directory}: {exc}"
+            ) from exc
+        for child in children:
+            relative = relative_directory / child.name
+            path = directory / child.name
+            try:
+                metadata = child.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise TransactionError(
+                    f"Python resource tree: cannot stat {path}: {exc}"
+                ) from exc
+            common = {
+                "mode": metadata.st_mode,
+                "path": relative.as_posix(),
+            }
+            if stat.S_ISDIR(metadata.st_mode):
+                entries.append({**common, "type": "directory"})
+                visit(path, relative)
+            elif stat.S_ISREG(metadata.st_mode):
+                identity = regular_file_identity(path, "Python resource file")
+                byte_size += identity["stat"]["size"]
+                entries.append(
+                    {
+                        **common,
+                        "sha256": identity["sha256"],
+                        "size": identity["stat"]["size"],
+                        "type": "regular",
+                    }
+                )
+            elif stat.S_ISLNK(metadata.st_mode):
+                try:
+                    target = os.readlink(path)
+                except OSError as exc:
+                    raise TransactionError(
+                        f"Python resource tree: cannot read symlink {path}: {exc}"
+                    ) from exc
+                entries.append({**common, "target": target, "type": "symlink"})
+            else:
+                raise TransactionError(
+                    f"Python resource tree: unsupported file type: {path}"
+                )
+
+    visit(root, PurePosixPath())
+    manifest = {
+        "entries": entries,
+        "format": "llp0143-python-resource-tree-v1",
+    }
+    return {
+        "byte_size": byte_size,
+        "entry_count": len(entries),
+        "manifest_sha256": sha256_bytes(canonical_bytes(manifest)),
+        "path": str(root),
+    }
+
+
+def python_child_boundary_identity(configuration: Configuration) -> dict[str, Any]:
+    expectation = configuration.python_identity_expectation
+    resource_tree = python_resource_tree_identity(expectation.resource_root)
+    require(
+        resource_tree["manifest_sha256"] == expectation.resource_manifest_sha256,
+        "Python resource-tree manifest SHA-256 differs",
+    )
+    return {
+        "files": python_file_pair_identity(configuration),
+        "resource_tree": resource_tree,
     }
 
 
@@ -684,10 +956,13 @@ with open(sys.argv[1], "rb") as stream:
 print(digest.hexdigest())
 """
     lock_sha256 = decode_one_line(
-        executor.execute(
+        execute_selected_python(
+            configuration,
+            executor,
             Command(
                 argv=(
                     str(configuration.python),
+                    "-I",
                     "-B",
                     "-c",
                     hash_program,
@@ -707,6 +982,283 @@ print(digest.hexdigest())
         "cargo_lock_blob_sha1": lock_blob,
         "cargo_lock_sha256": lock_sha256,
         "taffy_tree": taffy,
+    }
+
+
+def attest_python_identity(
+    configuration: Configuration,
+    executor: CommandExecutor,
+    *,
+    orchestrator_executable: Path | None = None,
+) -> dict[str, Any]:
+    expectation = configuration.python_identity_expectation
+    require(
+        orchestrator_executable is None
+        or not isinstance(executor, SubprocessExecutor),
+        "orchestrator Python observation override is fixture-only",
+    )
+    require(
+        not isinstance(executor, SubprocessExecutor)
+        or expectation == AUTHORIZED_PYTHON_IDENTITY,
+        "alternate Python identity expectation is fixture-only",
+    )
+    observed_orchestrator = Path(
+        sys.executable if orchestrator_executable is None else orchestrator_executable
+    )
+    observed_orchestrator = canonical_existing_file(
+        observed_orchestrator, "orchestrator Python", executable=True
+    )
+    expected_orchestrator = canonical_existing_file(
+        expectation.orchestrator_executable,
+        "authorized orchestrator Python",
+        executable=True,
+    )
+    require(
+        observed_orchestrator == expected_orchestrator,
+        "orchestrator Python is not the authorized direct framework executable: "
+        f"{observed_orchestrator}",
+    )
+
+    expected_selected = canonical_existing_file(
+        expectation.selected_executable,
+        "authorized selected Python",
+        executable=True,
+    )
+    require(
+        expected_orchestrator == expected_selected,
+        "authorized orchestrator and selected Python paths differ",
+    )
+    require(
+        configuration.python == expected_selected,
+        f"selected Python is not authorized: {configuration.python}",
+    )
+    require(
+        SHA256.fullmatch(expectation.selected_executable_sha256) is not None,
+        "authorized selected Python SHA-256 is malformed",
+    )
+    require(
+        SHA256.fullmatch(expectation.runtime_sha256) is not None,
+        "authorized Python runtime SHA-256 is malformed",
+    )
+    require(
+        SHA256.fullmatch(expectation.resource_manifest_sha256) is not None,
+        "authorized Python resource manifest SHA-256 is malformed",
+    )
+    file_pair = python_file_pair_identity(configuration)
+    resource_tree = python_resource_tree_identity(expectation.resource_root)
+    require(
+        resource_tree["manifest_sha256"] == expectation.resource_manifest_sha256,
+        "Python resource-tree manifest SHA-256 differs",
+    )
+
+    version_raw = execute_selected_python(
+        configuration,
+        executor,
+        Command(
+            argv=(str(configuration.python), "-I", "-B", "--version"),
+            cwd=configuration.expose_root,
+            environment=closed_environment("/usr/bin:/bin"),
+            label="Python version identity",
+            timeout_seconds=30,
+            maximum_stdout=1024,
+        )
+    )
+    require(
+        version_raw == expectation.version_output.encode("utf-8"),
+        "selected Python version output differs",
+    )
+    effective_program = r"""
+import hashlib
+import json
+import os
+import stat
+import sys
+
+def stat_identity(metadata):
+    return {
+        "device": metadata.st_dev,
+        "inode": metadata.st_ino,
+        "mode": metadata.st_mode,
+        "size": metadata.st_size,
+        "mtime_ns": metadata.st_mtime_ns,
+        "ctime_ns": metadata.st_ctime_ns,
+    }
+
+def regular_identity(path):
+    canonical = os.path.realpath(path)
+    metadata = os.lstat(canonical)
+    if not stat.S_ISREG(metadata.st_mode):
+        raise SystemExit("loaded module origin is not regular: " + canonical)
+    digest = hashlib.sha256()
+    with open(canonical, "rb") as stream:
+        while True:
+            block = stream.read(1024 * 1024)
+            if not block:
+                break
+            digest.update(block)
+    after = os.lstat(canonical)
+    if stat_identity(after) != stat_identity(metadata):
+        raise SystemExit("loaded module origin changed: " + canonical)
+    return {
+        "origin": canonical,
+        "sha256": digest.hexdigest(),
+        "stat": stat_identity(after),
+        "type": "regular",
+    }
+
+loaded_modules = {}
+for name, module in sorted(sys.modules.items()):
+    spec = getattr(module, "__spec__", None)
+    origin = getattr(spec, "origin", None)
+    if origin is None:
+        origin = getattr(module, "__file__", None)
+    if origin in ("built-in", "frozen") or origin is None:
+        loaded_modules[name] = {"origin": origin, "type": "virtual"}
+    else:
+        loaded_modules[name] = regular_identity(origin)
+
+value = {
+    "environment": dict(sorted(os.environ.items())),
+    "loaded_modules": loaded_modules,
+    "sys_executable": sys.executable,
+    "sys_path": sys.path,
+}
+sys.stdout.write(
+    json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    + "\n"
+)
+"""
+    effective_raw = execute_selected_python(
+        configuration,
+        executor,
+        Command(
+            argv=(
+                str(configuration.python),
+                "-I",
+                "-B",
+                "-c",
+                effective_program,
+            ),
+            cwd=configuration.expose_root,
+            environment=closed_environment("/usr/bin:/bin"),
+            label="Python effective identity",
+            timeout_seconds=30,
+            maximum_stdout=64 * 1024,
+        )
+    )
+    try:
+        effective = json.loads(effective_raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise TransactionError(f"Python effective identity: invalid JSON: {exc}") from exc
+    require(
+        isinstance(effective, dict)
+        and set(effective)
+        == {"environment", "loaded_modules", "sys_executable", "sys_path"}
+        and isinstance(effective["environment"], dict)
+        and all(
+            isinstance(name, str) and isinstance(value, str)
+            for name, value in effective["environment"].items()
+        )
+        and isinstance(effective["loaded_modules"], dict)
+        and isinstance(effective["sys_path"], list)
+        and all(isinstance(item, str) for item in effective["sys_path"])
+        and isinstance(effective["sys_executable"], str),
+        "Python effective identity: malformed output",
+    )
+    require(
+        canonical_bytes(effective) == effective_raw,
+        "Python effective identity: noncanonical output",
+    )
+    require(
+        effective["sys_executable"] == str(configuration.python),
+        "selected Python reports a different sys.executable",
+    )
+    resource_root = canonical_existing_directory(
+        expectation.resource_root, "authorized Python resource root"
+    )
+    for item in effective["sys_path"]:
+        candidate = Path(item)
+        require(
+            item
+            and candidate.is_absolute()
+            and candidate == Path(os.path.normpath(item))
+            and path_is_within(candidate, resource_root),
+            f"selected Python reports an unbound sys.path entry: {item!r}",
+        )
+    loaded_modules: dict[str, Any] = {}
+    for name, item in sorted(effective["loaded_modules"].items()):
+        require(
+            isinstance(name, str)
+            and name
+            and isinstance(item, dict)
+            and item.get("type") in ("regular", "virtual"),
+            "Python effective identity: malformed loaded module",
+        )
+        if item["type"] == "virtual":
+            require(
+                set(item) == {"origin", "type"}
+                and item["origin"] in (None, "built-in", "frozen"),
+                f"Python effective identity: bad virtual module {name}",
+            )
+        else:
+            require(
+                set(item) == {"origin", "sha256", "stat", "type"}
+                and isinstance(item["origin"], str)
+                and isinstance(item["sha256"], str)
+                and isinstance(item["stat"], dict),
+                f"Python effective identity: bad regular module {name}",
+            )
+            origin = canonical_existing_file(
+                Path(item["origin"]),
+                f"Python loaded module {name}",
+            )
+            observed = regular_file_identity(
+                origin, f"Python loaded module {name}"
+            )
+            require(
+                item
+                == {
+                    "origin": observed["path"],
+                    "sha256": observed["sha256"],
+                    "stat": observed["stat"],
+                    "type": "regular",
+                },
+                f"Python effective identity: loaded module differs: {name}",
+            )
+        loaded_modules[name] = item
+    rejected = rejected_build_environment_names(effective["environment"])
+    require(
+        not rejected,
+        "effective Python environment contains build-injection state: "
+        + ", ".join(rejected),
+    )
+    final_file_pair = python_file_pair_identity(configuration)
+    final_resource_tree = python_resource_tree_identity(expectation.resource_root)
+    require(
+        final_file_pair == file_pair,
+        "Python launcher/runtime identity changed during attestation",
+    )
+    require(
+        final_resource_tree == resource_tree,
+        "Python resource-tree identity changed during attestation",
+    )
+    # @ref LLP 0143#authority-and-work-in-progress-disposition — the fresh
+    # grant names one exact launcher/runtime pair; path selection alone cannot
+    # authorize mutable Xcode bytes or launcher-materialized build inputs.
+    return {
+        "effective_environment": dict(sorted(effective["environment"].items())),
+        "effective_sys_path": effective["sys_path"],
+        "loaded_modules": loaded_modules,
+        "rejected_build_environment_names": rejected,
+        "orchestrator_executable": str(observed_orchestrator),
+        "resource_tree": resource_tree,
+        "runtime": file_pair["runtime"]["path"],
+        "runtime_sha256": file_pair["runtime"]["sha256"],
+        "runtime_stat": file_pair["runtime"]["stat"],
+        "selected_executable": str(configuration.python),
+        "selected_executable_sha256": file_pair["selected_executable"]["sha256"],
+        "selected_executable_stat": file_pair["selected_executable"]["stat"],
+        "version_output": expectation.version_output,
     }
 
 
@@ -768,10 +1320,13 @@ sys.stdout.buffer.write(
     )
 )
 """
-    raw = executor.execute(
+    raw = execute_selected_python(
+        configuration,
+        executor,
         Command(
             argv=(
                 str(configuration.python),
+                "-I",
                 "-B",
                 "-c",
                 helper,
@@ -906,9 +1461,19 @@ def parse_remote_preflight(output: bytes) -> RemotePreflight:
     )
 
 
-def preflight(configuration: Configuration, executor: CommandExecutor) -> AdmittedInputs:
+def preflight(
+    configuration: Configuration,
+    executor: CommandExecutor,
+    *,
+    orchestrator_executable: Path | None = None,
+) -> AdmittedInputs:
     configuration = admit_configuration(configuration)
     require_planned_outputs_absent(configuration)
+    python_identity = attest_python_identity(
+        configuration,
+        executor,
+        orchestrator_executable=orchestrator_executable,
+    )
     source_identities: dict[str, Mapping[str, str]] = {
         "expose": admit_git_repository(
             configuration,
@@ -1014,6 +1579,15 @@ def preflight(configuration: Configuration, executor: CommandExecutor) -> Admitt
     # to alter a source root. Re-attest locally immediately before returning
     # the receipt-ready admission result.
     require_planned_outputs_absent(configuration)
+    final_python_identity = attest_python_identity(
+        configuration,
+        executor,
+        orchestrator_executable=orchestrator_executable,
+    )
+    require(
+        final_python_identity == python_identity,
+        "Python identity changed during preflight",
+    )
     final_expose = admit_git_repository(
         configuration,
         executor,
@@ -1052,6 +1626,7 @@ def preflight(configuration: Configuration, executor: CommandExecutor) -> Admitt
         checked_bytes=checked,
         checked_hashes={name: sha256_bytes(value) for name, value in sorted(checked.items())},
         source_identities=source_identities,
+        python_identity=python_identity,
         remote_available_bytes=remote.available_bytes,
         remote_available_memory_bytes=remote.available_memory_bytes,
         remote_load_1m=remote.load_1m,
@@ -1150,6 +1725,7 @@ class Receipt:
                 "remote_load_1m": admitted.remote_load_1m,
                 "remote_processors": admitted.remote_processors,
                 "remote_transaction_directory": configuration.remote_transaction_directory,
+                "python_identity": admitted.python_identity,
                 "source_identities": admitted.source_identities,
             },
             "phase": "receipt-created",
@@ -1410,10 +1986,13 @@ def local_capture(
     host_manifest: Path,
 ) -> tuple[dict[str, Any], bytes, bytes]:
     configuration = admitted.configuration
-    capture_raw = executor.execute(
+    capture_raw = execute_selected_python(
+        configuration,
+        executor,
         Command(
             argv=(
                 str(configuration.python),
+                "-I",
                 "-B",
                 str(capture_program),
                 "capture",
@@ -1431,10 +2010,13 @@ def local_capture(
         )
     )
     reported_digest = parse_capture_output(capture_raw, LOCAL_HOST_ID, "local native capture")
-    verify_raw = executor.execute(
+    verify_raw = execute_selected_python(
+        configuration,
+        executor,
         Command(
             argv=(
                 str(configuration.python),
+                "-I",
                 "-B",
                 str(capture_program),
                 "verify",
@@ -1676,6 +2258,7 @@ def run_acquire(
     acquire_program = configuration.expose_root / ACQUIRE_RELATIVE
     arguments = (
         str(configuration.python),
+        "-I",
         "-B",
         str(acquire_program),
         "--expose-root",
@@ -1705,7 +2288,9 @@ def run_acquire(
         "--rustc-wrapper",
         str(configuration.expose_root / WRAPPER_RELATIVE),
     )
-    output = executor.execute(
+    output = execute_selected_python(
+        configuration,
+        executor,
         Command(
             argv=arguments,
             cwd=configuration.expose_root,
@@ -1743,8 +2328,13 @@ def run_transaction(
     executor: CommandExecutor,
     *,
     clock: Callable[[], str] = utc_now,
+    orchestrator_executable: Path | None = None,
 ) -> dict[str, Any]:
-    admitted = preflight(configuration, executor)
+    admitted = preflight(
+        configuration,
+        executor,
+        orchestrator_executable=orchestrator_executable,
+    )
     configuration = admitted.configuration
     receipt = Receipt.start(admitted, clock)
     phase = "create-remote-marker"
@@ -1822,6 +2412,16 @@ def run_transaction(
             local_host_path,
             remote_host_path,
         )
+        phase = "post-acquisition-python-reattestation"
+        post_acquisition_python_identity = attest_python_identity(
+            configuration,
+            executor,
+            orchestrator_executable=orchestrator_executable,
+        )
+        require(
+            post_acquisition_python_identity == admitted.python_identity,
+            "Python identity changed during dependency acquisition",
+        )
         generated = artifact_evidence(
             configuration, local_host["host_id"], remote_host["host_id"]
         )
@@ -1832,6 +2432,9 @@ def run_transaction(
                     "stdout_sha256": sha256_bytes(acquisition_stdout),
                 },
                 "generated_artifacts": generated,
+                "post_acquisition_python_identity": (
+                    post_acquisition_python_identity
+                ),
             }
         )
         receipt.finish(
@@ -1931,6 +2534,30 @@ def main(arguments: Sequence[str] | None = None) -> int:
         if options.command == "preflight":
             admitted = preflight(configuration, executor)
             print("status=PREFLIGHT_PASS")
+            print(
+                "python_selected="
+                f"{admitted.python_identity['selected_executable']}"
+            )
+            print(
+                "python_selected_sha256="
+                f"{admitted.python_identity['selected_executable_sha256']}"
+            )
+            print(
+                "python_runtime_sha256="
+                f"{admitted.python_identity['runtime_sha256']}"
+            )
+            print(
+                "python_resource_manifest_sha256="
+                f"{admitted.python_identity['resource_tree']['manifest_sha256']}"
+            )
+            print(
+                "python_resource_entries="
+                f"{admitted.python_identity['resource_tree']['entry_count']}"
+            )
+            print(
+                "python_version="
+                f"{admitted.python_identity['version_output'].rstrip()}"
+            )
             print(f"remote_available_bytes={admitted.remote_available_bytes}")
             print(
                 f"remote_available_memory_bytes={admitted.remote_available_memory_bytes}"

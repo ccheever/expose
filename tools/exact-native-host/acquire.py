@@ -848,7 +848,7 @@ def render_fixed_interpreter_script(source: bytes, interpreter: Path) -> bytes:
         and b" " not in encoded,
         "Python interpreter cannot be represented by a fixed shebang",
     )
-    return b"#!" + encoded + b"\n" + source[len(prefix) :]
+    return b"#!" + encoded + b" -I\n" + source[len(prefix) :]
 
 
 def assert_empty_directory(path: Path, label: str) -> None:
@@ -2159,6 +2159,7 @@ def acquire(options: argparse.Namespace) -> dict[str, Any]:
             "LANG": "C",
             "LC_ALL": "C",
             "PATH": "",
+            "PYTHONDONTWRITEBYTECODE": "1",
             "RUSTC": str(rustc),
             "RUSTC_WRAPPER": str(generated_wrapper),
             "TEMP": str(temporary),

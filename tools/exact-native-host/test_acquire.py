@@ -167,7 +167,16 @@ elif args[0] == "metadata":
                     source, Path(sys.executable).resolve(strict=True)
                 )
             )
+            self.assertEqual(
+                generated.read_bytes().splitlines()[0],
+                b"#!" + os.fsencode(Path(sys.executable).resolve(strict=True)) + b" -I",
+            )
             generated.chmod(0o755)
+            poison = root / "poison"
+            poison.mkdir()
+            (poison / "sitecustomize.py").write_text(
+                "raise SystemExit(91)\n", encoding="ascii"
+            )
             fake_rustc = executable_script(
                 root / "rustc",
                 "import sys\nprint(' '.join(sys.argv[1:]))\n",
@@ -178,7 +187,15 @@ elif args[0] == "metadata":
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                env={"HOME": str(root), "LANG": "C", "LC_ALL": "C", "PATH": "", "TZ": "UTC"},
+                env={
+                    "HOME": str(root),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONPATH": str(poison),
+                    "TZ": "UTC",
+                },
             )
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertEqual(completed.stdout, "-vV\n")
