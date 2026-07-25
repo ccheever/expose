@@ -83,3 +83,17 @@ VERDICT 0145: NOT READY
 VERDICT 0146: NOT READY
 VERDICT SET: NOT READY
 
+
+## Round 2 — 2026-07-25 (delta round)
+
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`); run identifiers recorded on receipt
+- **Targets (lockstep cluster, hash vector):** `llp/0145-gravity-schemas-and-floors.spec.md` blob `9283954a7e51d51f6a475cfc5508cff4e72e4132` (primary) + `llp/0146-gravity-ratchet-implementation.plan.md` blob `327eca6ed2cf10281e38a9c021ad6b4fc0143bdd`, both at commit `b8ae178` (rev 2)
+- **Delta protocol:** instructions enumerate the complete rev1→rev2 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
+- **Capsule:** `git archive` of commit `b8ae178`, structurally excluding this loop's four artifact files; capsule content hash `364c0dfa500c763c75aa124b68ef8b1c73f3b7cff66a03366f8ca8317f119049`
+- **Instructions:** shared round-2 instruction file, sha256 `509e43df586a23b14cc105ca05cba59dd99c7f98bf7e7adad33bdec374255bb5`
+- **Growth note (disclosed):** rev 2 is 467 lines (0145, +29%) and 195 lines (0146, +22%) vs rev 1 — over the ~20% guidance, driven by round-1's schema-completeness demands
+- **Blindness/method/reviser:** as round 1; fresh reviewer, mutually blind, shown neither round-1 review
+
+### Verbatim review
+
+*(pending — written verbatim on receipt)*
