@@ -120,7 +120,7 @@ VERDICT: NOT READY
 
 ## Round 2 — 2026-07-24 (delta round)
 
-- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of round 1; run identifiers recorded on receipt
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of round 1 (workflow run `wf_4ad44c9e-fb1`, label `fable-review:llp-0142-r2`; 16 tool calls, ~163k tokens, ~11.4 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `93b51afd` (rev 2), blob `cfc1f9c17cf2447deb8e6146d09941c6e0fadb97`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev1→rev2 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING; convergence per the LLP 0010 §2 addendum if no family reports a MATERIAL concern in pre-existing text
@@ -131,4 +131,83 @@ VERDICT: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# LLP 0142 rev 2 — round 2 blind delta review
+
+**Target:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md`, rev 2 (blob `cfc1f9c17cf2447deb8e6146d09941c6e0fadb97`, commit 93b51af).
+**Method:** full read of the target at rev 2; full or sectional reads of LLP 0001, 0089, 0118, 0137, 0138, 0140; repository reality checks against `dev`, `.github/workflows/check.yml`, `product/`, `tools/`, `scripts/`. All quotes verified against capsule files.
+
+## Overall assessment
+
+This remains a good proposal, and rev 2 is a substantial improvement. The core decisions — hard-zero product contamination as a separate ledger from vector-valued device debt, three mutually checking artifacts, content-addressed ratchet chains instead of Git ancestry, honest permanent-debt/demotion/retirement exits, and fail-closed gating of all new Tier 3 admission on an Accepted companion Spec — are sound, are consistent with LLP 0137's Accepted obligations, and answer LLP 0137's demand for a standing RFC without stealing its authority. Nothing in the delta is wrongheaded.
+
+Factual claims the delta touches now check out against the repository, which was not fully true at rev 1:
+
+- The Stage0 precedent is now described accurately. `dev` compares `tools/stage0-check/validate.py` output against `scripts/checks/stage0-recipe-baseline.txt`; only NEW entries fail, stale entries produce only `"note: baselined recipe(s) now passing (remove from baseline)"`, and nothing chains the baseline to a predecessor — so rev 2's "That gate's shrink-only property is policy guidance, not an enforced chain" is correct where rev 1 overclaimed.
+- The CI-trigger narrowing is correct: `check.yml` declares `push: branches: [main]` and `pull_request:`, on `ubuntu-24.04`.
+- The `host-analysis` examples are real and apt: `tools/usb-trace-oracle/scenario.sh` names `android.hardware.usb-service.qti` and captures "a stock Android USB HAL trace bundle", and `scripts/extract-nothing-phone-firmware.sh` exists. (`tools/stock-kmi-check` and `tools/stock-kmi-emergency-record` are further instances; the RFC's "for example" accommodates them.)
+- `product/**` contains no Android dependency (one boundary comment only), supporting "Today all `product/**` code is Android-clean."
+- The acceptance ladder's process claim is accurate: LLP 0001 says "A draft moves to `Review` when it's ready for multi-model review," nothing more.
+
+## Round-1 area disposition
+
+All ten round-1 MATERIAL areas are materially addressed in the diff:
+
+1. **Acceptance-criteria ladder** — resolved (Review/Accepted/Active gates; residue C7).
+2. **Growth-record renewal bounds and approval authority** — resolved in substance (90-day initial term, single renewal, second reader, predelegation; residues C4, C5).
+3. **Pre-action rights-determination floor** — resolved; faithfully generalizes LLP 0137's Gate A-0 rule ("required from the **first Expose-controlled action** on any proprietary artifact"), including the separate inventory of pre-Expose platform firmware and the quarantine/retrospective path.
+4. **Data-exposure debt dimension** — resolved (dimension 13, escalation row, open question 7), correctly generalizing 0137's sensitive-pixels negative test ("proving they never reach the vendor-visible buffer").
+5. **Generic Tier 3 definition/floor** — resolved: the KMI/ABI-equivalence admission clause closes the Tier 3 drift against 0137's "GKI plus pinned stock-KMI" definition, the load-transaction floor tracks 0137's contract, and the fail-closed rule "until that Spec is Accepted, no device other than Nothing … may admit Tier 3 modules under this RFC" is the right containment for a floor that is deliberately not the complete contract.
+6. **Android-aware host tooling zone** — addressed, but the fix introduces the one MATERIAL defect I find (C1).
+7. **Reconnaissance containment floor** — resolved (residue C3).
+8. **Initial-admission substance and fleet tripwires** — resolved (substantive admission Decision; compatibility groups "never emergent"; categorical tripwires per LLP 0089's Model 2/Model 3 boundary, which 0089 supports: Model 3 is "The Android environment becomes the default provider for major hardware services on many devices … a qualitatively different strategy"; residue C6).
+9. **Evidence trust typing** — resolved; matches 0137's TCB table ("Artifact **consistency**, not adversarial integrity or authenticated boot") (residue C2 on the deferral clause).
+10. **Retained-evidence privacy** — resolved (synthetic-content default, owner approval for real content, encrypted retention, privacy-classified manifest).
+
+## Concerns
+
+**C1 — Registry invariant now contradicts two entry kinds this revision introduces.**
+Section: Terminology, "Android-contamination zone and portable-core membership". Severity: **MATERIAL**. Classification: **IN-DELTA** (the invariant sentence is rev-1 text, but the contradiction is created by the diff's additions).
+
+The unchanged invariant reads: "Every non-clean entry is exact, wildcard-free, leafward in the dependency graph, tied to an Expose product contract, and pinned to Accepted admission authority." The diff makes `host-analysis` a non-clean zone ("`clean` by default, or explicitly `adapter-broker`, `vendor-island`, `kernel-firmware`, or `host-analysis`") while simultaneously stating that a host-analysis tool "exports no product contract" — directly contradicting "tied to an Expose product contract". It also has no per-device admission authority to pin: the RFC itself says "Any Tier 2–4 execution, including reconnaissance, requires Accepted per-device admission authority; static analysis alone does not," and no Accepted authority exists or is required for `tools/usb-trace-oracle`. The diff likewise makes an image composition root a non-clean entry ("target-specific code classified `adapter-broker`") that is by construction rootward — "the single owner of that image's non-clean edges" — contradicting "leafward in the dependency graph". This is not latent: the diff mandates immediate population ("the initial registry must classify the existing tools (for example `tools/usb-trace-oracle` and the firmware-extraction tooling)"), so the first registry either violates the invariant or fabricates a contract/authority for bench tools. The Proposed-architecture zone table also still enumerates only four zones and files "host tools" under Android-clean ("Android-clean code | No | Product behavior, host tools, and public contracts"), compounding the incoherence.
+**Resolution:** scope the invariant to the target-facing debt zones (adapter-broker, vendor-island, kernel-firmware), and state the entry invariants for `host-analysis` (exact, no-edge-verified, pinned to this RFC's own authority) and for composition roots (single owner, no Android types/semantics, exempt from leafwardness) explicitly; add a `host-analysis` row to the zone table and qualify "host tools" in the Android-clean row.
+
+**C2 — Deferral clause for companion-Spec schemas has an unanchored trigger and lumps two unlike schemas.**
+Section: Acceptance criteria, Before `Active` item 2. Severity: implementation-phase. Classification: IN-DELTA.
+"a minimal v1 MAY defer the evidence-lattice and aggregate-device schemas until a second subsystem or device exists" — "second" is unanchored (second admitted under this RFC? does 0137-governed Nothing count? do the six physical fleet devices count, making the clause vacuous?). The aggregate-device schema genuinely becomes needed at a second concurrent subsystem; the evidence lattice is needed at the *first* qualification, since qualification and the ratchet comparator already require it ("Evidence classes are typed by trust…"; "evidence strength an explicit finite lattice"). The binding qualification requirements prevent a real loophole (a lattice-less qualification cannot claim conformance), so this is a precision defect, not an unsound decision.
+**Resolution:** split the triggers: aggregate-device deferred until a second concurrently admitted subsystem/policy on one device; evidence-lattice required before the first qualification that produces credited runtime observations, with a note that v1 may embed a fixed minimal lattice in the observation schema.
+
+**C3 — The standing containment floor drops three items of the LLP 0137 profile it generalizes.**
+Section: Runtime enforcement and observation. Severity: implementation-phase. Classification: IN-DELTA.
+The new floor enumerates UID/GID, capability drop, `no_new_privs`, descriptor sanitization, mount/PID/network namespaces, seccomp, and cgroup budgets, but omits 0137's "the process non-dumpable with ptrace denied," "read-only mounts outside declared private state," and "a device-node and sysfs-path allowlist enforced by mount controls and the cgroup-v2 BPF device hook." 0137's stricter profile persists only for Nothing; a first reconnaissance on a new device would read this list as exhaustive. The broker-mediation rule and per-device admission Decisions partially cover the gap, so no defective decision — but the compression looks unintentional.
+**Resolution:** add the three items, or mark the list a non-exhaustive minimum modeled on 0137's base profile.
+
+**C4 — Renewal term of a growth record is uncapped.**
+Section: Ratchet semantics, Structural growth. Severity: implementation-phase. Classification: IN-DELTA.
+"a record's initial term is at most 90 days; one renewal is possible" bounds the initial term and the renewal count but not the renewal's own duration; a single renewal with a distant expiration defeats the bound the fix was meant to create.
+**Resolution:** "one renewal of at most 90 days."
+
+**C5 — Non-predelegated classes "escalate" to rows that are not Decision rows.**
+Section: Ratchet semantics / Growth escalation. Severity: implementation-phase. Classification: IN-DELTA.
+"A class that is not predelegated escalates to its escalation-table Decision row" — but the first three table rows prescribe growth-record-level authority, not a Decision, so a non-predelegated record-level class has no defined target as written.
+**Resolution:** state that a class not predelegated in the admission Decision requires a revised Accepted per-device Decision (or an explicit named approver), regardless of its table row.
+
+**C6 — Tripwire vocabulary is ambiguous where it must be mechanical.**
+Section: Gravity policy, aggregate tripwires. Severity: implementation-phase. Classification: IN-DELTA.
+"for the same critical subsystem across more than one supported device class": read as the defined `Supported` tier the tripwire is vacuous, because "Tier 4 remains outside Supported and Reference eligibility"; it must mean any shipped/supported device class. "Critical subsystem" is also undefined in this RFC (inherited usage from 0089/0137) yet is the predicate of a mandatory architecture-RFC trigger.
+**Resolution:** replace "supported device class" with tier-neutral wording ("any device class in any distribution posture") and pin the critical-subsystem list or its authoritative source.
+
+**C7 — Before-`Accepted` item 3 references an artifact that cannot exist at acceptance.**
+Section: Acceptance criteria. Severity: implementation-phase. Classification: IN-DELTA.
+"the owner/approval path for each growth class resolved (the predelegation and second-reader rules above, bound into the first admission Decision)" — no admission Decision exists at acceptance time (the RFC "grants no device, subsystem, execution, or distribution authority"), so the parenthetical is uncheckable as an acceptance gate.
+**Resolution:** rephrase as "resolved in this RFC, with binding into every admission Decision required by the predelegation rule."
+
+## Key open questions
+
+The two added open questions (data-exposure class vocabulary; maximum evidence age per posture) are the right ones to open. Beyond the concerns above, the remaining decision-shaping questions are the ones the document already carries (notably OQ 5, whether the first Accepted revision fully absorbs 0137's persistent core), and C1's scoping question is the only one that must be answered in-document before acceptance.
+
+## Verdict
+
+Rev 2 resolves all ten round-1 areas in substance and its repository claims now verify. One coherence defect introduced by the delta remains (C1): the registry's categorical entry invariant contradicts the two new entry kinds the same revision creates and orders populated. It is cheap to fix but sits in the document's central mechanism, so it must be resolved before this revision can be READY. Binding to rev 2, blob `cfc1f9c17cf2447deb8e6146d09941c6e0fadb97`:
+
+VERDICT: NOT READY
+
