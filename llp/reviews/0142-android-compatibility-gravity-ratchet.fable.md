@@ -634,3 +634,27 @@ No MATERIAL concern was found in the delta, and my full read of the pre-existing
 
 VERDICT: READY
 
+
+## Loop convergence — 2026-07-25 (orchestrator record, not a review)
+
+**The loop has converged: dual-READY on one revision.** Both families
+returned `VERDICT: READY` binding rev 6, blob
+`08a8d36ec787e94bb741f4f171f5734f1e5b4131` (introduced at commit `15daf14`;
+round-6 capsule at `e0a8810` carries the same blob). No unreviewed later
+revision exists.
+
+- Six rounds total: rounds 1–3 under the default budget, rounds 4–5 under
+  the author's first extension, round 6 under the author's second
+  authorization. Distinct MATERIAL concerns per round: 13 → 9 → 7 → 5 → 3
+  → 0. In every delta round (2–6), both families found zero MATERIAL
+  concerns in pre-existing text.
+- Remaining implementation-phase residue (registry/companion-Spec detail,
+  per the altitude rule): Fable r6 C1–C4 and Codex r6 C1–C3 — recorded in
+  the loop ticket for the companion-Spec/registry work.
+- **Recommendation:** the document is ready for the author's acceptance
+  under LLP 0001. The skill applies no status transition beyond
+  `Draft` → `Review`; `Accepted` is the author's. The acceptance change
+  should carry the cross-LLP reconciliation sweep required by the RFC's own
+  criterion 4 (prepared plan in
+  `issues/20260725-llp-0142-super-refine-residue.md`), plus the recommended
+  criterion-4 additions (LLP 0104, LLP 0118) surfaced during preparation.

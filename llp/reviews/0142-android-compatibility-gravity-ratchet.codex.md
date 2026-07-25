@@ -1044,7 +1044,7 @@ see if it converges") is exhausted after rounds 4 and 5.
 ## Round 6 — 2026-07-25 (delta round, author-authorized)
 
 - **Authorization:** the author reviewed the rounds-4–5 close-out and chose option 1: one final dual-family delta round on rev 6.
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-6 capsule; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-6 capsule. Two round-6 launch attempts failed on OpenAI-side 503 outages (circuit-open; ~257k tokens consumed on the first, no final message from either) and are recorded as failed responses, never counted; this review is from the third launch after a 10-minute backoff, under identical capsule and instructions (codex session `019f98a8-55a8-71a2-acae-a742ab4b37a9`, ~28 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` blob `08a8d36ec787e94bb741f4f171f5734f1e5b4131` (rev 6, introduced at commit `15daf14`; capsule taken at `e0a8810`, same blob)
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev5→rev6 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
@@ -1055,4 +1055,85 @@ see if it converges") is exhausted after rounds 4 and 5.
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# LLP 0142 round-6 review
+
+**Revision reviewed:** rev 6, blob `08a8d36ec787e94bb741f4f171f5734f1e5b4131`
+
+## Assessment
+
+No unresolved MATERIAL concern remains.
+
+The revision correctly:
+
+- Separates historical lane provenance from operative authority. LLP 0138 and its imported obligations govern current write-capable Stage0 work; the cited lane documents are not Accepted admission Decisions.
+- Closes the Accepted-to-Active grandfathering window with: “From `Accepted` onward, any target-runtime addition outside the frozen set requires Accepted per-device admission authority.”
+- Preserves the firmware rights floor by allowing only the artifact-specific signed determination—not companion material—to classify a named reset, restart, or entry-point action as outside separately controlled execution.
+- Makes complete builder manifests and multiply-classified-entry failures explicit. Retrofitting current builders is substantial but feasible, and the RFC correctly makes it an `Active` prerequisite.
+- Keeps `target-runtime` within the ratchet through the global compatibility-debt definition, exact target closures, admission-policy genesis, and generic structural-growth rules. The narrower “debt zones” list adds leafward and product-contract restrictions that intentionally do not fit PID-1 target runtime; it does not create a ratchet exemption.
+
+The full document presents a coherent architecture, a fail-closed implementation sequence, meaningful promotion and retirement rules, and a credible extension of the repository’s existing `./dev check` and Stage0 negative-fixture patterns. No PRE-EXISTING MATERIAL concern was found.
+
+## Concerns
+
+### C1 — Android-contamination registry; implementation-phase; IN-DELTA
+
+> Historical provenance is recorded separately from operative authority:  
+> Accepted LLP 0138 and its imported obligations govern write-capable Stage0  
+> execution today, and none of the lane documents is an Accepted admission  
+> Decision
+
+Later:
+
+> a `target-runtime` entry pins its declared bring-up function, its recorded  
+> historical provenance, and its operative authorities — for the frozen  
+> legacy set, the lane documents plus Accepted LLP 0138's Stage0 rules until  
+> re-authorization
+
+The controlling decision is clear, but the second sentence’s compressed grammar could lead the registry implementation to encode lane documents as operative authorities.
+
+Resolve by assigning the fields explicitly: lane documents populate `historical_provenance`; Accepted LLP 0138 and its imported obligations populate current `operative_authority`; the Accepted per-device Decision supplies post-reauthorization authority.
+
+### C2 — Frozen legacy-set identity; implementation-phase; IN-DELTA
+
+> The legacy set is frozen to the exact entries existing at this revision: the  
+> probe-image builders and Stage0 lanes
+
+The repository does not yet have the zone registry, while the RFC distinguishes builder roots from their emitted runtime nodes. The category names alone are not suitable registry identities.
+
+Resolve in the initial registry by pinning the accepted repository revision and enumerating every frozen emitted runtime node with its controlling input, device/package-closure scope, identity, and digest. This is already implied by the `Active` gate and does not undermine the underlying freeze decision.
+
+### C3 — Manifest-completeness mechanism; implementation-phase; IN-DELTA
+
+> Manifest completeness rests on declarative inputs, hermetic or read-traced  
+> execution, or an equivalent mechanism the companion Spec defines.
+
+The companion Spec must define these terms strongly enough that a claimed input list or merely network-isolated build cannot count as completeness proof.
+
+Resolve by requiring either a sandbox where only declared inputs are accessible or verified tracing that rejects every undeclared access, including nested subprocesses, directory enumeration, symlinks and metadata, environment and toolchain identities, network, clock, and randomness. The omitted-input fixture should exercise a real undeclared read.
+
+VERDICT: READY
+
+
+## Loop convergence — 2026-07-25 (orchestrator record, not a review)
+
+**The loop has converged: dual-READY on one revision.** Both families
+returned `VERDICT: READY` binding rev 6, blob
+`08a8d36ec787e94bb741f4f171f5734f1e5b4131` (introduced at commit `15daf14`;
+round-6 capsule at `e0a8810` carries the same blob). No unreviewed later
+revision exists.
+
+- Six rounds total: rounds 1–3 under the default budget, rounds 4–5 under
+  the author's first extension, round 6 under the author's second
+  authorization. Distinct MATERIAL concerns per round: 13 → 9 → 7 → 5 → 3
+  → 0. In every delta round (2–6), both families found zero MATERIAL
+  concerns in pre-existing text.
+- Remaining implementation-phase residue (registry/companion-Spec detail,
+  per the altitude rule): Fable r6 C1–C4 and Codex r6 C1–C3 — recorded in
+  the loop ticket for the companion-Spec/registry work.
+- **Recommendation:** the document is ready for the author's acceptance
+  under LLP 0001. The skill applies no status transition beyond
+  `Draft` → `Review`; `Accepted` is the author's. The acceptance change
+  should carry the cross-LLP reconciliation sweep required by the RFC's own
+  criterion 4 (prepared plan in
+  `issues/20260725-llp-0142-super-refine-residue.md`), plus the recommended
+  criterion-4 additions (LLP 0104, LLP 0118) surfaced during preparation.
