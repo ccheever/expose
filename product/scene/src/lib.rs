@@ -156,6 +156,11 @@ pub enum Op {
         rect: Rect,
         content: Content,
     },
+    // @ref LLP 0138#bounded-hermesfabric-gate — Fabric Delete must retire
+    // the exact stable layer rather than leave executable stale scene state.
+    DestroyLayer {
+        layer: LayerId,
+    },
     SetLayerRect {
         layer: LayerId,
         rect: Rect,
@@ -329,6 +334,16 @@ impl Scene {
                 });
                 Ok(())
             }
+            Op::DestroyLayer { layer } => {
+                for surface in &mut self.surfaces {
+                    let before = surface.layers.len();
+                    surface.layers.retain(|candidate| candidate.id != *layer);
+                    if surface.layers.len() != before {
+                        return Ok(());
+                    }
+                }
+                Err(TransactionError::UnknownLayer(*layer))
+            }
             Op::SetLayerRect { layer, rect } => {
                 self.layer_mut(*layer)
                     .ok_or(TransactionError::UnknownLayer(*layer))?
@@ -441,5 +456,24 @@ mod tests {
             ty: 7.0,
         };
         assert_eq!(t.apply(1.0, 1.0), (7.0, 10.0));
+    }
+
+    #[test]
+    fn layer_destruction_is_atomic_and_rejects_unknown_ids() {
+        let mut scene = Scene::new();
+        scene.apply(&base_txn()).unwrap();
+        scene
+            .apply(&Transaction::new().push(Op::DestroyLayer { layer: LayerId(10) }))
+            .unwrap();
+        assert_eq!(scene.layer(LayerId(10)), None);
+
+        let before = scene.clone();
+        assert_eq!(
+            scene.apply(&Transaction::new().push(Op::DestroyLayer {
+                layer: LayerId(999),
+            })),
+            Err(TransactionError::UnknownLayer(LayerId(999)))
+        );
+        assert_eq!(scene, before);
     }
 }

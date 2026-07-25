@@ -4,11 +4,13 @@
 the five-person-day proof boundary before dependency acquisition or integration
 work starts -->
 
-**Status:** pre-registered; dependency acquisition and builds not started
+**Status:** host/static slice implemented; dependency acquisition and builds
+stopped before start at the derived-image executor/acquisition-producer
+boundary
 
 **Owner:** Charlie Cheever, with agent implementation support
 
-**Total proof budget:** at most five person-days; 0.50 used, 4.50 remaining
+**Total proof budget:** at most five person-days; 1.44 used, 3.56 remaining
 
 **Phone/device scope:** none
 
@@ -38,14 +40,20 @@ five-day cap.
 | Date (UTC) | Work | Workers | Person-hours | Cumulative days | Remaining days |
 |---|---|---|---:|---:|---:|
 | 2026-07-25 | RN/Hermes/Fantom pins, local reuse audit, gate draft and reviews | Codex plus delegated agents | 4.0 | 0.50 | 4.50 |
+| 2026-07-25 | Offline pin/artifact verifier, builder admission probe, and pinned-image/source inspection | Codex plus delegated agents | 1.5 | 0.69 | 4.31 |
+| 2026-07-25 | Synthetic non-credit Fabric adapter, framed protocol, input causality, scene teardown, and negative fixtures | Codex plus delegated agent review | 2.0 | 0.94 | 4.06 |
+| 2026-07-25 | Verifier hardening, mandatory-gate integration, reconciliation, and review reserve | Codex | 0.5 | 1.00 | 4.00 |
+| 2026-07-25 | Dual fail-closed review and supply-chain/executor hardening | Codex plus delegated agent review | 1.0 | 1.13 | 3.87 |
+| 2026-07-25 | Final provenance, exact-checkout, local-executor, and activation-fence review/fixes | Codex plus delegated agent review | 1.5 | 1.31 | 3.69 |
+| 2026-07-25 | Raw-byte/type/mode source attestation and local-export compatibility closure | Codex plus delegated agent review | 1.0 | 1.44 | 3.56 |
 
 ```text
 budget_accounting_started_at=2026-07-25T03:00:00Z (conservative reconstructed bound)
 dependency_or_build_started_at=
-execution_start_commit=
-operator=
-person_days_used=0.50
-person_days_remaining=4.50
+execution_start_commit=8e5bbf75e412519f45337993e7cccda8eb53fb78
+operator=Codex under Charlie Cheever
+person_days_used=1.44
+person_days_remaining=3.56
 ```
 
 Admission requires:
@@ -87,6 +95,7 @@ hermes_variant=v1
 hermes_tag=hermes-v250829098.0.14
 hermes_commit=cb5bb3342f43d378cc2653e2ac9077a282b97637
 hermes_compiler=250829098.0.14
+hermes_bytecode_version=98
 yarn=1.22.22
 node=22.14.0
 android_compile_sdk=36
@@ -102,7 +111,10 @@ rn_yarn_lock_sha256=bdec14f873dacabff123ec077883a90f2a15271f68353dc1060f9ebc4ddf
 gradle=9.3.1
 gradle_wrapper_properties_sha256=a180163249c7252412ddaee1c7adcf59f6494b1183136f690fbd9a3b8aaed00e
 gradle_distribution_sha256=b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06
-derived_build_image_digest=
+derived_build_image_digest=UNSET
+derived_toolchain_probe_sha256=UNSET
+gradle_verification_metadata_sha256=UNSET
+native_tarball_manifest_sha256=UNSET
 ```
 
 React Native's version page identifies 0.86 as the latest stable/active line,
@@ -141,6 +153,12 @@ configuration reports source revision
 `d806ca5f91ca2f723f913c494e8141a5361092a1` and creation time
 `2026-06-19T09:44:07Z`. Execution uses the digest, never `:latest`.
 
+Static inspection also proves that the pinned upstream image is not itself the
+admitted build environment: it contains Android platform/build-tools 37 rather
+than the frozen 36/36.0.0 pair, lacks packages required by the pinned Fantom
+action, and caches `fmt` 11.0.2 while React Native 0.86.0 requests 12.1.0.
+Therefore the derived image is mandatory rather than an optional optimization.
+
 The first charged dependency step creates a derived image with exact package
 versions instead of replaying the upstream action's moving `apt update`. It
 fills `derived_build_image_digest` before the React Native build. A checked
@@ -150,6 +168,67 @@ checksum, Gradle dependency verification metadata, every native tarball
 URL/SHA-256, and the Hermes source/artifact ref. The actual build consumes only
 that manifest and content-addressed cache. Capturing hashes after an
 unconstrained build does not qualify.
+
+## Current implementation and stop boundary
+
+The checked-in host/static slice deliberately stops before dependency
+acquisition:
+
+- `tools/hermes-fabric-gate/input.lock` and `verify.py` duplicate and verify
+  every reviewed pin, including Hermes bytecode version 98. `static` phase is
+  offline. Exact source checks bind the canonical Git top level, reject
+  modified/untracked/ignored/index-bypass state, symlinks, and gitlinks;
+  require regular-file/executable-mode parity; and hash every raw tracked
+  worktree file against the index without clean filters. Static mode rejects
+  build-only artifact arguments.
+- The artifact-schema validators require the pinned Gradle ZIP, actual
+  content-addressed Gradle/native artifact closures, the pinned base registry
+  index/layout, and a structurally loadable derived layout whose exact layer
+  prefix is that base. They verify every tar layer and config `diff_id` plus a
+  digest-bound candidate toolchain record. These validators are framework,
+  not provenance: the four dynamic pins remain duplicated reviewed `UNSET`
+  values, and a separate false activation fence prevents `build-ready` even
+  after lock/code pin edits. Activation requires an exact-image producer,
+  source-derived Gradle/native allowlists, and an end-to-end positive/tamper
+  fixture in the same reviewed change.
+- `builder-preflight.sh` is read-only and fixture-tested. On
+  `expo-build-1000` it found Ubuntu 24.04 x86_64 with ample CPU/RAM/disk and the
+  native compiler tools, but no Docker, Podman, Buildah, nerdctl, or equivalent
+  executor. The host reports the AppArmor unprivileged-user-namespace
+  restriction enabled and the independent ephemeral `unshare` probe fails;
+  the probe does not claim that AppArmor is the unique cause. Static mode can
+  only report candidates and never admits one; a separate explicit active mode
+  must perform and export an actual network-disabled, `FROM scratch`,
+  `linux/amd64` build. Docker is bound to the validated local Unix socket,
+  isolated config, and local default builder and verifies a rootfs export;
+  Podman is forced non-remote and verifies an OCI-archive export.
+  Command-contract fixtures cover those controls and the build/export
+  arguments. This is executor preflight, not derived-image acquisition.
+- `product/fabric-adapter` is an Expose-owned, local, length-delimited boundary
+  for the exact synthetic two-node proof shape. It admits only the five frozen
+  mutation classes, one owner/root/surface, one router-issued event, one
+  successful `click` frame, one handler acknowledgement in the same newer
+  mount, synchronized `READY`/`ACK` pixels and semantics, and a final ordered
+  Remove/Delete teardown. Malformed ordering, cross-owner use, unknown
+  descriptors, extra events, topology drift, frame corruption, and pipe-write
+  failure stop atomically or poison the session.
+- The only implemented runtime evidence class is `SyntheticNonCredit`. These
+  fixtures prove the Rust rejection boundary; they cannot report gate `PASS`.
+  A creditable class remains impossible until the pinned C++ runner is spawned
+  and process-bound, the real source/HBC and descriptor-manifest bytes are
+  externally hashed, and actual Fabric/Yoga mount and handler records traverse
+  the protocol.
+
+The earliest named blocker is therefore **pinned upstream dependency/build**.
+No source clone, package install, image pull/build, Yarn/Gradle resolution, or
+Fantom compile has started. The next experiment is to install or otherwise
+provide an OCI executor on `expo-build-1000`, build and retain the reviewed
+derived OCI layout, implement the exact-image toolchain producer, derive and
+retain source-based Gradle/native allowlists and closures, add the activated
+end-to-end fixture, then fill the four `UNSET` values and remove the explicit
+activation fence in one reviewed change before compiling.
+Because this gate requires separate authorization for package installation,
+that operation remains paused pending Charlie Cheever's explicit approval.
 
 ## Baseline: prove the pinned upstream stack
 

@@ -64,6 +64,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "expose-fabric-adapter"
+version = "0.1.0"
+dependencies = [
+ "expose-backend-headless",
+ "expose-input",
+ "expose-scene",
+ "expose-semantics",
+]
+
+[[package]]
 name = "expose-host"
 version = "0.1.0"
 dependencies = [

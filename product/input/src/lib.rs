@@ -54,10 +54,18 @@ pub enum InputEvent {
     Pointer(PointerEvent),
 }
 
+/// Monotonic identity assigned before an event crosses the routing boundary.
+///
+/// @ref LLP 0138#bounded-hermesfabric-gate — the causal proof must carry one
+/// host-issued event identity through Expose routing and into Fabric dispatch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct InputSequence(pub u64);
+
 /// An event after routing: addressed to a specific surface. Pointer
 /// coordinates are translated into surface-local space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoutedEvent {
+    pub sequence: InputSequence,
     pub surface: SurfaceId,
     pub event: InputEvent,
 }
@@ -68,9 +76,19 @@ pub struct RoutedEvent {
 /// under the cursor; a pointer-down moves keyboard focus to that surface;
 /// key events go to the focused surface and are dropped when nothing is
 /// focused.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct InputRouter {
     focus: Option<SurfaceId>,
+    next_sequence: u64,
+}
+
+impl Default for InputRouter {
+    fn default() -> Self {
+        Self {
+            focus: None,
+            next_sequence: 1,
+        }
+    }
 }
 
 impl InputRouter {
@@ -90,7 +108,10 @@ impl InputRouter {
     /// event has no target (no focused surface / pointer misses everything).
     pub fn route(&mut self, scene: &Scene, event: InputEvent) -> Option<RoutedEvent> {
         match event {
-            InputEvent::Key(_) => self.focus.map(|surface| RoutedEvent { surface, event }),
+            InputEvent::Key(_) => {
+                let surface = self.focus?;
+                self.finish_route(surface, event)
+            }
             InputEvent::Pointer(p) => {
                 let surface_id = scene.surface_at(p.x, p.y)?;
                 if p.phase == PointerPhase::Down {
@@ -102,12 +123,19 @@ impl InputRouter {
                     y: p.y - surface.rect.y,
                     phase: p.phase,
                 };
-                Some(RoutedEvent {
-                    surface: surface_id,
-                    event: InputEvent::Pointer(local),
-                })
+                self.finish_route(surface_id, InputEvent::Pointer(local))
             }
         }
+    }
+
+    fn finish_route(&mut self, surface: SurfaceId, event: InputEvent) -> Option<RoutedEvent> {
+        let sequence = InputSequence(self.next_sequence);
+        self.next_sequence = self.next_sequence.checked_add(1)?;
+        Some(RoutedEvent {
+            sequence,
+            surface,
+            event,
+        })
     }
 }
 
@@ -146,6 +174,7 @@ mod tests {
 
         router.set_focus(Some(SurfaceId(2)));
         let routed = router.route(&scene, key).unwrap();
+        assert_eq!(routed.sequence, InputSequence(1));
         assert_eq!(routed.surface, SurfaceId(2));
     }
 
@@ -164,6 +193,7 @@ mod tests {
                 }),
             )
             .unwrap();
+        assert_eq!(routed.sequence, InputSequence(1));
         assert_eq!(routed.surface, SurfaceId(2));
         // Coordinates are surface-local.
         match routed.event {

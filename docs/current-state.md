@@ -2,7 +2,7 @@
 
 <!-- @ref LLP 0138#workstream-e-restore-a-trustworthy-source-of-project-state — sole mutable program-state entry point -->
 
-**Updated:** 2026-07-24 · **Owner:** Charlie Cheever · Update this page when
+**Updated:** 2026-07-25 · **Owner:** Charlie Cheever · Update this page when
 program state changes; do not duplicate volatile status in the README or LLPs.
 
 ## Product thesis and public posture
@@ -100,13 +100,23 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   blue, yellow `ACK`, zero Escape exit, and complete teardown. This closes the
   named supported-Linux visible-backend requirement. See
   `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.
-- **Next gate:** the bounded Hermes/Fabric host proof pre-registered in
+- **Next gate:** the bounded Hermes/Fabric host proof in
   `docs/hermes-fabric-host-gate.md`.
-  The gate is pinned to published React Native 0.86.0 plus its bundled Hermes
-  V1. Its five-person-day ledger conservatively charges 0.50 day for completed
-  pin/reuse/design/review work; dependency acquisition and builds have not
-  started. Host pixels are product-slice evidence, not N-CLEAR D3/D6 or an
-  item-12 bypass.
+  The frozen-input verifier, read-only Ubuntu builder preflight, strict
+  synthetic Fabric adapter/protocol, router-issued event causality,
+  synchronized scene/semantics path, and ordered teardown fixtures are
+  implemented under `./dev check`. The only runtime evidence class is
+  explicitly `SyntheticNonCredit`. The five-person-day ledger conservatively
+  charges 1.44 days. Dependency acquisition and builds have not started:
+  `expo-build-1000` has no usable OCI executor and the mandatory derived image
+  cannot be built until package-install authorization is explicit. Four
+  artifact identities remain `UNSET`, and a separate code fence prevents
+  build-ready activation until the exact-image toolchain producer,
+  source-derived dependency allowlists, and end-to-end fixture land. The real
+  pinned C++ Fantom/HBC runner, descriptor freeze, Yoga mount extraction, and
+  process-bound handshake remain.
+  Host pixels are product-slice evidence, not N-CLEAR D3/D6 or an item-12
+  bypass.
 
 ## Support gates (may block either workstream)
 
