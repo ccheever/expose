@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-24
 **Revised:** 2026-07-25
-**Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0104, LLP 0118, LLP 0133, LLP 0137, LLP 0138, LLP 0140
+**Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0104, LLP 0118, LLP 0132, LLP 0133, LLP 0137, LLP 0138, LLP 0140
 
 ## Summary
 
@@ -180,17 +180,31 @@ non-portable and Android-aware. Today all `product/**` code is Android-clean,
 even where LLP 0140 excludes a host backend from its portable core.
 
 `analysis` covers Expose-owned analysis, extraction, and bench tooling —
-host-side or executing on a bench device's stock OS — that names Android
-identities (device nodes, properties, stock images, `adb`) as observed data
-rather than as dependencies. Product code may not depend on it, it may not
-enter any target package closure, and it exports no product contract.
-Running a collector under the stock OS is not Tier 2–4 substrate execution,
-but every proprietary artifact it touches is subject to the rights floor
-below, and applicable per-device bench-safety rules still govern.
+host-side or executing on a bench device's stock OS — used solely for
+collection. It may carry exact, declared Android/stock-runtime dependencies
+(shells, `adb`, stock commands, service names, root access) for that
+purpose. Product code may not depend on it, it may not enter any target
+package closure, and it exports no product contract. "Stock OS" means an
+unmodified boot chain; collection under it is not Tier 2–4 substrate
+execution, but a device-executing entry must pin a scoped bench-operation
+authority — device identity, privileges, permitted mutations,
+recovery/rollback, stop conditions, evidence handling, and recorded risk
+acceptance. Every proprietary artifact touched is subject to the rights
+floor below, and an Expose-modified boot chain leaves this zone entirely,
+requiring per-device admission authority.
+
 `target-assembly` covers image, boot, and packaging tooling that assembles
-Expose for a device: it may know Android packaging structures — boot images,
-partition layouts — as formats, is the single owner of its image's non-clean
-edges, and carries no Android runtime semantics into any product contract.
+Expose for a device. It may know Android packaging structures — boot
+images, partition layouts — as formats. Like `analysis`, it never itself
+enters any target package closure: a target closure admits only `clean`,
+`adapter-broker`, `vendor-island`, and `kernel-firmware` entries. Content a
+builder emits that executes on the target — runtime templates, init
+scripts, property edits — is not format work: it is classified by its
+runtime zone and needs that zone's authority, and a builder mixing both
+declares a root-owned subgraph separating the two. The existing probe-image
+builders embed Android runtime semantics under LLP 0137's admission; from
+this RFC's perspective they are `legacy-unbaselined` and must be classified
+under these rules or retired when the initial registry lands.
 Contamination checks bind product code, target-runtime code, and
 package-closure inputs; the initial registry must classify the existing
 tools (for example `tools/usb-trace-oracle`, the firmware-extraction
@@ -200,9 +214,12 @@ Every non-clean entry is exact and wildcard-free. Entries in the debt zones
 (`adapter-broker`, `vendor-island`, `kernel-firmware`) are additionally
 leafward in the dependency graph, tied to an Expose product contract, and
 pinned to Accepted admission authority. An `analysis` entry instead pins the
-provenance/rights determinations governing what it touches plus a verified
-no-product-edge check; a `target-assembly` entry pins the image manifest it
-owns, with exactly one owner per image and no runtime semantics exported.
+provenance/rights determinations governing what it touches — updated
+whenever its touched artifact set changes — plus a verified no-product-edge
+check and, when device-executing, its bench-operation authority; a
+`target-assembly` entry pins the image manifest it owns, with exactly one
+owner per image (a declared builder subgraph counts as its root's entry)
+and no runtime semantics exported.
 Reclassifying clean code is structural growth and cannot legalize an
 existing dependency. Moving or renaming code changes nothing; generated code
 inherits the zone of the controlling schema/input. Both documents — this RFC
@@ -484,10 +501,14 @@ owner, unowned cross-subsystem edges fail, and the most restrictive posture
 wins. A dependency cannot disappear by being charged elsewhere.
 
 Aggregate growth has categorical tripwires over the critical-subsystem list
-this RFC pins: display, input, telephony/modem, camera, audio, sensors,
-Wi-Fi/Bluetooth connectivity, location, and storage/crypto (the companion
-Spec may extend this list, never shrink it). A backend is the default
-provider when shipped default configuration selects it for that subsystem.
+this RFC pins: display, GPU/media acceleration, input, USB, telephony/modem,
+camera, audio, sensors, Wi-Fi/Bluetooth connectivity, location,
+storage/crypto, and power/thermal management (the companion Spec may extend
+this list, never shrink it; any other subsystem whose compromise defeats
+availability, privacy, or data integrity platform-wide is treated as
+critical). A backend is the default provider when the image's default
+configuration selects it for that subsystem, counted through adapters and
+automatic fallback routing to the effective provider.
 Vendor islands becoming the default provider for a third critical subsystem
 on one device model, or for the same critical subsystem on more than one
 device model in any distribution posture, is an architecture-level event: it
@@ -540,9 +561,12 @@ approval, a documented lawful and ethical basis — data-subject consent where
 applicable; normalized outputs minimize or redact payloads; retained raw
 evidence lives in encrypted, access-controlled storage with per-class
 retention ceilings, verified deletion, and a declared retention floor for
-credited evidence; raw evidence that becomes irretrievable before that
-floor invalidates the qualification it supported; and the evidence manifest
-records each item's privacy classification without exposing content.
+credited evidence, validated as floor ≤ ceiling; and the evidence manifest
+records each item's privacy classification without exposing content. A
+credited claim is valid only while its evidence is: deletion, ceiling
+expiry, irretrievability, or exceeding the posture's maximum evidence age
+expires the qualification, unless the companion Spec affirmatively defines
+a retained normalized artifact as sufficient for that exact claim.
 
 Static and dynamic discovery are both incomplete. “Not observed” never means
 “forbidden” unless a runtime boundary enforces it. A missing scenario,
@@ -607,7 +631,9 @@ valid temporary growth record or Accepted permanent-debt Decision.
 
 A growth record contains:
 
-- stable identifier and affected policy;
+- stable identifier, immutable debt-root identity with
+  constituent-predecessor lineage and original admission time, and affected
+  policy;
 - owner, approving authority, predecessor digest, and exact normalized-diff
   digest;
 - reason and user or milestone benefit;
@@ -623,12 +649,14 @@ growth always uses the record above, and renewal is bounded: a record's
 initial term is at most 90 days; one renewal of at most 90 days is possible
 and must record why the deletion test was not executed. A deletion test that
 runs and fails proves the debt is not temporary and forces the
-permanent-debt path, not another extension. Replacement records that split,
-merge, or modestly expand substantially the same debt inherit the oldest
-constituent record's clock; cumulative temporary lifetime per debt is 180
-days. A growth record and each renewal require an independent second
-reader — a human other than the author, or a fresh distinct-family model
-review — named in the record.
+permanent-debt path, not another extension. Replacement records covering
+the same debt root — the companion Spec defines the identity relation over
+normalized-delta digests — inherit the oldest constituent record's clock,
+and an ambiguous identity inherits the oldest candidate clock or takes the
+permanent-debt path. Cumulative temporary lifetime per debt root is 180
+days of elapsed time from its original admission. A growth record and each
+renewal require an independent second reader — a human other than the
+author, or a fresh distinct-family model review — named in the record.
 
 Permanent growth instead uses an Accepted
 Decision pinning the exact delta, support ceiling, re-evaluation triggers, and
@@ -685,8 +713,9 @@ The check performs:
 8. **Report freshness.** Regenerate the human-readable report and fail if the
    checked-in generated view differs.
 9. **Checker self-test.** Checked-in known-bad fixtures — a contaminated
-   crate, an expired record, an undeclared growth, a stale report — must fail
-   in the same CI run.
+   crate, an expired record, an undeclared growth, a stale report, an
+   unknown or multiply-owned manifest entry, and a machine-local path —
+   must fail in the same CI run.
 
 The Stage0 known-failure baseline is the implementation precedent. Unlike
 that legacy-failure baseline, a gravity baseline records an admitted
@@ -726,8 +755,10 @@ requires a default-deny boundary that rejects it. Reconnaissance relaxes only
 evidence credit and the breadth of the predeclared observation envelope. It
 never relaxes the standing execution containment floor, which applies to
 every Tier 4 execution including first reconnaissance: dedicated unprivileged
-UID/GID, all capability sets dropped, `no_new_privs`, sanitized inherited
-descriptors, mount/PID/network namespaces, a seccomp allowlist, cgroup
+UID/GID with supplementary groups cleared, all capability sets dropped,
+`no_new_privs`, sanitized inherited descriptors, mount/PID/network
+namespaces, a seccomp allowlist covering every current and future thread
+before vendor execution, cgroup
 CPU, memory, and pid/rlimit budgets, non-dumpable processes with ptrace
 denied, read-only mounts outside declared private state, and a device-node
 and sysfs allowlist enforced by mount controls and the cgroup-v2 BPF device
@@ -833,8 +864,9 @@ The policy and its authority are re-reviewed on any stock OTA, artifact hash,
 vendor image, firmware, kernel, KMI, or boot-chain change; a new device,
 process, HAL, service, IPC domain, or subsystem; transition to resident mode;
 security advisory or unexplained crash; resource regression; support or
-distribution promotion; failed escape/conformance; expired growth record; or
-missed migration/retirement gate.
+distribution promotion; failed escape/conformance; expired growth record;
+retained-evidence deletion or age expiry; or missed migration/retirement
+gate.
 
 The qualification invalidation, packaging block, deployed-device response, and
 retirement semantics in the lifecycle section apply.
@@ -858,9 +890,12 @@ modified-environment determination — or one signed by a rights/legal
 authority explicitly predelegated in an Accepted Decision — is required
 before the first Expose-controlled action on any proprietary artifact:
 acquisition, extraction, static analysis, closure resolution, selection,
-packaging, loading, and execution alike. Only firmware demonstrably loaded
-before any Expose-controlled stage is exempt, and it is inventoried
-separately. The determination names the signing authority,
+packaging, loading, and execution alike. The only exemption is the in-situ
+presence and continued use of firmware demonstrably loaded before any
+Expose-controlled stage, inventoried separately; later Expose-controlled
+dumping, extraction, analysis, packaging, redistribution, reloading, or
+separately controlled execution of those same bytes requires the
+determination. The determination names the signing authority,
 modified-environment restrictions, tool and provider exposure,
 evidence-handling rules, and any second-operator limitations. Evidence
 produced without it cannot seed a policy, lock, observation, or baseline.
@@ -885,7 +920,8 @@ lock may additionally generate a non-authoritative SPDX/CycloneDX projection
 for license and corresponding-source tooling.
 
 `./dev check` remains the only mandatory host spine; packaging invokes the same
-checker against its complete manifest. Private artifacts stay local. Generated
+checker against its complete manifest, and existing builders retrofit
+canonical manifests before activation. Private artifacts stay local. Generated
 reports and normalized qualification observations are checked in; retained raw
 evidence may be private and content-addressed. Enforcement code uses concrete
 references such as `@ref LLP 0142#ratchet-semantics — enforce predecessor
@@ -939,7 +975,8 @@ remain open while this document is in Review.
    predelegation and second-reader rules above); each future admission
    Decision binds its named authorities before taking effect; and
 4. reconciled authority notes in LLP 0002, LLP 0016, LLP 0039, LLP 0059,
-   LLP 0089, LLP 0133, LLP 0137, LLP 0138, and LLP 0140.
+   LLP 0089, LLP 0132 (including how its existing captures transition to
+   the `analysis`-zone rules), LLP 0133, LLP 0137, LLP 0138, and LLP 0140.
 
 Acceptance does not authorize a substrate. It makes these constraints
 available to future per-device Decisions.
