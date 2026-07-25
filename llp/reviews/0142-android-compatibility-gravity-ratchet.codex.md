@@ -502,7 +502,7 @@ VERDICT: NOT READY
 
 ## Round 3 — 2026-07-25 (delta round)
 
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-3 capsule; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-3 capsule (codex session `019f981e-b8c0-78e2-8c51-f5a204e7f914`, ~54 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `0733c1d` (rev 3), blob `c3418ffa22dc1e7b29198d025e4cc2c47ae21aff`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev2→rev3 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING; both round-2 reviews found no PRE-EXISTING MATERIAL concern, so this round tests the rev-3 fixes and re-tests the whole under fresh eyes
@@ -513,4 +513,196 @@ VERDICT: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Review — LLP 0142, round 3
+
+**Target revision:** rev 3, blob `c3418ffa22dc1e7b29198d025e4cc2c47ae21aff`
+
+## Overall assessment
+
+The architecture is substantially improved: the two-ledger model, three-artifact proof, typed partial-order ratchet, hard redlines, explicit authority chain, and compatibility-absent escape test form a strong design. Repository checks also support its factual foundation: `product/**` is currently Android-clean, Ubuntu CI runs `./dev check`, and the stock-KMI tooling has the path-bearing state the RFC describes.
+
+I found no PRE-EXISTING material concern. The concerns below are all introduced or materially altered by the rev2→rev3 delta.
+
+## Concerns
+
+### C1 — Target-assembly cannot classify the existing builders it names
+
+**Section:** Android-contamination zone and portable-core membership / Proposed architecture  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> `target-assembly` covers image, boot, and packaging tooling that assembles  
+> Expose for a device: it may know Android packaging structures — boot images,  
+> partition layouts — as formats, is the single owner of its image's non-clean  
+> edges, and carries no Android runtime semantics into any product contract.
+
+> | Target assembly | Packaging formats only | Single owner of image edges; no runtime semantics |
+
+> Moving or renaming code changes nothing; generated code  
+> inherits the zone of the controlling schema/input.
+
+> Android-owned AIDL/HIDL, Binder services, bionic, properties,  
+> VINTF-derived configuration, and vendor buffer conventions may exist only  
+> inside an admitted adapter or island.
+
+The existing boot-image builders are not format-only. For example, `scripts/build-phase0-init-boot-probe-image.sh:646–677` modifies Android `build.prop`, while lines 743–801 generate a PID-1 wrapper that mounts runtime filesystems, writes state, and hands off to stock `/init`. `scripts/build-pixel-10-pro-xl-init-boot-probe-image.sh:1467–1480` generates `setprop`/`getprop` behavior, and lines 1968–2022 edit Android `init.rc` semantics.
+
+Because generated code inherits its controlling input’s zone, these scripts either place Android runtime semantics in `target-assembly`, contrary to the zone/table and the adapter-or-island rule, or have no valid classification. The nested helper/build delegation used by current builders also makes “one owner per image” undefined unless a target-assembly entry may own a declared helper subgraph.
+
+**Resolution:** Define a root-owned target-assembly subgraph and separate format-only assembly from embedded runtime templates. Generated runtime inputs must belong to an admission-pinned runtime zone—or a newly defined probe/runtime-template zone with equivalent authority and closure rules. Historical builders may instead be explicitly retired before activation.
+
+### C2 — The stock-OS analysis zone lacks a complete dependency and safety contract
+
+**Section:** Android-contamination zone and portable-core membership / Acceptance criteria  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> `analysis` covers Expose-owned analysis, extraction, and bench tooling —  
+> host-side or executing on a bench device's stock OS — that names Android  
+> identities (device nodes, properties, stock images, `adb`) as observed data  
+> rather than as dependencies.
+
+> Running a collector under the stock OS is not Tier 2–4 substrate execution,  
+> but every proprietary artifact it touches is subject to the rights floor  
+> below, and applicable per-device bench-safety rules still govern.
+
+> An `analysis` entry instead pins the  
+> provenance/rights determinations governing what it touches plus a verified  
+> no-product-edge check
+
+The named exemplar, `tools/usb-trace-oracle/scenario.sh`, actually depends on stock Android: it runs under `/system/bin/sh`, requires root, resolves vendor service names, uses stock commands, attaches `strace` to a proprietary HAL, writes trace/log markers, clears logcat, and captures system-wide evidence. Those are legitimate analysis-only dependencies, but they are not merely observed strings.
+
+More importantly, excluding such execution from Tier 2–4 removes the admission requirement while the analysis-entry invariant pins no mandatory device-safety authority. “Applicable” allows the empty case. The acceptance reconciliation list also omits Active LLP 0132, which directly governs this collector under older rights, privacy, and retention rules:
+
+> reconciled authority notes in LLP 0002, LLP 0016, LLP 0039, LLP 0059,  
+> LLP 0089, LLP 0133, LLP 0137, LLP 0138, and LLP 0140.
+
+**Resolution:** Permit exact, declared Android/stock-runtime dependencies inside `analysis` solely for collection. Any device-executing entry must pin a scoped bench-operation authority covering device identity, privileges, mutations, recovery/rollback, stop conditions, evidence handling, and risk acceptance. Reconcile LLP 0132 before acceptance and state how its existing captures transition.
+
+### C3 — The standing Tier-4 containment floor retains supplementary-group privilege
+
+**Section:** Runtime enforcement and observation  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> every Tier 4 execution including first reconnaissance: dedicated unprivileged  
+> UID/GID, all capability sets dropped, `no_new_privs`, sanitized inherited  
+> descriptors, mount/PID/network namespaces, a seccomp allowlist
+
+> This floor is a minimum modeled on LLP 0137's base profile, not  
+> an exhaustive profile.
+
+Accepted LLP 0137’s base profile instead requires:
+
+> a dedicated unprivileged UID and GID with supplementary groups  
+> cleared
+
+It also requires a seccomp allowlist synchronized across all threads. Changing primary UID/GID does not clear supplementary groups; retained Android groups can preserve DAC access to files, sockets, or devices despite the claimed privilege drop. A filter that does not cover every current and future thread similarly leaves an execution path outside the syscall boundary.
+
+**Resolution:** Require supplementary groups to be cleared and require all current and future island threads to be under the allowlist before vendor execution. TSYNC may remain an implementation choice if an equally strong pre-exec inheritance construction is proven.
+
+### C4 — The critical-subsystem tripwire omits power and thermal control
+
+**Section:** Gravity policy  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> Aggregate growth has categorical tripwires over the critical-subsystem list  
+> this RFC pins: display, input, telephony/modem, camera, audio, sensors,  
+> Wi-Fi/Bluetooth connectivity, location, and storage/crypto (the companion  
+> Spec may extend this list, never shrink it).
+
+Power and thermal management are absent even though LLP 0059 identifies mobile power management as a system-level, per-SoC critical domain. A vendor island can supply the low-level power/thermal mechanism while Expose retains policy, so the hard redlines do not necessarily prohibit it.
+
+A device defaulting to vendor islands for modem, camera, and power/thermal would therefore carry three major hardware domains—including an always-on coordinator—while the tripwire counts only two. Optional later extension by the Spec does not close the standing base case.
+
+**Resolution:** Add power/thermal to the pinned list and explicitly decide the treatment of GPU/media acceleration and USB, or define a fail-closed residual category for any other platform-critical default island. The companion Spec should also count the effective transitive provider selected through adapters and automatic fallback routing.
+
+### C5 — The 180-day debt clock is not derivable from required record data
+
+**Section:** Structural growth  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> Replacement records that split,  
+> merge, or modestly expand substantially the same debt inherit the oldest  
+> constituent record's clock; cumulative temporary lifetime per debt is 180  
+> days.
+
+The required growth-record fields include:
+
+> stable identifier and affected policy
+
+and:
+
+> owner, approving authority, predecessor digest, and exact normalized-diff  
+> digest
+
+They include no immutable debt-root identity, constituent-record lineage, or original admission instant. “Substantially the same debt” is also undefined and has no fail-closed ambiguity rule.
+
+At day 179, a property dependency could be replaced by a semantically equivalent broker operation with a new atom and record ID. CI cannot determine from the required data that the new record inherits the old clock. It is also unclear whether 180 days means elapsed time since first admission or the sum of authorized intervals.
+
+**Resolution:** Give debt atoms immutable root/lineage identities; require replacement records to enumerate constituent predecessors and original admission times; define the clock calculation; and require ambiguous semantic replacements to inherit the oldest clock or enter the permanent-debt path.
+
+### C6 — Credited qualification can outlive its deleted raw proof
+
+**Section:** Runtime observations  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> Raw  
+> evidence may remain private but must be retrievable for qualification.
+
+> retained raw  
+> evidence lives in encrypted, access-controlled storage with per-class  
+> retention ceilings, verified deletion, and a declared retention floor for  
+> credited evidence; raw evidence that becomes irretrievable before that  
+> floor invalidates the qualification it supported
+
+The RFC defines no minimum floor, no `floor <= ceiling` invariant, and no validity rule after the floor. Under the literal new rule, a zero or short floor permits deletion at the ceiling without saying whether qualification expires. Evidence deletion/expiry is also absent from the re-evaluation triggers, while Open Question 8 still leaves maximum evidence age unresolved.
+
+This makes the Summary’s promise that CI rejects stale evidence undecidable and permits a credited claim to survive after its auditable completeness proof is gone.
+
+**Resolution:** Make claim validity explicitly coextensive with a defined evidence-validity interval; validate floor/ceiling consistency; and automatically expire qualification on deletion, ceiling expiry, or evidence-age expiry unless the Accepted Spec affirmatively defines a retained normalized artifact as sufficient for that exact claim.
+
+### C7 — The firmware rights exemption is artifact-wide rather than action-scoped
+
+**Section:** Provenance, rights, and distribution  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> the project-owner-signed lawful-source and  
+> modified-environment determination — or one signed by a rights/legal  
+> authority explicitly predelegated in an Accepted Decision — is required  
+> before the first Expose-controlled action on any proprietary artifact:  
+> acquisition, extraction, static analysis, closure resolution, selection,  
+> packaging, loading, and execution alike. Only firmware demonstrably loaded  
+> before any Expose-controlled stage is exempt
+
+Literally, firmware once loaded by a bootloader or stock stage is exempt as an artifact. That can be read to exempt later Expose-controlled dumping, analysis, packaging, reloading, or execution of the same bytes—the actions the preceding sentence deliberately gates.
+
+**Resolution:** Exempt only the unavoidable in-situ presence or continued use of the already-loaded firmware instance. Any later Expose-controlled acquisition, extraction, copying, analysis, selection, packaging, redistribution, reload, or separately controlled execution must still require the determination.
+
+### C8 — Current builders lack the required owner manifests
+
+**Section:** Static enforcement  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA  
+**Verdict impact:** none independently
+
+> a `target-assembly` entry pins the image manifest it  
+> owns, with exactly one owner per image
+
+> Every image/package builder emits its complete  
+> source/artifact manifest.
+
+Current builders generally emit an image hash or path-bearing ad hoc summary rather than a canonical complete source/artifact manifest. This is expected implementation work rather than a defective decision.
+
+**Resolution:** Before `Active`, retrofit canonical manifests and add checker fixtures for nested-builder ownership, proprietary-input rights pins, unknown inputs, multiple owners, and machine-local paths.
+
+## Recommended next step
+
+Revise rev 3 while remaining in `Review`, resolving C1–C7, then run another delta review over those changes. C8 belongs in the bounded implementation Plan and activation gate.
+
+VERDICT: NOT READY
+
