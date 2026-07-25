@@ -282,6 +282,11 @@ class FakeExecutor:
 
 
 class InitialAcquisitionTests(unittest.TestCase):
+    def test_checked_known_hosts_is_strict_ascii_and_valid(self) -> None:
+        raw = (ROOT / "known_hosts.expo-build-1000").read_bytes()
+        self.assertTrue(raw.isascii())
+        transaction.validate_known_hosts(raw)
+
     def make_fixture(
         self, base: Path, suffix: str = "one"
     ) -> tuple[transaction.Configuration, FakeExecutor]:

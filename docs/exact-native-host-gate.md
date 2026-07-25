@@ -88,6 +88,8 @@ needed.
 | 2026-07-25T19:38:18Z | 2026-07-25T21:04:00Z | Codex root | Coordination, governing-input review, implementation review/fixes, full host/static validation, and scaffold freeze | 1.43 | 6.03 | 33.97 | `Pre-acquisition checkpoint B` below |
 | 2026-07-25T21:04:00Z | 2026-07-25T21:08:30Z | Codex root | Pristine read-only preflight, admitted-macOS-Python portability fix, regression, and scaffold amendment | 0.08 | 6.11 | 33.89 | `Preflight portability stop` below |
 | 2026-07-25T21:08:30Z | 2026-07-25T21:15:30Z | Codex root | Pristine deep-source EOL stop, exact HEAD-declared CRLF admission, negatives, and full Exact rehash | 0.12 | 6.23 | 33.77 | `Declared CRLF checkout stop` below |
+| 2026-07-25T21:15:30Z | 2026-07-25T21:18:00Z | Codex root | Pinned-key preflight stop, strict ASCII key-file correction, and regression | 0.04 | 6.27 | 33.73 | `Pinned key-file encoding stop` below |
+| 2026-07-25T21:18:00Z | 2026-07-25T21:19:02Z | Codex root | Full 52-fixture acquisition regression and LLP/static validation | 0.02 | 6.29 | 33.71 | host/static PASS |
 
 ### Pre-acquisition checkpoint A
 
@@ -121,8 +123,8 @@ execution_started_at=2026-07-25T19:22:18Z
 first_charged_action=required machine/fleet rules and host-capacity preflight
 integration_inputs_approved_at=
 outcome=
-person_hours_used=6.23
-person_hours_remaining=33.77
+person_hours_used=6.29
+person_hours_remaining=33.71
 ```
 
 ### Pre-acquisition checkpoint B
@@ -178,3 +180,12 @@ attributes must be absent; the blob must contain no carriage returns; and the
 race-checked working inode must equal the blob's exact LF-to-CRLF projection.
 Wrong bytes and filter-based transformations are executable negatives. A full
 rehash of the pinned Exact clone passes this stricter rule.
+
+### Pinned key-file encoding stop
+
+The third pristine read-only preflight reached host-key admission and rejected
+the checked file because an `@ref` comment contained a UTF-8 em dash, even
+though the installed key record was ASCII. Both markers remained absent. The
+comment is now ASCII, validation still requires the complete file and sole key
+record to be strict ASCII, and a fixture reads and validates the actual
+checked-in pinned-key file.

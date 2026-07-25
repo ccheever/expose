@@ -1,4 +1,4 @@
 # expo-build-1000 installed-OS ED25519 key.
-# @ref LLP 0125#phase-1-first-builder-do-one-validate-then-duplicate — a
+# @ref LLP 0125#phase-1-first-builder-do-one-validate-then-duplicate - a
 # mismatched installed host key aborts before any handoff or remote capture.
 100.65.137.99 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMwEFKOwj3hEdfv3WqQ2eVbaxFfZ59pDtRDEzmzEwg03
