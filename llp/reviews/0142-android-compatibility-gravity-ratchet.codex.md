@@ -744,7 +744,7 @@ concerns**, escalated to the author.
 ## Round 4 — 2026-07-25 (delta round, author-authorized beyond default budget)
 
 - **Authorization:** the author reviewed the round-3 terminal escalation and directed the loop to continue ("do another round or two on it and see if it converges"), authorizing up to two further rounds.
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-4 capsule; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-4 capsule (codex session `019f9839-7db8-7963-8e3d-9ade87cea121`, ~44 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `cf66f2c` (rev 4), blob `205394964477971d252b7800bb7959f085ac2352`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev3→rev4 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
@@ -755,4 +755,160 @@ concerns**, escalated to the author.
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Review of LLP 0142 — round 4
+
+**Revision reviewed:** rev 4, blob `205394964477971d252b7800bb7959f085ac2352`  
+**Method:** LLP 0001 review standard; full target and governing LLP review; repository tooling, builders, product code, and CI cross-check.
+
+The revised critical-subsystem list, debt-root clock, Tier 4 containment floor, evidence validity rule, and firmware-rights scoping are substantively improved. The following concerns remain.
+
+### C1 — Analysis-zone semantics
+
+**Section:** Android-contamination zone / Proposed architecture  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “`analysis` covers Expose-owned analysis, extraction, and bench tooling — host-side or executing on a bench device's stock OS — used solely for collection. It may carry exact, declared Android/stock-runtime dependencies (shells, `adb`, stock commands, service names, root access) for that purpose.”
+
+> “| Analysis/bench tooling | As observed data | No product edge; rights floor governs artifacts touched |”
+
+> “Android-owned AIDL/HIDL, Binder services, bionic, properties, VINTF-derived configuration, and vendor buffer conventions may exist only inside an admitted adapter or island.”
+
+LLP 0132 also records:
+
+> “`tools/usb-trace-oracle/decode.py` exists and decodes the stock synthetic fixture plus `stage0/stage0-events.tsv`.”
+
+The revised definition permits operational stock-runtime dependencies, while the unchanged table limits the zone to observed data and the blanket rule permits the named Android surfaces only in adapters or islands. “Used solely for collection” also excludes the concrete decoder and extraction/static-analysis work the zone is supposed to classify. A checker cannot implement these rules consistently.
+
+**Resolution:** Define `analysis` as collection, extraction, and analysis with no product or target-package edge. Explicitly exclude declared non-target analysis dependencies from the “only inside an admitted adapter or island” rule, and update the table accordingly.
+
+### C2 — Modified-substrate analysis has no zone
+
+**Section:** Android-contamination zone and portable-core membership  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “The registry carries two independent classifications:
+>
+> 1. **Android-contamination zone:** `clean` by default, or explicitly `adapter-broker`, `vendor-island`, `kernel-firmware`, `analysis`, or `target-assembly`.”
+
+> “Every proprietary artifact touched is subject to the rights floor below, and an Expose-modified boot chain leaves this zone entirely, requiring per-device admission authority.”
+
+LLP 0132 explicitly permits:
+
+> “`admitted-stock-equivalent`: a modified image is used only to add observability…”
+
+The registry assigns a static zone to each entry, but rev 4 makes execution context remove the same collector from `analysis` without identifying a replacement. None of the remaining zones describes a collection-only tracer executing on an admitted modified substrate. Admission authority is an additional authorization, not a zone classification.
+
+**Resolution:** Keep such source entries classified as `analysis` while requiring Accepted per-device admission authority for execution on a modified/Tier 2–4 substrate. Alternatively, define an explicit additional zone with complete dependency and packaging rules. LLP 0132 reconciliation must then quarantine, recapture, or properly authorize its KernelSU and modified-image evidence.
+
+### C3 — Bench-operation authority lacks an authorizer
+
+**Section:** Android-contamination zone  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “Collection under it is not Tier 2–4 substrate execution, but a device-executing entry must pin a scoped bench-operation authority — device identity, privileges, permitted mutations, recovery/rollback, stop conditions, evidence handling, and recorded risk acceptance.”
+
+> “Entries in the debt zones (`adapter-broker`, `vendor-island`, `kernel-firmware`) are additionally leafward in the dependency graph, tied to an Expose product contract, and pinned to Accepted admission authority. An `analysis` entry instead pins […] its bench-operation authority…”
+
+The new record defines scope fields but not who may grant or sign it, what status makes it authoritative, or when changes or expiry require renewal. Because stock-OS collection is exempted from Tier 2–4 admission, a self-authored record could satisfy the literal gate for root access and live mutations.
+
+**Resolution:** Name the minimum approving actor and instrument, such as a project-owner-signed bounded per-device run authority or an Accepted Decision, together with delegation, expiry, revocation, and material-change rules.
+
+### C4 — LLP 0137 is generalized beyond its authority
+
+**Section:** Target assembly  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “The existing probe-image builders embed Android runtime semantics under LLP 0137's admission; from this RFC's perspective they are `legacy-unbaselined`…”
+
+LLP 0137 states:
+
+> “This Decision's normative scope is one device and one spike: the Nothing Phone (4a) Pro bootstrap substrate and a single bounded display-island experiment…”
+
+> “For any other device, subsystem, or later window […] they bind nothing outside this one device and this one window…”
+
+The repository contains builders headed:
+
+> `# Expose OS - Pixel 10 Pro XL footer-aware temporary boot probe image builder`
+
+> `# Expose OS - Pixel 10 Pro XL footer-aware init_boot wrapper probe builder`
+
+The blanket statement therefore overstates LLP 0137’s authority over existing builders and conflicts with this RFC’s own per-device admission rule.
+
+**Resolution:** Identify only the exact Nothing runtime nodes covered by LLP 0137. Require every other builder/runtime subgraph to pin its actual authority or remain inert and be retired; do not blanket-classify it as admitted legacy work.
+
+### C5 — Mixed-builder node identity
+
+**Section:** Target assembly  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “Content a builder emits that executes on the target […] is classified by its runtime zone and needs that zone's authority, and a builder mixing both declares a root-owned subgraph separating the two.”
+
+> “Generated code inherits the zone of the controlling schema/input.”
+
+The companion registry contract must specify how embedded runtime templates become independently identified subgraph nodes and how their controlling input is determined. Otherwise generated runtime content can incorrectly inherit `target-assembly`.
+
+**Resolution:** Define per-emitted-node identity, controlling-input provenance, zone, authority, and digest rules, with fixtures for embedded init scripts and property edits.
+
+### C6 — Manifest completeness fixtures
+
+**Section:** Static enforcement  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “Every image/package builder emits its complete source/artifact manifest. Every entry resolves to exactly one zone; unknown, multiply classified, or unowned entries fail.”
+
+> “Checked-in known-bad fixtures — […] an unknown or multiply-owned manifest entry, and a machine-local path — must fail…”
+
+The fixture floor does not cover omitted used inputs—the principal way to evade “complete”—or the stated multiply-classified and unowned failure branches.
+
+**Resolution:** Require fixtures for an omitted input/artifact, multiple zone classifications, zero ownership, and multiple ownership.
+
+### C7 — Debt-root clock fixtures
+
+**Section:** Structural growth / Static enforcement  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “Replacement records covering the same debt root […] inherit the oldest constituent record's clock, and an ambiguous identity inherits the oldest candidate clock or takes the permanent-debt path.”
+
+> “Checked-in known-bad fixtures — […] an expired record, an undeclared growth […] — must fail…”
+
+The decision is sound, but the self-test floor does not prove that replacement, split/merge lineage, changed root identifiers, or ambiguous identities cannot reset the 180-day clock.
+
+**Resolution:** Require fixtures for replacement, split and merge lineage, attempted root-identity reset, ambiguous candidates, invalid original-admission times, and elapsed lifetime beyond 180 days.
+
+### C8 — Evidence irretrievability trigger
+
+**Section:** Re-evaluation triggers  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “Deletion, ceiling expiry, irretrievability, or exceeding the posture's maximum evidence age expires the qualification…”
+
+> “The policy and its authority are re-reviewed on […] retained-evidence deletion or age expiry…”
+
+Irretrievability expires qualification but is omitted from the corresponding re-review trigger.
+
+**Resolution:** Add irretrievability explicitly, and clarify whether “age expiry” includes both retention-ceiling and maximum-evidence-age expiry.
+
+### C9 — Firmware continued-use boundary
+
+**Section:** Provenance, rights, and distribution  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “The only exemption is the in-situ presence and continued use of firmware demonstrably loaded before any Expose-controlled stage […] later Expose-controlled […] reloading, or separately controlled execution of those same bytes requires the determination.”
+
+“Continued use” versus “separately controlled execution” needs an operational boundary for Expose-triggered firmware reset, restart, or entry-point selection.
+
+**Resolution:** Define these cases normatively in the companion material and require the rights determination whenever classification is ambiguous.
+
+C1–C4 are unresolved MATERIAL concerns. C5–C9 are implementation-phase concerns and do not independently affect the verdict. I found no unresolved PRE-EXISTING MATERIAL concern.
+
+VERDICT: NOT READY
+
