@@ -5,7 +5,8 @@
 **Systems:** OS, Kernel, Runtime, Graphics
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0141
 
 ## Decision
 
@@ -15,7 +16,11 @@ A **thin C ABI layer** is exposed at key system boundaries so that drivers, nati
 
 ## Context
 
-Expose is a greenfield mobile OS (LLP 0002). We need a primary language for the core system — the code *we* write and maintain. This is distinct from the question of which languages *apps* can be written in (Rust, C++, Swift, Zig, and JS/Hermes via Expo are all first-class, per LLP 0002).
+Expose is a greenfield mobile OS (LLP 0002). We need a primary language for
+the core system — the code *we* write and maintain. This is distinct from the
+app-framework decision: Exact is the primary UI substrate, Exact Native uses
+Rust for no-JS UI roots, and JS/Hermes remains available through Exact's JS
+profiles and the secondary Expo/React Native tier (LLP 0141).
 
 The candidates considered were Rust, C++, Swift, and Zig.
 
@@ -70,7 +75,11 @@ The OS exposes a stable C ABI at defined system boundaries:
 
 - **Driver interfaces.** Hardware drivers can be written in any language that speaks C FFI. This is critical because hardware vendors ship C/C++ code and we need to use it.
 - **System service APIs.** Core system services (notifications, permissions, sensors, etc.) expose a C-callable interface so that native apps in any language can use them.
-- **Native module interface.** Expo native modules use C ABI so module authors can write in C, C++, Rust, Swift, or Zig.
+- **Native module interface.** Native module and language bindings use the
+  versioned C ABI where FFI is required. Exact receives the primary binding
+  over Expose's framework-neutral service contracts; an activated Expo/React
+  Native adapter binds the same authority rather than defining it. Module
+  authors can write in C, C++, Rust, Swift, or Zig.
 
 The C ABI layer is intentionally thin — it defines calling conventions and data layout, not business logic. The implementation behind the ABI is Rust.
 

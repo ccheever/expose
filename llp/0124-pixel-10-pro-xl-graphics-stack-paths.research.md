@@ -5,8 +5,8 @@
 **Systems:** Graphics, Hardware, Device Support
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-14
-**Revised:** 2026-04-14
-**Related:** LLP 0002, LLP 0003, LLP 0011, LLP 0016, LLP 0058, LLP 0059, LLP 0063, LLP 0087, LLP 0091, LLP 0105, LLP 0108
+**Revised:** 2026-07-25 (app-framework direction reconciliation)
+**Related:** LLP 0002, LLP 0003, LLP 0011, LLP 0016, LLP 0058, LLP 0059, LLP 0063, LLP 0087, LLP 0091, LLP 0105, LLP 0108, LLP 0141, LLP 0144
 
 ## Summary
 
@@ -32,6 +32,16 @@ So the honest answer today is:
 - **stock Pixel graphics are real and shipping**
 - **a clean Expose-native Pixel graphics stack is still a research problem**
 - **a proprietary-blob probe may be useful, but it is not the same thing as having a sustainable Expose graphics answer**
+
+> **2026-07-25 direction note:** The hardware, driver, and viability research
+> remains useful, but LLP 0141 supersedes the April app-framework examples.
+> Exact is the primary application framework and runtime. The primary path is
+> an Exact producer through Exact's kernel protocol and a supported Expose
+> renderer host into the LLP 0008 layer/compositor contract. Expo/React
+> Native/Fabric is a conditional compatibility tier only when a release elects
+> and claims it. This graphics research does not select Exact Native system-UI
+> process placement, recovery, or motion; those proposals remain non-operative
+> in Draft LLP 0144.
 
 ## The Question Behind The Question
 
@@ -135,7 +145,7 @@ Expose does not need "pixels on a screen somehow." It needs a stack that can sup
 
 - Expose's compositor contracts
 - Skia-backed app rendering
-- Wayland fallback for non-Expo apps
+- a buffer/native fallback for clients outside the primary Exact path
 - normal Linux display and buffer primitives
 - release-to-release maintenance without the whole device being a fragile one-off
 
@@ -172,8 +182,9 @@ If the GPU path exists, Expose would still need to run its own graphics architec
 
 - a Vulkan compositor
 - Expose's layer / surface transaction model from LLP 0008
-- app rendering through `React Native Fabric -> Skia -> Vulkan -> GPU`
-- Wayland-compatible fallback for standalone binaries and non-Expo apps
+- primary app rendering through `Exact producer -> Exact kernel protocol ->
+  Expose renderer host -> Skia/Vulkan -> GPU`
+- Wayland-compatible fallback for standalone binaries and other buffer clients
 
 That is the real "Pixel graphics works for Expose" moment.
 
@@ -449,6 +460,8 @@ Repo sources:
 - LLP 0002: [Expose OS Architecture](./0002-expose-os-architecture.rfc.md)
 - LLP 0003: [Graphics Stack Research](./0003-graphics-stack.research.md)
 - LLP 0059: [Broad Device Support Strategy](./0059-broad-device-support-strategy.plan.md)
+- LLP 0141: [Exact as Primary UI Framework](./0141-exact-primary-ui-framework.decision.md)
+- LLP 0144: [Exact Native System UI Architecture](./0144-exact-native-system-ui-architecture.decision.md)
 
 Primary external sources, accessed 2026-04-14:
 

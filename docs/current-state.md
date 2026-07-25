@@ -7,8 +7,12 @@ program state changes; do not duplicate volatile status in the README or LLPs.
 
 ## Product thesis and public posture
 
-Expose is a new mobile OS built around Expo technologies: Rust core, no JVM,
-iOS-grade interaction quality, actually open source. Interim public posture
+Expose is a new mobile OS whose official, primary UI foundation is Exact:
+Rust core, no JVM, iOS-grade interaction quality, actually open source.
+Exact Native is the preferred no-JavaScript system-UI substrate to
+investigate under Draft LLP 0144;
+Expo/React Native is an optional secondary compatibility tier, supported only
+when a release activates and proves that claim. Interim public posture
 (binding per LLP 0138 Workstream F): **research and developer OS program**,
 Community/developer artifacts only. Not a supported consumer phone; D6 does
 not change that. A product-channel Decision is due by 2026-08-19.
@@ -22,6 +26,15 @@ not change that. A product-channel Decision is due by 2026-08-19.
 - **LLP 0138** (Accepted 2026-07-21): convergence reset through 2026-08-19.
   Two schedule-driving workstreams only. Acceptance record:
   `llp/acceptance-records/2026-07-21-llp-0137-0138-acceptance.md`.
+- **LLP 0141** (Active 2026-07-25): Exact is the official, primary UI
+  framework and Expo/React Native is an optional secondary compatibility
+  tier. Core Expose/Exact releases do not wait on Expo conformance. Draft LLP
+  0144 separately proposes the Exact Native system-UI architecture; it is not
+  yet accepted.
+- **LLP 0143** (Draft, blocked before acceptance): proposed bounded Exact
+  renderer-host counter vertical. The pinned Exact revision lacks the public
+  streaming session/action API the credited round trip requires, so these
+  bytes must be amended and repinned before owner acceptance.
 - Older spine: LLP 0005 (Rust), LLP 0104 (reference-phone exit criteria),
   LLP 0120 (D6 definition, pinned at acceptance), LLP 0126/0134 (bench and
   safety rules; routing owned by LLP 0138 during the reset).
@@ -100,21 +113,25 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   blue, yellow `ACK`, zero Escape exit, and complete teardown. This closes the
   named supported-Linux visible-backend requirement. See
   `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.
-- **Next gate:** the bounded Hermes/Fabric host proof in
-  `docs/hermes-fabric-host-gate.md`.
-  The frozen-input verifier, read-only Ubuntu builder preflight, strict
-  synthetic Fabric adapter/protocol, router-issued event causality,
-  synchronized scene/semantics path, and ordered teardown fixtures are
-  implemented under `./dev check`. The only runtime evidence class is
-  explicitly `SyntheticNonCredit`. The five-person-day ledger conservatively
-  charges 1.44 days. Dependency acquisition and builds have not started:
-  `expo-build-1000` has no usable OCI executor and the mandatory derived image
-  cannot be built until package-install authorization is explicit. Four
-  artifact identities remain `UNSET`, and a separate code fence prevents
-  build-ready activation until the exact-image toolchain producer,
-  source-derived dependency allowlists, and end-to-end fixture land. The real
-  pinned C++ Fantom/HBC runner, descriptor freeze, Yoga mount extraction, and
-  process-bound handshake remain.
+- **Next gate:** define and land a minimal public canonical Exact streaming
+  host-session/action API, then amend and repin Draft
+  `llp/0143-exact-native-expose-host-vertical.plan.md` for owner review. Do
+  not accept the current blocked Plan or copy Exact's private wire protocol.
+  A read-only recheck of clean Exact `main` at
+  `6152465455459a0786c3fe62050ba5a8809fe17b` on 2026-07-25 found the same
+  boundary: public `run_external_root()` still owns the action and shutdown
+  internally, while the live `HostCommand` and `WorkerObservation` types
+  remain crate-private.
+- **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in
+  `docs/hermes-fabric-host-gate.md` closed under LLP 0138's permitted Outcome
+  2 at 1.44 person-days. Its frozen-input verifier, read-only builder
+  preflight, strict synthetic adapter/protocol, causality, synchronized
+  scene/semantics, and teardown fixtures remain as a reproducible checkpoint;
+  the real pinned C++ Fantom/HBC round trip is deferred. The historical
+  preflight and stop record does not assert the current executor or capacity
+  state of `expo-build-1000`: OCI provisioning stopped before any remote
+  mutation. This gate constrains future Expo/React Native compatibility
+  claims only; it does not gate core Expose, Exact, or Exact Native releases.
   Host pixels are product-slice evidence, not N-CLEAR D3/D6 or an item-12
   bypass.
 

@@ -1,8 +1,15 @@
 # Exposé
 
-**A new mobile operating system.** Expo + OS + exposé.
+**A new mobile operating system for open, agent-authored experiences.**
 
-Exposé is an open-source mobile OS that aims to be what Android should have been: fast, beautiful, and truly open. It is built around [Expo](https://expo.dev) technologies and designed to feel as polished and intentional as iOS while remaining radically more open than either major platform.
+Exposé is an open-source mobile OS that aims to be what Android should have
+been: fast, beautiful, and truly open. [Exact](https://github.com/ccheever/exact)
+is its official, primary UI foundation. Exact Native is the preferred
+no-JavaScript system-UI substrate to investigate; its shell architecture is
+still a Draft decision. Expo/React Native is an optional secondary
+compatibility direction, supported when a release activates and proves that
+claim. Exposé is designed to feel as polished and intentional as iOS while
+remaining radically more open than either major platform.
 
 > This project is in its earliest stages — vision and architecture are actively being shaped.
 
@@ -24,8 +31,16 @@ Not AOSP-style "open source." Open like Linux. MIT licensed. Read it, fork it, c
 ### Open distribution
 The distribution model is closer to macOS than to the Play Store. Download apps and run them. Warnings for risky actions, but ultimately it's your phone. We may also explore a model where apps open instantly, more like the web than traditional installs.
 
-### Built on Expo
-The Expo SDK, Expo framework, and potentially [Exact](https://github.com/nicklockwood/Exact) form the core app development platform. The API surface should feel familiar to iOS developers — people coming from UIKit/SwiftUI should feel comfortable, not alienated.
+### Built on Exact
+
+The Exact kernel and protocol form the primary app-development foundation.
+Apps can use Contract or framework adapters such as React, while Exact Native
+provides a Rust-first, no-JavaScript profile being evaluated for system UI.
+Per-surface placement, recovery, and motion rules remain proposed in Draft
+LLP 0144. Expo/React Native remains an optional secondary runtime direction;
+supported compatibility claims require their own evidence gates.
+The API surface should feel familiar to iOS developers — people coming from
+UIKit/SwiftUI should feel comfortable, not alienated.
 
 ## iOS source compatibility
 
@@ -33,7 +48,10 @@ Exposé treats Swift and Objective-C as first-class languages and provides an iO
 
 ## Android compatibility (future consideration)
 
-Android binary compatibility (running APKs via a containerized runtime) is not a current project goal. It may be explored in the future if the need arises, but the focus is on building a strong native ecosystem around Expo and iOS source portability rather than providing a compatibility crutch.
+Android binary compatibility (running APKs via a containerized runtime) is not
+a current project goal. It may be explored in the future if the need arises,
+but the focus is on building a strong native ecosystem around Exact and iOS
+source portability rather than providing a compatibility crutch.
 
 ## Security
 
@@ -49,10 +67,12 @@ Eventually: most Android devices, and possibly beyond.
 
 ## Audience (in order)
 
-1. **Expo developers** — the people who already know this stack
-2. **Enthusiasts** — people who flash custom ROMs and care about open platforms
-3. **Google-frustrated phone makers** — OEMs who want an alternative
-4. **Everyone** — the long-term goal is a mainstream consumer OS
+1. **Experience builders** — people creating apps through Exact, Contract, or
+   Exact's framework adapters
+2. **Expo/React Native developers** — an optional secondary compatibility path
+3. **Enthusiasts** — people who flash custom ROMs and care about open platforms
+4. **Google-frustrated phone makers** — OEMs who want an alternative
+5. **Everyone** — the long-term goal is a mainstream consumer OS
 
 ## Project status
 

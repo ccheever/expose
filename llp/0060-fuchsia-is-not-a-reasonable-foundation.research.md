@@ -5,7 +5,15 @@
 **Systems:** OS, Kernel, Runtime, Graphics, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004, LLP 0013, LLP 0016, LLP 0039
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0013, LLP 0016, LLP 0039, LLP 0141
+
+> **Direction note (2026-07-25):** The conclusion about Fuchsia remains, but
+> its repeated Expo-primary premise is superseded by Active LLP 0141. Substitute
+> the Exact kernel/protocol and Exact renderer host for the primary app-model
+> and graphics-integration argument. Expo/React Native remains a secondary
+> compatibility tier, so its runner questions no longer drive the foundation
+> choice.
 
 ## Summary
 

@@ -5,8 +5,14 @@
 **Systems:** Input, Compositor, SDK, Runtime
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-08
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0014, LLP 0030, LLP 0034
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0014, LLP 0030, LLP 0034, LLP 0141
+
+> **Direction note (2026-07-25):** The recognizer/arbitration contract remains
+> framework-neutral. Exact's declarative bindings are primary and Exact Native
+> system UI uses the no-JS path; Expo/React Native receives a secondary adapter
+> to the same compositor-owned recognizers. Framework-specific Expo examples
+> below illustrate that adapter, not the platform authority.
 
 ## Summary
 
@@ -26,7 +32,13 @@ Gesture recognition is one of those things that seems simple until you try to ma
 
 **3. Consistency across apps.** If every app implements its own scroll physics, its own swipe-to-dismiss threshold, its own long-press duration — the platform feels incoherent. iOS feels cohesive partly because `UIGestureRecognizer` enforces consistent recognition parameters across all apps. Android feels less cohesive partly because `GestureDetector` is a suggestion, not a constraint.
 
-**4. Expo controls both sides.** Expose controls the compositor and the primary app framework. This means we can build a gesture system that is impossible on stock Android or iOS: one where the app's declarative gesture descriptions compile down to recognizers that the compositor can reason about *before* dispatching touch events to the app. This is the gesture equivalent of LLP 0008's insight that the compositor should own motion.
+**4. Expose controls the system side and co-designs the primary Exact path.**
+Expose owns the compositor contract and controls the primary integration with
+Exact. This means we can build a gesture system that is impossible on stock
+Android or iOS: one where an app's declarative gesture descriptions compile
+down to recognizers that the compositor can reason about *before* dispatching
+touch events to the app. This is the gesture equivalent of LLP 0008's insight
+that the compositor should own motion.
 
 ### What's wrong with existing approaches
 
@@ -289,7 +301,9 @@ By making scroll physics compositor-native:
 
 ### 7. SDK Surface
 
-The Expo SDK should expose gesture recognition through a declarative API that compiles down to the OS primitives described above.
+Exact exposes gesture recognition first through a declarative binding that
+compiles to the OS primitives described above. The Expo SDK exposes the same
+contract through its secondary adapter.
 
 The SDK surface therefore has two distinct parts:
 
@@ -401,7 +415,8 @@ Rejected. `onInterceptTouchEvent` is one of the most confusing APIs in Android d
 ### Phase 2: App-facing SDK
 
 - Define the IPC protocol for apps to register recognizers
-- Implement the Expo SDK gesture API (`Gesture.Pan()`, etc.) and compile the built-in DSL to Tier B recognizer kernels
+- Implement the Exact gesture binding and compile its declarative DSL to Tier B recognizer kernels
+- Implement the Expo SDK adapter (`Gesture.Pan()`, etc.) against the same recognizer contract when the secondary tier activates
 - Implement gesture-animation coupling through the compositor, including declarative fast-path bindings
 - Add Pinch, Rotation, and Swipe recognizers
 - Simultaneous and exclusive gesture composition

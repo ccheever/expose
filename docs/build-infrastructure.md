@@ -126,6 +126,26 @@ Steady-state builder expectations come from LLP 0125 and the runbooks under `scr
   - Disks: rescue `/dev/nvme0n1` Samsung 512 GB serial `S675NX0R801946` used for OS; rescue `/dev/nvme1n1` Samsung 512 GB serial `S675NX0R822592` used for cache after installed-OS enumeration resolved it as `/dev/nvme0n1`
   - Note: NVMe enumeration changed between rescue and installed OS. The post-install runbook now defaults `--cache-disk auto` and resolves the non-root NVMe from the installed OS before formatting.
 
+## Project remote build-host dispatch policy
+
+The `expo-build-*` pool is project build capacity covered by standing
+authorization for any ordinary, in-scope Expose project work. This includes
+project dependency acquisition, package/tool or OCI provisioning, builds, and
+verification when they are normal implementation steps; no per-host approval
+is required. The authorization does not reserve a particular host, make old
+observations current, broaden a task beyond Expose, or waive the repository's
+destructive-action and credential rules. Every dispatch must first check
+present capacity, repository state, and platform suitability and choose
+another host or wait when the candidate is overloaded.
+
+For the bounded Hermes/Fabric gate, the 2026-07-25
+`expo-build-1000` preflight was read-only. OCI provisioning stopped before any
+remote mutation: no package install, source clone, image pull/build, or
+Yarn/Gradle dependency resolution occurred. The executor result records only
+that exact observation and is not a current executor-availability claim. The
+runtime round trip is deferred, and no `expo-build-*` capacity is reserved for
+it.
+
 ## Suggested track-to-builder affinity
 
 Per LLP 0120 resource sharing rules, each device track has a preferred builder. Current practical affinity:

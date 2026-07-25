@@ -4,23 +4,46 @@
 the five-person-day proof boundary before dependency acquisition or integration
 work starts -->
 
-**Status:** host/static slice implemented; dependency acquisition and builds
-stopped before start at the derived-image executor/acquisition-producer
-boundary
+**Status:** closed under LLP 0138's permitted Outcome 2; the host/static
+checkpoint is complete and the runtime round trip is deferred
 
 **Owner:** Charlie Cheever, with agent implementation support
 
-**Total proof budget:** at most five person-days; 1.44 used, 3.56 remaining
+**Total proof budget:** closed at 1.44 person-days; 3.56 days were unspent and
+released
 
 **Phone/device scope:** none
 
-This gate asks one narrow question: can a pinned Hermes/React Native Fabric
+This gate asked one narrow question: can a pinned Hermes/React Native Fabric
 component render into an app-runtime-owned surface that the Expose host
 composites, receive one input event through the Expose input boundary, run
 application logic, and produce a visible state change?
 
 It is Expo-tier substrate evidence under LLP 0141. It is not an Exact-kernel
-experiment, a phone display result, or a substitute for N-CLEAR D3/D6.
+experiment, a phone display result, or a substitute for N-CLEAR D3/D6. Its
+closure gates only a future supported Expo/React Native compatibility claim;
+it does not gate core Expose, Exact, or Exact Native releases.
+
+## Outcome-2 disposition
+
+The permitted Outcome 2 is the checked-in host-runnable verifier, preflight,
+synthetic integration boundary, and negative fixtures that stop reproducibly
+at the earliest named boundary: **pinned upstream dependency/build**. The
+runtime evidence class remains `SyntheticNonCredit`; no complete
+Hermes/Fabric/Yoga round trip is claimed.
+
+- **Observed:** the exact frozen inputs and activation fence are enforced, but
+  the four derived artifact identities remain `UNSET`.
+- **Expected for a runtime claim:** a reviewed derived image and dependency
+  closure, followed by the pinned C++ Fantom/HBC runner, descriptor freeze,
+  Yoga mount extraction, and process-bound Expose handshake.
+- **Owner:** Charlie Cheever.
+- **Next experiment if separately reauthorized:** perform a fresh build-host
+  capacity and executor check, produce the exact derived OCI layout and
+  allowlists, activate the fence in one reviewed change, then run the retained
+  round-trip recipe below.
+- **Dated follow-up:** 2026-08-12, as an owner decision on whether to allocate
+  a new gate. The date does not automatically reopen this closed budget.
 
 ## Effort accounting and admission
 
@@ -53,7 +76,7 @@ dependency_or_build_started_at=
 execution_start_commit=8e5bbf75e412519f45337993e7cccda8eb53fb78
 operator=Codex under Charlie Cheever
 person_days_used=1.44
-person_days_remaining=3.56
+person_days_remaining=0.00 (gate closed; 3.56 unspent days released)
 ```
 
 Admission requires:
@@ -70,15 +93,16 @@ Admission requires:
    by attended run `20260725T051642Z`; see
    `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.**
 4. The exact upstream identities below are present and verified before build.
-5. Any package installation, remote-host use, or network listener has separate
-   operator authorization. No phone is connected or addressed.
+5. Use of an `expo-build-*` host follows the project's standing build-host
+   authorization: each dispatch still requires a fresh capacity,
+   repository-state, and platform check. Normal project-scoped dependency,
+   package/tool, OCI, build, and verification work is covered without
+   per-host approval. No phone is connected or addressed.
 
-The latest admission/start date is **2026-08-03**. If a prerequisite remains
-unmet then, produce the Outcome-2 dependency/build-boundary record by
-**2026-08-05** rather than leaving this gate indefinitely “not started.” The
-record still requires a host-runnable preflight reproducer and the owner/next
-experiment/follow-up fields below; an administrative note alone is
-insufficient.
+The pre-registered latest admission/start date was **2026-08-03**, with an
+Outcome-2 deadline of **2026-08-05**. Outcome 2 instead closed early on
+2026-07-25 at the dependency/build boundary. These historical dates no longer
+authorize acquisition, provisioning, or execution.
 
 ## Frozen upstream identities
 
@@ -191,18 +215,20 @@ acquisition:
   after lock/code pin edits. Activation requires an exact-image producer,
   source-derived Gradle/native allowlists, and an end-to-end positive/tamper
   fixture in the same reviewed change.
-- `builder-preflight.sh` is read-only and fixture-tested. On
-  `expo-build-1000` it found Ubuntu 24.04 x86_64 with ample CPU/RAM/disk and the
-  native compiler tools, but no Docker, Podman, Buildah, nerdctl, or equivalent
-  executor. The host reports the AppArmor unprivileged-user-namespace
-  restriction enabled and the independent ephemeral `unshare` probe fails;
-  the probe does not claim that AppArmor is the unique cause. Static mode can
-  only report candidates and never admits one; a separate explicit active mode
-  must perform and export an actual network-disabled, `FROM scratch`,
-  `linux/amd64` build. Docker is bound to the validated local Unix socket,
-  isolated config, and local default builder and verifies a rootfs export;
-  Podman is forced non-remote and verifies an OCI-archive export.
-  Command-contract fixtures cover those controls and the build/export
+- `builder-preflight.sh` is read-only and fixture-tested. The 2026-07-25
+  observation on `expo-build-1000` found Ubuntu 24.04 x86_64 with ample
+  CPU/RAM/disk and the native compiler tools, but did not find Docker, Podman,
+  Buildah, nerdctl, or an equivalent executor at that time. The host reported
+  the AppArmor unprivileged-user-namespace restriction enabled and the
+  independent ephemeral `unshare` probe failed; the probe does not claim that
+  AppArmor is the unique cause. This is a historical, exact-run observation,
+  not a claim about the host's current executor availability or capacity.
+  Static mode can only report candidates and never admits one; a separate
+  explicit active mode must perform and export an actual network-disabled,
+  `FROM scratch`, `linux/amd64` build. Docker is bound to the validated local
+  Unix socket, isolated config, and local default builder and verifies a
+  rootfs export; Podman is forced non-remote and verifies an OCI-archive
+  export. Command-contract fixtures cover those controls and the build/export
   arguments. This is executor preflight, not derived-image acquisition.
 - `product/fabric-adapter` is an Expose-owned, local, length-delimited boundary
   for the exact synthetic two-node proof shape. It admits only the five frozen
@@ -219,16 +245,19 @@ acquisition:
   externally hashed, and actual Fabric/Yoga mount and handler records traverse
   the protocol.
 
-The earliest named blocker is therefore **pinned upstream dependency/build**.
-No source clone, package install, image pull/build, Yarn/Gradle resolution, or
-Fantom compile has started. The next experiment is to install or otherwise
-provide an OCI executor on `expo-build-1000`, build and retain the reviewed
-derived OCI layout, implement the exact-image toolchain producer, derive and
-retain source-based Gradle/native allowlists and closures, add the activated
-end-to-end fixture, then fill the four `UNSET` values and remove the explicit
-activation fence in one reviewed change before compiling.
-Because this gate requires separate authorization for package installation,
-that operation remains paused pending Charlie Cheever's explicit approval.
+The Outcome-2 stop boundary is therefore **pinned upstream dependency/build**.
+The work stopped before any remote mutation: no source clone, package install,
+image pull/build, Yarn/Gradle resolution, or Fantom compile started. Only the
+read-only preflight ran. No current executor blocker is asserted.
+
+If the owner later authorizes a new runtime gate, first perform the standing
+project capacity/repository/platform checks. Then install or otherwise provide
+an admitted OCI executor on the selected build host, build and retain the
+reviewed derived OCI layout, implement the exact-image toolchain producer,
+derive and retain source-based Gradle/native allowlists and closures, add the
+activated end-to-end fixture, and fill the four `UNSET` values while removing
+the explicit activation fence in one reviewed change before compiling. This
+paragraph is a retained reactivation recipe, not active authorization.
 
 ## Baseline: prove the pinned upstream stack
 
@@ -355,11 +384,12 @@ that records:
 The evidence packet includes complete commands/logs and window-only images for
 `READY` and `ACK`. It states that this is host-only evidence.
 
-## Budget expiry and blocker outcome
+## Closed budget and retained boundary taxonomy
 
-Stop before cumulative effort exceeds five person-days. If the full round trip
-has not passed, the required outcome is a checked-in reproducer that stops at
-exactly one named boundary:
+The gate closed at 1.44 person-days under permitted Outcome 2; the 3.56 unspent
+days are no longer an active allocation. If a separately authorized successor
+attempt does not complete the round trip, this retained reproducer taxonomy
+requires it to stop at exactly one named boundary:
 
 1. pinned upstream dependency/build;
 2. Hermes bytecode start;
@@ -372,10 +402,9 @@ exactly one named boundary:
 9. Fabric update commit; or
 10. updated Expose pixels.
 
-The blocker record must include the earliest failing boundary, exact observed
-and expected values, owner Charlie Cheever, one next experiment, remaining
-uncertainties, person-days consumed, and a follow-up gate dated
-**2026-08-12**. A partial Fantom test is useful evidence but is not silently
+The closure record above supplies the earliest boundary, observed and expected
+values, owner, next experiment, uncertainties, consumed effort, and dated
+follow-up. A partial Fantom test is useful evidence but is not silently
 promoted to the complete round trip.
 
 ## Explicit exclusions

@@ -5,12 +5,22 @@
 **Systems:** Graphics, Compositor, Runtime, SDK
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-07-22
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0010, LLP 0141
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0010, LLP 0141, LLP 0144
 
 ## Summary
 
-This RFC proposes that Expose's first platform-defining feature should be **compositor-native motion for apps** (originally framed around Expo apps; per LLP 0141 the contract serves Exact and Expo apps equally, and doubles as the no-JS motion story for Exact Native shell surfaces). Rather than waiting for a fully unified renderer, Expose should let Expo apps declare transitions, gestures, and animation graphs that are executed by the compositor/render service itself. Once committed, these animations continue smoothly even if the app's JS thread stalls.
+This RFC proposes that Expose's first platform-defining feature should be
+**compositor-native motion for apps**. Exact apps are the mandatory primary
+client under LLP 0141. Draft LLP 0144 separately proposes an Exact Native arm
+for selected system-UI surfaces; it is not mandatory unless that Decision is
+accepted. An activated Expo/React Native compatibility profile adapts to the
+same framework-neutral transaction contract only for the motion features it
+claims. Rather than waiting for a fully unified renderer, Expose should let
+admitted app and system-UI producers declare transitions, gestures, and
+animation graphs that are executed by the compositor/render service itself.
+Once committed, these animations continue smoothly even if the producer
+stalls.
 
 The key idea is narrow and pragmatic: **own motion before owning all rendering**. Start with a layer-tree / surface-based model that lets the compositor animate transforms, opacity, clipping, corner radius, shadows, and system gestures independently of app frame production. This creates a user-visible differentiator much sooner than a full scene-graph renderer while also serving as a stepping stone toward the broader renderer/compositor work in LLP 0007.
 
@@ -18,11 +28,16 @@ This layer/surface transaction model is the **chosen v1 render contract** for Ex
 
 ## Motivation
 
-Expose needs a first differentiator that users can feel immediately. "Built on Expo" is interesting to developers, but it is not yet a product advantage users can perceive. Smooth, interruptible, low-latency motion is different: people notice it within seconds.
+Expose needs a first differentiator that users can feel immediately. Exact's
+agent-verifiable authoring model is strategically important, but it is not by
+itself a product advantage users can perceive. Smooth, interruptible,
+low-latency motion is different: people notice it within seconds.
 
-This is especially important for the React Native / Expo stack:
+This is important for every producer and especially for any JS-hosted profile:
 
-- **JS stalls are real.** Even well-written React Native apps occasionally pause due to GC, expensive reconciliation, synchronous native calls, or heavy startup work.
+- **JS stalls are real where JS is present.** Exact JS/worklet profiles and an
+  optional React Native profile can pause due to GC, expensive reconciliation,
+  synchronous native calls, or heavy startup work.
 - **Users blame the OS, not the app.** If system gestures or app transitions hitch, the whole platform feels cheap.
 - **We control both sides of the interface.** Expose controls the compositor and the primary app framework, so we can define a motion protocol that would be impossible on Android or desktop Linux.
 
@@ -31,7 +46,9 @@ Most importantly, this is a better first bet than "solve rendering completely." 
 - system gestures remain fluid under load
 - app transitions feel native and consistent
 - animation policy becomes part of the platform, not per-app improvisation
-- Expo gets a concrete feature that is uniquely better on Expose
+- Exact apps get a concrete feature that is uniquely better on Expose; if
+  Draft LLP 0144 is accepted, promoted Exact Native system-UI surfaces use the
+  same contract; an activated compatibility host can opt into it too
 
 ## Design
 
@@ -41,7 +58,10 @@ This RFC covers **motion ownership**, not a full unified renderer.
 
 Initial scope:
 
-- Exact and Expo apps (the original draft said "Expo apps only"; LLP 0141 makes Exact a co-equal client of the same motion contract — the compositor boundary is framework-neutral)
+- Exact apps on the primary path
+- promoted Exact Native system-UI surfaces only if Draft LLP 0144 is accepted
+- an Expo/Fabric adapter only for a release that activates the compatibility
+  tier and claims motion support
 - compositor-owned transitions and gestures
 - compositor-owned interpolation and spring physics
 - animation of supported visual properties on committed layers
@@ -51,14 +71,18 @@ Out of scope for the first implementation:
 
 - full scene-graph rasterization in the compositor
 - arbitrary app-defined drawing in the compositor
-- ~~non-Expo apps on the fast path~~ *(superseded 2026-07-23: LLP 0141 makes the fast path framework-neutral — Exact apps, Expo apps, and Exact Native shell surfaces are co-equal clients; apps outside those tiers remain out of scope)*
+- producer paths that have not been admitted to the framework-neutral motion
+  contract
 - replacing Skia as the initial renderer
 
 ### Product goal
 
 Expose should make the following statement true:
 
-> An Expo app on Expose should keep system gestures and core transitions smooth even when the JS thread is briefly stalled.
+> An Exact app should keep system gestures and core transitions smooth when
+> its producer briefly stalls. A system-UI or activated Expo producer must
+> meet the same claim only for the motion surface its separately accepted
+> profile supports.
 
 That is the feature. Everything else in this RFC exists to make that statement mechanically true.
 
@@ -66,7 +90,8 @@ That is the feature. Everything else in this RFC exists to make that statement m
 
 The first implementation uses a **layer protocol**, not a full scene-graph protocol. This is the v1 app-to-compositor contract for Expose.
 
-Each Expo app exposes a committed tree of visual layers to the render service:
+Each admitted app or shell producer exposes a committed tree of visual layers
+to the render service:
 
 - surfaces or textures produced by the app renderer
 - stable layer identities
@@ -92,7 +117,8 @@ The transport can still use shared memory, dmabuf FDs, and other zero-copy primi
 Expose should treat rendering and motion as related but distinct paths:
 
 1. **Content path**
-App renders layer contents using the current app renderer (initially Skia/Fabric-backed surfaces).
+App renders layer contents using its admitted renderer (the Exact presenter on
+the primary path; Fabric-backed surfaces only in an activated Expo profile).
 
 2. **Motion path**
 App submits a declarative description of animatable properties and gesture relationships. The compositor executes these on its own frame loop.
@@ -132,7 +158,9 @@ This avoids a common failure mode where the system gesture waits on an app callb
 
 ### Public SDK surface
 
-Expose should provide a public Expo-facing motion API that compiles down to compositor-native primitives.
+Expose should provide a public Exact-facing motion API that compiles down to
+compositor-native primitives. A claimed Expo motion profile maps its supported
+API into the same compositor contract.
 
 The public model should include:
 
@@ -183,9 +211,12 @@ If an animation requires fresh content from the app every frame and that content
 The first implementation should target:
 
 - 120 Hz steady-state compositor frame pacing on supported hardware
-- no visible hitch in supported compositor-owned transitions during a 100 ms JS stall
+- no visible hitch in supported compositor-owned transitions during a 100 ms
+  producer stall, including a JS stall in profiles that carry JS
 - sub-frame response for system gesture onset on supported hardware
-- identical motion behavior across first-party Expo apps
+- identical motion behavior across first-party Exact apps and Exact Native
+  surfaces using the same descriptors; include Expo fixtures only when that
+  profile is activated and claims motion support
 
 These targets should be measured through the benchmark suite described in LLP 0010.
 
@@ -204,7 +235,19 @@ If LLP 0007 happens, the motion API and transaction model defined here should su
 
 ### Relationship to Exact and Exact Native (2026-07-22, LLP 0141)
 
-This motion model is framework-neutral at the compositor boundary: Exact apps and Expo apps are co-equal clients of the same descriptor and transaction contract. Beyond that, LLP 0141 assigns this RFC a second job: **compositor-native motion is the designated no-JS motion story for Exact Native shell surfaces.** Exact's own Motion system executes worklets on a Hermes instance (Exact repo LLP 0297), so worklet-dependent features gate off in Exact Native's no-JS profiles (Exact LLP 0331 §5.4). On Expose, shell surfaces declare motion descriptors and the compositor executes them — no per-frame app-side code, no language runtime on the animation path. Design work owned by LLP 0141: mapping Exact's motion descriptor surface onto this RFC's transaction model, and deciding which Exact Motion features remain gated on Expose because they genuinely require per-frame app logic.
+This motion model is framework-neutral at the compositor boundary. Exact apps
+are mandatory clients of the descriptor and transaction contract. An
+Expo/Fabric arm becomes mandatory only for a release that activates Expo
+compatibility and claims the corresponding motion support. Draft LLP 0144
+separately proposes **compositor-native motion as the no-JS motion story for
+promoted Exact Native system-UI surfaces**. Exact's own Motion system executes
+custom worklets on a Hermes instance (Exact repo LLP 0297), so
+worklet-dependent features gate off in Exact Native's no-JS profiles (Exact
+LLP 0331 §5.4). If LLP 0144 is accepted, those promoted surfaces declare
+motion descriptors and the compositor executes them—no per-frame app-side
+code or language runtime on the animation path. The still-open work is the
+versioned Exact-to-LLP-0008 mapping and the disposition of features that
+genuinely require per-frame app logic.
 
 ## Alternatives considered
 
@@ -216,9 +259,11 @@ Rejected as the first milestone. It may eventually be the right architecture, bu
 
 Rejected. This is the default failure mode on platforms where UI smoothness depends on app health. Expose should specifically avoid that.
 
-### Native-only motion APIs outside Expo
+### Framework-private motion APIs
 
-Rejected. The original point was to make Expo the privileged path that gets the best motion model on the platform. *(Superseded framing, 2026-07-23: per LLP 0141 the motion contract is framework-neutral — the point is that the SDK-level declarative motion API is the privileged path, for Exact and Expo clients alike, rather than native-only escape hatches.)*
+Rejected. The motion contract is framework-neutral: Exact and Exact Native use
+the public declarative path, and any activated compatibility host maps into the
+same contract rather than receiving a private escape hatch.
 
 ### Restrict compositor ownership to system UI only
 
@@ -228,14 +273,16 @@ Rejected. That would improve the shell but not the app experience, which is wher
 
 ### Phase 1: Motion protocol and shell integration
 
-- Define the layer and transaction protocol between Expo runtime and compositor; this is the v1 fast path
+- Define the framework-neutral layer and transaction protocol between Exact
+  producers and the compositor; this is the v1 fast path
 - Implement compositor-owned transforms, opacity, and clipping
 - Move launcher and app switcher transitions onto the protocol
 - Implement swipe home and edge back as compositor-owned gestures
 
 ### Phase 2: Public SDK
 
-- Expose declarative motion primitives through the public Expo SDK
+- Expose declarative motion primitives through the public Exact SDK and
+  framework adapters
 - Support screen transitions, sheets, and shared-element transitions
 - Add interruption semantics and spring/timing curves
 - Dogfood in launcher and settings
@@ -254,7 +301,9 @@ Rejected. That would improve the shell but not the app experience, which is wher
 
 ## Open questions
 
-1. How closely should this API align with existing Expo/Reanimated mental models versus introducing a new Expose-specific motion layer?
+1. How closely should this API align with Exact Motion while remaining a
+   framework-neutral Expose compositor contract, and which mappings should an
+   optional Reanimated profile support?
 
 2. What is the minimum layer feature set that makes shared-element transitions feel great without forcing a full scene-graph submission model?
 

@@ -5,24 +5,30 @@
 **Systems:** Compositor, Input, SDK, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-07-22
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0013, LLP 0141
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0010, LLP 0013, LLP 0141, LLP 0144
 
-> **Direction note (2026-07-22, revised 2026-07-23; LLP 0141):** The system
-> keyboard remains a privileged compositor surface exactly as this RFC
-> decides. LLP 0141 settles the implementation question this RFC left open:
-> it is built with **Exact Native** — Rust on the Exact kernel, no JavaScript
-> runtime anywhere in the input path — hosted as a **compositor-embedded
-> Exact kernel instance** (in the compositor process), which preserves this
-> RFC's architecture-option-1 zero-IPC touch-delivery claim verbatim. The
-> keyboard is not an out-of-process producer. Show/hide and gesture motion
-> ride LLP 0008's compositor-native descriptors. The keyboard was the
-> original motivating case for a lower-than-Expo system app tier; LLP 0141
-> generalizes that reasoning to the whole shell.
+> **Direction note (2026-07-22, corrected 2026-07-25; LLP 0141/0144):** The
+> system keyboard remains privileged system UI presented through the
+> compositor. Exact is the Active primary framework, and Exact Native is the
+> preferred implementation candidate. Process placement is **not settled**:
+> Draft LLP 0144 proposes a separate Exact Native process by default and
+> treats compositor embedding as a keyboard-only promotion hypothesis that
+> must earn its zero-IPC latency and fault-containment case. No IME engine,
+> third-party library, or adversarial-content decoder runs in the compositor.
+> Show/hide and gesture motion use LLP 0008 only if that Draft mapping is
+> accepted and proven.
 
 ## Summary
 
-This RFC proposes the keyboard and text input architecture for Expose. The system ships with a first-party keyboard rendered as a privileged compositor surface on the fast path. Third-party keyboards are allowed but capability-gated to prevent accidental replacement and data exfiltration. A general **input source** protocol lets apps like Whispr Flow register as dictation providers that any keyboard can invoke. Autocorrect focuses on sensible spell correction rather than aggressive text expansion.
+This RFC proposes the keyboard and text input architecture for Expose. The
+system ships with a first-party keyboard presented as a privileged compositor
+surface on the fast path; its producer process boundary remains Draft.
+Third-party keyboards are allowed but capability-gated to prevent accidental
+replacement and data exfiltration. A general **input source** protocol lets
+apps like Whispr Flow register as dictation providers that any keyboard can
+invoke. Autocorrect focuses on sensible spell correction rather than
+aggressive text expansion.
 
 ## Motivation
 
@@ -40,13 +46,27 @@ Getting this right is existential for Expose:
 
 ### 1. Architecture: System Surface + Pluggable Input Methods
 
-The system keyboard is a **privileged compositor surface** — it is part of the compositor's own scene graph, rendered in the same GPU pass as the status bar, navigation bar, and app content. This is architecture option 1 from the initial discussion, chosen because:
+The system keyboard is a **privileged system-UI surface** presented in the
+compositor's scene graph. The process boundary remains a Draft decision.
+LLP 0144 currently proposes proving a separate Exact Native producer first,
+using bounded authenticated shared-memory transport for scene/input updates.
+The narrower in-compositor renderer/kernel instance is a possible later
+promotion only if measurement shows it is necessary and fault evidence makes
+the imported failure domain acceptable.
 
-- It guarantees the lowest possible input latency (no IPC hop for touch events)
-- Keyboard show/hide animations are compositor-native (LLP 0008)
+- The separate-process path preserves ordinary crash containment.
+- A promoted embedded microhost could remove the touch IPC hop if the measured
+  latency benefit justifies it.
+- Keyboard show/hide animations remain compositor-owned at presentation,
+  subject to LLP 0008/0144's still-Draft mapping.
 - The system keyboard is always available as a fallback — you can never get stuck
 
-However, the architecture also supports **pluggable input methods** — third-party keyboards that run as privileged Exact or Expo apps on the fast rendering path. These get scene graph integration via shared memory (Layer 1 IPC), which is the fastest available path for out-of-process rendering. There is an honest performance asymmetry: the system keyboard is compositor-native (zero IPC for touch delivery), while third-party keyboards add one shared-memory hop (~0.5-1ms). This is a deliberate trade-off — the system keyboard gets the absolute best latency because it's the default experience, but third-party keyboards are still significantly faster than Android's IME framework. They are capability-gated (see Security section).
+The architecture also supports **pluggable input methods**—third-party
+keyboards that run as privileged Exact apps, or through an activated
+compatibility host. They use the same capability-gated bounded transport. An
+embedded system-keyboard microhost would create a measured, explicitly
+accepted asymmetry; the Draft must not assume that promotion has already
+happened.
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -256,7 +276,10 @@ CJK (Chinese, Japanese, Korean) input is architecturally different from alphabet
 ##### Marked text (composing)
 - The user types phonetic input (pinyin, romaji, hangul jamo, etc.) that appears as temporary "marked text" in the text field. This is not committed text — it's a work-in-progress that the user hasn't confirmed yet.
 - **The Text Input Protocol must support marked text natively.** This means: `setMarkedText(text, selectionRange)`, `unmarkText()`, and tracking the marked text range in the editor state. This is not optional — it's required for CJK to work at all.
-- Marked text must be visually distinct (typically underlined) and apps must not treat it as committed content. The Expo SDK's `<TextInput>` handles this automatically.
+- Marked text must be visually distinct (typically underlined) and apps must
+  not treat it as committed content. Exact bindings must handle this by
+  default; an activated Expo profile must prove the equivalent behavior for
+  `<TextInput>`.
 
 ##### Candidate selection
 - The input method shows a list of candidate characters/words. The user picks one, and only then is the text committed.
@@ -284,7 +307,11 @@ The system keyboard's CJK implementations should use standard open-source input 
 - **Japanese:** mozc, libkkc
 - **Korean:** libhangul
 
-These engines are mature and well-tested. ~~They run as libraries within the keyboard process, not as separate services — no additional IPC latency for candidate lookups.~~ **Revised under LLP 0141's fault model (2026-07-23):** third-party native libraries never run in the compositor process, so with the keyboard's render/input surface compositor-embedded, IME engines run in an isolated, restartable IME service. Candidate lookup crosses one IPC boundary; key-touch delivery does not (the zero-IPC claim covers touch → key commit, and candidate generation is already asynchronous to the keypress fast path). The latency budget for candidate lookup moves to the per-surface disposition table.
+These engines are mature and well-tested, but they are third-party native
+libraries and always run in an isolated, restartable IME service. They do not
+enter the compositor even if a minimal keyboard presenter is later promoted.
+Candidate lookup crosses a bounded IPC boundary and is asynchronous to the
+keypress fast path; the accepted implementation Plan must budget it.
 
 ### 7. Security and Privacy
 
@@ -329,9 +356,17 @@ Dictation providers require:
 
 ### 8. Integration with Apps
 
-#### Expo SDK
+#### Primary Exact binding
 
-Expo apps use the standard `<TextInput>` component, which maps to the Text Input Protocol:
+Exact components and framework adapters map to the framework-neutral Text
+Input Protocol. The binding must cover marked text, selection, replacement,
+secure-field policy, geometry updates, and semantic state by default. The
+exact component spelling is owned by Exact and must not be redefined here.
+
+#### Conditional Expo SDK adapter
+
+If an Expo compatibility profile is activated, its standard `<TextInput>`
+component maps to the same Text Input Protocol:
 
 ```jsx
 <TextInput
@@ -342,11 +377,14 @@ Expo apps use the standard `<TextInput>` component, which maps to the Text Input
 />
 ```
 
-Expo apps get text input for free — the SDK handles the protocol. No app-level keyboard code needed.
+The activated Expo profile must prove this mapping through its conformance
+matrix; it is not a prerequisite for the primary Exact binding.
 
 #### React to keyboard visibility
 
-Apps need to know the keyboard height to adjust their layout. The compositor broadcasts keyboard geometry changes, and the Expo SDK exposes this as:
+Apps need to know the keyboard height to adjust their layout. The compositor
+broadcasts keyboard geometry changes through the framework-neutral protocol.
+Exact exposes the primary binding. An activated Expo SDK may expose:
 
 ```jsx
 import { useKeyboardHeight } from 'expo';
@@ -390,15 +428,27 @@ function ChatScreen() {
 
 ## Alternatives Considered
 
-### Architecture option 2: Keyboard as a privileged Expo/Exact app (no system surface)
+### Architecture option 2: Separate privileged Exact Native producer
+(`LLP 0144` Draft default)
 
-In this model, the system keyboard is itself an Expo app running on the fast rendering path — not a compositor-native surface. Third-party keyboards get the exact same integration. The compositor just composites whatever the active keyboard app renders.
+In this model, the system keyboard is a separate privileged Exact Native
+producer on the fast rendering path. The compositor owns presentation,
+gesture arbitration, fallback selection, and the Text Input Protocol while
+the producer owns its admitted UI.
 
-**Pros:** Truly dogfooding our own app framework. Simpler compositor (doesn't need to know about keyboard internals). More natural path to third-party keyboard parity.
+**Pros:** Dogfoods the primary framework, preserves process-failure
+containment, keeps the compositor microhost small, and gives third-party
+keyboards a structurally similar bounded path.
 
-**Cons:** Adds at least one IPC hop for touch event delivery (compositor → keyboard app → committed text → compositor → app). Even on the fast shared-memory path, this risks adding 1-3ms to touch-to-character latency — a meaningful fraction of our <20ms budget. The system keyboard can never be "just an app" anyway because it must be the crash fallback, must handle password fields, and must render the globe key. Pretending it's a regular app creates a leaky abstraction.
+**Cons:** Adds at least one IPC hop for touch event delivery. Even on the fast
+shared-memory path, this may consume a meaningful fraction of the <20ms
+touch-to-character budget. The compositor still owns privileged fallback and
+secure-field policy, so the keyboard is not an ordinary app.
 
-**Why rejected:** Latency. The keyboard is the single most latency-sensitive UI element on the phone. Every extra hop matters. The system keyboard rendering as a compositor surface gives us the best shot at beating iOS on typing feel. Third-party keyboards can still get fast-path access — they just go through the Input Method Manager protocol rather than being compositor-native.
+**Current disposition:** Proposed default, not yet accepted. Measure it first.
+Only if it misses a precommitted latency/correctness bar may LLP 0144 consider
+promoting a minimal renderer/kernel instance into the compositor, with
+fault-injection and recovery evidence.
 
 ### Architecture option 3: Full Android-style IME framework
 
@@ -429,7 +479,9 @@ The minimum viable keyboard that lets people actually use the phone.
 
 Make the keyboard ecosystem work.
 
-7. **Third-party keyboard protocol** — Define the Input Method API for Expo/Exact apps. Implement capability grants (`input_method.keyboard`, `input_method.network`).
+7. **Third-party keyboard protocol** — Define the Input Method API for Exact
+   apps and any activated compatibility host. Implement capability grants
+   (`input_method.keyboard`, `input_method.network`).
 8. **Globe key and keyboard switching** — Compositor-rendered globe key, keyboard picker, emergency fallback.
 9. **Swipe typing** — Either clean-room implementation, open-source port, or licensed engine. Evaluate options during Phase 1.
 10. **InputSource protocol + dictation** — Define the InputSource API. Implement compositor fallback mic button. Enable Whispr Flow-style providers.
@@ -466,7 +518,11 @@ Make the keyboard ecosystem work.
 
 1. **Emoji keyboard:** Is this a mode within the system keyboard (like iOS) or a separate input method? Leaning toward a mode within the system keyboard.
 
-2. **System keyboard implementation language:** ~~Rust (consistent with compositor), or an Expo/Exact app eating our own dogfood?~~ **Resolved by LLP 0141 (2026-07-23):** Rust on the Exact kernel (Exact Native), hosted as a compositor-embedded kernel instance — latency-critical input handling and the visual layer in the same no-JS surface. The split "Rust input + Expo visual layout" option is withdrawn.
+2. **System keyboard implementation and placement:** Exact Native is the
+   preferred implementation candidate. Draft LLP 0144 proposes a separate
+   process first and leaves compositor embedding as an evidence-backed
+   keyboard-only promotion. Neither placement is resolved while that Decision
+   remains Draft.
 
 3. **Physical keyboard support:** USB and Bluetooth keyboards. The Input Method Manager should handle this, but the protocol may need extensions for hardware key events, modifier state, etc. Needs consideration for: key repeat, modifier state tracking (shift/ctrl/alt/meta), shortcut handling (Cmd+C/V/Z etc.), and whether physical keyboard input bypasses the software keyboard entirely or routes through the same Input Method Manager.
 

@@ -5,8 +5,17 @@
 **Systems:** Accessibility, Compositor, SDK, AI, Audio, Input
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0026, LLP 0033, LLP 0069
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0026, LLP 0033, LLP 0069, LLP 0141, LLP 0143; Exact repo: LLP 0331
+
+> **Direction note (2026-07-25; LLP 0141 Active):** The unified
+> semantic/accessibility substrate remains authoritative. Exact and Exact
+> Native emit it on the primary path through Exact primitive defaults.
+> Expo/React Native is a separate conditional compatibility tier: its adapter
+> must meet the same contract only when a release elects to support and claim
+> that tier. The Expo-primary API and Phase 1 wording were historical
+> framing; the examples are retained only as conditional adapter-conformance
+> material.
 
 ## Summary
 
@@ -26,7 +35,7 @@ What this RFC covers:
 2. **Display accommodations** — dynamic type, bold text, high contrast, color filters, reduced motion, reduced transparency — implemented at the compositor level so every app inherits them automatically.
 3. **Audio accommodations** — mono audio, balance, hearing aid integration, background sounds — integrated with LLP 0026's audio system.
 4. **AI-powered accessibility enrichments** — fallback image description, content summarization, live caption generation, automatic translation — default-on via LLP 0025's on-device AI runtime, but layered on top of required base semantics rather than replacing them.
-5. **Developer API** — how Expo components declare semantics, how custom components plug in, how to test accessibility during development.
+5. **Developer API** — how Exact primitives emit semantics by default, how native and conditional compatibility adapters plug in, and how to test accessibility during development.
 6. **First-party commitment** — every Exposé built-in app ships with audited accessibility; shortcomings are P0 bugs; the platform ships with working accessibility from day one, not as a v2 concern.
 7. **Situational accessibility** — features that help everyone in specific circumstances (driving, loud environments, bright sunlight, one-handed use) treated as first-class rather than niche.
 
@@ -51,7 +60,7 @@ Exposé is a new OS. It has the opportunity to ship with accessibility that matc
 
 2. **AI is default-on (per the principles).** On-device AI (LLP 0025) makes features that were previously impractical — automatic image descriptions, real-time captioning of any audio, content summarization for cognitively-disabled users, translation across languages — cheap and practical. These are not speculative; they are shipping features on other platforms today. But they are fallback enrichments, not permission for developers to omit authored accessibility metadata.
 
-3. **We control the whole stack.** Unlike Android's OEM fragmentation, Exposé ships one set of apps, one SDK, and one enforcement model. We can require accessibility metadata in every shipped component and every distributed app, not merely encourage it.
+3. **We control the whole stack.** Unlike Android's OEM fragmentation, Exposé ships one platform semantic contract and one enforcement model across its supported app tiers. We can require accessibility metadata in every shipped component and every distributed app, not merely encourage it.
 
 4. **The cost of not doing this is permanent.** Accessibility retrofits are notoriously expensive and never as good as accessibility that was designed in. Getting this right in v1 is the difference between a platform disabled users can rely on and a platform disabled users are locked out of.
 
@@ -98,7 +107,8 @@ Per LLP 0069, accessibility features serve user populations that overlap enormou
                          │
                          ▼
 ┌──────────────────────────────────────────────────────┐
-│   Apps (Expo SDK, native binaries, system surfaces)  │
+│ Exact / Exact Native apps (primary), native binaries │
+│ and conditionally activated compatibility adapters   │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -156,7 +166,7 @@ This modal interaction is borrowed from VoiceOver directly. It is the single mos
 1. **Tighter native consistency.** For Exposé-native surfaces that participate directly in the scene graph and semantic tree, visual updates and semantic updates commit together, so the classic "UI moved but accessibility tree lagged" failure mode is much rarer. Bridged content (WebViews, compat layers) may still be slightly lossy or lag by a bridge frame, and the system should treat that as a bridge limitation rather than pretending it cannot happen.
 2. **AI-powered fallback context.** When a screen encounters content with missing authored description (for example, an unlabeled user-generated image), the screen reader can use LLP 0025's on-device AI to generate a cached or background fallback spoken description. This is an accessibility enrichment layered on top of the base tree, not a replacement for required app-owned labels, and focus/announcement must not wait on inference.
 3. **Unified pronunciation.** Because LLP 0006 gives Exposé unified text rendering, the TTS engine has access to the same text layout the visual renderer uses. Complex text (emoji, math, mixed scripts) is handled consistently.
-4. **Semantic labels for agent-native content.** Every component in the Expo SDK carries a semantic label by default. Screen reader users don't get punished by apps that forgot to add labels to common controls.
+4. **Semantic labels for agent-native content.** Exact's built-in primitives carry roles, labels, state, and actions by default from their ordinary content and event declarations. Screen reader users do not get punished because an app forgot separate accessibility annotations for common controls. Any activated compatibility adapter must preserve the same defaults.
 
 #### Switch Control
 
@@ -306,7 +316,7 @@ Select text on any Exposé-native text surface, and on bridged content where the
 - A floating playback control appears (play/pause, speed, stop)
 
 **Why it's better on Exposé:**
-- LLP 0006 gives the system unified text rendering across Expo and native apps
+- LLP 0006 gives the system unified text rendering across Exact and native apps, plus any compatibility tier that has earned its text bridge
 - On Exposé-native surfaces, the system knows where every character is because it rendered them
 - On Exposé-native surfaces, the text selection model is unified
 - Bridged content can participate when it exposes text ranges / selection through the semantic bridge; if it cannot, Read Aloud falls back to the text the source surface explicitly exposes rather than pretending arbitrary pixels are selectable text
@@ -328,8 +338,9 @@ System-wide font scaling. The user picks a preferred text size; every app that u
 **How it works:**
 - User sets a preferred text size in Settings → Accessibility → Display → Text Size
 - A scaling factor is broadcast via the compositor (per LLP 0063's interaction mode broadcast pattern)
-- Expo SDK text components observe the scaling factor and resize
+- Exact `text` primitives and platform text-style tokens observe the scaling factor and resize
 - Native apps that use the Exposé text API also observe
+- When Expo/React Native compatibility is claimed, its `<Text>` adapter observes the same factor
 - Layout is recomputed when text size changes
 
 **Supported range:**
@@ -338,10 +349,11 @@ System-wide font scaling. The user picks a preferred text size; every app that u
 - Apps should design layouts that accommodate the full range; the SDK provides layout primitives that adapt
 
 **What developers do:**
-- Use the Expo SDK's `<Text>` component (which observes Dynamic Type automatically)
+- Use Exact's `text` primitive and platform text-style tokens, which observe Dynamic Type automatically
 - Use system text styles (`.title`, `.body`, `.caption`) rather than hardcoded font sizes
 - Test at the largest accessibility size during development — the layout should still work, even if elements wrap more aggressively
 - The accessibility audit warns on text components with hardcoded sizes that don't respect Dynamic Type
+- In a release that claims Expo compatibility, use the mapped React Native `<Text>` component and pass the same audit; this is a conditional adapter obligation, not the primary API
 
 #### Bold Text
 
@@ -476,7 +488,7 @@ When an image lacks authored alt text or description, the system may generate an
 
 **Implementation:**
 - LLP 0025 provides a vision-language model for image description
-- When an unlabeled `<Image>` enters the viewport, the system queues on-device description generation asynchronously; render and accessibility focus never wait on it
+- When an unlabeled image primitive enters the viewport, the system queues on-device description generation asynchronously; render and accessibility focus never wait on it
 - The generated text is attached as accessibility enrichment metadata on the node, not as a silent replacement for the node's authored base label
 - Results are cached (keyed on image content hash) so the same image doesn't get re-described
 - For user photos (photos app), descriptions can be generated ahead of time during indexing
@@ -516,7 +528,51 @@ Labels, content, and captions can be translated to the user's preferred language
 
 Accessibility semantics are the same as agent semantics (LLP 0069). There is one API, not two.
 
-**In Expo/React Native code:**
+**Primary Exact primitive contract:**
+
+Exact's built-in `column`, `text`, `button`, `image`, `input`, `list`, and
+related host primitives are the primary API. Contract, Rust Native, and
+React-through-Exact authoring all project into the same Exact primitive and
+semantics contract. Ordinary content and event declarations provide the
+default semantics; accessibility-only metadata is reserved for cases where
+the visible content is insufficient.
+
+This abridged Rust Native shape uses Exact's real primitive surface:
+
+```rust
+column(NodeKey::new("root")?)
+    .child(
+        text(NodeKey::new("status")?, "Document ready")
+            .build(),
+    )
+    .child(
+        button(NodeKey::new("save")?)
+            .label("Save")
+            .on_press(save_action)
+            .build(),
+    )
+    .build()
+```
+
+Without a separate accessibility annotation, the `text` node contributes its
+content, while the `button` kind, ordinary visible label, and press handler
+contribute the button role, `Save` label, and activation action. Exact owns
+the canonical projection; Expose validates and admits that semantics
+generation alongside the matching scene generation rather than inferring a
+second tree.
+
+**Key properties of the primary API:**
+
+- Exact primitive defaults make ordinary controls usable without duplicate accessibility declarations
+- Explicit label, hint, state, relationship, live-region, and hidden/decorative metadata remain available when the ordinary content cannot express the full meaning
+- Build-time and runtime diagnostics flag missing or contradictory semantics
+- The accessibility audit in CI (LLP 0069) checks for missing labels, unlabeled images, invalid actions, and scene/semantics disagreement
+
+**Conditional Expo/React Native compatibility adapter:**
+
+The following is retained from the earlier Expo-primary design as an adapter
+conformance example. It is required only when a release claims Expo/React
+Native compatibility; it is not Exposé's primary accessibility API.
 
 ```tsx
 // Default behavior: components have implicit accessibility
@@ -553,16 +609,22 @@ Accessibility semantics are the same as agent semantics (LLP 0069). There is one
 </Text>
 ```
 
-**Key properties:**
-- Works with existing React Native accessibility props (`accessibilityLabel`, `accessibilityRole`, etc.) — migration from RN is seamless
-- Defaults are strong — most components need zero explicit annotation
-- Build-time warnings flag missing annotations where they would matter
-- Runtime warnings in developer mode
-- The accessibility audit in CI (LLP 0069) checks for missing labels, unlabeled images, and other gaps
+- Existing React Native accessibility props (`accessibilityLabel`,
+  `accessibilityRole`, and related state/action properties) map into the same
+  Expose semantic contract.
+- Default `Pressable`, `Text`, `Image`, and other admitted components must
+  preserve useful implicit semantics rather than requiring Expose-only source
+  changes.
+- The adapter passes the same diagnostics and audits as Exact; bridge loss,
+  lag, or unsupported semantics fail the claimed conformance fixture rather
+  than weakening the primary contract.
 
-**For native components:**
+**For other native and compatibility components:**
 
-The same semantic metadata API is available to native (Rust/C++) components that participate in the scene graph directly. LLP 0008 has the data structure; this RFC does not redefine it.
+The same platform semantic metadata contract is available to other native
+(Rust/C++) components and admitted compatibility bridges that participate in
+the scene graph directly. LLP 0008 has the data structure; this RFC does not
+redefine it.
 
 **Testing:**
 
@@ -587,7 +649,8 @@ Exposé's first-party apps (Settings, Phone, Messages, Camera, Photos, Files, No
 - Apps in the Directory-verified tier (LLP 0020) must pass the accessibility audit, including the requirement that app-owned UI not rely on AI fallback in place of authored semantics
 - Apps in the Identity-bound tier get audit reports but are not blocked
 - Apps in lower tiers are self-signed; users are warned if accessibility is poor
-- The Expo SDK provides defaults strong enough that any app built with SDK primitives passes the audit with minimal developer work
+- Exact primitive defaults are strong enough that an ordinary app passes the baseline audit with minimal developer work
+- If a release claims Expo/React Native compatibility, the admitted Expo adapter must provide equivalent defaults and pass its separate conformance fixture
 
 This is enforced by the distribution pipeline, not by hope.
 
@@ -696,15 +759,34 @@ An on-screen button that replaces hardware gestures for users who can't perform 
 
 ## Implementation plan
 
-### Phase 1: The semantic substrate (Step 3-5 timeframe, in tandem with LLP 0069)
+### Phase 1: Semantic substrate and primary Exact primitive proof
 
 - [ ] Semantic tree format and maintenance (LLP 0069)
-- [ ] Expo SDK components with implicit semantics
-- [ ] Build-time warnings for missing annotations
+- [ ] Exact primitive defaults for text, button, image, input, list, state, and actions
+- [ ] Exact-to-Expose scene and semantics generations admitted atomically
+- [ ] Build-time warnings for missing or contradictory semantics
 - [ ] First-party accessibility audit tooling
 - [ ] Automated audit runs in CI
 
-**Gate:** a simple Expo app is fully navigable by an agent reading the semantic tree, with no explicit accessibility code from the developer.
+The bounded host proof follows LLP 0143 once that Plan is accepted; the phone
+integration then carries the same contract into LLP 0058's compositor and
+service sequence.
+
+**Primary gate:** a simple pinned Exact app built from Exact primitive defaults
+is fully navigable by an agent reading the admitted semantic tree, with no
+accessibility-only code from the developer. The current reference shape is
+Exact's real `CounterSession`: `text` contributes `Count: 0`, and the ordinary
+`button` label plus press handler contribute the `Increment` role/label/action.
+The scene and semantics for a generation commit together, activation reaches
+the Exact-issued handler, and the resulting `Count: 1` generation remains
+navigable.
+
+**Conditional Expo conformance fixture:** only when a release elects to claim
+Expo/React Native compatibility, run a separate pinned fixture whose default
+`Pressable`/`Text` semantics cross the admitted RN host into the same Expose
+tree with no Expose-specific source changes. Failure blocks that Expo
+compatibility claim; it does not block an Exact/Exact Native release or weaken
+the primary gate.
 
 ### Phase 2: The screen reader (Step 8-9 timeframe)
 

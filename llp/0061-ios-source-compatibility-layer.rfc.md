@@ -5,20 +5,27 @@
 **Systems:** SDK, Runtime, Compatibility, Graphics, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-28
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0009, LLP 0021, LLP 0058, LLP 0119
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0009, LLP 0021, LLP 0058, LLP 0119, LLP 0141, LLP 0144
+
+> **Direction note (2026-07-25):** UIKitCompat remains a secondary source-port
+> path. Active LLP 0141 changes the primary comparison used below: Exact's
+> kernel/protocol is the primary app path, while Expo/React Native is another
+> secondary tier. Draft LLP 0144 proposes selected Exact Native system-UI
+> surfaces but is not yet binding. Neither compatibility path may displace
+> the Exact host or any separately accepted system-UI work.
 
 ## Summary
 
 This RFC proposes an **iOS source compatibility layer** for Expose: a way for developers to recompile selected Swift and Objective-C apps for Expose as native `.xpk` apps, using a compatibility SDK that preserves familiar APIs where practical.
 
-This is **not** a plan to run `.ipa` binaries, emulate iOS, or implement full Apple framework compatibility. It is also not a replacement for the Expo/Exact path. The goal is narrower and more realistic:
+This is **not** a plan to run `.ipa` binaries, emulate iOS, or implement full Apple framework compatibility. It is also not a replacement for the primary Exact path. The goal is narrower and more realistic:
 
 - Swift and Objective-C should be first-class languages on Expose
 - common iOS app structure should be portable with modest changes
 - a constrained UIKit-style compatibility layer should exist for apps that are worth porting
 - `UIKitCompat` should be a supported secondary compatibility SDK, not Expose's primary app model
-- Expose should remain Expo-first and native-first rather than turning into "iOS on Linux"
+- Expose should remain Exact-first and native-first rather than turning into "iOS on Linux"; Expo/React Native stays a separate optional compatibility tier
 - LLP 0119 should provide the developer-owned source workflow around this SDK
 
 The proposed model is:
@@ -490,7 +497,9 @@ Rejected because it gives up too much of the porting leverage. A developer with 
 
 This would make Expose effectively an iOS-clone runtime on Linux.
 
-Rejected because it would distort the platform. Expose is Expo-first and native-first. A compatibility layer should help bring apps over, not become the main design center of the OS.
+Rejected because it would distort the platform. Expose is Exact-first and
+native-first; Expo/React Native is separately optional. A compatibility layer
+should help bring apps over, not become the main design center of the OS.
 
 ### 3. Full binary compatibility for iOS apps
 

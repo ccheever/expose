@@ -5,7 +5,12 @@
 **Systems:** Photos, Storage, AI, SDK, Privacy, Cloud, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Related:** LLP 0009, LLP 0017, LLP 0018, LLP 0021, LLP 0025, LLP 0042, LLP 0043, LLP 0066, LLP 0069, LLP 0071, LLP 0077
+**Revised:** 2026-07-25
+**Related:** LLP 0009, LLP 0017, LLP 0018, LLP 0021, LLP 0025, LLP 0042, LLP 0043, LLP 0066, LLP 0069, LLP 0071, LLP 0077, LLP 0141
+
+> **Direction note (2026-07-25):** The photo-library service remains
+> framework-neutral. The first-party Photos app is now an ordinary Exact app
+> using the same public service contract available to secondary frameworks.
 
 ## Summary
 
@@ -233,7 +238,9 @@ This is iOS 16's "Visual Look Up" / "Lift Subject" feature, which is popular and
 
 ### The Photos app
 
-The first-party Photos app is the primary UI for browsing, organizing, and editing the photo library. It is an Expo app using the public SDK, per LLP 0004's dogfooding principle.
+The first-party Photos app is the primary UI for browsing, organizing, and
+editing the photo library. It is an Exact app using the public,
+framework-neutral service contract, per LLP 0004's dogfooding principle.
 
 #### Views
 

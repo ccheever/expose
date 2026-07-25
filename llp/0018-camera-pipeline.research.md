@@ -5,7 +5,13 @@
 **Systems:** Camera, Compositor, Hardware
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0007, LLP 0008, LLP 0017, LLP 0025, LLP 0063, LLP 0078, LLP 0079
+**Revised:** 2026-07-25
+**Related:** LLP 0007, LLP 0008, LLP 0017, LLP 0025, LLP 0063, LLP 0078, LLP 0079, LLP 0141
+
+> **Direction note (2026-07-25):** Camera services and capability contracts
+> remain framework-neutral. Active LLP 0141 makes the Exact binding and
+> Exact-authored built-in camera surface primary; an Expo Camera module is a
+> secondary adapter over the same service, not the platform authority.
 
 ## Summary
 
@@ -514,7 +520,11 @@ The architecture in this document is first-party-oriented: the system camera app
 - **Raw/manual access for power users.** Some apps (Halide, ProCamera, Lightroom) want manual control: raw capture, manual exposure/focus, access to specific lenses. Provide this behind an additional permission, similar to Camera2's advanced capabilities.
 - **No direct DMA-BUF access.** Third-party apps should never get direct pointers to the camera's DMA-BUFs. They get compositor layer handles (for preview) and processed image callbacks (for capture). This protects privacy and prevents buggy apps from corrupting the camera pipeline.
 
-**API note:** Since Expo SDK apps are the primary third-party runtime, we will provide an Expo Camera module that wraps our native API cleanly. A new Expose-native camera API is preferred over trying to replicate platform-specific APIs from other systems.
+**API note:** The camera service contract is framework-neutral and receives
+its Exact binding first. A release that activates Expo compatibility also
+provides an Expo Camera module over the same native authority. A new
+Expose-native camera API is preferred over making another framework's adapter
+the platform contract.
 
 ## Video Capture
 
@@ -536,7 +546,10 @@ This document focuses on still photos, but video deserves at least a sketch of w
 
 1. **How much of Android's camera HAL can we bypass vs. reuse?** The HAL does useful things (sensor configuration, ISP tuning, 3A algorithms). We might want to use the HAL for configuration but bypass it for the data path.
 
-2. **Camera API compatibility.** Do we support Android's Camera2/CameraX APIs for backward compatibility with existing apps, or do we build a new API from scratch? If Expo SDK apps are the primary third-party target, this matters less, but native Android camera apps would need a compatibility layer.
+2. **Camera API compatibility.** Do we support Android's Camera2/CameraX APIs
+   for backward compatibility with existing apps, or do we build a new API
+   from scratch? Exact is the primary app target; native Android camera apps
+   would still need a separate compatibility layer.
 
 3. **Computational photography team vs. partnership.** The Tier 1 strategy (use vendor ISP + our own color science) is achievable with a small team. Tiers 2–3 (custom HDR+ merge, ML models) require specialized expertise. Do we hire computational photography engineers, partner with a company that specializes in this, or adopt and fine-tune open-source models?
 

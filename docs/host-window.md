@@ -118,7 +118,10 @@ Escape exit, and complete teardown. This qualifies the named Ubuntu 24.04
 Xfce/X11 environment for the LLP 0138 visible-backend requirement. See
 `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.
 
-The subsequent five-person-day Hermes/Fabric proof is pre-registered in
-`docs/hermes-fabric-host-gate.md`. Its effort ledger already charges the
-completed pin/reuse/design/review work, while dependency acquisition and builds
-have not started.
+The bounded Hermes/Fabric proof in `docs/hermes-fabric-host-gate.md` closed
+under LLP 0138's permitted Outcome 2 at 1.44 person-days. Its host/static
+checkpoint is retained, the runtime round trip is deferred, and it gates only
+future Expo/React Native compatibility claims. The next host planning gate is
+an Exact-side public streaming host-session/action API. Draft
+`llp/0143-exact-native-expose-host-vertical.plan.md` must then be amended and
+repinned before owner review; its current bytes are blocked and non-operative.

@@ -5,14 +5,26 @@
 **Systems:** Exact, Runtime
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0031, LLP 0051, LLP 0052, LLP 0057
+**Revised:** 2026-07-25 (direction reconciliation; React/Fabric research retained)
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0010, LLP 0031, LLP 0051, LLP 0052, LLP 0057, LLP 0141, LLP 0144
 
-> **Note:** This RFC primarily concerns the **Exact** layout engine / renderer, not the Expose OS itself. The ideas here would benefit Expo apps on all platforms, but Expose's ownership of the full stack (framework + compositor + OS) makes it the natural place to prototype and validate them. If this direction proves out, the gains propagate upstream to Expo on Android and iOS. It is a **later, benchmark-gated runtime optimization**, not the v1 Expose render contract.
+> **2026-07-25 direction note:** LLP 0141 supersedes this RFC's April
+> framework model. Exact is Expose's primary application framework and runtime,
+> not merely a layout engine, renderer, or Yoga replacement. A current primary
+> compiler investigation would target Exact's kernel protocol and its Contract
+> or framework-adapter producers. The React Native/Fabric/Hermes formulation
+> retained below is historical research for the conditional Expo compatibility
+> tier; it is not a core Expose/Exact release prerequisite. Exact Native
+> system-UI placement, containment, recovery, and motion remain non-operative
+> proposals in Draft LLP 0144.
 
 ## Summary
 
-React Native's rendering pipeline does a lot of work at runtime that could be done at build time. This RFC proposes a longer-term compiler path that could lower structurally static component work into more direct update instructions, bypassing much of the runtime reconciliation, shadow tree construction, and layout evaluation that currently happens on every render.
+Structurally static UI leaves work that a compiler may be able to move out of
+the runtime path. This RFC preserves an April React Native formulation of that
+idea; under LLP 0141, a primary implementation would lower Exact Contract or
+framework-adapter producers through Exact's kernel protocol, while the
+React/Fabric formulation is conditional compatibility-tier research.
 
 The core observation: most UI is structurally static. A `<View>` with a `<Text>` inside a `<ScrollView>` always produces the same tree shape. What changes between renders is property values (text content, colors, dimensions), not tree structure. A compiler can exploit this by emitting code that patches only the values that changed, directly against the scene graph, without diffing trees at runtime.
 
@@ -24,11 +36,16 @@ On a typical React Native render cycle for a moderately complex screen (estimate
 
 1. **React reconciliation** (~1-3ms): Walk the virtual tree, diff old vs new, compute minimal update set
 2. **Shadow tree construction** (~0.5-1ms): Create/update native shadow nodes for each changed React element
-3. **Yoga/Exact layout** (~0.5-2ms): Compute positions and sizes for affected subtrees
+3. **Yoga layout** (~0.5-2ms): Compute positions and sizes for affected
+   subtrees in this historical React Native baseline
 4. **Native tree commit** (~0.5-1ms): Apply changes to the actual native view tree
 5. **Scene graph update** (~0.2-0.5ms): Translate native views into compositor scene graph nodes
 
-These estimates suggest 3-8ms of CPU work per render on the JS thread. At 120Hz, the frame budget is 8.3ms. A complex render can consume the entire budget before the GPU even starts. Validating these numbers on real Expo apps is a prerequisite for this work (see Phase 1 in Next Steps).
+These historical estimates suggest 3-8ms of CPU work per render on the JS
+thread. At 120Hz, the frame budget is 8.3ms. A complex render can consume the
+entire budget before the GPU even starts. Current primary validation must use
+representative Exact apps; an Expo corpus is relevant only to a conditional
+compatibility-tier experiment (see Phase 1 in Next Steps).
 
 ### What a compiler could eliminate
 
@@ -43,9 +60,17 @@ With this knowledge, the compiler can emit code that, on a state change, directl
 
 ### Why this is an Exact idea, not just an Expose idea
 
-This compilation strategy works best when you control the layout engine and the rendering target. Exact is the layout engine; the Expose scene graph protocol (LLP 0007) is the rendering target. The compiler needs to understand both.
+This compilation strategy works best when the framework/runtime, layout
+semantics, and rendering target can be designed together. Exact is the full
+application framework and runtime; a primary implementation would lower
+Exact's Contract or framework-adapter producers through its kernel protocol
+to a supported Expose renderer host. It must not model Exact as only the
+layout stage of a React Native pipeline.
 
-But the benefits apply everywhere Exact runs. An Expo app on stock Android or iOS could use compiled rendering against their respective native view trees. The compilation target changes; the source analysis is the same.
+The underlying staticness ideas may also benefit the conditional Expo tier or
+other platforms, but each target would need separate semantic and performance
+evidence. An Expo compatibility experiment does not define the primary Exact
+architecture.
 
 Expose is the right place to prototype because:
 - No legacy native view tree to maintain compatibility with
@@ -223,7 +248,8 @@ The mapping is mechanical and stable. A compiler targeting this protocol would b
 
 ## Estimated impact
 
-Estimated based on typical Expo app profiles; to be validated in Phase 1:
+Historical conditional-tier estimates based on typical Expo app profiles; a
+primary Exact investigation needs its own Phase 1 measurements:
 
 | Metric | Current (est.) | With compiled rendering (est.) |
 |--------|---------|------------------------|
@@ -254,7 +280,10 @@ The biggest win is not the steady-state frame time (which is already okay for si
 
 ## Open questions
 
-1. **How much of a typical Expo app is structurally static?** Need to measure across a corpus of real apps. The hypothesis is >60%, but this is unvalidated.
+1. **How much UI is structurally static?** Measure representative Exact
+   Contract and framework-adapter apps first. If the Expo tier is activated,
+   measure a separate real-app corpus for that path. The historical hypothesis
+   was >60%, but it is unvalidated.
 2. **What's the right compilation target?** Directly to scene graph protocol? To an intermediate "compiled fiber" that plugs into the existing reconciler? The former is faster; the latter is more compatible.
 3. **How does this interact with React Server Components?** RSC already moves work off the client. Does compiled rendering compose with it, or are they redundant?
 4. **Is Hermes bytecode the right level for the compiler output?** Or should the compiler emit JS source that Hermes then compiles? The former avoids a compilation step; the latter is more debuggable.
@@ -264,11 +293,14 @@ The biggest win is not the steady-state frame time (which is already okay for si
 
 ## Future extensions
 
-**Build-time layout evaluation.** For structurally static subtrees with fully fixed dimensions (explicit width/height, no text content, no flex), the compiler could theoretically evaluate layout at build time and emit pre-computed positions. This would eliminate Yoga/Exact layout for those subtrees entirely. However, layout depends on viewport dimensions, dynamic type settings, and orientation — all unknown at build time. This is speculative and may only apply to a narrow set of components (icons, fixed-size containers). Investigate feasibility after the core create/patch compilation is proven.
+**Build-time layout evaluation.** For structurally static subtrees with fully fixed dimensions (explicit width/height, no text content, no flex), the compiler could theoretically evaluate layout at build time and emit pre-computed positions. This would eliminate runtime layout for those subtrees entirely. However, layout depends on viewport dimensions, dynamic type settings, and orientation — all unknown at build time. This is speculative and may only apply to a narrow set of components (icons, fixed-size containers). Investigate feasibility after the core create/patch compilation is proven.
 
 ## Next steps
 
-1. Build the analysis tool (Phase 1). Run it against Expo's example apps and a few production Expo apps to measure structural staticness.
-2. Profile the current rendering pipeline on Expose to establish baseline measurements for the golden interactions (LLP 0010).
+1. Build the analysis tool (Phase 1). Run it first against representative Exact
+   Contract and framework-adapter applications; add an Expo corpus only for an
+   activated compatibility-tier investigation.
+2. Profile the primary Exact rendering pipeline on Expose to establish
+   baseline measurements for the golden interactions (LLP 0010).
 3. Prototype compiled rendering for a single simple component (e.g., a static card) and measure the difference.
 4. If results are promising, write a detailed spec for the compilation transform.

@@ -5,12 +5,52 @@
 **Systems:** Runtime, SDK, Terminal, Compositor, Apps, Distribution
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-04-28
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104, LLP 0119
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0014, LLP 0020, LLP 0036, LLP 0058, LLP 0067, LLP 0073, LLP 0099, LLP 0104, LLP 0119, LLP 0141
 
-## Summary
+> **Direction note (2026-07-25):** The on-device author-to-run goal remains,
+> but this Draft's Expo-first implementation sequence is superseded. Expose
+> Studio and its default templates must be Exact/Contract-first; Exact Native
+> and Rust roots use their compiled toolchain, while Hermes remains available
+> for Exact JS profiles and the secondary Expo/React Native tier. No
+> implementation should use the Expo-specific body below as current sequencing
+> authority until this RFC is revised against LLP 0141 and the Exact host plan.
 
-This RFC proposes that Expose should support developing Expo and future Exact-backed apps **on the device itself** — a complete author-to-run loop that does not require a laptop, desktop, or external computer. A user should be able to write an Expo app, run it, debug it, iterate on it, and publish it, entirely on their Expose phone.
+## Current Exact-first disposition
+
+The product goal—author, run, inspect, and publish on the phone—remains.
+Active LLP 0141 changes the implementation center:
+
+- Exposé Studio and the default tutorial/project templates are Exact-first,
+  with Contract preferred and an Exact framework adapter used where Contract
+  is incomplete.
+- The loop is profile-aware. Contract Native and Rust Native require local or
+  explicitly delegated compilation, package admission, and state-preserving
+  reload; Exact JS/TS profiles use Hermes through `ibex`. “JavaScript is
+  interpreted” is no longer a sufficient feasibility argument.
+- Exact's build, package, renderer-host, semantics/witness, and agent
+  interfaces are the primary integration points. The public streaming host
+  seam blocking Draft LLP 0143 is an upstream prerequisite for credible
+  Expose-hosted previews.
+- Expo Go/Metro/Fast Refresh ideas below remain useful design precedents and
+  become implementation obligations only for a release that separately
+  activates Expo/React Native compatibility.
+- The editor itself should be an ordinary Exact app using public platform
+  contracts. This Draft does not pre-approve it as an Exact Native system-UI
+  surface under Draft LLP 0144.
+
+The detailed architecture, phases, estimates, and open questions below are
+the retained April Expo-first proposal. They are historical input, not a
+current Plan, and require an Exact-first rewrite plus normal review before
+acceptance.
+
+## Historical summary
+
+The April draft proposed developing Expo and future Exact-backed apps **on the
+device itself**—a complete author-to-run loop that does not require a laptop,
+desktop, or external computer. It described writing, running, debugging,
+iterating on, and publishing an Expo app entirely on an Expose phone. The
+goal survives; the Expo-first mechanism does not.
 
 This remains an important differentiator, but it is a **parallel launch-adjacent program**, not part of the minimum reference-phone bar in LLP 0104. The first credible phone should not slip because Exposé Studio is still catching up.
 

@@ -5,48 +5,63 @@
 **Systems:** Runtime, SDK, Performance, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-07-22
-**Related:** LLP 0002, LLP 0010, LLP 0016, LLP 0029, LLP 0031, LLP 0032, LLP 0141
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0010, LLP 0016, LLP 0029, LLP 0031, LLP 0032, LLP 0141, LLP 0143, LLP 0144
 
 > **Scope note (2026-07-22, LLP 0141):** This document now governs the **app
-> tier only**. Shell processes are Exact Native (Rust on the Exact kernel)
-> and carry no JavaScript engine at all, so no engine choice applies there.
+> tier only**. Exact Native and other no-JS profiles carry no JavaScript
+> engine. Draft LLP 0144 proposes which system-UI surfaces, if any, use Exact
+> Native; this document does not settle that placement.
 > Correction (r2): **ibex is not an engine candidate.** Ibex (Exact LLP
 > 0175/0180) is Exact's JS/TS *runtime layer* — it **embeds Hermes** behind a
 > stable host ABI, and Exact's public runtime surface is Hermes-only by
-> decision. The successor question is therefore three separate choices:
+> decision. The architecture therefore keeps three choices separate:
 > execution profile (Contract Native/no-JS, Contract-on-JS,
-> React-through-Exact, Expo/RN), runtime host layer (reuse ibex vs. an
-> Expose-owned direct Hermes embedding), and engine inside that layer
-> (Hermes today; any V8 move separately gated by this document's analysis).
+> React-through-Exact, Expo/RN), runtime host layer (`ibex` for active Exact
+> profiles, React Native's integration for a future Expo host, or a
+> research-only Expose-owned direct embedding), and engine inside that layer.
+> Hermes is the engine today; any V8 move remains separately gated by this
+> document's analysis.
 > It touches app bundles, AOT/HBC artifacts and cache keys (LLP 0032), and
 > per-app isolation. Hermes per-app remains the standing default; the no-JS
 > Contract Native profile sits outside the engine decision entirely.
 
+> **Active sequencing note (2026-07-25):** Hermes is the engine embedded by
+> `ibex` for Exact JS/TS profiles and the engine for Exact custom worklets.
+> Exact Native/no-JS profiles carry no engine; their system-UI use remains a
+> Draft LLP 0144 proposal. Expo/React Native remains a future secondary
+> compatibility tier that also uses Hermes, but Fabric bring-up is not the
+> current renderer-host gate. Blocked Draft LLP 0143 proposes the next bounded
+> Exact Native host sequence; it must be amended, repinned, reviewed, and
+> accepted after Exact supplies the missing public streaming API. Expo-primary
+> comparisons retained below are historical engine research for that future
+> tier, not current sequencing.
+
 ## Summary
 
-This document evaluates JavaScript engine options for Expose's primary app runtime: **Hermes**, **V8**, **JavaScriptCore (JSC)**, and a small set of "other" engines. The central conclusion is:
+This document evaluates JavaScript engine options for Expose's JS-capable app and worklet profiles: **Hermes**, **V8**, **JavaScriptCore (JSC)**, and a small set of "other" engines. The central conclusion is:
 
-- **Exact is not the JS engine question** — but the original reason given here ("a possible layout successor to Yoga") understated it. Exact is the primary app framework (LLP 0141); its Rust kernel is not a JS engine, and Exact-tier apps in JS profiles still need a JS/TS runtime for Contract and the React adapter. The engine in every current candidate configuration is Hermes; the open choice is the runtime host layer (ibex vs. direct embedding — see scope note above), and Contract Native/no-JS needs no engine at all.
-- **Hermes remains the best default engine for Expose today** because startup time, memory footprint, app size, and React Native integration matter more than peak steady-state throughput for most phone interactions.
+- **Exact is not the JS engine question** — but the original reason given here ("a possible layout successor to Yoga") understated it. Exact is the primary app framework (LLP 0141); its Rust kernel is not a JS engine, and Exact-tier apps in JS profiles still need a JS/TS runtime for Contract and the React adapter. Active Exact JS profiles use Hermes through `ibex`, custom worklets use Hermes, and Contract Native/no-JS needs no engine at all. Direct embedding remains research, not an alternative current host path.
+- **Hermes remains the best default engine for Expose today** because Exact already embeds it through `ibex`, custom worklets use it, and its startup time, memory footprint, and app size fit phone workloads. It is also the natural engine for the future Expo/React Native tier.
 - **If Expose wants a JIT-capable engine, V8 is the only serious alternative worth prototyping.**
 - **JSC is technically strong but strategically weak for Expose** because React Native has moved away from first-party JSC support and the WebKit/JSC release model is a worse fit for an OS-owned runtime.
 
-The recommended near-term direction is:
+The recommended engine-strategy direction (not current LLP 0143 implementation work) is:
 
-1. keep **Hermes as the default app VM**
+1. keep **Hermes as the default JS/worklet engine**
 2. design the runtime boundary so the engine is **swappable**
-3. prototype **V8** as an alternate engine
+3. retain **V8** as a separately authorized, benchmark-gated alternate-engine prototype
 4. do **not** invest in JSC as a primary Expose app engine unless some larger WebKit-driven strategy appears
 
 ## Scope Clarification
 
-There are two different choices that are easy to blur together:
+There are three different choices that are easy to blur together:
 
 - **UI framework / layout**: the Exact kernel (Taffy) on the primary path per LLP 0141; Yoga on the RN/Expo path today
+- **Runtime profile and host**: Contract Native/no-JS, Exact JS/TS or worklet profiles hosted through `ibex`, and the future Expose RN host
 - **JavaScript engine / VM**: Hermes, V8, or JSC executing app JavaScript (ibex is a runtime *layer* that embeds Hermes, not a fourth engine)
 
-These are related but not the same decision. Earlier drafts here and in LLP 0031 described Exact as "a successor to Yoga"; LLP 0141 corrects that — Exact is the full primary framework. Either way, the framework choice does **not** by itself decide the JS engine: Contract and the React adapter still execute on a JS VM at the app tier.
+These are related but not the same decision. Earlier drafts here and in LLP 0031 described Exact as "a successor to Yoga"; LLP 0141 corrects that — Exact is the full primary framework. Either way, the framework choice does **not** by itself decide the JS engine: JS-hosted Contract and the React adapter execute on a JS VM at the app tier, while Contract Native/no-JS does not.
 
 ## Why This Matters
 
@@ -62,13 +77,16 @@ Expose's performance story is explicitly centered on avoiding the historical And
 
 At the same time, the engine decision is constrained by Expose's broader architecture:
 
-- **Expo / React Native is the primary app path** rather than an incidental compatibility layer
+- **Exact's kernel/protocol is the primary UI path**, with no-JS and
+  Hermes-backed JS/worklet profiles; Draft LLP 0144 separately proposes where
+  Exact Native is used for system UI
+- **Expo / React Native is a separate secondary compatibility tier** whose future host also uses Hermes
 - **per-app isolation** is preferred over a shared runtime instance
 - **launch and resume quality** are first-class product goals
 - **install-time and idle-time artifact preparation** are already part of the architecture
 - **open distribution** means untrusted code is a normal case, not an edge case
 
-The right engine for a browser benchmark shootout is not automatically the right engine for a phone OS whose primary app model is Expo.
+The right engine for a browser benchmark shootout is not automatically the right engine for a phone OS whose primary UI foundation is Exact and whose JS-capable profiles optimize for startup, memory, and bounded worklet execution.
 
 ## Evaluation Criteria
 
@@ -77,7 +95,7 @@ The engine should be judged on the following axes, in order of importance for Ex
 1. **Cold and warm startup**
 2. **Memory footprint under many suspended apps**
 3. **Power efficiency on real phone workloads**
-4. **Integration quality with React Native / Expo**
+4. **Integration quality with Exact's `ibex` host and worklet profiles**
 5. **Throughput on hot long-running code**
 6. **Specification correctness and compatibility**
 7. **Security posture for running untrusted code**
@@ -89,7 +107,7 @@ This order is deliberate. On phones, startup, suspend/resume, and memory pressur
 
 Several existing LLPs already imply strong requirements:
 
-- **LLP 0016** currently records "**Hermes: per-app, not shared**."
+- **LLP 0016** currently records that Hermes runtime state is **per-app, not shared**.
 - **LLP 0029** assumes launch/readiness work such as mapping **Hermes bytecode** and priming runtime state ahead of activation.
 - **LLP 0031** argues that app feel may still be limited by the app-side runtime even if the compositor becomes excellent.
 - **LLP 0032** assumes install-time and idle-time preparation of engine artifacts.
@@ -99,7 +117,8 @@ This means Expose is not choosing an engine in a vacuum. It is choosing an engin
 - strong prewarm/readiness support
 - per-app isolation
 - good behavior under memory pressure
-- tight integration with a React Native-derived host
+- stable integration with Exact's `ibex` host ABI and custom-worklet restrictions
+- future compatibility with a separately activated React Native host
 
 ## Candidate 1: Hermes
 
@@ -139,7 +158,7 @@ Hermes is much better than its early reputation, but it is still a more speciali
 
 ### Bottom line on Hermes
 
-Hermes is still the strongest default for a **phone-first Expo runtime**. Its weaknesses are real, but they mostly show up in workloads that are not the dominant source of perceived phone speed.
+Hermes is still the strongest default for **Exact's JS/worklet profiles** and the planned phone-first Expo compatibility runtime. Its weaknesses are real, but they mostly show up in workloads that are not the dominant source of perceived phone speed.
 
 ## Candidate 2: V8
 
@@ -231,7 +250,7 @@ That matters. Bun is good evidence that JSC can be an excellent engine choice fo
 But Bun's choice does **not** automatically transfer to Expose because Bun is solving a different problem:
 
 - Bun is a **Node.js replacement** and all-in-one developer/server toolkit
-- Expose is a **phone OS app runtime** centered on Expo / React Native
+- Expose is a **phone OS app runtime** centered on Exact, with Expo / React Native retained as a secondary compatibility tier
 
 Those are materially different environments.
 
@@ -284,7 +303,7 @@ These are attractive for:
 - automation
 - configuration
 
-They are **not** good candidates for Expose's primary app UI runtime. Their throughput and ecosystem expectations are in a different class.
+They are **not** good candidates for Expose's JS-capable app UI or worklet profiles. Their throughput and ecosystem expectations are in a different class.
 
 They may still be useful later for:
 
@@ -339,17 +358,23 @@ So the runtime contract must be versioned and explicit.
 
 Expose should define a small number of runtime profiles rather than exposing "any JS engine."
 
-Suggested shape:
+Suggested shape (descriptive classes, not new manifest identifiers):
 
-- **Profile A: `expo-hermes`**
-  - default and required for v1
+- **Profile A: Contract Native / no-JS**
+  - primary no-JS Exact application profile; a system-UI profile only for
+    surfaces later promoted under an accepted successor to Draft LLP 0144
+  - no JavaScript engine
+- **Profile B: Exact JS/TS and custom worklets / Hermes**
+  - default JS/TS and custom-worklet engine through Exact's `ibex` host ABI
   - optimized for startup, memory, app size, and ordinary phone workloads
-- **Profile B: `expo-v8`**
-  - experimental
+- **Profile C: Expo/React Native / Hermes**
+  - future secondary compatibility profile
+  - activated with the separate React Native/Fabric host rather than implied by engine availability
+- **Experimental engine profiles**
   - allowed only after benchmark evidence shows clear value
   - intended for workloads that genuinely benefit from JIT or stronger Wasm support
 
-Do **not** define `expo-jsc` unless a future platform strategy creates a real need.
+Do **not** define a JSC profile unless a future platform strategy creates a real need.
 
 Crucially, this should still preserve the principle already present in LLP 0016:
 
@@ -362,11 +387,11 @@ The system can share engine code and build artifacts without sharing runtime sta
 
 ### Near-term recommendation
 
-For Expose's v1 direction:
+For Expose's v1 JS-capable profiles (without adding work to the current renderer-host gate):
 
-1. **Keep Hermes as the default engine.**
+1. **Keep Hermes as the Exact JS/worklet engine and the planned future Expo engine.**
 2. **Make the runtime interface engine-pluggable internally.**
-3. **Prototype V8, but do not switch defaults based on intuition.**
+3. **Prototype V8 only under a separately authorized benchmark effort; do not switch defaults based on intuition.**
 4. **Do not invest in JSC as a primary app-engine path.**
 
 This keeps the current architecture coherent while preserving the ability to change course if benchmarks justify it.
@@ -436,11 +461,11 @@ The benchmark should answer the product question:
 
 ## Open Questions
 
-1. How much of Expose's important UI work will remain on the JS hot path once LLP 0031's retained-runtime ideas advance?
+1. How much Exact app work remains on the JS hot path once Contract Native profiles, restricted worklets, and LLP 0031's retained-runtime ideas advance?
 2. How much startup gap can V8 close if Expose owns snapshots, code caches, and install-time preparation?
 3. How much battery cost does JIT impose on realistic long-lived foreground sessions versus the throughput it saves?
 4. Does Hermes V1 become good enough that the "Hermes but with more throughput" path is better than switching engines?
-5. Should Expose support multiple runtime profiles at all, or is one primary engine better for ecosystem simplicity?
+5. Beyond the required no-JS and Exact-Hermes profiles, which additional engine profiles justify their compatibility and security cost?
 6. How much WebAssembly performance actually matters for the kinds of first-party and third-party apps Expose wants to encourage?
 
 ## Sources

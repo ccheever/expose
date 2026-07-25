@@ -5,8 +5,15 @@
 **Systems:** Product, Boot, Display, Telephony, Camera, Power, Distribution, Operations, Legal
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-05-03
-**Revised:** 2026-05-04
-**Related:** LLP 0058, LLP 0059, LLP 0083, LLP 0091, LLP 0103, LLP 0104, LLP 0107, LLP 0113, LLP 0118, LLP 0120, LLP 0122, LLP 0125, LLP 0126, LLP 0128, LLP 0129, LLP 0132, LLP 0133, LLP 0134, LLP 0135, docs/d6-on-device-shell-demo.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/nothing-phone-usb-host-static-findings.md, docs/nothing-rootfs-target-decision.md
+**Revised:** 2026-07-25
+**Related:** LLP 0058, LLP 0059, LLP 0083, LLP 0091, LLP 0103, LLP 0104, LLP 0107, LLP 0113, LLP 0118, LLP 0120, LLP 0122, LLP 0125, LLP 0126, LLP 0128, LLP 0129, LLP 0132, LLP 0133, LLP 0134, LLP 0135, LLP 0141, LLP 0144, docs/d6-on-device-shell-demo.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/nothing-phone-usb-host-static-findings.md, docs/nothing-rootfs-target-decision.md
+
+> **Direction reconciliation (2026-07-25; Active LLP 0141):** The device,
+> launch-channel, and subsystem-risk research below remains useful. Its
+> app-platform premise is revised: Exact is the primary UI/app foundation,
+> Exact Native is the preferred no-JavaScript system-UI substrate to
+> investigate under Draft LLP 0144, and Expo/React Native is a conditional
+> compatibility tier only for releases that activate and prove that claim.
 
 ## Why this document exists
 
@@ -513,9 +520,14 @@ The mechanism by which an end user gets Expose onto their phone.
 What needs to exist for Expose to be a real product, separate from the
 device bring-up:
 
-- **App platform.** Expo SDK adapters, app bundle format, app trust /
-  developer identity, app store / distribution. Covered by LLPs 0009,
-  0020, 0083, etc. Substantially Expose's home turf.
+- **App platform.** The Exact kernel/protocol, Expose Exact renderer host,
+  Exact bindings over framework-neutral service contracts, app bundle format,
+  app trust / developer identity, and app distribution. Draft LLP 0144
+  proposes Exact Native as the preferred no-JavaScript system-UI producer
+  model; it is not yet an accepted shell topology. Expo SDK adapters and the
+  RN host are conditional compatibility work only for a release that
+  activates and claims that tier. Covered by LLPs 0002, 0009, 0016, 0020,
+  0083, 0141, and 0144. Substantially Expose's home turf.
 - **System apps.** Phone, Messages, Browser, Camera, Photos, Settings,
   Maps, Email, etc. LLP 0036 plans this. Each is its own multi-month
   effort.
@@ -776,10 +788,12 @@ questions earlier than engineering can.
 4. What exact firmware posture is acceptable for each channel: local
    extraction only, image-compatible-with-stock-firmware, licensed preload, or
    full redistribution?
-5. Does the "Exact" app concept need its own LLP-level tie-in to this plan?
-   For example, is the first Expose phone primarily a vehicle for showing off
-   Exact apps, and does that change which subsystems must be flagship-quality
-   at launch?
+5. **Direction resolved; evidence question remains.** Active LLP 0141 makes
+   Exact the first phone's primary UI/app foundation; Draft LLP 0144 proposes
+   Exact Native for system UI. Which representative Exact apps and, if that
+   proposal is accepted, shell interactions constitute convincing launch
+   evidence, and which supporting subsystems must therefore be
+   flagship-quality?
 6. What evidence should trigger successor admission ahead of more 4a Pro
    polish: retail availability, unlock-policy change, SoC continuity,
    display-panel similarity, or OEM access?

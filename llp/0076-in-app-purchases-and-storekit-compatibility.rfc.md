@@ -5,8 +5,13 @@
 **Systems:** Distribution, SDK, Security, Account, Developer Experience, Monetization
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-04-28
-**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075, LLP 0102, LLP 0119
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0009, LLP 0020, LLP 0021, LLP 0022, LLP 0061, LLP 0075, LLP 0102, LLP 0119, LLP 0141
+
+> **Direction note (2026-07-25):** The native IAP service and wire/capability
+> contract are framework-neutral. Exact receives the primary binding under
+> Active LLP 0141; Expo/React Native, StoreKitCompat, and other language SDKs
+> are adapters over the same authority.
 
 ## Summary
 
@@ -30,7 +35,9 @@ The 4.7% fee is for developers who want to use Exposé's built-in IAP, which han
 Other key design points:
 
 1. **StoreKit-compatible API via source porting.** iOS developers can include `<StoreKit/StoreKit.h>` in Objective-C code or `import StoreKit` in Swift, compile for Expose, and preserve the common IAP shape. Some apps will need migration recipes for receipts, refunds, family sharing, product metadata, or Apple-service-specific assumptions.
-2. **Native Exposé IAP API for non-iOS developers.** Idiomatic for Expo/React Native apps, with bindings for Swift, Rust, C++, and Zig.
+2. **Native Exposé IAP API for non-iOS developers.** A framework-neutral
+   service with an Exact-first binding plus Expo/React Native, Swift, Rust,
+   C++, and Zig adapters.
 3. **Receipts are cryptographically signed by Exposé's payment backend** with a format that is clearly different from Apple's (to avoid confusion) but carries equivalent semantic information.
 4. **Subscription management is first-class** with support for introductory pricing, promotional offers, family sharing, grace periods, and billing retry.
 5. **Sandbox testing** via an Exposé sandbox environment that simulates the full IAP lifecycle without real money.
@@ -127,7 +134,9 @@ Self-signed and identity-bound developers (LLP 0020 trust tiers) can use Exposé
 
 ### The native Exposé IAP API
 
-The native API is idiomatic for the Expo SDK and is the recommended path for apps written for Exposé from scratch.
+The native API is defined independently of any UI framework. Its Exact binding
+is the recommended path for apps written for Exposé from scratch; the Expo SDK
+binding exposes the same service to the secondary tier.
 
 ```tsx
 import { IAP } from '@expose/iap';

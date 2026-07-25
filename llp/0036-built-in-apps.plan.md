@@ -5,8 +5,8 @@
 **Systems:** Apps, System Services, UX, SDK
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-07-22
-**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0044, LLP 0141
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0007, LLP 0008, LLP 0009, LLP 0014, LLP 0016, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0024, LLP 0025, LLP 0026, LLP 0027, LLP 0028, LLP 0033, LLP 0044, LLP 0141, LLP 0144
 
 ## Summary
 
@@ -18,7 +18,18 @@ The real constraint is sequencing and infrastructure, not raw app count. Several
 
 1. **Fewer, better.** Every built-in app is code we maintain forever. Ship fewer apps and make them excellent rather than shipping a bloated default app suite.
 2. **Browser is a real escape hatch.** We're shipping full Chromium (key decisions log, LLP 0016 §"Web browser: ship full Chromium"). That means Gmail, Google Calendar, Google Maps, and dozens of other services work on day one without us building anything. Lean on this.
-3. **Dogfood the SDK.** Built-in apps should be Exact apps (Contract) wherever possible (LLP 0141). If Exact can't build a great built-in app, that's a signal to fix the framework, not to bypass it. Compositor surfaces (Lock Screen, Notification Shade, Quick Settings, Recent Apps, Incoming Call UI) and the System Keyboard are Exact Native — Rust on the Exact kernel, no JS runtime in-process. The Browser remains a Chromium port. At least one or two built-ins should deliberately ship through the Expo tier (as RN apps on the Expose RN host — candidates: Calculator, Media Player) so the secondary tier is exercised by code we ship, not just by third parties. The principle applies to apps like Calculator, Clock, Settings, Photos, Contacts, App Store, and Media Player.
+3. **Dogfood the primary SDK.** Built-in apps should be Exact apps (Contract)
+   wherever possible (LLP 0141). If Exact cannot build a great built-in app,
+   that is a signal to fix the framework rather than bypass it. Designated
+   shell UI (Lock Screen, Notification Shade, Quick Settings, Recent Apps,
+   Incoming Call UI) and the System Keyboard are candidates for Exact Native
+   under Draft LLP 0144; their process placement and promotion remain
+   evidence-gated. The Browser remains a Chromium port. A
+   built-in Expo/RN canary is required only for a release that deliberately
+   activates and claims the secondary compatibility tier; it is not a
+   standing dual-runtime or core-release obligation. This principle applies
+   to Calculator, Clock, Settings, Photos, Contacts, App Store, and Media
+   Player.
 4. **Contacts is the spine.** The contacts data store is a dependency for Phone, Messages, and Calling. It needs to be designed early and well.
 
 ## App vs. System Surface
@@ -42,7 +53,13 @@ The shell. App grid, dock, widgets (if any), search entry point. This is the mos
 
 - **Status:** Not started
 - **Dependencies:** Compositor (LLP 0007, LLP 0008), gesture recognition (LLP 0033)
-- **Notes:** An Exact Native process with privileged system access (LLP 0141; originally planned as an Expo app). Needs to feel instant — no perceptible launch time, ever. Must be one of the earliest apps built since every other app needs a shell to launch from during development; a bootstrap RN launcher is acceptable scaffolding during bring-up (LLP 0002 Phase 1).
+- **Notes:** Exact Native is the preferred implementation candidate under
+  Draft LLP 0144 (originally planned as an Expo app), but the surface and
+  process placement are not yet accepted. It needs to feel instant — no
+  perceptible launch time, ever. It must be one of the earliest surfaces built
+  since every other app needs a shell to launch from during development.
+  Temporary scaffolding is non-credit and must not turn the optional RN
+  compatibility tier into a primary-path dependency.
 
 ### Phone / Dialer
 
@@ -146,7 +163,7 @@ Alarm, timer, stopwatch, world clock. People depend on their phone alarm to wake
 
 - **Status:** Not started
 - **Dependencies:** Notification system service (for alarm alerts), audio system (for alarm sound)
-- **Complexity:** Low. Excellent Expo dogfooding candidate.
+- **Complexity:** Low. Excellent first-party Exact dogfooding candidate.
 - **Notes:** The alarm must work reliably even when the device is in deep suspend (LLP 0016 §"Suspend strategy"). Alarms need to be registered with a system service that can schedule RTC wakeups, not just set timers in the app process. This is the one integration that's tricky despite the app itself being simple.
 
 ## Critical Infrastructure (not apps, not surfaces)
@@ -297,7 +314,7 @@ Basic and scientific calculator.
 
 - **Status:** Not started
 - **Dependencies:** None
-- **Complexity:** Very low. Perfect first Expo app to build and dogfood.
+- **Complexity:** Very low. A good first ordinary Exact app to build and dogfood.
 - **Notes:** Despite being simple, a well-designed calculator is a surprising delight moment. Good canvas for Nico to establish the app design language.
 
 ### AI Assistant
@@ -357,7 +374,8 @@ These apps are useful but not launch-critical. Users can get equivalent function
 ### Email
 
 - **Why defer:** Gmail, Outlook, and other web email clients are excellent. Native email clients are massive to build and nobody loves them (see: every Android email app). The market has spoken — people use their provider's app or web client.
-- **Recommendation:** Skip indefinitely. Let third-party Expo apps fill this niche if there's demand. Focus engineering effort elsewhere.
+- **Recommendation:** Skip indefinitely. Let third-party apps fill this niche
+  if there is demand. Focus engineering effort elsewhere.
 
 ### Maps / Navigation
 
@@ -367,7 +385,7 @@ These apps are useful but not launch-critical. Users can get equivalent function
 ### Notes
 
 - **Why defer:** Notes apps are abundant and people have strong preferences (Notion, Obsidian, Apple Notes, Google Keep). A default notes app rarely wins hearts.
-- **Recommendation:** Skip. Good third-party Expo app opportunity.
+- **Recommendation:** Skip. Good third-party Exact app opportunity.
 
 ### Weather
 
@@ -377,7 +395,7 @@ These apps are useful but not launch-critical. Users can get equivalent function
 ### File Manager
 
 - **Why defer:** Most users never open a file manager on their phone. Power users who want one can install a third-party option.
-- **Recommendation:** Skip for launch. Add later as a simple Expo app.
+- **Recommendation:** Skip for launch. Add later as a simple Exact app.
 
 ## Dependency Graph
 

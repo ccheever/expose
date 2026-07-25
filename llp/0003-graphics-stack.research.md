@@ -5,7 +5,16 @@
 **Systems:** Graphics
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Related:** LLP 0002
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0141, LLP 0143
+
+> **Direction note (2026-07-25):** The Vulkan/Skia/compositor research remains
+> useful, but the body predates Active LLP 0141. Where it names Expo as the
+> primary or direct-rendered fast path, read **Exact's kernel and protocol** as
+> the primary UI substrate and the Expose Exact renderer host as that fast
+> path. Expo/React Native keeps a separate, secondary Fabric/Yoga host; it does
+> not execute on the Exact kernel. LLP 0143 owns the first bounded Exact host
+> vertical.
 
 ## Summary
 
@@ -296,7 +305,9 @@ On a desktop Linux system, you have untrusted apps from many sources that need t
 
 ### Why Wayland may not be right for Expose
 
-Expose is not a desktop Linux distribution. We control the primary app framework (Expo) and the compositor. Wayland's design assumptions don't match our situation:
+Expose is not a desktop Linux distribution. We control the primary app
+framework (now Exact under LLP 0141) and the compositor. Wayland's design
+assumptions don't match our situation:
 
 **Overhead Wayland adds:**
 - **IPC per frame.** Every frame from every app crosses a Unix socket to reach the compositor. At 120Hz with multiple apps, that's a lot of IPC.

@@ -5,14 +5,24 @@
 **Systems:** Graphics, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-04-10
-**Related:** LLP 0002, LLP 0003, LLP 0004
+**Revised:** 2026-07-25 (direction reconciliation; original research retained)
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0141, LLP 0144
 
 ## Summary
 
 This RFC explores what a unified renderer + compositor would look like for Expose — a single GPU pipeline that renders app content and composites the final frame in one pass, rather than the traditional two-pass approach (apps render to buffers, compositor composites buffers). We analyze the concrete performance wins, the engineering cost, and a path to get there incrementally.
 
 This is a **research-track** RFC, not the default v1 plan. Expose's chosen v1 contract is LLP 0008's layer/surface compositor model. Work under this RFC should proceed only if benchmark data later shows that compositor-native motion plus the normal app-side renderer still leaves a large, user-visible gap.
+
+> **2026-07-25 direction note:** LLP 0141 supersedes this RFC's April
+> framework assumptions. Exact is Expose's primary application framework and
+> runtime, not a Yoga-style layout component. References below to Expo,
+> React Native, or Fabric as the default producer are retained as historical
+> design examples and apply only to a release that elects and claims the
+> conditional Expo compatibility tier. This Draft does not make the unified
+> renderer operative, and it does not select the Exact Native system-UI,
+> containment, recovery, or motion proposals that remain non-operative in
+> Draft LLP 0144.
 
 ## Motivation
 
@@ -100,7 +110,10 @@ iOS's render server still operates on layers (cached textures). When a layer's c
 
 2. **GPU-compute rendering.** Using Vello's approach, the entire screen (all apps + system UI) could be rendered in a single GPU compute dispatch. The compute shader walks the merged scene graph and outputs pixels directly to the display framebuffer. Zero intermediate buffers.
 
-3. **Expo integration.** Since we control the Expo framework, we can design the React Native scene graph to be directly consumable by the unified renderer — no format conversion, no serialization.
+3. **Primary-framework integration.** The current primary opportunity is an
+   Exact producer and renderer host designed around Exact's kernel protocol.
+   A direct React Native/Fabric bridge remains a possible optimization only
+   for a release that activates the conditional Expo compatibility tier.
 
 ### Current project stance
 
@@ -115,13 +128,15 @@ Expose should not treat this RFC as an assumed destination. The current directio
 ### Architecture
 
 ```
+Historical April producer sketch (conditional Expo tier):
+
 ┌──────────────────────────────────────────────────────┐
-│                    Expose App (Expo)                  │
+│             Expose App (Expo; conditional tier)       │
 │                                                      │
 │  React component tree                                │
 │       ↓ (reconciliation)                             │
 │  Fabric shadow tree                                  │
-│       ↓ (layout via Yoga/Exact)                      │
+│       ↓ (layout via Yoga)                            │
 │  Positioned view tree                                │
 │       ↓ (submitted to render service)                │
 ├──────────────────────────────────────────────────────┤
@@ -144,9 +159,12 @@ Expose should not treat this RFC as an assumed destination. The current directio
 A system service (separate process with elevated GPU access) that owns the display and the GPU pipeline. All visible content on screen is rendered by this one service.
 
 **Inputs:**
-- Scene graph fragments from each visible Expo app
+- Scene graph fragments from the primary Exact renderer-host path
+- Scene graph fragments from a conditional Expo host only when that
+  compatibility tier is active
 - System UI scene graph (status bar, nav bar, notification shade, keyboard)
-- Buffer references from non-Expo apps (terminal, other non-Expo clients) — these take the traditional texture-compositing path
+- Buffer references from clients outside the direct scene-graph path — these
+  take the traditional texture-compositing path
 
 **Processing:**
 1. Merge all scene graph fragments into one global scene graph
@@ -174,7 +192,12 @@ Scene graph node types:
   - Opacity { value, children[] }
 ```
 
-This is deliberately close to what React Native's Fabric renderer already produces internally. The scene graph is not an arbitrary 2D canvas — it's a structured description of UI elements. This constraint enables optimizations that a general-purpose renderer can't do:
+The April sketch was deliberately close to what React Native's Fabric
+renderer produces internally. A current prototype must first map the
+supported Exact renderer-host boundary; Fabric similarity matters only to a
+conditional compatibility host. In either case, the proposed scene graph is
+not an arbitrary 2D canvas — it is a structured description of UI elements.
+This constraint enables optimizations that a general-purpose renderer cannot:
 
 - **Rounded rectangles** are a single node, not a complex path. The renderer can use a specialized fast path (SDF-based or hard-coded shader).
 - **Shadows** are declared, not computed. The renderer can choose the optimal shadow technique (Gaussian blur, pre-baked, SDF) per frame budget.
@@ -196,15 +219,22 @@ This means:
 - **Gesture-driven animations are low-latency.** A swipe-to-dismiss gesture can be driven by the render service at compositor frame rate, with the app's scene graph updating only when needed (e.g., loading new content during a scroll).
 - **Interruptible animations are trivial.** The render service owns the animation state and can respond to touch input immediately.
 
-### Handling non-Expo apps
+### Handling clients outside the direct scene-graph path
 
-Not everything on screen is an Expo app. The render service handles non-Expo content via the traditional texture path:
+Not every client would submit the proposed scene graph directly. The render
+service handles other content via the traditional texture path:
 
-- **Non-Expo apps (Wayland clients, native binaries):** Render to their own buffer, produce a GPU texture, compositor samples it as a single textured quad in the unified scene graph
-- **Native binary apps (Rust, C++, etc.):** Can either use the scene graph protocol directly (via a C API / Rust bindings) or render to a buffer and hand it off like other non-Expo apps
+- **Buffer clients (Wayland clients, native binaries, and a conditional
+  compatibility host):** Render to their own buffer, produce a GPU texture,
+  and let the compositor sample it as a single textured quad in the unified
+  scene graph
+- **Native binary apps (Rust, C++, etc.):** Can either use the scene graph
+  protocol directly (via a C API / Rust bindings) or render to a buffer and
+  hand it off like other buffer clients
 - **Terminal emulator:** Could use the scene graph protocol (text runs are a native node type) for better performance, or render to a texture
 
-The scene graph protocol should have a clean, stable C API so that native apps in any language can use the fast path without going through Expo/React Native.
+The scene graph protocol should have a clean, stable C API so that native apps
+in any language can use the fast path without a framework-specific host.
 
 ## Benefits quantified
 
@@ -252,13 +282,14 @@ This is the hard part. A unified renderer + compositor is a large, complex syste
 
 | Component | Effort | Risk |
 |-----------|--------|------|
-| **Scene graph protocol** | Medium. It's a data format + IPC mechanism. Design is informed by React Native's existing shadow tree. | Low. Well-understood problem. |
+| **Scene graph protocol** | Medium. It's a data format + IPC mechanism. The current primary design must map Exact's supported renderer-host boundary; the April node sketch was also informed by React Native's shadow tree. | Low. Well-understood problem. |
 | **Render service** | Very high. A GPU-accelerated scene graph renderer with occlusion culling, dirty tracking, animation, and display output. | High. This is essentially a custom 2D renderer (the thing we said was hard). |
-| **Fabric → scene graph bridge** | Medium. Translate React Native's Fabric shadow tree into scene graph nodes. | Medium. Depends on how closely the scene graph maps to Fabric's internal representation. |
+| **Exact protocol → scene graph bridge** | Medium. Translate the primary Exact producer stream into scene graph nodes without treating Exact as only a layout engine. | Medium. Depends on the eventual supported Exact renderer-host boundary. |
+| **Conditional Fabric → scene graph bridge** | Medium. Translate React Native's Fabric shadow tree into scene graph nodes only when an Expo compatibility release claims this path. | Medium. Depends on how closely the scene graph maps to Fabric's internal representation. |
 | **Animation system** | High. Declarative animation protocol, interpolation engine, gesture-driven animations, spring physics. | Medium. Well-understood problem but lots of detail work. |
 | **Text rendering in render service** | Very high. Glyph atlas management, text shaping integration, subpixel rendering. | Very high. This is the hard part of text rendering all over again, now in the compositor. |
 | **Blur / filter effects** | High. Real-time Gaussian blur, backdrop filters, frosted glass. Must be fast enough for 120Hz. | Medium. Known algorithms but GPU-intensive. |
-| **Non-Expo app fallback path** | Medium. Wayland-compatible buffer submission, texture compositing. | Low. Standard compositor problem. |
+| **Buffer-client fallback path** | Medium. Wayland-compatible buffer submission and texture compositing for clients outside the direct scene-graph path. | Low. Standard compositor problem. |
 
 ### Total effort estimate
 
@@ -291,7 +322,8 @@ This work should be staged only after the motion-first path is implemented and b
 ### Phase A: Scene graph protocol design (only if the benchmark gate is met)
 - Define the scene graph node types
 - Define the IPC mechanism (shared memory, not socket-based)
-- Build a prototype: Expo app → scene graph → simple renderer → display
+- Build a prototype: Exact producer → supported renderer-host boundary →
+  scene graph → simple renderer → display
 - Benchmark against Skia-based rendering on the same content
 
 ### Phase B: Render service MVP
@@ -304,12 +336,13 @@ This work should be staged only after the motion-first path is implemented and b
 - Declarative animation protocol
 - Render-service-driven animations (opacity, transform, layout)
 - Gesture-driven animations (swipe-to-dismiss, scroll)
-- Test: can an Expo app's animations stay smooth while JS thread is blocked?
+- Test the primary Exact producer path under producer-thread stalls; add a
+  blocked-JS Expo arm only if the conditional compatibility tier is active
 
 ### Phase D: Full pipeline
 - Blur and filter effects
 - Occlusion culling
-- Complete fallback path for non-Expo apps
+- Complete fallback path for buffer clients
 - Migrate from Skia to Vello for rasterization (if Vello is ready)
 - Performance optimization and battery impact measurement
 
@@ -319,7 +352,12 @@ This work should be staged only after the motion-first path is implemented and b
 
 2. **Security of the scene graph.** If apps submit scene graph nodes to a shared render service, a malicious app could try to render outside its bounds, read other apps' texture data, or submit a pathologically complex scene graph to DoS the renderer. How do we validate scene graph nodes cheaply?
 
-3. **React Native Fabric compatibility.** How much of Fabric's internal representation can we expose directly as scene graph nodes? The closer the mapping, the less translation overhead. But Fabric may make assumptions about being the final renderer that don't hold when we're submitting to an external render service.
+3. **Conditional React Native Fabric compatibility.** If a release activates
+   Expo compatibility, how much of Fabric's internal representation can its
+   host expose directly as scene graph nodes? The closer the mapping, the
+   less translation overhead. But Fabric may make assumptions about being the
+   final renderer that do not hold when submitting to an external render
+   service.
 
 4. **What is the benchmark gate?** Before this becomes the default, Expose needs evidence that the layer/surface compositor path from LLP 0008 is materially insufficient on user-visible workloads, and that app-side runtime work from LLP 0031 / LLP 0038 is not the dominant bottleneck.
 

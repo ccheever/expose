@@ -5,23 +5,26 @@
 **Systems:** OS, SDK, Compositor, Runtime, Security, Accessibility, AI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-09
-**Revised:** 2026-07-22
+**Revised:** 2026-07-25
 **Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0021, LLP 0023, LLP 0024, LLP 0025, LLP 0082, LLP 0141
 
-> **Direction note (2026-07-22, LLP 0141):** This RFC borrowed its central
-> principle from the Exact framework's RFC 0074. LLP 0141 now makes Exact the
-> primary app framework, so the alignment becomes structural rather than
-> philosophical: Exact's semantics tree is the app-level source feeding the
-> compositor's authoritative semantic tree, Exact's agent API (tree
-> inspection, hit-testing, structured interactions) is the app-side face of
-> this RFC's agent classes, and Contract's machine-checkable `contract`
-> blocks give agents verifiable commitments about UI behavior that no
-> retrofitted framework provides. Expo-tier apps run on the Expose RN host
-> (LLP 0141 r2), which carries its **own** semantic producer feeding the
-> same authoritative compositor tree — semantic parity for that tier is an
-> Expose-owned RN-host obligation under this RFC and LLP 0023 (Exact
-> LLP 0380, in Review upstream, is candidate design input, not a
-> dependency). The unified-substrate rule below is unchanged.
+> **Direction note (2026-07-22, reconciled 2026-07-25; LLP 0141):** This RFC
+> borrowed its central principle from the Exact framework's RFC 0074. LLP 0141
+> now makes Exact the primary app framework, so the alignment becomes
+> structural rather than philosophical: Exact's semantics tree is the planned
+> app-level source feeding the compositor's authoritative semantic tree, and
+> Exact's agent API (tree inspection, hit-testing, structured interactions) is
+> the app-side face of this RFC's agent classes in JS-hosted profiles.
+> Exact's agent server is JS-hosted today; native semantics/witness export for
+> Exact Native and other no-JS profiles remains open and is an LLP 0141
+> renderer-host promotion gate, not an inherited capability claim. Contract's
+> machine-checkable `contract` blocks give agents verifiable commitments about
+> UI behavior that no retrofitted framework provides. If activated, the
+> Expo/React Native tier runs on the Expose RN host, which carries its **own**
+> semantic producer feeding the same authoritative compositor tree — semantic
+> parity for that tier is an Expose-owned RN-host obligation under this RFC and
+> LLP 0023 (Exact LLP 0380, in Review upstream, is candidate design input, not
+> a dependency). The unified-substrate rule below is unchanged.
 
 ## Summary
 
@@ -35,7 +38,11 @@ There are not two separate trees. Screen readers, switch control, voice control,
 
 This has several concrete consequences for the OS:
 
-1. **Every UI element is expressible in non-visual terms.** Every Expo component, every native primitive, every system surface has to carry semantic metadata — role, label, value, state, actions — that is machine-readable without pixel inspection.
+1. **Every UI element is expressible in non-visual terms.** Every Exact
+   component/root, every native primitive, every system surface, and every
+   component admitted through an activated secondary host has to carry
+   semantic metadata — role, label, value, state, actions — that is
+   machine-readable without pixel inspection.
 2. **The compositor owns the authoritative semantic tree.** It lives alongside the scene graph (LLP 0007, LLP 0008) and is guaranteed consistent with what is rendered. Agents and assistive technology never see stale or divergent state.
 3. **Accessibility is a consumer class, not a feature bundle.** Screen reader, switch control, voice control, and magnification-with-focus-tracking are clients of the unified substrate, not parallel systems. This is the opposite of how iOS and Android evolved, and it is the whole point.
 4. **AI capabilities are default-on for agent features** that enhance accessibility — image description, audio captioning, content summarization, smart grouping. No opt-out toggles that hide the feature from users who would benefit most. But these enrichments are asynchronous, cacheable, and shed under pressure; they do not get to sit on render or interaction deadlines.
@@ -100,7 +107,8 @@ Exposé commits to a single design principle that cuts across every layer:
 
 This is strong. It means:
 
-- An Expo component without semantic metadata is a bug, not a stylistic choice.
+- An Exact component, or a component from any activated compatibility host,
+  without semantic metadata is a bug, not a stylistic choice.
 - A native app that renders via Wayland without participating in the semantic tree is second-class and only usable via fallback affordances.
 - A system surface (Settings panel, notification shade, lock screen) that cannot be navigated by an agent is a platform failure.
 - A design that requires pixel-level interaction (drag a slider to exactly 47%, tap a specific region of an image) must provide a semantic alternative (set value to 47%, tap the face-detection result labelled "Alice").
@@ -115,8 +123,8 @@ Following Exact's RFC 0074 pattern, the semantic tree is maintained in the compo
 ```
                     ┌─────────────────────────────────┐
                     │     App View Tree (source)       │
-                    │   (Expo components, native       │
-                    │    scene graph fragments)        │
+                    │   (Exact producers, activated    │
+                    │    compatibility producers)      │
                     └───────────────┬──────────────────┘
                                     │
                                     ▼
@@ -170,7 +178,11 @@ Every interactive or informational UI element must expose:
 - **State flags** — `selected`, `enabled`, `disabled`, `loading`, `expanded`, `hidden`, `modal`.
 - **Sensitivity** — `semantic_redacted` (tree structure visible but content hidden), `capture_redacted` (pixels cannot be captured), `requires_visible_user_handoff` (the user must see the screen before an action takes effect). See LLP 0023 for the full protected-surface model.
 
-In the Expo SDK, most of these come from framework primitives automatically. A `<Button onPress={...}>` has role `button`, gets its label from the children, and exposes a `primary` action that invokes `onPress`. Developers only need to override when the default is wrong.
+Exact primitives and framework adapters must provide these semantics by
+default, with Contract able to verify relevant commitments against the live
+tree. An activated Expo/React Native profile must provide the same defaults
+through its independent RN-host semantic producer. Developers should need to
+override metadata only when an inferred default is wrong.
 
 For native apps that participate in the scene graph directly (LLP 0008), the same metadata is exposed through a C/Rust API alongside the scene graph updates. Native apps that do not participate in the scene graph (fallback Wayland clients, legacy Linux apps if any) are limited to what their toolkit exposes via AT-SPI or similar and are treated as second-class. Exposé's long-term goal is that all apps participate.
 
@@ -369,14 +381,22 @@ A user who suspects an agent is misbehaving can terminate the session from Setti
 
 ### Developer API: what apps must do
 
-For the foundational principle to hold at scale, the Expo SDK has to make the right thing easy and the wrong thing hard.
+For the foundational principle to hold at scale, the primary Exact SDK and
+every activated compatibility SDK have to make the right thing easy and the
+wrong thing hard.
 
 **Easy by default:**
 
-- Every Expo SDK component (`<View>`, `<Text>`, `<Pressable>`, `<TextInput>`, `<ScrollView>`, `<Modal>`, `<List>`) has semantics built in. Developers get role, label inference, and default actions without writing any accessibility code.
+- Exact Contract primitives and Exact framework-adapter components have
+  semantics built in. Developers get role and label inference plus default
+  actions without writing separate accessibility code. Any activated Expo
+  profile must prove the equivalent property for its supported RN component
+  matrix.
 - Route definitions automatically produce screen identity metadata (current route, parameters, breadcrumbs).
 - Form components produce a coherent form semantic tree with labelled fields, submit action, and validation state.
-- Expo Router's navigation produces semantic navigation events that agents can use to move between screens.
+- Exact routing produces semantic navigation events that agents can use to
+  move between screens. An activated Expo Router profile must map its
+  navigation into the same framework-neutral contract.
 
 **Opt-in enrichment:**
 
@@ -424,7 +444,11 @@ An OS can claim to be agent-native. The proof is in specific, measurable propert
 
 3. **Every built-in app passes the agent test suite.** The app can be driven through its primary workflows by an agent without screenshot-based fallback. Validated automatically in CI.
 
-4. **Third-party Expo apps built with the SDK pass automatically.** The default SDK components produce a valid semantic tree. Developer effort is only needed for custom components or for enrichment.
+4. **Third-party Exact apps built with the SDK pass by default.** The default
+   Contract and framework-adapter components produce a valid semantic tree.
+   Developer effort is needed only for custom components or enrichment. An
+   activated Expo compatibility profile has a separate conformance fixture
+   proving the same property for its supported component matrix.
 
 5. **An accessibility audit runs on every PR.** The Exposé CI includes an audit that flags missing labels, unlabelled images, interactive elements without roles, and other gaps. The audit is gate-like for first-party code and advisory for third-party apps during their dev loop.
 
@@ -450,10 +474,13 @@ This RFC is a tier-1 principle document that updates the direction of several ex
 Align with LLP 0023's implementation (same phases, same gates).
 
 - [ ] Semantic tree schema in the compositor, maintained alongside the scene graph
-- [ ] Expo SDK component library with implicit semantics for all primitives
+- [ ] Exact Contract and framework-adapter primitives with implicit semantics
 - [ ] Build-time warnings for missing metadata
 - [ ] Default-on AI image description via on-device runtime (LLP 0025)
-- [ ] First end-to-end: a simple Expo app, observable and actionable by an agent without any explicit accessibility code from the developer
+- [ ] First end-to-end: a simple Exact app, observable and actionable by an
+      agent without explicit accessibility code from the developer
+- [ ] If the secondary tier is activated, a separate Expo/RN host conformance
+      fixture for its supported component matrix
 
 ### Phase 2: System surfaces (Step 8-9 timeframe)
 

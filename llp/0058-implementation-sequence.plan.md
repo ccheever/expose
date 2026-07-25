@@ -5,24 +5,47 @@
 **Systems:** All
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-04-28
-**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0105, LLP 0119
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0004, LLP 0007, LLP 0008, LLP 0009, LLP 0010, LLP 0012, LLP 0013, LLP 0014, LLP 0017, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0028, LLP 0029, LLP 0030, LLP 0032, LLP 0033, LLP 0034, LLP 0036, LLP 0037, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0045, LLP 0046, LLP 0047, LLP 0048, LLP 0049, LLP 0050, LLP 0051, LLP 0052, LLP 0053, LLP 0054, LLP 0055, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0105, LLP 0119, LLP 0141, LLP 0143, LLP 0144
 
 ---
 
+> **Active-direction amendment (2026-07-25):** Exact's kernel/protocol is the
+> primary UI foundation. Exact Native is the preferred system-UI substrate to
+> investigate under Draft LLP 0144, not an accepted blanket shell path.
+> Expo/React Native remains a separate secondary compatibility tier.
+> The old Step 4 Hermes/Fabric bring-up and Step 20 Expo SDK adaptation are
+> explicitly deferred to a future secondary-tier activation; their checklists
+> remain here as historical planning inventory, not as current gates or
+> prerequisites for the primary path. Hermes remains Exact's JS/worklet
+> engine and the future Expo runtime. Draft LLP 0143 records the proposed
+> bounded Exact host sequence, but its pinned Exact revision lacks the public
+> streaming session/action API needed for credit. Exact must expose that
+> boundary before LLP 0143 can be amended, repinned, and accepted.
+
 ## Overview
 
-Rough step-by-step order for turning the Expose design documents into a working phone OS. Each step builds on the previous one. The goal is to always have something runnable — never go more than a week or two without being able to boot and see progress.
+Long-range implementation inventory for turning the Expose design documents into a working phone OS. The original numbering records useful dependencies, but it is no longer a claim that every numbered step is on the active critical path. The goal remains to always have something runnable — never go more than a week or two without being able to boot and see progress.
 
 This plan is now explicitly organized around **one schedule-driving goal**: clear the **Reference Phone** bar from LLP 0104 on one primary Qualcomm-family device. That means clearing LLP 0091's Bar B ("real phone viability") and enough of Bar C to make honest support claims, before treating broader platform ambitions as launch blockers.
 
-The schedule-driving spine is: Steps 0-20, Step 23, and the supportability / final-user-critical work in Step 25. Valuable expansion programs such as broader UIKit portability, richer installed-web-app identity services, first-party cloud suites, on-device development, deep AI integration, and promoted secondary-device support should advance in parallel only when they do not distort the reference-phone schedule.
+The next renderer-host prerequisite is a supported public Exact streaming
+host-session/action API. After that lands, Draft LLP 0143 can be amended and
+repinned for owner acceptance. Draft LLP 0144 separately owns the proposed
+Exact Native system-UI architecture. In this document, Step 4 and Step 20 are
+secondary-tier activation work and are excluded from the schedule-driving
+spine. The remaining phone work is prioritized by what LLP 0104 actually
+requires, together with Step 23 tuning and the supportability /
+final-user-critical work in Step 25.
 
 ---
 
 ## Step 0: Boot Linux and Secondary-Target Feasibility
 
-**You are here.** Scripts and docs exist (`phase0-getting-started.md`).
+**Phone-lane starting point.** Scripts and docs exist
+(`phase0-getting-started.md`). The current product-side host prerequisite is
+the Exact public streaming boundary described by blocked Draft LLP 0143; this
+heading does not make device work a prerequisite for that host/static work.
 
 Nothing Phone is the only assumed primary bring-up target in Phase 0. In parallel, run a bounded feasibility probe for one non-primary research candidate per LLP 0087. The current candidate is Pixel 10 Pro XL, but it is not treated as device #2 unless it advances through the documented gates.
 
@@ -90,11 +113,11 @@ Move from BusyBox to a real-ish Linux system.
 
 ## Step 3: Compositor, Semantics, and Interaction Foundations
 
-The first real Expose code. Write it in Rust. This step builds the compositor-native motion layer (LLP 0008) — not the full unified renderer (LLP 0007), which comes later once motion quality is proven. The focus is: own motion at the compositor level, prove it feels great.
+The first real phone/compositor code. Write it in Rust. This step builds the compositor-native motion layer (LLP 0008) — not the full unified renderer (LLP 0007), which comes later once motion quality is proven. The focus is: own motion at the compositor level, prove it feels great.
 
 > **Refs:** LLP 0007 (Unified Renderer — future target), LLP 0008 (Compositor-Native Motion — build this first), LLP 0010 (Golden Interactions), LLP 0014 (Keyboard — privileged compositor surface), LLP 0033 (Gesture Recognition), LLP 0034 (Scroll Physics), LLP 0046 (Haptics), LLP 0047 (Touch Prediction), LLP 0048 (Display Refresh Rate), LLP 0069 (Agent-Native Operating System), LLP 0071 (Accessibility)
 
-**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means you get a working compositor skeleton faster and better compatibility with existing Linux apps. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work. **Decide this before writing code** — it affects Step 4 and the compositor's long-term architecture.
+**Architectural decision: Wayland vs. custom protocol.** Going wlroots-based means you get a working compositor skeleton faster and better compatibility with existing Linux apps. Going custom against libdrm/libinput means more control over the layer protocol (LLP 0008) but more initial work. **Decide this before writing code** — it affects the Exact renderer host, any future Step 4 React Native adapter, and the compositor's long-term architecture.
 
 - [ ] Compositor skeleton (resolve Wayland vs. custom decision above)
 - [ ] Render a solid color fullscreen, then a gradient, then a moving rectangle
@@ -107,20 +130,27 @@ The first real Expose code. Write it in Rust. This step builds the compositor-na
 - [ ] **Semantics inspection and audit tooling:** dump the semantic tree, highlight focus order, and fail obvious missing-label / missing-role cases on system surfaces during development
 - [ ] Touch prediction prototype: extrapolate touch position to reduce perceived latency (LLP 0047) — build this early, don't defer to polish
 - [ ] Adaptive refresh rate: switch between 60/120Hz based on activity, drop to low rate when idle (LLP 0048) — critical for power
-- [ ] Gesture recognition — Tier A system gestures (swipe directions, tap vs. long-press, pinch) as compositor-native primitives (LLP 0033). Basic Tier B pan recognizer for scroll. Full Tier B (app-declared gesture DSL compiled to compositor kernels) comes in Steps 4–23.
+- [ ] Gesture recognition — Tier A system gestures (swipe directions, tap vs. long-press, pinch) as compositor-native primitives (LLP 0033). Basic Tier B pan recognizer for scroll. Full Tier B (app-declared gesture DSL compiled to compositor kernels) advances through the Exact host path and Step 23; a future Step 4 adapter must map Expo declarations into the same contract.
 - [ ] Scroll physics engine: exponential deceleration, rubber banding at edges, tap-to-stop, directional locking (LLP 0034) — compositor-owned, not app-level
 - [ ] Haptic feedback integration: tap confirmation, rubber-band edge feel, scroll snap haptics (LLP 0046) — haptics are a system primitive, not polish
 - [ ] Scrollable list of items that responds to touch — proves gesture + scroll + haptics + rendering work together
-- [ ] Crude on-screen keyboard stub (grid of buttons, no autocorrect) — needed for Wi-Fi passwords, dev testing, and anything requiring text input before the real keyboard (Step 7). Not the final architecture; just enough to unblock Steps 4–6.
+- [ ] Crude on-screen keyboard stub (grid of buttons, no autocorrect) — needed for Wi-Fi passwords, dev testing, and anything requiring text input before the real keyboard (Step 7). Not the final architecture; just enough to unblock the Exact host vertical and Steps 5–6. A future Step 4 reuses it for Expo bring-up.
 - [ ] **Start the Golden Interactions benchmark suite** (LLP 0010) — even if you only have 3 tests (scroll latency, gesture recognition timing, frame pacing). Run continuously from here on.
 
 **Done when:** Compositor draws UI primitives at 120fps, responds to touch, handles basic gestures, scrolls smoothly with haptic feedback, and exposes a coherent semantic tree for those same surfaces. Benchmark suite and semantic inspection tooling are running.
 
 ---
 
-## Step 4: Hermes + React Native on the Compositor
+## Step 4 (Deferred Secondary Activation): Hermes + React Native on the Compositor
 
-This is the big integration milestone. Expo's rendering stack talks to your compositor. It's also the hardest single step — nobody has done this before. Break it into sub-milestones.
+This was the original Expo-primary integration milestone. Its checklist
+remains useful for a future, explicitly funded Expo/React Native compatibility
+activation, but it is **not** the current renderer-host gate and is not a
+prerequisite for the primary Exact path. Blocked Draft LLP 0143 records the
+proposed bounded Exact host vertical and its upstream Exact API precondition.
+A future activation of this step must pin the RN/Hermes/Fabric inputs and
+restore LLP 0141's published-app conformance gate before any item below
+receives current-program credit.
 
 > **Refs:** LLP 0008 (layer protocol for motion), LLP 0013 (IPC — shared-memory fast path), LLP 0031 (future runtime fast paths), LLP 0069 (Agent-Native Operating System), LLP 0071 (Accessibility)
 
@@ -151,17 +181,28 @@ This is the hot-path IPC for LLP 0008's v1 contract and the most performance-cri
 - [ ] Basic Expo module loading (just enough to run a simple Expo app)
 - [ ] `expo start` on your Mac → app appears on the phone (dev workflow)
 
-**Done when:** A React Native component tree renders on the phone screen, responds to touch through the v1 layer/surface contract, and contributes correct semantic nodes to the compositor-owned tree.
+**Secondary activation is done when:** A React Native component tree renders on the phone screen, responds to touch through the v1 layer/surface contract, and contributes correct semantic nodes to the compositor-owned tree.
 
-**Dev tooling starts here.** From this point on, you need a fast build-deploy-debug loop: build on Mac, push to phone, see logs, iterate. Don't treat dev tooling as a Step 27 concern — it's infrastructure that makes everything after this step possible.
+**Expo/RN dev tooling starts here when the secondary tier is activated.** The
+primary Exact build-run-inspect loop starts with the accepted successor to
+blocked Draft LLP 0143 and must not wait for this step. Neither path should
+treat dev tooling as a Step 27 concern.
 
-This is the "it's real" moment. Everything before this is plumbing; everything after is building on a foundation.
+**Historical note:** under the Expo-primary sequence this was described as the
+"it's real" moment. Under the active direction, that role belongs to a
+creditable Exact renderer-host vertical after the missing public Exact
+boundary exists.
 
 ---
 
 ## Step 5: IPC and System Service Foundation
 
-The shared-memory layer transaction path was built in Step 4c. This step builds the structured service layer on top.
+Step 3 establishes the framework-neutral compositor transaction boundary. An
+accepted successor to blocked Draft LLP 0143 must prove a bounded Exact
+producer-to-Expose scene/input/semantics host vertical without claiming a
+production compositor. This step builds the structured service layer on top.
+A future Step 4c React Native host adapts to the same boundary rather than
+owning it.
 
 > **Refs:** LLP 0013 (IPC Mechanisms — Binder layer), LLP 0021 (Capability Broker — service identity model)
 
@@ -188,7 +229,7 @@ Make it possible to run multiple apps safely. The App Readiness Service (LLP 002
 
 > **Refs:** LLP 0017 (Power Management & App Lifecycle), LLP 0021 (Capability Broker — sandbox enforcement), LLP 0029 (App Readiness, Predictive Launch and Resume), LLP 0056 (Wake, Unlock, and First Interaction Latency)
 
-- [ ] App launch: process creation, Hermes init, Fabric attach to compositor surface
+- [ ] App launch: process creation, select the declared Exact runtime profile (Contract Native/no-JS or Hermes-backed JS through `ibex`), and attach Exact renderer-host output to a compositor surface. A future Expo profile adds Hermes/Fabric attachment under deferred Step 4.
 - [ ] App suspend/resume: freeze background apps (SIGSTOP or cgroup freezer) — default-suspended model per LLP 0017
 - [ ] Task switcher: compositor manages multiple app surfaces, switch between them
 - [ ] Sandbox enforcement: Landlock + seccomp profiles per app
@@ -209,12 +250,25 @@ Make it possible to run multiple apps safely. The App Readiness Service (LLP 002
 
 ## Step 7: System Keyboard
 
-The system keyboard is a **privileged compositor surface** (LLP 0014) — it renders in the same GPU pass as the status bar and content, achieving <16ms touch-to-pixel latency. This is deep system infrastructure that everything from lock screen to browser to messaging depends on. It's not a shell subtask — it has its own step because the architecture (Input Method Manager, text input protocol, compositor-native rendering, security model) is substantial.
+The system keyboard is a candidate for **Exact Native system UI** under Draft
+LLP 0144, not an accepted placement. That Draft proposes proving a separate
+process first and treating same-pass compositor embedding as a keyboard-only
+promotion that must earn its latency, fault-containment, and recovery case.
+Adversarial-content handling and IME engine/library work remain outside the
+compositor process under the proposal. This is deep system infrastructure that
+everything from lock screen to browser to messaging depends on.
 
 > **Refs:** LLP 0014 (Keyboard and Text Input), LLP 0036 (Built-in Apps — keyboard as Phase 2 enabler), LLP 0046 (Haptics), LLP 0052 (Text Editing Fast Path)
 
 - [ ] **Input Method Manager** in the compositor: keyboard lifecycle, touch routing, text protocol, layout switching. Communicates with input methods via shared-memory IPC (Layer 1 from LLP 0013) for scene graph/touch and Binder (Layer 2) for lifecycle.
-- [ ] **System keyboard as privileged compositor surface:** renders in the compositor's own scene graph, same GPU pass as status bar/content. Must support: QWERTY + number pad layouts, multi-language, autocorrect, marked text (CJK), undo/redo, smooth field-to-field transitions without keyboard dismissal.
+- [ ] **If LLP 0144 is accepted, system keyboard as a privileged Exact Native
+      producer:** prove the separate-process path first, including bounded
+      transport and recovery. Promote only the minimal renderer/kernel
+      instance into the compositor if LLP 0014's measured latency bar cannot
+      otherwise be met and LLP 0144's fault-containment gate passes. Must
+      support QWERTY and number-pad layouts, multi-language, autocorrect,
+      marked text (CJK), undo/redo, and smooth field-to-field transitions
+      without keyboard dismissal.
 - [ ] **Text input protocol:** Bidirectional — app → IMM (field focus, config), IMM ↔ keyboard (touch, text operations), keyboard → app (committed text). Support concurrent editing with conflict resolution.
 - [ ] Key feel haptics: per-key haptic feedback via LLP 0046
 - [ ] Paste bypasses keyboard for privacy — keyboard is notified paste occurred but not content
@@ -235,7 +289,8 @@ The "launcher" — the app you see when you swipe home. The lock screen requires
 
 > **Refs:** LLP 0002 (Expose OS Architecture — terminal as product identity), LLP 0012 (Hardware Security TEE), LLP 0033 (Gesture Recognition — system gestures), LLP 0036 (Built-in Apps — lock screen dependencies and early Terminal), LLP 0029 (App Readiness — unlock depends on readiness), LLP 0056 (Wake/Unlock Latency), LLP 0069 (Agent-Native Operating System), LLP 0071 (Accessibility)
 
-- [ ] Home screen app (Expo app, runs in a privileged surface)
+- [ ] Resolve LLP 0144; if accepted for this surface, implement Home/Launcher
+      as an admitted Exact Native producer with the approved process boundary
 - [ ] App grid/list with icons
 - [ ] System gestures wired up: swipe up for home, swipe from edge for back, swipe down for notification shade (uses the Tier A gesture recognition built in Step 3)
 - [ ] Status bar: time, battery, Wi-Fi/cellular indicators
@@ -410,7 +465,12 @@ A browser makes the device usable for everyday tasks — more critical than came
 
 ## Step 17: Swift / Objective-C Source-Port Foundation
 
-Make it practical for a developer who owns an iOS source repo to target Expose without turning broad UIKit compatibility into a launch-critical milestone. See LLP 0061 for the runtime/SDK contract and LLP 0119 for the source-port workflow. This strengthens the developer story, but it must not displace the Expo/Exact path as the primary app strategy.
+Make it practical for a developer who owns an iOS source repo to target Expose
+without turning broad UIKit compatibility into a launch-critical milestone.
+See LLP 0061 for the runtime/SDK contract and LLP 0119 for the source-port
+workflow. This strengthens the developer story, but it must not displace the
+primary Exact renderer-host path or any system-UI work later accepted under
+Draft LLP 0144. Expo/React Native is a separate secondary compatibility tier.
 
 - [ ] Swift toolchain targeting Expose (native ARM64 Linux binaries)
 - [ ] Objective-C runtime (libobjc2) and Swift interop
@@ -464,19 +524,19 @@ Broad UIKitCompat, Auto Layout, SwiftUI source compatibility, and medium-complex
 - [ ] App updates (signed update manifests, atomic swap, rollback)
 - [ ] Uninstall / storage reclaim
 - [ ] **Derived Artifact Service — Phase 1** (LLP 0032): System component that builds and manages device-specific artifacts from immutable package objects. Integrated with the content-addressed store. Phase 1 (deterministic derivation at install time):
-  - Hermes bytecode compilation from JS bundles at install time (not at launch)
+  - Hermes bytecode compilation for Exact JS/TS profiles through `ibex` at install time (not at launch), with future Expo bundle derivation using the same content-addressed machinery
   - Shader/pipeline cache pre-compilation for known GPU target
   - Image transcode and mip chain generation for device display density
   - Glyph atlas warm-seeding for app's declared locales
   - All derived artifacts are reproducible from source objects and can be rebuilt (cache invalidation on OS or driver update)
 
-**Done when:** You can build an Expo app, package it as `.xpk`, install it on the phone, and update it. Install triggers derived artifact generation. The provisional development install contract is retired.
+**Done when:** You can build an Exact app, package it as `.xpk`, install it on the phone, and update it across its declared no-JS or Hermes-backed profile. Install triggers derived artifact generation where applicable. The provisional development install contract is retired. Expo package conformance remains part of deferred Step 20 activation.
 
 ---
 
-## Step 20: Expo SDK Adaptation
+## Step 20 (Deferred Secondary Activation): Expo SDK Adaptation
 
-Make the standard Expo SDK modules work on Expose.
+When the Expo/React Native compatibility tier is explicitly activated, make the standard Expo SDK modules work on Expose by adapting the canonical framework-neutral services whose Exact bindings were authored first. This step is not on the current Exact critical path, and it does not become active merely because Hermes is already available to Exact.
 
 - [ ] expo-camera → Expose camera service
 - [ ] expo-notifications → Expose notification service
@@ -488,7 +548,7 @@ Make the standard Expo SDK modules work on Expose.
 - [ ] expo-contacts → contacts database (new)
 - [ ] expo-av → PipeWire audio service (LLP 0026)
 
-**Done when:** An existing Expo app that uses common SDK modules can run on Expose with minimal changes.
+**Secondary activation is done when:** An existing Expo app that uses common SDK modules can run on Expose with minimal changes and the pinned published-app conformance gate passes.
 
 ---
 
@@ -576,7 +636,7 @@ Only begin this if real-app traces still show app-side commit / render cost as a
 - [ ] Centralized render service merges all scene graphs (app + system UI) into one global scene graph
 - [ ] GPU-compute-based rendering path (Vello) for simple scenes — solid rects, images, text
 - [ ] Expand Vello coverage to blur, filters, complex paths
-- [ ] Non-Expo apps (UIKitCompat, native binaries) continue using texture-compositing fallback
+- [ ] Compatibility paths outside the primary Exact renderer host (UIKitCompat, native binaries, and any framework host not migrated on evidence) continue using the texture-compositing fallback
 - [ ] Validate memory savings (~20MB per visible app) and latency savings (~1-3ms per frame) against the LLP 0008 layer/surface baseline, not against a hypothetical old architecture
 
 **Done when:** Native Expose apps render through the unified pipeline and the improvement is demonstrated on real workloads over the compositor-native motion baseline, not assumed from architectural purity.
@@ -623,7 +683,10 @@ This is a post-reference-phone product program unless a specific accessibility o
 
 ## Step 27: Developer Experience and Ecosystem
 
-Basic dev tooling (build, deploy, logs) has been in use since Step 4. This step is about the polished public-facing developer experience.
+Basic Exact dev tooling (build, deploy, inspect, logs) begins with the accepted
+successor to blocked Draft LLP 0143; Expo/RN-specific tooling begins only if
+deferred Step 4 is activated. This step is about the polished public-facing
+developer experience.
 
 > **Refs:** LLP 0045 (Developer Mode & Expert Overrides), LLP 0083 (App Directory and Distribution), LLP 0090 (First-Class On-Device Development)
 
@@ -631,10 +694,11 @@ Basic dev tooling (build, deploy, logs) has been in use since Step 4. This step 
 - [ ] Expose CLI / SDK for building and packaging apps
 - [ ] App directory (optional, curated, not a gatekeeper)
 - [ ] Documentation site
-- [ ] Expo integration: `expo run:expose` works
+- [ ] Exact integration and public renderer-host tooling
+- [ ] Deferred Expo integration: `expo run:expose` works after the secondary tier is activated
 - [ ] On-device development, if pursued for launch or launch-adjacent timing, remains a parallel non-blocking track until the reference phone is already credible
 
-**Done when:** A third-party developer can build, package, sign, install, and debug an Expo app on Expose using public documentation.
+**Done when:** A third-party developer can build, package, sign, install, and debug an Exact app on Expose using public documentation. A future secondary-tier completion additionally proves the same workflow for a pinned published Expo app.
 
 ---
 
@@ -656,35 +720,53 @@ This step is only for a non-primary device that survived LLP 0087's feasibility 
 ## Notes on Sequencing
 
 **What can be parallelized:**
-- Steps 0–4 are strictly serial for the Nothing Phone (each depends on the last), but Step 0b (current non-primary candidate feasibility) runs in parallel with Steps 0a–1 and remains time-boxed.
+- Steps 0–3 contain serial device/compositor dependencies for the Nothing
+  Phone. The bounded Exact host vertical follows only after its upstream Exact
+  API prerequisite and an accepted amendment to Draft LLP 0143. Deferred Step
+  4 is not part of that serial chain. Step 0b remains separately time-boxed.
 - Steps 5–9 are somewhat serial but overlap (you need IPC before services, but you can prototype services while finishing IPC)
 - Steps 10–13 (power, audio, networking, sensors) can be parallelized across people
 - Steps 14–18 (telephony, media, browser, Swift/Foundation portability, camera) can be parallelized — telephony needs audio+networking done, but browser, portability foundation work, and camera are largely independent. Media framework (Step 15) should precede browser and camera.
 - **Browser (Step 16) and camera (Step 18) are long-lead items** (LLP 0036). Start specialized work on these as early as team capacity allows, even if they don't ship until their step number. Chromium porting is 8-12 weeks; camera ISP is 8-12 weeks. Both can run in parallel with Steps 10–14 if you have the people.
-- Steps 19–20 (packages, SDK) can happen in parallel with 14–18
+- Step 19 package work can happen in parallel with Steps 14–18. Deferred Step 20 begins only under an explicit Expo secondary-tier activation.
 - Steps 23–27 are ongoing polish that starts whenever the foundation is ready
 - Step 24 (unified renderer) should wait for evidence that LLP 0008 + LLP 0029 + LLP 0051/0052/0057 still leave meaningful performance on the table
 
 **What is on the critical path:**
-- The schedule-driving path is whatever is required to satisfy LLP 0104 on the primary device. In practice that means Steps 0-20, Step 23 tuning, and the user-critical / supportability subset of Step 25.
-- Steps 21-22, Step 24, Steps 26-28, and LLP 0090's on-device-development program are valuable, but they are not allowed to silently become launch blockers for the first credible phone.
+- The schedule-driving path is whatever is required to satisfy LLP 0104 on the
+  primary device, using the Exact renderer host and whatever system-UI
+  architecture is separately accepted after Draft LLP 0144. It includes the
+  applicable device/platform steps, Step 23 tuning, and the
+  user-critical/supportability subset of Step 25; it explicitly excludes
+  deferred Steps 4 and 20.
+- Deferred Steps 4 and 20, Steps 21-22, Step 24, Steps 26-28, and LLP 0090's on-device-development program are valuable, but they are not allowed to silently become launch blockers for the first credible phone.
 
 **The hardest parts:**
 1. **Step 0b** — current non-primary GPU driver feasibility. A weak non-primary Vulkan path can consume time without producing a usable validation device unless it is time-boxed aggressively.
 2. **Step 1** — Nothing Phone GPU driver validation. If Turnip doesn't work on this Adreno, you're stuck.
-3. **Step 4** — React Native on a custom compositor. Nobody has done this before. This is novel engineering.
+3. **Exact streaming host boundary and renderer-host vertical** — Exact must
+   first expose the canonical live session/action API; then an amended LLP
+   0143 must close opcode execution/layout, presentation, semantics,
+   input/focus, receipts, lifecycle, and teardown as one bounded host contract.
 4. **Step 5** — Rust Binder stack. The userspace bindings don't exist; you're writing them from scratch.
 5. **Step 14** — Telephony. Modem bring-up is notoriously painful and underdocumented.
 6. **Step 16** — Chromium build. Massive codebase, Ozone/Wayland integration, GPU sandboxing, ongoing security patches. This is a permanent maintenance burden, not a one-time build task.
 7. **Step 18** — Camera ISP. Vendor-specific, poorly documented, lots of tuning.
 
+Deferred Step 4 remains novel engineering for the secondary tier, but it is not a current critical-path risk.
+
 **What to keep in mind:**
 - Always keep the phone bootable. Never go dark for more than a few days.
 - The Golden Interactions benchmark suite starts in Step 3 and runs continuously. Step 23 is when you invest in completeness and tuning, not when you start measuring.
 - Step 17 is portability-foundation work first. Broad UIKit compatibility is useful, but it is not a launch blocker and should not outrank browser, telephony, camera, readiness, or power quality.
-- Accessibility and semantic infrastructure are launch architecture, not late polish. LLP 0069 / LLP 0071 work starts in Steps 3-4 and is audited again in Steps 8 and 25.
+- Accessibility and semantic infrastructure are launch architecture, not late
+  polish. LLP 0069 / LLP 0071 work starts in Step 3 and the accepted Exact
+  host vertical, then is audited again in Steps 8 and 25. A future Step 4 must
+  meet the same contract for Expo.
 - Telephony (Step 14) is what makes it a phone vs. a Wi-Fi tablet. It can come after the core platform is solid, but it's the milestone that changes what the device *is*.
-- Dev tooling is infrastructure, not polish. A fast build-deploy-debug loop should exist from Step 4 onward.
+- Dev tooling is infrastructure, not polish. A fast Exact build-run-inspect
+  loop starts with the accepted Exact host vertical; a future Expo
+  build-deploy-debug loop starts with deferred Step 4.
 - The Wayland vs. custom compositor decision (Step 3) is architectural — it affects the layer protocol and long-term compositor control. Decide it deliberately, not by default.
 - Compositor-native motion (LLP 0008) first, unified renderer (LLP 0007) later. Prove motion quality before committing to the full scene graph pipeline.
 - The provisional development install contract (Step 5) bridges the gap until formal packages (Step 19). Plan the migration path so capability grants and Binder identity don't break.

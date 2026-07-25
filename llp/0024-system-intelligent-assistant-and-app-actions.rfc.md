@@ -5,8 +5,15 @@
 **Systems:** AI, SDK, System Services, UX
 **Author:** Charlie Cheever / Claude / Codex
 **Date:** 2026-04-08
-**Revised:** 2026-04-28
-**Related:** LLP 0009, LLP 0021, LLP 0023, LLP 0025, LLP 0082, LLP 0119
+**Revised:** 2026-07-25
+**Related:** LLP 0009, LLP 0021, LLP 0023, LLP 0025, LLP 0082, LLP 0119, LLP 0141
+
+> **Direction note (2026-07-25):** This action model is runtime-neutral, as
+> the later sections already require. Exact bindings and manifests are the
+> primary app-framework surface under Active LLP 0141; Expo/React Native gets
+> a secondary binding to the same brokered service and gains no separate
+> assistant authority. References below to an "Exact-backed Expo app" are
+> historical wording, not the current tier architecture.
 
 ## Summary
 
