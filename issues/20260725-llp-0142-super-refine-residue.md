@@ -147,6 +147,16 @@ residue for the companion Spec / registry work:
 6. Repair the 15 stale `@ref LLP 0099` → LLP 0122 annotations (0138's
    mechanical link gate).
 
+**Companion documents drafted 2026-07-25:** LLP 0145 (Spec — registry
+contract, v1 schemas, evidence lattice, Tier 3 floor, attestation,
+manifest completeness; residue items 1–3 and 5 land there: §3 registry
+fields incl. historical_provenance/operative_authority and per-key
+authority, §3 frozen-set enumeration, §10 manifest completeness, §6
+debt-identity/lineage) and LLP 0146 (Plan — Phase 0 carries residue item
+6, the @ref 0099→0122 repairs; item 4's editorial fixes landed in the
+acceptance change). Both Draft; LLP 0145 needs two-family review before
+acceptance.
+
 **Accepted 2026-07-25** by Charlie Cheever; the atomic acceptance change
 executed the twelve-document sweep, the criterion-4 additions (LLP 0104,
 LLP 0118), and the round-6 editorial fixes — see

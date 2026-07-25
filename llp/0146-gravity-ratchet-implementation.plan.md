@@ -1,0 +1,160 @@
+# LLP 0146: Gravity Ratchet Implementation
+
+**Type:** Plan
+**Status:** Draft
+**Systems:** Build, CI, Android Compatibility, Device Support, Architecture
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-07-25
+**Related:** LLP 0104, LLP 0122, LLP 0132, LLP 0137, LLP 0138, LLP 0140, LLP 0142, LLP 0145
+
+## Summary
+
+The bounded first implementation Plan LLP 0142 (Accepted) requires: land
+the zone registry and LLP 0145's schemas, the zero-contamination and
+baseline-chain checks, and the compatibility-absent escape test; then
+import Nothing without weakening LLP 0137; then add static-capsule and
+runtime qualification tooling before any promotion. Each phase is
+bounded, has explicit exit gates, and maps onto LLP 0142's `Active`
+prerequisites. This Plan schedules no substrate execution and grants no
+authority.
+
+## Standing under LLP 0138
+
+This Plan is **not** a reset-window workstream. // @ref LLP 0138#paused-work
+— no new implementation programs during the reset
+
+- During the reset, only Phase 0 (bounded corpus cleanup, explicitly
+  permitted as a support task) may run. Phases 1–5 begin after LLP 0138
+  closes, or earlier only as an explicit LLP 0138 exception carrying the
+  required owner, finite time budget, proof signal, disproof signal, and
+  advanced-outcome fields.
+- This Plan does not claim the WIP slot offered to LLP 0143 and does not
+  compete with N-CLEAR D6 closure or the host product slice.
+- Accepting this Plan changes none of that; it fixes scope and order only.
+
+## Phases
+
+### Phase 0 — Corpus repairs (bounded support task; reset-safe)
+
+Deliverables:
+
+1. Repair the 15 stale `@ref LLP 0099` annotations to LLP 0122 in the
+   builder/analysis scripts and drop the corresponding entries from
+   `tools/llp-check/allowlist.txt`.
+2. Verify no other renumbered `@ref` targets touch LLP 0142's frozen
+   legacy set.
+
+Gate: `tools/llp-check` passes with the allowlist entries removed. No
+behavior changes; text-only.
+
+### Phase 1 — Registry, schemas, static checks
+
+Deliverables:
+
+1. `gravity/registry.json` per LLP 0145 §3, with the initial
+   classification: `product/**` clean; the `analysis`, `target-runtime`
+   (frozen legacy set enumerated extensionally against acceptance commit
+   `a57c4c0`, including builder-emitted runtime nodes with controlling
+   inputs), and `target-assembly` entries; LLP 0140 membership exclusions
+   carried on the same entries.
+2. Schema validators for the LLP 0145 v1 artifacts (policy, lock,
+   observation, growth record, chain record, attestation), strict-JSON
+   per §1, as `tools/gravity-check/`.
+3. `./dev check` steps 1–3 and 9: zone/dependency check (Cargo metadata +
+   include/link inputs; syntax-aware, keyword-matching supplemental),
+   forbidden-surface check, policy validation, and the checker self-test
+   over the full known-bad fixture set of LLP 0145 §11.
+4. Generated human-readable report + freshness check (step 8).
+
+Gate: CI green on `ubuntu-24.04` for pushes to `main` and PRs; every
+fixture fails as required; zero contamination confirmed for `product/**`.
+
+### Phase 2 — Escape test
+
+Deliverables: the compatibility-absent projection derived from the
+registry (step 7), running the portable product scenario and public
+backend contract with compatibility source, artifacts, services, and
+islands physically absent — `product/backend-headless` and the window
+fixtures as the initial witness, explicitly labeled a narrow witness.
+
+Gate: escape test green in the same CI workflow; removing any registry
+entry from the projection is detected (fixture).
+
+### Phase 3 — Baseline chain and ratchet
+
+Deliverables: chain-record generation and validation (step 5), atom
+normalization and comparators per LLP 0145 §6, growth-record lifecycle
+(expiry, renewal bounds, debt-root lineage, second-reader field), PR
+base-SHA comparison plus intrinsic chain validation for local/missing-base
+runs, and the debt-clock fixtures.
+
+Gate: a synthetic policy exercises genesis → shrink → attempted-growth →
+growth-with-record → expiry → renewal → forced-permanent transitions
+end-to-end in CI fixtures.
+
+### Phase 4 — Nothing import (no weakening)
+
+Deliverables:
+
+1. Draft gravity policy + candidate closure for the Nothing substrate
+   from LLP 0137's existing manifests and LLP 0122/0132 evidence —
+   `legacy-unbaselined` until its own pinned import; nothing here seeds a
+   baseline or promotion claim.
+2. The obligation-by-obligation LLP 0137 transfer matrix (evidence for
+   the owner's 2026-08-26 close-out Decision; the Decision itself is the
+   owner's, not this Plan's).
+3. LLP 0132 capture transition records per the legacy-evidence path.
+
+Gate: transfer matrix maps every persistent-obligation row of LLP 0142's
+table to an Accepted home or an explicit remains-in-0137 entry; LLP 0137
+is not weakened by any change in this phase.
+
+### Phase 5 — Packaging and qualification tooling (pre-promotion)
+
+Deliverables:
+
+1. Closed-world packaging (step 4): every image/package builder emits its
+   canonical complete manifest under an LLP 0145 §10 completeness
+   mechanism; existing builders retrofitted; nested-builder subgraphs
+   declared.
+2. Static-capsule tooling: lock generation (ELF closure resolution,
+   `dlopen` discovery, service/config inputs) and the path-free Tier 3
+   attestation projection from the stock-KMI tooling.
+3. Runtime qualification tooling skeleton: supervisor/cgroup accounting,
+   broker negative-test harness, observation normalizer — buildable and
+   fixture-tested on host; **no device execution under this Plan**.
+
+Gate: LLP 0142's `Active` prerequisite list is satisfiable: registry,
+schemas, checker, baseline-chain validation, escape test, and builder
+retrofits all green. Flipping LLP 0142 (and LLP 0145) to `Active` remains
+the owner's act.
+
+## Non-goals
+
+No Tier 2–4 execution, reconnaissance, qualification run, promotion, or
+distribution change. No new device or subsystem admission. No edits to
+LLP 0137's obligations. No aggregate-device schema (deferred per LLP
+0145). No Linear migration — tracking stays in the filesystem ticket
+until this graduates.
+
+## Sequencing and bounds
+
+Phases are strictly ordered 0 → 5; each is a bounded deliverable set with
+its gate, sized for one engineering slot. Phase 0 may run during the
+reset; Phases 1–3 are host-only tooling; Phase 4 is document/evidence
+work; Phase 5 ends where per-device admission Decisions would have to
+begin. Estimated effort is deliberately not scheduled here; scheduling
+belongs to the post-reset planning LLP 0138's close-out produces.
+
+## Acceptance criteria
+
+Owner acceptance under LLP 0001 (small-Plan path acceptable; the
+substantive review burden lives on LLP 0145). Before `Active`: all five
+phase gates green.
+
+## Open questions
+
+1. Should Phase 4's transfer matrix live in this Plan's tree or as an
+   appendix to the 2026-08-26 close-out Decision?
+2. Does the Phase 5 runtime skeleton belong here or in a per-device
+   follow-on Plan written against the first admission Decision?
