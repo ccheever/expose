@@ -51,7 +51,17 @@ the loop itself added. Full verbatim reviews and the terminal record:
 
 ## Resolution
 
-Owner options recorded at close-out: (a) authorize rev 4 + a fourth
-dual-family delta round (recommended); (b) fold the queue into
-pre-acceptance work while 0142 stays in Review; (c) revert to Draft.
-Record the choice and outcome here.
+**2026-07-25:** Charlie authorized two further rounds ("do another round or
+two on it and see if it converges"). Rounds 4 and 5 ran; the round-3 queue
+above was fully resolved (rev 4/rev 5), and each round's new findings
+narrowed: 5 MATERIAL (r4) → 3 (r5), all in loop-added text, with zero
+pre-existing MATERIAL concerns from either family in any delta round.
+Rev 6 (`15daf14`) applied the three surgical round-5 fixes (0099→0122
+lineage + provenance/authority separation; frozen legacy set with
+Accepted as authority boundary; firmware-exemption override removed) and
+is UNREVIEWED. Remaining for the owner: run one final delta round on rev 6
+(likely converges — the rev5→rev6 diff is ~50 mechanical lines), or accept
+under LLP 0001 with rev-5 verdicts recorded and rev 6 unreviewed. Also
+outstanding for implementation: repair the 15 stale `@ref LLP 0099`
+annotations recorded in `tools/llp-check/allowlist.txt` (renumbered to
+LLP 0122).

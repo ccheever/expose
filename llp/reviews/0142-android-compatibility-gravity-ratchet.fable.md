@@ -545,3 +545,36 @@ This review binds to rev 5, blob `a5ac74ee56de73861d36e2a700758c84c4f4c5df`.
 
 VERDICT: NOT READY
 
+
+## Loop close-out — 2026-07-25, after authorized rounds 4–5 (orchestrator record, not a review)
+
+The author's post-round-3 authorization ("do another round or two on it and
+see if it converges") is exhausted after rounds 4 and 5.
+
+- **Final family verdicts bind to rev 5**: commit `00dacf7`, blob
+  `a5ac74ee56de73861d36e2a700758c84c4f4c5df`. Both families: NOT READY.
+- **A later unreviewed revision exists**: rev 6 (commit `15daf14`, blob
+  `08a8d36e…`) applies exactly the enumerated round-5 fixes — the
+  0099→0122 lineage correction with provenance/operative-authority
+  separation (both families' C1), the frozen legacy set with `Accepted` as
+  the authority boundary (Codex C2), removal of the companion-material
+  override on the firmware exemption (Codex C3), per-device authority
+  cardinality, manifest-completeness mechanism, and vocabulary alignments.
+  No review round has run on rev 6.
+- **Convergence trajectory**: distinct MATERIAL concerns per round:
+  13 (r1) → 9 (r2) → 7 (r3) → 5 (r4) → 3 (r5), with round 5's three
+  reducing to one wrong LLP number, one lifecycle-window rule, and one
+  overbroad override — all fixed in rev 6. In every delta round (2–5) both
+  families found **zero MATERIAL concerns in pre-existing text**; every
+  finding since round 1 has been in loop-added text, and the round-5
+  residue was confined to two paragraphs.
+- **Growth**: rev 6 is 1074 lines vs 800 entering (+34%; the ~20% guidance
+  was passed at rev 3 and disclosed each round — the overage is the six-zone
+  taxonomy, the containment/rights floors, and the lifecycle gates the
+  reviews demanded).
+- **Proposed next step** (author's call): (a) one final dual-family delta
+  round on rev 6 — the rev5→rev6 diff is ~50 lines and mechanical, so this
+  is very likely to converge dual-READY; or (b) owner acceptance under LLP
+  0001 (model reviews are required inputs, not approvers), recording that
+  final family verdicts bind rev 5 with rev 6's fixes unreviewed; or
+  (c) stay in `Review` as-is.
