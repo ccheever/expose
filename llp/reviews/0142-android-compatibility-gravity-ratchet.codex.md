@@ -916,7 +916,7 @@ VERDICT: NOT READY
 ## Round 5 — 2026-07-25 (delta round, author-authorized)
 
 - **Authorization:** continuation of the author's post-round-3 directive ("do another round or two on it and see if it converges"); this is the second and final authorized round.
-- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-5 capsule; session id recorded on receipt
+- **Provider/runtime:** `codex exec` (codex-cli 0.145.0), model `gpt-5.6-sol`, `model_reasoning_effort="ultra"`, read-only sandbox, `--skip-git-repo-check`, fresh session, working directory set to the round-5 capsule. A first round-5 launch failed mid-run on a transient DNS outage (~337k tokens consumed, no final message produced) and is recorded as a failed response, never counted; this review is from the fresh relaunch under identical capsule and instructions (codex session `019f9882-3781-7830-a343-58684b3458e0`, ~35 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `00dacf7` (rev 5), blob `a5ac74ee56de73861d36e2a700758c84c4f4c5df`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev4→rev5 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING
@@ -927,4 +927,83 @@ VERDICT: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# Review of LLP 0142 — round 5
+
+**Revision reviewed:** rev 5, blob `a5ac74ee56de73861d36e2a700758c84c4f4c5df`
+
+## C1 — Incorrect and incomplete legacy authority mapping
+
+**Section:** Android-contamination zone and portable-core membership  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “The existing probe-image builders and Stage0 lanes carry their Android runtime semantics under their originating lane documents (LLP 0066/0099/0114/0116; LLP 0137 covers only their stock-KMI module loading, and only for Nothing).”
+
+> “a `target-runtime` entry pins its declared bring-up function and governing authority (originating lane document until re-authorization, Accepted per-device Decision thereafter)”
+
+Current LLP 0099 is the unrelated Draft Research document “Phone as Computer — Convergent Desktop Mode,” which says, “This is a thought experiment, not a commitment.” More decisively, `tools/llp-check/allowlist.txt` identifies the affected LLP 0099 boot references as known-broken references renumbered to LLP 0122. Active LLP 0122 contains the actual Nothing boot and probe findings.
+
+The proposed pin also conflates historical provenance with operative authority. Accepted LLP 0138 directly governs write-capable Stage0 execution and imports additional safety obligations. A registry following rev 5 literally could therefore pin an unrelated Draft while omitting applicable Accepted constraints.
+
+**Resolution:** Replace the stale LLP 0099 lineage with LLP 0122 and add it to Related. Represent historical provenance separately from the complete set of operative authorities, including LLP 0138 and its imported obligations where applicable. Repair the corresponding stale code references during implementation.
+
+## C2 — Accepted-to-Active transition permits grandfathering
+
+**Sections:** Authority and relationship to LLP 0137; Android-contamination zone; Acceptance criteria  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “At `Accepted`, its architecture and redlines constrain future admission Decisions, but no backend may claim machine-enforced LLP 0142 conformance. `Active` requires the registry, schemas, checker, baseline-chain validation, and escape test to be implemented.”
+
+> “After this RFC activates, a new `target-runtime` entry requires Accepted per-device admission authority.”
+
+> “at initial-registry landing each is re-authorized by an Accepted per-device Decision, stripped of its target-runtime Android semantics, or retired.”
+
+LLP 0001 distinguishes `Accepted`—approved for implementation—from `Active`—fully implemented. The registry and builder retrofits are prerequisites that may land during that interval.
+
+An entry introduced after the initial registry lands but before the RFC becomes Active is neither one of the rev-5 legacy entries nor “new” after activation. Rev 5 therefore permits it to reach Active under an originating lane document without the required per-device admission Decision.
+
+**Resolution:** Make `Accepted` the authority boundary and `Active` the enforcement boundary. Freeze the legacy set to exact entries present at rev 5, require every other target-runtime addition after acceptance to have Accepted per-device authority, and make the Active gate prove that every target-runtime entry has been re-authorized, stripped, or retired.
+
+## C3 — Undefined companion material can weaken the affirmative rights floor
+
+**Section:** Provenance, rights, and distribution  
+**Severity:** MATERIAL  
+**Classification:** IN-DELTA
+
+> “The only exemption is the in-situ presence and continued use of firmware demonstrably loaded before any Expose-controlled stage, inventoried separately”
+
+> “Expose-triggered firmware reset, restart, or entry-point selection counts as separately controlled execution unless the companion material defines otherwise, and ambiguity requires the determination.”
+
+These clauses are inconsistent. “Companion material” is undefined and is not constrained to the project-owner or predelegated rights/legal authority that signs the required determination. It can apparently create a second exemption to the stated sole exemption, weakening both this RFC’s affirmative pre-action gate and LLP 0137’s first-Expose-controlled-action rule.
+
+**Resolution:** Remove the generic override. A companion Spec may define technical classification tests, but only the same authorized, artifact-specific signed determination should be able to conclude that a named reset, restart, or entry-point action does not constitute separately controlled execution.
+
+## C4 — Shared source needs per-device authority cardinality
+
+**Section:** Android-contamination zone and portable-core membership  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “a `target-runtime` entry pins its declared bring-up function and governing authority”
+
+LLP 0116 records that the same `src/phase0/nothing-builtin-init/expose-init.c` source executes on Nothing and Pixel. The companion registry must therefore not model governing authority as one scalar attached only to a source entry.
+
+**Resolution:** Key authority bindings by entry and device/package closure, allowing the same source entry to carry multiple per-device Decisions.
+
+## C5 — Omitted builder inputs require a completeness mechanism
+
+**Sections:** Android-contamination zone; Static enforcement  
+**Severity:** implementation-phase  
+**Classification:** IN-DELTA
+
+> “the registry contract defines per-emitted-node identity, controlling-input provenance, and digest rules.”
+
+> “an omitted builder input […] must fail in the same CI run.”
+
+A manifest emitted by an arbitrary shell builder cannot by itself prove that the builder declared every input it read. This is a companion-Spec and implementation issue, not a defective architectural decision.
+
+**Resolution:** Require declarative inputs, hermetic or read-traced execution, or another completeness mechanism, and exercise that mechanism with the required omitted-input fixture.
+
+VERDICT: NOT READY
+
