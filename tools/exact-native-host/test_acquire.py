@@ -90,9 +90,20 @@ class AcquisitionUnitTests(unittest.TestCase):
 import json, os, pathlib, sys
 log = pathlib.Path(os.environ["FAKE_CARGO_LOG"])
 with log.open("a", encoding="utf-8") as stream:
-    stream.write(json.dumps(sys.argv[1:]) + "\\n")
+    stream.write(
+        json.dumps(
+            {
+                "argv": sys.argv[1:],
+                "cargo_cache_rustc_info": os.environ.get("CARGO_CACHE_RUSTC_INFO"),
+            }
+        )
+        + "\\n"
+    )
 args = sys.argv[1:]
 manifest = pathlib.Path(args[args.index("--manifest-path") + 1])
+target = pathlib.Path(os.environ["CARGO_TARGET_DIR"])
+if os.environ.get("CARGO_CACHE_RUSTC_INFO") != "0":
+    (target / ".rustc_info.json").write_text("query cache", encoding="utf-8")
 if args[0] == "generate-lockfile":
     (manifest.parent / "Cargo.lock").write_text("version = 4\\n", encoding="ascii")
 elif args[0] == "vendor":
@@ -108,6 +119,8 @@ elif args[0] == "metadata":
                 vendor,
                 {
                     "FAKE_CARGO_LOG": str(log),
+                    "CARGO_CACHE_RUSTC_INFO": "1",
+                    "CARGO_TARGET_DIR": str(target),
                     "HOME": str(root / "home"),
                     "PATH": "",
                 },
@@ -130,7 +143,12 @@ elif args[0] == "metadata":
                 with self.assertRaises(acquire.AcquisitionError):
                     runner.invoke(forbidden)
             self.assertEqual(log.read_text(encoding="utf-8"), before)
-            commands = [json.loads(line) for line in before.splitlines()]
+            records = [json.loads(line) for line in before.splitlines()]
+            self.assertEqual(
+                [record["cargo_cache_rustc_info"] for record in records],
+                ["0", "0", "0"],
+            )
+            commands = [record["argv"] for record in records]
             self.assertEqual([command[0] for command in commands], [
                 "generate-lockfile",
                 "vendor",
@@ -140,6 +158,45 @@ elif args[0] == "metadata":
             self.assertIn("--versioned-dirs", commands[1])
             self.assertIn("--locked", commands[2])
             self.assertIn("--offline", commands[2])
+
+    def test_cargo_target_artifact_fails_closed_even_when_cache_is_disabled(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = root / "workspace"
+            target = root / "target"
+            vendor = root / "vendor"
+            workspace.mkdir()
+            target.mkdir()
+            manifest = workspace / "Cargo.toml"
+            manifest.write_text("[workspace]\n", encoding="ascii")
+            fake = executable_script(
+                root / "fake-cargo",
+                """
+import os, pathlib, sys
+manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
+(manifest.parent / "Cargo.lock").write_text("version = 4\\n", encoding="ascii")
+(pathlib.Path(os.environ["CARGO_TARGET_DIR"]) / ".rustc_info.json").write_text(
+    "forbidden target artifact",
+    encoding="utf-8",
+)
+""",
+            )
+            runner = acquire.CargoRunner(
+                fake,
+                workspace,
+                manifest,
+                vendor,
+                {
+                    "CARGO_TARGET_DIR": str(target),
+                    "HOME": str(root / "home"),
+                    "PATH": "",
+                },
+                target,
+            )
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "Cargo target: directory is not empty"
+            ):
+                runner.generate_lockfile()
 
     def test_canonical_paths_reject_symlink_alias_and_prefix_collision(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -931,7 +988,13 @@ sys.stdout.buffer.write(bytes(responses[key]))
 
     def test_ambient_injection_is_rejected(self) -> None:
         acquire.reject_injection_environment({"PATH": "/bin", "LANG": "C"})
-        for name in ("RUSTFLAGS", "CARGO_TARGET_X86_64_LINKER", "SDKROOT", "PKG_CONFIG_PATH"):
+        for name in (
+            "RUSTFLAGS",
+            "CARGO_CACHE_RUSTC_INFO",
+            "CARGO_TARGET_X86_64_LINKER",
+            "SDKROOT",
+            "PKG_CONFIG_PATH",
+        ):
             with self.assertRaises(acquire.AcquisitionError):
                 acquire.reject_injection_environment({name: "injected"})
         with self.assertRaisesRegex(

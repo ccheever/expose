@@ -4,10 +4,11 @@
 ledger for the bounded Exact producer-to-Expose host vertical -->
 
 **Plan status:** Accepted
-**Execution state:** `REOPENED_PREFLIGHT_PENDING`
+**Execution state:** `CLOSED_OUTCOME_2`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours hard cap; 8.20 cumulatively consumed (6.97
-before reopening), 31.80 available; the cap does not reset
+**Budget:** 40.00 person-hours hard cap; 8.69 cumulatively consumed (6.97
+before reopening), 31.31 unspent released; 0.00 remains while the gate is
+closed, and the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -21,7 +22,8 @@ before reopening), 31.80 available; the cap does not reset
 | Exact tree | `f900cd86e9e8c70bef8492fb87b2315133ec6b77` |
 | Named Ubuntu host | `expo-build-1000` |
 | Acceptance record | `llp/acceptance-records/2026-07-25-llp-0143-acceptance.md` |
-| Failed transaction receipt | `docs/exact-native-host-runs/20260725T212122Z-initial-acquisition/receipt.v1.json` |
+| V1 failed transaction receipt | `docs/exact-native-host-runs/20260725T212122Z-initial-acquisition/receipt.v1.json` |
+| V2 failed transaction receipt | `docs/exact-native-host-runs/20260725T222450Z-initial-acquisition-v2/receipt.v1.json` |
 
 At `2026-07-25T19:16:40Z`, Charlie Cheever explicitly accepted the exact Plan
 blob and separately authorized:
@@ -175,12 +177,82 @@ replacing and restoring root-owned Xcode bytes entirely between two immediate
 boundary checks is outside this user-scoped transaction's threat model;
 lasting or unprivileged mutation fails the byte/stat/resource readbacks.
 
+## V2 terminal disposition
+
+At `2026-07-25T22:26:21Z`, the reopened LLP 0143 slot reached terminal
+Outcome 2 at the **dependency-acquisition target-emptiness** boundary. This
+preserves the v1 disposition above as history: v2 was a fresh transaction
+whose independently authorized grant is now consumed.
+
+- **Precondition passed:** standalone read-only preflight returned the exact
+  `status=PREFLIGHT_PASS` result before the first v2 `run`. It re-attested the
+  direct Xcode framework Python launcher, runtime, and 1,810-entry resource
+  tree at the identities recorded under `Reopen authorization`. It also
+  admitted `expo-build-1000` with 1,793,049,174,016 available bytes,
+  264,083,329,024 available memory bytes, load `0.0`, and 96 processors. The
+  v2 receipt and both transaction markers were absent at that boundary.
+- **Exactly-once result:** the first and only v2 `run` invocation started at
+  `2026-07-25T22:24:50Z` and failed at `2026-07-25T22:26:21Z`. Per the grant,
+  that invocation consumed the fresh authorization under this outcome. It was
+  not retried.
+- **Expected:** the dependency producer exits zero with the exact
+  `INTEGRATION_INPUTS_AWAITING_OWNER` four-key result and publishes the
+  dedicated `Cargo.lock`, canonical graph, `input.lock`, two generated
+  native-toolchain manifest copies, and one Cargo-closure pointer without
+  compiling.
+- **Observed:** the terminal receipt records status `FAILED`, phase
+  `dependency-acquisition`, and the exact failure:
+  `TransactionError: dependency acquisition: command failed (2):
+  stderr='error=Cargo target: directory is not empty:
+  /Users/ccheever/expose-build/llp0143/workspace-parent-v2/llp0143-acquire-3uf7s398/target\n';
+  stdout='status=ACQUISITION_FAILED\n'`.
+- **Durable receipt:** the external receipt at
+  `/Users/ccheever/expose-build/llp0143/initial-acquisition-receipt-v2.json`
+  is 21,662 bytes with SHA-256
+  `fdb1e21ade707e4ba1ac17a5d4e128d651b2a61cb66fae1e3dd1b5455bb6d562`.
+  Its repository evidence copy at
+  `docs/exact-native-host-runs/20260725T222450Z-initial-acquisition-v2/receipt.v1.json`
+  is byte-for-byte identical.
+- **Succeeded native evidence:** v2 captured the same admitted native
+  identities as v1. The macOS host manifest is 31,396 bytes at SHA-256
+  `a35fca5d96a801952ef6a1315ad789a9d936403f8b89d9b779eac2ee4d8b8242`
+  and binds the 11,542,753-byte closure
+  `82b62d948d568ffb6322fe6ba03221936e260d5bf817034ca76c2ac560e7da09`.
+  The Ubuntu manifest is 28,045 bytes at SHA-256
+  `21425de0d19d3f360bf630976ac0e2555fa7e976194a398b05a2d8e11d78e28d`
+  and binds the 2,513,608-byte closure
+  `81ad0e3f7003c6530a9964f463cedfd73a768ad13d8deb069bf408a907480f73`.
+- **Absent evidence and stopped scope:** the v2 Cargo CAS is empty, the
+  workspace parent is empty, and no dedicated `Cargo.lock`, canonical graph,
+  `input.lock`, generated native-toolchain manifest copy, Cargo-closure
+  pointer, compiled object, linked binary, or integration execution exists.
+  V1 remains immutable.
+- **Root cause and retained correction:** Cargo 1.93.1 successfully completed
+  the real `cargo generate-lockfile`, but its admitted query-only rustc
+  invocation wrote `target/.rustc_info.json` before the strict empty-target
+  readback. This was a version-query cache, not compilation. Host-only,
+  no-network reproductions proved that setting `CARGO_CACHE_RUSTC_INFO=0`
+  leaves the target exactly empty through `generate-lockfile`, `vendor`, and
+  `metadata`. The retained correction forces that value for every admitted
+  Cargo invocation and keeps the empty-target assertion; it does not admit
+  `.rustc_info.json` as a build artifact.
+- **Owner and next experiment:** no v2 grant remains. Any next
+  network-capable acquisition requires Charlie Cheever to reopen the closed
+  WIP slot and explicitly authorize one new fresh transaction. Only then may
+  a bounded experiment use fresh receipt, marker, workspace, and CAS
+  identities, require standalone read-only preflight to pass, and invoke
+  `run` once. Integration compilation, linking, execution, and the owner
+  exact-byte checkpoint remain unreached.
+
 ```text
 reopened_recorded_at=2026-07-25T21:47:47Z
 previous_terminal_outcome=2 (v1 dependency-acquisition environment admission)
-execution_state=REOPENED_PREFLIGHT_PENDING
+v2_preflight_status=PREFLIGHT_PASS
+v2_transaction_started_at=2026-07-25T22:24:50Z
+v2_transaction_failed_at=2026-07-25T22:26:21Z
+execution_state=CLOSED_OUTCOME_2
 fresh_transaction=v2
-fresh_transaction_authorized=yes (single use)
+fresh_transaction_authorized=consumed (single use; no retry)
 fresh_transaction_condition=read-only preflight PASS
 fresh_receipt=/Users/ccheever/expose-build/llp0143/initial-acquisition-receipt-v2.json
 fresh_local_transaction=/Users/ccheever/expose-build/llp0143/transaction-v2
@@ -188,8 +260,9 @@ fresh_remote_transaction=/var/cache/expose-build/llp0143-initial-acquisition-v2
 fresh_workspace_parent=/Users/ccheever/expose-build/llp0143/workspace-parent-v2
 fresh_cargo_cas=/Users/ccheever/expose-build/llp0143/cargo-cas-v2
 fresh_native_cas=/Users/ccheever/expose-build/llp0143/native-cas-v2
-person_hours_used=8.20
-person_hours_remaining=31.80
+person_hours_used=8.69
+person_hours_unspent_released=31.31
+person_hours_remaining=0.00 (gate closed)
 ```
 
 ## Append-only person-hour ledger
@@ -240,6 +313,10 @@ needed.
 | 2026-07-25T22:13:27Z | 2026-07-25T22:15:45Z | Codex interpreter reviewer | Verified prior fixes and found the unbound absent `python39.zip` import path | 0.04 | 7.62 | 32.38 | resource root widened to bind the complete `lib` namespace |
 | 2026-07-25T22:17:55Z | 2026-07-25T22:18:23Z | Codex interpreter reviewer | Final read-only review of widened resource root and explicit `sys.path` containment | 0.01 | 7.63 | 32.37 | PASS; no remaining interpreter-binding blocker |
 | 2026-07-25T21:47:47Z | 2026-07-25T22:22:07Z | Codex root | Reopen/grant recording, v2 isolation design, interpreter-binding review and hardening, regressions, and host/static validation | 0.57 | 8.20 | 31.80 | 60 acquisition fixtures; strict Clippy; `./dev check`: 36 pass, 5 declared skips, 0 fail |
+| 2026-07-25T22:22:07Z | 2026-07-25T22:34:23Z | Codex root | V2 pristine commit/readback, standalone preflight, exactly-once transaction monitoring, terminal evidence freeze, and query-cache root-cause reproduction | 0.20 | 8.40 | 31.60 | v2 receipt and `V2 terminal disposition` above; no retry |
+| 2026-07-25T22:28:32Z | 2026-07-25T22:34:23Z | Codex Cargo-target auditor | Independent read-only failed-phase trace and query-only rustc cache diagnosis | 0.10 | 8.50 | 31.50 | confirmed post-`generate-lockfile` `.rustc_info.json`; no compilation |
+| 2026-07-25T22:28:40Z | 2026-07-25T22:32:50Z | Codex v2 evidence auditor | Independent receipt, source identity, native CAS, remote marker, absent-output, and no-retry audit | 0.07 | 8.57 | 31.43 | PASS; repository receipt copy is byte-identical |
+| 2026-07-25T22:34:23Z | 2026-07-25T22:41:31Z | Codex root | Strict query-cache suppression, fail-closed regression, v2 disposition/ledger closeout, and full host/static validation | 0.12 | 8.69 | 31.31 | 61 acquisition fixtures; strict Clippy; `./dev check`: 36 pass, 5 declared skips, 0 fail |
 
 ### Pre-acquisition checkpoint A
 

@@ -397,6 +397,7 @@ def reject_injection_environment(environment: Mapping[str, str]) -> None:
         "RUSTDOCFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",
         "CARGO",
+        "CARGO_CACHE_RUSTC_INFO",
         "CARGO_HOME",
         "CARGO_TARGET_DIR",
         "RUSTUP_HOME",
@@ -853,7 +854,8 @@ def render_fixed_interpreter_script(source: bytes, interpreter: Path) -> bytes:
 
 def assert_empty_directory(path: Path, label: str) -> None:
     try:
-        entries = list(os.scandir(path))
+        with os.scandir(path) as scanner:
+            entries = list(scanner)
     except OSError as exc:
         raise AcquisitionError(f"{label}: cannot enumerate {path}: {exc}") from exc
     require(not entries, f"{label}: directory is not empty: {path}")
@@ -912,6 +914,11 @@ class CargoRunner:
         if verb == "vendor":
             require(arguments[-1] == str(self.vendor), "Cargo vendor: wrong destination")
         environment = dict(self.base_environment)
+        # @ref LLP 0143#initial-integration-input-approval — target-dependent
+        # resolution may ask the admitted wrapper for rustc version/print
+        # output. Disable Cargo's `.rustc_info.json` cache so those queries
+        # cannot weaken the strict pre-compilation empty-target invariant.
+        environment["CARGO_CACHE_RUSTC_INFO"] = "0"
         if verb == "metadata":
             environment["CARGO_NET_OFFLINE"] = "true"
         else:
@@ -2150,6 +2157,7 @@ def acquire(options: argparse.Namespace) -> dict[str, Any]:
         )
 
         base_environment = {
+            "CARGO_CACHE_RUSTC_INFO": "0",
             "CARGO_HOME": str(cargo_home),
             "CARGO_TARGET_DIR": str(target),
             "CARGO_TERM_COLOR": "never",
