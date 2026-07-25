@@ -214,7 +214,7 @@ VERDICT: NOT READY
 
 ## Round 3 — 2026-07-25 (delta round)
 
-- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of earlier rounds; run identifiers recorded on receipt
+- **Provider/runtime:** Fresh Claude Fable 5 subagent (workflow agent, model `claude-fable-5`, reasoning effort `max`), fresh context, no memory of earlier rounds (workflow run `wf_960f75a6-443`, label `fable-review:llp-0142-r3`; 21 tool calls, ~163k tokens, ~10.1 min)
 - **Revision under review:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md` at commit `0733c1d` (rev 3), blob `c3418ffa22dc1e7b29198d025e4cc2c47ae21aff`
 - **Topology:** single target, independent dual-family delta round (Fable + Codex), mutually blind
 - **Delta protocol:** instructions enumerate the complete rev2→rev3 unified diff and require every concern classified IN-DELTA vs PRE-EXISTING; both round-2 reviews found no PRE-EXISTING MATERIAL concern, so this round tests the rev-3 fixes and re-tests the whole under fresh eyes
@@ -225,4 +225,58 @@ VERDICT: NOT READY
 
 ### Verbatim review
 
-*(pending — written verbatim on receipt)*
+# LLP 0142 — Round 3 delta review (blind, family B)
+
+**Target:** `llp/0142-android-compatibility-gravity-ratchet.rfc.md`, rev 3 — blob verified in the capsule as `c3418ffa22dc1e7b29198d025e4cc2c47ae21aff` (984 lines).
+**Method:** full read of rev 3; full read of LLP 0001 and LLP 0140; LLP 0137 read in the sections the delta generalizes (base profile, Gate A-0 rights rule, legacy-evidence rule, Tier 3 contract, activation matrix); LLP 0138 (activation, Tier 3 precondition, workstreams, terminal-outcome table); LLP 0089 in full; repository reality checked in the capsule (`dev`, `.github/workflows/check.yml`, `product/`, `tools/`, `scripts/`).
+
+## Verification of factual claims touched by the delta
+
+- `./dev check` exists and implements the Stage0 shrink-only known-failures baseline (`dev` lines 192–218, `scripts/checks/stage0-recipe-baseline.txt`); `.github/workflows/check.yml` runs it `on: push: branches: [main]` and `pull_request` on `ubuntu-24.04`. The RFC's CI claims hold.
+- The tools the initial registry must classify exist: `tools/usb-trace-oracle/`, firmware-extraction tooling (`scripts/extract-nothing-phone-firmware.sh`), and boot-image build scripts (`scripts/build-nothing-phone-boot-image.sh`, `scripts/build-*-boot-probe-image.sh`, `scripts/repack-nothing-phone-stock-*-image.sh`). Device-side stock-OS collectors also exist (`scripts/collect-nothing-phone-device-info.sh`, `scripts/capture-pixel-10a-stock-admission.sh` — adb-based), so the widened `analysis` scope ("host-side or executing on a bench device's stock OS") matches repository reality.
+- "Today all `product/**` code is Android-clean" holds: the only match for "android" under `product/` is a boundary comment in `product/scene/src/backend.rs` ("Android/vendor details terminate below it"), which is not a dependency; the RFC itself says checks "classify ownership and semantics rather than keywords."
+
+## Disposition of the ten round-2 MATERIAL areas
+
+1. **Registry invariant vs tooling zones** — restructured: "Every non-clean entry is exact and wildcard-free. Entries in the debt zones (`adapter-broker`, `vendor-island`, `kernel-firmware`) are additionally leafward…, tied to an Expose product contract, and pinned to Accepted admission authority," with distinct pins for `analysis` (rights determinations + verified no-product-edge) and `target-assembly` (image manifest, single owner). The incoherence is fixed, but the fix leaves one load-bearing boundary unstated (C1 below).
+2. **Tripwire decidability** — resolved. The critical-subsystem list is pinned ("display, input, telephony/modem, camera, audio, sensors, Wi-Fi/Bluetooth connectivity, location, and storage/crypto"), extend-only by the Spec; the default-provider test is operational ("shipped default configuration selects it"); the fleet unit is "device model"; "An ambiguous classification escalates as if the tripwire fired" makes the scheme fail-safe. Consistent with LLP 0089's Model-3 boundary ("The Android environment becomes the default provider for major hardware services on many devices").
+3. **Schema-bump bypass** — resolved. "A schema version bump fails closed: it ships a total deterministic translator that preserves atom identity and comparability… or the chain cannot continue," and comparison-semantics migrations "requir[e] Accepted architecture-level authority… never authorizable by a temporary growth record."
+4. **Evidence-lattice deferral** — resolved. "[T]he evidence-lattice schema is required before the first credited qualification under this RFC"; only the aggregate-device schema may be deferred, until before a second concurrently admitted subsystem/group/device, with 0137's unimported Nothing work expressly not counting (coherent with `legacy-unbaselined`).
+5. **Retained-evidence capture/expiry** — resolved. Lawful/ethical basis and data-subject consent added atop owner approval; per-class retention ceilings, verified deletion, a declared retention floor for credited evidence, and "raw evidence that becomes irretrievable before that floor invalidates the qualification it supported" close the expiry-vs-credit gap coherently with the invalidation semantics ("blocks new packaging, release, promotion, and credited claims").
+6. **Growth-record renewal/lifetime** — resolved. Renewal capped at 90 days, cumulative 180 days per debt (arithmetically consistent with 90+90); failed deletion test "forces the permanent-debt path, not another extension"; replacement records "inherit the oldest constituent record's clock," closing the laundering path in the conservative direction. Renewal-count reporting survives in §Generated report.
+7. **Retrospective rights cure** — resolved and now matches LLP 0137's prospective rule: "Retrospective reconciliation exists only for evidence predating this rule's adoption… evidence produced after adoption without the gate stays unusable, and the material must be lawfully reacquired and reanalyzed."
+8. **Signer identity / firmware exemption** — resolved. "[P]roject-owner-signed… or one signed by a rights/legal authority explicitly predelegated in an Accepted Decision"; the exemption narrows to LLP 0137's own test, "Only firmware demonstrably loaded before any Expose-controlled stage is exempt," replacing the looser "already resident on a stock device." Nothing's stricter owner-signed rule survives via "Any stricter Accepted per-device rule governs."
+9. **Containment floor** — resolved. The floor now carries 0137's non-dumpable/ptrace-denied, read-only mounts, and device-node/sysfs allowlist via mount controls plus the cgroup-v2 BPF device hook, and the honest cap "This floor is a minimum modeled on LLP 0137's base profile, not an exhaustive profile" absorbs the remaining wording deltas (supplementary groups, all-threads seccomp sync) at the right altitude.
+10. **Non-predelegated escalation** — resolved. "A class that is not predelegated requires a revised Accepted per-device Decision, regardless of its escalation-table row" removes the circularity; it cannot be read to weaken the redline row because §Hard redlines independently requires the superseding architecture RFC and forbids per-device waiver.
+11. **Acceptance-criteria wording** — both fixed: criterion 3 no longer depends on a not-yet-existing first admission Decision ("resolved in this RFC… each future admission Decision binds its named authorities before taking effect"), and Before-Active item 1 names the renamed tooling zones.
+
+## Concerns
+
+**C1 — `target-assembly` entries are not barred from the target package closures they assemble, so Android-packaging-aware code could ship without any admission authority.**
+Section: Terminology §Android-contamination zone and portable-core membership (and §Static enforcement item 4). Severity: **MATERIAL**. Classification: **IN-DELTA**.
+The `analysis` zone carries an explicit shipping bar: "Product code may not depend on it, it may not enter any target package closure, and it exports no product contract." The parallel `target-assembly` paragraph has no such bar: "`target-assembly` covers image, boot, and packaging tooling that assembles Expose for a device: it may know Android packaging structures — boot images, partition layouts — as formats, is the single owner of its image's non-clean edges, and carries no Android runtime semantics into any product contract," and its entry pin is only "the image manifest it owns, with exactly one owner per image and no runtime semantics exported" — deliberately without the debt-zone pins ("tied to an Expose product contract, and pinned to Accepted admission authority"). Nothing else closes the gap: the closed-world check passes any manifest entry that "resolves to exactly one zone"; Ledger A binds only "every Android-clean member"; Ledger B covers admitted substrate backends; no hard redline covers Expose-owned boot-image/partition-format parsing; "no runtime semantics exported" restricts what enters product *contracts*, not where the code executes. Consequence: an on-device component that knows Android packaging structures (an updater/flasher is the realistic case) could be registered `target-assembly` and enter a shipped closure while every mechanically specified check passes — precisely the "quiet legalization" failure mode this RFC exists to prevent, and by the RFC's own standard ("Review alone does not ratchet") classification review is not the accepted backstop. In rev 2 this hole did not exist because composition roots were `adapter-broker` and therefore admission-authority-pinned. Resolution (small): state the closure rule explicitly — either "`target-assembly` tooling likewise may not itself enter any target package closure" (with on-device packaging-format needs routed through `adapter-broker` under an Expose contract and admission authority), or enumerate the admissible zones for target-closure entries as `clean` plus the three debt zones.
+
+**C2 — "stock OS" in the analysis carve-out needs a boundary definition.**
+Section: same. Severity: implementation-phase. Classification: IN-DELTA.
+"Running a collector under the stock OS is not Tier 2–4 substrate execution" is the first carve-out from the tier taxonomy. On the natural reading an Expose-modified boot chain (e.g. an instrumented-stockcert-oracle-style run, which LLP 0137 treats as a conditioned `runtime_mutation` exception) is not "the stock OS," and the rights floor independently covers module loading/execution; but the registry/Spec should define "stock OS" as an unmodified boot chain so the carve-out cannot be stretched to cover Expose-controlled kernel-context vendor execution on future devices. No defective decision — the decision (stock-OS collectors are not substrate admission events, rights floor and bench-safety rules still bind) is sound and matches existing practice (LLP 0108/0122/0135-class collection).
+
+**C3 — "shipped default configuration" vs "any distribution posture."**
+Section: Gravity policy (tripwires). Severity: implementation-phase. Classification: IN-DELTA.
+The tripwire counts device models "in any distribution posture," but the default-provider test keys on "shipped default configuration," which a development/research image arguably never has. The ambiguity-escalates rule backstops this conservatively, so no decision is defective; tighten to "the image's default configuration" in the Spec.
+
+**C4 — replacement-record identity terms are judgment-valued.**
+Section: Structural growth. Severity: implementation-phase. Classification: IN-DELTA.
+"Replacement records that split, merge, or modestly expand substantially the same debt inherit the oldest constituent record's clock" — "modestly expand" and "substantially the same" are not machine-decidable. The direction is fail-safe (inheritance, plus the independent second reader), and any expansion is itself growth needing its own record; the companion Spec should define the debt-identity relation over normalized-delta digests.
+
+**C5 — `analysis` entry pin lifecycle.**
+Section: Terminology (registry invariants). Severity: implementation-phase. Classification: IN-DELTA.
+An `analysis` entry "pins the provenance/rights determinations governing what it touches," but long-lived multi-device tools touch a changing artifact set; the registry contract should say when the pin updates (per artifact class, per use, or on change). Detail for the registry contract deliverable.
+
+No unresolved MATERIAL concern was found in pre-existing text; the delta's remaining fixes are faithful to LLP 0137 where they generalize it, and the document's factual claims about the repository check out.
+
+## Summary
+
+Rev 3 convincingly closes nine of the ten round-2 areas and both acceptance-criteria defects, and the tripwire, rights-gate, and growth-lifetime rewrites are now decidable and fail-safe. The one remaining defect is inside the delta's central fix: the new `target-assembly` zone lacks the target-closure exclusion its sibling zone has, which reopens — through a different door — the unauthorized-shipping path the round-2 registry concern was about. It is a one-to-two-sentence fix, but until it lands the enforcement semantics admit Android-aware code into shipped images with no admission authority, which is material under this RFC's own standard.
+
+VERDICT: NOT READY
+
