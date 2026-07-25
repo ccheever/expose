@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-24
 **Revised:** 2026-07-25
-**Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0104, LLP 0118, LLP 0132, LLP 0133, LLP 0137, LLP 0138, LLP 0140
+**Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0066, LLP 0089, LLP 0104, LLP 0105, LLP 0108, LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0130, LLP 0132, LLP 0133, LLP 0134, LLP 0137, LLP 0138, LLP 0140
 
 ## Summary
 
@@ -208,13 +208,21 @@ instances. Entries are exact; the leafward and product-contract rules do
 not apply (Stage0 is PID 1), but the zone confers no product-policy
 authority and is excluded from the portable core. After this RFC activates,
 a new `target-runtime` entry requires Accepted per-device admission
-authority. The existing probe-image builders and Stage0 lanes carry their
-Android runtime semantics under their originating lane documents (LLP
-0066/0099/0114/0116; LLP 0137 covers only their stock-KMI module loading,
-and only for Nothing). None of those is an Accepted admission Decision, so
-from this RFC's perspective they are `legacy-unbaselined`: at
-initial-registry landing each is re-authorized by an Accepted per-device
-Decision, stripped of its target-runtime Android semantics, or retired.
+authority. The legacy set is frozen to the exact entries existing at this
+revision: the probe-image builders and Stage0 lanes, whose Android runtime
+semantics arose under their originating lane documents (for example LLP
+0105/0108/0114/0116/0120/0122, with LLP 0066 as format authority; LLP 0137
+covers only their stock-KMI module loading, and only for Nothing; stale
+in-code `@ref LLP 0099` annotations are recorded renumberings to LLP 0122).
+Historical provenance is recorded separately from operative authority:
+Accepted LLP 0138 and its imported obligations govern write-capable Stage0
+execution today, and none of the lane documents is an Accepted admission
+Decision, so from this RFC's perspective the legacy set is
+`legacy-unbaselined`. From `Accepted` onward, any target-runtime addition
+outside the frozen set requires Accepted per-device admission authority,
+and the `Active` gate must show every target-runtime entry re-authorized
+by an Accepted per-device Decision, stripped of its target-runtime Android
+semantics, or retired.
 
 `target-assembly` covers image, boot, and packaging tooling that assembles
 Expose for a device. It may know Android packaging structures — boot
@@ -226,7 +234,9 @@ templates, init scripts, property edits — is not format work: it is
 classified by its runtime zone and needs that zone's authority; a builder
 mixing both declares a root-owned subgraph separating the two, and the
 registry contract defines per-emitted-node identity, controlling-input
-provenance, and digest rules.
+provenance, and digest rules. Manifest completeness rests on declarative
+inputs, hermetic or read-traced execution, or an equivalent mechanism the
+companion Spec defines.
 Contamination checks bind product code, target-runtime code, and
 package-closure inputs; the initial registry must classify the existing
 tools (for example `tools/usb-trace-oracle`, the firmware-extraction
@@ -239,9 +249,12 @@ pinned to Accepted admission authority. An `analysis` entry instead pins the
 provenance/rights determinations governing what it touches — updated
 whenever its touched artifact set changes — plus a verified no-product-edge
 check and, when device-executing, its bench-operation authority; a
-`target-runtime` entry pins its declared bring-up function and governing
-authority (originating lane document until re-authorization, Accepted
-per-device Decision thereafter); a
+`target-runtime` entry pins its declared bring-up function, its recorded
+historical provenance, and its operative authorities — for the frozen
+legacy set, the lane documents plus Accepted LLP 0138's Stage0 rules until
+re-authorization; an Accepted per-device Decision thereafter — keyed per
+device/package closure, so one source entry may carry multiple per-device
+authorities; a
 `target-assembly` entry pins the image manifest it owns, with exactly one
 owner per image (a declared builder subgraph counts as its root's entry)
 and no runtime semantics exported.
@@ -746,9 +759,10 @@ The check performs:
    checked-in generated view differs.
 9. **Checker self-test.** Checked-in known-bad fixtures — a contaminated
    crate, an expired record, an undeclared growth, a stale report, an
-   omitted builder input, an unknown, unowned, or multiply-owned manifest
-   entry, a machine-local path, and a debt-clock reset attempt through
-   replacement lineage — must fail in the same CI run.
+   omitted builder input, an unknown, unowned, multiply-owned, or
+   multiply-classified manifest entry, a machine-local path, and a
+   debt-clock reset attempt through replacement lineage — must fail in the
+   same CI run.
 
 The Stage0 known-failure baseline is the implementation precedent. Unlike
 that legacy-failure baseline, a gravity baseline records an admitted
@@ -929,8 +943,10 @@ Expose-controlled stage, inventoried separately; later Expose-controlled
 dumping, extraction, analysis, packaging, redistribution, reloading, or
 separately controlled execution of those same bytes requires the
 determination; Expose-triggered firmware reset, restart, or entry-point
-selection counts as separately controlled execution unless the companion
-material defines otherwise, and ambiguity requires the determination. The
+selection counts as separately controlled execution — only the same
+artifact-specific signed determination may conclude that a named action
+does not, ambiguity requires the determination, and a companion Spec may
+define classification tests but can never create an exemption. The
 determination names the signing authority,
 modified-environment restrictions, tool and provider exposure,
 evidence-handling rules, and any second-operator limitations. Evidence
@@ -1054,5 +1070,5 @@ RFC's machinery before the companion Spec it depends on is Accepted.
    HALs such as modem, camera, audio, or sensors?
 7. What class vocabulary should the data-exposure dimension use across
    display, camera, audio, sensor, and modem content?
-8. What maximum age should physical escape and conformance evidence have at
-   each support posture?
+8. What maximum age should physical escape, conformance, and other credited
+   evidence classes have at each support posture?
