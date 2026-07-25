@@ -292,3 +292,36 @@ VERDICT 0145: READY
 VERDICT 0146: READY
 VERDICT SET: READY
 
+
+## Loop close-out — 2026-07-25 (orchestrator record, not a review)
+
+The default round budget (3/cluster) is exhausted with a **split final
+verdict**: Fable READY ×3 on rev 3 (0145 blob `481a93b…`, 0146 blob
+`9e27687…`, commit `dc84bb3`); Codex NOT READY ×3 on the same hash
+vector. Terminal state per the llp-super-refine bounds: budget exhaustion
+with open MATERIAL concerns, escalated to the author.
+
+- **Final verdicts bind rev 3.** No unreviewed later revision exists.
+- **Trajectory:** distinct MATERIAL concerns ~16 (r1) → ~16 (r2, deeper
+  altitude) → 14 (r3, Codex only; Fable zero). Both families confirmed
+  obligation coverage against LLP 0142 complete (with the recorded
+  aggregate-device deferral) in every round; Fable additionally verified
+  every round-2 area resolved in rev 3.
+- **The disagreement is about Spec altitude, not direction:** Codex holds
+  that v1 must fix more machine-validatable detail (per-field digest
+  types, cross-axis admissibility tables, receipt/bench-authority
+  schemas, permanent-growth chain kind, per-invocation manifest
+  indexing); Fable classified equivalent territory implementation-phase
+  with fail-closed backstops. Several Codex round-3 items are
+  independently real regardless of altitude: the nested clean-entry zone
+  override (C1), the param identity/comparator contradiction (C2), the
+  missing permanent-growth path in the kind matrix (C8), and
+  per-invocation images vs a single `image_manifest` digest (C10).
+- **Proposed next step** (author's call): (a) authorize one further
+  revision + delta round — rev 4 fixing Codex's enumerated items
+  (Fable's 13 implementation-phase notes overlap heavily, so one pass
+  serves both); the 0142 precedent converged exactly this way; (b) accept
+  0146 (both families READY on it in round 2 or 3 on its own text) and
+  continue only 0145; or (c) owner-accept both under LLP 0001 with the
+  split verdict recorded, folding Codex's items into the Phase 1
+  implementation work its Plan already schedules.
