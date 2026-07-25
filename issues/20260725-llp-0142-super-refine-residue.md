@@ -119,5 +119,34 @@ directly under `**Related:**` (precedent: 0133 L11, 0134 L11, and the
 ### Timing
 
 Execute as the atomic acceptance change (0142 criterion 4), matching the
-0137/0138 and 0141 sweep precedents. Do not amend anything while round 6
-is in flight.
+0137/0138 and 0141 sweep precedents.
+
+## Convergence (2026-07-25)
+
+Round 6 converged **dual-READY** on rev 6 (blob `08a8d36e…`, commit
+`15daf14`). Six rounds: 13 → 9 → 7 → 5 → 3 → 0 MATERIAL concerns; zero
+pre-existing MATERIAL in every delta round. Remaining implementation-phase
+residue for the companion Spec / registry work:
+
+1. Registry fields: lane documents populate `historical_provenance`;
+   Accepted LLP 0138 obligations populate `operative_authority`; per-device
+   Decisions post-reauthorization (Codex r6 C1; Fable r5 C2 lineage).
+2. Frozen legacy set: enumerate every frozen entry (builder roots AND
+   emitted runtime nodes with controlling input, closure scope, digest)
+   against the pinned revision at initial-registry landing (Codex r6 C2,
+   Fable r6 C2).
+3. Manifest completeness: sandbox-with-declared-inputs-only or verified
+   tracing rejecting undeclared access (subprocesses, symlinks, env,
+   network, clock, randomness); omitted-input fixture exercises a real
+   undeclared read (Codex r6 C3; add manifest completeness to the Spec's
+   enumerated contents per Fable r6 C3).
+4. Delete/merge the redundant activation-scoped admission sentence and
+   update the zone-table gloss at next revision (Fable r6 C1).
+5. Represent per-key authority status so partially re-authorized entries
+   don't inherit the stronger key's status (Fable r6 C4).
+6. Repair the 15 stale `@ref LLP 0099` → LLP 0122 annotations (0138's
+   mechanical link gate).
+
+**Owner action:** accept under LLP 0001 when ready; the acceptance change
+carries the amendment sweep above plus the criterion-4 additions
+(LLP 0104, LLP 0118).
