@@ -31,7 +31,8 @@ not change that. A product-channel Decision is due by 2026-08-19.
   tier. Core Expose/Exact releases do not wait on Expo conformance. Draft LLP
   0144 separately proposes the Exact Native system-UI architecture; it is not
   yet accepted.
-- **LLP 0143** (Draft, awaiting review and owner acceptance): proposed bounded
+- **LLP 0143** (Draft, independently reviewed and awaiting owner acceptance):
+  proposed bounded
   Exact renderer-host counter vertical. Exact commit
   `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now supplies the public
   streaming session/action API and the r5 Draft pins it. No Expose
@@ -115,8 +116,8 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   blue, yellow `ACK`, zero Escape exit, and complete teardown. This closes the
   named supported-Linux visible-backend requirement. See
   `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.
-- **Next gate:** obtain an independent Fable-family review, then explicitly
-  accept the exact r5 Draft
+- **Next gate:** Charlie Cheever explicitly accepts—or declines—the exact r5
+  Draft
   blob `c0417a5ddb810bebbb71c2f82393273fde3f7535`
   (SHA-256
   `a81021127f15ef5c48939b872fbe6c8e1618790296237ba71be528c29283798c`)
@@ -130,9 +131,9 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   counts, and living LLPs retained the old API blocker. r5 adds a canonical
   content-addressed native-toolchain/SDK closure with deny-by-default read/exec
   admission, binds declared/decoded/materialized op counts with explicit
-  negatives, and reconciles the living corpus. Its independent Codex-family
-  binding review is `READY`; Fable-family review and exact-blob owner
-  acceptance remain pending. Exact `main` commit
+  negatives, and reconciles the living corpus. Its independent Codex- and
+  Fable-family binding reviews are both `READY`; exact-blob owner acceptance
+  remains pending. Exact `main` commit
   `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now exposes
   `ExternalRootSession` with opaque projection acceptance, caller-routed
   issued-handler actions, authenticated action receipts, and owned teardown;
