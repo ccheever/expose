@@ -1,12 +1,25 @@
 # LLP 0145: Gravity Registry, Schemas, and Standing Floors
 
 **Type:** Spec
-**Status:** Review
+**Status:** Accepted
 **Systems:** Architecture, Android Compatibility, Device Support, Kernel, Build, CI, Security
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-25
 **Revised:** 2026-07-25
 **Related:** LLP 0104, LLP 0118, LLP 0122, LLP 0126, LLP 0130, LLP 0132, LLP 0134, LLP 0137, LLP 0138, LLP 0140, LLP 0142, LLP 0146
+> **Accepted 2026-07-25.** Owner approval: Charlie Cheever, by direct
+> instruction after a four-round dual-family super-refine loop ended in a
+> persistent split — Fable: NOT READY on rev 4
+> (blob `b9ff96b53cadc70ffb6726a3cf13dd02c010afff`) with three surgical
+> items, zero pre-existing MATERIAL, "no decision reversal is needed
+> anywhere"; Codex: NOT READY with an escalating findings ledger (14 → 20
+> MATERIAL across rounds 3–4), judged non-convergent by iteration. Full
+> provenance: `llp/reviews/0145-gravity-schemas-and-floors.{fable,codex}.md`.
+> This acceptance change applies Fable's three round-4 surgical fixes (the
+> `permanent-growth` kind enum, the per-member comparator vector for
+> parameter-kind bounds, the membership-only entry shape) and routes the
+> Codex round-4 ledger into LLP 0146 Phase 1 implementation. Identities
+> pinned in `llp/acceptance-records/2026-07-25-llp-0145-0146-acceptance.md`.
 
 ## Summary
 
@@ -99,9 +112,10 @@ and **identity-only** — `boot-minor` → `major`, `class`; `pid-path` →
 `proc` (the owning process atom's name); `alloc-index` → `family`;
 `instance-suffix` → `base`. Comparable bound data (`max`, `alphabet`)
 never enters the id: it lives in the atom object's typed members
-(`value`/`unit` under `numeric-ceiling` for `max`; a member set under
-`set-subset` for `alphabet`), so narrowing a bound is an ordinary
-comparator shrink on a stable id, and delta matching keys atoms by this
+(`value`/`unit` compared `numeric-ceiling` for `max`; the typed
+`members` set compared `set-subset` for `alphabet` — a parameter-kind
+family declares this per-member comparator vector, §6), so narrowing
+either bound is an ordinary comparator shrink on a stable id, and delta matching keys atoms by this
 identity projection. This closes former Open question 1.
 
 ## 3. Registry contract (shared with LLP 0140)
@@ -133,11 +147,13 @@ means Android-clean, portable-core-default.
 ### Entry shape
 
 Each entry: `path` (repo-relative, exact file or directory; no patterns),
-optional `zone` (default `clean`; explicit `zone: "clean"` with an empty
-pin block is valid and is how an Android-clean entry exists solely to
-carry a membership exclusion — LLP 0140's current `backend-window` and
-`expose-host` exclusions are exactly this shape), optional
-`membership: "excluded"`, and the zone-specific pin block:
+optional `zone` (non-clean zones only — a membership-only entry
+**omits** `zone` entirely, which is how an Android-clean entry exists
+solely to carry a membership exclusion; LLP 0140's current
+`backend-window` and `expose-host` exclusions are exactly this shape,
+and an explicit `zone: "clean"` is invalid everywhere, so a
+membership-only child can never enter the zone-inheritance projection),
+optional `membership: "excluded"`, and the zone-specific pin block:
 
 - **Debt zones** (`adapter-broker`, `vendor-island`, `kernel-firmware`):
   `product_contract` (the Expose contract implemented), `admission`
@@ -283,7 +299,7 @@ renaming is remove+add (growth).
 
 **Atom schema.** An atom is an object, not a bare id: `{id, value?,
 unit?, bounds? {lo, hi, lo_inclusive, hi_inclusive}, access? (write |
-read | none), reason, introduced_by (stable authority-record **id**, not
+read | none), members? (typed set), reason, introduced_by (stable authority-record **id**, not
 a digest — the id→digest binding lives in the transition record's
 `acceptance_or_growth_record`, avoiding a content-hash cycle),
 provenance?}` — `provenance` (license, redistribution class, source
@@ -295,6 +311,9 @@ fixes which optional atom members are required (`numeric-ceiling` →
 `value` + `unit`; `range-narrower` → `bounds`; `access-level` →
 `access`; `set-subset`/`required-set` → membership only;
 `posture-ceiling` → `value` from the declared axis domain;
+parameter-kind families instead declare a per-member comparator
+vector — `numeric-ceiling` on `value`/`unit` for `max`, `set-subset` on
+`members` for `alphabet` — one comparator per bound member;
 `lattice-leq` → `value` is the four-channel evidence vector
 `{packaged-surface, runtime-behavior, enforcement, integrity}`, each a
 lattice class id or `none` (bottom), plus the lattice artifact digest
@@ -337,8 +356,8 @@ An incomparable change is growth. No dimension offsets another.
 
 **Baseline transition record** (`*.chain.json`): `schema:"gravity-chain"`,
 `subject` (stable policy identity: device + subsystem + backend),
-`kind` (`genesis | shrink | growth | identity-replacement | migration |
-retirement`), `predecessor_record` (digest of the prior transition
+`kind` (`genesis | shrink | growth | permanent-growth |
+identity-replacement | migration | retirement`), `predecessor_record` (digest of the prior transition
 record; absent only for `genesis`), `predecessor_policy` +
 `successor_policy` (digests — the record binds the exact policy bytes it
 admits; genesis pins the admission Decision in place of a predecessor),

@@ -1,12 +1,21 @@
 # LLP 0146: Gravity Ratchet Implementation
 
 **Type:** Plan
-**Status:** Review
+**Status:** Accepted
 **Systems:** Build, CI, Android Compatibility, Device Support, Architecture
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-25
 **Revised:** 2026-07-25
 **Related:** LLP 0104, LLP 0122, LLP 0132, LLP 0137, LLP 0138, LLP 0140, LLP 0142, LLP 0145
+> **Accepted 2026-07-25.** Owner approval: Charlie Cheever, in the same
+> instruction. Fable returned READY on this Plan in rounds 2, 3, and 4
+> consecutively; Codex's remaining Plan items are couplings to LLP 0145
+> and byte-level validator demands now routed into this Plan's Phase 1.
+> The split and identities are recorded in
+> `llp/acceptance-records/2026-07-25-llp-0145-0146-acceptance.md`; the
+> loop artifacts live in
+> `llp/reviews/0145-gravity-schemas-and-floors.{fable,codex}.md` (this
+> document's review files are pointer stubs).
 
 ## Summary
 

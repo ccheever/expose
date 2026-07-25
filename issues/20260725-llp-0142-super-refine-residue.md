@@ -164,3 +164,17 @@ LLP 0118), and the round-6 editorial fixes — see
 stays open for the numbered implementation-phase residue above (companion
 Spec / registry work and the `@ref LLP 0099` → 0122 repairs); close it when
 those land or graduate into the companion Plan.
+
+## LLP 0145 + 0146 acceptance (2026-07-25)
+
+Both companions **Accepted** (split verdict recorded;
+`llp/acceptance-records/2026-07-25-llp-0145-0146-acceptance.md`).
+Fable's three surgical fixes rode the acceptance change. **Codex
+round-4 ledger (20 items, verbatim in
+`llp/reviews/0145-gravity-schemas-and-floors.codex.md` Round 4) is
+routed to LLP 0146 Phase 1**: treat each item as validator/fixture/
+framing work to settle mechanically during implementation; none blocks
+acceptance, none may weaken a recorded decision. This ticket now tracks:
+(1) the numbered 0142 residue above, (2) the Codex Phase 1 ledger,
+(3) the @ref 0099→0122 repairs (0146 Phase 0). Close when these land or
+graduate into Phase 1 execution tracking.
