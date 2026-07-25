@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-28
 **Revised:** 2026-04-28
-**Related:** LLP 0011, LLP 0012, LLP 0018, LLP 0019, LLP 0039, LLP 0059, LLP 0087, LLP 0091, LLP 0104, LLP 0108, LLP 0115, LLP 0116, LLP 0117, LLP 0124
+**Related:** LLP 0011, LLP 0012, LLP 0018, LLP 0019, LLP 0039, LLP 0059, LLP 0087, LLP 0091, LLP 0104, LLP 0108, LLP 0115, LLP 0116, LLP 0117, LLP 0124, LLP 0142
 
 ## Summary
 
@@ -180,6 +180,18 @@ The conventional RE workflow is: extract firmware → load in Ghidra/IDA/Binary 
 - **DARPA AMP / academic neural decompilation**: Research direction toward LLMs that produce more accurate decompilation than Hex-Rays. Not yet at production quality but worth tracking.
 
 ### 3.5 Artifact provenance rules
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** LLP 0142
+> (Accepted) adopts this section's four-bucket classification as a standing
+> floor on its own authority, and adds what this workflow lacks: an
+> affirmative pre-action rights gate — the project-owner-signed
+> lawful-source and modified-environment determination precedes the first
+> Expose-controlled action on any proprietary artifact, including
+> acquisition, extraction, and static analysis (the workflow in §3.6 runs
+> behind that gate). Terminology: "clean implementation" here is a
+> provenance class, distinct from "Android-clean" in LLP 0142's
+> contamination zones. The normative home this document's open question 4
+> asks for is LLP 0142's provenance section plus its companion Spec.
 
 AI-assisted RE needs an explicit artifact boundary before it becomes a recurring workstream. The goal is not legal theater; it is keeping the repo, the build outputs, and future contributors out of a provenance mess.
 

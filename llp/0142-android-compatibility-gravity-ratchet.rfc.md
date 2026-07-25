@@ -1,12 +1,24 @@
 # LLP 0142: Android-Derived Hardware Compatibility Containment and Gravity Ratchet
 
 **Type:** RFC
-**Status:** Review
+**Status:** Accepted
 **Systems:** Architecture, Android Compatibility, Device Support, Kernel, Runtime, Security, Build, CI, Distribution
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-24
 **Revised:** 2026-07-25
 **Related:** LLP 0001, LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0066, LLP 0089, LLP 0104, LLP 0105, LLP 0108, LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0130, LLP 0132, LLP 0133, LLP 0134, LLP 0137, LLP 0138, LLP 0140
+
+> **Accepted 2026-07-25.** Owner approval: Charlie Cheever, by direct
+> instruction after the llp-super-refine loop converged dual-READY at round
+> 6 on the reviewed revision
+> (blob `08a8d36ec787e94bb741f4f171f5734f1e5b4131`);
+> verdicts and full provenance in
+> `llp/reviews/0142-android-compatibility-gravity-ratchet.{fable,codex}.md`).
+> This acceptance change applies the criterion-4 reconciliation sweep
+> (authority notes in LLP 0002, 0016, 0039, 0059, 0089, 0104, 0118, 0132,
+> 0133, 0137, 0138, 0140), adds LLP 0104 and LLP 0118 to criterion 4, and
+> applies the two round-6 editorial notes; exact identities are pinned in
+> `llp/acceptance-records/2026-07-25-llp-0142-acceptance.md`.
 
 ## Summary
 
@@ -206,9 +218,8 @@ implementing a product backend contract — Stage0 init and its payload
 tooling, generated init wrappers, and property edits are the current
 instances. Entries are exact; the leafward and product-contract rules do
 not apply (Stage0 is PID 1), but the zone confers no product-policy
-authority and is excluded from the portable core. After this RFC activates,
-a new `target-runtime` entry requires Accepted per-device admission
-authority. The legacy set is frozen to the exact entries existing at this
+authority and is excluded from the portable core.
+The legacy set is frozen to the exact entries existing at this
 revision: the probe-image builders and Stage0 lanes, whose Android runtime
 semantics arose under their originating lane documents (for example LLP
 0105/0108/0114/0116/0120/0122, with LLP 0066 as format authority; LLP 0137
@@ -332,7 +343,7 @@ versioned Expose-owned data with explicit error and lifecycle semantics.
 | Expose device adapter/broker | Locally | Expose-owned; exports only Expose contracts |
 | Vendor userspace island | Yes | Exact declared closure; no product-policy authority |
 | Kernel/firmware substrate | Yes | Separate trust ledger; not userspace-contained |
-| Expose target-runtime (bring-up) | Locally, for substrate control | No product-policy authority; admission-pinned after activation |
+| Expose target-runtime (bring-up) | Locally, for substrate control | No product-policy authority; admission-pinned from `Accepted` outside the frozen legacy set |
 | Analysis/bench tooling | Declared stock-runtime deps, observation work only | Never in a target closure; device execution pins a bench-operation authority |
 | Target assembly | Packaging formats only | Never in a target closure; emitted runtime content classified by its runtime zone |
 
@@ -1027,8 +1038,9 @@ remain open while this document is in Review.
    predelegation and second-reader rules above); each future admission
    Decision binds its named authorities before taking effect; and
 4. reconciled authority notes in LLP 0002, LLP 0016, LLP 0039, LLP 0059,
-   LLP 0089, LLP 0132 (including how its existing captures transition to
-   the `analysis`-zone rules), LLP 0133, LLP 0137, LLP 0138, and LLP 0140.
+   LLP 0089, LLP 0104, LLP 0118, LLP 0132 (including how its existing
+   captures transition to the `analysis`-zone rules), LLP 0133, LLP 0137,
+   LLP 0138, and LLP 0140.
 
 Acceptance does not authorize a substrate. It makes these constraints
 available to future per-device Decisions.

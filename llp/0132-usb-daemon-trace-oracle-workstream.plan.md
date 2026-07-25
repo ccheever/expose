@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-05-01
 **Revised:** 2026-05-02
-**Related:** LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0128, LLP 0129, LLP 0130, LLP 0131, LLP 0133, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
+**Related:** LLP 0114, LLP 0116, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0128, LLP 0129, LLP 0130, LLP 0131, LLP 0133, LLP 0142, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
 
 ## Summary
 
@@ -61,6 +61,19 @@ The point is not to learn the daemon's algorithm in the abstract. The point is t
 - Persistent-storage modifications. Trace captures live under `expose-build/` like other oracle bundles, not under repo paths.
 
 ## Provenance Rules
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** LLP 0142
+> (Accepted) classifies this lane's tooling in its `analysis` zone.
+> Device-executing entries pin a scoped bench-operation authority
+> (project-owner-signed or predelegated in an Accepted Decision) and the
+> pre-action rights determination — the lane is no longer gated on
+> observability access alone. Running against a modified boot chain (the
+> `admitted-stock-equivalent` label, e.g. KernelSU on Pink) additionally
+> requires Accepted per-device admission authority going forward; the
+> existing captures transition per LLP 0142's legacy-evidence path and
+> cannot seed an LLP 0142 policy, lock, observation, or baseline until an
+> artifact-specific Accepted record exists. The stage0 replay seam carries
+> the `analysis` no-product-edge check.
 
 LLP 0118 applies in full. Treat the daemon binary, its libraries, **and the raw capture outputs themselves** as local-only tainted artifacts. Raw `strace`, `logcat -b all`, `getprop`, `service list`, `dumpsys`, `dmesg`, atrace, ftrace outputs, and the source-clock audit file (`actions.raw.txt`) may contain device identifiers, tokens, account hints, vendor symbols, or other runtime data that must not enter the repo. These map to LLP 0118's "tainted local artifact" bucket; only hashes, manifests, and scrubbed summaries are committed.
 

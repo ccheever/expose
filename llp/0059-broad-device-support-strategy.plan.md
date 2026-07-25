@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
 **Revised:** 2026-04-11
-**Related:** LLP 0002, LLP 0003, LLP 0011, LLP 0012, LLP 0017, LLP 0018, LLP 0019, LLP 0054, LLP 0058, LLP 0088, LLP 0089
+**Related:** LLP 0002, LLP 0003, LLP 0011, LLP 0012, LLP 0017, LLP 0018, LLP 0019, LLP 0054, LLP 0058, LLP 0088, LLP 0089, LLP 0142
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** The single
 > display-island spike LLP 0137 authorizes for the Nothing 4a Pro (window
@@ -16,6 +16,16 @@
 > formal per-device Decision requirement is LLP 0137's own stricter rule.
 > Promoting any island to standing architecture requires the RFC this Plan
 > says such a strategy would warrant.
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** LLP 0142
+> (Accepted) is that RFC. Binding ceilings now apply over this Plan's tier
+> table: Tier 4 vendor islands are outside Supported and Reference
+> eligibility, Reference critical backends are native-only, and
+> Community/Basic use of Tier 4 needs a per-device distribution Decision — a
+> tier-suite pass alone never suffices. Non-clean dependencies must be exact
+> and wildcard-free with Accepted admission authority, so the porting
+> scaffold's "everything set to compat except GPU/display/touch" default is
+> void: ports start clean and admit exact backends per device.
 
 ## Summary
 

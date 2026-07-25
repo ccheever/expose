@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
 **Revised:** 2026-07-21
-**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0138, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
+**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0138, LLP 0142, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
 
 > **Accepted 2026-07-21** (window day 2; 29 window days remain to the 2026-08-19
 > gate). Owner approval: Charlie Cheever, by direct instruction to execute LLPs
@@ -96,6 +96,18 @@ target Decision at the latest); failure disposition: **this Decision remains
 `Active` and may not be `Tombstoned` until an Accepted carrier has taken every
 persistent obligation**. It is not a conditional "eventually." See the
 expires-versus-persists note below.
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** The standing
+> RFC this action names now exists: LLP 0142 (Accepted 2026-07-25) adopts
+> the tier vocabulary, terminology, and eligibility ceilings, the island
+> isolation/no-bypass/conformance floor, the update/security/replacement/
+> demotion floors, and the provenance and rights floors on its own
+> authority. It is **not yet the complete carrier**: the dated close-out
+> action above remains open until an obligation-by-obligation transfer is
+> pinned (LLP 0142's persistent-obligation table and its open question 5),
+> this Decision remains governing for Nothing, and it may not be
+> Tombstoned. Direction of adoption: LLP 0142 adopts on its own authority;
+> this Decision's non-normativity outside Nothing is unchanged.
 
 What expires versus persists: the spike authorization, admission gates,
 activation matrix, and window machinery **expire on 2026-08-19** (surviving

@@ -5,7 +5,19 @@
 **Systems:** Product, Hardware, Telephony, Power Management, Accessibility, Updates
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-10
-**Related:** LLP 0058, LLP 0059, LLP 0069, LLP 0071, LLP 0091, LLP 0101, LLP 0103
+**Revised:** 2026-07-25
+**Related:** LLP 0058, LLP 0059, LLP 0069, LLP 0071, LLP 0091, LLP 0101, LLP 0103, LLP 0137, LLP 0141, LLP 0142
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** The bars in
+> this Spec are capability bars; how a backend may be implemented is
+> governed by LLP 0142 (Accepted) and, for the Nothing lane, LLP 0137
+> (Accepted). Reference critical backends — the Bar A display/GPU path and
+> Bar B telephony, power, and camera — must be native-only: a Tier 4 vendor
+> island cannot satisfy them. Supported eligibility excludes Tier 4.
+> Substrate tier, distribution posture, LLP 0059 support tier, and this
+> Spec's product bar are orthogonal; the union of restrictions applies, and
+> any Android-derived substrate is disclosed under documented limitations
+> and the installation/firmware path.
 
 ## Summary
 
@@ -87,7 +99,12 @@ The primary device must have the following working at a standard a serious user 
 - installable signed apps
 - updates for installed apps
 - capability prompts and revocation
-- at least the core Expo path needed to run serious apps
+- the primary Exact app path needed to run serious apps, including the
+  admitted renderer host and framework-neutral system-service bindings
+
+Expo/React Native compatibility is optional for the first reference-phone
+milestone. If a release claims it, LLP 0141's separate conformance gate
+applies; absence of that claim does not block Bar B.
 
 ### Accessibility baseline
 

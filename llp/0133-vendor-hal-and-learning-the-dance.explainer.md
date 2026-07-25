@@ -5,7 +5,8 @@
 **Systems:** USB, Display, Stage0, Reverse Engineering, Architecture
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-05-01
-**Related:** LLP 0118, LLP 0120, LLP 0124, LLP 0128, LLP 0129, LLP 0130, LLP 0131, LLP 0132, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
+**Revised:** 2026-07-25
+**Related:** LLP 0118, LLP 0120, LLP 0124, LLP 0128, LLP 0129, LLP 0130, LLP 0131, LLP 0132, LLP 0141, LLP 0142, LLP 0144, docs/pixel-display-path-decision.md, docs/nothing-phone-4a-pro-display-path-decision.md, docs/pixel-usb-host-static-findings.md, docs/nothing-phone-usb-host-static-findings.md
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** During the window
 > ending 2026-08-19, vendor-island execution is governed by LLP 0137's
@@ -14,6 +15,16 @@
 > A–C), which replaces this document's standing trigger posture for that
 > window. The three-way learning method described here remains current
 > guidance.
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** LLP 0142
+> (Accepted) is the standing containment architecture. Its existence does
+> **not** satisfy reopen trigger 3 below: vendor-island execution still
+> requires an Accepted per-device Decision, and LLP 0142's hard redlines
+> close several shapes this document leaves open (a shared Android runtime
+> or service plane for multiple HALs; vendor code loaded into clean,
+> adapter, or broker processes) — revisable only by an Accepted superseding
+> architecture RFC. The three learning lanes below are `analysis`-zone work
+> under LLP 0142's bench-operation and rights rules.
 
 ## Why this document exists
 
@@ -39,7 +50,14 @@ A modern smartphone, roughly top to bottom:
 
 The boundary that matters for this project is between **the OS** and **the HAL**. In Android, the OS framework does not talk to silicon directly: it goes through the HAL, the HAL talks to the kernel, the kernel talks to silicon. Expose can bypass the HAL mechanically — stage0 writes sysfs and issues ioctls into the kernel directly, with no Android machinery in between. What we don't get for free by bypassing the HAL is the *policy* encoded in it: which writes in which order, gated on which reads, with which timing. The dance lives in that policy, not in the bypassable interfaces below it.
 
-When we say "Expose," we own the top two layers: the apps surface (via Expo) and the OS / framework layer (compositor, system UI, runtime, app lifecycle). The bottom two layers — kernel and silicon — are inherited from the phone. The middle layer — HAL — is the contested one. The vendor wrote one. Stock Android uses it. We are trying not to.
+When we say "Expose," we own the top two layers: the primary app surface via
+Exact and the framework-neutral OS layer (compositor, services, runtime, app
+lifecycle). Draft LLP 0144 separately proposes where Exact Native should
+provide system UI; that topology is not yet settled. An optional Expo/React
+Native compatibility host can bind the same OS contracts when activated. The
+bottom two layers — kernel and silicon — are inherited from the phone. The
+middle layer — HAL — is the contested one. The vendor wrote one. Stock Android
+uses it. We are trying not to.
 
 ## What the HAL actually is
 
@@ -117,7 +135,7 @@ Expose has three active workstreams aimed at learning the dance without inheriti
 
 ### 1. Static decompile of the HAL ([LLP 0128](./0128-usb-host-static-decompile-workstream.plan.md))
 
-Pull the HAL binary and its libraries out of the stock partition (treated as local-only tainted artifacts per [LLP 0118](./0118-stock-firmware-provenance-rules.guide.md) — never committed to the repo). Read its strings, its symbols, and its open-source upstream counterpart — Qualcomm publishes a public USB HAL on CodeLinaro that closely matches the Nothing binary; Google publishes much of its driver source on AOSP. Match the binary's behavior to the public source where possible. Decompile only the proprietary residue.
+Pull the HAL binary and its libraries out of the stock partition (treated as local-only tainted artifacts per [LLP 0118](./0118-ai-assisted-vendor-blob-reverse-engineering.research.md) — never committed to the repo). Read its strings, its symbols, and its open-source upstream counterpart — Qualcomm publishes a public USB HAL on CodeLinaro that closely matches the Nothing binary; Google publishes much of its driver source on AOSP. Match the binary's behavior to the public source where possible. Decompile only the proprietary residue.
 
 Outputs: clean named-side-effect catalogs. Sysfs paths to write, ioctl numbers to issue, properties to set. Each candidate gets a hypothesis, a payload-delta description, a proof signal, and a disproof signal.
 

@@ -5,8 +5,17 @@
 **Systems:** OS, Compositor, Input, App Lifecycle, Hardware, Security, Build
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-07-22
-**Revised:** 2026-07-23 (revision 6 — owner decision: form-factor ordering neutralized; retitled from "Phone First, Portability Over Convergence"; moved to Review by owner acceptance after five dual-model review rounds — see `llp/reviews/0140-phone-first-portable-core.{fable,codex}.md`)
-**Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0007, LLP 0008, LLP 0009, LLP 0016, LLP 0017, LLP 0022, LLP 0032, LLP 0039, LLP 0045, LLP 0059, LLP 0063, LLP 0066, LLP 0067, LLP 0068, LLP 0072, LLP 0090, LLP 0099, LLP 0137, LLP 0138, LLP 0141
+**Revised:** 2026-07-25 (revision 7 — reconciled app-layer wording with Active LLP 0141 and kept Draft LLP 0144's system-UI proposal non-binding; prior review history remains at `llp/reviews/0140-phone-first-portable-core.{fable,codex}.md`)
+**Related:** LLP 0002, LLP 0004, LLP 0006, LLP 0007, LLP 0008, LLP 0009, LLP 0016, LLP 0017, LLP 0022, LLP 0032, LLP 0039, LLP 0045, LLP 0059, LLP 0063, LLP 0066, LLP 0067, LLP 0068, LLP 0072, LLP 0090, LLP 0099, LLP 0137, LLP 0138, LLP 0141, LLP 0142, LLP 0144
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** The membership
+> artifact described under Enforcement is one shared registry with LLP 0142
+> (Accepted): two independent classifications — Android-contamination zone
+> (LLP 0142) and portable-core membership (this Principle) — one contract,
+> one file. If this Principle never activates, the registry stands on LLP
+> 0142's authority alone. This Principle's cost-rule exception can never
+> waive LLP 0142's zero-contamination ledger; only an Accepted superseding
+> architecture RFC can. Reconciliation at activation includes LLP 0142.
 
 ## Summary
 
@@ -22,7 +31,14 @@ Three commitments:
 2. **Preserve both doors; rank neither.** Non-phone form factors can arrive as *portability* (Expose running natively on desktop-class hardware) or as *convergence* (the phone driving a desktop session on an external display, the LLP 0099 scenario). The two share their hardest engineering, and the guardrails below serve both equally. Their relative ordering is **deliberately not decided here**: it belongs to the trigger-time Accepted Decision, weighed on user evidence and priced costs. The engineering asymmetry is recorded as an *input* to that Decision, not a default: wired convergence adds per-phone display-out bring-up (the class of vendor-specific display work that is currently our hardest problem — the D3 gate) while portability adds boot/install/session/qualification work on hardware whose drivers already exist; against that, convergence is the path with concrete user theses already in the corpus (LLP 0090's docked Studio workflow; LLP 0099's one-device education/enterprise/travel cases), while native desktop has none named yet.
 3. **Keep the doors open cheaply, now.** The guardrails below prevent phone-first decisions from welding either door shut. Each is scoped to what actually binds and when, with its enforcement stated.
 
-**Authority context.** LLP 0016 is **Active**; LLP 0137 and 0138 are **Accepted**; the other LLPs this document cites — including 0002, 0004, 0006, 0007, 0008, 0009, 0017, 0022, 0032, 0039, 0045, 0059, 0063, 0066, 0067, 0068, 0072, 0090, 0099, 0141 — are Draft working directions (LLP 0000/0001 are process documents): directions, not settled law. Statements about the current tree are an **evidence snapshot at this revision's commit**; `docs/current-state.md` is the live program-state authority per LLP 0138.
+**Authority context.** LLP 0016 and LLP 0141 are **Active**; LLP 0137 and
+0138 are **Accepted**. The other design LLPs this document cites—including
+0002, 0004, 0006, 0007, 0008, 0009, 0017, 0022, 0032, 0039, 0045, 0059,
+0063, 0066, 0067, 0068, 0072, 0090, 0099, and 0144—remain working
+directions at Draft or Review status. LLP 0144 in particular does not yet
+mandate an Exact Native system-UI architecture. Statements about the current
+tree are an **evidence snapshot at this revision's commit**;
+`docs/current-state.md` is the live program-state authority per LLP 0138.
 
 **Binding timeline.** The guardrails bind from activation (Review → Accepted → Active per LLP 0000/0001), per the activation matrix in §Enforcement — not all at once: each obligation is classified there as an activation prerequisite, a non-regression constraint on new or stabilized contracts, or a grandfathered exception with a named retirement trigger. Activation has a normative, branch-complete prerequisite — reconciliation with the reset's recorded outcome and its successor Decisions:
 
@@ -47,7 +63,15 @@ Portability and convergence share most of their hard engineering: desktop window
 The load-bearing decisions point the right way, which is what makes the doors cheap to hold open:
 
 - **Mainline Linux destination, not AOSP** (LLP 0002, LLP 0039; a working direction recorded in Active LLP 0016): glibc + systemd, DRM/KMS + Mesa/Vulkan. On mainline-friendly PC hardware, the display/input/storage/GPU drivers that consume months of reverse-engineering on a phone are already done. (The LLP 0137 GKI/vendor-module substrate is an Accepted phone-lane bootstrap exception and does not change the destination — LLP 0137's own framing.)
-- **The app layer has strong portability leverage — not automatic neutrality.** App *source* (JS + responsive layout on the Expo path; Exact compiling to the scene-graph protocol per LLP 0141's direction) is ISA- and largely form-factor-neutral; Draft LLP 0032 specifies compiled Hermes bytecode as a derived artifact whose cache keys carry CPU architecture and device class, so multi-arch is designed as a cache dimension, not a redesign (no artifact service is implemented yet). What remains real work: `.xpk` native-module ABI metadata and arch-discriminated package objects (open in LLP 0009), the app/window contract (guardrail 8), and the long tail of apps that hardcode phone dimensions (LLP 0099's own caveat). Full Chromium is a committed direction (LLP 0016) and builds for every target ISA.
+- **The app layer has strong portability leverage — not automatic
+  neutrality.** Exact app source and its kernel/protocol are the primary
+  portability surface under LLP 0141; an activated Expo path adds JS plus
+  responsive layout through a separate host. Draft LLP 0032 specifies
+  compiled Hermes bytecode as a derived artifact whose cache keys carry CPU
+  architecture and device class. What remains real work includes `.xpk`
+  native-module ABI metadata, arch-discriminated package objects, the
+  app/window contract, and apps that hardcode phone dimensions. Full Chromium
+  is a committed direction and builds for every target ISA.
 - **The compositor is ours** (LLP 0007/0008 Drafts): window management can be a per-session *policy* rather than a baked-in identity, and the current scene code supports independently positioned, overlapping rectangular surfaces rather than maximized-only phone apps. But singleton framing is real today — LLP 0007's pipeline diagrams one global scene graph for "the entire screen" into one framebuffer; `RenderBackend::render` has no output identity; LLP 0063 publishes a single `next_vsync_ns` — so multi-output (and multi-clock) presentation is a **new requirement this principle registers** (guardrail 2), not an already-satisfied property. Likewise LLP 0006's text-rendering premise is high-DPI mobile panels; ordinary desktop monitors invalidate it, and that becomes a requirement when a desktop tier activates.
 - **Input is separated by design, and the code is a single-pointer scaffold today.** `product/input` deliberately uses one logical vocabulary (`Key`, `PointerPhase`) with touch to feed the same boundary "later" (the crate's own words). What's missing is a richer event model, not just vocabulary: pointer/device identity, capture and cancel, buttons, axes, modifiers, hover, IME composition — plus seat-scoped focus ownership and input provenance (guardrail 7), which become security-relevant before any desktop exists once remote sessions and agent-generated input are in play. The guardrail is that this model extends the shared boundary rather than forking per modality.
 - **The hardware seam is designed to generalize — but its current shape is phone-shaped.** LLP 0059's per-device Rust backend traits + declarative `device.toml` are an *intended seam*, not implemented architecture, and its package structure and trait inventory are phone-specific today (DT overlays, panel cutouts, modem, camera, haptics). The seam *concept* extends to a laptop, mini PC, or VM; the desktop-shaped inventory (boot/UEFI, seat/output, lid/AC, suspend) is registered design work for trigger time (open question 8), not an established design.
@@ -105,7 +129,12 @@ When a portability generalization measurably harms phone latency, power, memory,
 
 ## Non-goals
 
-- **Becoming a Linux distribution.** LLP 0004 §2's "Linux desktop compatibility is not a goal" stands. No X11, no distro package managers, no theming ecosystems. Expose on a desktop is Expose — Expo apps, web apps, Expose UI — on bigger hardware. Whether desktop mode later offers Wayland `xdg-shell` compatibility for native Linux apps is a real open question (raised in LLP 0099, with LLP 0007's Wayland-compatible path as the substrate context) — decided on its merits as a *feature*, the way Proton is a feature of SteamOS, not as an identity.
+- **Becoming a Linux distribution.** LLP 0004 §2's "Linux desktop
+  compatibility is not a goal" stands. No X11, distro package managers, or
+  theming ecosystems. Expose on a desktop is Expose—Exact apps, web apps,
+  Expose UI, and optional activated compatibility profiles—on bigger
+  hardware. Whether desktop mode later offers Wayland `xdg-shell`
+  compatibility for native Linux apps remains a separate feature decision.
 - **Broad hardware support.** When a desktop tier exists it is a strict, short hardware compatibility list with best-effort community status elsewhere. LLP 0059's ~0.1–0.2 FTE Supported-tier figure is a *phone-derived anchor, not a PC estimate* — the trigger-time Decision must produce a desktop-specific bill of materials, driver/firmware evidence, qualification matrix, install/update/recovery scope, and maintenance estimate. No discrete-GPU, printer, or peripheral long-tail commitments.
 - **Cross-ISA binary translation: no current commitment.** No Rosetta-style translation is planned or authorized; consistent with LLP 0099's scoping. (Stated as current scope, not a permanent prohibition — a future Decision could revisit it on product evidence.)
 - **A Mac commitment.** Apple Silicon via the Asahi stack is plausible *because* of the Vulkan/DRM/Mesa bet, and the demo value is high — but it is experimental/best-effort, revisited only after a generic-PC target works.
@@ -137,7 +166,13 @@ LLP 0004 §2 says "optimize for our hardware — we target specific devices." Th
 
 ## Reconciliation at activation
 
-Activation requires, in the same change: reconciliation with **LLP 0138's recorded terminal outcome and the applicable successor Decisions** per §Binding timeline's branch table (revising the phone-first commitment if the governing channel no longer retains a phone as the near-term product); a consistency check against **Active LLP 0016** (no entry contradicted; G3 maps 0016's classes unchanged and defers to 0016 on any conflict); and reconciliation of dependent Drafts — LLP 0099 (its minimized-lifecycle sketch is superseded by G3; product-code form-factor flags by G6; its app-facing desktop-context flag is *held open* by open question 9, not superseded; its deferral note is updated alongside this revision), LLP 0090 (presents docked-phone desktop mode as Studio's power mode; now an input to the rung-5/6 ranking rather than a contradiction), LLP 0141 (the Exact-primary UI direction and this document's app-layer claims should be checked for drift), and LLP 0059 (annotate the spec table and cost model as phone-scoped pending the desktop shapes this document registers).
+Activation requires, in the same change: reconciliation with **LLP 0138's
+recorded terminal outcome and the applicable successor Decisions** per the
+branch table; consistency checks against **Active LLP 0016 and LLP 0141**;
+and reconciliation of dependent Drafts—LLP 0099, LLP 0090, LLP 0059, and
+LLP 0144 if its proposed system-UI architecture affects portability. Active
+LLP 0141's Exact-primary/optional-Expo rule is authority, not a dependent
+Draft.
 
 ## Open questions
 

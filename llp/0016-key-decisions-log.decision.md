@@ -5,8 +5,8 @@
 **Systems:** OS, Graphics, Runtime, Security, Distribution, Communication, Networking, Input, Performance
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-07-22
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0141
+**Revised:** 2026-07-25
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0141, LLP 0142, LLP 0143, LLP 0144
 
 > **Authority note (2026-07-21, LLP 0137/0138 acceptance):** LLP 0137
 > (Accepted) revises the "mainline Linux, no Android kernel fork" working
@@ -20,6 +20,28 @@
 > Decision. The Pixel 10 Pro XL promotion to a co-lead evidence lane
 > (2026-04-30..2026-05-04, LLP 0120/0134) is recorded here retroactively; the
 > Pixel lanes are paused during the reset per LLP 0138.
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** LLP 0142
+> (Accepted) makes the Android-derived-dependency containment architecture
+> standing: mainline remains the destination (Tier 1 target state); Android
+> common/GKI kernels and pinned stock-KMI modules are governed Tier 2/3
+> substrates requiring Accepted per-device admission on every device. Tier 4
+> vendor islands remain outside Supported and Reference eligibility, and
+> Reference critical backends are native-only — the telephony "Android
+> compat bridge" sketch in this log is subject to those ceilings. LLP 0142's
+> ledgers and hard redlines govern every entry here that touches
+> Android-derived dependencies.
+
+> **Direction and sequencing amendment (2026-07-25):** Exact's kernel and
+> protocol are the primary UI foundation. Exact Native is the preferred
+> system-UI substrate to investigate under Draft LLP 0144, not an Active shell
+> mandate. Expo/React Native remains a separate secondary
+> compatibility tier. The former Hermes/Fabric host slice is preserved as
+> secondary-tier evidence but is no longer the current renderer-host gate.
+> Hermes remains Exact's JS/worklet engine and the future Expo runtime. Draft
+> LLP 0143 records the proposed next bounded Exact host vertical, but its
+> current pin lacks the required public streaming session/action API and must
+> be amended and repinned before acceptance.
 
 ## Summary
 
@@ -50,13 +72,20 @@ Current working direction from LLP 0091 and LLP 0104. The schedule-driving goal 
 
 **Accepted in LLP 0005.** Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
 
-### App framework: Exact primary, Expo secondary but first-class
+### App framework: Exact primary; Expo optional secondary compatibility
 
-Current working direction from LLP 0141 (2026-07-22, r2 2026-07-23). Exact (the Rust-kernel application framework at `~/projects/exact`, with the Contract UI language and React-family adapters) is the primary app framework; this supersedes the earlier Expo-primary framework choice. Expo/React Native is a first-class secondary path running **as React Native** (Hermes/Fabric/Yoga) on an Expose RN host — not on the Exact kernel; the tiers share Expose's framework-neutral service contracts, capability broker, `.xpk` packaging, and the LLP 0008 compositor contract. Expose system APIs are framework-neutral service contracts first; Exact bindings are authored first and Expo adapters bind the same implementations. Standing gate: a pinned real published Expo app runs on Expose from its published bundle with no code changes (corpus and version pinning defined in LLP 0141). This also supersedes earlier descriptions of Exact as "a layout engine."
+Active decision from LLP 0141, reconciled 2026-07-25. Exact (the Rust-kernel application framework at `~/projects/exact`, with the Contract UI language and React-family adapters) is the primary app framework; this supersedes the earlier Expo-primary framework choice. Expo/React Native is an optional secondary compatibility tier running **as React Native** (Hermes/Fabric/Yoga) on an Expose RN host — not on the Exact kernel. When activated, the tiers share Expose's framework-neutral service contracts, capability broker, `.xpk` packaging, and the LLP 0008 compositor contract. Expose system APIs are framework-neutral service contracts first; Exact bindings are authored first, and an activated Expo profile binds the same implementations. Its conformance gate remains a pinned real published Expo app running from its published bundle with no code changes. That is not the current renderer-host gate, and core Expose/Exact releases do not wait for it. This also supersedes earlier descriptions of Exact as "a layout engine."
 
-### System shell: Exact Native, no JS runtime in shell processes
+### Exact Native system UI: preferred Draft direction, not an Active mandate
 
-Current working direction from LLP 0141 (2026-07-22, r2 2026-07-23). Shell surfaces are built with Exact Native (Rust on the Exact kernel, no JavaScript engine in-process) under a two-mode hosting model: compositor-embedded kernel instances for input/boot-critical surfaces (status bar, lock screen, notification shade, quick settings, incoming call, system keyboard — preserving LLP 0014's zero-IPC keyboard claim), and separate Exact Native processes for launcher and setup wizard. The Settings app proper is an ordinary Exact app, not shell. Compositor-native motion (LLP 0008) is the designated no-JS motion story, subject to LLP 0141's mandatory-interaction coverage bar. Memory/boot-time benefits are benchmark obligations (paired Hermes baselines, PSS/private-dirty and cold/warm scenarios separated), not assumptions. Hardens on LLP 0141's evidence-class adoption ladder (renderer-host vertical, no-Hermes packaging, mobile IME/accessibility evidence, crash/recovery); does not alter LLP 0137/0138 reset priorities, whose Workstream C Hermes/Fabric slice continues as Expo-tier evidence.
+Owner direction establishes Exact Native as useful for building the OS, not a
+blanket shell architecture. Draft LLP 0144 proposes separate Exact Native
+processes as the default containment boundary, keyboard-only investigation of
+compositor embedding, an independent recovery boundary, and compositor-native
+motion. None of those placement or promotion rules is Active yet. The first
+renderer-host evidence is also blocked before acceptance: Draft LLP 0143 must
+be repinned after Exact exposes a public canonical streaming
+host-session/action API.
 
 ### Graphics: Vulkan + Skia (start), Vello (track)
 
@@ -68,11 +97,18 @@ Lean toward a custom compositor, but bootstrap with whatever gets pixels on scre
 
 ### GPU access model: standard Linux/Mesa in v1
 
-Current working direction from LLP 0002 and LLP 0063. Expose keeps the standard Linux DRM/Mesa model for GPU access in v1. Native apps and Expo apps use normal per-process Vulkan/OpenGL access; Expose is not assuming a restartable GPU daemon or service-mediated submission path.
+Current working direction from LLP 0002 and LLP 0063. Expose keeps the standard Linux DRM/Mesa model for GPU access in v1. Exact apps, native binaries, and any activated Expo apps use normal per-process Vulkan/OpenGL access; Expose is not assuming a restartable GPU daemon or service-mediated submission path.
 
-### Hermes: per-app, not shared
+### Hermes: Exact JS/worklet engine, per-app and not shared
 
-Each Expo app runs its own Hermes instance. Simpler security model, simpler isolation, no shared-state complexity. The memory cost is acceptable. Scope note (LLP 0141): this governs the app tier only — shell processes carry no JS runtime at all, and whether Exact-tier apps run on Hermes or Exact's `ibex` runtime is an open question for the LLP 0062 successor decision.
+Hermes is the engine embedded by Exact's `ibex` runtime layer for Exact JS/TS
+profiles and the engine used for custom UI worklets. Runtime state remains
+per-app rather than shared across apps. Exact Native profiles carry no JS
+runtime; Draft LLP 0144 decides whether and where they become system UI. A
+future Expo/React Native compatibility host also uses per-app Hermes; bringing
+up Fabric is a separate secondary-tier activation decision, not the present
+engine or renderer-host gate. LLP 0062 owns engine strategy and keeps the
+runtime-host layer distinct from the engine itself.
 
 ### Perceived speed: readiness over residency
 
@@ -92,11 +128,11 @@ Current working direction from LLP 0073. Expose should support installable web a
 
 ### Expo SDK: adapters for Expose
 
-The Expo SDK will target Expose via adapters — each SDK module gets an Expose native implementation. Assessed as very doable given familiarity with the Expo SDK internals. The existing iOS and Android implementations provide reference but Expose implementations will be native. Refined by LLP 0141 (r3): the canonical authority is Expose's framework-neutral service contracts; the Expo SDK adapters and the Exact module bindings are peer bindings over the same native service implementations (Exact's binding is authored first).
+The canonical authority is Expose's framework-neutral service contracts. Exact bindings are authored first. When the secondary compatibility tier is activated, Expo SDK adapters bind those same native service implementations; the existing iOS and Android implementations remain useful references, but Expo adapter delivery is not on the current Exact renderer-host critical path.
 
 ### UIKitCompat scope: Level 0/1 first
 
-Current working direction from LLP 0061. v1 planning assumes Swift/Objective-C toolchain support plus Foundation-level portability first. Level 2 UIKit-style app portability is a later expansion and must not block core Expo SDK, browser, telephony, camera, or readiness work.
+Current working direction from LLP 0061. v1 planning assumes Swift/Objective-C toolchain support plus Foundation-level portability first. Level 2 UIKit-style app portability is a later expansion and must not block the primary Exact renderer-host and shell path, browser, telephony, camera, or readiness work.
 
 ### On-device development: launch-adjacent, non-blocking
 
@@ -116,7 +152,7 @@ Current working direction from LLP 0006, LLP 0092, LLP 0093, LLP 0094, and LLP 0
 
 ### Instant app loading / URL-based apps
 
-Current working direction: pursue this as a key differentiator for the platform — apps loadable on-demand from URLs, cached locally after first load. Build on Expo's existing OTA update infrastructure, but keep the security model explicitly open until it has its own settled design.
+Current working direction: pursue this as a key differentiator for the platform — apps loadable on-demand from URLs, cached locally after first load. Build the authority on Expose's signed package/update manifests and content-addressed store. A future Expo compatibility adapter may reuse appropriate Expo OTA transport and tooling patterns, but does not own the primary update contract. Keep the security model explicitly open until it has its own settled design.
 
 ### Architecture principles
 

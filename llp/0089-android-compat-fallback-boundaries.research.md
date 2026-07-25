@@ -5,13 +5,24 @@
 **Systems:** Android Compatibility, Device Support, Telephony, Camera, Power Management
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-10
-**Related:** LLP 0002, LLP 0018, LLP 0019, LLP 0058, LLP 0059
+**Related:** LLP 0002, LLP 0018, LLP 0019, LLP 0058, LLP 0059, LLP 0142
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** LLP 0137's bounded
 > display island for the Nothing 4a Pro (window ending 2026-08-19) is a named
 > departure from this document's display-stays-native boundary. Codification
 > into standing guidance remains conditional on the island proving viable, per
 > this document, and requires the standing RFC LLP 0137 mandates.
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** LLP 0142
+> (Accepted) is that standing RFC. It adopts this document's tier-sensitive
+> posture as binding ceilings (Reference: native-only critical backends;
+> Tier 4 outside Supported and Reference; Community/Basic Tier 4 needs a
+> distribution Decision) and refines the display boundary to
+> ownership-vs-containment: a contained island behind a no-bypass broker is
+> admissible only by Accepted per-device Decision, while vendor ownership of
+> composition, input, lifecycle, or policy remains a hard redline.
+> Behavioral-parity passes alone can never promote a Tier 4 backend to
+> Supported.
 
 ## Summary
 

@@ -5,7 +5,7 @@
 **Systems:** OS, Kernel, Security
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-04-08
-**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0060, LLP 0115
+**Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0060, LLP 0115, LLP 0142
 
 > **Authority note (2026-07-21, LLP 0137 acceptance):** This document's
 > caution against depending on proprietary out-of-tree modules is exceptioned,
@@ -13,6 +13,15 @@
 > substrate — under the pinned Stock-KMI kernel-module contract (fail-closed
 > load, autoload seal, provenance) of LLP 0137. The upstream-oriented end
 > state is unchanged.
+
+> **Authority note (2026-07-25, LLP 0142 acceptance):** The dated
+> exception above is superseded by a standing graded regime: under LLP 0142
+> (Accepted), Tier 3 stock-KMI modules are admissible on any device only
+> through an Accepted per-device admission Decision with KMI/ABI evidence, a
+> content-addressed gravity ratchet, and fail-closed load rules; firmware
+> blobs are measured Ledger B entries behind an affirmative pre-action
+> rights determination, not merely "a separate compromise." This document's
+> upstream-oriented recommendation remains the Tier 1 target state.
 
 ## Summary
 

@@ -147,6 +147,10 @@ residue for the companion Spec / registry work:
 6. Repair the 15 stale `@ref LLP 0099` → LLP 0122 annotations (0138's
    mechanical link gate).
 
-**Owner action:** accept under LLP 0001 when ready; the acceptance change
-carries the amendment sweep above plus the criterion-4 additions
-(LLP 0104, LLP 0118).
+**Accepted 2026-07-25** by Charlie Cheever; the atomic acceptance change
+executed the twelve-document sweep, the criterion-4 additions (LLP 0104,
+LLP 0118), and the round-6 editorial fixes — see
+`llp/acceptance-records/2026-07-25-llp-0142-acceptance.md`. This ticket
+stays open for the numbered implementation-phase residue above (companion
+Spec / registry work and the `@ref LLP 0099` → 0122 repairs); close it when
+those land or graduate into the companion Plan.

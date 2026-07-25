@@ -5,8 +5,8 @@
 **Systems:** Product, D6, Stage0, Runtime, Compositor, Security, Build, Operations, LLP
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-20
-**Revised:** 2026-07-21
-**Related:** LLP 0000, LLP 0001, LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0016, LLP 0039, LLP 0058, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0110, LLP 0112, LLP 0118, LLP 0120, LLP 0125, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0137, docs/d6-on-device-shell-demo.md, docs/d6-fleet/board.md, docs/d6-fleet/lanes/n-clear.md
+**Revised:** 2026-07-25
+**Related:** LLP 0000, LLP 0001, LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0016, LLP 0039, LLP 0058, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0110, LLP 0112, LLP 0118, LLP 0120, LLP 0125, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0137, LLP 0142, docs/d6-on-device-shell-demo.md, docs/d6-fleet/board.md, docs/d6-fleet/lanes/n-clear.md
 
 > **Accepted 2026-07-21.** Owner approval: Charlie Cheever, by direct
 > instruction to execute LLPs 0137/0138 (2026-07-21). Acceptance-checklist
@@ -902,3 +902,77 @@ The exact host foundation and provisional fallback hardware target are day-7
 deliverables with a default: choose the smallest proven host scaffolding that
 supports the Must slice, and keep the product host-driven if no physical target
 clears admission in time. Their absence must not reopen the plan's scope.
+
+## 2026-07-25 post-acceptance addendum: Workstream C disposition
+
+This addendum records a later owner disposition without rewriting the Accepted
+Plan's history, dates, or original success criteria. In this section,
+“Outcome 2” means **the bounded Hermes/Fabric gate's reproducible-blocker
+outcome under Workstream C**, not the unrelated D6/substrate Outcome 2 in the
+terminal-outcome table.
+
+### Bounded Hermes/Fabric gate closed at Outcome 2
+
+Charlie Cheever closed the bounded Hermes/Fabric gate at Workstream C Outcome
+2 on 2026-07-25. The frozen host/static evidence is:
+
+- `docs/hermes-fabric-host-gate.md`, including the reviewed pins, explicit
+  acquisition stop boundary, evidence classes, and earliest named blocker;
+- `tools/hermes-fabric-gate/input.lock` and `verify.py`, which provide the
+  offline pin and artifact-schema verifier while retaining the explicit
+  build-ready activation fence;
+- `scripts/test-hermes-fabric-host-gate.sh`, which runs the static, artifact,
+  and builder command-contract fixtures; and
+- `product/fabric-adapter`, whose strict synthetic round-trip and negative
+  fixtures remain labeled `SyntheticNonCredit`.
+
+The earliest unresolved boundary is **pinned upstream dependency/build**. No
+creditable C++ Hermes/Fabric/Yoga runner was built, and the synthetic adapter
+does not prove the Expo product thesis. That limitation is the reason this is
+Outcome 2 rather than the complete round trip.
+
+The frozen record is reproducible and remains available if a future release
+elects to claim Expo compatibility. Its next experiment remains the bounded
+one already named in `docs/hermes-fabric-host-gate.md`: provide an admitted
+OCI executor, produce and retain the reviewed derived image and source-derived
+dependency closures, activate the exact-image fixture in a reviewed change,
+then attempt the pinned real runner. Owner: Charlie Cheever. The required
+dated follow-up is recorded as **2026-08-12**; it is an owner reconsideration
+date, not an automatic restart, authorization, or schedule-driving gate.
+Resuming the experiment requires a new owner action tied to an actual Expo
+compatibility claim or a separately authorized comparison; core Expose/Exact
+releases do not wait for it under LLP 0141.
+
+### Owner-directed WIP substitution
+
+Charlie Cheever directed that Exact become the official and primary way to
+make UI for Expose, that Expo/React Native become a secondary option, and that
+the project focus on Exact and Exact Native. The Workstream C WIP slot is
+therefore offered to
+`llp/0143-exact-native-expose-host-vertical.plan.md` instead of further
+Hermes/Fabric acquisition.
+
+LLP 0143 is still `Draft`. This addendum records priority and substitution; it
+does not accept the new Plan. Implementation begins only after Charlie
+Cheever explicitly accepts the **exact bytes** of LLP 0143 and the repository
+records that identity while changing its status. If LLP 0143 is not accepted,
+the slot remains empty rather than reverting implicitly to Hermes/Fabric work.
+
+## Addendum (2026-07-25): LLP 0142 standing architecture accepted
+
+LLP 0142 (Accepted 2026-07-25) is the standing Android-compatibility
+containment architecture mandated by LLP 0137. For this Plan:
+
+- LLP 0142 schedules no work and introduces no reset-window workstream; its
+  companion implementation Plan is post-reset work, or an explicit exception
+  under this Plan's paused-work rules with the required owner, budget, and
+  signal fields. The work-in-progress limit is unchanged.
+- This Plan is cited by LLP 0142 as the operative authority for
+  write-capable Stage0 execution during the reset (Workstream B item 12 and
+  the imported LLP 0134 obligations); the lane documents remain historical
+  provenance, not operative authority, for the frozen `target-runtime`
+  legacy set.
+- The reset-close document-reconciliation set gains LLP 0142: the close-out
+  record must reconcile LLP 0137's 2026-08-26 carrier obligation against
+  LLP 0142's persistent-obligation table (transfer pinned
+  obligation-by-obligation, or LLP 0137 remains governing).
