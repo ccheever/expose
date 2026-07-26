@@ -797,3 +797,33 @@ though the installed key record was ASCII. Both markers remained absent. The
 comment is now ASCII, validation still requires the complete file and sole key
 record to be strict ASCII, and a fixture reads and validates the actual
 checked-in pinned-key file.
+
+## LLP 0147 DeveloperPixelProof tranche
+
+<!-- @ref LLP 0147#timebox-and-outcomes — this is the separate append-only
+16-person-hour ledger for the non-credit Ubuntu Exact pixel tranche. -->
+
+**Accepted Plan:** pre-acceptance blob
+`49459f918f60eb4ffdcef2d98c45e8196dde48ae`; accepted status-only blob
+`bbe40282b7ef232c333d42a88e35d55a2dd59505`.
+
+**Acceptance record:**
+`llp/acceptance-records/2026-07-26-llp-0147-acceptance.md`.
+
+**Evidence class:** `DeveloperPixelProof`.
+`llp_0143_credited_admission=false`,
+`pinned_real_producer_host_credit=false`,
+`complete_read_set_observed=false`, and
+`complete_exec_set_observed=false`.
+
+**Budget:** 16.00 person-hours hard cap beginning
+`2026-07-26T05:39:50Z`. Waiting for owner input or external state is not
+charged. Concurrent worker time is additive. Never rewrite a charged row;
+append a correction row when needed.
+
+### LLP 0147 append-only person-hour ledger
+
+| Start UTC | End UTC | Worker | Activity | Hours | Cumulative | Remaining | Evidence |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| 2026-07-26T05:39:50Z | 2026-07-26T05:39:50Z | Charlie Cheever / Codex | Exact-blob acceptance, reviewed presenter authority, and attended-run grant recorded; no implementation, transfer, package mutation, build, or run | 0.00 | 0.00 | 16.00 | LLP 0147 acceptance record |
+| 2026-07-26T05:39:50Z | 2026-07-26T05:41:51Z | Codex root | Status-only activation, acceptance-pin construction, governing-LLP orientation, and mandatory reviewer-condition mapping | 0.03 | 0.03 | 15.97 | accepted Plan hash and acceptance record |

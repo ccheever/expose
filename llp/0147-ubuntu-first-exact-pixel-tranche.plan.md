@@ -1,7 +1,7 @@
 # LLP 0147: Ubuntu-First Exact Pixel Tranche
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Accepted
 **Systems:** Product, Exact Native, Graphics, Input, Semantics, Build, Evidence
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-25
