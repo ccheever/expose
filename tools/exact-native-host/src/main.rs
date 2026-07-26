@@ -41,11 +41,19 @@ type Result<T> = std::result::Result<T, String>;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
-// @ref LLP 0149#normative-baseline-and-allowed-delta — successor process
-// identities use a fresh namespace without changing the shared viewport.
-const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0149_TRANSIENT_UNIT";
+// @ref LLP 0150#normative-baseline-and-allowed-delta — the successor uses a
+// fresh process/unit namespace while preserving the inherited viewport.
+const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0150_TRANSIENT_UNIT";
 const COUNTER_PROTOCOL_SCHEMA: &str =
     "pkg:m2/protocol-frame#sha256:46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217";
+// @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
+// producer parity transaction has a fixed identity distinct from Sessions A/B.
+const SELF_CHECK_OWNER: Ownership = Ownership {
+    app: AppOwnerId(0x4558_504f_5347),
+    root: RootId(0x4558_4143_5403),
+    surface: SurfaceId(0x4558_5355_5248),
+    generation: Generation(3),
+};
 // @ref LLP 0147#admitted-pixel-transaction — the two real sessions share no
 // Expose owner, root, surface, or generation identity.
 const SESSION_A_OWNER: Ownership = Ownership {
@@ -171,10 +179,11 @@ fn validate_nonce(nonce: &str) -> Result<()> {
 }
 
 fn run_self_checks() -> Result<()> {
-    // @ref LLP 0149#exact-initial-ready-allowlist — V5 disables Cargo test
-    // targets, so the selected integration binary carries the exact initial
-    // pending-mount allowlist and its bounded adversarial corpus.
+    // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — V5
+    // disables Cargo test targets, so the selected integration binary carries
+    // the ordered 27-plus-6 self-check corpus.
     const HANDLER_ID: u32 = 0x0147;
+    let mut checks = Vec::with_capacity(33);
 
     require_counter_operations(
         &counter_ready_operation_fixture(HANDLER_ID),
@@ -182,22 +191,27 @@ fn run_self_checks() -> Result<()> {
         HANDLER_ID,
     )
     .map_err(|error| format!("positive ready allowlist self-check failed: {error}"))?;
+    checks.push("positive-ready-allowlist");
     require_counter_operations(
         &counter_interactive_operation_fixture(),
         CounterFrame::Interactive,
         HANDLER_ID,
     )
     .map_err(|error| format!("positive interactive allowlist self-check failed: {error}"))?;
+    checks.push("positive-interactive-allowlist");
     require_protocol_header(30, 30, 30, 0)
         .map_err(|error| format!("positive protocol-header self-check failed: {error}"))?;
+    checks.push("positive-protocol-header");
     require_self_check_rejection(
         "over-declared protocol header",
         require_protocol_header(31, 30, 30, 0),
     )?;
+    checks.push("over-declared-protocol-header");
     require_self_check_rejection(
         "under-declared protocol header",
         require_protocol_header(29, 30, 30, 0),
     )?;
+    checks.push("under-declared-protocol-header");
 
     let mut wrong_count = counter_ready_operation_fixture(HANDLER_ID);
     wrong_count.pop();
@@ -205,6 +219,7 @@ fn run_self_checks() -> Result<()> {
         "wrong operation count",
         require_counter_operations(&wrong_count, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("wrong-operation-count");
 
     let mut missing_repeated_root_create = counter_ready_operation_fixture(HANDLER_ID);
     missing_repeated_root_create.remove(22);
@@ -216,6 +231,7 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("missing-repeated-root-create");
 
     let mut unexpected_31st_operation = counter_ready_operation_fixture(HANDLER_ID);
     unexpected_31st_operation.push(ParsedOp::CreateView {
@@ -226,6 +242,7 @@ fn run_self_checks() -> Result<()> {
         "unexpected 31st operation",
         require_counter_operations(&unexpected_31st_operation, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("unexpected-31st-operation");
 
     let mut wrong_repeated_root_create_id = counter_ready_operation_fixture(HANDLER_ID);
     wrong_repeated_root_create_id[22] = ParsedOp::CreateView {
@@ -240,6 +257,7 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("wrong-repeated-root-create-id");
 
     let mut wrong_repeated_root_create_type = counter_ready_operation_fixture(HANDLER_ID);
     wrong_repeated_root_create_type[22] = ParsedOp::CreateView {
@@ -254,6 +272,7 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("wrong-repeated-root-create-type");
 
     let mut repeated_root_create_relocated_before = counter_ready_operation_fixture(HANDLER_ID);
     repeated_root_create_relocated_before.swap(21, 22);
@@ -265,6 +284,7 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("repeated-root-create-relocated-before");
 
     let mut repeated_root_create_relocated_after = counter_ready_operation_fixture(HANDLER_ID);
     repeated_root_create_relocated_after.swap(22, 23);
@@ -276,6 +296,7 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("repeated-root-create-relocated-after");
 
     let mut dirty_parent_flush_order_mutation = counter_ready_operation_fixture(HANDLER_ID);
     dirty_parent_flush_order_mutation.swap(23, 24);
@@ -287,15 +308,20 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("dirty-parent-flush-order-mutation");
 
+    let reconnect_snapshot = counter_reconnect_operation_fixture(HANDLER_ID);
+    require_increment_property_order(
+        &reconnect_snapshot,
+        13,
+        ["testId", "accessibilityLabel", "accessibilityRole"],
+    )
+    .map_err(|error| format!("reconnect property-order fixture drifted: {error}"))?;
     require_self_check_rejection(
         "reconnect snapshot as ready",
-        require_counter_operations(
-            &counter_reconnect_operation_fixture(HANDLER_ID),
-            CounterFrame::Ready,
-            HANDLER_ID,
-        ),
+        require_counter_operations(&reconnect_snapshot, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("reconnect-snapshot-as-ready");
 
     // @ref LLP 0149#why-the-caller-viewport-is-exact — Exact's 393x852
     // selection reference viewport is not the 320x240 external M2 viewport.
@@ -315,6 +341,7 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("reference-viewport-root-style-as-ready");
 
     let mut reference_viewport_layout_as_ready = counter_ready_operation_fixture(HANDLER_ID);
     reference_viewport_layout_as_ready[29] = ParsedOp::ComputeLayout {
@@ -330,13 +357,21 @@ fn run_self_checks() -> Result<()> {
             HANDLER_ID,
         ),
     )?;
+    checks.push("reference-viewport-layout-as-ready");
 
     let mut wrong_order = counter_ready_operation_fixture(HANDLER_ID);
     wrong_order.swap(13, 14);
+    require_increment_property_order(
+        &wrong_order,
+        12,
+        ["testId", "accessibilityRole", "accessibilityLabel"],
+    )
+    .map_err(|error| format!("inherited replay-order mutation drifted: {error}"))?;
     require_self_check_rejection(
         "replay/order mutation",
         require_counter_operations(&wrong_order, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("replay-order-mutation");
 
     let mut unsupported_node = counter_ready_operation_fixture(HANDLER_ID);
     unsupported_node[1] = ParsedOp::CreateView {
@@ -347,6 +382,7 @@ fn run_self_checks() -> Result<()> {
         "unsupported node",
         require_counter_operations(&unsupported_node, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("unsupported-node");
 
     let mut unsupported_style = counter_ready_operation_fixture(HANDLER_ID);
     unsupported_style[2] = ParsedOp::SetStyle {
@@ -357,6 +393,7 @@ fn run_self_checks() -> Result<()> {
         "unsupported style",
         require_counter_operations(&unsupported_style, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("unsupported-style");
 
     let mut unsupported_prop = counter_ready_operation_fixture(HANDLER_ID);
     unsupported_prop[3] = ParsedOp::SetProp {
@@ -368,6 +405,7 @@ fn run_self_checks() -> Result<()> {
         "unsupported property",
         require_counter_operations(&unsupported_prop, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("unsupported-property");
 
     let mut unsupported_event = counter_ready_operation_fixture(HANDLER_ID);
     unsupported_event[15] = ParsedOp::BindEvent {
@@ -379,6 +417,7 @@ fn run_self_checks() -> Result<()> {
         "unsupported event",
         require_counter_operations(&unsupported_event, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("unsupported-event");
 
     let mut unsupported_handler = counter_ready_operation_fixture(HANDLER_ID);
     unsupported_handler[15] = ParsedOp::BindEvent {
@@ -390,6 +429,7 @@ fn run_self_checks() -> Result<()> {
         "unsupported handler",
         require_counter_operations(&unsupported_handler, CounterFrame::Ready, HANDLER_ID),
     )?;
+    checks.push("unsupported-handler");
 
     let mut unsupported_layout = counter_interactive_operation_fixture();
     unsupported_layout[1] = ParsedOp::ComputeLayout {
@@ -401,44 +441,94 @@ fn run_self_checks() -> Result<()> {
         "unsupported layout",
         require_counter_operations(&unsupported_layout, CounterFrame::Interactive, HANDLER_ID),
     )?;
+    checks.push("unsupported-layout");
 
     let valid_nonce = "0".repeat(64);
     validate_nonce(&valid_nonce)
         .map_err(|error| format!("positive nonce validation self-check failed: {error}"))?;
+    checks.push("positive-nonce");
     require_self_check_rejection("short nonce", validate_nonce(&"0".repeat(63)))?;
+    checks.push("short-nonce");
     require_self_check_rejection("uppercase nonce", validate_nonce(&"A".repeat(64)))?;
+    checks.push("uppercase-nonce");
     require_self_check_rejection("non-hex nonce", validate_nonce(&"g".repeat(64)))?;
+    checks.push("non-hex-nonce");
+
+    run_real_rust_producer_ready_parity(&mut checks)?;
+
+    // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
+    // inherited replay mutation plus these four frames close all five
+    // non-authoritative permutations without changing any unrelated operation.
+    let mut typescript_property_order_as_ready = counter_ready_operation_fixture(HANDLER_ID);
+    typescript_property_order_as_ready[12..15].rotate_left(1);
+    require_increment_property_order(
+        &typescript_property_order_as_ready,
+        12,
+        ["accessibilityLabel", "accessibilityRole", "testId"],
+    )?;
+    require_self_check_rejection(
+        "typescript property order as ready",
+        require_counter_operations(
+            &typescript_property_order_as_ready,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+    checks.push("typescript-property-order-as-ready");
+
+    let mut property_order_label_testid_role_as_ready = counter_ready_operation_fixture(HANDLER_ID);
+    property_order_label_testid_role_as_ready.swap(12, 13);
+    require_increment_property_order(
+        &property_order_label_testid_role_as_ready,
+        12,
+        ["accessibilityLabel", "testId", "accessibilityRole"],
+    )?;
+    require_self_check_rejection(
+        "property order label testId role as ready",
+        require_counter_operations(
+            &property_order_label_testid_role_as_ready,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+    checks.push("property-order-label-testid-role-as-ready");
+
+    let mut property_order_role_testid_label_as_ready = counter_ready_operation_fixture(HANDLER_ID);
+    property_order_role_testid_label_as_ready[12..15].rotate_right(1);
+    require_increment_property_order(
+        &property_order_role_testid_label_as_ready,
+        12,
+        ["accessibilityRole", "testId", "accessibilityLabel"],
+    )?;
+    require_self_check_rejection(
+        "property order role testId label as ready",
+        require_counter_operations(
+            &property_order_role_testid_label_as_ready,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+    checks.push("property-order-role-testid-label-as-ready");
+
+    let mut property_order_role_label_testid_as_ready = counter_ready_operation_fixture(HANDLER_ID);
+    property_order_role_label_testid_as_ready.swap(12, 14);
+    require_increment_property_order(
+        &property_order_role_label_testid_as_ready,
+        12,
+        ["accessibilityRole", "accessibilityLabel", "testId"],
+    )?;
+    require_self_check_rejection(
+        "property order role label testId as ready",
+        require_counter_operations(
+            &property_order_role_label_testid_as_ready,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+    checks.push("property-order-role-label-testid-as-ready");
 
     let report = json!({
-        "checks": [
-            "positive-ready-allowlist",
-            "positive-interactive-allowlist",
-            "positive-protocol-header",
-            "over-declared-protocol-header",
-            "under-declared-protocol-header",
-            "wrong-operation-count",
-            "missing-repeated-root-create",
-            "unexpected-31st-operation",
-            "wrong-repeated-root-create-id",
-            "wrong-repeated-root-create-type",
-            "repeated-root-create-relocated-before",
-            "repeated-root-create-relocated-after",
-            "dirty-parent-flush-order-mutation",
-            "reconnect-snapshot-as-ready",
-            "reference-viewport-root-style-as-ready",
-            "reference-viewport-layout-as-ready",
-            "replay-order-mutation",
-            "unsupported-node",
-            "unsupported-style",
-            "unsupported-property",
-            "unsupported-event",
-            "unsupported-handler",
-            "unsupported-layout",
-            "positive-nonce",
-            "short-nonce",
-            "uppercase-nonce",
-            "non-hex-nonce"
-        ],
+        "checks": checks,
         "complete_exec_set_observed": false,
         "complete_read_set_observed": false,
         "evidence_class": "DeveloperPixelProof",
@@ -464,6 +554,241 @@ fn require_self_check_rejection(label: &str, result: Result<()>) -> Result<()> {
     } else {
         Err(format!("{label} self-check was unexpectedly admitted"))
     }
+}
+
+// @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — compare
+// the actual pinned Rust producer with the hand-authored slice and stale
+// TypeScript order before accepting or shutting down the staged projection.
+fn run_real_rust_producer_ready_parity(checks: &mut Vec<&'static str>) -> Result<()> {
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNative,
+        generation: SELF_CHECK_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("real Rust producer parity startup failed: {error}"))?;
+
+    // Until every comparison passes, `?` deliberately enters this session's
+    // targeted Drop/reap path. The canonical transient unit supplies the
+    // external watchdog; this synchronous cleanup is not claimed bounded.
+    let worker_pid = exact.worker_process_id();
+    if worker_pid == std::process::id() {
+        return Err("real Rust producer parity did not start a distinct worker".into());
+    }
+    let host_identity = process_identity(std::process::id())?;
+    let worker_identity = process_identity(worker_pid)?;
+    require_same_executable(&host_identity, &worker_identity)?;
+
+    if initial.stage != ExternalProjectionStage::Ready
+        || initial.fixture_id != RUST_FIXTURE_ID
+        || initial.root_id != EXACT_COUNTER_ROOT_ID
+        || initial.producer != "rust-native"
+        || initial.generation != SELF_CHECK_OWNER.generation.0
+        || !initial.diagnostics.is_empty()
+    {
+        return Err("real Rust producer parity projection identity drifted".into());
+    }
+    let issued_handler_id = initial
+        .handler(EXACT_COUNTER_HANDLER_TEST_ID)
+        .ok_or_else(|| "real Rust producer parity omitted its issued handler".to_owned())?
+        .handler_id();
+    if issued_handler_id == 0 {
+        return Err("real Rust producer parity issued the reserved zero handler".into());
+    }
+
+    let frame = match initial.protocol_frames.as_slice() {
+        [frame]
+            if frame.kind == ExternalProtocolFrameKind::FullSnapshot
+                && frame.generation == SELF_CHECK_OWNER.generation.0
+                && frame.payload_schema == COUNTER_PROTOCOL_SCHEMA =>
+        {
+            frame
+        }
+        _ => {
+            return Err(
+                "real Rust producer parity did not emit one exact FullSnapshot frame".into(),
+            )
+        }
+    };
+    let decoded = HostInterpositionFrame::decode(&frame.payload)
+        .map_err(|error| format!("real Rust producer parity decode failed: {error}"))?;
+    let header_tuple = (
+        decoded.declared_op_count(),
+        decoded.decoded_op_count(),
+        decoded.operations().len(),
+        decoded.root_id(),
+    );
+    if header_tuple != (30, 30, 30, 0) {
+        return Err(format!(
+            "real Rust producer parity header tuple drifted: {header_tuple:?}"
+        ));
+    }
+    require_protocol_header(
+        decoded.declared_op_count(),
+        decoded.decoded_op_count(),
+        decoded.operations().len(),
+        decoded.root_id(),
+    )?;
+    require_counter_operations(decoded.operations(), CounterFrame::Ready, issued_handler_id)
+        .map_err(|error| format!("real Rust producer parity full-frame matcher failed: {error}"))?;
+
+    let expected_ready = counter_ready_operation_fixture(issued_handler_id);
+    let actual_slice = decoded
+        .operations()
+        .get(12..16)
+        .ok_or_else(|| "real Rust producer parity omitted operations 12 through 15".to_owned())?;
+    let expected_slice = &expected_ready[12..16];
+    require_same_increment_operation_slice(actual_slice, expected_slice).map_err(|error| {
+        format!("real Rust producer differs from the corrected Ready fixture: {error}")
+    })?;
+
+    // normalize_projection repeats strict decoding, the complete Ready
+    // matcher, and application through a fresh Exact kernel.
+    let candidate = normalize_projection(SELF_CHECK_OWNER, &[], &initial)?;
+    if candidate.projection.ownership != SELF_CHECK_OWNER
+        || candidate.projection.state != CounterState::Count0
+    {
+        return Err("real Rust producer parity normalized to the wrong owner or state".into());
+    }
+    checks.push("positive-real-rust-producer-ready-parity");
+
+    let stale_typescript_slice = typescript_increment_operation_fixture(issued_handler_id);
+    if increment_operation_slices_equal(actual_slice, &stale_typescript_slice) {
+        return Err(
+            "real Rust producer unexpectedly equals the stale TypeScript property order".into(),
+        );
+    }
+    checks.push("typescript-fixture-rejected-by-real-producer-parity");
+
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("real Rust producer parity acceptance failed: {error}"))?;
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("real Rust producer parity shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("real Rust producer parity shutdown did not bind the exact worker".into());
+    }
+    Ok(())
+}
+
+fn typescript_increment_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
+    vec![
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "accessibilityLabel".into(),
+            value: PropValue::String("Increment".into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "accessibilityRole".into(),
+            value: PropValue::String("button".into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
+        },
+        ParsedOp::BindEvent {
+            view_id: 4,
+            event_type: EventType::Press,
+            handler_id,
+        },
+    ]
+}
+
+fn require_same_increment_operation_slice(
+    actual: &[ParsedOp],
+    expected: &[ParsedOp],
+) -> Result<()> {
+    if increment_operation_slices_equal(actual, expected) {
+        Ok(())
+    } else {
+        Err(format!("actual={actual:?}, expected={expected:?}"))
+    }
+}
+
+fn increment_operation_slices_equal(left: &[ParsedOp], right: &[ParsedOp]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(left, right)| match (left, right) {
+                (
+                    ParsedOp::SetProp {
+                        view_id: left_view,
+                        key: left_key,
+                        value: left_value,
+                    },
+                    ParsedOp::SetProp {
+                        view_id: right_view,
+                        key: right_key,
+                        value: right_value,
+                    },
+                ) => left_view == right_view && left_key == right_key && left_value == right_value,
+                (
+                    ParsedOp::BindEvent {
+                        view_id: left_view,
+                        event_type: left_event,
+                        handler_id: left_handler,
+                    },
+                    ParsedOp::BindEvent {
+                        view_id: right_view,
+                        event_type: right_event,
+                        handler_id: right_handler,
+                    },
+                ) => {
+                    left_view == right_view
+                        && left_event == right_event
+                        && left_handler == right_handler
+                }
+                _ => false,
+            })
+}
+
+fn require_increment_property_order(
+    operations: &[ParsedOp],
+    start: usize,
+    expected_keys: [&str; 3],
+) -> Result<()> {
+    let property_slice = operations
+        .get(start..start + expected_keys.len())
+        .ok_or_else(|| format!("increment property slice {start}..{} is absent", start + 3))?;
+    for (offset, (operation, expected_key)) in property_slice.iter().zip(expected_keys).enumerate()
+    {
+        let expected_value = match expected_key {
+            "testId" => EXACT_COUNTER_HANDLER_TEST_ID,
+            "accessibilityLabel" => "Increment",
+            "accessibilityRole" => "button",
+            _ => return Err(format!("unsupported expected property key {expected_key}")),
+        };
+        if !matches!(
+            operation,
+            ParsedOp::SetProp {
+                view_id,
+                key,
+                value: PropValue::String(value),
+            } if *view_id == 4 && key == expected_key && value == expected_value
+        ) {
+            return Err(format!(
+                "increment property operation {} differs: {operation:?}",
+                start + offset
+            ));
+        }
+    }
+    Ok(())
 }
 
 impl ProducerThread {
@@ -1689,6 +2014,8 @@ fn require_protocol_header(
 // @ref LLP 0149#exact-initial-ready-allowlist — initial startup publishes the
 // pending mount batch, including the repeated root create at operation 22 and
 // first-seen dirty-parent flush order; it is not the reconnect snapshot.
+// @ref LLP 0150#exact-initial-ready-allowlist — Rust preserve-order lowering
+// fixes the increment slice as testId, label, role, then the issued binding.
 fn counter_ready_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
     vec![
         ParsedOp::CreateView {
@@ -1744,6 +2071,11 @@ fn counter_ready_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
         },
         ParsedOp::SetProp {
             view_id: 4,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
             key: "accessibilityLabel".into(),
             value: PropValue::String("Increment".into()),
         },
@@ -1751,11 +2083,6 @@ fn counter_ready_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
             view_id: 4,
             key: "accessibilityRole".into(),
             value: PropValue::String("button".into()),
-        },
-        ParsedOp::SetProp {
-            view_id: 4,
-            key: "testId".into(),
-            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
         },
         ParsedOp::BindEvent {
             view_id: 4,
@@ -1824,8 +2151,9 @@ fn counter_ready_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
     ]
 }
 
-// @ref LLP 0149#exact-initial-ready-allowlist — preserve the old 29-operation
-// reconnect/postorder shape only as a negative Ready fixture.
+// @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — preserve
+// the 29-operation reconnect/postorder shape only as a negative Ready fixture,
+// but model its own operations 13–15 with the authoritative Rust order.
 fn counter_reconnect_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
     vec![
         ParsedOp::CreateView {
@@ -1885,6 +2213,11 @@ fn counter_reconnect_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
         },
         ParsedOp::SetProp {
             view_id: 4,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
             key: "accessibilityLabel".into(),
             value: PropValue::String("Increment".into()),
         },
@@ -1892,11 +2225,6 @@ fn counter_reconnect_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
             view_id: 4,
             key: "accessibilityRole".into(),
             value: PropValue::String("button".into()),
-        },
-        ParsedOp::SetProp {
-            view_id: 4,
-            key: "testId".into(),
-            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
         },
         ParsedOp::BindEvent {
             view_id: 4,
@@ -1998,10 +2326,9 @@ fn require_counter_operations(
     frame: CounterFrame,
     handler_id: u32,
 ) -> Result<()> {
-    // @ref LLP 0149#exact-initial-ready-allowlist — this is the exact
-    // producer-specific initial pending-mount transaction, not a general Exact
-    // opcode filter or reconnect snapshot. WIDTH/HEIGHT are the caller-owned
-    // viewport; the Exact selection reference viewport is inadmissible.
+    // @ref LLP 0150#exact-initial-ready-allowlist — this is the exact Rust
+    // producer-specific initial pending-mount transaction, not a property map,
+    // general opcode filter, or reconnect snapshot.
     let admitted = match frame {
         CounterFrame::Ready if operations.len() == 30 => [
             is_create(&operations[0], 0, NodeType::View),
@@ -2016,9 +2343,9 @@ fn require_counter_operations(
             is_style(&operations[9], 3, 0x0800_8000_0000_0000, 0x100),
             is_create(&operations[10], 4, NodeType::Pressable),
             is_style(&operations[11], 4, 0x1000_0030_a004_43c0, 0x300),
-            is_prop_string(&operations[12], 4, "accessibilityLabel", "Increment"),
-            is_prop_string(&operations[13], 4, "accessibilityRole", "button"),
-            is_prop_string(&operations[14], 4, "testId", EXACT_COUNTER_HANDLER_TEST_ID),
+            is_prop_string(&operations[12], 4, "testId", EXACT_COUNTER_HANDLER_TEST_ID),
+            is_prop_string(&operations[13], 4, "accessibilityLabel", "Increment"),
+            is_prop_string(&operations[14], 4, "accessibilityRole", "button"),
             is_bind_press(&operations[15], 4, handler_id),
             is_create(&operations[16], 5, NodeType::Text),
             is_style(&operations[17], 5, 0x0000_0000_0004_4000, 0x300),
@@ -2216,9 +2543,9 @@ fn parse_counter_semantics(value: &Value) -> Result<Vec<SemanticRow>> {
         json!({"testId": EXACT_COUNTER_COUNT_TEST_ID}),
         json!({}),
         json!({
+            "testId": EXACT_COUNTER_HANDLER_TEST_ID,
             "accessibilityLabel": "Increment",
-            "accessibilityRole": "button",
-            "testId": EXACT_COUNTER_HANDLER_TEST_ID
+            "accessibilityRole": "button"
         }),
         json!({}),
         json!({}),
@@ -2686,7 +3013,9 @@ fn process_identity(pid: u32) -> Result<ProcessIdentity> {
     // the exact transient-unit cgroup.
     let transient_unit = env::var(TRANSIENT_UNIT_ENV)
         .map_err(|_| format!("{TRANSIENT_UNIT_ENV} is required for process identity"))?;
-    if !transient_unit.starts_with("expose-llp0149-")
+    // @ref LLP 0150#normative-baseline-and-allowed-delta — predecessor unit
+    // authority is inadmissible even when all process evidence otherwise joins.
+    if !transient_unit.starts_with("expose-llp0150-")
         || transient_unit.len() > 96
         || !transient_unit
             .bytes()

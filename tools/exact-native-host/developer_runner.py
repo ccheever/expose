@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed developer-only orchestration for LLP 0149.
+"""Fail-closed developer-only orchestration for LLP 0150.
 
 This runner deliberately produces ``DeveloperPixelProof`` only.  It reuses
 the owner-approved V5 inputs, but it never imports the LLP 0143 credited
@@ -44,26 +44,26 @@ from typing import Any, Callable, Iterable, Mapping, MutableSequence, Sequence
 SCRIPT_PATH = Path(__file__).absolute()
 ROOT = SCRIPT_PATH.parent.resolve()
 REPOSITORY_ROOT = ROOT.parents[1]
-PLAN = Path("llp/0149-exact-caller-viewport-ready-retry.plan.md")
-ACCEPTANCE_RECORD = Path("llp/acceptance-records/2026-07-26-llp-0149-acceptance.md")
+PLAN = Path("llp/0150-exact-rust-property-order-ready-retry.plan.md")
+ACCEPTANCE_RECORD = Path("llp/acceptance-records/2026-07-26-llp-0150-acceptance.md")
 PRESENTER_MANIFEST = Path(
     "tools/exact-native-host/developer-presenter/"
     "expo-build-1000-ubuntu-24.04-debs.v1.txt"
 )
 
-PLAN_BLOB = "08a6d6d361da29c67ad4df5da155bff6fc36cc90"
-PLAN_SHA256 = "c6ac7991f38e2be5c91cf22bb92371cc943748fdf251fe95be801ae8390d17cf"
-PLAN_SIZE = 20_268
-PREACCEPTANCE_PLAN_BLOB = "005ce39812f1c4d9447af4f75a6f600a7a1bf804"
+PLAN_BLOB = "1e593d9a8d0f5528f5de3812a3f8fe84457a1609"
+PLAN_SHA256 = "fc7a0d97b9639f01f1d7d8e517d672c9508bbd4c9699e8a2e722def525e21670"
+PLAN_SIZE = 28_809
+PREACCEPTANCE_PLAN_BLOB = "c3fbcb6ac25c26d9c27e2988f1fb631d337349f2"
 PREACCEPTANCE_PLAN_SHA256 = (
-    "d41c8d18b64c0ef0ceb44af5232c857def3d742eabdc013769b510a359a496b9"
+    "eaab4194081a0694c443b53a7c474387d58f6dba00a1b8cadc76070efe1197f1"
 )
-PREACCEPTANCE_PLAN_SIZE = 20_265
-ACCEPTANCE_RECORD_BLOB = "d440d90ce08a0fb780bbcb0edb5c3b22dcd64375"
+PREACCEPTANCE_PLAN_SIZE = 28_806
+ACCEPTANCE_RECORD_BLOB = "ebec101d4e51e39921827dba6760719ebb4b3724"
 ACCEPTANCE_RECORD_SHA256 = (
-    "446e8b345900b1a2eca3e2a9537e4cf276de9d536401c8ba05a1d37b3248375b"
+    "e1e8b831ccac170eee20c4a5aa90b251a9626244b9cbbf43978f190ea8017195"
 )
-ACCEPTANCE_RECORD_SIZE = 8_045
+ACCEPTANCE_RECORD_SIZE = 13_307
 LLP0147_PLAN_BLOB = "bbe40282b7ef232c333d42a88e35d55a2dd59505"
 LLP0147_PLAN_SHA256 = (
     "09392e0a9a486a8d1190169af9d50092fe5631786523bf48aa58f99b80916d04"
@@ -84,6 +84,16 @@ LLP0148_ACCEPTANCE_RECORD_SHA256 = (
     "9877e8434055925379e5a7bfe953fa9daddfe03acf109c7734d0eb78395d1bff"
 )
 LLP0148_ACCEPTANCE_RECORD_SIZE = 6_939
+LLP0149_PLAN_BLOB = "08a6d6d361da29c67ad4df5da155bff6fc36cc90"
+LLP0149_PLAN_SHA256 = (
+    "c6ac7991f38e2be5c91cf22bb92371cc943748fdf251fe95be801ae8390d17cf"
+)
+LLP0149_PLAN_SIZE = 20_268
+LLP0149_ACCEPTANCE_RECORD_BLOB = "d440d90ce08a0fb780bbcb0edb5c3b22dcd64375"
+LLP0149_ACCEPTANCE_RECORD_SHA256 = (
+    "446e8b345900b1a2eca3e2a9537e4cf276de9d536401c8ba05a1d37b3248375b"
+)
+LLP0149_ACCEPTANCE_RECORD_SIZE = 8_045
 V5_ACCEPTANCE_BLOB = "d1452ae10d3f4382fe601638ce414ab425261238"
 V5_ACCEPTANCE_SHA256 = (
     "a205686f9f9dce7bded8fab5d6469e5809888e2a76003fc800e39e78708f5b2d"
@@ -96,11 +106,11 @@ ACCEPTANCE_RECORD_REQUIRED_MARKERS = (
     PLAN_SHA256,
     LLP0147_PLAN_BLOB,
     LLP0147_ACCEPTANCE_RECORD_BLOB,
-    LLP0148_PLAN_BLOB,
-    LLP0148_ACCEPTANCE_RECORD_BLOB,
+    LLP0149_PLAN_BLOB,
+    LLP0149_ACCEPTANCE_RECORD_BLOB,
     V5_ACCEPTANCE_BLOB,
-    "e5e2a3403a657ba18116eea0ee8853ba2dff472b",
-    "9332149dc542ee6fec476559cf570ad54dec859a",
+    "8a77f5243357ed28c8cb58ae45d04fb16f0ef6d9",
+    "f2d04327999082d69f61623d69ecc9c5bacd1f96",
     "DeveloperPixelProof",
     "llp_0143_credited_admission=false",
 )
@@ -148,6 +158,13 @@ INPUT_FILE_IDENTITIES = {
         "ce8b03ddd0037e3bee7595de2b324bd250101a1b707f4048fcd7aa4a07686b29",
     ),
 }
+INTEGRATION_LOCK_BLOB = "fafbac855d2e2f38fcba88552d09bdf197e7c7e2"
+INTEGRATION_LOCK_IDENTITY = {
+    "authority": "tools/exact-native-host/Cargo.lock",
+    "git_blob": INTEGRATION_LOCK_BLOB,
+    "sha256": INPUT_FILE_IDENTITIES["Cargo.lock"][1],
+    "size": INPUT_FILE_IDENTITIES["Cargo.lock"][0],
+}
 PRESENTER_MANIFEST_BLOB = "0480785844a1db5e9f1068b8c4de81530b473b43"
 PRESENTER_MANIFEST_SHA256 = (
     "5597d52f921e912e89caa43b53591606bacce1a6a790113ad6e7ffc5c1eb6360"
@@ -167,6 +184,61 @@ CARGO_CLOSURE_SHA256 = (
 )
 TARGET_SELECTION_IDENTITY = (
     "869f429aa914ed94348480b7bec05a457312df9cbceb162741f61065c4a3c700"
+)
+ORDERING_PROOF_IDENTITIES = {
+    "packages/exact-native-ui/src/counter.rs": {
+        "git_blob": "c526c12a8795641e0075824eab6b5f7faa921245",
+        "sha256": "49da7f9066be56457b89ee7264addcccd29726fceecd79c65132a745e2376095",
+        "size": 10_291,
+    },
+    "packages/exact-native-ui/src/node.rs": {
+        "git_blob": "abf1c07d3a77784f95bd699b4e1551b5bf423055",
+        "sha256": "f82778fb3958f2bcf041fe54603c35aab48337a18b3ca443340cbabb65b87836",
+        "size": 18_978,
+    },
+    "contract-native/src/lowering.rs": {
+        "git_blob": "b6ee35f038e72d93de7f25a0e015e34e09b4ccbe",
+        "sha256": "aa1031fba88792750294ee417aaf17faf08c1374d36651867d7fd8c38fd559d4",
+        "size": 13_712,
+    },
+    "packages/exact-native-ui/src/reconcile.rs": {
+        "git_blob": "8f3f2faa304299acf293f2e6ddc804c8d8105d1a",
+        "sha256": "e5ed19949a06cf32baa625e66d93fa3d7d4fae57a308dea9ca9baa3306e65a21",
+        "size": 11_635,
+    },
+    "contract-native/src/stylenorm.rs": {
+        "git_blob": "f33636d5b2b560096037ef3984e92c7a757da28b",
+        "sha256": "2280666bc400bd61ffa866d3b5e260a78cfa90312a0c009d31c5da2719acc24c",
+        "size": 22_139,
+    },
+    "contract-native/Cargo.toml": {
+        "git_blob": "599b5b6c481b577d2c4b6e95561accd722cec55b",
+        "sha256": "167cf5317c332dd3b3c1f001d7eb5b10c6f8bfd883105ef56af3e41cccf5d83b",
+        "size": 1_954,
+    },
+    "contract-native/src/host.rs": {
+        "git_blob": "32cf4f385e610db792c5e8cfdfdc1c51a0ebe45a",
+        "sha256": "dd7464240948b09c12f1828b3e8bbb6e91e6728bb150723afdd4b40659ff87cb",
+        "size": 41_704,
+    },
+    "contract-native/src/encoder.rs": {
+        "git_blob": "ab7d88b2cd442a0faac8bca8c515363b05e23b91",
+        "sha256": "0ce97c2c91d7a8b22a1585fdb8b393f3d79fe8fc8f0514168955d35bfe33ca64",
+        "size": 54_277,
+    },
+}
+SERDE_JSON_PACKAGE_ID = (
+    "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.151"
+)
+RESOLVED_GRAPH_SERDE_JSON_NODE_ID = (
+    "serde_json@1.0.151::registry+https://github.com/rust-lang/crates.io-index"
+)
+SERDE_JSON_FEATURES = (
+    "default",
+    "float_roundtrip",
+    "indexmap",
+    "preserve_order",
+    "std",
 )
 
 FORMAT_RECEIPT = "exact-developer-pixel-proof-v1"
@@ -239,6 +311,12 @@ SELF_CHECKS = (
     "short-nonce",
     "uppercase-nonce",
     "non-hex-nonce",
+    "positive-real-rust-producer-ready-parity",
+    "typescript-fixture-rejected-by-real-producer-parity",
+    "typescript-property-order-as-ready",
+    "property-order-label-testid-role-as-ready",
+    "property-order-role-testid-label-as-ready",
+    "property-order-role-label-testid-as-ready",
 )
 MAINTAINER_SCRIPT_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 # dpkg-deb delegates archive listing/extraction and temporary cleanup to
@@ -251,7 +329,7 @@ PACKAGE_VERSION = re.compile(r"^[!-~]+$")
 PACKAGE_ARCH = re.compile(r"^(?:all|amd64)$")
 DISPLAY_PATTERN = re.compile(r"^:([1-9][0-9]*)$")
 RFB_PORT_PATTERN = re.compile(r"^(?:[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
-UNIT_PATTERN = re.compile(r"^expose-llp0149-[a-z0-9-]{8,80}$")
+UNIT_PATTERN = re.compile(r"^expose-llp0150-[a-z0-9-]{8,80}$")
 MANIFEST_ENTRY = re.compile(
     r"^([0-9a-f]{64}) ([1-9][0-9]*) ([A-Za-z0-9][A-Za-z0-9+.%_~:-]*\.deb)$"
 )
@@ -389,13 +467,13 @@ def load_local_module(
 
 
 acquire = load_local_module(
-    "llp0149_acquire_helpers",
+    "llp0150_acquire_helpers",
     ROOT / "acquire.py",
     ACQUIRE_PROGRAM_SIZE,
     ACQUIRE_PROGRAM_SHA256,
 )
 capture = load_local_module(
-    "llp0149_capture_helpers",
+    "llp0150_capture_helpers",
     ROOT / "capture_toolchain.py",
     CAPTURE_PROGRAM_SIZE,
     CAPTURE_PROGRAM_SHA256,
@@ -438,7 +516,7 @@ def sha256_file(path: Path) -> str:
 
 
 def authority_identity() -> dict[str, dict[str, str]]:
-    """Return a fresh exact LLP 0149 authority object for evidence joins."""
+    """Return a fresh exact LLP 0150 authority object for evidence joins."""
 
     return {
         "acceptance_record": {
@@ -459,12 +537,12 @@ def authority_identity() -> dict[str, dict[str, str]]:
 def validate_authority_identity(
     value: Any, *, phase: str
 ) -> dict[str, dict[str, str]]:
-    # @ref LLP 0149#normative-baseline-and-allowed-delta — every successor
+    # @ref LLP 0150#normative-baseline-and-allowed-delta — every successor
     # record exact-binds the reviewed Draft, status-only Plan, and owner record.
     expected = authority_identity()
     require(
         value == expected,
-        "LLP0149_AUTHORITY_IDENTITY_INVALID",
+        "LLP0150_AUTHORITY_IDENTITY_INVALID",
         phase,
         expected,
         {"authority": value},
@@ -686,13 +764,13 @@ def verify_git_blob(
 
 def verify_authority(repository: Any) -> dict[str, Any]:
     plan = verify_git_blob(
-        repository, PLAN_BLOB, PLAN_SIZE, PLAN_SHA256, "Accepted LLP 0149"
+        repository, PLAN_BLOB, PLAN_SIZE, PLAN_SHA256, "Accepted LLP 0150"
     )
     current_plan = verify_identity(
         repository.root / PLAN,
         PLAN_SIZE,
         PLAN_SHA256,
-        "operative Accepted LLP 0149",
+        "operative Accepted LLP 0150",
     )
     require(
         current_plan == plan
@@ -719,7 +797,7 @@ def verify_authority(repository: Any) -> dict[str, Any]:
         PREACCEPTANCE_PLAN_BLOB,
         PREACCEPTANCE_PLAN_SIZE,
         PREACCEPTANCE_PLAN_SHA256,
-        "pre-acceptance LLP 0149",
+        "pre-acceptance LLP 0150",
     )
     verify_git_blob(
         repository,
@@ -735,8 +813,8 @@ def verify_authority(repository: Any) -> dict[str, Any]:
         LLP0147_ACCEPTANCE_RECORD_SHA256,
         "inherited LLP 0147 acceptance record",
     )
-    # @ref LLP 0149#predecessor-disposition — LLP 0148 is historical input
-    # only, but its exact terminal authority must remain locally available.
+    # @ref LLP 0150#predecessor-disposition — every predecessor remains
+    # historical input only, with its exact terminal authority locally present.
     verify_git_blob(
         repository,
         LLP0148_PLAN_BLOB,
@@ -753,6 +831,20 @@ def verify_authority(repository: Any) -> dict[str, Any]:
     )
     verify_git_blob(
         repository,
+        LLP0149_PLAN_BLOB,
+        LLP0149_PLAN_SIZE,
+        LLP0149_PLAN_SHA256,
+        "historical accepted LLP 0149 baseline",
+    )
+    verify_git_blob(
+        repository,
+        LLP0149_ACCEPTANCE_RECORD_BLOB,
+        LLP0149_ACCEPTANCE_RECORD_SIZE,
+        LLP0149_ACCEPTANCE_RECORD_SHA256,
+        "historical LLP 0149 acceptance record",
+    )
+    verify_git_blob(
+        repository,
         V5_ACCEPTANCE_BLOB,
         V5_ACCEPTANCE_SIZE,
         V5_ACCEPTANCE_SHA256,
@@ -762,7 +854,7 @@ def verify_authority(repository: Any) -> dict[str, Any]:
         repository.root / ACCEPTANCE_RECORD,
         ACCEPTANCE_RECORD_SIZE,
         ACCEPTANCE_RECORD_SHA256,
-        "LLP 0149 acceptance record",
+        "LLP 0150 acceptance record",
     )
     require(
         repository.blob_id(ACCEPTANCE_RECORD.as_posix()) == ACCEPTANCE_RECORD_BLOB,
@@ -833,7 +925,53 @@ def admit_sources(
     return expose, exact
 
 
-def load_fixed_inputs(expose: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+def verify_ordering_proof_sources(exact: Any) -> dict[str, dict[str, Any]]:
+    """Dual-attest every reviewed Exact object in the property-order proof."""
+
+    # @ref LLP 0150#fixed-inputs — the Rust ordering proof is an eight-object
+    # union; whole-repository admission does not replace each object binding.
+    attested: dict[str, dict[str, Any]] = {}
+    for relative, identity in ORDERING_PROOF_IDENTITIES.items():
+        expected = dict(identity)
+        blob = verify_git_blob(
+            exact,
+            str(expected["git_blob"]),
+            int(expected["size"]),
+            str(expected["sha256"]),
+            f"Exact ordering proof {relative}",
+        )
+        worktree = verify_identity(
+            exact.root / relative,
+            int(expected["size"]),
+            str(expected["sha256"]),
+            f"Exact ordering proof worktree {relative}",
+        )
+        observed_blob = exact.blob_id(relative)
+        require(
+            blob == worktree and observed_blob == expected["git_blob"],
+            "ORDERING_PROOF_PATH_BINDING_MISMATCH",
+            "ordering-proof-verification",
+            {"path": relative, **expected, "blob_equals_worktree": True},
+            {
+                "path": relative,
+                "git_blob": observed_blob,
+                "blob_equals_worktree": blob == worktree,
+            },
+        )
+        attested[relative] = expected
+    require(
+        list(attested) == list(ORDERING_PROOF_IDENTITIES),
+        "ORDERING_PROOF_SET_INVALID",
+        "ordering-proof-verification",
+        {"paths": list(ORDERING_PROOF_IDENTITIES)},
+        {"paths": list(attested)},
+    )
+    return attested
+
+
+def load_fixed_inputs(
+    expose: Any,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     raw: dict[str, bytes] = {}
     for relative, (size, digest) in INPUT_FILE_IDENTITIES.items():
         raw[relative] = verify_identity(
@@ -844,6 +982,17 @@ def load_fixed_inputs(expose: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         )
     input_lock = parse_json(raw["input.lock"], "input.lock")
     graph = parse_json(raw["resolved-graph.v1.json"], "resolved graph")
+    lock_identity = {
+        **INTEGRATION_LOCK_IDENTITY,
+        "git_blob": expose.blob_id((INPUT_ROOT / "Cargo.lock").as_posix()),
+    }
+    require(
+        lock_identity == INTEGRATION_LOCK_IDENTITY,
+        "INTEGRATION_LOCK_AUTHORITY_INVALID",
+        "input-verification",
+        INTEGRATION_LOCK_IDENTITY,
+        lock_identity,
+    )
     require(
         isinstance(input_lock, dict)
         and input_lock.get("format") == acquire.FORMAT_INPUT
@@ -882,7 +1031,32 @@ def load_fixed_inputs(expose: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         {"identity_sha256": TARGET_SELECTION_IDENTITY},
         {"target_selection": selection},
     )
-    return input_lock, graph
+    graph_nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    serde_nodes = [
+        node
+        for node in graph_nodes or []
+        if isinstance(node, dict)
+        and node.get("id") == RESOLVED_GRAPH_SERDE_JSON_NODE_ID
+    ]
+    require(
+        len(serde_nodes) == 1
+        and serde_nodes[0].get("features") == list(SERDE_JSON_FEATURES),
+        "RESOLVED_GRAPH_FEATURE_AUTHORITY_INVALID",
+        "input-verification",
+        {
+            "features": list(SERDE_JSON_FEATURES),
+            "node_id": RESOLVED_GRAPH_SERDE_JSON_NODE_ID,
+        },
+        {
+            "matching_nodes": len(serde_nodes),
+            "features": (
+                serde_nodes[0].get("features")
+                if len(serde_nodes) == 1
+                else None
+            ),
+        },
+    )
+    return input_lock, graph, dict(INTEGRATION_LOCK_IDENTITY)
 
 
 def verify_dependency_manifests(input_lock: Mapping[str, Any], expose: Any, exact: Any) -> None:
@@ -1467,7 +1641,7 @@ class BoundaryCommandResult:
 def boundary_command_environment(
     environment: Mapping[str, str], unit: str
 ) -> dict[str, str]:
-    key = "EXPOSE_LLP0149_TRANSIENT_UNIT"
+    key = "EXPOSE_LLP0150_TRANSIENT_UNIT"
     require(
         key not in environment and UNIT_PATTERN.fullmatch(unit) is not None,
         "BOUNDARY_ENVIRONMENT_RESERVED_KEY",
@@ -2406,7 +2580,7 @@ def remove_root_control(path: Path, expected: Mapping[str, Any]) -> dict[str, An
     require(
         current == dict(expected)
         and path.parent == Path("/run")
-        and re.fullmatch(r"expose-llp0149-[0-9a-f]{16}", path.name) is not None,
+        and re.fullmatch(r"expose-llp0150-[0-9a-f]{16}", path.name) is not None,
         "ROOT_CONTROL_CLEANUP_TARGET_INVALID",
         "teardown",
         {"identity": dict(expected), "bounded_run_child": True},
@@ -2514,6 +2688,82 @@ def cargo_metadata_argv(cargo: Path, manifest: Path) -> list[str]:
         "--manifest-path",
         str(manifest),
     ]
+
+
+def validate_cargo_metadata_features(raw: bytes) -> dict[str, Any]:
+    """Admit the integration lock's one exact serde_json resolved node."""
+
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            require(
+                key not in result,
+                "CARGO_METADATA_JSON_INVALID",
+                "integration-metadata",
+                {"unique_keys": True},
+                {"duplicate": key},
+            )
+            result[key] = value
+        return result
+
+    try:
+        value = json.loads(
+            raw,
+            object_pairs_hook=unique,
+            parse_constant=lambda item: fail(
+                "CARGO_METADATA_JSON_INVALID",
+                "integration-metadata",
+                {"finite": True},
+                {"value": item},
+            ),
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(
+            "CARGO_METADATA_JSON_INVALID",
+            "integration-metadata",
+            {"cargo_metadata_json": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        isinstance(value, dict),
+        "CARGO_METADATA_JSON_INVALID",
+        "integration-metadata",
+        {"top_level_object": True},
+        {"type": type(value).__name__},
+    )
+    resolve = value.get("resolve") if isinstance(value, dict) else None
+    nodes = resolve.get("nodes") if isinstance(resolve, dict) else None
+    selected = [
+        node
+        for node in nodes or []
+        if isinstance(node, dict) and node.get("id") == SERDE_JSON_PACKAGE_ID
+    ]
+    expected = {
+        "features": list(SERDE_JSON_FEATURES),
+        "package_id": SERDE_JSON_PACKAGE_ID,
+    }
+    observed = (
+        {
+            "features": selected[0].get("features"),
+            "package_id": selected[0].get("id"),
+        }
+        if len(selected) == 1
+        else {
+            "matching_nodes": len(selected),
+            "package_id": SERDE_JSON_PACKAGE_ID,
+        }
+    )
+    # @ref LLP 0150#fixed-inputs — only the resolved Expose integration lock
+    # after its offline boundary may prove preserve_order for this producer.
+    require(
+        len(selected) == 1
+        and selected[0].get("features") == list(SERDE_JSON_FEATURES),
+        "CARGO_METADATA_FEATURE_AUTHORITY_INVALID",
+        "integration-metadata",
+        expected,
+        observed,
+    )
+    return expected
 
 
 def cargo_build_argv(cargo: Path, manifest: Path) -> list[str]:
@@ -3331,8 +3581,8 @@ def materialize_workspace(
         vendor = cargo_closure / "vendor"
         cargo_config = (
             "[net]\noffline = true\n\n"
-            "[source.crates-io]\nreplace-with = \"llp0149-vendor\"\n\n"
-            "[source.llp0149-vendor]\n"
+            "[source.crates-io]\nreplace-with = \"llp0150-vendor\"\n\n"
+            "[source.llp0150-vendor]\n"
             f'directory = "{acquire.toml_string_fragment(str(vendor))}"\n'
         ).encode("utf-8")
         acquire.write_file_durable(config, cargo_config, mode=0o600)
@@ -4038,9 +4288,9 @@ def fixed_integration_argv(
 def validate_self_checks(raw: bytes) -> dict[str, Any]:
     """Admit only the fixed producer-carried negative corpus report."""
 
-    # @ref LLP 0149#required-hoststatic-fixtures — the selected binary must
-    # prove the exact 30-operation Ready allowlist and its adversarial corpus
-    # before either automated or attended execution.
+    # @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
+    # selected binary must report the exact ordered 33-check corpus before
+    # either automated or attended execution.
     value = parse_json(raw, "integration self-check report")
     required_keys = {
         "checks",
@@ -4313,6 +4563,7 @@ def validate_offline_boundary_evidence(
     unit: str,
     controller_python: Any,
     expected_argv: Sequence[str],
+    expected_returncode: int = 0,
 ) -> dict[str, Any]:
     """Reconstruct one complete active-to-terminal offline boundary."""
 
@@ -4360,7 +4611,7 @@ def validate_offline_boundary_evidence(
         and process.get("unit") == unit
         and process.get("argv") == list(expected_argv)
         and type(process.get("returncode")) is int
-        and process.get("returncode") == 0
+        and process.get("returncode") == expected_returncode
         and isinstance(properties, dict)
         and set(properties)
         == {
@@ -5251,7 +5502,7 @@ def validate_checkpoint_authority_record(
     unit: str,
     terminal_authority: Any,
 ) -> dict[str, Any]:
-    # @ref LLP 0149#normative-baseline-and-allowed-delta — retain the raw
+    # @ref LLP 0150#normative-baseline-and-allowed-delta — retain the raw
     # producer checkpoint schema while exact-binding both bytes to successor
     # authority, nonce, unit, and terminal evidence.
     expected = checkpoint_authority_record(
@@ -7017,6 +7268,139 @@ def read_canonical_receipt_artifact(
     return parsed
 
 
+def validate_success_self_check_artifacts(
+    receipt: Mapping[str, Any],
+    artifact_root: Path,
+    controller_python: Any,
+) -> None:
+    """Exact-join the existing v1 self-check evidence at success credit."""
+
+    report = read_canonical_receipt_artifact(
+        artifact_root, "self-checks-report.v1.json"
+    )
+    process = read_canonical_receipt_artifact(
+        artifact_root, "self-checks-process.v1.json"
+    )
+    reattestation = read_canonical_receipt_artifact(
+        artifact_root, "reattest-after-self-checks.v1.json"
+    )
+    admitted_report = validate_self_checks(canonical_bytes(report))
+    process_stdout = str(process.get("stdout", "")).encode("utf-8")
+    process_stderr = str(process.get("stderr", "")).encode("utf-8")
+    process_report = validate_self_checks(process_stdout)
+    unit = process.get("unit")
+    binary = receipt.get("binary")
+    expected_authority = authority_identity()
+    expected_exact = {
+        "commit": acquire.EXACT_COMMIT,
+        "tree": acquire.EXACT_TREE,
+    }
+    valid = (
+        admitted_report == report
+        and process_report == report
+        and isinstance(unit, str)
+        and UNIT_PATTERN.fullmatch(unit) is not None
+        and unit.endswith("-self-checks")
+        and isinstance(binary, dict)
+        and isinstance(binary.get("path"), str)
+        and process.get("returncode") == 0
+        and process.get("stdout_sha256") == sha256_bytes(process_stdout)
+        and process.get("stderr_sha256") == sha256_bytes(process_stderr)
+        and reattestation.get("authority") == expected_authority
+        and reattestation.get("authority") == receipt.get("authority")
+        and reattestation.get("Exact") == expected_exact
+        and reattestation.get("integration_lock") == INTEGRATION_LOCK_IDENTITY
+        and reattestation.get("ordering_proof_sources")
+        == ORDERING_PROOF_IDENTITIES
+    )
+    # @ref LLP 0150#evidence-and-outcomes — SHA256SUMS presence alone cannot
+    # credit the 33 checks; report, process, unit teardown, pins, and authority
+    # must reconstruct one exact boundary.
+    require(
+        valid,
+        "SUCCESS_SELF_CHECK_ARTIFACT_INVALID",
+        "evidence-validation",
+        {
+            "authority": expected_authority,
+            "checks": list(SELF_CHECKS),
+            "integration_lock": INTEGRATION_LOCK_IDENTITY,
+            "ordering_proof_sources": ORDERING_PROOF_IDENTITIES,
+            "process_report_join": True,
+            "unit_suffix": "-self-checks",
+        },
+        {
+            "process_unit": unit,
+            "reattest_authority": reattestation.get("authority"),
+            "report_join": process_report == report,
+        },
+    )
+    assert isinstance(unit, str)
+    assert isinstance(binary, dict)
+    validate_offline_boundary_evidence(
+        process,
+        unit=unit,
+        controller_python=controller_python,
+        expected_argv=fixed_integration_argv(
+            Path(str(binary["path"])), "self-checks"
+        ),
+    )
+
+
+def validate_success_cargo_metadata_artifact(
+    artifact_root: Path,
+    controller_python: Any,
+) -> None:
+    """Reconstruct the offline metadata process and its exact feature node."""
+
+    process = read_canonical_receipt_artifact(
+        artifact_root, "cargo-metadata.v1.json"
+    )
+    workspace = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    build_environment = read_canonical_receipt_artifact(
+        artifact_root, "build-environment.v1.json"
+    )
+    paths = workspace.get("paths")
+    toolchain = build_environment.get("toolchain")
+    tool_paths = toolchain.get("paths") if isinstance(toolchain, dict) else None
+    unit = process.get("unit")
+    stdout = str(process.get("stdout", "")).encode("utf-8")
+    stderr = str(process.get("stderr", "")).encode("utf-8")
+    valid = (
+        isinstance(paths, dict)
+        and isinstance(paths.get("manifest"), str)
+        and isinstance(tool_paths, dict)
+        and isinstance(tool_paths.get("cargo"), str)
+        and isinstance(unit, str)
+        and UNIT_PATTERN.fullmatch(unit) is not None
+        and unit.endswith("-metadata")
+        and process.get("returncode") == 0
+        and process.get("stdout_sha256") == sha256_bytes(stdout)
+        and process.get("stderr_sha256") == sha256_bytes(stderr)
+    )
+    require(
+        valid,
+        "SUCCESS_CARGO_METADATA_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"offline_metadata_process_join": True},
+        {"unit": unit},
+    )
+    validate_cargo_metadata_features(stdout)
+    assert isinstance(paths, dict)
+    assert isinstance(tool_paths, dict)
+    assert isinstance(unit, str)
+    validate_offline_boundary_evidence(
+        process,
+        unit=unit,
+        controller_python=controller_python,
+        expected_argv=cargo_metadata_argv(
+            Path(str(tool_paths["cargo"])),
+            Path(str(paths["manifest"])),
+        ),
+    )
+
+
 def validate_session_b_receipt_artifacts(
     receipt: Mapping[str, Any], artifact_root: Path
 ) -> None:
@@ -7037,6 +7421,12 @@ def validate_session_b_receipt_artifacts(
         controller.get("python")
         if isinstance(controller, dict)
         else None
+    )
+    validate_success_cargo_metadata_artifact(
+        artifact_root, controller_python
+    )
+    validate_success_self_check_artifacts(
+        receipt, artifact_root, controller_python
     )
     require(
         binary_artifact == binary,
@@ -7600,7 +7990,7 @@ def validate_session_b_receipt_artifacts(
         and root_control_identity_artifact.get("uid") == 0
         and isinstance(root_control_path, str)
         and re.fullmatch(
-            r"/run/expose-llp0149-[0-9a-f]{16}",
+            r"/run/expose-llp0150-[0-9a-f]{16}",
             root_control_path,
         )
         is not None
@@ -8094,6 +8484,352 @@ class EvidenceDirectory:
         write_exclusive(self.path / "SHA256SUMS", "".join(records).encode("ascii"))
 
 
+def _failure_exit_stderr_pairs(value: Any) -> list[tuple[int, str]]:
+    pairs: list[tuple[int, str]] = []
+    if isinstance(value, dict):
+        exit_code = value.get("exit")
+        stderr_sha256 = value.get("stderr_sha256")
+        if (
+            type(exit_code) is int
+            and isinstance(stderr_sha256, str)
+            and re.fullmatch(r"[0-9a-f]{64}", stderr_sha256) is not None
+        ):
+            pairs.append((exit_code, stderr_sha256))
+        for child in value.values():
+            pairs.extend(_failure_exit_stderr_pairs(child))
+    elif isinstance(value, list):
+        for child in value:
+            pairs.extend(_failure_exit_stderr_pairs(child))
+    return pairs
+
+
+def _boundary_process_from_artifact(value: Any) -> Mapping[str, Any] | None:
+    if isinstance(value, dict) and {
+        "argv",
+        "returncode",
+        "stderr",
+        "stderr_sha256",
+        "stdout",
+        "stdout_sha256",
+        "unit",
+        "unit_properties",
+    }.issubset(value):
+        return value
+    nested = value.get("process") if isinstance(value, dict) else None
+    if isinstance(nested, dict):
+        return _boundary_process_from_artifact(nested)
+    return None
+
+
+def validate_failure_artifact_joins(
+    receipt: Mapping[str, Any],
+    started: Mapping[str, Any],
+    artifact_root: Path,
+    artifact_names: Iterable[str],
+) -> None:
+    """Bind a v1 blocker and any partial checkpoints without schema drift."""
+
+    names = set(artifact_names)
+    blocker = receipt.get("blocker")
+    require(
+        isinstance(blocker, dict)
+        and blocker.get("retained_log") == "failure.v1.json"
+        and "failure.v1.json" in names,
+        "FAILURE_LOG_JOIN_INVALID",
+        "evidence-validation",
+        {"retained_log": "failure.v1.json"},
+        {
+            "blocker": blocker,
+            "failure_log_present": "failure.v1.json" in names,
+        },
+    )
+    assert isinstance(blocker, dict)
+    failure = read_canonical_receipt_artifact(
+        artifact_root, "failure.v1.json"
+    )
+    expected_failure = {
+        key: blocker.get(key)
+        for key in ("code", "expected", "observed", "phase")
+    }
+    expected_authority = authority_identity()
+    require(
+        failure == expected_failure
+        and started.get("authority") == expected_authority
+        and receipt.get("authority") == expected_authority,
+        "FAILURE_LOG_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "failure": expected_failure,
+            "started_terminal_authority": expected_authority,
+        },
+        {
+            "failure": failure,
+            "started_authority": started.get("authority"),
+            "terminal_authority": receipt.get("authority"),
+        },
+    )
+
+    process_pairs = set(_failure_exit_stderr_pairs(failure["observed"]))
+    matched_processes: list[tuple[str, Mapping[str, Any]]] = []
+    for name in sorted(names):
+        if not name.endswith(".json") or name in {
+            "failure.v1.json",
+            "receipt.v1.json",
+            "started.v1.json",
+        }:
+            continue
+        value = read_canonical_receipt_artifact(artifact_root, name)
+        process = _boundary_process_from_artifact(value)
+        if process is None:
+            continue
+        pair = (
+            process.get("returncode"),
+            process.get("stderr_sha256"),
+        )
+        if pair in process_pairs:
+            matched_processes.append((name, process))
+    require(
+        not process_pairs or bool(matched_processes),
+        "FAILURE_PROCESS_JOIN_INVALID",
+        "evidence-validation",
+        {"exit_stderr_pairs": sorted(process_pairs), "matching_process": True},
+        {"matching_artifacts": [name for name, _ in matched_processes]},
+    )
+    if matched_processes:
+        require(
+            "controller-identities.v1.json" in names,
+            "FAILURE_PROCESS_JOIN_INVALID",
+            "evidence-validation",
+            {"controller_identity_present": True},
+            {"controller_identity_present": False},
+        )
+        controller = read_canonical_receipt_artifact(
+            artifact_root, "controller-identities.v1.json"
+        )
+        controller_python = controller.get("python")
+        for name, process in matched_processes:
+            unit = process.get("unit")
+            argv = process.get("argv")
+            returncode = process.get("returncode")
+            stdout = str(process.get("stdout", "")).encode("utf-8")
+            stderr = str(process.get("stderr", "")).encode("utf-8")
+            require(
+                isinstance(unit, str)
+                and UNIT_PATTERN.fullmatch(unit) is not None
+                and isinstance(argv, list)
+                and type(returncode) is int
+                and process.get("stdout_sha256") == sha256_bytes(stdout)
+                and process.get("stderr_sha256") == sha256_bytes(stderr),
+                "FAILURE_PROCESS_JOIN_INVALID",
+                "evidence-validation",
+                {"artifact": name, "process_hash_unit_join": True},
+                {"artifact": name, "unit": unit},
+            )
+            assert isinstance(unit, str)
+            assert isinstance(argv, list)
+            assert isinstance(returncode, int)
+            validate_offline_boundary_evidence(
+                process,
+                unit=unit,
+                controller_python=controller_python,
+                expected_argv=argv,
+                expected_returncode=returncode,
+            )
+    if blocker.get("code") == "SELF_CHECKS_FAILED":
+        self_check_matches = [
+            process
+            for name, process in matched_processes
+            if name == "self-checks-process.v1.json"
+        ]
+        require(
+            len(self_check_matches) == 1
+            and "binary.v1.json" in names
+            and "controller-identities.v1.json" in names
+            and "self-checks-report.v1.json" not in names
+            and "reattest-after-self-checks.v1.json" not in names,
+            "FAILURE_PROCESS_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "artifact": "self-checks-process.v1.json",
+                "binary_and_controller": True,
+                "completed_report_or_post_success_reattest": False,
+            },
+            {
+                "artifacts": sorted(names),
+                "matching_artifacts": [name for name, _ in matched_processes],
+            },
+        )
+        binary = read_canonical_receipt_artifact(
+            artifact_root, "binary.v1.json"
+        )
+        self_check_process = self_check_matches[0]
+        self_check_unit = self_check_process.get("unit")
+        require(
+            isinstance(self_check_unit, str)
+            and self_check_unit.endswith("-self-checks")
+            and self_check_process.get("argv")
+            == fixed_integration_argv(
+                Path(str(binary.get("path"))), "self-checks"
+            ),
+            "FAILURE_PROCESS_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "argv": fixed_integration_argv(
+                    Path(str(binary.get("path"))), "self-checks"
+                ),
+                "unit_suffix": "-self-checks",
+            },
+            {
+                "argv": self_check_process.get("argv"),
+                "unit": self_check_unit,
+            },
+        )
+
+    checkpoint_names = (
+        "session-b-initial-checkpoint.v1.json",
+        "session-b-updated-checkpoint.v1.json",
+    )
+    present_checkpoints = [name for name in checkpoint_names if name in names]
+    if not present_checkpoints:
+        return
+    require(
+        "session-b-process.v1.json" in names
+        and "binary.v1.json" in names
+        and "controller-identities.v1.json" in names,
+        "PARTIAL_CHECKPOINT_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "process_binary_controller": True,
+            "partial_checkpoints": present_checkpoints,
+        },
+        {"artifacts": sorted(names)},
+    )
+    binary = read_canonical_receipt_artifact(artifact_root, "binary.v1.json")
+    process_value = read_canonical_receipt_artifact(
+        artifact_root, "session-b-process.v1.json"
+    )
+    controller = read_canonical_receipt_artifact(
+        artifact_root, "controller-identities.v1.json"
+    )
+    controller_python = controller.get("python")
+    checkpoints = [
+        read_canonical_receipt_artifact(artifact_root, name)
+        for name in present_checkpoints
+    ]
+    first = checkpoints[0]
+    nonce = first.get("run_nonce")
+    title = first.get("window_title")
+    host_process = first.get("host_process")
+    unit = (
+        host_process.get("transient_unit")
+        if isinstance(host_process, dict)
+        else None
+    )
+    require(
+        isinstance(nonce, str)
+        and re.fullmatch(r"[0-9a-f]{64}", nonce) is not None
+        and isinstance(title, str)
+        and isinstance(unit, str)
+        and UNIT_PATTERN.fullmatch(unit) is not None,
+        "PARTIAL_CHECKPOINT_JOIN_INVALID",
+        "evidence-validation",
+        {"nonce_title_unit": True},
+        {"nonce": nonce, "title": title, "unit": unit},
+    )
+    assert isinstance(nonce, str)
+    assert isinstance(title, str)
+    assert isinstance(unit, str)
+    for name, checkpoint in zip(present_checkpoints, checkpoints):
+        expected_checkpoint = (
+            "initial-count-0-visible"
+            if name == checkpoint_names[0]
+            else "updated-count-1-visible"
+        )
+        validate_window_checkpoint(
+            checkpoint,
+            checkpoint=expected_checkpoint,
+            run_nonce=nonce,
+            title=title,
+            binary=binary,
+            unit=unit,
+        )
+    stdout = str(process_value.get("stdout", "")).encode("utf-8")
+    stderr = str(process_value.get("stderr", "")).encode("utf-8")
+    lines = parse_live_json_lines(stdout, "failure Session B process stdout")
+    argv = process_value.get("argv")
+    process_returncode = process_value.get("returncode")
+    binary_index = (
+        argv.index("--binary")
+        if isinstance(argv, list) and argv.count("--binary") == 1
+        else -1
+    )
+    nonce_index = (
+        argv.index("--run-nonce")
+        if isinstance(argv, list) and argv.count("--run-nonce") == 1
+        else -1
+    )
+    valid_argv = (
+        isinstance(argv, list)
+        and argv.count("_session-b-child") == 1
+        and 0 <= binary_index < len(argv) - 1
+        and 0 <= nonce_index < len(argv) - 1
+        and argv[binary_index + 1] == binary.get("path")
+        and argv[nonce_index + 1] == nonce
+    )
+    checkpoints_in_process = all(
+        sum(line == checkpoint for line in lines) == 1
+        for checkpoint in checkpoints
+    )
+    require(
+        process_value.get("unit") == unit
+        and type(process_returncode) is int
+        and process_value.get("stdout_sha256") == sha256_bytes(stdout)
+        and process_value.get("stderr_sha256") == sha256_bytes(stderr)
+        and valid_argv
+        and checkpoints_in_process,
+        "PARTIAL_CHECKPOINT_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "checkpoint_process_nonce_unit_join": True,
+            "partial_checkpoints": present_checkpoints,
+        },
+        {
+            "argv": argv,
+            "process_unit": process_value.get("unit"),
+            "process_checkpoint_join": checkpoints_in_process,
+        },
+    )
+    assert isinstance(argv, list)
+    assert isinstance(process_returncode, int)
+    validate_offline_boundary_evidence(
+        process_value,
+        unit=unit,
+        controller_python=controller_python,
+        expected_argv=argv,
+        expected_returncode=process_returncode,
+    )
+    sidecar_name = "session-b-checkpoint-authority.v1.json"
+    if sidecar_name in names:
+        require(
+            len(checkpoints) == 2,
+            "PARTIAL_CHECKPOINT_JOIN_INVALID",
+            "evidence-validation",
+            {"authority_sidecar_requires_complete_checkpoint_set": True},
+            {"checkpoint_count": len(checkpoints)},
+        )
+        sidecar = read_canonical_receipt_artifact(
+            artifact_root, sidecar_name
+        )
+        validate_checkpoint_authority_record(
+            sidecar,
+            checkpoints[0],
+            checkpoints[1],
+            run_nonce=nonce,
+            unit=unit,
+            terminal_authority=receipt.get("authority"),
+        )
+
+
 def validate_evidence_directory(path: Path) -> dict[str, Any]:
     require(
         path.is_dir() and not path.is_symlink(),
@@ -8148,6 +8884,49 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
             "preflight": started_preflight_authority,
         },
     )
+    if receipt["outcome"] == "Developer pixel round trip":
+        post_self_checks = read_canonical_receipt_artifact(
+            path, "reattest-after-self-checks.v1.json"
+        )
+        immutable_keys = (
+            "Exact",
+            "Expose",
+            "authority",
+            "integration_lock",
+            "ordering_proof_sources",
+        )
+        require(
+            isinstance(started_preflight, dict)
+            and all(
+                started_preflight.get(key) == post_self_checks.get(key)
+                for key in immutable_keys
+            )
+            and started_preflight.get("integration_lock")
+            == INTEGRATION_LOCK_IDENTITY
+            and started_preflight.get("ordering_proof_sources")
+            == ORDERING_PROOF_IDENTITIES,
+            "SUCCESS_SELF_CHECK_REATTESTATION_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "immutable_keys": list(immutable_keys),
+                "integration_lock": INTEGRATION_LOCK_IDENTITY,
+                "ordering_proof_sources": ORDERING_PROOF_IDENTITIES,
+            },
+            {
+                "started_preflight": (
+                    {
+                        key: started_preflight.get(key)
+                        for key in immutable_keys
+                    }
+                    if isinstance(started_preflight, dict)
+                    else None
+                ),
+                "post_self_checks": {
+                    key: post_self_checks.get(key)
+                    for key in immutable_keys
+                },
+            },
+        )
     complete = parse_json(
         read_regular(path / "run-complete", MAX_INPUT_BYTES, "completion marker"),
         "completion marker",
@@ -8246,27 +9025,35 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
         reattestation = read_canonical_receipt_artifact(path, name)
         require(
             reattestation.get("authority") == expected_authority
-            and reattestation.get("authority") == receipt.get("authority"),
+            and reattestation.get("authority") == receipt.get("authority")
+            and reattestation.get("integration_lock")
+            == INTEGRATION_LOCK_IDENTITY
+            and reattestation.get("ordering_proof_sources")
+            == ORDERING_PROOF_IDENTITIES,
             "REATTESTATION_AUTHORITY_JOIN_INVALID",
             "evidence-validation",
             {
                 "artifact": name,
                 "authority": expected_authority,
+                "integration_lock": INTEGRATION_LOCK_IDENTITY,
+                "ordering_proof_sources": ORDERING_PROOF_IDENTITIES,
                 "terminal_join": True,
             },
             {
                 "artifact": name,
                 "authority": reattestation.get("authority"),
+                "integration_lock": reattestation.get("integration_lock"),
+                "ordering_proof_sources": reattestation.get(
+                    "ordering_proof_sources"
+                ),
             },
         )
     if receipt["outcome"] == "Reproducible blocker":
-        retained = receipt["blocker"]["retained_log"]
-        require(
-            retained in observed,
-            "BLOCKER_LOG_NOT_RETAINED",
-            "evidence-validation",
-            {"retained_log": retained},
-            {"artifacts": sorted(observed)},
+        validate_failure_artifact_joins(
+            receipt,
+            started,
+            path,
+            observed,
         )
     return receipt
 
@@ -8319,7 +9106,8 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
         options.expected_expose_commit,
     )
     authority = verify_authority(expose)
-    input_lock, graph = load_fixed_inputs(expose)
+    ordering_proof_sources = verify_ordering_proof_sources(exact)
+    input_lock, graph, integration_lock = load_fixed_inputs(expose)
     verify_dependency_manifests(input_lock, expose, exact)
     cargo_closure = verify_cargo_closure(input_lock, roots["Cargo CAS"])
     native = verify_native_closure(
@@ -8352,7 +9140,9 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
         "build_toolchain": build_toolchain.evidence(),
         "cargo_closure": str(cargo_closure),
         "implementation_sources": implementation_identities(),
+        "integration_lock": integration_lock,
         "native": native,
+        "ordering_proof_sources": ordering_proof_sources,
         "presenter_entries": len(presenter),
         "target_selection": graph["target_selection"],
     }
@@ -8376,7 +9166,8 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
         options.expected_expose_commit,
     )
     authority = verify_authority(expose)
-    input_lock, _ = load_fixed_inputs(expose)
+    ordering_proof_sources = verify_ordering_proof_sources(exact)
+    input_lock, _, integration_lock = load_fixed_inputs(expose)
     verify_dependency_manifests(input_lock, expose, exact)
     cargo_closure = verify_cargo_closure(input_lock, cargo_cas)
     native = verify_native_closure(
@@ -8404,7 +9195,9 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
         "build_toolchain": toolchain.evidence(),
         "cargo_closure": str(cargo_closure),
         "implementation_sources": implementation_identities(),
+        "integration_lock": integration_lock,
         "native": native,
+        "ordering_proof_sources": ordering_proof_sources,
         "presenter_entries": len(presenter),
         "reattested_at": utc_now(),
     }
@@ -8443,7 +9236,7 @@ def execute_build_user_probe(options: argparse.Namespace) -> int:
         options.expected_expose_commit,
     )
     verify_authority(expose)
-    input_lock, _ = load_fixed_inputs(expose)
+    input_lock, _, _ = load_fixed_inputs(expose)
     verify_dependency_manifests(input_lock, expose, exact)
     verify_cargo_closure(input_lock, cargo_cas)
     verify_native_closure(input_lock, expose.root, native_cas, physical=True)
@@ -9039,6 +9832,15 @@ def finalize_transaction_failure(
     if evidence is not None and finalization_permitted:
         try:
             evidence.write_json("failure.v1.json", failure)
+            started = read_canonical_receipt_artifact(
+                evidence.path, "started.v1.json"
+            )
+            validate_failure_artifact_joins(
+                receipt,
+                started,
+                evidence.path,
+                (entry.name for entry in os.scandir(evidence.path)),
+            )
             evidence.finalize(receipt)
             return 3, receipt
         except BaseException as exc:
@@ -9118,7 +9920,7 @@ def collect_dpkg_postmutation_evidence(
     poststate_complete = False
     try:
         poststate_result = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-dpkg-after",
+            unit=f"expose-llp0150-{transaction}-dpkg-after",
             command=dpkg_query_argv(
                 Path(controller["dpkg_query"]["path"])
             ),
@@ -9193,7 +9995,7 @@ def collect_dpkg_postmutation_evidence(
     audit_complete = False
     try:
         audit_result = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-dpkg-audit",
+            unit=f"expose-llp0150-{transaction}-dpkg-audit",
             command=[str(Path(controller["dpkg"]["path"])), "--audit"],
             environment=package_environment,
             cwd=workspace,
@@ -9455,7 +10257,7 @@ def execute_run(options: argparse.Namespace) -> int:
             python=Path(controller["python"]["path"]),
         )
         transaction = os.urandom(8).hex()
-        root_control = Path("/run") / f"expose-llp0149-{transaction}"
+        root_control = Path("/run") / f"expose-llp0150-{transaction}"
         require(
             not root_control.exists() and not root_control.is_symlink(),
             "ROOT_CONTROL_NAMESPACE_REUSED",
@@ -9469,7 +10271,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "root-control-namespace.v1.json", root_control_before
         )
         access_probe = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-access",
+            unit=f"expose-llp0150-{transaction}-access",
             command=[
                 str(Path(controller["python"]["path"])),
                 "-I",
@@ -9533,7 +10335,7 @@ def execute_run(options: argparse.Namespace) -> int:
             },
         )
         metadata = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-metadata",
+            unit=f"expose-llp0150-{transaction}-metadata",
             command=cargo_metadata_argv(
                 toolchain.paths["cargo"], workspace["manifest"]
             ),
@@ -9555,8 +10357,12 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(metadata.stderr),
             },
         )
+        # @ref LLP 0150#execution — OfflineUnitExecutor has already admitted
+        # the live metadata boundary and terminal teardown before features can
+        # authorize the build.
+        validate_cargo_metadata_features(metadata.stdout)
         build = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-build",
+            unit=f"expose-llp0150-{transaction}-build",
             command=cargo_build_argv(
                 toolchain.paths["cargo"], workspace["manifest"]
             ),
@@ -9602,7 +10408,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "reattest-after-build.v1.json", reattest_immutable_union(options)
         )
         self_checks = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-self-checks",
+            unit=f"expose-llp0150-{transaction}-self-checks",
             command=fixed_integration_argv(binary, "self-checks"),
             environment={
                 "HOME": str(options.workspace),
@@ -9638,7 +10444,7 @@ def execute_run(options: argparse.Namespace) -> int:
             reattest_immutable_union(options),
         )
         session_a = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-session-a",
+            unit=f"expose-llp0150-{transaction}-session-a",
             command=fixed_integration_argv(binary, "automated"),
             environment={
                 "HOME": str(options.workspace),
@@ -9699,7 +10505,7 @@ def execute_run(options: argparse.Namespace) -> int:
         )
         evidence.write_json("presenter-stage.v1.json", staged_presenter)
         presenter_control = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-deb-control",
+            unit=f"expose-llp0150-{transaction}-deb-control",
             command=[
                 str(Path(controller["python"]["path"])),
                 "-I",
@@ -9803,7 +10609,7 @@ def execute_run(options: argparse.Namespace) -> int:
             },
         )
         dpkg_before = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-dpkg-before",
+            unit=f"expose-llp0150-{transaction}-dpkg-before",
             command=dpkg_query_argv(Path(controller["dpkg_query"]["path"])),
             environment=package_environment,
             cwd=options.workspace,
@@ -9857,7 +10663,7 @@ def execute_run(options: argparse.Namespace) -> int:
         )
         evidence.write_json("apt-policy.v1.json", apt_policy_evidence)
         simulation = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-apt-simulate",
+            unit=f"expose-llp0150-{transaction}-apt-simulate",
             command=apt_argv(
                 Path(controller["apt_get"]["path"]),
                 presenter_identities,
@@ -9925,7 +10731,7 @@ def execute_run(options: argparse.Namespace) -> int:
         # the independent delta and immutable-input evidence epilogue.
         apt_mutation_started = True
         installation = unit_executor.execute(
-            unit=f"expose-llp0149-{transaction}-apt-install",
+            unit=f"expose-llp0150-{transaction}-apt-install",
             command=apt_argv(
                 Path(controller["apt_get"]["path"]),
                 presenter_identities,
@@ -10294,7 +11100,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "xauthority_mode": stat.S_IMODE(xauthority.stat().st_mode),
             "xauthority_size": xauthority.stat().st_size,
         }
-        xvnc_unit = f"expose-llp0149-{transaction}-xvnc"
+        xvnc_unit = f"expose-llp0150-{transaction}-xvnc"
         live_presenter_units.append(xvnc_unit)
         xvnc_record = start_presenter_unit(
             presenter_executor,
@@ -10380,7 +11186,7 @@ def execute_run(options: argparse.Namespace) -> int:
             {"sockets": listener_evidence["x11_unix_sockets"]},
         )
         evidence.write_json("vnc-listener.v1.json", listener_evidence)
-        xfce_unit = f"expose-llp0149-{transaction}-xfce"
+        xfce_unit = f"expose-llp0150-{transaction}-xfce"
         live_presenter_units.append(xfce_unit)
         xfce_record = start_presenter_unit(
             presenter_executor,
@@ -10489,7 +11295,7 @@ def execute_run(options: argparse.Namespace) -> int:
         input_evidence["xi2"] = xi2_inventory
         evidence.write_json("input-inventory.v1.json", input_evidence)
         title = f"Expose · Exact Developer Pixel Proof · {run_nonce}"
-        session_b_unit = f"expose-llp0149-{transaction}-session-b"
+        session_b_unit = f"expose-llp0150-{transaction}-session-b"
         session_b_control = options.workspace / "boundary-session-b"
         session_b_command = [
             controller["python"]["path"],
@@ -10715,6 +11521,15 @@ def execute_run(options: argparse.Namespace) -> int:
                 environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
                 cwd=options.workspace,
                 timeout=30,
+            )
+            # @ref LLP 0150#required-producer-parity-and-adversarial-fixtures —
+            # a retained partial checkpoint has no stand-alone observation
+            # authority; harvest the exact stopped unit result and teardown so
+            # terminal validation can bind the partial bytes fail-closed.
+            failed_session_b = session_future.result(timeout=600)
+            evidence.write_json(
+                "session-b-process.v1.json",
+                boundary_result_evidence(failed_session_b),
             )
             raise
         finally:

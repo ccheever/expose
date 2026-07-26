@@ -1239,14 +1239,48 @@ charged. Concurrent implementation and review worker time is additive.
 Drafting and Plan review before acceptance are outside the ceiling. Never
 rewrite a charged row; append a correction row when needed.
 
-**Execution state:** `STARTED`; implementation is forbidden until the
-accepted authority is committed, pushed, and read back. No implementation
-commit, transfer, remote build or mutation, or execution transaction may
-precede an unqualified frozen-implementation `READY`. A supplemental local
-cached build inside the read-only review remains non-authoritative.
+**Execution state:** `FROZEN_IMPLEMENTATION_READY`; the exact three-file
+candidate passed the mandatory independent read-only review. Implementation
+commit, push, and readback are next. No transfer, remote build or mutation, or
+execution transaction has begun. A supplemental local cached build inside the
+read-only review remains non-authoritative.
 
 ### LLP 0150 append-only person-hour ledger
 
 | Start UTC | End UTC | Worker | Activity | Hours | Cumulative | Remaining | Evidence |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
 | 2026-07-26T22:52:30Z | 2026-07-26T22:52:30Z | Charlie Cheever / Codex | Exact reviewed-byte acceptance and execution grant activated; no implementation correction, transfer, remote mutation, build, or run | 0.00 | 0.00 | 6.00 | LLP 0150 acceptance record |
+| 2026-07-26T22:58:13Z | 2026-07-26T23:13:54Z | Codex Rust implementer | Corrected Ready/reconnect property order, all five wrong permutations, actual Rust-producer parity, exact 33-name report, and successor process namespace | 0.27 | 0.27 | 5.73 | frozen `main.rs` blob `3c1342935e4bceac531b553ff5834bf776dc789b` |
+| 2026-07-26T22:58:13Z | 2026-07-26T23:17:35Z | Codex runner-test implementer | Eight-pin, metadata-feature, ordered-corpus, success/failure/partial-evidence, replay/reconnect, and v1-shape adversarial fixtures | 0.33 | 0.60 | 5.40 | frozen tests blob `f00e94bd1f32f7acc653a30c9fed54b5475ca49a`; 185/185 pass |
+| 2026-07-26T22:58:13Z | 2026-07-26T23:18:50Z | Codex runner implementer | LLP 0150 authority/namespace plumbing, eight-object and integration-lock admission, live metadata feature gate, and exact success/failure/partial evidence joins | 0.35 | 0.95 | 5.05 | frozen runner blob `3483a2714177437f9edeefde088935f632ab27e5` |
+| 2026-07-26T23:24:42Z | 2026-07-26T23:41:13Z | Independent Codex frozen reviewer | Complete 4,006-line diff, Exact producer/source chain, metadata, evidence-shape, watchdog, teardown, and target-independent check audit | 0.28 | 1.23 | 4.77 | unqualified `READY`; LLP 0150 implementation review artifact |
+| 2026-07-26T22:52:30Z | 2026-07-26T23:41:13Z | Codex root | Status-only authority commit/readback, implementation supervision, independent frozen identity/diff/source audit, 185 runner fixtures, 26 acquisition fixtures, formatting, LLP checks, and complete repository gate | 0.82 | 2.05 | 3.95 | three frozen blobs unchanged; `./dev check` 38 passed / 5 declared skips / 0 failed; no remote access or mutation |
+
+### LLP 0150 frozen implementation checkpoint — READY
+
+The mandatory fresh independent implementation review returned unqualified
+`READY` with no mandatory or advisory finding. It independently re-attested:
+
+| File | Frozen Git blob | SHA-256 | Bytes |
+| --- | --- | --- | ---: |
+| `tools/exact-native-host/developer_runner.py` | `3483a2714177437f9edeefde088935f632ab27e5` | `a5f9e0bd5101ef6065c87126255ecfb5f7d4aafb2553c8f9cbbdb5dbf60a8ddc` | 427,679 |
+| `tools/exact-native-host/src/main.rs` | `3c1342935e4bceac531b553ff5834bf776dc789b` | `2320e7734651e36b6d053f1cf439686292976eb2467379154eed0df9032c6a20` | 121,435 |
+| `tools/exact-native-host/test_developer_runner.py` | `f00e94bd1f32f7acc653a30c9fed54b5475ca49a` | `807a40d1d565c648e8ae59ad141882bf31b920536216efdafcaaab625fd0bc38` | 253,266 |
+
+The canonical complete three-file diff from
+`52055e1c41486dfbdbc491a416bb81e256c187f9` has SHA-256
+`a78fafbe279616a7275cb67a8cdcf19eb121e4f926ed4550f50b754bd873a966`
+and is 165,595 bytes. The reviewer confirmed the inherited replay permutation
+is `testId`, role, label; reconnect operations 13–15 are `testId`, label,
+role; existing v1 evidence shapes carry every new join without schema drift;
+all eight Exact source identities and exact integration-lock
+`serde_json@1.0.151` feature authority match; and the synchronous Drop path is
+covered by the enclosing transient-unit watchdog without claiming an internal
+bound.
+
+Host/static validation: 185 runner fixtures, 26 acquisition fixtures, Python
+compilation, Rust 1.93.1 formatting, diff whitespace, LLP references, and the
+complete repository gate pass. `./dev check` reports 38 passed, five declared
+platform/bench skips, and zero failures. No Ubuntu target result, transfer,
+remote mutation, presenter install, attended observation, or device action is
+claimed at this checkpoint.

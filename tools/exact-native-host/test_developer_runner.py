@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host-only fixtures for the LLP 0149 developer runner."""
+"""Host-only fixtures for the LLP 0150 developer runner."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location(
-    "llp0149_developer_runner", ROOT / "developer_runner.py"
+    "llp0150_developer_runner", ROOT / "developer_runner.py"
 )
 assert SPEC is not None and SPEC.loader is not None
 runner = importlib.util.module_from_spec(SPEC)
@@ -123,6 +123,33 @@ def blocker_receipt() -> dict:
         "retained_log": "fixture.log",
     }
     return value
+
+
+def failure_receipt(error: runner.RunnerError) -> tuple[dict, dict]:
+    failure = runner.normalize_failure(error)
+    value = runner.base_receipt("Reproducible blocker")
+    value["blocker"] = {
+        **failure,
+        "next_experiment": (
+            f"repeat exactly phase {failure['phase']} after correcting only "
+            f"blocker {failure['code']}"
+        ),
+        "retained_log": "failure.v1.json",
+    }
+    return value, failure
+
+
+def rewrite_evidence_sums(root: Path) -> None:
+    names = sorted(
+        item.name for item in root.iterdir() if item.name != "SHA256SUMS"
+    )
+    (root / "SHA256SUMS").write_text(
+        "".join(
+            f"{runner.sha256_file(root / name)}  {name}\n"
+            for name in names
+        ),
+        encoding="ascii",
+    )
 
 
 def offline_unit_teardown_fixture(unit: str) -> dict:
@@ -306,8 +333,8 @@ def success_receipt() -> dict:
     session_a_boundary = offline_boundary_fixture(
         session_a_unit, main_pid=7001, namespace="net:[4026533001]"
     )
-    xvnc_unit = "expose-llp0149-abcdefgh-xvnc"
-    xfce_unit = "expose-llp0149-abcdefgh-xfce"
+    xvnc_unit = "expose-llp0150-abcdefgh-xvnc"
+    xfce_unit = "expose-llp0150-abcdefgh-xfce"
     xvnc_teardown = presenter_unit_teardown_fixture(xvnc_unit)
     xfce_teardown = presenter_unit_teardown_fixture(xfce_unit)
     process_teardowns = []
@@ -498,6 +525,26 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
     session_a_unit = session_a_report["session"]["host_process"][
         "transient_unit"
     ]
+    self_check_report = self_check_fixture()
+    self_check_stdout = runner.canonical_bytes(self_check_report)
+    self_check_unit = "expose-llp0150-abcdefgh-self-checks"
+    self_check_teardown = offline_unit_teardown_fixture(self_check_unit)
+    self_check_boundary = offline_boundary_fixture(
+        self_check_unit,
+        main_pid=7003,
+        namespace="net:[4026533003]",
+    )
+    metadata_stdout = (
+        json.dumps(cargo_metadata_fixture(), separators=(",", ":")) + "\n"
+    ).encode()
+    metadata_unit = "expose-llp0150-abcdefgh-metadata"
+    metadata_teardown = offline_unit_teardown_fixture(metadata_unit)
+    metadata_boundary = offline_boundary_fixture(
+        metadata_unit,
+        main_pid=7004,
+        namespace="net:[4026533004]",
+    )
+    cargo_path = Path("/fixture/bin/cargo")
     teardown_by_unit = {
         item["unit"]: item
         for item in receipt["teardown"]["surviving_units"]
@@ -584,6 +631,54 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 receipt["offline_boundary"]["session_a"],
                 teardown_by_unit[session_a_unit]["teardown"],
             ),
+        },
+        "self-checks-report.v1.json": self_check_report,
+        "self-checks-process.v1.json": {
+            "argv": runner.fixed_integration_argv(
+                Path(receipt["binary"]["path"]), "self-checks"
+            ),
+            "boundary": self_check_boundary,
+            "returncode": 0,
+            "stderr": "",
+            "stderr_sha256": runner.sha256_bytes(b""),
+            "stdout": self_check_stdout.decode(),
+            "stdout_sha256": runner.sha256_bytes(self_check_stdout),
+            "unit": self_check_unit,
+            "unit_properties": offline_unit_properties_fixture(
+                self_check_unit,
+                self_check_boundary,
+                self_check_teardown,
+            ),
+        },
+        "cargo-metadata.v1.json": {
+            "argv": runner.cargo_metadata_argv(
+                cargo_path, Path("/fixture/workspace/Cargo.toml")
+            ),
+            "boundary": metadata_boundary,
+            "returncode": 0,
+            "stderr": "",
+            "stderr_sha256": runner.sha256_bytes(b""),
+            "stdout": metadata_stdout.decode(),
+            "stdout_sha256": runner.sha256_bytes(metadata_stdout),
+            "unit": metadata_unit,
+            "unit_properties": offline_unit_properties_fixture(
+                metadata_unit,
+                metadata_boundary,
+                metadata_teardown,
+            ),
+        },
+        "build-environment.v1.json": {
+            "environment": {"fixture": True},
+            "owner": {
+                "gid": 1000,
+                "uid": 1000,
+                "user": runner.BUILD_USER,
+            },
+            "toolchain": {
+                "identities": {},
+                "paths": {"cargo": str(cargo_path)},
+                "roots": {},
+            },
         },
         "presenter-tool-identities.v1.json": {
             "scrot": {
@@ -735,7 +830,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "device": 12,
             "inode": 23,
             "mode": 0o711,
-            "path": "/run/expose-llp0149-0123456789abcdef",
+            "path": "/run/expose-llp0150-0123456789abcdef",
             "uid": 0,
         },
         "root-control-cleanup.v1.json": {
@@ -743,14 +838,36 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 "device": 12,
                 "inode": 23,
                 "mode": 0o711,
-                "path": "/run/expose-llp0149-0123456789abcdef",
+                "path": "/run/expose-llp0150-0123456789abcdef",
                 "uid": 0,
             },
-            "path": "/run/expose-llp0149-0123456789abcdef",
+            "path": "/run/expose-llp0150-0123456789abcdef",
             "removed": True,
         },
         **{
-            name: {"authority": runner.authority_identity()}
+            name: (
+                {
+                    "Exact": {
+                        "commit": runner.acquire.EXACT_COMMIT,
+                        "tree": runner.acquire.EXACT_TREE,
+                    },
+                    "Expose": {
+                        "commit": "b" * 40,
+                        "tree": "c" * 40,
+                    },
+                    "authority": runner.authority_identity(),
+                    "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
+                    "ordering_proof_sources":
+                        runner.ORDERING_PROOF_IDENTITIES,
+                }
+                if name == "reattest-after-self-checks.v1.json"
+                else {
+                    "authority": runner.authority_identity(),
+                    "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
+                    "ordering_proof_sources":
+                        runner.ORDERING_PROOF_IDENTITIES,
+                }
+            )
             for name in runner.SUCCESS_REATTESTATION_ARTIFACTS
         },
     }
@@ -768,6 +885,24 @@ def started_record() -> dict:
         **runner.NONCREDIT_FIELDS,
         "started_at": "2026-07-26T00:00:00.000000Z",
     }
+
+
+def success_started_record() -> dict:
+    value = started_record()
+    value["preflight"] = {
+        "Exact": {
+            "commit": runner.acquire.EXACT_COMMIT,
+            "tree": runner.acquire.EXACT_TREE,
+        },
+        "Expose": {
+            "commit": "b" * 40,
+            "tree": "c" * 40,
+        },
+        "authority": runner.authority_identity(),
+        "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
+        "ordering_proof_sources": runner.ORDERING_PROOF_IDENTITIES,
+    }
+    return value
 
 
 def llp0147_authority_fixture() -> dict:
@@ -816,6 +951,31 @@ def llp0148_authority_fixture() -> dict:
     }
 
 
+def llp0149_authority_fixture() -> dict:
+    """Return the closed predecessor authority, never the successor."""
+
+    return {
+        "acceptance_record": {
+            "git_blob": "d440d90ce08a0fb780bbcb0edb5c3b22dcd64375",
+            "sha256": (
+                "446e8b345900b1a2eca3e2a9537e4cf276de9d536401c8ba05a1d37b3248375b"
+            ),
+        },
+        "accepted_plan": {
+            "git_blob": "08a6d6d361da29c67ad4df5da155bff6fc36cc90",
+            "sha256": (
+                "c6ac7991f38e2be5c91cf22bb92371cc943748fdf251fe95be801ae8390d17cf"
+            ),
+        },
+        "preacceptance_plan": {
+            "git_blob": "005ce39812f1c4d9447af4f75a6f600a7a1bf804",
+            "sha256": (
+                "d41c8d18b64c0ef0ceb44af5232c857def3d742eabdc013769b510a359a496b9"
+            ),
+        },
+    }
+
+
 def self_check_fixture() -> dict:
     return {
         "checks": list(runner.SELF_CHECKS),
@@ -825,6 +985,55 @@ def self_check_fixture() -> dict:
         **runner.NONCREDIT_FIELDS,
         "status": "passed",
     }
+
+
+def cargo_metadata_fixture() -> dict:
+    return {
+        "resolve": {
+            "nodes": [
+                {
+                    "dependencies": [],
+                    "deps": [],
+                    "features": list(runner.SERDE_JSON_FEATURES),
+                    "id": runner.SERDE_JSON_PACKAGE_ID,
+                },
+                {
+                    "features": [],
+                    "id": "path+file:///fixture#unrelated@0.1.0",
+                },
+            ],
+            "root": "path+file:///fixture#integration@0.1.0",
+        },
+        "version": 1,
+    }
+
+
+def synthetic_ordering_proof_repository(
+    root: Path,
+) -> tuple[mock.Mock, dict[str, dict[str, object]], dict[str, bytes]]:
+    identities: dict[str, dict[str, object]] = {}
+    blobs: dict[str, bytes] = {}
+    path_blobs: dict[str, str] = {}
+    for index, relative in enumerate(runner.ORDERING_PROOF_IDENTITIES):
+        raw = f"ordering-proof-fixture-{index}:{relative}\n".encode()
+        blob = runner.acquire.git_blob_sha1(raw)
+        identities[relative] = {
+            "git_blob": blob,
+            "sha256": runner.sha256_bytes(raw),
+            "size": len(raw),
+        }
+        blobs[blob] = raw
+        path_blobs[relative] = blob
+        destination = root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw)
+    repository = mock.Mock()
+    repository.root = root
+    repository.command.side_effect = (
+        lambda operation, kind, blob, maximum: blobs[blob]
+    )
+    repository.blob_id.side_effect = path_blobs.__getitem__
+    return repository, identities, blobs
 
 
 def transport_start_fixture() -> dict:
@@ -930,7 +1139,7 @@ def transport_close_fixture(start: dict) -> dict:
 
 
 def session_a_fixture() -> tuple[dict, dict, str]:
-    unit = "expose-llp0149-abcdefgh"
+    unit = "expose-llp0150-abcdefgh"
     binary = {
         "device": 11,
         "inode": 22,
@@ -1183,12 +1392,189 @@ class DeveloperRunnerTests(unittest.TestCase):
             },
         )
 
+    def test_ordering_proof_identity_union_is_exact(self) -> None:
+        # @ref LLP 0150#why-the-rust-property-order-is-exact — all eight
+        # reviewed objects are independent authority; no five-object subset
+        # closes the builder-to-wire ordering proof.
+        self.assertEqual(
+            runner.ORDERING_PROOF_IDENTITIES,
+            {
+                "packages/exact-native-ui/src/counter.rs": {
+                    "git_blob": "c526c12a8795641e0075824eab6b5f7faa921245",
+                    "sha256": (
+                        "49da7f9066be56457b89ee7264addcccd29726fceecd79c65132a745e2376095"
+                    ),
+                    "size": 10_291,
+                },
+                "packages/exact-native-ui/src/node.rs": {
+                    "git_blob": "abf1c07d3a77784f95bd699b4e1551b5bf423055",
+                    "sha256": (
+                        "f82778fb3958f2bcf041fe54603c35aab48337a18b3ca443340cbabb65b87836"
+                    ),
+                    "size": 18_978,
+                },
+                "contract-native/src/lowering.rs": {
+                    "git_blob": "b6ee35f038e72d93de7f25a0e015e34e09b4ccbe",
+                    "sha256": (
+                        "aa1031fba88792750294ee417aaf17faf08c1374d36651867d7fd8c38fd559d4"
+                    ),
+                    "size": 13_712,
+                },
+                "packages/exact-native-ui/src/reconcile.rs": {
+                    "git_blob": "8f3f2faa304299acf293f2e6ddc804c8d8105d1a",
+                    "sha256": (
+                        "e5ed19949a06cf32baa625e66d93fa3d7d4fae57a308dea9ca9baa3306e65a21"
+                    ),
+                    "size": 11_635,
+                },
+                "contract-native/src/stylenorm.rs": {
+                    "git_blob": "f33636d5b2b560096037ef3984e92c7a757da28b",
+                    "sha256": (
+                        "2280666bc400bd61ffa866d3b5e260a78cfa90312a0c009d31c5da2719acc24c"
+                    ),
+                    "size": 22_139,
+                },
+                "contract-native/Cargo.toml": {
+                    "git_blob": "599b5b6c481b577d2c4b6e95561accd722cec55b",
+                    "sha256": (
+                        "167cf5317c332dd3b3c1f001d7eb5b10c6f8bfd883105ef56af3e41cccf5d83b"
+                    ),
+                    "size": 1_954,
+                },
+                "contract-native/src/host.rs": {
+                    "git_blob": "32cf4f385e610db792c5e8cfdfdc1c51a0ebe45a",
+                    "sha256": (
+                        "dd7464240948b09c12f1828b3e8bbb6e91e6728bb150723afdd4b40659ff87cb"
+                    ),
+                    "size": 41_704,
+                },
+                "contract-native/src/encoder.rs": {
+                    "git_blob": "ab7d88b2cd442a0faac8bca8c515363b05e23b91",
+                    "sha256": (
+                        "0ce97c2c91d7a8b22a1585fdb8b393f3d79fe8fc8f0514168955d35bfe33ca64"
+                    ),
+                    "size": 54_277,
+                },
+            },
+        )
+
+    def test_ordering_proof_sources_accept_exact_eight_object_union(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repository, identities_value, _ = (
+                synthetic_ordering_proof_repository(Path(directory))
+            )
+            with mock.patch.object(
+                runner, "ORDERING_PROOF_IDENTITIES", identities_value
+            ):
+                self.assertEqual(
+                    runner.verify_ordering_proof_sources(repository),
+                    identities_value,
+                )
+        self.assertEqual(repository.command.call_count, 8)
+        self.assertEqual(repository.blob_id.call_count, 8)
+
+    def test_ordering_proof_rejects_each_wrong_path_blob(self) -> None:
+        for target in runner.ORDERING_PROOF_IDENTITIES:
+            with (
+                self.subTest(target=target),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                repository, identities_value, _ = (
+                    synthetic_ordering_proof_repository(Path(directory))
+                )
+                repository.blob_id.side_effect = (
+                    lambda relative, target=target: (
+                        "0" * 40
+                        if relative == target
+                        else identities_value[relative]["git_blob"]
+                    )
+                )
+                with (
+                    mock.patch.object(
+                        runner,
+                        "ORDERING_PROOF_IDENTITIES",
+                        identities_value,
+                    ),
+                    self.assertRaises(runner.RunnerError) as raised,
+                ):
+                    runner.verify_ordering_proof_sources(repository)
+                self.assertEqual(
+                    raised.exception.code,
+                    "ORDERING_PROOF_PATH_BINDING_MISMATCH",
+                )
+
+    def test_ordering_proof_rejects_each_wrong_blob_byte(self) -> None:
+        for target in runner.ORDERING_PROOF_IDENTITIES:
+            with (
+                self.subTest(target=target),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                repository, identities_value, blobs = (
+                    synthetic_ordering_proof_repository(Path(directory))
+                )
+                target_blob = identities_value[target]["git_blob"]
+                repository.command.side_effect = (
+                    lambda operation, kind, blob, maximum, target_blob=target_blob: (
+                        blobs[blob] + b"tamper"
+                        if blob == target_blob
+                        else blobs[blob]
+                    )
+                )
+                with (
+                    mock.patch.object(
+                        runner,
+                        "ORDERING_PROOF_IDENTITIES",
+                        identities_value,
+                    ),
+                    self.assertRaises(runner.RunnerError) as raised,
+                ):
+                    runner.verify_ordering_proof_sources(repository)
+                self.assertEqual(
+                    raised.exception.code,
+                    "AUTHORITY_BLOB_MISMATCH",
+                )
+
+    def test_ordering_proof_rejects_each_wrong_worktree_byte(self) -> None:
+        for target in runner.ORDERING_PROOF_IDENTITIES:
+            with (
+                self.subTest(target=target),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                repository, identities_value, _ = (
+                    synthetic_ordering_proof_repository(root)
+                )
+                (root / target).write_bytes(b"worktree-tamper\n")
+                with (
+                    mock.patch.object(
+                        runner,
+                        "ORDERING_PROOF_IDENTITIES",
+                        identities_value,
+                    ),
+                    self.assertRaises(runner.RunnerError) as raised,
+                ):
+                    runner.verify_ordering_proof_sources(repository)
+                self.assertEqual(
+                    raised.exception.code, "INPUT_IDENTITY_MISMATCH"
+                )
+
+    def test_successor_namespace_accepts_only_llp0150(self) -> None:
+        self.assertIsNotNone(
+            runner.UNIT_PATTERN.fullmatch("expose-llp0150-abcdefgh")
+        )
+        self.assertIsNone(
+            runner.UNIT_PATTERN.fullmatch("expose-llp0149-abcdefgh")
+        )
+
     def test_receipt_rejects_old_or_wrong_successor_authority(self) -> None:
         wrong_successor = runner.authority_identity()
         wrong_successor["accepted_plan"]["git_blob"] = "0" * 40
         for authority in (
             llp0147_authority_fixture(),
             llp0148_authority_fixture(),
+            llp0149_authority_fixture(),
             wrong_successor,
         ):
             with self.subTest(authority=authority["accepted_plan"]["git_blob"]):
@@ -1198,7 +1584,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     runner.validate_receipt(value)
                 self.assertEqual(
                     raised.exception.code,
-                    "LLP0149_AUTHORITY_IDENTITY_INVALID",
+                    "LLP0150_AUTHORITY_IDENTITY_INVALID",
                 )
 
     def test_implementation_identities_include_runner_and_pinned_verifiers(self) -> None:
@@ -1545,6 +1931,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.fixed_integration_argv(binary, "shell")
 
     def test_self_check_report_accepts_exact_negative_corpus(self) -> None:
+        # @ref LLP 0150#required-producer-parity-and-adversarial-fixtures —
+        # positional equality prevents a stale 27-check predecessor report
+        # from borrowing the six new Rust-order checks.
         self.assertEqual(
             runner.SELF_CHECKS,
             (
@@ -1575,6 +1964,12 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "short-nonce",
                 "uppercase-nonce",
                 "non-hex-nonce",
+                "positive-real-rust-producer-ready-parity",
+                "typescript-fixture-rejected-by-real-producer-parity",
+                "typescript-property-order-as-ready",
+                "property-order-label-testid-role-as-ready",
+                "property-order-role-testid-label-as-ready",
+                "property-order-role-label-testid-as-ready",
             ),
         )
         value = self_check_fixture()
@@ -1608,34 +2003,65 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.validate_self_checks(runner.canonical_bytes(value))
         self.assertEqual(raised.exception.code, "SELF_CHECK_REPORT_INVALID")
 
-    def test_self_check_report_rejects_llp0148_corpus(self) -> None:
+    def test_self_check_report_rejects_stale_llp0149_corpus(self) -> None:
         value = self_check_fixture()
-        value["checks"] = [
-            name
-            for name in runner.SELF_CHECKS
-            if name
-            not in {
-                "reference-viewport-root-style-as-ready",
-                "reference-viewport-layout-as-ready",
-            }
-        ]
+        value["checks"] = list(runner.SELF_CHECKS[:27])
         with self.assertRaises(runner.RunnerError) as raised:
             runner.validate_self_checks(runner.canonical_bytes(value))
         self.assertEqual(raised.exception.code, "SELF_CHECK_REPORT_INVALID")
 
-    def test_self_check_report_rejects_credit_or_extra_field(self) -> None:
-        for mutation in ("credit", "extra"):
+    def test_self_check_report_rejects_noncredit_or_extra_field(self) -> None:
+        for mutation in (*runner.NONCREDIT_FIELDS, "extra"):
             with self.subTest(mutation=mutation):
                 value = self_check_fixture()
-                if mutation == "credit":
-                    value["llp_0143_credited_admission"] = True
-                else:
+                if mutation == "extra":
                     value["unexpected"] = False
+                else:
+                    value[mutation] = True
                 with self.assertRaises(runner.RunnerError) as raised:
                     runner.validate_self_checks(runner.canonical_bytes(value))
                 self.assertEqual(
                     raised.exception.code, "SELF_CHECK_REPORT_INVALID"
                 )
+
+    def test_rust_replay_fixture_proves_testid_role_label_permutation(
+        self,
+    ) -> None:
+        # @ref LLP 0150#required-producer-parity-and-adversarial-fixtures —
+        # owner acceptance specifically requires the inherited mutation to be
+        # re-derived after the base fixture changed order.
+        source = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        segment = source[
+            source.index("let mut wrong_order ="):source.index(
+                'require_self_check_rejection(\n'
+                '        "replay/order mutation"'
+            )
+        ]
+        self.assertIn("wrong_order.swap(13, 14);", segment)
+        self.assertIn("&wrong_order,\n        12,", segment)
+        self.assertIn(
+            '["testId", "accessibilityRole", "accessibilityLabel"]',
+            segment,
+        )
+
+    def test_rust_reconnect_fixture_proves_indices_13_through_15(
+        self,
+    ) -> None:
+        # @ref LLP 0150#required-producer-parity-and-adversarial-fixtures —
+        # the reconnect negative must fail for its 29-op shape, not because it
+        # retained the stale property model.
+        source = (ROOT / "src" / "main.rs").read_text(encoding="utf-8")
+        segment = source[
+            source.index("let reconnect_snapshot ="):source.index(
+                'require_self_check_rejection(\n'
+                '        "reconnect snapshot as ready"'
+            )
+        ]
+        self.assertIn("&reconnect_snapshot,\n        13,", segment)
+        self.assertIn(
+            '["testId", "accessibilityLabel", "accessibilityRole"]',
+            segment,
+        )
 
     def test_metadata_argv_is_locked_offline(self) -> None:
         argv = runner.cargo_metadata_argv(Path("/cargo"), Path("/work/Cargo.toml"))
@@ -1643,10 +2069,102 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertIn("--locked", argv)
         self.assertIn("--offline", argv)
 
+    def test_cargo_metadata_accepts_exact_serde_json_features(self) -> None:
+        # @ref LLP 0150#fixed-inputs — Cargo.lock alone does not establish
+        # preserve_order; the locked/offline resolved node is the authority.
+        self.assertEqual(
+            runner.SERDE_JSON_FEATURES,
+            (
+                "default",
+                "float_roundtrip",
+                "indexmap",
+                "preserve_order",
+                "std",
+            ),
+        )
+        value = cargo_metadata_fixture()
+        self.assertEqual(
+            runner.validate_cargo_metadata_features(
+                json.dumps(value, separators=(",", ":")).encode()
+            ),
+            {
+                "features": list(runner.SERDE_JSON_FEATURES),
+                "package_id": runner.SERDE_JSON_PACKAGE_ID,
+            },
+        )
+
+    def test_cargo_metadata_rejects_every_feature_mismatch(self) -> None:
+        mutations = {
+            **{
+                f"missing-{feature}": [
+                    item
+                    for item in runner.SERDE_JSON_FEATURES
+                    if item != feature
+                ]
+                for feature in runner.SERDE_JSON_FEATURES
+            },
+            "duplicate": [
+                *runner.SERDE_JSON_FEATURES,
+                runner.SERDE_JSON_FEATURES[-1],
+            ],
+            "extra": [*runner.SERDE_JSON_FEATURES, "raw_value"],
+            "reordered": list(reversed(runner.SERDE_JSON_FEATURES)),
+        }
+        for name, features in mutations.items():
+            with self.subTest(name=name):
+                value = cargo_metadata_fixture()
+                value["resolve"]["nodes"][0]["features"] = features
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_cargo_metadata_features(
+                        json.dumps(value, separators=(",", ":")).encode()
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    "CARGO_METADATA_FEATURE_AUTHORITY_INVALID",
+                )
+
+    def test_cargo_metadata_rejects_missing_duplicate_or_wrong_package(self) -> None:
+        for mutation in ("missing", "duplicate", "wrong-id"):
+            with self.subTest(mutation=mutation):
+                value = cargo_metadata_fixture()
+                nodes = value["resolve"]["nodes"]
+                if mutation == "missing":
+                    nodes.pop(0)
+                elif mutation == "duplicate":
+                    nodes.append(dict(nodes[0]))
+                else:
+                    nodes[0]["id"] = (
+                        "registry+https://github.com/rust-lang/"
+                        "crates.io-index#serde_json@1.0.150"
+                    )
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_cargo_metadata_features(
+                        json.dumps(value, separators=(",", ":")).encode()
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    "CARGO_METADATA_FEATURE_AUTHORITY_INVALID",
+                )
+
+    def test_cargo_metadata_rejects_ambiguous_json(self) -> None:
+        for raw in (
+            b"[]",
+            b'{"resolve":{"nodes":[]},"resolve":{"nodes":[]}}',
+            b'{"resolve":{"nodes":[]},"n":NaN}',
+            b"{",
+            b"\xff",
+        ):
+            with self.subTest(raw=raw):
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_cargo_metadata_features(raw)
+                self.assertEqual(
+                    raised.exception.code, "CARGO_METADATA_JSON_INVALID"
+                )
+
     def test_systemd_boundary_has_required_properties_and_user(self) -> None:
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
-            "expose-llp0149-abcdefgh",
+            "expose-llp0150-abcdefgh",
             ["/bin/true"],
             user="ccheever",
             stdout_path=Path("/run/proof/stdout"),
@@ -1674,12 +2192,12 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "UNIT_NAME_INVALID")
 
     def test_boundary_environment_injects_exact_unit_and_rejects_override(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         value = runner.boundary_command_environment({"PATH": ""}, unit)
-        self.assertEqual(value["EXPOSE_LLP0149_TRANSIENT_UNIT"], unit)
+        self.assertEqual(value["EXPOSE_LLP0150_TRANSIENT_UNIT"], unit)
         with self.assertRaises(runner.RunnerError) as raised:
             runner.boundary_command_environment(
-                {"EXPOSE_LLP0149_TRANSIENT_UNIT": "other"},
+                {"EXPOSE_LLP0150_TRANSIENT_UNIT": "other"},
                 unit,
             )
         self.assertEqual(
@@ -1687,10 +2205,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_unit_property_readback_positive(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -1699,10 +2217,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(value["MainPID"], "123")
 
     def test_unit_property_readback_rejects_network_widening(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=no\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -1721,14 +2239,14 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         with self.assertRaises(runner.RunnerError) as raised:
             runner.parse_systemd_properties(
-                raw, "ccheever", "expose-llp0149-abcdefgh"
+                raw, "ccheever", "expose-llp0150-abcdefgh"
             )
         self.assertEqual(
             raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"
         )
 
     def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         python_identity = {
             "device": 1,
             "inode": 2,
@@ -1787,7 +2305,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "OFFLINE_HANDSHAKE_MISMATCH")
 
     def test_offline_teardown_accepts_systemd_released_control_group(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -1829,7 +2347,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_accepts_nonzero_stop_only_after_release(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"Unit is not loaded.\n"
         )
@@ -1873,7 +2391,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_nonterminal_nonzero_stop_uses_fallback(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"stop failed\n"
         )
@@ -1936,7 +2454,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -1974,7 +2492,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_resets_loaded_unit_and_reads_release_back(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2035,7 +2553,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_reset_failure_is_fatal(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2070,7 +2588,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_must_read_back_unloaded(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2100,7 +2618,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_rejects_wrong_nonempty_control_group(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         wrong = subprocess.CompletedProcess(
             (),
@@ -2129,7 +2647,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_offline_teardown_rejects_missing_control_group_field(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         missing = subprocess.CompletedProcess(
             (),
@@ -2157,7 +2675,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_teardown_validators_bind_released_group_to_expected_path(self) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         offline = offline_unit_teardown_fixture(unit)
         self.assertEqual(
             runner.validate_offline_unit_teardown_record(
@@ -2338,7 +2856,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0149-abcdefgh",
+                        unit="expose-llp0150-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -2352,7 +2870,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 raised.exception.observed["unit_teardown"]["status"], "PASS"
             )
             cleanup.assert_called_once_with(
-                process, "expose-llp0149-abcdefgh", Path(directory)
+                process, "expose-llp0150-abcdefgh", Path(directory)
             )
 
     def test_started_unit_cleanup_failure_preserves_both_errors(self) -> None:
@@ -2382,7 +2900,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0149-abcdefgh",
+                        unit="expose-llp0150-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -3046,6 +3564,303 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.validate_receipt(value, artifact_root=root), value
             )
 
+    def test_llp0150_self_check_evidence_preserves_v1_shapes(self) -> None:
+        # @ref LLP 0150#evidence-and-outcomes — the stricter joins consume the
+        # existing receipt, report, process, and re-attestation artifacts; they
+        # do not add a receipt field or invent a v2 format.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = success_receipt()
+            write_success_receipt_artifacts(root, receipt)
+            self.assertEqual(receipt["format"], runner.FORMAT_RECEIPT)
+            self.assertEqual(
+                set(receipt),
+                {
+                    "artifacts",
+                    "authority",
+                    "binary",
+                    "complete_exec_set_observed",
+                    "complete_read_set_observed",
+                    "evidence_class",
+                    "external_transport",
+                    "format",
+                    "input_inventory",
+                    "llp_0143_credited_admission",
+                    "observation_name",
+                    "operator_attestation",
+                    "offline_boundary",
+                    "pinned_real_producer_host_credit",
+                    "presenter",
+                    "retroactive_credit_permitted",
+                    "session_a",
+                    "session_b",
+                    "teardown",
+                    "outcome",
+                    "x11",
+                },
+            )
+            report = json.loads(
+                (root / "self-checks-report.v1.json").read_text()
+            )
+            self.assertEqual(report["format"], runner.SELF_CHECK_FORMAT)
+            self.assertEqual(
+                set(report),
+                {
+                    "checks",
+                    "complete_exec_set_observed",
+                    "complete_read_set_observed",
+                    "evidence_class",
+                    "format",
+                    "human_readability_observed",
+                    "llp_0143_credited_admission",
+                    "pinned_real_producer_host_credit",
+                    "retroactive_credit_permitted",
+                    "status",
+                },
+            )
+            process = json.loads(
+                (root / "self-checks-process.v1.json").read_text()
+            )
+            self.assertEqual(
+                set(process),
+                {
+                    "argv",
+                    "boundary",
+                    "returncode",
+                    "stderr",
+                    "stderr_sha256",
+                    "stdout",
+                    "stdout_sha256",
+                    "unit",
+                    "unit_properties",
+                },
+            )
+            self.assertEqual(
+                set(
+                    json.loads(
+                        (
+                            root / "reattest-after-self-checks.v1.json"
+                        ).read_text()
+                    )
+                ),
+                {
+                    "Exact",
+                    "Expose",
+                    "authority",
+                    "integration_lock",
+                    "ordering_proof_sources",
+                },
+            )
+
+    def test_success_receipt_requires_every_self_check_join_artifact(
+        self,
+    ) -> None:
+        for missing in (
+            "self-checks-report.v1.json",
+            "self-checks-process.v1.json",
+            "reattest-after-self-checks.v1.json",
+        ):
+            with (
+                self.subTest(missing=missing),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                (root / missing).unlink()
+                with self.assertRaises(runner.RunnerError):
+                    runner.validate_receipt(receipt, artifact_root=root)
+
+    def test_success_receipt_rejects_self_check_report_mutation(self) -> None:
+        for mutation in ("check-order", "status", "noncredit"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                path = root / "self-checks-report.v1.json"
+                report = json.loads(path.read_text())
+                if mutation == "check-order":
+                    report["checks"][-2:] = reversed(report["checks"][-2:])
+                elif mutation == "status":
+                    report["status"] = "failed"
+                else:
+                    report["pinned_real_producer_host_credit"] = True
+                path.write_bytes(runner.canonical_bytes(report))
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_receipt(receipt, artifact_root=root)
+                self.assertIn(
+                    raised.exception.code,
+                    {
+                        "SELF_CHECK_REPORT_INVALID",
+                        "SUCCESS_SELF_CHECK_ARTIFACT_INVALID",
+                    },
+                )
+
+    def test_success_receipt_rejects_self_check_process_join_mutation(
+        self,
+    ) -> None:
+        for mutation in (
+            "argv",
+            "returncode",
+            "stdout-hash",
+            "stdout-bytes",
+            "unit",
+        ):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                path = root / "self-checks-process.v1.json"
+                process = json.loads(path.read_text())
+                if mutation == "argv":
+                    process["argv"][-1] = "--automated"
+                elif mutation == "returncode":
+                    process["returncode"] = 1
+                elif mutation == "stdout-hash":
+                    process["stdout_sha256"] = "0" * 64
+                elif mutation == "stdout-bytes":
+                    raw = process["stdout"].encode() + b"\n"
+                    process["stdout"] = raw.decode()
+                    process["stdout_sha256"] = runner.sha256_bytes(raw)
+                else:
+                    process["unit"] = "expose-llp0150-wrong-self-checks"
+                path.write_bytes(runner.canonical_bytes(process))
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_receipt(receipt, artifact_root=root)
+                self.assertIn(
+                    raised.exception.code,
+                    {
+                        "JSON_NONCANONICAL",
+                        "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+                        "SUCCESS_OFFLINE_BOUNDARY_EVIDENCE_INVALID",
+                        "SUCCESS_SELF_CHECK_ARTIFACT_INVALID",
+                    },
+                )
+
+    def test_success_receipt_rejects_self_check_unit_teardown_mutation(
+        self,
+    ) -> None:
+        for mutation in ("status", "active", "member"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                path = root / "self-checks-process.v1.json"
+                process = json.loads(path.read_text())
+                teardown = process["unit_properties"]["teardown"]
+                if mutation == "status":
+                    teardown["status"] = "FAIL"
+                elif mutation == "active":
+                    teardown["properties"]["ActiveState"] = "active"
+                else:
+                    teardown["properties"]["CGroupMembers"] = {".": [7003]}
+                path.write_bytes(runner.canonical_bytes(process))
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_receipt(receipt, artifact_root=root)
+                self.assertIn(
+                    raised.exception.code,
+                    {
+                        "OFFLINE_UNIT_TEARDOWN_EVIDENCE_INVALID",
+                        "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+                        "SUCCESS_SELF_CHECK_ARTIFACT_INVALID",
+                    },
+                )
+
+    def test_success_receipt_rejects_post_self_check_authority_drift(
+        self,
+    ) -> None:
+        wrong_successor = runner.authority_identity()
+        wrong_successor["accepted_plan"]["git_blob"] = "0" * 40
+        for authority in (
+            llp0149_authority_fixture(),
+            wrong_successor,
+        ):
+            with (
+                self.subTest(authority=authority),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                (
+                    root / "reattest-after-self-checks.v1.json"
+                ).write_bytes(
+                    runner.canonical_bytes({"authority": authority})
+                )
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_receipt(receipt, artifact_root=root)
+                self.assertEqual(
+                    raised.exception.code,
+                    "SUCCESS_SELF_CHECK_ARTIFACT_INVALID",
+                )
+
+    def test_success_evidence_joins_preflight_and_post_self_check_reattest(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            receipt = success_receipt()
+            evidence = runner.EvidenceDirectory.create(
+                root, success_started_record()
+            )
+            write_success_receipt_artifacts(root, receipt)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                runner.validate_evidence_directory(root), receipt
+            )
+
+    def test_success_evidence_rejects_preflight_reattest_disagreement(
+        self,
+    ) -> None:
+        for mutation in ("exact", "lock", "pin"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                receipt = success_receipt()
+                evidence = runner.EvidenceDirectory.create(
+                    root, success_started_record()
+                )
+                write_success_receipt_artifacts(root, receipt)
+                evidence.finalize(receipt)
+                started_path = root / "started.v1.json"
+                started = json.loads(started_path.read_text())
+                if mutation == "exact":
+                    started["preflight"]["Exact"]["commit"] = "0" * 40
+                elif mutation == "lock":
+                    started["preflight"]["integration_lock"][
+                        "sha256"
+                    ] = "0" * 64
+                else:
+                    target = next(
+                        iter(
+                            started["preflight"][
+                                "ordering_proof_sources"
+                            ]
+                        )
+                    )
+                    started["preflight"]["ordering_proof_sources"][
+                        target
+                    ]["sha256"] = "0" * 64
+                started_path.write_bytes(runner.canonical_bytes(started))
+                rewrite_evidence_sums(root)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_evidence_directory(root)
+                self.assertEqual(
+                    raised.exception.code,
+                    "SUCCESS_SELF_CHECK_REATTESTATION_JOIN_INVALID",
+                )
+
     def test_success_receipt_missing_worker_teardown_is_fatal(
         self,
     ) -> None:
@@ -3381,7 +4196,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             namespace.update(
                 {
                     "mode": 0o777,
-                    "path": "/tmp/expose-llp0149-0123456789abcdef",
+                    "path": "/tmp/expose-llp0150-0123456789abcdef",
                     "uid": 1000,
                 }
             )
@@ -3719,6 +4534,384 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.validate_receipt(value)
         self.assertEqual(raised.exception.code, "RECEIPT_NONCREDIT_BARRIER_INVALID")
 
+    def test_failure_log_v1_exact_join_is_admitted(self) -> None:
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "FIXTURE_FAILURE",
+                "fixture-phase",
+                {"pass": True},
+                {"pass": False},
+            )
+        )
+        self.assertEqual(
+            set(failure), {"code", "expected", "observed", "phase"}
+        )
+        self.assertNotIn("authority", failure)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                root, started_record()
+            )
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                runner.validate_evidence_directory(root), receipt
+            )
+
+    def test_failure_log_v1_rejects_every_terminal_join_mutation(
+        self,
+    ) -> None:
+        for field in ("code", "expected", "observed", "phase"):
+            with (
+                self.subTest(field=field),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                receipt, failure = failure_receipt(
+                    runner.RunnerError(
+                        "FIXTURE_FAILURE",
+                        "fixture-phase",
+                        {"pass": True},
+                        {"pass": False},
+                    )
+                )
+                root = Path(directory).resolve() / "evidence"
+                evidence = runner.EvidenceDirectory.create(
+                    root, started_record()
+                )
+                evidence.write_json("failure.v1.json", failure)
+                evidence.finalize(receipt)
+                mutated = dict(failure)
+                mutated[field] = {"tampered": True}
+                (root / "failure.v1.json").write_bytes(
+                    runner.canonical_bytes(mutated)
+                )
+                rewrite_evidence_sums(root)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_evidence_directory(root)
+                self.assertEqual(
+                    raised.exception.code, "FAILURE_LOG_JOIN_INVALID"
+                )
+
+    def test_self_check_failure_process_join_is_admitted(self) -> None:
+        stderr = b"fixture self-check failure\n"
+        unit = "expose-llp0150-abcdefgh-self-checks"
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "SELF_CHECKS_FAILED",
+                "integration-self-checks",
+                {"exit": 0},
+                {
+                    "exit": 42,
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                },
+            )
+        )
+        binary = {
+            "device": 11,
+            "inode": 22,
+            "path": "/fixture/expose-exact-native-host-gate",
+            "sha256": "a" * 64,
+            "size": 123,
+        }
+        boundary = offline_boundary_fixture(
+            unit, main_pid=7011, namespace="net:[4026533011]"
+        )
+        process = {
+            "argv": runner.fixed_integration_argv(
+                Path(binary["path"]), "self-checks"
+            ),
+            "boundary": boundary,
+            "returncode": 42,
+            "stderr": stderr.decode(),
+            "stderr_sha256": runner.sha256_bytes(stderr),
+            "stdout": "",
+            "stdout_sha256": runner.sha256_bytes(b""),
+            "unit": unit,
+            "unit_properties": offline_unit_properties_fixture(
+                unit,
+                boundary,
+                offline_unit_teardown_fixture(unit),
+            ),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                root, started_record()
+            )
+            evidence.write_json("binary.v1.json", binary)
+            evidence.write_json(
+                "controller-identities.v1.json",
+                controller_identities_fixture(),
+            )
+            evidence.write_json("self-checks-process.v1.json", process)
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                runner.validate_evidence_directory(root), receipt
+            )
+
+    def test_self_check_failure_process_rejects_exit_stderr_argv_or_teardown(
+        self,
+    ) -> None:
+        for mutation in (
+            "argv",
+            "exit",
+            "stderr-hash",
+            "stderr-bytes",
+            "teardown",
+        ):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                stderr = b"fixture self-check failure\n"
+                unit = "expose-llp0150-abcdefgh-self-checks"
+                receipt, failure = failure_receipt(
+                    runner.RunnerError(
+                        "SELF_CHECKS_FAILED",
+                        "integration-self-checks",
+                        {"exit": 0},
+                        {
+                            "exit": 42,
+                            "stderr_sha256":
+                                runner.sha256_bytes(stderr),
+                        },
+                    )
+                )
+                binary = {
+                    "device": 11,
+                    "inode": 22,
+                    "path": "/fixture/expose-exact-native-host-gate",
+                    "sha256": "a" * 64,
+                    "size": 123,
+                }
+                boundary = offline_boundary_fixture(
+                    unit,
+                    main_pid=7012,
+                    namespace="net:[4026533012]",
+                )
+                process = {
+                    "argv": runner.fixed_integration_argv(
+                        Path(binary["path"]), "self-checks"
+                    ),
+                    "boundary": boundary,
+                    "returncode": 42,
+                    "stderr": stderr.decode(),
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                    "stdout": "",
+                    "stdout_sha256": runner.sha256_bytes(b""),
+                    "unit": unit,
+                    "unit_properties": offline_unit_properties_fixture(
+                        unit,
+                        boundary,
+                        offline_unit_teardown_fixture(unit),
+                    ),
+                }
+                if mutation == "argv":
+                    process["argv"][-1] = "--automated"
+                elif mutation == "exit":
+                    process["returncode"] = 43
+                elif mutation == "stderr-hash":
+                    process["stderr_sha256"] = "0" * 64
+                elif mutation == "stderr-bytes":
+                    changed = b"different failure\n"
+                    process["stderr"] = changed.decode()
+                    process["stderr_sha256"] = runner.sha256_bytes(changed)
+                else:
+                    process["unit_properties"]["teardown"]["status"] = "FAIL"
+                root = Path(directory).resolve() / "evidence"
+                evidence = runner.EvidenceDirectory.create(
+                    root, started_record()
+                )
+                evidence.write_json("binary.v1.json", binary)
+                evidence.write_json(
+                    "controller-identities.v1.json",
+                    controller_identities_fixture(),
+                )
+                evidence.write_json(
+                    "self-checks-process.v1.json", process
+                )
+                evidence.write_json("failure.v1.json", failure)
+                evidence.finalize(receipt)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_evidence_directory(root)
+                self.assertIn(
+                    raised.exception.code,
+                    {
+                        "FAILURE_PROCESS_JOIN_INVALID",
+                        "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+                    },
+                )
+
+    def test_partial_session_b_checkpoint_failure_join_is_admitted(
+        self,
+    ) -> None:
+        success = success_receipt()
+        initial, _ = session_b_checkpoint_fixtures(success)
+        unit = initial["host_process"]["transient_unit"]
+        nonce = initial["run_nonce"]
+        stderr = b"operator aborted after initial checkpoint\n"
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "SESSION_B_FAILED",
+                "attended-session",
+                {"exit": 0},
+                {
+                    "exit": 17,
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                },
+            )
+        )
+        boundary = offline_boundary_fixture(
+            unit, main_pid=7013, namespace="net:[4026533013]"
+        )
+        stdout = runner.canonical_bytes(initial)
+        process = {
+            "argv": [
+                controller_identities_fixture()["python"]["path"],
+                "-I",
+                str(ROOT / "developer_runner.py"),
+                "_session-b-child",
+                "--binary",
+                success["binary"]["path"],
+                "--run-nonce",
+                nonce,
+            ],
+            "boundary": boundary,
+            "returncode": 17,
+            "stderr": stderr.decode(),
+            "stderr_sha256": runner.sha256_bytes(stderr),
+            "stdout": stdout.decode(),
+            "stdout_sha256": runner.sha256_bytes(stdout),
+            "unit": unit,
+            "unit_properties": offline_unit_properties_fixture(
+                unit,
+                boundary,
+                offline_unit_teardown_fixture(unit),
+            ),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                root, started_record()
+            )
+            evidence.write_json(
+                "session-b-initial-checkpoint.v1.json", initial
+            )
+            evidence.write_json("binary.v1.json", success["binary"])
+            evidence.write_json(
+                "controller-identities.v1.json",
+                controller_identities_fixture(),
+            )
+            evidence.write_json("session-b-process.v1.json", process)
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                runner.validate_evidence_directory(root), receipt
+            )
+
+    def test_partial_session_b_checkpoint_rejects_noncredit_or_join_drift(
+        self,
+    ) -> None:
+        for mutation in (
+            "credit",
+            "nonce",
+            "argv-nonce",
+            "stdout-hash",
+            "teardown",
+        ):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                success = success_receipt()
+                initial, _ = session_b_checkpoint_fixtures(success)
+                unit = initial["host_process"]["transient_unit"]
+                nonce = initial["run_nonce"]
+                stderr = b"operator aborted after initial checkpoint\n"
+                receipt, failure = failure_receipt(
+                    runner.RunnerError(
+                        "SESSION_B_FAILED",
+                        "attended-session",
+                        {"exit": 0},
+                        {
+                            "exit": 17,
+                            "stderr_sha256":
+                                runner.sha256_bytes(stderr),
+                        },
+                    )
+                )
+                boundary = offline_boundary_fixture(
+                    unit,
+                    main_pid=7014,
+                    namespace="net:[4026533014]",
+                )
+                stdout = runner.canonical_bytes(initial)
+                process = {
+                    "argv": [
+                        controller_identities_fixture()["python"]["path"],
+                        "-I",
+                        str(ROOT / "developer_runner.py"),
+                        "_session-b-child",
+                        "--binary",
+                        success["binary"]["path"],
+                        "--run-nonce",
+                        nonce,
+                    ],
+                    "boundary": boundary,
+                    "returncode": 17,
+                    "stderr": stderr.decode(),
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                    "stdout": stdout.decode(),
+                    "stdout_sha256": runner.sha256_bytes(stdout),
+                    "unit": unit,
+                    "unit_properties": offline_unit_properties_fixture(
+                        unit,
+                        boundary,
+                        offline_unit_teardown_fixture(unit),
+                    ),
+                }
+                if mutation == "credit":
+                    initial["pinned_real_producer_host_credit"] = True
+                elif mutation == "nonce":
+                    initial["run_nonce"] = "e" * 64
+                elif mutation == "argv-nonce":
+                    process["argv"][-1] = "e" * 64
+                elif mutation == "stdout-hash":
+                    process["stdout_sha256"] = "0" * 64
+                else:
+                    process["unit_properties"]["teardown"][
+                        "status"
+                    ] = "FAIL"
+                root = Path(directory).resolve() / "evidence"
+                evidence = runner.EvidenceDirectory.create(
+                    root, started_record()
+                )
+                evidence.write_json(
+                    "session-b-initial-checkpoint.v1.json", initial
+                )
+                evidence.write_json("binary.v1.json", success["binary"])
+                evidence.write_json(
+                    "controller-identities.v1.json",
+                    controller_identities_fixture(),
+                )
+                evidence.write_json(
+                    "session-b-process.v1.json", process
+                )
+                evidence.write_json("failure.v1.json", failure)
+                evidence.finalize(receipt)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_evidence_directory(root)
+                self.assertIn(
+                    raised.exception.code,
+                    {
+                        "FAILURE_PROCESS_JOIN_INVALID",
+                        "PARTIAL_CHECKPOINT_JOIN_INVALID",
+                        "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+                        "WINDOW_CHECKPOINT_INVALID",
+                    },
+                )
+
     def test_evidence_finalization_and_hash_validation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
@@ -3727,8 +4920,15 @@ class DeveloperRunnerTests(unittest.TestCase):
                 started_record(),
             )
             evidence.write_json("phase.json", {"status": "PASS"})
-            evidence.write_json("fixture.log", {"fixture": True})
-            receipt = blocker_receipt()
+            receipt, failure = failure_receipt(
+                runner.RunnerError(
+                    "FIXTURE_BLOCKER",
+                    "fixture",
+                    {"pass": True},
+                    {"pass": False},
+                )
+            )
+            evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
                 runner.validate_evidence_directory(parent / "evidence"), receipt
@@ -3919,7 +5119,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         with self.assertRaises(runner.RunnerError) as raised:
@@ -3931,7 +5131,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         retained = runner.presenter_install_recovery_record(
@@ -3950,7 +5150,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0149-abcdefgh-apt-install",
+            unit="expose-llp0150-abcdefgh-apt-install",
             unit_properties={},
         )
         installation_evidence, primary = (
@@ -3966,7 +5166,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
-            unit="expose-llp0149-abcdefgh-dpkg-after",
+            unit="expose-llp0150-abcdefgh-dpkg-after",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -3975,7 +5175,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0149-abcdefgh-dpkg-audit",
+            unit="expose-llp0150-abcdefgh-dpkg-audit",
             unit_properties={},
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -4257,7 +5457,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"query failed",
             stdout=b"",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -4266,7 +5466,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         sink = mock.Mock()
@@ -4299,7 +5499,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"not-a-dpkg-record\n",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -4308,7 +5508,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         sink = mock.Mock()
@@ -4336,7 +5536,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -4345,7 +5545,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             unit_properties={},
         )
 
@@ -4477,13 +5677,13 @@ class DeveloperRunnerTests(unittest.TestCase):
         identity = runner.ProcessIdentity(
             pid=123,
             start_ticks=456,
-            cgroup_path="/system.slice/expose-llp0149-abcdefgh.service",
+            cgroup_path="/system.slice/expose-llp0150-abcdefgh.service",
             executable="/fixture/bin",
             executable_device=1,
             executable_inode=2,
             executable_sha256="a" * 64,
             process_group=789,
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
         )
         signals: list[tuple[int, int]] = []
         with mock.patch.object(
@@ -4502,7 +5702,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -4532,7 +5732,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0149-abcdefgh",
+                unit="expose-llp0150-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -4545,7 +5745,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0149-abcdefgh",
+                "expose-llp0150-abcdefgh",
             ],
             argv,
         )
@@ -4555,7 +5755,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0149-abcdefgh",
+                "expose-llp0150-abcdefgh",
             ]
         )
         kill_index = argv.index(
@@ -4564,14 +5764,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0149-abcdefgh",
+                "expose-llp0150-abcdefgh",
             ]
         )
         graceful_index = argv.index(
             [
                 "/usr/bin/systemctl",
                 "stop",
-                "expose-llp0149-abcdefgh",
+                "expose-llp0150-abcdefgh",
             ]
         )
         self.assertLess(graceful_index, term_index)
@@ -4580,13 +5780,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_accepts_systemd_released_control_group(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -4622,13 +5822,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_records_present_empty_expected_cgroup(
         self,
     ) -> None:
-        unit = "expose-llp0149-abcdefgh"
+        unit = "expose-llp0150-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -4681,7 +5881,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0149-abcdefgh",
+                unit="expose-llp0150-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -4694,7 +5894,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -4704,7 +5904,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -4738,7 +5938,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.stop_presenter_unit(
                     executor,
                     systemctl=Path("/usr/bin/systemctl"),
-                    unit="expose-llp0149-abcdefgh",
+                    unit="expose-llp0150-abcdefgh",
                     cwd=Path("/fixture"),
                 )
         self.assertEqual(
@@ -4751,7 +5951,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0149-abcdefgh",
+                "expose-llp0150-abcdefgh",
             ],
             argv,
         )
@@ -4762,7 +5962,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -4772,7 +5972,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -4799,7 +5999,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -4811,7 +6011,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -4821,7 +6021,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0149-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -4845,7 +6045,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0149-abcdefgh",
+            unit="expose-llp0150-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -5284,7 +6484,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             "presenter_declared_paths = presenter_declared_path_union"
         )
         apt_simulation = source.index(
-            'unit=f"expose-llp0149-{transaction}-apt-simulate"'
+            'unit=f"expose-llp0150-{transaction}-apt-simulate"'
         )
         self.assertLess(helper_evidence, control_probe)
         self.assertLess(control_probe, control_gate)
