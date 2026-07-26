@@ -1213,3 +1213,40 @@ LLP 0149 reached terminal Outcome 2 at the official Session A
 
 This result closes LLP 0149's one slot at 3.34 additive person-hours. Its
 unused 1.66 hours do not carry forward.
+
+## LLP 0150 Rust property-order Ready retry
+
+<!-- @ref LLP 0150#evidence-and-outcomes — this successor has one fresh
+six-additive-person-hour slot and retains the non-credit boundary. -->
+
+**Accepted Plan:** pre-acceptance blob
+`c3fbcb6ac25c26d9c27e2988f1fb631d337349f2`; accepted status-only blob
+`1e593d9a8d0f5528f5de3812a3f8fe84457a1609`.
+
+**Acceptance record:**
+`llp/acceptance-records/2026-07-26-llp-0150-acceptance.md`.
+
+**Evidence class:** `DeveloperPixelProof`.
+`llp_0143_credited_admission=false`,
+`pinned_real_producer_host_credit=false`,
+`complete_read_set_observed=false`,
+`complete_exec_set_observed=false`, and
+`retroactive_credit_permitted=false`.
+
+**Budget:** 6.00 additive person-hours beginning
+`2026-07-26T22:52:30Z`. Waiting for user input or external state is not
+charged. Concurrent implementation and review worker time is additive.
+Drafting and Plan review before acceptance are outside the ceiling. Never
+rewrite a charged row; append a correction row when needed.
+
+**Execution state:** `STARTED`; implementation is forbidden until the
+accepted authority is committed, pushed, and read back. No implementation
+commit, transfer, remote build or mutation, or execution transaction may
+precede an unqualified frozen-implementation `READY`. A supplemental local
+cached build inside the read-only review remains non-authoritative.
+
+### LLP 0150 append-only person-hour ledger
+
+| Start UTC | End UTC | Worker | Activity | Hours | Cumulative | Remaining | Evidence |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| 2026-07-26T22:52:30Z | 2026-07-26T22:52:30Z | Charlie Cheever / Codex | Exact reviewed-byte acceptance and execution grant activated; no implementation correction, transfer, remote mutation, build, or run | 0.00 | 0.00 | 6.00 | LLP 0150 acceptance record |

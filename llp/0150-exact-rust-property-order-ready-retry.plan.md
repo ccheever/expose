@@ -1,7 +1,7 @@
 # LLP 0150: Exact Rust Property-Order Ready Retry
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Accepted
 **Systems:** Exact Native, Graphics, Input, Build, Evidence
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-26
