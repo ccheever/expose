@@ -1,7 +1,7 @@
 # LLP 0149: Exact Caller-Viewport Ready Retry
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Accepted
 **Systems:** Exact Native, Graphics, Input, Build, Evidence
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-26

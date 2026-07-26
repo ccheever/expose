@@ -1049,3 +1049,34 @@ boundary, before an implementation commit or Ubuntu execution transaction.
 
 This result closes LLP 0148's one slot. Its unused 4.49 hours do not carry
 forward.
+
+## LLP 0149 Caller-viewport Ready retry
+
+<!-- @ref LLP 0149#evidence-and-outcomes — this successor has one fresh
+five-additive-person-hour slot and retains the non-credit boundary. -->
+
+**Accepted Plan:** pre-acceptance blob
+`005ce39812f1c4d9447af4f75a6f600a7a1bf804`; accepted status-only blob
+`08a6d6d361da29c67ad4df5da155bff6fc36cc90`.
+
+**Acceptance record:**
+`llp/acceptance-records/2026-07-26-llp-0149-acceptance.md`.
+
+**Evidence class:** `DeveloperPixelProof`.
+`llp_0143_credited_admission=false`,
+`pinned_real_producer_host_credit=false`,
+`complete_read_set_observed=false`,
+`complete_exec_set_observed=false`, and
+`retroactive_credit_permitted=false`.
+
+**Budget:** 5.00 additive person-hours beginning
+`2026-07-26T19:17:15Z`. Waiting for user input or external state is not
+charged. Concurrent worker time is additive. Drafting and Plan review before
+acceptance are outside the ceiling. Never rewrite a charged row; append a
+correction row when needed.
+
+### LLP 0149 append-only person-hour ledger
+
+| Start UTC | End UTC | Worker | Activity | Hours | Cumulative | Remaining | Evidence |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| 2026-07-26T19:17:15Z | 2026-07-26T19:17:15Z | Charlie Cheever / Codex | Exact reviewed-byte acceptance and execution grant recorded; no implementation correction, transfer, package mutation, build, or run | 0.00 | 0.00 | 5.00 | LLP 0149 acceptance record |
