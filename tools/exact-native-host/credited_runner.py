@@ -38,6 +38,7 @@ APPROVAL_BLOB = "d1452ae10d3f4382fe601638ce414ab425261238"
 APPROVAL_SHA256 = "a205686f9f9dce7bded8fab5d6469e5809888e2a76003fc800e39e78708f5b2d"
 APPROVAL_SIZE = 12_116
 APPROVED_AT = "2026-07-26T02:01:55.272Z"
+PREAPPROVAL_STATUS = "AWAITING_OWNER_APPROVAL"
 FROZEN_INPUT_COMMIT = "544fc76c5f7efd591d9cfaf86eae169eb1d01735"
 ACCEPTANCE_RECORD = Path(
     "llp/acceptance-records/2026-07-26-llp-0143-integration-inputs.md"
@@ -464,19 +465,22 @@ def verify_authority(
         "integration-input pre-approval record",
     )
     require(
-        b"**Status:** `AWAITING_OWNER`" in preapproval
+        f"**Status:** `{PREAPPROVAL_STATUS}`".encode("ascii") in preapproval
         and b"## Owner approval" in preapproval
         and b"**Pending.**" in preapproval
         and APPROVAL_QUOTE.encode("utf-8") not in preapproval,
         "PREAPPROVAL_RECORD_INVALID",
         "authority-verification",
         {
-            "status": "AWAITING_OWNER",
+            "status": PREAPPROVAL_STATUS,
             "owner_approval_present": False,
             "pending_request_present": True,
         },
         {
-            "status_marker_present": b"**Status:** `AWAITING_OWNER`" in preapproval,
+            "status_marker_present": (
+                f"**Status:** `{PREAPPROVAL_STATUS}`".encode("ascii")
+                in preapproval
+            ),
             "pending_request_present": b"**Pending.**" in preapproval,
             "owner_approval_present": APPROVAL_QUOTE.encode("utf-8") in preapproval,
         },

@@ -405,7 +405,7 @@ class InputAndAuthorityTests(unittest.TestCase):
                             side_effect=(
                                 b"**Status:** Draft\n",
                                 (
-                                    b"**Status:** `AWAITING_OWNER`\n"
+                                    b"**Status:** `AWAITING_OWNER_APPROVAL`\n"
                                     b"## Owner approval\n**Pending.**\n"
                                 ),
                             ),
