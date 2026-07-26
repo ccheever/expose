@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import copy
 import importlib.util
@@ -47,6 +48,21 @@ class FakeRepository:
 
 
 class AcquisitionUnitTests(unittest.TestCase):
+    def test_acquire_source_has_no_duplicate_literal_dict_keys(self) -> None:
+        tree = ast.parse((ROOT / "acquire.py").read_text(encoding="utf-8"))
+        duplicates: list[str] = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Dict):
+                continue
+            keys = [
+                key.value
+                for key in node.keys
+                if isinstance(key, ast.Constant) and isinstance(key.value, str)
+            ]
+            repeated = sorted({key for key in keys if keys.count(key) > 1})
+            duplicates.extend(f"line {node.lineno}: {key}" for key in repeated)
+        self.assertEqual(duplicates, [])
+
     def test_normative_exact_identities_are_fixed(self) -> None:
         self.assertEqual(
             acquire.EXACT_LOCK_SHA256,
@@ -782,6 +798,8 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             target_sources = {
                 "integration": integration_root / "src" / "main.rs",
                 "scene": expose_manifest.parent / "src" / "lib.rs",
+                "scene_build": expose_manifest.parent / "build.rs",
+                "scene_bin": expose_manifest.parent / "src" / "bin" / "tool.rs",
                 "taffy": exact_manifest.parent / "src" / "lib.rs",
                 "fixture": registry_manifest.parent / "src" / "lib.rs",
             }
@@ -799,13 +817,13 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
                     "checksum": None,
                     "id": ids["integration"],
                     "manifest_path": str(integration_manifest),
-                    "name": "integration",
+                    "name": acquire.INTEGRATION_PACKAGE_NAME,
                     "source": None,
                     "targets": [
                         {
                             "crate_types": ["bin"],
                             "kind": ["bin"],
-                            "name": "integration",
+                            "name": acquire.INTEGRATION_BIN_NAME,
                             "src_path": str(target_sources["integration"]),
                         }
                     ],
@@ -823,7 +841,28 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
                             "kind": ["lib"],
                             "name": "expose_scene",
                             "src_path": str(target_sources["scene"]),
-                        }
+                        },
+                        {
+                            "crate_types": ["bin"],
+                            "kind": ["custom-build"],
+                            "name": "build-script-build",
+                            "src_path": str(target_sources["scene_build"]),
+                        },
+                        {
+                            "crate_types": ["bin"],
+                            "kind": ["bin"],
+                            "name": "scene-tool",
+                            "required-features": ["cli"],
+                            "src_path": str(target_sources["scene_bin"]),
+                        },
+                        {
+                            "crate_types": ["bin"],
+                            "kind": ["example"],
+                            "name": "missing-scene-example",
+                            "src_path": str(
+                                expose_manifest.parent / "examples" / "missing.rs"
+                            ),
+                        },
                     ],
                     "version": "0.1.0",
                 },
@@ -839,7 +878,27 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
                             "kind": ["lib"],
                             "name": "taffy",
                             "src_path": str(target_sources["taffy"]),
-                        }
+                        },
+                        *[
+                            {
+                                "crate_types": ["bin"],
+                                "kind": ["example"],
+                                "name": example,
+                                "src_path": str(
+                                    exact_manifest.parent / "examples" / f"{example}.rs"
+                                ),
+                            }
+                            for example in (
+                                "basic",
+                                "custom_tree_owned_partial",
+                                "custom_tree_owned_unsafe",
+                                "custom_tree_vec",
+                                "flexbox_gap",
+                                "grid_holy_grail",
+                                "measure",
+                                "nested",
+                            )
+                        ],
                     ],
                     "version": "0.9.2",
                 },
@@ -918,6 +977,8 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             first = acquire.canonical_resolved_graph(metadata, **kwargs)
             shuffled = copy.deepcopy(metadata)
             shuffled["packages"].reverse()
+            for package in shuffled["packages"]:
+                package["targets"].reverse()
             shuffled["resolve"]["nodes"].reverse()
             shuffled["resolve"]["nodes"][-1]["deps"].reverse()
             second = acquire.canonical_resolved_graph(shuffled, **kwargs)
@@ -931,11 +992,204 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             self.assertEqual(fixture["checksum"], "d" * 64)
             edge = next(item for item in first["edges"] if item["name"] == "fixture_build")
             self.assertEqual(edge["kinds"], [{"kind": "build", "target": "cfg(unix)"}])
+            self.assertEqual(first["target_selection"]["selected_target_count"], 5)
             self.assertEqual(
-                first["unreachable_gitlinks"][0]["proof"],
-                "uninitialized-empty-gitlink-and-no-resolved-manifest-target-"
-                "tracked-build-source-token-or-literal-include-path-reaches-it",
+                first["target_selection"]["declared_non_build_target_count"], 10
             )
+            self.assertEqual(
+                first["target_selection"]["format"], acquire.FORMAT_TARGET_SELECTION
+            )
+            scene = next(
+                item for item in first["packages"] if item["name"] == "expose-scene"
+            )
+            self.assertEqual(
+                [
+                    (item["name"], item["source_present"])
+                    for item in scene["declared_non_build_targets"]
+                ],
+                [("missing-scene-example", False), ("scene-tool", True)],
+            )
+            taffy = next(item for item in first["packages"] if item["name"] == "taffy")
+            self.assertEqual(len(taffy["targets"]), 1)
+            self.assertEqual(len(taffy["declared_non_build_targets"]), 8)
+            self.assertTrue(
+                all(
+                    not target["source_present"]
+                    for target in taffy["declared_non_build_targets"]
+                )
+            )
+            proof = first["unreachable_gitlinks"][0]
+            self.assertEqual(proof["checked_selected_targets"], 5)
+            self.assertEqual(proof["checked_declared_non_build_targets"], 10)
+            self.assertEqual(
+                proof["target_selection_identity_sha256"],
+                first["target_selection"]["identity_sha256"],
+            )
+            self.assertEqual(
+                proof["proof"],
+                "uninitialized-empty-gitlink-and-no-resolved-manifest-selected-or-"
+                "declared-non-build-target-tracked-build-source-token-or-literal-"
+                "include-path-reaches-it",
+            )
+            self.assertEqual(
+                first["target_selection"]["cargo_arguments"],
+                [
+                    "build",
+                    "--locked",
+                    "--offline",
+                    "--manifest-path",
+                    "<INTEGRATION>/Cargo.toml",
+                    "--package",
+                    acquire.INTEGRATION_PACKAGE_NAME,
+                    "--bin",
+                    acquire.INTEGRATION_BIN_NAME,
+                ],
+            )
+            self.assertEqual(
+                first["target_selection"]["identity_sha256"],
+                acquire.sha256_bytes(
+                    acquire.canonical_bytes(acquire.fixed_target_selection())
+                ),
+            )
+
+            root_package = metadata["packages"][0]
+            scene_package = metadata["packages"][1]
+            taffy_package = metadata["packages"][2]
+
+            for injected_kind in ("lib", "custom-build", "example", "test"):
+                injected_root_target = {
+                    "crate_types": ["lib" if injected_kind == "lib" else "bin"],
+                    "kind": [injected_kind],
+                    "name": f"injected-{injected_kind}",
+                    "src_path": str(target_sources["integration"]),
+                }
+                root_package["targets"].append(injected_root_target)
+                with self.assertRaisesRegex(
+                    acquire.AcquisitionError,
+                    "root target surface differs from the fixed template",
+                ):
+                    acquire.canonical_resolved_graph(metadata, **kwargs)
+                root_package["targets"].pop()
+
+            for selected_path, expected in (
+                (target_sources["integration"], "selected target"),
+                (target_sources["scene"], "selected target"),
+                (target_sources["scene_build"], "selected target"),
+            ):
+                original = selected_path.read_bytes()
+                selected_path.unlink()
+                with self.assertRaisesRegex(acquire.AcquisitionError, expected):
+                    acquire.canonical_resolved_graph(metadata, **kwargs)
+                selected_path.write_bytes(original)
+
+            original_kind = root_package["targets"][0]["kind"]
+            root_package["targets"][0]["kind"] = ["example"]
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "root bin is missing or reclassified"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            root_package["targets"][0]["kind"] = original_kind
+
+            original_kind = scene_package["targets"][0]["kind"]
+            scene_package["targets"][0]["kind"] = ["example"]
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "exactly one selected library"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            scene_package["targets"][0]["kind"] = original_kind
+
+            original_kind = scene_package["targets"][1]["kind"]
+            scene_package["targets"][1]["kind"] = ["bin"]
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "build-script target is reclassified"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            scene_package["targets"][1]["kind"] = original_kind
+
+            original_kind = taffy_package["targets"][0]["kind"]
+            taffy_package["targets"][0]["kind"] = ["future-library"]
+            with self.assertRaisesRegex(acquire.AcquisitionError, "unknown kind"):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            taffy_package["targets"][0]["kind"] = ["lib", "example"]
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "mixes active and inactive"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            taffy_package["targets"][0]["kind"] = ["lib", "rlib"]
+            taffy_package["targets"][0]["crate_types"] = ["lib", "rlib"]
+            acquire.canonical_resolved_graph(metadata, **kwargs)
+            taffy_package["targets"][0]["kind"] = original_kind
+            taffy_package["targets"][0]["crate_types"] = ["lib"]
+
+            original_bin_name = scene_package["targets"][2]["name"]
+            scene_package["targets"][2]["name"] = scene_package["targets"][0]["name"]
+            acquire.canonical_resolved_graph(metadata, **kwargs)
+            scene_package["targets"][2]["name"] = original_bin_name
+
+            duplicate_target = copy.deepcopy(scene_package["targets"][2])
+            duplicate_target["crate_types"] = ["cdylib"]
+            duplicate_target["src_path"] = str(
+                expose_manifest.parent / "src" / "bin" / "other.rs"
+            )
+            scene_package["targets"].append(duplicate_target)
+            with self.assertRaisesRegex(acquire.AcquisitionError, "duplicate Cargo target"):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            scene_package["targets"].pop()
+
+            scene_package["dependencies"] = [
+                {"artifact": ["bin"], "bindep_target": None}
+            ]
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "artifact dependency"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            del scene_package["dependencies"]
+
+            excluded_example = taffy_package["targets"][1]
+            original_excluded_path = excluded_example["src_path"]
+            excluded_example["src_path"] = str(
+                exact_manifest.parent / "examples" / ".." / "outside.rs"
+            )
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "src_path is noncanonical"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            excluded_example["src_path"] = (
+                str(exact_manifest.parent) + "/examples\\basic.rs"
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "src_path is noncanonical"):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            excluded_example["src_path"] = (
+                str(exact_manifest.parent) + "/examples/\nbasic.rs"
+            )
+            with self.assertRaisesRegex(acquire.AcquisitionError, "src_path is noncanonical"):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            excluded_example["src_path"] = original_excluded_path
+
+            outside_examples = base / "outside-examples"
+            outside_examples.mkdir()
+            (outside_examples / "basic.rs").write_text(
+                "fn main() {}\n", encoding="ascii"
+            )
+            examples_alias = exact_manifest.parent / "examples"
+            os.symlink(outside_examples, examples_alias)
+            with self.assertRaisesRegex(acquire.AcquisitionError, "symlink component"):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            examples_alias.unlink()
+
+            gitlink_relative = "vendor/taffy/examples/gitlinked"
+            exact_repository.gitlinks.append(
+                {"object": "2" * 40, "path": gitlink_relative}
+            )
+            excluded_example["src_path"] = str(
+                exact_root / gitlink_relative / "basic.rs"
+            )
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "declared target reaches gitlink"
+            ):
+                acquire.canonical_resolved_graph(metadata, **kwargs)
+            excluded_example["src_path"] = original_excluded_path
+            exact_repository.gitlinks.pop()
 
             registry_package = next(
                 item for item in metadata["packages"] if item["name"] == "fixture"
@@ -954,7 +1208,7 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             lexical_escape = registry_manifest.parent / ".." / "outside.rs"
             registry_package["targets"][0]["src_path"] = str(lexical_escape)
             with self.assertRaisesRegex(
-                acquire.AcquisitionError, "noncanonical or escaping component"
+                acquire.AcquisitionError, "src_path is noncanonical"
             ):
                 acquire.canonical_resolved_graph(metadata, **kwargs)
             registry_package["targets"][0]["src_path"] = str(target_sources["fixture"])
@@ -987,7 +1241,7 @@ manifest = pathlib.Path(sys.argv[sys.argv.index("--manifest-path") + 1])
             ibex_target.write_text("pub fn forbidden() {}\n", encoding="ascii")
             metadata["packages"][2]["targets"][0]["src_path"] = str(ibex_target)
             with self.assertRaisesRegex(
-                acquire.AcquisitionError, "manifest or target reaches gitlink"
+                acquire.AcquisitionError, "manifest or declared target reaches gitlink"
             ):
                 acquire.canonical_resolved_graph(metadata, **kwargs)
 

@@ -40,6 +40,18 @@ FORMAT_INPUT = "exact-native-host-input-lock-v1"
 FORMAT_NATIVE_HOST = "exact-native-toolchain-host-v1"
 FORMAT_NATIVE_CLOSURE = "exact-native-toolchain-closure-v1"
 STATUS_AWAITING_OWNER = "INTEGRATION_INPUTS_AWAITING_OWNER"
+FORMAT_TARGET_SELECTION = "exact-native-cargo-target-selection-v1"
+INTEGRATION_PACKAGE_NAME = "expose-exact-native-host-integration"
+INTEGRATION_BIN_NAME = "expose-exact-native-host-gate"
+DEPENDENCY_LIBRARY_KINDS = {
+    "lib",
+    "rlib",
+    "dylib",
+    "cdylib",
+    "staticlib",
+    "proc-macro",
+}
+DEPENDENCY_NON_BUILD_KINDS = {"bin", "example", "test", "bench"}
 
 READ_CHUNK = 1024 * 1024
 MAX_TEMPLATE_BYTES = 4 * 1024 * 1024
@@ -126,6 +138,40 @@ def canonical_bytes(value: Any) -> bytes:
 
 def sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
+
+
+def fixed_target_selection() -> dict[str, Any]:
+    """Return the one build projection admitted by the owner-reviewed graph."""
+
+    # @ref LLP 0143#hermetic-integration-build — graph credit is for this
+    # stable default/dev build only, not Cargo's complete declaration surface.
+    return {
+        "artifact_dependencies": False,
+        "cargo_arguments": [
+            "build",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            "<INTEGRATION>/Cargo.toml",
+            "--package",
+            INTEGRATION_PACKAGE_NAME,
+            "--bin",
+            INTEGRATION_BIN_NAME,
+        ],
+        "default_features": True,
+        "feature_flags": [],
+        "format": FORMAT_TARGET_SELECTION,
+        "package": INTEGRATION_PACKAGE_NAME,
+        "profile": "dev",
+        "root_target": {"kind": ["bin"], "name": INTEGRATION_BIN_NAME},
+        "selectors": {
+            "all_features": False,
+            "all_targets": False,
+            "benches": False,
+            "examples": False,
+            "tests": False,
+        },
+    }
 
 
 def sha256_file(path: Path) -> str:
@@ -425,6 +471,75 @@ def require_canonical_regular_within(path: Path, root: Path, label: str) -> None
     except OSError as exc:
         raise AcquisitionError(f"{label}: cannot stat {path}: {exc}") from exc
     require(stat.S_ISREG(metadata.st_mode), f"{label}: expected a regular file")
+
+
+def map_declared_non_build_path(
+    path: Path,
+    *,
+    package_root: Path,
+    roots: Sequence[tuple[str, Path]],
+    label: str,
+) -> tuple[str, bool]:
+    """Map an inactive Cargo declaration without requiring its source to exist."""
+
+    # @ref LLP 0143#initial-integration-input-approval — excluded declarations
+    # remain visible in the graph. Missing files receive no build credit, and
+    # every extant ancestor is checked without following a symlink.
+    raw = os.fspath(path)
+    require(path.is_absolute(), f"{label}: expected absolute path")
+    require("\\" not in raw, f"{label}: backslash is forbidden")
+    require(
+        all(ord(character) >= 0x20 and character != "\x7f" for character in raw),
+        f"{label}: control character is forbidden",
+    )
+    require(
+        all(component not in ("", ".", "..") for component in raw.split("/")[1:]),
+        f"{label}: noncanonical or escaping component",
+    )
+    try:
+        relative = path.relative_to(package_root)
+    except ValueError as exc:
+        raise AcquisitionError(f"{label}: path is lexically outside package") from exc
+    require(
+        relative.parts
+        and all(part not in ("", ".", "..") for part in relative.parts),
+        f"{label}: noncanonical or escaping component",
+    )
+    matches = [(token, root) for token, root in roots if path_is_within(path, root)]
+    require(
+        len(matches) == 1,
+        f"{label}: path is outside or ambiguously inside admitted roots: {path}",
+    )
+
+    present = True
+    current = package_root
+    for index, component in enumerate(relative.parts):
+        current = current / component
+        try:
+            metadata = current.lstat()
+        except FileNotFoundError:
+            present = False
+            break
+        except OSError as exc:
+            raise AcquisitionError(f"{label}: cannot stat {current}: {exc}") from exc
+        require(
+            not stat.S_ISLNK(metadata.st_mode),
+            f"{label}: symlink component is forbidden: {current}",
+        )
+        if index + 1 == len(relative.parts):
+            require(
+                stat.S_ISREG(metadata.st_mode),
+                f"{label}: existing source is not a regular file: {current}",
+            )
+        else:
+            require(
+                stat.S_ISDIR(metadata.st_mode),
+                f"{label}: existing ancestor is not a directory: {current}",
+            )
+
+    token, admitted_root = matches[0]
+    logical_relative = path.relative_to(admitted_root).as_posix()
+    return f"{token}/{logical_relative}", present
 
 
 def reject_injection_environment(environment: Mapping[str, str]) -> None:
@@ -1448,6 +1563,7 @@ def prove_gitlinks_unreachable(
     packages: Sequence[Mapping[str, Any]],
     path_package_roots: Sequence[Path],
     target_paths: Sequence[Path],
+    target_selection: Mapping[str, Any],
     expose_repository: GitRepository,
     exact_repository: GitRepository,
 ) -> list[dict[str, Any]]:
@@ -1460,6 +1576,23 @@ def prove_gitlinks_unreachable(
     literal Rust include/path attributes. Dynamic paths remain fail-closed
     because any direct gitlink token in scanned build text is rejected.
     """
+
+    selected_target_count = sum(len(package["targets"]) for package in packages)
+    excluded_target_count = sum(
+        len(package["declared_non_build_targets"]) for package in packages
+    )
+    require(
+        target_selection.get("selected_target_count") == selected_target_count
+        and target_selection.get("declared_non_build_target_count")
+        == excluded_target_count,
+        "target-selection counts differ from canonical packages",
+    )
+    selection_identity = target_selection.get("identity_sha256")
+    require(
+        isinstance(selection_identity, str)
+        and HEX_64.fullmatch(selection_identity) is not None,
+        "target-selection identity is invalid",
+    )
 
     repositories = (expose_repository, exact_repository)
     source_files = source_reachability_files(
@@ -1515,9 +1648,13 @@ def prove_gitlinks_unreachable(
                         logical_path_reaches_gitlink(target["src_path"], token, relative)
                         for target in package["targets"]
                     )
+                    or any(
+                        logical_path_reaches_gitlink(target["src_path"], token, relative)
+                        for target in package["declared_non_build_targets"]
+                    )
                     for package in packages
                 ),
-                f"resolved package manifest or target reaches gitlink {relative}",
+                f"resolved package manifest or declared target reaches gitlink {relative}",
             )
             direct_tokens = {
                 relative,
@@ -1547,13 +1684,16 @@ def prove_gitlinks_unreachable(
                     "checked_literal_paths": literal_paths_checked,
                     "checked_path_packages": len(path_package_roots),
                     "checked_source_files": len(decoded),
-                    "checked_targets": len(target_paths),
+                    "checked_declared_non_build_targets": excluded_target_count,
+                    "checked_selected_targets": selected_target_count,
                     "object": gitlink["object"],
                     "path": f"{token}/{relative}",
                     "proof": (
-                        "uninitialized-empty-gitlink-and-no-resolved-manifest-target-"
-                        "tracked-build-source-token-or-literal-include-path-reaches-it"
+                        "uninitialized-empty-gitlink-and-no-resolved-manifest-"
+                        "selected-or-declared-non-build-target-tracked-build-source-"
+                        "token-or-literal-include-path-reaches-it"
                     ),
+                    "target_selection_identity_sha256": selection_identity,
                 }
             )
     proof.sort(key=lambda item: item["path"])
@@ -1577,6 +1717,16 @@ def canonical_resolved_graph(
     require(isinstance(resolve, dict), "Cargo metadata: resolve must be an object")
     nodes_raw = resolve.get("nodes")
     require(isinstance(nodes_raw, list), "Cargo metadata: resolve.nodes must be an array")
+    require(
+        all(isinstance(raw, dict) for raw in packages_raw),
+        "Cargo metadata: package must be an object",
+    )
+    root_id = resolve.get("root")
+    require(isinstance(root_id, str) and root_id, "metadata root is missing")
+    require(
+        sum(raw.get("id") == root_id for raw in packages_raw) == 1,
+        "metadata root must identify exactly one package",
+    )
     resolved_registry_checksums = reconcile_registry_package_checksums(
         metadata, registry_checksums
     )
@@ -1588,8 +1738,9 @@ def canonical_resolved_graph(
     cargo_to_logical: dict[str, str] = {}
     path_package_roots: list[Path] = []
     path_target_paths: list[Path] = []
+    selected_target_count = 0
+    excluded_target_count = 0
     for raw in packages_raw:
-        require(isinstance(raw, dict), "Cargo metadata: package must be an object")
         cargo_id = raw.get("id")
         name = validate_name(raw.get("name"), "Cargo metadata package name")
         version = raw.get("version")
@@ -1599,6 +1750,7 @@ def canonical_resolved_graph(
         require(isinstance(manifest_path, str), f"{name}: missing manifest_path")
         manifest_physical = Path(manifest_path)
         source = raw.get("source")
+        is_root = cargo_id == root_id
         registry_directory: Path | None = None
         if source is not None:
             require(
@@ -1616,27 +1768,77 @@ def canonical_resolved_graph(
                 manifest_physical, registry_directory, f"{name} registry manifest"
             )
         manifest_logical = map_canonical_path(manifest_physical, roots, f"{name} manifest")
+        if is_root:
+            require(
+                name == INTEGRATION_PACKAGE_NAME
+                and source is None
+                and manifest_physical == integration_manifest,
+                "metadata root differs from the fixed integration package",
+            )
         logical_source = logical_package_source(source, manifest_logical)
         logical_id = package_logical_id(name, version, logical_source)
         require(cargo_id not in cargo_to_logical, f"duplicate Cargo package ID: {cargo_id}")
         require(logical_id not in cargo_to_logical.values(), f"logical package collision: {logical_id}")
         cargo_to_logical[cargo_id] = logical_id
+
+        declared_dependencies = raw.get("dependencies", [])
+        require(
+            isinstance(declared_dependencies, list),
+            f"{name}: package dependencies must be an array",
+        )
+        for dependency_index, dependency in enumerate(declared_dependencies):
+            require(
+                isinstance(dependency, dict),
+                f"{name}: dependency[{dependency_index}] is invalid",
+            )
+            require(
+                dependency.get("artifact") in (None, [])
+                and dependency.get("bindep_target") is None,
+                f"{name}: artifact dependency is outside the fixed build selection",
+            )
+
         targets_raw = raw.get("targets")
         require(isinstance(targets_raw, list) and targets_raw, f"{name}: targets missing")
+        if is_root:
+            # @ref LLP 0143#hermetic-integration-build — a root library or
+            # custom-build can participate despite --bin, so admit only the
+            # generated template's exact one-bin target surface.
+            require(
+                len(targets_raw) == 1,
+                "integration root target surface differs from the fixed template",
+            )
         targets: list[dict[str, Any]] = []
+        declared_non_build_targets: list[dict[str, Any]] = []
+        target_identities: set[tuple[str, tuple[str, ...]]] = set()
+        root_bin_count = 0
+        dependency_library_count = 0
+        dependency_custom_build_count = 0
+        package_root = (
+            registry_directory if registry_directory is not None else manifest_physical.parent
+        )
         for target_index, target in enumerate(targets_raw):
             require(isinstance(target, dict), f"{name}: target[{target_index}] is invalid")
-            target_name = target.get("name")
+            target_name = validate_name(
+                target.get("name"), f"{name}: target[{target_index}] name"
+            )
             src_path = target.get("src_path")
             kinds = target.get("kind")
             crate_types = target.get("crate_types")
             require(
-                isinstance(target_name, str) and target_name,
-                f"{name}: target[{target_index}] name missing",
+                isinstance(src_path, str) and src_path.startswith("/"),
+                f"{name}: target[{target_index}] src_path missing",
             )
             require(
-                isinstance(src_path, str),
-                f"{name}: target[{target_index}] src_path missing",
+                "\\" not in src_path
+                and all(
+                    component not in ("", ".", "..")
+                    for component in src_path.split("/")[1:]
+                )
+                and all(
+                    ord(character) >= 0x20 and character != "\x7f"
+                    for character in src_path
+                ),
+                f"{name}: target[{target_index}] src_path is noncanonical",
             )
             require(
                 isinstance(kinds, list)
@@ -1650,26 +1852,163 @@ def canonical_resolved_graph(
                 and all(isinstance(item, str) and item for item in crate_types),
                 f"{name}: target[{target_index}] crate_types missing",
             )
-            target_physical = Path(src_path)
-            if registry_directory is not None:
-                require_canonical_regular_within(
-                    target_physical,
-                    registry_directory,
-                    f"{name} target[{target_index}]",
+            require(
+                len(set(kinds)) == len(kinds)
+                and len(set(crate_types)) == len(crate_types),
+                f"{name}: target[{target_index}] repeats kind or crate type",
+            )
+            for kind in kinds:
+                validate_name(kind, f"{name}: target[{target_index}] kind")
+            for crate_type in crate_types:
+                validate_name(crate_type, f"{name}: target[{target_index}] crate type")
+            required_features_raw = target.get("required-features", [])
+            require(
+                isinstance(required_features_raw, list)
+                and all(
+                    isinstance(feature, str)
+                    and feature
+                    and "\\" not in feature
+                    and all(
+                        ord(character) >= 0x20 and character != "\x7f"
+                        for character in feature
+                    )
+                    for feature in required_features_raw
                 )
-            target_logical = map_canonical_path(
-                target_physical, roots, f"{name} target[{target_index}]"
+                and len(set(required_features_raw)) == len(required_features_raw),
+                f"{name}: target[{target_index}] required-features is invalid",
             )
-            targets.append(
-                {
-                    "crate_types": sorted(set(crate_types)),
-                    "kind": sorted(set(kinds)),
-                    "name": target_name,
-                    "src_path": target_logical,
-                }
+
+            kind_set = set(kinds)
+            unknown_kinds = kind_set - (
+                DEPENDENCY_LIBRARY_KINDS
+                | DEPENDENCY_NON_BUILD_KINDS
+                | {"custom-build"}
             )
-            if source is None:
-                path_target_paths.append(target_physical)
+            require(
+                not unknown_kinds,
+                f"{name}: target[{target_index}] has unknown kind",
+            )
+            active_kinds = kind_set & (DEPENDENCY_LIBRARY_KINDS | {"custom-build"})
+            inactive_kinds = kind_set & DEPENDENCY_NON_BUILD_KINDS
+            require(
+                not (active_kinds and inactive_kinds),
+                f"{name}: target[{target_index}] mixes active and inactive kinds",
+            )
+            if kind_set <= DEPENDENCY_LIBRARY_KINDS:
+                role = "dependency-library"
+            elif kind_set == {"custom-build"}:
+                role = "dependency-custom-build"
+            elif len(kind_set) == 1 and kind_set <= DEPENDENCY_NON_BUILD_KINDS:
+                role = "declared-non-build"
+            else:
+                raise AcquisitionError(
+                    f"{name}: target[{target_index}] has an invalid mixed kind"
+                )
+
+            selected = False
+            exclusion_reason: str | None = None
+            if is_root:
+                if target_name == INTEGRATION_BIN_NAME and kind_set == {"bin"}:
+                    selected = True
+                    role = "root-bin"
+                    root_bin_count += 1
+                else:
+                    exclusion_reason = "root-target-not-selected-by-fixed-bin"
+            elif role == "dependency-library":
+                selected = True
+                dependency_library_count += 1
+            elif role == "dependency-custom-build":
+                selected = True
+                dependency_custom_build_count += 1
+            else:
+                excluded_kind = next(iter(kind_set))
+                exclusion_reason = (
+                    f"dependency-{excluded_kind}-not-selected-by-fixed-build"
+                )
+            if not is_root:
+                require(
+                    (target_name == "build-script-build")
+                    == (role == "dependency-custom-build"),
+                    f"{name}: build-script target is reclassified",
+                )
+
+            target_physical = Path(src_path)
+            sorted_kinds = sorted(kind_set)
+            sorted_crate_types = sorted(set(crate_types))
+            target_identity = (target_name, tuple(sorted_kinds))
+            require(
+                target_identity not in target_identities,
+                f"{name}: duplicate Cargo target",
+            )
+            target_identities.add(target_identity)
+            if selected:
+                require(
+                    not required_features_raw,
+                    f"{name}: selected target requires feature flags",
+                )
+                if registry_directory is not None:
+                    require_canonical_regular_within(
+                        target_physical,
+                        registry_directory,
+                        f"{name} selected target[{target_index}]",
+                    )
+                else:
+                    canonical_existing_file(
+                        target_physical, f"{name} selected target[{target_index}]"
+                    )
+                target_logical = map_canonical_path(
+                    target_physical, roots, f"{name} selected target[{target_index}]"
+                )
+                targets.append(
+                    {
+                        "build_role": role,
+                        "crate_types": sorted_crate_types,
+                        "kind": sorted_kinds,
+                        "name": target_name,
+                        "src_path": target_logical,
+                    }
+                )
+                selected_target_count += 1
+                if source is None:
+                    path_target_paths.append(target_physical)
+            else:
+                require(
+                    exclusion_reason is not None,
+                    f"{name}: target[{target_index}] lacks an exclusion reason",
+                )
+                target_logical, source_present = map_declared_non_build_path(
+                    target_physical,
+                    package_root=package_root,
+                    roots=roots,
+                    label=f"{name} declared non-build target[{target_index}]",
+                )
+                declared_non_build_targets.append(
+                    {
+                        "crate_types": sorted_crate_types,
+                        "kind": sorted_kinds,
+                        "name": target_name,
+                        "reason": exclusion_reason,
+                        "required_features": sorted(required_features_raw),
+                        "source_present": source_present,
+                        "src_path": target_logical,
+                    }
+                )
+                excluded_target_count += 1
+
+        if is_root:
+            require(
+                root_bin_count == 1,
+                "fixed integration root bin is missing or reclassified",
+            )
+        else:
+            require(
+                dependency_library_count == 1,
+                f"{name}: dependency must expose exactly one selected library target",
+            )
+            require(
+                dependency_custom_build_count <= 1,
+                f"{name}: dependency has multiple custom-build targets",
+            )
         targets.sort(
             key=lambda item: (
                 item["name"],
@@ -1678,20 +2017,15 @@ def canonical_resolved_graph(
                 canonical_bytes(item["crate_types"]),
             )
         )
-        require(
-            len(
-                {
-                    (
-                        item["name"],
-                        item["src_path"],
-                        tuple(item["kind"]),
-                        tuple(item["crate_types"]),
-                    )
-                    for item in targets
-                }
+        declared_non_build_targets.sort(
+            key=lambda item: (
+                item["name"],
+                item["src_path"],
+                canonical_bytes(item["kind"]),
+                canonical_bytes(item["crate_types"]),
+                canonical_bytes(item["required_features"]),
+                item["reason"],
             )
-            == len(targets),
-            f"{name}: duplicate Cargo target",
         )
         if source is None:
             path_package_roots.append(manifest_physical.parent)
@@ -1738,6 +2072,7 @@ def canonical_resolved_graph(
             require(checksum is None, f"{name}: path package unexpectedly has a checksum")
         record: dict[str, Any] = {
             "checksum": checksum,
+            "declared_non_build_targets": declared_non_build_targets,
             "id": logical_id,
             "manifest": manifest_identity,
             "manifest_path": manifest_logical,
@@ -1816,16 +2151,23 @@ def canonical_resolved_graph(
     )
     taffy = prove_taffy(packages)
 
+    target_selection_base = fixed_target_selection()
+    target_selection: dict[str, Any] = {
+        **target_selection_base,
+        "declared_non_build_target_count": excluded_target_count,
+        "identity_sha256": sha256_bytes(canonical_bytes(target_selection_base)),
+        "selected_target_count": selected_target_count,
+    }
     unreachable_gitlinks = prove_gitlinks_unreachable(
         packages=packages,
         path_package_roots=sorted(set(path_package_roots)),
         target_paths=sorted(set(path_target_paths)),
+        target_selection=target_selection,
         expose_repository=expose_repository,
         exact_repository=exact_repository,
     )
 
-    root_id = resolve.get("root")
-    require(isinstance(root_id, str) and root_id in cargo_to_logical, "metadata root is missing")
+    require(root_id in cargo_to_logical, "metadata root package was not admitted")
     return {
         "edges": edges,
         "exact": {"commit": EXACT_COMMIT, "tree": EXACT_TREE},
@@ -1834,6 +2176,7 @@ def canonical_resolved_graph(
         "packages": packages,
         "root": cargo_to_logical[root_id],
         "taffy": taffy,
+        "target_selection": target_selection,
         "unreachable_gitlinks": unreachable_gitlinks,
     }
 

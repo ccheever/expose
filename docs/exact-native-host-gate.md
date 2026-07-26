@@ -6,8 +6,8 @@ ledger for the bounded Exact producer-to-Expose host vertical -->
 **Plan status:** Accepted
 **Execution state:** `REOPENED_PREFLIGHT_PENDING`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours hard cap; 10.06 cumulatively consumed (6.97
-before the first reopening), 29.94 remains available; the cap does not reset
+**Budget:** 40.00 person-hours hard cap; 11.16 cumulatively consumed (6.97
+before the first reopening), 28.84 remains available; the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -24,6 +24,7 @@ before the first reopening), 29.94 remains available; the cap does not reset
 | V1 failed transaction receipt | `docs/exact-native-host-runs/20260725T212122Z-initial-acquisition/receipt.v1.json` |
 | V2 failed transaction receipt | `docs/exact-native-host-runs/20260725T222450Z-initial-acquisition-v2/receipt.v1.json` |
 | V3 failed transaction receipt | `docs/exact-native-host-runs/20260725T232507Z-initial-acquisition-v3/receipt.v1.json` |
+| V4 failed transaction receipt | `docs/exact-native-host-runs/20260725T235310Z-initial-acquisition-v4/receipt.v1.json` |
 
 At `2026-07-25T19:16:40Z`, Charlie Cheever explicitly accepted the exact Plan
 blob and separately authorized:
@@ -407,6 +408,79 @@ cargo_cas=/Users/ccheever/expose-build/llp0143/cargo-cas-v4
 native_cas=/Users/ccheever/expose-build/llp0143/native-cas-v4
 ```
 
+## V4 attempt disposition
+
+V4 is an immutable failed attempt within the still-open bounded acquisition
+campaign. Its single-use identities may not be reused.
+
+- **Precondition passed:** standalone read-only preflight returned
+  `status=PREFLIGHT_PASS` before either v4 marker existed. The direct Xcode
+  Python launcher, runtime, and 1,810-entry resource tree matched their pinned
+  identities. `expo-build-1000` reported 1,793,043,890,176 available bytes,
+  264,063,410,176 available memory bytes, load `0.01`, and 96 processors.
+- **Exactly-once result:** the first and only v4 `run` started at
+  `2026-07-25T23:53:10Z` and failed at `2026-07-25T23:54:34Z`. Process and
+  marker inspection confirms that no second invocation occurred and no v4
+  process remains.
+- **Observed:** the terminal receipt records status `FAILED`, phase
+  `dependency-acquisition`, and the first missing declared target:
+  `taffy target[1]: cannot resolve
+  <EXACT>/vendor/taffy/examples/basic.rs: [Errno 2] No such file or
+  directory`.
+- **Durable receipt:** the external receipt is 21,752 bytes with SHA-256
+  `56db43b0528e24137276e801defd550a7b9e54165266a9a357b312242c4b9ddc`.
+  The repository evidence copy named in `Fixed authority` is byte-for-byte
+  identical and canonical.
+- **Succeeded native evidence:** the macOS and Ubuntu host/closure manifests
+  again match the v1-v3 identities exactly. The local CAS copies and pulled
+  Ubuntu closure were independently rehashed.
+- **Absent evidence and stopped scope:** the workspace parent and Cargo CAS
+  are empty; all five planned generated inputs are absent; both pristine
+  source clones are clean at their receipt-bound commits and trees; and no
+  object, linked integration binary, or integration execution exists.
+- **Root cause:** Cargo metadata faithfully reproduces every target declared
+  in a package manifest, not only targets selected for a root build. The
+  pinned Taffy manifest declares one library and eight examples, while
+  `vendor/taffy/EXACT-PATCHES.md` explicitly records that the curated Exact
+  tree removed `examples/`. The integration uses Taffy as a dependency, so a
+  fixed root-bin build selects its library, not its examples. The verifier
+  nevertheless strict-resolved every declaration. This is not a missing
+  build input or a changed Exact identity.
+- **Retained correction:** bind the exact stable root-bin Cargo target
+  selection into the canonical graph. Strictly attest every selected root
+  target, dependency library/proc-macro target, and build script. The generated
+  integration root must expose exactly the fixed gate binary and no other
+  Cargo target; this prevents an uncredited root library or build script from
+  participating despite `--bin`. Separately retain every non-selected
+  dependency bin/example/test/bench declaration, including its normalized
+  logical path, required features, exclusion reason, and present/absent state.
+  Unknown or ambiguous kinds, missing selected sources, target-selection
+  drift, path escape, symlink alias, or gitlink reach remain fatal. Because
+  `input.lock` binds the graph digest, the later credited build must use
+  exactly this owner-reviewed selection.
+- **Host/static proof:** 63 direct-Xcode-Python
+  acquisition/orchestrator fixtures pass, including the real Cargo metadata
+  shapes and absent Taffy example declarations that stopped v4. Independent
+  review found and resolved fail-closed root-target-surface and duplicate
+  literal-key defects, then reported no remaining pre-v5 blocker. The 78
+  ordinary workspace tests, strict Clippy, LLP reference check, whitespace
+  check, receipt/source readback, and `./dev check` (36 pass, 5 declared
+  skips, 0 fail) also pass.
+
+The next permitted transaction is v5, only after this correction passes
+host/static fixtures, independent review, and a fresh standalone preflight:
+
+```text
+execution_state=REOPENED_PREFLIGHT_PENDING
+next_transaction=v5
+receipt=/Users/ccheever/expose-build/llp0143/initial-acquisition-receipt-v5.json
+local_transaction=/Users/ccheever/expose-build/llp0143/transaction-v5
+remote_transaction=/var/cache/expose-build/llp0143-initial-acquisition-v5
+workspace_parent=/Users/ccheever/expose-build/llp0143/workspace-parent-v5
+cargo_cas=/Users/ccheever/expose-build/llp0143/cargo-cas-v5
+native_cas=/Users/ccheever/expose-build/llp0143/native-cas-v5
+```
+
 ## Append-only person-hour ledger
 
 Waiting for owner input or external state is not charged. Concurrent worker
@@ -470,6 +544,15 @@ needed.
 | 2026-07-25T23:41:28Z | 2026-07-25T23:45:27Z | Codex Cargo-set reviewer | Real Cargo 1.93.1 no-network lock/vendor/disabled-optional set-semantics smoke | 0.07 | 9.51 | 30.49 | vendor = lock; default graph is a strict subset |
 | 2026-07-25T23:45:44Z | 2026-07-25T23:49:32Z | Codex final pre-v4 reviewer | Read-only final checksum, closure, canonical-path, and no-compile authority audit | 0.06 | 9.57 | 30.43 | PASS; no remaining pre-v4 blocker |
 | 2026-07-25T23:20:53Z | 2026-07-25T23:50:28Z | Codex root | V3 preflight/invocation, evidence freeze, root-cause reproduction, correction review, and full host/static validation | 0.49 | 10.06 | 29.94 | v3 receipt above; 62 Python fixtures; 78 Rust tests; strict Clippy; LLP and repository checks |
+| 2026-07-25T23:55:45Z | 2026-07-26T00:00:10Z | Codex v4 evidence auditor | Read-only receipt, source, native-capture, absent-output, and no-retry audit | 0.07 | 10.13 | 29.87 | PASS; repository receipt copy byte-identical |
+| 2026-07-25T23:55:59Z | 2026-07-26T00:00:47Z | Codex target-selection design reviewer | Read-only v4 root cause and fixed Cargo target-projection design | 0.08 | 10.21 | 29.79 | diagnosed declared-target versus selected-target mismatch |
+| 2026-07-25T23:56:10Z | 2026-07-26T00:00:40Z | Codex Cargo-target reviewer | Read-only Cargo metadata and fixed-build reachability audit | 0.08 | 10.29 | 29.71 | selected dependency libraries/build scripts; retained non-build declarations |
+| 2026-07-26T00:02:46Z | 2026-07-26T00:13:10Z | Codex target-selection implementer | Fixed target-selection graph, selected-source attestation, retained declaration inventory, and fail-closed fixtures | 0.17 | 10.46 | 29.54 | 23 focused direct-Xcode-Python fixtures |
+| 2026-07-26T00:14:00Z | 2026-07-26T00:14:44Z | Codex target-selection implementer | Duplicate target-identity hardening | 0.01 | 10.47 | 29.53 | same-name/different-kind positive and same-identity negative fixtures |
+| 2026-07-26T00:17:41Z | 2026-07-26T00:18:13Z | Codex target-selection implementer | Exact one-bin integration-root surface enforcement | 0.01 | 10.48 | 29.52 | root lib/custom-build/example/test negatives |
+| 2026-07-26T00:19:44Z | 2026-07-26T00:20:07Z | Codex target-selection implementer | Duplicate literal-key cleanup and AST regression | 0.01 | 10.49 | 29.51 | 24 focused direct-Xcode-Python fixtures |
+| 2026-07-26T00:14:17Z | 2026-07-26T00:20:48Z | Codex final pre-v5 reviewer | Read-only fixed-argv, target classification, path confinement, gitlink, artifact-dependency, duplicate, and determinism audit | 0.11 | 10.60 | 29.40 | PASS; no remaining pre-v5 blocker |
+| 2026-07-25T23:50:28Z | 2026-07-26T00:24:00Z | Codex root | V4 preflight/invocation, evidence freeze, root-cause reproduction, correction review, and full host/static validation | 0.56 | 11.16 | 28.84 | v4 receipt above; 63 Python fixtures; 78 Rust tests; strict Clippy; LLP and repository checks |
 
 ### Pre-acquisition checkpoint A
 
