@@ -5,7 +5,7 @@
 **Systems:** Graphics
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-08
-**Revised:** 2026-07-25
+**Revised:** 2026-07-26
 **Related:** LLP 0002, LLP 0141, LLP 0143
 
 > **Direction note (2026-07-25):** The Vulkan/Skia/compositor research remains
@@ -288,6 +288,221 @@ Pretext would not be directly usable in Expose (it depends on Canvas `measureTex
 **Study Pretext's layout approach** for the text layout layer, regardless of which renderer we use. Its performance-oriented two-phase design and complex-script support are directly applicable.
 
 **Long-term aspiration:** A Rust-native rendering stack (Vello + Linebender text) tightly integrated with the Expose compositor for single-pass rendering. This is the "custom renderer" path, but built on existing foundations rather than from scratch.
+
+## 2026-07-26 landscape re-survey: Skia vs Vello
+
+A fresh sweep of both projects (July 2026 sources) materially updates the
+comparison above. The body sections remain useful background; where they
+conflict with this section, this section wins. The LLP 0016 decision
+("Vulkan + Skia (start), Vello (track)") stands, but its terms need
+restating: *which Skia backend*, *which Vello*, and *what tracking means*
+have all changed since April.
+
+### What changed on the Skia side
+
+- **Graphite is real.** Skia's ground-up Ganesh replacement (Vulkan 1.1+,
+  Metal, D3D12; multithreaded recording; depth-test overdraw elimination)
+  shipped as Chrome's default on Apple Silicon in 2025 (~15% Motionmark
+  gain on M3) and is rolling out to Windows and Android through 2026.
+  Android integration is functional-but-"limited" per the Skia team (Dec
+  2025); AOSP HWUI itself still runs Ganesh pipelines as of mid-2026.
+- **Graphite answers the shader-jank problem structurally.**
+  `PrecompileContext` (M135) builds pipelines ahead of time without
+  recording draws; M143 added **persistent pipeline storage for the Vulkan
+  backend** (serialize pipeline keys, precompile on later launches); there
+  are Android-specific precompile hooks. An OS that controls install and
+  boot time can exploit this far more aggressively than an app framework
+  could. This is new since April and unproven outside Google, but it is a
+  credible counter to the problem that drove Flutter off Skia.
+- **Ganesh is deprecated-in-place.** Google's stated goal is
+  Graphite-only; Ganesh is maintained "for a while" for non-Chrome
+  consumers (chiefly Android itself). Any new adopter should treat Ganesh
+  as a bring-up vehicle, not an endpoint.
+- **The Rust bindings only expose Ganesh.** skia-safe 0.99.0 (June 2026,
+  Skia m150) has no Graphite support; binding work started January 2026
+  (driven partly by Slint) and has not landed. rust-skia is a ~2-person
+  project on a 4-week upstream milestone treadmill with zero API-stability
+  guarantees from Skia. Starting "with Skia via skia-safe" therefore means
+  starting on the deprecated backend, with a forced future migration
+  (co-fund Graphite bindings, or bind C++ directly with a project-owned
+  shim, as SkiaSharp/Skiko do).
+- **Flutter's exit clarified what Skia's crown jewel is.** Flutter 3.29
+  (Feb 2025) removed Skia rendering entirely (Impeller everywhere, ~50 AOT
+  shaders) — but **kept SkParagraph for text layout and Skia's codecs**.
+  The text stack (SkShaper/SkParagraph/HarfBuzz + SkUnicode) is the part
+  of Skia nobody has replaced. Notably, SkUnicode now has an **ICU4X
+  backend** (Rust, 50–90% smaller than ICU4C) — a natural fit if Expose
+  wants one Unicode stack shared between Rust code and Skia.
+- Cost check: ~4–8 MB stripped per ABI with text stack (one system copy);
+  20–40 min clean builds needing LLVM/clang + Ninja + Python; BSD-3,
+  Google-controlled roadmap.
+
+### What changed on the Vello side
+
+- **The center of gravity moved from "Vello Classic" to sparse strips.**
+  The compute-centric renderer described in the body is now effectively in
+  maintenance ("alpha" per its own README, latest v0.9.0 May 2026). The
+  team's forward path is the **sparse strips family**: `vello_cpu`
+  (CPU SIMD + multithreaded fine rasterization; its docs claim "ready for
+  production use cases" at 0.0.9, API unstable) and `vello_hybrid`
+  (CPU coarse rasterization + **fragment-shader-only** GPU fine raster —
+  no compute shaders required, runs down to WebGL2; "roughly beta," Q1
+  2026). Ironically, vello_hybrid's design is the *least* dependent on
+  mobile compute-shader driver quality — the original concern with
+  Classic — but it is also the least GPU-offloaded.
+- **The April promotion gates partially landed, in the new family.**
+  Filters (Gaussian blur, drop shadow) landed in vello_cpu/vello_hybrid
+  during 2025–2026 but are marked *experimental*; initial glyph caching
+  arrived via the new `glifo` crate (mid-2026). Classic still lacks both.
+  Conflation artifacts remain open (issue #49, 2020→present), and the
+  sparse-strips renderers are analytic-AA-only today (no MSAA escape
+  hatch, unlike Classic).
+- **Funding shifted Google → Canva.** Raph Levien left Google (Oct 2025)
+  and joined Canva (Jan 2026) along with Daniel McNab and Laurenz Stampfl;
+  Canva engineers co-developed vello_hybrid. Linebender work continues as
+  part of their jobs, plus two NLnet grants for Parley. Consequence: the
+  sponsoring company's product needs are a **web editor on WebGL**, not
+  Android/Vulkan. Bus factor is ~4–6 people, majority at one company.
+- **CPU performance is now well-characterized; mobile GPU performance is
+  not characterized at all.** A rigorous 2025 ETH thesis (Blend2D suite,
+  M1 Pro) places vello_cpu second only to Blend2D, regularly beating
+  Skia's CPU pipeline and Cairo, with best-in-class multithreaded scaling.
+  But there are **zero published Adreno/Mali/PowerVR benchmarks** for any
+  Vello variant, an open "~10 fps demo on Android" issue (#765, Dec 2024,
+  no root cause), and Android/Vulkan correctness fixes still landing in
+  May 2026 (clip-layer black frames; Adreno WebGL compatibility). GPU
+  memory robustness on constrained devices (issue #366) remains open.
+- **Production adoption is middleware-heavy:** Servo (canvas backends;
+  vello_cpu slated to replace raqote), Blitz/Dioxus Native, Graphite
+  editor, bevy_vello, Canva (in development). No text-heavy 120 Hz
+  phone-class UI ships on it. Zed does **not** use Vello (custom GPUI
+  rasterizer).
+
+### Gaps that matter less for Expose than they would elsewhere
+
+- **LCD/subpixel text:** moot — LLP 0006 mandates grayscale AA only, and
+  target panels are 400+ ppi OLED. Vello's grayscale-only, vertical-hint
+  rendering is close to our mandated config; Skia's subpixel machinery is
+  capability we've already decided not to use.
+- **Low-DPI hinting quality:** moot at 400+ ppi.
+- **Arbitrary-content long tail:** the Exact opcode stream (LLP 0141) is a
+  constrained, known scene vocabulary — closer to Impeller's "bounded
+  shader space" situation than to a browser's arbitrary content. This
+  shrinks Skia's edge-case advantage for the *primary* tier (Chromium
+  covers the web tier with its own Skia regardless).
+
+### Gaps that still bite
+
+- **HDR / wide gamut:** Vello has a color-managed API direction (`color`
+  crate) but no shipped wide-gamut/HDR pipeline; Skia runs Android's
+  actual HDR pipeline (PQ/HLG, gainmaps, SMPTE 2094-50) and is investing
+  further. For a phone OS this matters for photos/video/camera — though
+  much of it can live at the compositor/display-pipeline level rather than
+  in the 2D renderer. Needs an explicit owner either way.
+- **Conflation-free AA** in sparse strips (system UI has lots of abutting
+  opaque shapes).
+- **API stability:** sparse strips is 0.0.x with a still-settling API
+  split (`AnyRender` vs `imaging`, Q1 2026).
+
+### The coupling the April analysis didn't price: wgpu
+
+Exact's RFC 0115 chose **wgpu** for the kernel GPU service, explicitly
+citing "vello is wgpu-native" as a consumer. Skia does not run on wgpu
+(it drives Vulkan directly). So the two candidate stacks are not
+symmetric:
+
+- **Skia path:** two GPU stacks in the renderer host process family —
+  Skia's Vulkan context *plus* wgpu for the LLP 0115 GPU service (games
+  per LLP 0075 also use wgpu) — sharing devices/queues/memory budgets
+  across an FFI boundary, in a ~2 MLoC C++ island inside an otherwise
+  Rust stack.
+- **Vello path:** one GPU stack (wgpu) shared by UI rendering, the GPU
+  service, and Exact's (design-stage) Linux renderer — but resting on
+  wgpu's Vulkan backend on Adreno/Mali, exactly where wgpu has the least
+  production mileage (Firefox hadn't shipped WebGPU on Android as of
+  mid-2026).
+
+Also note the cross-repo tension: Expose LLP 0016 says Skia/Vulkan;
+Exact's RFC 0115 / LLP 0352 designate a "vello-class" shared backend for
+Exact-native scenes. These are reconcilable (bring-up vs endpoint) but no
+document currently says which renderer the *production* Expose Exact host
+uses. This LLP now flags that as the open item; the empirical plan below
+is how it gets closed.
+
+### Risk symmetry, stated plainly
+
+Skia's risks are **known and bounded**: shader jank on Ganesh (structural,
+mitigable by OS-managed pipeline caching, properly fixed only by a
+Graphite migration whose Rust bindings don't exist yet); a milestone-
+rebase treadmill; a C++ island. Vello's risks are **unmeasured**: nobody
+— including Linebender — knows how it performs on our exact GPUs, and its
+roadmap is steered by a sponsor with orthogonal priorities. Unmeasured
+risk is the kind a cheap experiment converts into known risk.
+
+### Do we need empirical experiments? Yes — two, and they're cheap because they're mostly already planned
+
+**No experiment needed** (paper facts suffice): text-stack completeness
+(Skia wins today; Parley/HarfRust is credible but younger), HDR gap,
+binary size, build cost, governance, API stability. Don't spend bench
+time confirming these.
+
+**Experiment E1 — instrumented Skia bring-up (already sequenced work).**
+The LLP 0058 / LLP 0087 Gate 1 item "Skia/Vulkan basic rendering on
+Turnip" should be executed with measurement discipline rather than as a
+smoke test: 3–4 canonical scenes (scrolling text list; overdraw-heavy
+animated shadows/blur; many-path vector scene; full-screen image
+compositing) driven from the Exact opcode boundary, reporting p50/p95/p99
+frame times per LLP 0354 conventions, cold-start vs warm pipeline-cache
+jank explicitly measured on Adreno 722/Turnip (Pink or Clear bench
+units). This costs almost nothing beyond the bring-up we already planned
+and produces the baseline everything else is judged against.
+
+**Experiment E2 — Vello probe on the same rig (the new information).**
+Same scenes, same device, same opcode boundary: `vello_hybrid` (primary
+candidate) and Vello Classic (secondary), via wgpu/Vulkan on Turnip.
+Record correctness first (clip layers, conflation artifacts on abutting
+opaque shapes, glyph output at our LLP 0006 config), then frame times and
+memory. Nobody on earth has published this measurement; it is the single
+highest-information experiment available, it doubles as validation of
+wgpu-on-Turnip for RFC 0115 and LLP 0075, and with scenes reused from E1
+it is days, not weeks.
+
+**Explicitly deferred:** power/thermal comparison (needs the LLP 0055
+harness); anything on Pixel 10 PowerVR (no viable driver path yet, LLP
+0124); vello_cpu as a deterministic software/test backend for the Exact
+host (cheap, useful for CI goldens, zero device dependency — worth a
+ticket, not a gate).
+
+**Sequencing:** E1/E2 belong at the moment compositor bring-up first
+produces GPU frames — not before (today the entire stack renders through
+minifb software paths; there is no rig to run them on) and not after
+Skia integration deepens past the opcode boundary.
+
+### Revised recommendation (supersedes "Recommendation" above)
+
+1. **Keep the LLP 0016 decision, re-scoped:** Skia (Ganesh/Vulkan via
+   skia-safe) is the bring-up renderer — fastest proven path to first
+   light on Turnip and to shipping. Treat it as *disposable by
+   construction*: the renderer lives behind the Exact opcode boundary
+   (LLP 0141) and nothing renderer-specific may leak into the opcode
+   contract (effect semantics, text metrics, AA behavior). The opcode
+   boundary is the strategic hedge that keeps this decision reversible;
+   guard it accordingly.
+2. **Re-point "track Vello" at sparse strips** (`vello_hybrid` +
+   `vello_cpu` + glifo), not Classic. Measurable promotion gates:
+   (a) filters and glyph caching non-experimental in sparse strips;
+   (b) E2 shows p99 frame times within ~20% of the E1 Skia baseline on
+   the canonical scenes on Adreno 722; (c) no disqualifying conflation
+   artifacts in system-UI-class scenes; (d) an owned answer for HDR
+   (renderer-level or compositor-level).
+3. **On the Skia side, plan the Graphite question, don't drift into it.**
+   If Skia is still the renderer when Ganesh's deprecation starts to
+   bind, the choice is co-funding rust-skia Graphite bindings vs a
+   project-owned C++ shim — decide then, with E1 jank data in hand.
+4. **Run E1 and E2 back-to-back at first-GPU-frames time** and record
+   results in this LLP. If E2 embarrasses the paper analysis in either
+   direction, revisit LLP 0016 then — with data, once, instead of
+   re-litigating on vibes quarterly.
 
 ## Display protocol: Wayland vs direct rendering
 
