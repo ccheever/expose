@@ -147,8 +147,13 @@ and candidate use `320 x 240`. No implementation commit, transfer, build,
 presenter, window, or attended prompt began. The static terminal packet is
 `docs/exact-developer-pixel-runs/20260726T183853Z-ubuntu-24.04/`.
 
-Draft LLP 0149 is the proposed minimum correction: retain the existing shared
+Accepted LLP 0149 is the minimum caller-viewport correction: retain the shared
 `320 x 240` caller/Interactive/adapter/renderer/window behavior, bind the
-30-operation Ready frame to that viewport, and reject `393 x 852` as an
-adversarial fixture. It earns no observation by being drafted and cannot start
-an attended Ubuntu window until exact-byte review and fresh owner acceptance.
+30-operation Ready frame to that viewport, and reject `393 x 852` adversaries.
+Its exact three-file implementation passed the mandatory independent frozen
+review and is committed and read back at the identities recorded in
+`docs/exact-native-host-gate.md`. That READY result is static authorization
+evidence only: no transfer, Session A, presenter installation, window,
+attended prompt, or pixel observation has occurred. A fresh attended Ubuntu
+Exact window remains gated on exact re-attestation, fresh successful Session
+A, and the unchanged presenter/Session B protocol.

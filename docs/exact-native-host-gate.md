@@ -1075,8 +1075,59 @@ charged. Concurrent worker time is additive. Drafting and Plan review before
 acceptance are outside the ceiling. Never rewrite a charged row; append a
 correction row when needed.
 
+**Execution state:** `IMPLEMENTATION_READY_PRE_REMOTE`; the exact reviewed
+implementation is committed and read back, and no LLP 0149 transfer or remote
+mutation has begun.
+
 ### LLP 0149 append-only person-hour ledger
 
 | Start UTC | End UTC | Worker | Activity | Hours | Cumulative | Remaining | Evidence |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
 | 2026-07-26T19:17:15Z | 2026-07-26T19:17:15Z | Charlie Cheever / Codex | Exact reviewed-byte acceptance and execution grant recorded; no implementation correction, transfer, package mutation, build, or run | 0.00 | 0.00 | 5.00 | LLP 0149 acceptance record |
+| 2026-07-26T19:17:15Z | 2026-07-26T20:06:06Z | Codex root | Implementation correction supervision, local reproduction, frozen-byte re-attestation, exact three-file implementation commit/readback, review retention, and status-packet authoring | 0.81 | 0.81 | 4.19 | implementation commit `e7a094a4b75f85415e71b395e999c21b66dfd4e5`; no transfer or remote access |
+| 2026-07-26T19:19:36Z | 2026-07-26T19:41:30Z | Codex delta mapper | Independent read-only complete-diff and allowed-delta map; exact completion timestamp was not retained, so the full envelope through frozen-review start is charged conservatively | 0.37 | 1.18 | 3.82 | exact diff `c9961e8…`, 52,620 bytes; no edits or remote access |
+| 2026-07-26T19:41:30Z | 2026-07-26T20:05:02Z | Codex frozen reviewer and source/closeout crosschecker | Independent exact-hash implementation review, eight-hop source proof, LLP 0148 closeout audit, host/static corpus, cached offline build, strict Clippy, and self-check validation; both-worker full envelope charged conservatively because the child interval was not retained | 0.78 | 1.96 | 3.04 | unqualified READY; implementation-review artifact `8c004c0…`; no edits or remote access |
+| 2026-07-26T19:42:28Z | 2026-07-26T20:05:02Z | Codex runbook/status auditors | Read-only exact execution-command derivation and accepted-state reconciliation; workers were nonoverlapping, but their transition timestamp was not retained, so the full combined envelope is charged conservatively | 0.38 | 2.34 | 2.66 | strict-key/preflight runbook and minimal two-commit status reconciliation; no edits or remote access |
+
+### LLP 0149 frozen implementation checkpoint — READY
+
+At `2026-07-26T20:05:02Z`, the independent read-only reviewer returned
+unqualified **READY** for Expose base commit
+`b966d390a8f58e6133c3ad3edbd60966aa11611a` plus exactly the following
+three-file candidate:
+
+| File | Frozen LLP 0148 SHA-256 / size | Reviewed LLP 0149 SHA-256 / size |
+| --- | --- | --- |
+| `tools/exact-native-host/src/main.rs` | `224a4d421cfd59504c2b1f5d981736c72a8b4f31727fd3f51f0a5888bbb117cf` / 106,371 | `dcfe5ca1dada468170e3fea2f91b9ff7b1f344d859e7d3c526a193050708996f` / 107,992 |
+| `tools/exact-native-host/developer_runner.py` | `b0534172d0a09d6ac2186712ffe345596fef04b44b07cab9cd4f5b84714ed1a3` / 396,690 | `e0cc35b684d2f285e04fc50bc2158aa073fe78166358eea499019de9c20ca709` / 397,801 |
+| `tools/exact-native-host/test_developer_runner.py` | `4d7da34ddd516524f28dd52f6afe1a8a8d539bf081fb6513a669c8392046b2c6` / 203,482 | `732a31bd989683298a321558d85b631125fd2b9f1dcca59ef4813b5e8b5270c5` / 205,336 |
+
+This ordered base/before/after tuple plus canonical concatenated-diff SHA-256
+`c9961e890cb66880fba61b2750114d697b114e775374c720e526fbefa1d5b1c4`,
+52,620 bytes, is the exact implementation-diff identity. No other path belongs
+to the reviewed implementation commit.
+
+- **Review artifact:**
+  `llp/reviews/0149-exact-caller-viewport-ready-retry.implementation-codex.md`;
+  Git blob `8c004c03363fba43476301cf0dddee2bcc6c9a43`, SHA-256
+  `43dcb261b680cbc957c2c6f3b2744d64a297a5ddf0453107a772fbc7d5167ea9`,
+  6,587 bytes.
+- **Required source review:** all eight caller-viewport transport hops were
+  independently inspected, including `worker.rs` and `session.rs`.
+- **Checks:** candidate/diff identities, Rust formatting, 159/159 runner
+  fixtures, 250/250 complete host/static tests, cached Rust 1.93.1 offline
+  build, strict Clippy, and exact 27-name fresh/retained self-check validation
+  passed. `./dev check` passed 37 gates with 5 declared skips; its one unrelated
+  60-second stock-KMI fixture timeout then passed independently, 36/36, in
+  37.7 seconds with no assertion failure.
+- **Implementation commit/tree:**
+  `e7a094a4b75f85415e71b395e999c21b66dfd4e5` /
+  `16cd793343b40c0185c3278f89431e1a22fb95a1`; path-level readback reproduces
+  all three reviewed hashes above.
+- **External-state boundary:** no transfer, remote root, build, process, unit,
+  package mutation, presenter, tunnel, attended prompt, or device action began.
+- **Claim boundary:** READY authorizes the next bounded phase only. It is not
+  successful `DeveloperPixelProof`, observation evidence, `Active` status, or
+  LLP 0143 credit.
+- **Next boundary:** commit and read back this review/status packet, then
+  perform fresh exact-input and host preflights before the first transfer.
