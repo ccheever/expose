@@ -906,6 +906,27 @@ class DeveloperRunnerTests(unittest.TestCase):
             raw = (ROOT / relative).read_bytes()
             self.assertEqual((len(raw), runner.sha256_bytes(raw)), (size, digest))
 
+    def test_actual_acceptance_record_identity_and_markers_are_exact(self) -> None:
+        record = ROOT.parents[1] / runner.ACCEPTANCE_RECORD
+        raw = record.read_bytes()
+        self.assertEqual(len(raw), runner.ACCEPTANCE_RECORD_SIZE)
+        self.assertEqual(
+            runner.sha256_bytes(raw), runner.ACCEPTANCE_RECORD_SHA256
+        )
+        self.assertEqual(
+            runner.acquire.git_blob_sha1(raw),
+            runner.ACCEPTANCE_RECORD_BLOB,
+        )
+        text = raw.decode("utf-8")
+        self.assertEqual(
+            [
+                marker
+                for marker in runner.ACCEPTANCE_RECORD_REQUIRED_MARKERS
+                if marker not in text
+            ],
+            [],
+        )
+
     def test_implementation_identities_include_runner_and_pinned_verifiers(self) -> None:
         value = runner.implementation_identities()
         self.assertEqual(

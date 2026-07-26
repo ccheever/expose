@@ -68,6 +68,15 @@ V5_ACCEPTANCE_SHA256 = (
     "a205686f9f9dce7bded8fab5d6469e5809888e2a76003fc800e39e78708f5b2d"
 )
 V5_ACCEPTANCE_SIZE = 12_116
+ACCEPTANCE_RECORD_REQUIRED_MARKERS = (
+    PREACCEPTANCE_PLAN_BLOB,
+    PREACCEPTANCE_PLAN_SHA256,
+    PLAN_BLOB,
+    PLAN_SHA256,
+    V5_ACCEPTANCE_BLOB,
+    "DeveloperPixelProof only",
+    "- LLP 0143 credited admission: false.",
+)
 
 INPUT_ROOT = Path("tools/exact-native-host")
 ACQUIRE_PROGRAM_SIZE = 125_015
@@ -649,17 +658,12 @@ def verify_authority(repository: Any) -> dict[str, Any]:
         {"git_blob": ACCEPTANCE_RECORD_BLOB},
         {"git_blob": repository.blob_id(ACCEPTANCE_RECORD.as_posix())},
     )
-    required = (
-        PREACCEPTANCE_PLAN_BLOB,
-        PREACCEPTANCE_PLAN_SHA256,
-        PLAN_BLOB,
-        PLAN_SHA256,
-        V5_ACCEPTANCE_BLOB,
-        "DeveloperPixelProof only",
-        "does not claim LLP 0143 credited admission",
-    )
     text = current_record.decode("utf-8")
-    missing = [marker for marker in required if marker not in text]
+    missing = [
+        marker
+        for marker in ACCEPTANCE_RECORD_REQUIRED_MARKERS
+        if marker not in text
+    ]
     require(
         not missing,
         "ACCEPTANCE_RECORD_MARKER_MISSING",
