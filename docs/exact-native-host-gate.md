@@ -875,3 +875,86 @@ append a correction row when needed.
 | 2026-07-26T11:07:36Z | 2026-07-26T11:30:18Z | Codex Session B teardown reviewer | Independent evolving and frozen review of systemd terminal disposition, stop race, reset/readback relation, exact saved-cgroup traversal, runtime/validator equivalence, and negative fixtures | 0.38 | 12.93 | 3.07 | exact child timestamps were not retained, so the full parent envelope is charged conservatively; READY on runner `522c22e…` and tests `ed7496b…`; independent 146/146 pass |
 | 2026-07-26T11:30:18Z | 2026-07-26T11:54:52Z | Codex root | Close five frozen-review blockers: exact presenter exit typing, full Session A/B active-boundary reconstruction, canonical cgroup inventories, complete Xfce/Xvnc process-to-installed-byte-to-teardown joins, GC-coherent snapshots, and exact nested probe schemas; repeat complete gate | 0.41 | 13.34 | 2.66 | final runner `6c1e351…`, tests `77a8da7…`; 151/151, compile/diff-check, and `./dev check` 38 passed with 5 expected platform skips; no remote access or package mutation |
 | 2026-07-26T11:07:36Z | 2026-07-26T11:54:52Z | Codex presenter/receipt reviewer | Independent adversarial review, bounded implementation map, two frozen re-reviews, and direct receipt probes across teardown exits, runtime/evidence equivalence, cgroup-key grammar, Xfce lifecycle identity, GC races, and nested handshake records | 0.41 | 13.75 | 2.25 | aggregate active review time within the envelope, rounded conservatively; initial verdict NOT READY, final READY on exact hashes `6c1e351…` / `77a8da7…`; independent 151/151 and compile pass; no edits |
+| 2026-07-26T11:54:52Z | 2026-07-26T12:25:36Z | Codex root | Frozen-slice commit/push and strict-key bundle handoff; admitted preflight; owner-authorized offline build and real Session A; fail-closed evidence return/validation; pinned-source root cause; canonical packet/current-state/host-window closeout; complete repository gate | 0.51 | 14.26 | 1.74 | commit `b6876a2`; bundle `b5fa7c8…`; `SESSION_A_FAILED` packet `20260726T120228Z`; `EVIDENCE_VALID`; `./dev check` 38 passed with 5 expected platform skips; presenter install not reached |
+| 2026-07-26T12:03:30Z | 2026-07-26T12:09:00Z | Codex outcome-documentation auditor | Read-only placement and lifecycle audit for terminal disposition, non-credit fields, current state, host-window state, and successor-authority boundary | 0.10 | 14.36 | 1.64 | exact child timestamps were not retained, so the full conservative envelope is charged; accepted Plan and acceptance record remain byte-stable |
+| 2026-07-26T12:03:30Z | 2026-07-26T12:12:27Z | Codex post-run host auditor | Strict-key read-only mutable-root, control, unit, cgroup, process, dpkg, 159-package, and remote-evidence preservation audit | 0.15 | 14.51 | 1.49 | exact child start was not retained, so the full conservative envelope is charged; clean host PASS; all 19 remote artifacts verify |
+| 2026-07-26T12:03:30Z | 2026-07-26T12:14:30Z | Codex pinned-Exact protocol auditor | Read-only derivation of the complete initial 30-operation batch, reconnect-vs-mount distinction, and smallest exact successor correction | 0.18 | 14.69 | 1.31 | exact child timestamps were not retained, so the full conservative envelope is charged; pinned blobs only; no edit, build, or transaction |
+
+### LLP 0147 terminal disposition — Reproducible blocker
+
+<!-- @ref LLP 0147#timebox-and-outcomes — the earliest real automated-session
+failure closes this execution slot even though its ceiling was not exhausted. -->
+
+LLP 0147 reached terminal Outcome 2 at the **automated Session A** boundary.
+The owner-authorized transaction began at
+`2026-07-26T12:00:50.213112Z`; its finalized evidence was returned by
+`2026-07-26T12:02:28Z`. This ends the Plan's execution slot. Unused ceiling
+does not carry forward and the standing `expo-build-*` machine grant does not
+authorize a retry.
+
+- **Fixed identities:** Expose commit/tree
+  `b6876a2efccb88f1f68141c5a6d4f7a3d8c10049` /
+  `20671f260e820e56002df5fc3ee0b0a1514b9c77`; Exact commit/tree
+  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` /
+  `f900cd86e9e8c70bef8492fb87b2315133ec6b77`; runner SHA-256
+  `6c1e35133da052afe491d035e06ad3e27d3905d939dc62d3c46f98c1e0888b98`;
+  built integration binary SHA-256
+  `6763b803771f990e1dff90330e1c29686ffcd7827507a06e528033c3fc379e2c`.
+- **Last satisfied requirements:** strict-key/source/authority/input preflight,
+  offline workspace materialization, metadata, build, post-build reattestation,
+  and the binary's synthetic self-check corpus completed. The real pinned
+  producer then started inside the required network-disabled transient unit.
+- **Expected:** Session A exit 0 after admission of the exact producer's Ready
+  transaction.
+- **Observed:** `SESSION_A_FAILED`, exit 1. The producer sent a 30-operation
+  Ready frame while `require_counter_operations` required exactly 29.
+  Session stderr SHA-256 is
+  `c7d1ea9628a07d0be0078fba657b1ad27fde1c27cd6910be1a7a18c6c2a2a002`.
+- **Root cause and reproducer:** pinned Exact's initial worker path drains the
+  retained mount batch with `take_protocol_frames`; it is not the reconnect
+  snapshot. `install_host` emits root `CreateView(0, View)` once and
+  `commit_batch` deliberately emits it again before flushing dirty children,
+  producing exactly 30 operations in first-seen dirty-parent order. Expose's
+  synthetic 29-operation fixture instead copied the distinct postorder
+  reconnect-snapshot shape. Pinned Exact blob
+  `32cf4f385e610db792c5e8cfdfdc1c51a0ebe45a`
+  (`contract-native/src/host.rs`) and Expose
+  `tools/exact-native-host/src/main.rs` provide the host-runnable static
+  reproducer; the retained real log supplies the dynamic fingerprint.
+- **Teardown and package state:** the Session A unit stopped and reset with
+  final `not-found/inactive/dead`, PID 0, empty cgroup, and no fallback. The
+  transaction's workspace, Cargo home, target, root control, units, cgroups,
+  and processes are absent. A strict-key read-only audit at
+  `2026-07-26T12:11:37Z` found `dpkg --audit` empty, the dpkg status identity
+  predating the run, and all 159 presenter packages still uninstalled. The
+  presenter, Xfce/VNC, Session B, tunnel, window, captures, and attended prompt
+  never started.
+- **Evidence:** the checked-in canonical packet is
+  `docs/exact-developer-pixel-runs/20260726T120228Z-ubuntu-24.04/`.
+  All 19 artifacts pass `SHA256SUMS`; the canonical validator reports
+  `EVIDENCE_VALID`. `receipt.v1.json` SHA-256 is
+  `9715b80d0d5299a2326b32251c80099521c271071d3c258517b8069bae2a0bc1`.
+  The root-owned remote original remains intact, and its `SHA256SUMS` SHA-256
+  `c99672a8f2a55a713c3296ce30b56b4e8c58d770528db3611ab6648579ba8e84`
+  matches the returned packet.
+- **Claim scope:** `outcome=Reproducible blocker`,
+  `evidence_class=DeveloperPixelProof`,
+  `llp_0143_credited_admission=false`,
+  `pinned_real_producer_host_credit=false`,
+  `complete_read_set_observed=false`,
+  `complete_exec_set_observed=false`,
+  `retroactive_credit_permitted=false`, and
+  `historical_input_only=true`. The evidence-class field is the tranche's
+  maximum claim class, not a successful pixel proof. No human-readability,
+  native-pointer, presentation, or credit claim was earned.
+- **Remaining uncertainty:** the real Interactive frame, Expose render/parity
+  path, presenter installation, Session B, X11 window, native pointer,
+  attended observation, captures, and presentation teardown did not execute.
+- **One bounded next experiment:** under a separately reviewed successor Plan
+  and fresh owner authority, replace the Ready fixture and allowlist with only
+  the exact 30-operation initial-mount sequence; update header counts; add
+  negatives for omission, mutation, relocation, and child-flush reordering of
+  the second root create; keep Interactive at exactly two operations; and run
+  fresh Session A before any presenter provisioning. Do not accept “29 or
+  30.” If reconnect is later admitted, give its 29-operation snapshot a
+  separate frame kind and allowlist.

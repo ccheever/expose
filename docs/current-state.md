@@ -40,6 +40,14 @@ not change that. A product-channel Decision is due by 2026-08-19.
   sources and closures but stopped before Cargo because they contain no
   approved bootstrap-covering read/execute admission launcher. The WIP slot is
   closed; no real-producer or pixel credit was earned.
+- **LLP 0147** (Accepted 2026-07-26; terminal Outcome 2 on 2026-07-26):
+  separate Ubuntu-first developer-pixel tranche using the historical approved
+  V5 inputs. Its offline build and real Exact Session A began successfully,
+  then failed closed because Expose admitted a synthetic 29-operation
+  reconnect shape while Exact's initial Ready mount batch contains exactly 30
+  operations. Teardown and evidence validation passed; presenter installation
+  and the attended run never began. This is a reproducible blocker, not a
+  successful `DeveloperPixelProof` or LLP 0143 credit.
 - Older spine: LLP 0005 (Rust), LLP 0104 (reference-phone exit criteria),
   LLP 0120 (D6 definition, pinned at acceptance), LLP 0126/0134 (bench and
   safety rules; routing owned by LLP 0138 during the reset).
@@ -127,12 +135,28 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   `docs/exact-native-host-runs/20260726T025650Z-credited-admission-outcome2/receipt.v1.json`.
   It stopped before Cargo and does not claim a real Exact producer, new
   goldens, `WindowBackendParity`, or attended Ubuntu Exact pixels.
-- **Next Exact decision:** reopening requires Charlie's explicit owner
-  decision. The bounded technical experiment is to design and independently
-  review a bootstrap-covering deny-by-default/read-exec-observing launcher,
-  capture its executable/runtime bytes and capability bindings in both native
-  closures, reacquire the changed lock/manifests, and obtain fresh exact-byte
-  approval before another preflight. Exact's public
+- **Current LLP 0147 developer-pixel gate:** the authorized transaction
+  started at `2026-07-26T12:00:50.213112Z` from Expose commit `b6876a2` and
+  pinned Exact commit `fc8775a9`, built offline, passed its synthetic
+  self-checks, and then stopped at the earliest real Session A boundary:
+  `SESSION_A_FAILED`. Static inspection proves that Exact's initial mount batch
+  is a 30-operation sequence with an intentional second root `CreateView`;
+  Expose's 29-operation fixture instead modeled the distinct reconnect
+  snapshot. The canonical packet is
+  `docs/exact-developer-pixel-runs/20260726T120228Z-ubuntu-24.04/`.
+  All mutable roots, controls, units, cgroups, and processes are gone;
+  `dpkg --audit` is clean and all 159 presenter packages remain uninstalled.
+- **Next Exact decisions:** the shortest route to attended developer pixels is
+  a separately reviewed successor tranche that replaces the Ready allowlist
+  with only the exact 30-operation initial-mount sequence, updates the
+  producer-derived positive/header checks, adds second-root-create and
+  child-flush-order negatives, and reruns fresh Session A before provisioning
+  the presenter. The credited path remains the separate LLP 0143 experiment:
+  design and review a bootstrap-covering deny-by-default/read-exec-observing
+  launcher, capture its executable/runtime bytes and capability bindings in
+  both native closures, reacquire the changed lock/manifests, and obtain fresh
+  exact-byte approval. LLP 0147's unused hours and the standing
+  `expo-build-*` machine grant do not authorize either retry. Exact's public
   `ExternalRootSession`/action-receipt seam remains the required application
   boundary; Expose must not copy its private authenticated wire protocol.
 - **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in
