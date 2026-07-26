@@ -1629,10 +1629,20 @@ class OfflineUnitExecutor:
                 "stderr": show.stderr[:MAX_ERROR_BYTES].decode("utf-8", "replace"),
             },
         )
-        properties = parse_systemd_properties(show.stdout, user)
+        properties = parse_systemd_properties(show.stdout, user, unit)
         main_pid = int(properties["MainPID"])
         validate_boundary_handshake(
             handshake, main_pid, unit, python_identity=python_identity
+        )
+        require(
+            properties.get("ControlGroup") == handshake.get("cgroup_path"),
+            "OFFLINE_BOUNDARY_CGROUP_MISMATCH",
+            "offline-boundary",
+            {"unit_and_child_cgroup_join": True},
+            {
+                "systemd": properties.get("ControlGroup"),
+                "handshake": handshake.get("cgroup_path"),
+            },
         )
         properties["parent_descriptor_readback"] = parent_descriptor_readback(
             main_pid
@@ -1829,23 +1839,35 @@ class OfflineUnitExecutor:
                 {"ascii": True},
                 {"error": str(exc)[:MAX_ERROR_BYTES]},
             )
-        control_group = fields.get("ControlGroup", "")
+        expected_control_group = f"/system.slice/{unit}.service"
         require(
-            fields.get("ActiveState") in {"inactive", "failed"}
+            set(fields)
+            == {"ActiveState", "ControlGroup", "MainPID", "SubState"}
+            and fields.get("ActiveState") in {"inactive", "failed"}
             and fields.get("MainPID") == "0"
-            and control_group == f"/system.slice/{unit}.service",
+            and isinstance(fields.get("SubState"), str)
+            and bool(fields["SubState"])
+            and fields["ControlGroup"] in {"", expected_control_group},
             "OFFLINE_UNIT_NOT_EMPTY",
             "offline-boundary-teardown",
             {
                 "active": False,
                 "MainPID": "0",
-                "control_group": f"/system.slice/{unit}.service",
+                "control_group": ["", expected_control_group],
             },
             {"properties": fields},
         )
-        cgroup_root = Path("/sys/fs/cgroup") / control_group.removeprefix("/")
+        # @ref LLP 0147#offline-means-offline — systemd 255 clears
+        # ControlGroup after releasing a transient unit.  The live handshake
+        # already binds the exact unit cgroup; teardown must inspect that
+        # derived path even when the post-stop property is empty.
+        cgroup_root = (
+            Path("/sys/fs/cgroup")
+            / expected_control_group.removeprefix("/")
+        )
+        cgroup_path_present = cgroup_root.exists()
         cgroup_members: dict[str, list[int]] = {}
-        if cgroup_root.exists():
+        if cgroup_path_present:
             cgroup_members = cgroup_descendant_members(cgroup_root)
         require(
             all(not values for values in cgroup_members.values()),
@@ -1875,6 +1897,8 @@ class OfflineUnitExecutor:
             },
         )
         return {
+            "cgroup_path": str(cgroup_root),
+            "cgroup_path_present": cgroup_path_present,
             "fallback": fallback,
             "launcher_reaped": process.poll() is not None,
             "properties": fields,
@@ -3313,6 +3337,7 @@ def systemctl_show_argv(systemctl: Path, unit: str) -> list[str]:
         "show",
         unit,
         "--property=ActiveState",
+        "--property=ControlGroup",
         "--property=MainPID",
         "--property=NoNewPrivileges",
         "--property=PrivateNetwork",
@@ -3496,8 +3521,8 @@ def validate_boundary_handshake(
         and handshake.get("executable_inode") == python_identity.get("inode")
         and _positive_integer(handshake.get("process_group"))
         and _positive_integer(handshake.get("start_ticks"))
-        and isinstance(handshake.get("cgroup_path"), str)
-        and handshake["cgroup_path"].endswith(f"/{unit}.service")
+        and handshake.get("cgroup_path")
+        == f"/system.slice/{unit}.service"
         and isinstance(stdio, dict)
         and set(stdio) == {"0", "1", "2"}
         and all(
@@ -3538,7 +3563,9 @@ def validate_boundary_handshake(
     return handshake
 
 
-def parse_systemd_properties(raw: bytes, expected_user: str) -> dict[str, Any]:
+def parse_systemd_properties(
+    raw: bytes, expected_user: str, expected_unit: str
+) -> dict[str, Any]:
     try:
         lines = raw.decode("ascii").splitlines()
     except UnicodeDecodeError as exc:
@@ -3566,7 +3593,12 @@ def parse_systemd_properties(raw: bytes, expected_user: str) -> dict[str, Any]:
             {"key": key},
         )
         fields[key] = value
-    expected = {**UNIT_PROPERTIES, "ActiveState": "active", "User": expected_user}
+    expected = {
+        **UNIT_PROPERTIES,
+        "ActiveState": "active",
+        "ControlGroup": f"/system.slice/{expected_unit}.service",
+        "User": expected_user,
+    }
     mismatches = {
         key: {"expected": value, "observed": fields.get(key)}
         for key, value in expected.items()
@@ -3767,11 +3799,14 @@ def validate_offline_unit_teardown_record(
     """Validate the complete teardown readback for one boundary unit."""
 
     expected_cgroup = f"/system.slice/{unit}.service"
+    expected_cgroup_path = f"/sys/fs/cgroup{expected_cgroup}"
     properties = value.get("properties") if isinstance(value, dict) else None
     valid = (
         isinstance(value, dict)
         and set(value)
         == {
+            "cgroup_path",
+            "cgroup_path_present",
             "fallback",
             "launcher_reaped",
             "properties",
@@ -3784,6 +3819,8 @@ def validate_offline_unit_teardown_record(
         and value.get("reset_exit") == 0
         and value.get("status") == "PASS"
         and value.get("stop_exit") == 0
+        and value.get("cgroup_path") == expected_cgroup_path
+        and isinstance(value.get("cgroup_path_present"), bool)
         and isinstance(properties, dict)
         and set(properties)
         == {
@@ -3794,12 +3831,20 @@ def validate_offline_unit_teardown_record(
             "SubState",
         }
         and properties.get("ActiveState") in {"inactive", "failed"}
-        and properties.get("ControlGroup") == expected_cgroup
+        and properties.get("ControlGroup") in {"", expected_cgroup}
         and properties.get("MainPID") == "0"
         and isinstance(properties.get("SubState"), str)
         and bool(properties["SubState"])
-        and _empty_recursive_cgroup_members(
-            properties.get("CGroupMembers")
+        and _empty_recursive_cgroup_members(properties.get("CGroupMembers"))
+        and (
+            (
+                value["cgroup_path_present"] is False
+                and properties.get("CGroupMembers") == {}
+            )
+            or (
+                value["cgroup_path_present"] is True
+                and "." in properties.get("CGroupMembers", {})
+            )
         )
     )
     require(
@@ -3814,6 +3859,47 @@ def validate_offline_unit_teardown_record(
         {"teardown": value},
     )
     return value
+
+
+def validate_offline_unit_cgroup_lifecycle(
+    process: Any, teardown: Any, *, unit: str
+) -> None:
+    """Join the live systemd/proc identity to the released cgroup proof."""
+
+    expected = f"/system.slice/{unit}.service"
+    expected_path = f"/sys/fs/cgroup{expected}"
+    boundary = process.get("boundary") if isinstance(process, dict) else None
+    properties = (
+        process.get("unit_properties") if isinstance(process, dict) else None
+    )
+    require(
+        isinstance(boundary, dict)
+        and boundary.get("cgroup_path") == expected
+        and isinstance(properties, dict)
+        and properties.get("ControlGroup") == expected
+        and isinstance(teardown, dict)
+        and teardown.get("cgroup_path") == expected_path,
+        "SUCCESS_OFFLINE_UNIT_CGROUP_LIFECYCLE_INVALID",
+        "evidence-validation",
+        {
+            "active_systemd": expected,
+            "active_child": expected,
+            "teardown_path": expected_path,
+        },
+        {
+            "boundary": boundary,
+            "systemd": (
+                properties.get("ControlGroup")
+                if isinstance(properties, dict)
+                else None
+            ),
+            "teardown_path": (
+                teardown.get("cgroup_path")
+                if isinstance(teardown, dict)
+                else None
+            ),
+        },
+    )
 
 
 def validate_presenter_unit_teardown_record(
@@ -3832,6 +3918,7 @@ def validate_presenter_unit_teardown_record(
         == {
             "cgroup_members",
             "cgroup_path",
+            "cgroup_path_present",
             "control_errors",
             "fields",
             "kill_fallback",
@@ -3842,6 +3929,7 @@ def validate_presenter_unit_teardown_record(
         and value.get("unit") == unit
         and value.get("status") == "PASS"
         and value.get("cgroup_path") == expected_cgroup_path
+        and isinstance(value.get("cgroup_path_present"), bool)
         and isinstance(value.get("control_errors"), list)
         and isinstance(value.get("kill_fallback"), bool)
         and (
@@ -3852,12 +3940,20 @@ def validate_presenter_unit_teardown_record(
         and set(fields)
         == {"ActiveState", "ControlGroup", "MainPID", "SubState"}
         and fields.get("ActiveState") in {"inactive", "failed"}
-        and fields.get("ControlGroup") == expected_control_group
+        and fields.get("ControlGroup") in {"", expected_control_group}
         and fields.get("MainPID") == "0"
         and isinstance(fields.get("SubState"), str)
         and bool(fields["SubState"])
-        and _empty_recursive_cgroup_members(
-            value.get("cgroup_members")
+        and _empty_recursive_cgroup_members(value.get("cgroup_members"))
+        and (
+            (
+                value["cgroup_path_present"] is False
+                and value.get("cgroup_members") == {}
+            )
+            or (
+                value["cgroup_path_present"] is True
+                and "." in value.get("cgroup_members", {})
+            )
         )
     )
     require(
@@ -4752,10 +4848,11 @@ def stop_presenter_unit(
         )
         return result, fields
 
+    expected_control_group = f"/system.slice/{unit}.service"
     initial_show, initial = show_unit()
     require(
         initial_show.returncode == 0
-        and initial.get("ControlGroup", "").startswith("/"),
+        and initial.get("ControlGroup") == expected_control_group,
         "PRESENTER_UNIT_IDENTITY_UNAVAILABLE",
         "teardown",
         {"unit": unit, "exact_control_group": True},
@@ -4766,7 +4863,7 @@ def stop_presenter_unit(
     )
     cgroup_path = (
         Path("/sys/fs/cgroup")
-        / initial["ControlGroup"].removeprefix("/")
+        / expected_control_group.removeprefix("/")
     )
     control_errors: list[dict[str, Any]] = []
 
@@ -4774,10 +4871,12 @@ def stop_presenter_unit(
         BoundaryCommandResult | None,
         dict[str, str],
         dict[str, list[int]],
+        bool,
     ]:
         last_result: BoundaryCommandResult | None = None
         last_fields: dict[str, str] = {}
         last_members: dict[str, list[int]] = {}
+        last_path_present = False
         for attempt in range(3):
             try:
                 last_result, last_fields = show_unit()
@@ -4790,9 +4889,10 @@ def stop_presenter_unit(
                 )
                 last_result = None
                 last_fields = {}
+            last_path_present = cgroup_path.exists()
             last_members = (
                 cgroup_descendant_members(cgroup_path)
-                if cgroup_path.exists()
+                if last_path_present
                 else {}
             )
             if (
@@ -4805,7 +4905,7 @@ def stop_presenter_unit(
                 break
             if attempt < 2:
                 time.sleep(0.05)
-        return last_result, last_fields, last_members
+        return last_result, last_fields, last_members, last_path_present
 
     # @ref LLP 0147#attended-ubuntu-pixel-observation — request the exact unit's
     # graceful stop first; only a bounded failure to empty its cgroup admits
@@ -4825,13 +4925,19 @@ def stop_presenter_unit(
                 "failure": normalize_failure(stop_error),
             }
         )
-    graceful_show, graceful_fields, graceful_members = wait_empty()
+    (
+        graceful_show,
+        graceful_fields,
+        graceful_members,
+        graceful_path_present,
+    ) = wait_empty()
     terminated: BoundaryCommandResult | None = None
     killed: BoundaryCommandResult | None = None
     final_stop: BoundaryCommandResult | None = None
     kill_fallback_attempted = False
     fields = graceful_fields
     members = graceful_members
+    cgroup_path_present = graceful_path_present
     final_show = graceful_show
     if not (
         graceful_stop is not None
@@ -4862,7 +4968,7 @@ def stop_presenter_unit(
                     "failure": normalize_failure(term_error),
                 }
             )
-        final_show, fields, members = wait_empty()
+        final_show, fields, members, cgroup_path_present = wait_empty()
         if not (
             terminated is not None
             and terminated.returncode == 0
@@ -4907,7 +5013,7 @@ def stop_presenter_unit(
                         "failure": normalize_failure(stop_error),
                     }
                 )
-            final_show, fields, members = wait_empty()
+            final_show, fields, members, cgroup_path_present = wait_empty()
     require(
         final_show is not None
         and final_show.returncode == 0
@@ -4921,8 +5027,7 @@ def stop_presenter_unit(
         )
         and fields.get("ActiveState") in {"inactive", "failed"}
         and fields.get("MainPID") == "0"
-        and fields.get("ControlGroup")
-        == f"/system.slice/{unit}.service"
+        and fields.get("ControlGroup") in {"", expected_control_group}
         and all(not values for values in members.values()),
         "PRESENTER_UNIT_TEARDOWN_FAILED",
         "teardown",
@@ -4955,6 +5060,7 @@ def stop_presenter_unit(
     return {
         "cgroup_members": members,
         "cgroup_path": str(cgroup_path),
+        "cgroup_path_present": cgroup_path_present,
         "control_errors": control_errors,
         "fields": fields,
         "kill_fallback": kill_fallback_attempted,
@@ -6351,6 +6457,9 @@ def validate_session_b_receipt_artifacts(
     validate_offline_unit_teardown_record(
         session_a_process_teardown, unit=session_a_unit
     )
+    validate_offline_unit_cgroup_lifecycle(
+        session_a_process, session_a_process_teardown, unit=session_a_unit
+    )
     terminal = read_canonical_receipt_artifact(
         artifact_root, "session-b-terminal.v1.json"
     )
@@ -6515,6 +6624,9 @@ def validate_session_b_receipt_artifacts(
     )
     validate_offline_unit_teardown_record(
         process_teardown, unit=unit
+    )
+    validate_offline_unit_cgroup_lifecycle(
+        process, process_teardown, unit=unit
     )
 
     tools = read_canonical_receipt_artifact(
@@ -6696,7 +6808,11 @@ def validate_session_b_receipt_artifacts(
         and xvnc.get("control_group")
         == f"/system.slice/{xvnc_unit}.service"
         and xfce.get("control_group")
-        == f"/system.slice/{xfce_unit}.service",
+        == f"/system.slice/{xfce_unit}.service"
+        and presenter_teardown_by_unit[xvnc_unit].get("cgroup_path")
+        == f"/sys/fs/cgroup{xvnc['control_group']}"
+        and presenter_teardown_by_unit[xfce_unit].get("cgroup_path")
+        == f"/sys/fs/cgroup{xfce['control_group']}",
         "SUCCESS_PRESENTER_START_TEARDOWN_IDENTITY_INVALID",
         "evidence-validation",
         {"exact_start_control_groups": True},
