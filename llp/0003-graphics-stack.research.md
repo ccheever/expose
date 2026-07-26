@@ -429,6 +429,43 @@ document currently says which renderer the *production* Expose Exact host
 uses. This LLP now flags that as the open item; the empirical plan below
 is how it gets closed.
 
+### Two compounding facts (added 2026-07-26, post-review discussion)
+
+**Investment asymmetry is the main strategic fact.** Skia: a dedicated
+Google team, roadmap driven by Chrome + Android — pointed directly at our
+GPUs and use case. Vello: ~4–6 core people, majority at Canva, whose
+sponsorship vector is web/WebGL/CPU, not Android/Vulkan. (Exception: the
+Linebender *text* stack — HarfRust/skrifa/ICU4X/Parley — is well funded,
+largely by Google Fonts + NLnet. It's the GPU renderer's mobile path that
+has no sponsor.) Practical meaning: adopting Vello for Expose means
+becoming the primary funder/maintainer of Vello-on-mobile-GPUs — a
+staffing decision, not a library pick. "Track Vello" therefore mostly
+means tracking whether its mobile path gains a sponsor.
+
+**Chromium ships on Expose (LLP 0016), which tilts everything further
+toward Skia.** (1) Chromium statically links its own Skia, so a Vello
+system renderer never yields a Skia-free OS — the "pure Rust stack, no
+C++ island" upside was already foreclosed by the browser decision; we'd
+ship both renderers. (2) Skia's treadmill costs are partially sunk: the
+Chromium port already commits us to vendoring, building, and tracking
+Skia, and builds in-house expertise. (3) Chrome's Graphite-on-Vulkan
+Android rollout means our Chromium port doubles as a zero-cost
+Graphite-on-Turnip proving ground for the eventual Ganesh→Graphite
+migration, and Chromium's GPU process hardens Turnip in Skia-shaped ways.
+(4) Web text renders via Skia's text stack regardless; a Linebender-text
+system UI would mean two subtly different glyph rasterizers on one
+screen.
+
+**Consequence for the recommendation below:** Skia (Ganesh bring-up →
+Graphite endpoint, Chromium as testbed) is the *presumptive production*
+renderer, not merely the bring-up one. Vello demotes from "candidate
+replacement" to "watch + cheap probe": E2 remains worth running because
+it is cheap and its wgpu-on-Turnip validation is needed for RFC 0115 /
+LLP 0075 anyway, but its framing is pricing the Rust option, not a live
+bake-off. The promotion gates below stand, with the investment question
+added: promotion additionally requires a credible external sponsor for
+Vello's mobile path (or an explicit Expose staffing commitment to it).
+
 ### Risk symmetry, stated plainly
 
 Skia's risks are **known and bounded**: shader jank on Ganesh (structural,
