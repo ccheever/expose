@@ -71,6 +71,18 @@ For additional identity depth, the LLP 0148 acceptance-record file is Git blob
 6,939 bytes. All three identities are re-attested in LLP 0149 preflight
 evidence before use.
 
+## Inherited authority inputs
+
+The successor retains these authority inputs without reinterpretation:
+
+| Input | Git blob | SHA-256 | Size |
+| --- | --- | --- | ---: |
+| LLP 0147 accepted Plan | `bbe40282b7ef232c333d42a88e35d55a2dd59505` | `09392e0a9a486a8d1190169af9d50092fe5631786523bf48aa58f99b80916d04` | 28,677 |
+| LLP 0147 acceptance record | `3e4f4ff6aea1f178adfd01df69f74254484216a1` | `c90c3ab3e6e632af4aadfd8b5d930dc81cd5bc9962584d7a2e7db496d2a1edf7` | 6,774 |
+| LLP 0148 accepted Plan | `b4688597d924d5b1ad8b3d736111b1ee86b8866a` | `9703ed8cb6ac0fe6ef8bf1dcf563d03d9c2e10af0d7116df03f61c41fe1dfee2` | 15,391 |
+| LLP 0148 acceptance record | `9763fb11a5833cea0b36d462cd2e057a190ac071` | `9877e8434055925379e5a7bfe953fa9daddfe03acf109c7734d0eb78395d1bff` | 6,939 |
+| LLP 0143 V5 acceptance record | `d1452ae10d3f4382fe601638ce414ab425261238` | `a205686f9f9dce7bded8fab5d6469e5809888e2a76003fc800e39e78708f5b2d` | 12,116 |
+
 ## Owner acceptance and execution authority
 
 Charlie Cheever directed:
