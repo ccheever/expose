@@ -1686,6 +1686,11 @@ class OfflineUnitExecutor:
                 "handshake": handshake.get("network_namespace"),
             },
         )
+        # @ref LLP 0147#evidence-packet — retain the exact live identity inputs
+        # used above so terminal validation can reconstruct the same offline
+        # boundary rather than accepting a thinner receipt-local assertion.
+        properties["boundary_python_identity"] = dict(python_identity)
+        properties["host_network_namespace"] = host_namespace
         write_exclusive(
             control_root / "release",
             (release_token + "\n").encode("ascii"),
@@ -1742,6 +1747,7 @@ class OfflineUnitExecutor:
         """Stop the exact unit, reap its launcher, and prove it is empty."""
 
         stop_exit: int | None = None
+        stop_stderr = ""
         fallback: list[dict[str, Any]] = []
         try:
             stop = self.executor.run(
@@ -1751,13 +1757,38 @@ class OfflineUnitExecutor:
                 timeout=30,
             )
             stop_exit = stop.returncode
+            stop_stderr = stop.stderr[:MAX_ERROR_BYTES].decode(
+                "utf-8", "replace"
+            )
             stop_failed = stop.returncode != 0
         except BaseException as exc:
             stop_failed = True
             fallback.append(
                 {"action": "stop", "error": repr(exc)[:MAX_ERROR_BYTES]}
             )
-        if stop_failed:
+
+        if process.poll() is None:
+            try:
+                process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=30)
+                fallback.append(
+                    {
+                        "action": "launcher-SIGKILL",
+                        "reason": "launcher-reap-timeout",
+                    }
+                )
+        expected_control_group = f"/system.slice/{unit}.service"
+        terminal_properties = {
+            "ActiveState": "inactive",
+            "ControlGroup": "",
+            "LoadState": "not-found",
+            "MainPID": "0",
+            "SubState": "dead",
+        }
+
+        def targeted_kill_fallback() -> None:
             for signal_name in ("SIGTERM", "SIGKILL"):
                 try:
                     signalled = self.executor.run(
@@ -1788,73 +1819,166 @@ class OfflineUnitExecutor:
                             "error": repr(exc)[:MAX_ERROR_BYTES],
                         }
                     )
-        if process.poll() is None:
-            try:
-                process.communicate(timeout=30)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=30)
-                fallback.append(
-                    {
-                        "action": "launcher-SIGKILL",
-                        "reason": "launcher-reap-timeout",
-                    }
-                )
-        show = self.executor.run(
-            [
-                str(self.systemctl),
-                "show",
-                unit,
-                "--property=ActiveState",
-                "--property=ControlGroup",
-                "--property=MainPID",
-                "--property=SubState",
-            ],
-            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
-            cwd=cwd,
-            timeout=30,
-        )
-        require(
-            show.returncode == 0,
-            "OFFLINE_UNIT_TEARDOWN_READBACK_FAILED",
-            "offline-boundary-teardown",
-            {"unit": unit, "readback": True},
-            {
-                "exit": show.returncode,
-                "stderr": show.stderr.decode(
-                    "utf-8", "replace"
-                )[:MAX_ERROR_BYTES],
-            },
-        )
-        try:
-            fields = dict(
-                line.split("=", 1)
-                for line in show.stdout.decode("ascii").splitlines()
-                if "=" in line
+
+        def readback() -> dict[str, str]:
+            show = self.executor.run(
+                [
+                    str(self.systemctl),
+                    "show",
+                    unit,
+                    "--property=ActiveState",
+                    "--property=ControlGroup",
+                    "--property=LoadState",
+                    "--property=MainPID",
+                    "--property=SubState",
+                ],
+                environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                cwd=cwd,
+                timeout=30,
             )
-        except UnicodeDecodeError as exc:
-            fail(
-                "OFFLINE_UNIT_TEARDOWN_READBACK_INVALID",
+            require(
+                show.returncode == 0,
+                "OFFLINE_UNIT_TEARDOWN_READBACK_FAILED",
                 "offline-boundary-teardown",
-                {"ascii": True},
-                {"error": str(exc)[:MAX_ERROR_BYTES]},
+                {"unit": unit, "readback": True},
+                {
+                    "exit": show.returncode,
+                    "stderr": show.stderr.decode(
+                        "utf-8", "replace"
+                    )[:MAX_ERROR_BYTES],
+                },
             )
-        expected_control_group = f"/system.slice/{unit}.service"
+            try:
+                lines = show.stdout.decode("ascii").splitlines()
+            except UnicodeDecodeError as exc:
+                fail(
+                    "OFFLINE_UNIT_TEARDOWN_READBACK_INVALID",
+                    "offline-boundary-teardown",
+                    {"ascii": True},
+                    {"error": str(exc)[:MAX_ERROR_BYTES]},
+                )
+            fields: dict[str, str] = {}
+            for line in lines:
+                require(
+                    line.count("=") == 1,
+                    "OFFLINE_UNIT_TEARDOWN_READBACK_INVALID",
+                    "offline-boundary-teardown",
+                    {"key_value": True},
+                    {"line": line},
+                )
+                key, value = line.split("=", 1)
+                require(
+                    key not in fields,
+                    "OFFLINE_UNIT_TEARDOWN_READBACK_INVALID",
+                    "offline-boundary-teardown",
+                    {"unique_fields": True},
+                    {"duplicate": key},
+                )
+                fields[key] = value
+            return fields
+
+        try:
+            pre_reset_fields = readback()
+        except BaseException as exc:
+            if not stop_failed:
+                raise
+            fallback.append(
+                {
+                    "action": "post-stop-readback",
+                    "error": repr(exc)[:MAX_ERROR_BYTES],
+                }
+            )
+            targeted_kill_fallback()
+            pre_reset_fields = readback()
+        else:
+            # @ref LLP 0147#offline-means-offline — systemd may garbage
+            # collect a completed transient unit before `systemctl stop`
+            # observes it.  Only the exact terminal readback can discharge a
+            # nonzero stop without targeted kill fallback.
+            if stop_failed and pre_reset_fields != terminal_properties:
+                targeted_kill_fallback()
+                pre_reset_fields = readback()
+
+        if stop_exit == 0:
+            stop_disposition = "stopped"
+        elif (
+            stop_exit is not None
+            and not fallback
+            and pre_reset_fields == terminal_properties
+        ):
+            stop_disposition = "already-unloaded"
+        else:
+            stop_disposition = "fallback"
         require(
-            set(fields)
-            == {"ActiveState", "ControlGroup", "MainPID", "SubState"}
-            and fields.get("ActiveState") in {"inactive", "failed"}
-            and fields.get("MainPID") == "0"
-            and isinstance(fields.get("SubState"), str)
-            and bool(fields["SubState"])
-            and fields["ControlGroup"] in {"", expected_control_group},
+            set(pre_reset_fields)
+            == {
+                "ActiveState",
+                "ControlGroup",
+                "LoadState",
+                "MainPID",
+                "SubState",
+            }
+            and pre_reset_fields.get("LoadState") in {"loaded", "not-found"}
+            and pre_reset_fields.get("ActiveState")
+            in {"inactive", "failed"}
+            and pre_reset_fields.get("MainPID") == "0"
+            and isinstance(pre_reset_fields.get("SubState"), str)
+            and bool(pre_reset_fields["SubState"])
+            and pre_reset_fields["ControlGroup"]
+            in {"", expected_control_group}
+            and (
+                pre_reset_fields["LoadState"] != "not-found"
+                or (
+                    pre_reset_fields["ActiveState"] == "inactive"
+                    and pre_reset_fields["ControlGroup"] == ""
+                    and pre_reset_fields["SubState"] == "dead"
+                )
+            ),
             "OFFLINE_UNIT_NOT_EMPTY",
             "offline-boundary-teardown",
             {
                 "active": False,
                 "MainPID": "0",
+                "load_state": ["loaded", "not-found"],
                 "control_group": ["", expected_control_group],
             },
+            {"properties": pre_reset_fields},
+        )
+        reset_exit: int | None = None
+        if pre_reset_fields["LoadState"] == "loaded":
+            reset = self.executor.run(
+                [str(self.systemctl), "reset-failed", unit],
+                environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                cwd=cwd,
+                timeout=30,
+            )
+            reset_exit = reset.returncode
+            require(
+                reset.returncode == 0,
+                "OFFLINE_UNIT_RESET_FAILED",
+                "offline-boundary-teardown",
+                {"unit": unit, "exit": 0},
+                {
+                    "exit": reset.returncode,
+                    "stderr": reset.stderr[:MAX_ERROR_BYTES].decode(
+                        "utf-8", "replace"
+                    ),
+                },
+            )
+            reset_disposition = "loaded-unit-reset"
+            fields = readback()
+        else:
+            reset_disposition = "already-unloaded"
+            # @ref LLP 0147#evidence-packet — pre-reset and terminal readback
+            # are distinct evidence records even when systemd has already
+            # released the transient unit.  Keep the five-field readback
+            # immutable when the recursive cgroup inventory is added below.
+            fields = dict(pre_reset_fields)
+        require(
+            fields == terminal_properties,
+            "OFFLINE_UNIT_NOT_UNLOADED",
+            "offline-boundary-teardown",
+            terminal_properties,
             {"properties": fields},
         )
         # @ref LLP 0147#offline-means-offline — systemd 255 clears
@@ -1865,10 +1989,10 @@ class OfflineUnitExecutor:
             Path("/sys/fs/cgroup")
             / expected_control_group.removeprefix("/")
         )
-        cgroup_path_present = cgroup_root.exists()
-        cgroup_members: dict[str, list[int]] = {}
-        if cgroup_path_present:
-            cgroup_members = cgroup_descendant_members(cgroup_root)
+        (
+            cgroup_path_present,
+            cgroup_members,
+        ) = snapshot_cgroup_members(cgroup_root)
         require(
             all(not values for values in cgroup_members.values()),
             "OFFLINE_UNIT_CGROUP_NOT_EMPTY",
@@ -1877,34 +2001,19 @@ class OfflineUnitExecutor:
             {"members": cgroup_members},
         )
         fields["CGroupMembers"] = cgroup_members
-        reset = self.executor.run(
-            [str(self.systemctl), "reset-failed", unit],
-            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
-            cwd=cwd,
-            timeout=30,
-        )
-        reset_exit = reset.returncode
-        require(
-            reset.returncode == 0,
-            "OFFLINE_UNIT_RESET_FAILED",
-            "offline-boundary-teardown",
-            {"unit": unit, "exit": 0},
-            {
-                "exit": reset.returncode,
-                "stderr": reset.stderr[:MAX_ERROR_BYTES].decode(
-                    "utf-8", "replace"
-                ),
-            },
-        )
         return {
             "cgroup_path": str(cgroup_root),
             "cgroup_path_present": cgroup_path_present,
             "fallback": fallback,
             "launcher_reaped": process.poll() is not None,
+            "pre_reset_properties": pre_reset_fields,
             "properties": fields,
+            "reset_disposition": reset_disposition,
             "reset_exit": reset_exit,
             "status": "PASS" if not fallback else "FALLBACK_COMPLETE",
+            "stop_disposition": stop_disposition,
             "stop_exit": stop_exit,
+            "stop_stderr": stop_stderr,
         }
 
 
@@ -3495,6 +3604,9 @@ def validate_boundary_handshake(
         handshake.get("address_families") if isinstance(handshake, dict) else None
     )
     network_names = ("AF_INET", "AF_INET6", "AF_NETLINK")
+    # @ref LLP 0147#offline-means-offline — terminal evidence must reproduce
+    # the exact nested records emitted by the live descriptor and socket
+    # probes; truthy lookalikes and schema supersets are not equivalent.
     valid = (
         isinstance(handshake, dict)
         and set(handshake)
@@ -3519,6 +3631,13 @@ def validate_boundary_handshake(
         and handshake.get("executable_sha256") == python_identity.get("sha256")
         and handshake.get("executable_device") == python_identity.get("device")
         and handshake.get("executable_inode") == python_identity.get("inode")
+        and _positive_integer(handshake.get("executable_device"))
+        and _positive_integer(handshake.get("executable_inode"))
+        and isinstance(handshake.get("network_namespace"), str)
+        and re.fullmatch(
+            r"net:\[[0-9]+\]", handshake["network_namespace"]
+        )
+        is not None
         and _positive_integer(handshake.get("process_group"))
         and _positive_integer(handshake.get("start_ticks"))
         and handshake.get("cgroup_path")
@@ -3526,7 +3645,10 @@ def validate_boundary_handshake(
         and isinstance(stdio, dict)
         and set(stdio) == {"0", "1", "2"}
         and all(
-            isinstance(item, dict) and item.get("is_socket") is False
+            isinstance(item, dict)
+            and set(item) == {"is_socket", "mode_type"}
+            and item.get("is_socket") is False
+            and type(item.get("mode_type")) is int
             for item in stdio.values()
         )
         and handshake.get("nonstdio_descriptors") == []
@@ -3535,7 +3657,9 @@ def validate_boundary_handshake(
         and families.get("AF_UNIX") == {"socket": "PASS", "socketpair": "PASS"}
         and all(
             isinstance(families.get(name), dict)
+            and set(families[name]) == {"denied", "errno"}
             and families[name].get("denied") is True
+            and type(families[name].get("errno")) is int
             and families[name].get("errno")
             in {errno.EAFNOSUPPORT, errno.EPERM, errno.EACCES}
             for name in network_names
@@ -3561,6 +3685,38 @@ def validate_boundary_handshake(
         {"handshake": handshake},
     )
     return handshake
+
+
+def validate_active_systemd_property_map(
+    fields: Any, expected_user: str, expected_unit: str
+) -> dict[str, str]:
+    """Validate the exact active-unit readback retained by the runner."""
+
+    expected = {
+        **UNIT_PROPERTIES,
+        "ActiveState": "active",
+        "ControlGroup": f"/system.slice/{expected_unit}.service",
+        "User": expected_user,
+    }
+    valid = (
+        isinstance(fields, dict)
+        and set(fields) == {*expected, "MainPID"}
+        and all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in fields.items()
+        )
+        and all(fields.get(key) == value for key, value in expected.items())
+        and fields.get("MainPID", "").isdigit()
+        and int(fields["MainPID"]) > 1
+    )
+    require(
+        valid,
+        "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+        "offline-boundary",
+        {**expected, "MainPID": "integer > 1"},
+        fields if isinstance(fields, dict) else {"properties": fields},
+    )
+    return fields
 
 
 def parse_systemd_properties(
@@ -3593,33 +3749,9 @@ def parse_systemd_properties(
             {"key": key},
         )
         fields[key] = value
-    expected = {
-        **UNIT_PROPERTIES,
-        "ActiveState": "active",
-        "ControlGroup": f"/system.slice/{expected_unit}.service",
-        "User": expected_user,
-    }
-    mismatches = {
-        key: {"expected": value, "observed": fields.get(key)}
-        for key, value in expected.items()
-        if fields.get(key) != value
-    }
-    require(
-        not mismatches,
-        "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
-        "offline-boundary",
-        expected,
-        fields,
+    return validate_active_systemd_property_map(
+        fields, expected_user, expected_unit
     )
-    pid = fields.get("MainPID", "")
-    require(
-        pid.isdigit() and int(pid) > 1,
-        "OFFLINE_BOUNDARY_PID_INVALID",
-        "offline-boundary",
-        {"MainPID": "integer > 1"},
-        {"MainPID": pid},
-    )
-    return fields
 
 
 def cgroup_descendant_members(root: Path) -> dict[str, list[int]]:
@@ -3676,6 +3808,88 @@ def cgroup_descendant_members(root: Path) -> dict[str, list[int]]:
             )
         pending.extend(sorted(children, reverse=True))
     return dict(sorted(members.items()))
+
+
+def snapshot_cgroup_members(
+    root: Path, *, attempts: int = 3
+) -> tuple[bool, dict[str, list[int]]]:
+    """Take one coherent bounded snapshot across systemd cgroup GC."""
+
+    # @ref LLP 0147#evidence-packet — disappearance is a coherent empty
+    # terminal disposition, while unreadable or repeatedly unstable state
+    # cannot be reported as absence.
+    require(
+        root.is_absolute() and 1 <= attempts <= 10,
+        "CGROUP_SNAPSHOT_REQUEST_INVALID",
+        "offline-boundary-teardown",
+        {"absolute_path": True, "attempts": "1..10"},
+        {"root": str(root), "attempts": attempts},
+    )
+    last_error: BaseException | None = None
+    for attempt in range(attempts):
+        try:
+            before = root.lstat()
+        except FileNotFoundError:
+            return False, {}
+        except OSError as exc:
+            fail(
+                "CGROUP_SNAPSHOT_UNREADABLE",
+                "offline-boundary-teardown",
+                {"path_state": "absent or readable directory"},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        require(
+            stat.S_ISDIR(before.st_mode) and not root.is_symlink(),
+            "CGROUP_ROOT_INVALID",
+            "offline-boundary-teardown",
+            {"directory": True, "symlink": False},
+            {"root": str(root)},
+        )
+        try:
+            members = cgroup_descendant_members(root)
+            after = root.lstat()
+        except FileNotFoundError:
+            return False, {}
+        except RunnerError as exc:
+            last_error = exc
+            try:
+                root.lstat()
+            except FileNotFoundError:
+                return False, {}
+            except OSError as state_error:
+                fail(
+                    "CGROUP_SNAPSHOT_UNREADABLE",
+                    "offline-boundary-teardown",
+                    {"path_state": "absent or readable directory"},
+                    {"error": str(state_error)[:MAX_ERROR_BYTES]},
+                )
+            if attempt + 1 < attempts:
+                continue
+            raise
+        except OSError as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                continue
+            fail(
+                "CGROUP_SNAPSHOT_UNREADABLE",
+                "offline-boundary-teardown",
+                {"stable_readable_subtree": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        if (
+            before.st_dev == after.st_dev
+            and before.st_ino == after.st_ino
+        ):
+            return True, members
+        last_error = OSError("cgroup root identity changed during snapshot")
+        if attempt + 1 < attempts:
+            continue
+    fail(
+        "CGROUP_SNAPSHOT_UNSTABLE",
+        "offline-boundary-teardown",
+        {"stable_or_absent": True},
+        {"error": repr(last_error)[:MAX_ERROR_BYTES]},
+    )
 
 
 def fixed_integration_argv(
@@ -3779,12 +3993,28 @@ def boundary_result_evidence(result: BoundaryCommandResult) -> dict[str, Any]:
     }
 
 
+def _canonical_cgroup_member_key(value: Any) -> bool:
+    return (
+        value == "."
+        or (
+            isinstance(value, str)
+            and bool(value)
+            and "\0" not in value
+            and not value.startswith("/")
+            and not value.endswith("/")
+            and all(
+                segment not in {"", ".", ".."}
+                for segment in value.split("/")
+            )
+        )
+    )
+
+
 def _empty_recursive_cgroup_members(value: Any) -> bool:
     return (
         isinstance(value, dict)
         and all(
-            isinstance(path, str)
-            and bool(path)
+            _canonical_cgroup_member_key(path)
             and isinstance(members, list)
             and all(_positive_integer(pid) for pid in members)
             and not members
@@ -3801,6 +4031,39 @@ def validate_offline_unit_teardown_record(
     expected_cgroup = f"/system.slice/{unit}.service"
     expected_cgroup_path = f"/sys/fs/cgroup{expected_cgroup}"
     properties = value.get("properties") if isinstance(value, dict) else None
+    pre_reset = (
+        value.get("pre_reset_properties")
+        if isinstance(value, dict)
+        else None
+    )
+    pre_reset_valid = (
+        isinstance(pre_reset, dict)
+        and set(pre_reset)
+        == {
+            "ActiveState",
+            "ControlGroup",
+            "LoadState",
+            "MainPID",
+            "SubState",
+        }
+        and pre_reset.get("LoadState") in {"loaded", "not-found"}
+        and pre_reset.get("ActiveState") in {"inactive", "failed"}
+        and pre_reset.get("ControlGroup") in {"", expected_cgroup}
+        and pre_reset.get("MainPID") == "0"
+        and isinstance(pre_reset.get("SubState"), str)
+        and bool(pre_reset["SubState"])
+        and (
+            pre_reset["LoadState"] != "not-found"
+            or pre_reset
+            == {
+                "ActiveState": "inactive",
+                "ControlGroup": "",
+                "LoadState": "not-found",
+                "MainPID": "0",
+                "SubState": "dead",
+            }
+        )
+    )
     valid = (
         isinstance(value, dict)
         and set(value)
@@ -3809,32 +4072,71 @@ def validate_offline_unit_teardown_record(
             "cgroup_path_present",
             "fallback",
             "launcher_reaped",
+            "pre_reset_properties",
             "properties",
+            "reset_disposition",
             "reset_exit",
             "status",
+            "stop_disposition",
             "stop_exit",
+            "stop_stderr",
         }
         and value.get("fallback") == []
         and value.get("launcher_reaped") is True
-        and value.get("reset_exit") == 0
         and value.get("status") == "PASS"
-        and value.get("stop_exit") == 0
+        and isinstance(value.get("stop_stderr"), str)
+        and len(value["stop_stderr"]) <= MAX_ERROR_BYTES
         and value.get("cgroup_path") == expected_cgroup_path
         and isinstance(value.get("cgroup_path_present"), bool)
+        and pre_reset_valid
+        and (
+            (
+                type(value.get("stop_exit")) is int
+                and value.get("stop_exit") == 0
+                and value.get("stop_disposition") == "stopped"
+            )
+            or (
+                type(value.get("stop_exit")) is int
+                and value["stop_exit"] != 0
+                and value.get("stop_disposition") == "already-unloaded"
+                and pre_reset
+                == {
+                    "ActiveState": "inactive",
+                    "ControlGroup": "",
+                    "LoadState": "not-found",
+                    "MainPID": "0",
+                    "SubState": "dead",
+                }
+            )
+        )
+        and (
+            (
+                pre_reset["LoadState"] == "not-found"
+                and value.get("reset_disposition") == "already-unloaded"
+                and value.get("reset_exit") is None
+            )
+            or (
+                pre_reset["LoadState"] == "loaded"
+                and value.get("reset_disposition") == "loaded-unit-reset"
+                and type(value.get("reset_exit")) is int
+                and value.get("reset_exit") == 0
+            )
+        )
         and isinstance(properties, dict)
         and set(properties)
         == {
             "ActiveState",
             "CGroupMembers",
             "ControlGroup",
+            "LoadState",
             "MainPID",
             "SubState",
         }
-        and properties.get("ActiveState") in {"inactive", "failed"}
-        and properties.get("ControlGroup") in {"", expected_cgroup}
+        and properties.get("ActiveState") == "inactive"
+        and properties.get("ControlGroup") == ""
+        and properties.get("LoadState") == "not-found"
         and properties.get("MainPID") == "0"
-        and isinstance(properties.get("SubState"), str)
-        and bool(properties["SubState"])
+        and properties.get("SubState") == "dead"
         and _empty_recursive_cgroup_members(properties.get("CGroupMembers"))
         and (
             (
@@ -3902,6 +4204,133 @@ def validate_offline_unit_cgroup_lifecycle(
     )
 
 
+def validate_offline_boundary_evidence(
+    process: Any,
+    *,
+    unit: str,
+    controller_python: Any,
+    expected_argv: Sequence[str],
+) -> dict[str, Any]:
+    """Reconstruct one complete active-to-terminal offline boundary."""
+
+    # @ref LLP 0147#evidence-packet — the success validator rebuilds the same
+    # full active proof that gated execution, then joins its exact cgroup to
+    # the terminal snapshot.
+    boundary = process.get("boundary") if isinstance(process, dict) else None
+    properties = (
+        process.get("unit_properties") if isinstance(process, dict) else None
+    )
+    python_identity = (
+        properties.get("boundary_python_identity")
+        if isinstance(properties, dict)
+        else None
+    )
+    parent_descriptors = (
+        properties.get("parent_descriptor_readback")
+        if isinstance(properties, dict)
+        else None
+    )
+    active_keys = {
+        "ActiveState",
+        "ControlGroup",
+        "MainPID",
+        "NoNewPrivileges",
+        "PrivateNetwork",
+        "PrivateTmp",
+        "RestrictAddressFamilies",
+        "User",
+    }
+    valid = (
+        isinstance(process, dict)
+        and set(process)
+        == {
+            "argv",
+            "boundary",
+            "returncode",
+            "stderr",
+            "stderr_sha256",
+            "stdout",
+            "stdout_sha256",
+            "unit",
+            "unit_properties",
+        }
+        and process.get("unit") == unit
+        and process.get("argv") == list(expected_argv)
+        and type(process.get("returncode")) is int
+        and process.get("returncode") == 0
+        and isinstance(properties, dict)
+        and set(properties)
+        == {
+            *active_keys,
+            "boundary_python_identity",
+            "host_network_namespace",
+            "parent_descriptor_readback",
+            "teardown",
+        }
+        and isinstance(controller_python, dict)
+        and set(controller_python) == {"path", "sha256", "size"}
+        and isinstance(controller_python.get("path"), str)
+        and Path(controller_python["path"]).is_absolute()
+        and isinstance(controller_python.get("sha256"), str)
+        and re.fullmatch(
+            r"[0-9a-f]{64}", controller_python["sha256"]
+        )
+        is not None
+        and _positive_integer(controller_python.get("size"))
+        and isinstance(python_identity, dict)
+        and set(python_identity)
+        == {"device", "inode", "path", "sha256"}
+        and python_identity.get("path") == controller_python.get("path")
+        and python_identity.get("sha256")
+        == controller_python.get("sha256")
+        and _positive_integer(python_identity.get("device"))
+        and _positive_integer(python_identity.get("inode"))
+        and isinstance(boundary, dict)
+        and isinstance(parent_descriptors, dict)
+        and parent_descriptors == boundary.get("stdio")
+        and isinstance(properties.get("host_network_namespace"), str)
+        and re.fullmatch(
+            r"net:\[[0-9]+\]",
+            properties["host_network_namespace"],
+        )
+        is not None
+        and properties.get("host_network_namespace")
+        != boundary.get("network_namespace")
+    )
+    require(
+        valid,
+        "SUCCESS_OFFLINE_BOUNDARY_EVIDENCE_INVALID",
+        "evidence-validation",
+        {
+            "unit": unit,
+            "exact_process_active_property_and_identity_schema": True,
+        },
+        {
+            "process": process,
+            "controller_python": controller_python,
+        },
+    )
+    active_properties = {
+        key: properties[key] for key in active_keys
+    }
+    validate_active_systemd_property_map(
+        active_properties, BUILD_USER, unit
+    )
+    main_pid = int(active_properties["MainPID"])
+    validate_boundary_handshake(
+        boundary,
+        main_pid,
+        unit,
+        python_identity=python_identity,
+    )
+    teardown = properties["teardown"]
+    validate_offline_unit_teardown_record(teardown, unit=unit)
+    validate_offline_unit_cgroup_lifecycle(
+        process, teardown, unit=unit
+    )
+    return process
+
+
 def validate_presenter_unit_teardown_record(
     value: Any, *, unit: str
 ) -> dict[str, Any]:
@@ -3934,7 +4363,7 @@ def validate_presenter_unit_teardown_record(
         and isinstance(value.get("kill_fallback"), bool)
         and (
             value.get("targeted_term_exit") is None
-            or isinstance(value.get("targeted_term_exit"), int)
+            or type(value.get("targeted_term_exit")) is int
         )
         and isinstance(fields, dict)
         and set(fields)
@@ -3968,6 +4397,63 @@ def validate_presenter_unit_teardown_record(
         {"teardown": value},
     )
     return value
+
+
+def presenter_process_identity_valid(
+    value: Any,
+    *,
+    unit: str,
+    main_pid: Any,
+    control_group: str,
+    installed_records: Any,
+) -> bool:
+    """Check one complete live presenter process against installed bytes."""
+
+    # @ref LLP 0147#attended-ubuntu-pixel-observation — a presenter start
+    # record is credible only when its live /proc identity names installed,
+    # re-attested bytes in the exact unit that is later proven empty.
+    installed_matches = (
+        [
+            item
+            for item in installed_records
+            if isinstance(item, dict)
+            and isinstance(value, dict)
+            and item.get("path") == value.get("executable")
+            and item.get("sha256") == value.get("executable_sha256")
+            and item.get("kind") == "regular"
+        ]
+        if isinstance(installed_records, list)
+        else []
+    )
+    return (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "cgroup_path",
+            "executable",
+            "executable_device",
+            "executable_inode",
+            "executable_sha256",
+            "pid",
+            "proc_start_ticks",
+            "process_group",
+            "unit",
+        }
+        and _positive_integer(main_pid)
+        and value.get("pid") == main_pid
+        and value.get("unit") == unit
+        and value.get("cgroup_path") == control_group
+        and isinstance(value.get("executable"), str)
+        and Path(value["executable"]).is_absolute()
+        and isinstance(value.get("executable_sha256"), str)
+        and re.fullmatch(r"[0-9a-f]{64}", value["executable_sha256"])
+        is not None
+        and _positive_integer(value.get("executable_device"))
+        and _positive_integer(value.get("executable_inode"))
+        and _positive_integer(value.get("proc_start_ticks"))
+        and _positive_integer(value.get("process_group"))
+        and len(installed_matches) == 1
+    )
 
 
 def validate_terminal_process_teardown_records(
@@ -4889,11 +5375,11 @@ def stop_presenter_unit(
                 )
                 last_result = None
                 last_fields = {}
-            last_path_present = cgroup_path.exists()
-            last_members = (
-                cgroup_descendant_members(cgroup_path)
-                if last_path_present
-                else {}
+            (
+                last_path_present,
+                last_members,
+            ) = snapshot_cgroup_members(
+                cgroup_path
             )
             if (
                 last_result is not None
@@ -6198,6 +6684,22 @@ class ProcessIdentity:
     unit: str
 
 
+def process_identity_evidence(identity: ProcessIdentity) -> dict[str, Any]:
+    """Serialize every field used to bind a live process to its unit."""
+
+    return {
+        "cgroup_path": identity.cgroup_path,
+        "executable": identity.executable,
+        "executable_device": identity.executable_device,
+        "executable_inode": identity.executable_inode,
+        "executable_sha256": identity.executable_sha256,
+        "pid": identity.pid,
+        "proc_start_ticks": identity.start_ticks,
+        "process_group": identity.process_group,
+        "unit": identity.unit,
+    }
+
+
 def read_process_identity(pid: int, unit: str) -> ProcessIdentity:
     require(
         pid > 1 and UNIT_PATTERN.fullmatch(unit) is not None,
@@ -6375,6 +6877,14 @@ def validate_session_b_receipt_artifacts(
     binary_artifact = read_canonical_receipt_artifact(
         artifact_root, "binary.v1.json"
     )
+    controller = read_canonical_receipt_artifact(
+        artifact_root, "controller-identities.v1.json"
+    )
+    controller_python = (
+        controller.get("python")
+        if isinstance(controller, dict)
+        else None
+    )
     require(
         binary_artifact == binary,
         "SUCCESS_BINARY_ARTIFACT_INVALID",
@@ -6454,11 +6964,13 @@ def validate_session_b_receipt_artifacts(
         {"process_report_boundary_teardown_join": True},
         {"unit": session_a_process.get("unit")},
     )
-    validate_offline_unit_teardown_record(
-        session_a_process_teardown, unit=session_a_unit
-    )
-    validate_offline_unit_cgroup_lifecycle(
-        session_a_process, session_a_process_teardown, unit=session_a_unit
+    validate_offline_boundary_evidence(
+        session_a_process,
+        unit=session_a_unit,
+        controller_python=controller_python,
+        expected_argv=fixed_integration_argv(
+            Path(binary["path"]), "automated"
+        ),
     )
     terminal = read_canonical_receipt_artifact(
         artifact_root, "session-b-terminal.v1.json"
@@ -6622,11 +7134,13 @@ def validate_session_b_receipt_artifacts(
             "updated_count": len(updated_lines),
         },
     )
-    validate_offline_unit_teardown_record(
-        process_teardown, unit=unit
-    )
-    validate_offline_unit_cgroup_lifecycle(
-        process, process_teardown, unit=unit
+    validate_offline_boundary_evidence(
+        process,
+        unit=unit,
+        controller_python=controller_python,
+        expected_argv=fixed_integration_argv(
+            Path(binary["path"]), "window", run_nonce=nonce
+        ),
     )
 
     tools = read_canonical_receipt_artifact(
@@ -6660,8 +7174,12 @@ def validate_session_b_receipt_artifacts(
     xvnc = x11.get("xvnc")
     xfce = x11.get("xfce")
     xvnc_tool = tools.get("xvnc")
+    startxfce4_tool = tools.get("startxfce4")
     xvnc_process = (
         xvnc.get("process") if isinstance(xvnc, dict) else None
+    )
+    xfce_process = (
+        xfce.get("process") if isinstance(xfce, dict) else None
     )
     rfb_port = x11.get("rfb_port")
     listeners = listener.get("listeners")
@@ -6692,12 +7210,24 @@ def validate_session_b_receipt_artifacts(
         else -1
     )
     unit_teardowns = teardown.get("units")
+    installed_records = (
+        installed_paths.get("records")
+        if isinstance(installed_paths, dict)
+        else None
+    )
     installed_xvnc = [
         item
-        for item in installed_paths.get("records", [])
+        for item in installed_records or []
         if isinstance(item, dict)
         and isinstance(xvnc_tool, dict)
         and item.get("path") == xvnc_tool.get("path")
+    ]
+    installed_startxfce4 = [
+        item
+        for item in installed_records or []
+        if isinstance(item, dict)
+        and isinstance(startxfce4_tool, dict)
+        and item.get("path") == startxfce4_tool.get("path")
     ]
     xvnc_unit = xvnc.get("unit") if isinstance(xvnc, dict) else None
     xfce_unit = xfce.get("unit") if isinstance(xfce, dict) else None
@@ -6928,24 +7458,66 @@ def validate_session_b_receipt_artifacts(
     require(
         teardown == receipt["teardown"]
         and isinstance(xvnc, dict)
+        and set(xvnc)
+        == {
+            "argv",
+            "control_group",
+            "main_pid",
+            "process",
+            "status",
+            "unit",
+        }
         and xvnc.get("status") == "active"
+        and _positive_integer(xvnc.get("main_pid"))
+        and isinstance(xfce, dict)
+        and set(xfce)
+        == {
+            "argv",
+            "control_group",
+            "main_pid",
+            "process",
+            "status",
+            "unit",
+        }
+        and xfce.get("status") == "active"
+        and _positive_integer(xfce.get("main_pid"))
         and isinstance(xvnc_tool, dict)
+        and set(xvnc_tool) == {"path", "sha256", "size"}
+        and isinstance(startxfce4_tool, dict)
+        and set(startxfce4_tool) == {"path", "sha256", "size"}
         and tool_reattest.get("status") == "PASS"
         and tool_reattest.get("identities") == tools
         and len(installed_xvnc) == 1
         and installed_xvnc[0].get("kind") == "regular"
         and installed_xvnc[0].get("sha256")
         == xvnc_tool.get("sha256")
+        and len(installed_startxfce4) == 1
+        and installed_startxfce4[0].get("kind") == "regular"
+        and installed_startxfce4[0].get("sha256")
+        == startxfce4_tool.get("sha256")
         and isinstance(tools.get("scrot"), dict)
         and captures["initial"].get("capture_tool_sha256")
         == tools["scrot"].get("sha256")
         and captures["updated"].get("capture_tool_sha256")
         == tools["scrot"].get("sha256")
-        and isinstance(xvnc_process, dict)
-        and xvnc.get("main_pid") == xvnc_process.get("pid")
+        and presenter_process_identity_valid(
+            xvnc_process,
+            unit=xvnc_unit,
+            main_pid=xvnc.get("main_pid"),
+            control_group=xvnc.get("control_group"),
+            installed_records=installed_records,
+        )
         and xvnc_process.get("executable") == xvnc_tool.get("path")
         and xvnc_process.get("executable_sha256")
         == xvnc_tool.get("sha256")
+        and xfce.get("argv") == [startxfce4_tool.get("path")]
+        and presenter_process_identity_valid(
+            xfce_process,
+            unit=xfce_unit,
+            main_pid=xfce.get("main_pid"),
+            control_group=xfce.get("control_group"),
+            installed_records=installed_records,
+        )
         and listener.get("pid") == xvnc.get("main_pid")
         and listener.get("port") == rfb_port
         and listener.get("loopback_connect") == "PASS"
@@ -9551,12 +10123,7 @@ def execute_run(options: argparse.Namespace) -> int:
                 "sha256": xvnc_process.executable_sha256,
             },
         )
-        xvnc_record["process"] = {
-            "executable": xvnc_process.executable,
-            "executable_sha256": xvnc_process.executable_sha256,
-            "pid": xvnc_process.pid,
-            "proc_start_ticks": xvnc_process.start_ticks,
-        }
+        xvnc_record["process"] = process_identity_evidence(xvnc_process)
         deadline = time.monotonic() + 30
         while not display_socket.exists() and time.monotonic() < deadline:
             time.sleep(0.05)
@@ -9643,6 +10210,10 @@ def execute_run(options: argparse.Namespace) -> int:
             {"ewmh_window_manager": True},
             {"stdout": wm_output.decode("utf-8", "replace")},
         )
+        xfce_process = read_process_identity(
+            xfce_record["main_pid"], xfce_unit
+        )
+        xfce_record["process"] = process_identity_evidence(xfce_process)
         # The external helper may be live before its pasted proof can be
         # parsed. Mark that uncertainty before reading so malformed framing
         # cannot fall through to an ordinary finalized blocker.

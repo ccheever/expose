@@ -131,16 +131,27 @@ def offline_unit_teardown_fixture(unit: str) -> dict:
         "cgroup_path_present": False,
         "fallback": [],
         "launcher_reaped": True,
+        "pre_reset_properties": {
+            "ActiveState": "inactive",
+            "ControlGroup": "",
+            "LoadState": "not-found",
+            "MainPID": "0",
+            "SubState": "dead",
+        },
         "properties": {
             "ActiveState": "inactive",
             "CGroupMembers": {},
             "ControlGroup": "",
+            "LoadState": "not-found",
             "MainPID": "0",
             "SubState": "dead",
         },
-        "reset_exit": 0,
+        "reset_disposition": "already-unloaded",
+        "reset_exit": None,
         "status": "PASS",
+        "stop_disposition": "stopped",
         "stop_exit": 0,
+        "stop_stderr": "",
     }
 
 
@@ -163,6 +174,115 @@ def presenter_unit_teardown_fixture(unit: str) -> dict:
     }
 
 
+def controller_identities_fixture() -> dict:
+    return {
+        "apt_get": {
+            "path": "/usr/bin/apt-get",
+            "sha256": "1" * 64,
+            "size": 101,
+        },
+        "dpkg": {
+            "path": "/usr/bin/dpkg",
+            "sha256": "2" * 64,
+            "size": 102,
+        },
+        "dpkg_deb": {
+            "path": "/usr/bin/dpkg-deb",
+            "sha256": "3" * 64,
+            "size": 103,
+        },
+        "dpkg_query": {
+            "path": "/usr/bin/dpkg-query",
+            "sha256": "4" * 64,
+            "size": 104,
+        },
+        "python": {
+            "path": "/usr/bin/python3.12",
+            "sha256": "5" * 64,
+            "size": 105,
+        },
+        "systemctl": {
+            "path": "/usr/bin/systemctl",
+            "sha256": "6" * 64,
+            "size": 106,
+        },
+        "systemd_run": {
+            "path": "/usr/bin/systemd-run",
+            "sha256": "7" * 64,
+            "size": 107,
+        },
+    }
+
+
+def offline_boundary_fixture(
+    unit: str, *, main_pid: int, namespace: str
+) -> dict:
+    python = controller_identities_fixture()["python"]
+    stdio = {
+        str(descriptor): {
+            "is_socket": False,
+            "mode_type": 8192,
+        }
+        for descriptor in range(3)
+    }
+    return {
+        "address_families": {
+            "AF_INET": {
+                "denied": True,
+                "errno": errno.EAFNOSUPPORT,
+            },
+            "AF_INET6": {
+                "denied": True,
+                "errno": errno.EAFNOSUPPORT,
+            },
+            "AF_NETLINK": {
+                "denied": True,
+                "errno": errno.EAFNOSUPPORT,
+            },
+            "AF_UNIX": {
+                "socket": "PASS",
+                "socketpair": "PASS",
+            },
+        },
+        "cgroup_path": f"/system.slice/{unit}.service",
+        "executable": python["path"],
+        "executable_device": 41,
+        "executable_inode": main_pid + 10_000,
+        "executable_sha256": python["sha256"],
+        "network_namespace": namespace,
+        "nonstdio_descriptors": [],
+        "pid": main_pid,
+        "process_group": main_pid,
+        "start_ticks": main_pid + 20_000,
+        "stdio": stdio,
+        "unit": unit,
+    }
+
+
+def offline_unit_properties_fixture(
+    unit: str, boundary: dict, teardown: dict
+) -> dict:
+    return {
+        "ActiveState": "active",
+        "ControlGroup": f"/system.slice/{unit}.service",
+        "MainPID": str(boundary["pid"]),
+        "NoNewPrivileges": "yes",
+        "PrivateNetwork": "yes",
+        "PrivateTmp": "no",
+        "RestrictAddressFamilies": "AF_UNIX",
+        "User": runner.BUILD_USER,
+        "boundary_python_identity": {
+            "device": boundary["executable_device"],
+            "inode": boundary["executable_inode"],
+            "path": boundary["executable"],
+            "sha256": boundary["executable_sha256"],
+        },
+        "host_network_namespace": "net:[4026531993]",
+        "parent_descriptor_readback": boundary["stdio"],
+        "teardown": teardown,
+    }
+
+
 def success_receipt() -> dict:
     report, binary, unit, _ = session_b_fixture()
     session_a_report, session_a_binary, session_a_unit = (
@@ -180,6 +300,12 @@ def success_receipt() -> dict:
     title = f"Expose · Exact Developer Pixel Proof · {nonce}"
     session_teardown = offline_unit_teardown_fixture(unit)
     session_a_teardown = offline_unit_teardown_fixture(session_a_unit)
+    session_boundary = offline_boundary_fixture(
+        unit, main_pid=7002, namespace="net:[4026533002]"
+    )
+    session_a_boundary = offline_boundary_fixture(
+        session_a_unit, main_pid=7001, namespace="net:[4026533001]"
+    )
     xvnc_unit = "expose-llp0147-abcdefgh-xvnc"
     xfce_unit = "expose-llp0147-abcdefgh-xfce"
     xvnc_teardown = presenter_unit_teardown_fixture(xvnc_unit)
@@ -217,17 +343,8 @@ def success_receipt() -> dict:
             },
             "input_inventory": {"claim_scope": "fixture"},
             "offline_boundary": {
-                "session_a": {
-                    "cgroup_path":
-                        f"/system.slice/{session_a_unit}.service",
-                    "network": "denied",
-                    "unit": session_a_unit,
-                },
-                "session_b": {
-                    "cgroup_path": f"/system.slice/{unit}.service",
-                    "network": "denied",
-                    "unit": unit,
-                },
+                "session_a": session_a_boundary,
+                "session_b": session_boundary,
                 "verified": True,
             },
             "operator_attestation": {
@@ -297,10 +414,16 @@ def success_receipt() -> dict:
                         f"/system.slice/{xvnc_unit}.service",
                     "main_pid": 777,
                     "process": {
+                        "cgroup_path":
+                            f"/system.slice/{xvnc_unit}.service",
                         "executable": "/usr/bin/Xtigervnc",
+                        "executable_device": 51,
+                        "executable_inode": 61,
                         "executable_sha256": "e" * 64,
                         "pid": 777,
                         "proc_start_ticks": 888,
+                        "process_group": 777,
+                        "unit": xvnc_unit,
                     },
                     "status": "active",
                     "unit": xvnc_unit,
@@ -310,6 +433,18 @@ def success_receipt() -> dict:
                     "control_group":
                         f"/system.slice/{xfce_unit}.service",
                     "main_pid": 778,
+                    "process": {
+                        "cgroup_path":
+                            f"/system.slice/{xfce_unit}.service",
+                        "executable": "/usr/bin/xfce4-session",
+                        "executable_device": 52,
+                        "executable_inode": 62,
+                        "executable_sha256": "c" * 64,
+                        "pid": 778,
+                        "proc_start_ticks": 889,
+                        "process_group": 778,
+                        "unit": xfce_unit,
+                    },
                     "status": "active",
                     "unit": xfce_unit,
                 },
@@ -396,6 +531,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
     )
     artifacts = {
         "binary.v1.json": receipt["binary"],
+        "controller-identities.v1.json": controller_identities_fixture(),
         "external-transport-start.v1.json":
             receipt["external_transport"]["start"],
         "external-transport-close.v1.json":
@@ -404,7 +540,11 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
         "session-b-initial-checkpoint.v1.json": initial,
         "session-b-updated-checkpoint.v1.json": updated,
         "session-b-process.v1.json": {
-            "argv": ["/fixture/session-b"],
+            "argv": runner.fixed_integration_argv(
+                Path(receipt["binary"]["path"]),
+                "window",
+                run_nonce=report["session"]["run_nonce"],
+            ),
             "boundary": receipt["offline_boundary"]["session_b"],
             "returncode": 0,
             "stderr": "",
@@ -412,14 +552,17 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "stdout": session_b_stdout.decode(),
             "stdout_sha256": runner.sha256_bytes(session_b_stdout),
             "unit": unit,
-            "unit_properties": {
-                "ControlGroup": f"/system.slice/{unit}.service",
-                "teardown": teardown_by_unit[unit]["teardown"]
-            },
+            "unit_properties": offline_unit_properties_fixture(
+                unit,
+                receipt["offline_boundary"]["session_b"],
+                teardown_by_unit[unit]["teardown"],
+            ),
         },
         "session-a-report.v1.json": session_a_report,
         "session-a-process.v1.json": {
-            "argv": ["/fixture/session-a"],
+            "argv": runner.fixed_integration_argv(
+                Path(receipt["binary"]["path"]), "automated"
+            ),
             "boundary": receipt["offline_boundary"]["session_a"],
             "returncode": 0,
             "stderr": "",
@@ -429,18 +572,22 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 runner.canonical_bytes(session_a_report)
             ),
             "unit": session_a_unit,
-            "unit_properties": {
-                "ControlGroup":
-                    f"/system.slice/{session_a_unit}.service",
-                "teardown":
-                    teardown_by_unit[session_a_unit]["teardown"]
-            },
+            "unit_properties": offline_unit_properties_fixture(
+                session_a_unit,
+                receipt["offline_boundary"]["session_a"],
+                teardown_by_unit[session_a_unit]["teardown"],
+            ),
         },
         "presenter-tool-identities.v1.json": {
             "scrot": {
                 "path": "/usr/bin/scrot",
                 "sha256": "f" * 64,
                 "size": 456,
+            },
+            "startxfce4": {
+                "path": "/usr/bin/startxfce4",
+                "sha256": "d" * 64,
+                "size": 789,
             },
             "xvnc": {
                 "path": "/usr/bin/Xtigervnc",
@@ -454,6 +601,11 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                     "path": "/usr/bin/scrot",
                     "sha256": "f" * 64,
                     "size": 456,
+                },
+                "startxfce4": {
+                    "path": "/usr/bin/startxfce4",
+                    "sha256": "d" * 64,
+                    "size": 789,
                 },
                 "xvnc": {
                     "path": "/usr/bin/Xtigervnc",
@@ -469,7 +621,17 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                     "kind": "regular",
                     "path": "/usr/bin/Xtigervnc",
                     "sha256": "e" * 64,
-                }
+                },
+                {
+                    "kind": "regular",
+                    "path": "/usr/bin/startxfce4",
+                    "sha256": "d" * 64,
+                },
+                {
+                    "kind": "regular",
+                    "path": "/usr/bin/xfce4-session",
+                    "sha256": "c" * 64,
+                },
             ]
         },
         "window-captures.v1.json": captures,
@@ -1433,9 +1595,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             "process_group": 123,
             "start_ticks": 456,
             "stdio": {
-                "0": {"is_socket": False},
-                "1": {"is_socket": False},
-                "2": {"is_socket": False},
+                "0": {"is_socket": False, "mode_type": 8192},
+                "1": {"is_socket": False, "mode_type": 8192},
+                "2": {"is_socket": False, "mode_type": 8192},
             },
             "unit": unit,
         }
@@ -1474,12 +1636,12 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\nControlGroup=\n"
-                b"MainPID=0\nSubState=dead\n"
+                b"LoadState=not-found\nMainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
         )
         command_executor = mock.Mock()
-        command_executor.run.side_effect = [okay, inactive, okay]
+        command_executor.run.side_effect = [okay, inactive]
         process = mock.Mock()
         process.poll.return_value = 0
         executor = runner.OfflineUnitExecutor(
@@ -1499,22 +1661,31 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         self.assertFalse(value["cgroup_path_present"])
         self.assertEqual(value["properties"]["ControlGroup"], "")
+        self.assertEqual(value["reset_disposition"], "already-unloaded")
+        self.assertIsNone(value["reset_exit"])
+        self.assertNotIn(
+            "CGroupMembers", value["pre_reset_properties"]
+        )
         runner.validate_offline_unit_teardown_record(value, unit=unit)
 
-    def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
+    def test_offline_teardown_accepts_nonzero_stop_only_after_release(
+        self,
+    ) -> None:
         unit = "expose-llp0147-abcdefgh"
-        okay = subprocess.CompletedProcess((), 0, b"", b"")
-        inactive = subprocess.CompletedProcess(
+        absent = subprocess.CompletedProcess(
+            (), 5, b"", b"Unit is not loaded.\n"
+        )
+        released = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=inactive\nControlGroup=\n"
-                b"MainPID=0\nSubState=dead\n"
+                b"LoadState=not-found\nMainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
         )
         command_executor = mock.Mock()
-        command_executor.run.side_effect = [okay, inactive, okay]
+        command_executor.run.side_effect = [absent, released]
         process = mock.Mock()
         process.poll.return_value = 0
         executor = runner.OfflineUnitExecutor(
@@ -1524,9 +1695,115 @@ class DeveloperRunnerTests(unittest.TestCase):
             executor=command_executor,
         )
         with (
-            mock.patch.object(runner.Path, "exists", return_value=True),
             mock.patch.object(
-                runner, "cgroup_descendant_members", return_value={".": []}
+                runner,
+                "snapshot_cgroup_members",
+                return_value=(True, {".": []}),
+            ),
+        ):
+            value = executor._cleanup_started_unit(
+                process, unit, Path("/fixture")
+            )
+        self.assertEqual(value["stop_exit"], 5)
+        self.assertEqual(
+            value["stop_disposition"], "already-unloaded"
+        )
+        self.assertEqual(value["stop_stderr"], "Unit is not loaded.\n")
+        self.assertEqual(command_executor.run.call_count, 2)
+        runner.validate_offline_unit_teardown_record(value, unit=unit)
+
+    def test_offline_teardown_nonterminal_nonzero_stop_uses_fallback(
+        self,
+    ) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        absent = subprocess.CompletedProcess(
+            (), 5, b"", b"stop failed\n"
+        )
+        loaded = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=failed\n"
+                b"ControlGroup=/system.slice/"
+                + unit.encode("ascii")
+                + b".service\n"
+                b"LoadState=loaded\nMainPID=0\nSubState=failed\n"
+            ),
+            stderr=b"",
+        )
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        released = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=inactive\nControlGroup=\n"
+                b"LoadState=not-found\nMainPID=0\nSubState=dead\n"
+            ),
+            stderr=b"",
+        )
+        command_executor = mock.Mock()
+        command_executor.run.side_effect = [
+            absent,
+            loaded,
+            okay,
+            okay,
+            released,
+        ]
+        process = mock.Mock()
+        process.poll.return_value = 0
+        executor = runner.OfflineUnitExecutor(
+            systemd_run=Path("/usr/bin/systemd-run"),
+            systemctl=Path("/usr/bin/systemctl"),
+            python=Path(sys.executable),
+            executor=command_executor,
+        )
+        with mock.patch.object(runner.Path, "exists", return_value=False):
+            value = executor._cleanup_started_unit(
+                process, unit, Path("/fixture")
+            )
+        self.assertEqual(value["status"], "FALLBACK_COMPLETE")
+        self.assertEqual(value["stop_disposition"], "fallback")
+        self.assertEqual(
+            [item["action"] for item in value["fallback"]],
+            ["SIGTERM", "SIGKILL"],
+        )
+        calls = [call.args[0] for call in command_executor.run.call_args_list]
+        self.assertIn("--signal=SIGTERM", calls[2])
+        self.assertIn("--signal=SIGKILL", calls[3])
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_offline_unit_teardown_record(value, unit=unit)
+        self.assertEqual(
+            raised.exception.code,
+            "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+        )
+
+    def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        inactive = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=inactive\nControlGroup=\n"
+                b"LoadState=not-found\nMainPID=0\nSubState=dead\n"
+            ),
+            stderr=b"",
+        )
+        command_executor = mock.Mock()
+        command_executor.run.side_effect = [okay, inactive]
+        process = mock.Mock()
+        process.poll.return_value = 0
+        executor = runner.OfflineUnitExecutor(
+            systemd_run=Path("/usr/bin/systemd-run"),
+            systemctl=Path("/usr/bin/systemctl"),
+            python=Path(sys.executable),
+            executor=command_executor,
+        )
+        with (
+            mock.patch.object(
+                runner,
+                "snapshot_cgroup_members",
+                return_value=(True, {".": []}),
             ),
         ):
             value = executor._cleanup_started_unit(
@@ -1535,6 +1812,134 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertTrue(value["cgroup_path_present"])
         self.assertEqual(value["properties"]["CGroupMembers"], {".": []})
         runner.validate_offline_unit_teardown_record(value, unit=unit)
+
+    def test_offline_teardown_resets_loaded_unit_and_reads_release_back(
+        self,
+    ) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        loaded = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=failed\n"
+                b"ControlGroup=/system.slice/"
+                + unit.encode("ascii")
+                + b".service\n"
+                b"LoadState=loaded\nMainPID=0\nSubState=failed\n"
+            ),
+            stderr=b"",
+        )
+        released = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=inactive\nControlGroup=\n"
+                b"LoadState=not-found\nMainPID=0\nSubState=dead\n"
+            ),
+            stderr=b"",
+        )
+        command_executor = mock.Mock()
+        command_executor.run.side_effect = [
+            okay,
+            loaded,
+            okay,
+            released,
+        ]
+        process = mock.Mock()
+        process.poll.return_value = 0
+        executor = runner.OfflineUnitExecutor(
+            systemd_run=Path("/usr/bin/systemd-run"),
+            systemctl=Path("/usr/bin/systemctl"),
+            python=Path(sys.executable),
+            executor=command_executor,
+        )
+        with (
+            mock.patch.object(
+                runner,
+                "snapshot_cgroup_members",
+                return_value=(True, {".": []}),
+            ),
+        ):
+            value = executor._cleanup_started_unit(
+                process, unit, Path("/fixture")
+            )
+        self.assertEqual(value["reset_disposition"], "loaded-unit-reset")
+        self.assertEqual(value["reset_exit"], 0)
+        self.assertEqual(
+            value["pre_reset_properties"]["LoadState"], "loaded"
+        )
+        self.assertEqual(value["properties"]["LoadState"], "not-found")
+        self.assertTrue(value["cgroup_path_present"])
+        self.assertEqual(value["properties"]["CGroupMembers"], {".": []})
+        runner.validate_offline_unit_teardown_record(value, unit=unit)
+
+    def test_offline_teardown_loaded_unit_reset_failure_is_fatal(
+        self,
+    ) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        loaded = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=failed\nControlGroup=\n"
+                b"LoadState=loaded\nMainPID=0\nSubState=failed\n"
+            ),
+            stderr=b"",
+        )
+        reset_failed = subprocess.CompletedProcess(
+            (), 1, b"", b"unit reset failed"
+        )
+        command_executor = mock.Mock()
+        command_executor.run.side_effect = [okay, loaded, reset_failed]
+        process = mock.Mock()
+        process.poll.return_value = 0
+        executor = runner.OfflineUnitExecutor(
+            systemd_run=Path("/usr/bin/systemd-run"),
+            systemctl=Path("/usr/bin/systemctl"),
+            python=Path(sys.executable),
+            executor=command_executor,
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            executor._cleanup_started_unit(
+                process, unit, Path("/fixture")
+            )
+        self.assertEqual(
+            raised.exception.code, "OFFLINE_UNIT_RESET_FAILED"
+        )
+
+    def test_offline_teardown_loaded_unit_must_read_back_unloaded(
+        self,
+    ) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        loaded = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=failed\nControlGroup=\n"
+                b"LoadState=loaded\nMainPID=0\nSubState=failed\n"
+            ),
+            stderr=b"",
+        )
+        command_executor = mock.Mock()
+        command_executor.run.side_effect = [okay, loaded, okay, loaded]
+        process = mock.Mock()
+        process.poll.return_value = 0
+        executor = runner.OfflineUnitExecutor(
+            systemd_run=Path("/usr/bin/systemd-run"),
+            systemctl=Path("/usr/bin/systemctl"),
+            python=Path(sys.executable),
+            executor=command_executor,
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            executor._cleanup_started_unit(
+                process, unit, Path("/fixture")
+            )
+        self.assertEqual(
+            raised.exception.code, "OFFLINE_UNIT_NOT_UNLOADED"
+        )
 
     def test_offline_teardown_rejects_wrong_nonempty_control_group(self) -> None:
         unit = "expose-llp0147-abcdefgh"
@@ -1545,7 +1950,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stdout=(
                 b"ActiveState=inactive\n"
                 b"ControlGroup=/system.slice/unrelated.service\n"
-                b"MainPID=0\nSubState=dead\n"
+                b"LoadState=loaded\nMainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
         )
@@ -1571,7 +1976,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         missing = subprocess.CompletedProcess(
             (),
             0,
-            stdout=b"ActiveState=inactive\nMainPID=0\nSubState=dead\n",
+            stdout=(
+                b"ActiveState=inactive\nLoadState=not-found\n"
+                b"MainPID=0\nSubState=dead\n"
+            ),
             stderr=b"",
         )
         command_executor = mock.Mock()
@@ -1592,30 +2000,139 @@ class DeveloperRunnerTests(unittest.TestCase):
 
     def test_teardown_validators_bind_released_group_to_expected_path(self) -> None:
         unit = "expose-llp0147-abcdefgh"
-        fixtures = (
+        offline = offline_unit_teardown_fixture(unit)
+        self.assertEqual(
+            runner.validate_offline_unit_teardown_record(
+                offline, unit=unit
+            ),
+            offline,
+        )
+        loaded_reset = json.loads(json.dumps(offline))
+        loaded_reset["pre_reset_properties"] = {
+            "ActiveState": "failed",
+            "ControlGroup": f"/system.slice/{unit}.service",
+            "LoadState": "loaded",
+            "MainPID": "0",
+            "SubState": "failed",
+        }
+        loaded_reset["reset_disposition"] = "loaded-unit-reset"
+        loaded_reset["reset_exit"] = 0
+        self.assertEqual(
+            runner.validate_offline_unit_teardown_record(
+                loaded_reset, unit=unit
+            ),
+            loaded_reset,
+        )
+        wrong_disposition = json.loads(json.dumps(loaded_reset))
+        wrong_disposition["reset_disposition"] = "already-unloaded"
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_offline_unit_teardown_record(
+                wrong_disposition, unit=unit
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+        )
+        for value, field in (
+            (offline, "stop_exit"),
+            (loaded_reset, "reset_exit"),
+        ):
+            boolean_exit = json.loads(json.dumps(value))
+            boolean_exit[field] = False
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_offline_unit_teardown_record(
+                    boolean_exit, unit=unit
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+            )
+        boolean_nonzero_stop = json.loads(json.dumps(offline))
+        boolean_nonzero_stop["stop_exit"] = True
+        boolean_nonzero_stop["stop_disposition"] = "already-unloaded"
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_offline_unit_teardown_record(
+                boolean_nonzero_stop, unit=unit
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+        )
+        for invalid_key in ("../escape", "/absolute", "child//leaf"):
+            invalid_members = json.loads(json.dumps(offline))
+            invalid_members["cgroup_path_present"] = True
+            invalid_members["properties"]["CGroupMembers"] = {
+                ".": [],
+                invalid_key: [],
+            }
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_offline_unit_teardown_record(
+                    invalid_members, unit=unit
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+            )
+
+        presenter = presenter_unit_teardown_fixture(unit)
+        self.assertEqual(
+            runner.validate_presenter_unit_teardown_record(
+                presenter, unit=unit
+            ),
+            presenter,
+        )
+        retained_group = json.loads(json.dumps(presenter))
+        retained_group["fields"]["ControlGroup"] = (
+            f"/system.slice/{unit}.service"
+        )
+        self.assertEqual(
+            runner.validate_presenter_unit_teardown_record(
+                retained_group, unit=unit
+            ),
+            retained_group,
+        )
+        for boolean_exit in (False, True):
+            invalid_exit = json.loads(json.dumps(presenter))
+            invalid_exit["targeted_term_exit"] = boolean_exit
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_presenter_unit_teardown_record(
+                    invalid_exit, unit=unit
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
+            )
+        for invalid_key in ("../escape", "/absolute", "child//leaf"):
+            invalid_members = json.loads(json.dumps(presenter))
+            invalid_members["cgroup_path_present"] = True
+            invalid_members["cgroup_members"] = {
+                ".": [],
+                invalid_key: [],
+            }
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_presenter_unit_teardown_record(
+                    invalid_members, unit=unit
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
+            )
+
+        for validator, value, fields_key, code in (
             (
                 runner.validate_offline_unit_teardown_record,
-                offline_unit_teardown_fixture(unit),
+                offline,
                 "properties",
                 "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
             ),
             (
                 runner.validate_presenter_unit_teardown_record,
-                presenter_unit_teardown_fixture(unit),
+                presenter,
                 "fields",
                 "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
             ),
-        )
-        for validator, value, fields_key, code in fixtures:
+        ):
             with self.subTest(validator=validator.__name__):
-                self.assertEqual(validator(value, unit=unit), value)
-                retained_group = json.loads(json.dumps(value))
-                retained_group[fields_key]["ControlGroup"] = (
-                    f"/system.slice/{unit}.service"
-                )
-                self.assertEqual(
-                    validator(retained_group, unit=unit), retained_group
-                )
                 wrong_group = json.loads(json.dumps(value))
                 wrong_group[fields_key]["ControlGroup"] = (
                     "/system.slice/unrelated.service"
@@ -1778,6 +2295,40 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.cgroup_descendant_members(root),
                 {".": [], "child": [321]},
             )
+
+    def test_cgroup_snapshot_disappearance_is_coherent_absence(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "unit.service"
+            root.mkdir()
+
+            def disappear(_root: Path) -> dict:
+                root.rmdir()
+                raise FileNotFoundError(str(root))
+
+            with mock.patch.object(
+                runner,
+                "cgroup_descendant_members",
+                side_effect=disappear,
+            ):
+                self.assertEqual(
+                    runner.snapshot_cgroup_members(root),
+                    (False, {}),
+                )
+
+    def test_cgroup_snapshot_unreadable_is_not_absence(self) -> None:
+        root = Path("/sys/fs/cgroup/system.slice/fixture.service")
+        with (
+            mock.patch.object(
+                runner.Path,
+                "lstat",
+                side_effect=PermissionError("fixture denial"),
+            ),
+            self.assertRaises(runner.RunnerError) as raised,
+        ):
+            runner.snapshot_cgroup_members(root)
+        self.assertEqual(
+            raised.exception.code, "CGROUP_SNAPSHOT_UNREADABLE"
+        )
 
     def test_private_boundary_child_is_parser_reachable(self) -> None:
         options = runner.parser().parse_args(
@@ -2365,8 +2916,11 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_success_receipt_joins_active_and_released_cgroup_identity(
         self,
     ) -> None:
-        mutations = ("boundary", "systemd")
-        for mutation in mutations:
+        mutations = (
+            ("boundary", "OFFLINE_HANDSHAKE_MISMATCH"),
+            ("systemd", "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"),
+        )
+        for mutation, expected_code in mutations:
             with (
                 self.subTest(mutation=mutation),
                 tempfile.TemporaryDirectory() as directory,
@@ -2392,8 +2946,100 @@ class DeveloperRunnerTests(unittest.TestCase):
                     runner.validate_receipt(value, artifact_root=root)
                 self.assertEqual(
                     raised.exception.code,
-                    "SUCCESS_OFFLINE_UNIT_CGROUP_LIFECYCLE_INVALID",
+                    expected_code,
                 )
+
+    def test_success_receipt_requires_full_runtime_offline_boundary(
+        self,
+    ) -> None:
+        cases = (
+            ("missing-property", "SUCCESS_OFFLINE_BOUNDARY_EVIDENCE_INVALID"),
+            ("missing-address-family", "OFFLINE_HANDSHAKE_MISMATCH"),
+            ("pid-mismatch", "OFFLINE_HANDSHAKE_MISMATCH"),
+            ("python-hash-mismatch", "SUCCESS_OFFLINE_BOUNDARY_EVIDENCE_INVALID"),
+            ("namespace-not-private", "SUCCESS_OFFLINE_BOUNDARY_EVIDENCE_INVALID"),
+            ("boolean-errno", "OFFLINE_HANDSHAKE_MISMATCH"),
+            ("missing-mode-type", "OFFLINE_HANDSHAKE_MISMATCH"),
+            ("string-mode-type", "OFFLINE_HANDSHAKE_MISMATCH"),
+            ("extra-nested-field", "OFFLINE_HANDSHAKE_MISMATCH"),
+        )
+        for session_name, artifact_name in (
+            ("session_a", "session-a-process.v1.json"),
+            ("session_b", "session-b-process.v1.json"),
+        ):
+            for mutation, expected_code in cases:
+                with (
+                    self.subTest(
+                        session=session_name, mutation=mutation
+                    ),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
+                    root = Path(directory)
+                    value = success_receipt()
+                    write_success_receipt_artifacts(root, value)
+                    artifact = root / artifact_name
+                    process = json.loads(
+                        artifact.read_text(encoding="utf-8")
+                    )
+                    boundary_changed = False
+                    if mutation == "missing-property":
+                        del process["unit_properties"]["PrivateNetwork"]
+                    elif mutation == "missing-address-family":
+                        del process["boundary"]["address_families"][
+                            "AF_NETLINK"
+                        ]
+                        boundary_changed = True
+                    elif mutation == "pid-mismatch":
+                        process["boundary"]["pid"] += 1
+                        boundary_changed = True
+                    elif mutation == "python-hash-mismatch":
+                        process["unit_properties"][
+                            "boundary_python_identity"
+                        ]["sha256"] = "0" * 64
+                    elif mutation == "namespace-not-private":
+                        process["unit_properties"][
+                            "host_network_namespace"
+                        ] = process["boundary"]["network_namespace"]
+                    elif mutation == "boolean-errno":
+                        process["boundary"]["address_families"][
+                            "AF_INET"
+                        ]["errno"] = True
+                        boundary_changed = True
+                    elif mutation == "missing-mode-type":
+                        del process["boundary"]["stdio"]["0"][
+                            "mode_type"
+                        ]
+                        del process["unit_properties"][
+                            "parent_descriptor_readback"
+                        ]["0"]["mode_type"]
+                        boundary_changed = True
+                    elif mutation == "string-mode-type":
+                        process["boundary"]["stdio"]["0"][
+                            "mode_type"
+                        ] = "forged"
+                        process["unit_properties"][
+                            "parent_descriptor_readback"
+                        ]["0"]["mode_type"] = "forged"
+                        boundary_changed = True
+                    else:
+                        process["boundary"]["address_families"][
+                            "AF_INET"
+                        ]["extra"] = "forged"
+                        boundary_changed = True
+                    if boundary_changed:
+                        value["offline_boundary"][session_name] = process[
+                            "boundary"
+                        ]
+                    artifact.write_bytes(runner.canonical_bytes(process))
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        runner.validate_receipt(
+                            value, artifact_root=root
+                        )
+                    self.assertEqual(
+                        raised.exception.code, expected_code
+                    )
 
     def test_success_receipt_shallow_session_b_unit_is_fatal(
         self,
@@ -2715,6 +3361,54 @@ class DeveloperRunnerTests(unittest.TestCase):
                 raised.exception.code,
                 "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
             )
+
+    def test_success_receipt_rejects_fabricated_xfce_start(self) -> None:
+        for mutation in ("status", "main-pid", "argv"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                value = success_receipt()
+                write_success_receipt_artifacts(root, value)
+                xfce = value["x11"]["xfce"]
+                if mutation == "status":
+                    xfce["status"] = "fabricated"
+                elif mutation == "main-pid":
+                    xfce["main_pid"] = False
+                else:
+                    xfce["argv"] = ["/tmp/not-startxfce4"]
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_receipt(value, artifact_root=root)
+                self.assertEqual(
+                    raised.exception.code,
+                    "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
+                )
+
+    def test_success_receipt_rejects_fabricated_xfce_process(self) -> None:
+        for mutation in ("pid", "cgroup", "executable-hash"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                value = success_receipt()
+                write_success_receipt_artifacts(root, value)
+                process = value["x11"]["xfce"]["process"]
+                if mutation == "pid":
+                    process["pid"] += 1
+                elif mutation == "cgroup":
+                    process["cgroup_path"] = (
+                        "/system.slice/unrelated.service"
+                    )
+                else:
+                    process["executable_sha256"] = "0" * 64
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_receipt(value, artifact_root=root)
+                self.assertEqual(
+                    raised.exception.code,
+                    "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
+                )
 
     def test_success_receipt_rejects_fabricated_checkpoint_terminal_pair(
         self,
@@ -3682,9 +4376,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         executor = mock.Mock()
         executor.run.side_effect = [active, okay, inactive]
         with (
-            mock.patch.object(runner.Path, "exists", return_value=True),
             mock.patch.object(
-                runner, "cgroup_descendant_members", return_value={".": []}
+                runner,
+                "snapshot_cgroup_members",
+                return_value=(True, {".": []}),
             ),
         ):
             value = runner.stop_presenter_unit(
@@ -3763,11 +4458,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             inactive,
         ]
         with (
-            mock.patch.object(runner.Path, "exists", return_value=True),
             mock.patch.object(
                 runner,
-                "cgroup_descendant_members",
-                return_value={"/fixture/cgroup": [123]},
+                "snapshot_cgroup_members",
+                return_value=(True, {".": [123]}),
             ),
         ):
             with self.assertRaises(runner.RunnerError) as raised:
