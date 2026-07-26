@@ -41,7 +41,9 @@ type Result<T> = std::result::Result<T, String>;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
-const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0147_TRANSIENT_UNIT";
+// @ref LLP 0149#normative-baseline-and-allowed-delta — successor process
+// identities use a fresh namespace without changing the shared viewport.
+const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0149_TRANSIENT_UNIT";
 const COUNTER_PROTOCOL_SCHEMA: &str =
     "pkg:m2/protocol-frame#sha256:46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217";
 // @ref LLP 0147#admitted-pixel-transaction — the two real sessions share no
@@ -169,9 +171,9 @@ fn validate_nonce(nonce: &str) -> Result<()> {
 }
 
 fn run_self_checks() -> Result<()> {
-    // @ref LLP 0147#required-verification — V5 disables Cargo test targets,
-    // so the selected integration binary carries a fixed, bounded negative
-    // corpus for its producer-specific operation and nonce gates.
+    // @ref LLP 0149#exact-initial-ready-allowlist — V5 disables Cargo test
+    // targets, so the selected integration binary carries the exact initial
+    // pending-mount allowlist and its bounded adversarial corpus.
     const HANDLER_ID: u32 = 0x0147;
 
     require_counter_operations(
@@ -186,15 +188,15 @@ fn run_self_checks() -> Result<()> {
         HANDLER_ID,
     )
     .map_err(|error| format!("positive interactive allowlist self-check failed: {error}"))?;
-    require_protocol_header(29, 29, 29, 0)
+    require_protocol_header(30, 30, 30, 0)
         .map_err(|error| format!("positive protocol-header self-check failed: {error}"))?;
     require_self_check_rejection(
         "over-declared protocol header",
-        require_protocol_header(30, 29, 29, 0),
+        require_protocol_header(31, 30, 30, 0),
     )?;
     require_self_check_rejection(
         "under-declared protocol header",
-        require_protocol_header(28, 29, 29, 0),
+        require_protocol_header(29, 30, 30, 0),
     )?;
 
     let mut wrong_count = counter_ready_operation_fixture(HANDLER_ID);
@@ -202,6 +204,131 @@ fn run_self_checks() -> Result<()> {
     require_self_check_rejection(
         "wrong operation count",
         require_counter_operations(&wrong_count, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut missing_repeated_root_create = counter_ready_operation_fixture(HANDLER_ID);
+    missing_repeated_root_create.remove(22);
+    require_self_check_rejection(
+        "missing repeated root create",
+        require_counter_operations(
+            &missing_repeated_root_create,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    let mut unexpected_31st_operation = counter_ready_operation_fixture(HANDLER_ID);
+    unexpected_31st_operation.push(ParsedOp::CreateView {
+        view_id: 0,
+        node_type: NodeType::View,
+    });
+    require_self_check_rejection(
+        "unexpected 31st operation",
+        require_counter_operations(&unexpected_31st_operation, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut wrong_repeated_root_create_id = counter_ready_operation_fixture(HANDLER_ID);
+    wrong_repeated_root_create_id[22] = ParsedOp::CreateView {
+        view_id: 7,
+        node_type: NodeType::View,
+    };
+    require_self_check_rejection(
+        "wrong repeated root create id",
+        require_counter_operations(
+            &wrong_repeated_root_create_id,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    let mut wrong_repeated_root_create_type = counter_ready_operation_fixture(HANDLER_ID);
+    wrong_repeated_root_create_type[22] = ParsedOp::CreateView {
+        view_id: 0,
+        node_type: NodeType::Text,
+    };
+    require_self_check_rejection(
+        "wrong repeated root create type",
+        require_counter_operations(
+            &wrong_repeated_root_create_type,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    let mut repeated_root_create_relocated_before = counter_ready_operation_fixture(HANDLER_ID);
+    repeated_root_create_relocated_before.swap(21, 22);
+    require_self_check_rejection(
+        "repeated root create relocated before",
+        require_counter_operations(
+            &repeated_root_create_relocated_before,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    let mut repeated_root_create_relocated_after = counter_ready_operation_fixture(HANDLER_ID);
+    repeated_root_create_relocated_after.swap(22, 23);
+    require_self_check_rejection(
+        "repeated root create relocated after",
+        require_counter_operations(
+            &repeated_root_create_relocated_after,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    let mut dirty_parent_flush_order_mutation = counter_ready_operation_fixture(HANDLER_ID);
+    dirty_parent_flush_order_mutation.swap(23, 24);
+    require_self_check_rejection(
+        "dirty parent flush order mutation",
+        require_counter_operations(
+            &dirty_parent_flush_order_mutation,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    require_self_check_rejection(
+        "reconnect snapshot as ready",
+        require_counter_operations(
+            &counter_reconnect_operation_fixture(HANDLER_ID),
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    // @ref LLP 0149#why-the-caller-viewport-is-exact — Exact's 393x852
+    // selection reference viewport is not the 320x240 external M2 viewport.
+    let mut reference_viewport_root_style_as_ready = counter_ready_operation_fixture(HANDLER_ID);
+    let mut reference_root_style = counter_root_style_fixture();
+    reference_root_style.width = Dimension::Points(393.0);
+    reference_root_style.height = Dimension::Points(852.0);
+    reference_viewport_root_style_as_ready[28] = ParsedOp::SetStyle {
+        view_id: 0,
+        styles: reference_root_style,
+    };
+    require_self_check_rejection(
+        "reference-viewport-root-style-as-ready",
+        require_counter_operations(
+            &reference_viewport_root_style_as_ready,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
+    )?;
+
+    let mut reference_viewport_layout_as_ready = counter_ready_operation_fixture(HANDLER_ID);
+    reference_viewport_layout_as_ready[29] = ParsedOp::ComputeLayout {
+        view_id: 0,
+        width: 393.0,
+        height: 852.0,
+    };
+    require_self_check_rejection(
+        "reference-viewport-layout-as-ready",
+        require_counter_operations(
+            &reference_viewport_layout_as_ready,
+            CounterFrame::Ready,
+            HANDLER_ID,
+        ),
     )?;
 
     let mut wrong_order = counter_ready_operation_fixture(HANDLER_ID);
@@ -243,7 +370,7 @@ fn run_self_checks() -> Result<()> {
     )?;
 
     let mut unsupported_event = counter_ready_operation_fixture(HANDLER_ID);
-    unsupported_event[16] = ParsedOp::BindEvent {
+    unsupported_event[15] = ParsedOp::BindEvent {
         view_id: 4,
         event_type: EventType::Change,
         handler_id: HANDLER_ID,
@@ -254,7 +381,7 @@ fn run_self_checks() -> Result<()> {
     )?;
 
     let mut unsupported_handler = counter_ready_operation_fixture(HANDLER_ID);
-    unsupported_handler[16] = ParsedOp::BindEvent {
+    unsupported_handler[15] = ParsedOp::BindEvent {
         view_id: 4,
         event_type: EventType::Press,
         handler_id: HANDLER_ID + 1,
@@ -290,6 +417,16 @@ fn run_self_checks() -> Result<()> {
             "over-declared-protocol-header",
             "under-declared-protocol-header",
             "wrong-operation-count",
+            "missing-repeated-root-create",
+            "unexpected-31st-operation",
+            "wrong-repeated-root-create-id",
+            "wrong-repeated-root-create-type",
+            "repeated-root-create-relocated-before",
+            "repeated-root-create-relocated-after",
+            "dirty-parent-flush-order-mutation",
+            "reconnect-snapshot-as-ready",
+            "reference-viewport-root-style-as-ready",
+            "reference-viewport-layout-as-ready",
             "replay-order-mutation",
             "unsupported-node",
             "unsupported-style",
@@ -1549,7 +1686,147 @@ fn require_protocol_header(
     Ok(())
 }
 
+// @ref LLP 0149#exact-initial-ready-allowlist — initial startup publishes the
+// pending mount batch, including the repeated root create at operation 22 and
+// first-seen dirty-parent flush order; it is not the reconnect snapshot.
 fn counter_ready_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
+    vec![
+        ParsedOp::CreateView {
+            view_id: 0,
+            node_type: NodeType::View,
+        },
+        ParsedOp::CreateView {
+            view_id: 1,
+            node_type: NodeType::View,
+        },
+        ParsedOp::SetStyle {
+            view_id: 1,
+            styles: counter_style_fixture(0x0000_0003_2004_43c3, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 1,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_ROOT_TEST_ID.into()),
+        },
+        ParsedOp::CreateView {
+            view_id: 2,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetStyle {
+            view_id: 2,
+            styles: counter_style_fixture(0x1800_8000_0004_4000, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 2,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_COUNT_TEST_ID.into()),
+        },
+        ParsedOp::CreateView {
+            view_id: 3,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetProp {
+            view_id: 3,
+            key: "text".into(),
+            value: PropValue::String("Count: 0".into()),
+        },
+        ParsedOp::SetStyle {
+            view_id: 3,
+            styles: counter_style_fixture(0x0800_8000_0000_0000, 0x100),
+        },
+        ParsedOp::CreateView {
+            view_id: 4,
+            node_type: NodeType::Pressable,
+        },
+        ParsedOp::SetStyle {
+            view_id: 4,
+            styles: counter_style_fixture(0x1000_0030_a004_43c0, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "accessibilityLabel".into(),
+            value: PropValue::String("Increment".into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "accessibilityRole".into(),
+            value: PropValue::String("button".into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
+        },
+        ParsedOp::BindEvent {
+            view_id: 4,
+            event_type: EventType::Press,
+            handler_id,
+        },
+        ParsedOp::CreateView {
+            view_id: 5,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetStyle {
+            view_id: 5,
+            styles: counter_style_fixture(0x0000_0000_0004_4000, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 5,
+            key: "selectable".into(),
+            value: PropValue::String("false".into()),
+        },
+        ParsedOp::CreateView {
+            view_id: 6,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetProp {
+            view_id: 6,
+            key: "text".into(),
+            value: PropValue::String("Increment".into()),
+        },
+        ParsedOp::SetStyle {
+            view_id: 6,
+            styles: counter_style_fixture(0, 0x100),
+        },
+        ParsedOp::CreateView {
+            view_id: 0,
+            node_type: NodeType::View,
+        },
+        ParsedOp::SetChildren {
+            view_id: 0,
+            children: vec![1],
+        },
+        ParsedOp::SetChildren {
+            view_id: 1,
+            children: vec![2, 4],
+        },
+        ParsedOp::SetChildren {
+            view_id: 2,
+            children: vec![3],
+        },
+        ParsedOp::SetChildren {
+            view_id: 4,
+            children: vec![5],
+        },
+        ParsedOp::SetChildren {
+            view_id: 5,
+            children: vec![6],
+        },
+        ParsedOp::SetStyle {
+            view_id: 0,
+            styles: counter_root_style_fixture(),
+        },
+        ParsedOp::ComputeLayout {
+            view_id: 0,
+            width: WIDTH as f32,
+            height: HEIGHT as f32,
+        },
+    ]
+}
+
+// @ref LLP 0149#exact-initial-ready-allowlist — preserve the old 29-operation
+// reconnect/postorder shape only as a negative Ready fixture.
+fn counter_reconnect_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
     vec![
         ParsedOp::CreateView {
             view_id: 0,
@@ -1721,11 +1998,12 @@ fn require_counter_operations(
     frame: CounterFrame,
     handler_id: u32,
 ) -> Result<()> {
-    // @ref LLP 0147#admitted-pixel-transaction — this is an exact
-    // producer-specific transaction allowlist, not a general Exact opcode
-    // filter. It rejects even transient mutations that a later op could hide.
+    // @ref LLP 0149#exact-initial-ready-allowlist — this is the exact
+    // producer-specific initial pending-mount transaction, not a general Exact
+    // opcode filter or reconnect snapshot. WIDTH/HEIGHT are the caller-owned
+    // viewport; the Exact selection reference viewport is inadmissible.
     let admitted = match frame {
-        CounterFrame::Ready if operations.len() == 29 => [
+        CounterFrame::Ready if operations.len() == 30 => [
             is_create(&operations[0], 0, NodeType::View),
             is_create(&operations[1], 1, NodeType::View),
             is_style(&operations[2], 1, 0x0000_0003_2004_43c3, 0x300),
@@ -1736,25 +2014,26 @@ fn require_counter_operations(
             is_create(&operations[7], 3, NodeType::Text),
             is_prop_string(&operations[8], 3, "text", "Count: 0"),
             is_style(&operations[9], 3, 0x0800_8000_0000_0000, 0x100),
-            is_children(&operations[10], 2, &[3]),
-            is_create(&operations[11], 4, NodeType::Pressable),
-            is_style(&operations[12], 4, 0x1000_0030_a004_43c0, 0x300),
-            is_prop_string(&operations[13], 4, "accessibilityLabel", "Increment"),
-            is_prop_string(&operations[14], 4, "accessibilityRole", "button"),
-            is_prop_string(&operations[15], 4, "testId", EXACT_COUNTER_HANDLER_TEST_ID),
-            is_bind_press(&operations[16], 4, handler_id),
-            is_create(&operations[17], 5, NodeType::Text),
-            is_style(&operations[18], 5, 0x0000_0000_0004_4000, 0x300),
-            is_prop_string(&operations[19], 5, "selectable", "false"),
-            is_create(&operations[20], 6, NodeType::Text),
-            is_prop_string(&operations[21], 6, "text", "Increment"),
-            is_style(&operations[22], 6, 0, 0x100),
-            is_children(&operations[23], 5, &[6]),
-            is_children(&operations[24], 4, &[5]),
-            is_children(&operations[25], 1, &[2, 4]),
-            is_children(&operations[26], 0, &[1]),
-            is_root_style(&operations[27]),
-            is_layout(&operations[28], 0, WIDTH as f32, HEIGHT as f32),
+            is_create(&operations[10], 4, NodeType::Pressable),
+            is_style(&operations[11], 4, 0x1000_0030_a004_43c0, 0x300),
+            is_prop_string(&operations[12], 4, "accessibilityLabel", "Increment"),
+            is_prop_string(&operations[13], 4, "accessibilityRole", "button"),
+            is_prop_string(&operations[14], 4, "testId", EXACT_COUNTER_HANDLER_TEST_ID),
+            is_bind_press(&operations[15], 4, handler_id),
+            is_create(&operations[16], 5, NodeType::Text),
+            is_style(&operations[17], 5, 0x0000_0000_0004_4000, 0x300),
+            is_prop_string(&operations[18], 5, "selectable", "false"),
+            is_create(&operations[19], 6, NodeType::Text),
+            is_prop_string(&operations[20], 6, "text", "Increment"),
+            is_style(&operations[21], 6, 0, 0x100),
+            is_create(&operations[22], 0, NodeType::View),
+            is_children(&operations[23], 0, &[1]),
+            is_children(&operations[24], 1, &[2, 4]),
+            is_children(&operations[25], 2, &[3]),
+            is_children(&operations[26], 4, &[5]),
+            is_children(&operations[27], 5, &[6]),
+            is_root_style(&operations[28]),
+            is_layout(&operations[29], 0, WIDTH as f32, HEIGHT as f32),
         ]
         .into_iter()
         .enumerate()
@@ -2407,7 +2686,7 @@ fn process_identity(pid: u32) -> Result<ProcessIdentity> {
     // the exact transient-unit cgroup.
     let transient_unit = env::var(TRANSIENT_UNIT_ENV)
         .map_err(|_| format!("{TRANSIENT_UNIT_ENV} is required for process identity"))?;
-    if !transient_unit.starts_with("expose-llp0147-")
+    if !transient_unit.starts_with("expose-llp0149-")
         || transient_unit.len() > 96
         || !transient_unit
             .bytes()
