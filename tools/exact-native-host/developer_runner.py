@@ -184,6 +184,10 @@ SELF_CHECKS = (
     "non-hex-nonce",
 )
 MAINTAINER_SCRIPT_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+# dpkg-deb delegates archive listing/extraction and temporary cleanup to
+# unqualified Ubuntu helpers. This remains explicitly ambient presenter
+# machinery rather than an admitted V5 execution closure.
+PRESENTER_HELPER_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 
 PACKAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]*$")
 PACKAGE_VERSION = re.compile(r"^[!-~]+$")
@@ -1961,6 +1965,21 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
     return int(result.returncode)
 
 
+def presenter_helper_environment() -> dict[str, str]:
+    """Return the fixed ambient helper path required by Ubuntu dpkg-deb.
+
+    @ref LLP 0147#fixed-inputs — dpkg-deb control fields remain the package
+    identity authority, but its tar/rm helpers are ambient DeveloperPixelProof
+    machinery and never upgrade complete-exec or LLP 0143 credit claims.
+    """
+
+    return {
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": PRESENTER_HELPER_PATH,
+    }
+
+
 def verify_presenter_payload(
     entries: Sequence[PresenterEntry],
     deb_root: Path,
@@ -2007,7 +2026,7 @@ def verify_presenter_payload(
                 "Version",
                 "Architecture",
             ],
-            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            environment=presenter_helper_environment(),
             cwd=deb_root,
             timeout=30,
         )
@@ -2771,7 +2790,7 @@ def presenter_declared_path_union(
     for entry in entries:
         result = executor.run(
             [str(dpkg_deb), "--contents", str(deb_root / entry.filename)],
-            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            environment=presenter_helper_environment(),
             cwd=deb_root,
             timeout=30,
         )
@@ -7539,6 +7558,11 @@ def execute_presenter_control_probe(options: argparse.Namespace) -> int:
     )
     value = {
         "format": "expose-developer-presenter-control-identities-v1",
+        "helper_environment": {
+            "environment": presenter_helper_environment(),
+            "helper_path_class": "ambient Ubuntu developer-control",
+            **NONCREDIT_FIELDS,
+        },
         "identities": [
             {
                 "architecture": item.architecture,
@@ -8458,6 +8482,15 @@ def execute_run(options: argparse.Namespace) -> int:
             ),
         }
         evidence.write_json("controller-identities.v1.json", controller)
+        evidence.write_json(
+            "presenter-helper-environment.v1.json",
+            {
+                "environment": presenter_helper_environment(),
+                "format": "expose-developer-presenter-helper-environment-v1",
+                "helper_path_class": "ambient Ubuntu developer-control",
+                **NONCREDIT_FIELDS,
+            },
+        )
         cargo_closure = Path(preflight["cargo_closure"])
         workspace, mutable_identities = materialize_workspace(
             options.expose_root,
@@ -8795,11 +8828,21 @@ def execute_run(options: argparse.Namespace) -> int:
             and control_report.get("format")
             == "expose-developer-presenter-control-identities-v1"
             and control_report.get("status") == "PASS"
+            and control_report.get("helper_environment")
+            == {
+                "environment": presenter_helper_environment(),
+                "helper_path_class": "ambient Ubuntu developer-control",
+                **NONCREDIT_FIELDS,
+            }
             and isinstance(control_report.get("identities"), list)
             and len(control_report["identities"]) == PRESENTER_ENTRY_COUNT,
             "PRESENTER_CONTROL_REPORT_INVALID",
             "presenter-control-verification",
-            {"identity_count": PRESENTER_ENTRY_COUNT, "status": "PASS"},
+            {
+                "fixed_ambient_helper_environment": True,
+                "identity_count": PRESENTER_ENTRY_COUNT,
+                "status": "PASS",
+            },
             {"report": control_report},
         )
         presenter_identities = tuple(
@@ -8867,6 +8910,15 @@ def execute_run(options: argparse.Namespace) -> int:
                 "installed_count": len(before_state),
                 "process": boundary_result_evidence(dpkg_before),
             },
+        )
+        # @ref LLP 0147#fixed-inputs — whole-payload path preparation must
+        # finish before even the non-mutating apt simulation. A missing
+        # dpkg-deb helper or malformed archive therefore cannot reach apt.
+        presenter_declared_paths = presenter_declared_path_union(
+            presenter_entries,
+            staged_presenter_root,
+            Path(controller["dpkg_deb"]["path"]),
+            presenter_executor,
         )
         apt_policy = root_control / "apt-policy"
         apt_policy.mkdir(mode=0o700)
@@ -8942,12 +8994,6 @@ def execute_run(options: argparse.Namespace) -> int:
             "presenter-staging",
             root_control_before,
             root_control_identity(root_control),
-        )
-        presenter_declared_paths = presenter_declared_path_union(
-            presenter_entries,
-            staged_presenter_root,
-            Path(controller["dpkg_deb"]["path"]),
-            presenter_executor,
         )
         presenter_path_prestate = capture_presenter_path_snapshot(
             presenter_declared_paths

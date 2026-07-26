@@ -75,6 +75,43 @@ def presenter_payload_fixture(root: Path) -> tuple[runner.PresenterEntry, ...]:
     return tuple(entries)
 
 
+def single_presenter_entry(root: Path) -> runner.PresenterEntry:
+    filename = "fixture_1.0_amd64.deb"
+    raw = b"fixture deb\n"
+    (root / filename).write_bytes(raw)
+    return runner.PresenterEntry(
+        filename=filename,
+        sha256=runner.sha256_bytes(raw),
+        size=len(raw),
+    )
+
+
+def write_fake_dpkg_deb(path: Path) -> None:
+    path.write_text(
+        """#!/bin/sh
+if [ "$1" = "--field" ]; then
+  tar || exit 71
+  rm || exit 72
+  printf 'Package: fixture\\nVersion: 1.0\\nArchitecture: amd64\\n'
+  exit 0
+fi
+if [ "$1" = "--contents" ]; then
+  tar || exit 73
+  printf '%s\\n' '-rw-r--r-- root/root 0 2026-01-01 00:00 ./usr/share/fixture'
+  exit 0
+fi
+exit 74
+""",
+        encoding="ascii",
+    )
+    path.chmod(0o755)
+
+
+def write_fake_presenter_helper(path: Path) -> None:
+    path.write_text("#!/bin/sh\nexit 0\n", encoding="ascii")
+    path.chmod(0o755)
+
+
 def blocker_receipt() -> dict:
     value = runner.base_receipt("Reproducible blocker")
     value["blocker"] = {
@@ -3717,6 +3754,206 @@ class DeveloperRunnerTests(unittest.TestCase):
             raised.exception.code, "PRESENTER_PACKAGE_IDENTITY_MISMATCH"
         )
         executor.run.assert_not_called()
+
+    def test_dpkg_deb_call_sites_use_only_fixed_presenter_helper_path(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entry = single_presenter_entry(root)
+            field_executor = mock.Mock()
+            field_executor.run.return_value = mock.Mock(
+                returncode=0,
+                stdout=(
+                    b"Package: fixture\n"
+                    b"Version: 1.0\n"
+                    b"Architecture: amd64\n"
+                ),
+                stderr=b"",
+            )
+            runner.verify_presenter_payload(
+                (entry,),
+                root,
+                Path("/usr/bin/dpkg-deb"),
+                field_executor,
+            )
+            self.assertEqual(
+                field_executor.run.call_args.kwargs["environment"],
+                runner.presenter_helper_environment(),
+            )
+
+            contents_executor = mock.Mock()
+            contents_executor.run.return_value = mock.Mock(
+                returncode=0,
+                stdout=(
+                    b"-rw-r--r-- root/root 0 2026-01-01 00:00 "
+                    b"./usr/share/fixture\n"
+                ),
+                stderr=b"",
+            )
+            self.assertEqual(
+                runner.presenter_declared_path_union(
+                    (entry,),
+                    root,
+                    Path("/usr/bin/dpkg-deb"),
+                    contents_executor,
+                ),
+                ("/usr/share/fixture",),
+            )
+            self.assertEqual(
+                contents_executor.run.call_args.kwargs["environment"],
+                runner.presenter_helper_environment(),
+            )
+            self.assertEqual(
+                runner.presenter_helper_environment(),
+                {
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": runner.PRESENTER_HELPER_PATH,
+                },
+            )
+
+    def test_real_dpkg_helper_fixture_accepts_tar_and_rm(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            deb_root = root / "debs"
+            deb_root.mkdir()
+            entry = single_presenter_entry(deb_root)
+            helper_root = root / "helpers"
+            helper_root.mkdir()
+            write_fake_presenter_helper(helper_root / "tar")
+            write_fake_presenter_helper(helper_root / "rm")
+            dpkg_deb = root / "dpkg-deb"
+            write_fake_dpkg_deb(dpkg_deb)
+            with mock.patch.object(
+                runner, "PRESENTER_HELPER_PATH", str(helper_root)
+            ):
+                identities_value = runner.verify_presenter_payload(
+                    (entry,),
+                    deb_root,
+                    dpkg_deb,
+                    runner.CommandExecutor(),
+                )
+                contents = runner.presenter_declared_path_union(
+                    (entry,),
+                    deb_root,
+                    dpkg_deb,
+                    runner.CommandExecutor(),
+                )
+            self.assertEqual(
+                identities_value,
+                (
+                    runner.PackageIdentity(
+                        package="fixture",
+                        version="1.0",
+                        architecture="amd64",
+                        filename=entry.filename,
+                    ),
+                ),
+            )
+            self.assertEqual(contents, ("/usr/share/fixture",))
+
+    def test_real_dpkg_field_fixture_rejects_missing_tar(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            deb_root = root / "debs"
+            deb_root.mkdir()
+            entry = single_presenter_entry(deb_root)
+            helper_root = root / "helpers"
+            helper_root.mkdir()
+            write_fake_presenter_helper(helper_root / "rm")
+            dpkg_deb = root / "dpkg-deb"
+            write_fake_dpkg_deb(dpkg_deb)
+            with (
+                mock.patch.object(
+                    runner, "PRESENTER_HELPER_PATH", str(helper_root)
+                ),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.verify_presenter_payload(
+                    (entry,),
+                    deb_root,
+                    dpkg_deb,
+                    runner.CommandExecutor(),
+                )
+        self.assertEqual(raised.exception.code, "DEB_CONTROL_READ_FAILED")
+
+    def test_real_dpkg_field_fixture_rejects_missing_rm(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            deb_root = root / "debs"
+            deb_root.mkdir()
+            entry = single_presenter_entry(deb_root)
+            helper_root = root / "helpers"
+            helper_root.mkdir()
+            write_fake_presenter_helper(helper_root / "tar")
+            dpkg_deb = root / "dpkg-deb"
+            write_fake_dpkg_deb(dpkg_deb)
+            with (
+                mock.patch.object(
+                    runner, "PRESENTER_HELPER_PATH", str(helper_root)
+                ),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.verify_presenter_payload(
+                    (entry,),
+                    deb_root,
+                    dpkg_deb,
+                    runner.CommandExecutor(),
+                )
+        self.assertEqual(raised.exception.code, "DEB_CONTROL_READ_FAILED")
+
+    def test_real_dpkg_contents_fixture_rejects_missing_tar(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            deb_root = root / "debs"
+            deb_root.mkdir()
+            entry = single_presenter_entry(deb_root)
+            helper_root = root / "helpers"
+            helper_root.mkdir()
+            write_fake_presenter_helper(helper_root / "rm")
+            dpkg_deb = root / "dpkg-deb"
+            write_fake_dpkg_deb(dpkg_deb)
+            with (
+                mock.patch.object(
+                    runner, "PRESENTER_HELPER_PATH", str(helper_root)
+                ),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.presenter_declared_path_union(
+                    (entry,),
+                    deb_root,
+                    dpkg_deb,
+                    runner.CommandExecutor(),
+                )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_CONTENTS_READ_FAILED"
+        )
+
+    def test_presenter_helper_evidence_precedes_control_and_apt(self) -> None:
+        source = (ROOT / "developer_runner.py").read_text(encoding="utf-8")
+        helper_evidence = source.index(
+            '"presenter-helper-environment.v1.json"'
+        )
+        control_probe = source.index(
+            "presenter_control = unit_executor.execute"
+        )
+        control_gate = source.index(
+            "presenter_control.returncode == 0"
+        )
+        declared_path_gate = source.index(
+            "presenter_declared_paths = presenter_declared_path_union"
+        )
+        apt_simulation = source.index(
+            'unit=f"expose-llp0147-{transaction}-apt-simulate"'
+        )
+        self.assertLess(helper_evidence, control_probe)
+        self.assertLess(control_probe, control_gate)
+        self.assertLess(control_gate, declared_path_gate)
+        self.assertLess(declared_path_gate, apt_simulation)
+        self.assertFalse(runner.NONCREDIT_FIELDS["complete_exec_set_observed"])
+        self.assertFalse(runner.NONCREDIT_FIELDS["complete_read_set_observed"])
+        self.assertFalse(
+            runner.NONCREDIT_FIELDS["llp_0143_credited_admission"]
+        )
 
     def test_presenter_control_rejects_duplicate_package_identity(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
