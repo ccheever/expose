@@ -2,7 +2,7 @@
 
 <!-- @ref LLP 0138#workstream-e-restore-a-trustworthy-source-of-project-state — sole mutable program-state entry point -->
 
-**Updated:** 2026-07-25 · **Owner:** Charlie Cheever · Update this page when
+**Updated:** 2026-07-26 · **Owner:** Charlie Cheever · Update this page when
 program state changes; do not duplicate volatile status in the README or LLPs.
 
 ## Product thesis and public posture
@@ -31,13 +31,15 @@ not change that. A product-channel Decision is due by 2026-08-19.
   tier. Core Expose/Exact releases do not wait on Expo conformance. Draft LLP
   0144 separately proposes the Exact Native system-UI architecture; it is not
   yet accepted.
-- **LLP 0143** (Accepted 2026-07-25; execution not started): bounded Exact
-  renderer-host counter vertical. Exact commit
+- **LLP 0143** (Accepted 2026-07-25; terminal Outcome 2 on 2026-07-26):
+  bounded Exact renderer-host counter vertical. Exact commit
   `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now supplies the public
-  streaming session/action API. Charlie accepted reviewed pre-acceptance blob
-  `c0417a5ddb810bebbb71c2f82393273fde3f7535`; the separate acquisition and
-  `expo-build-1000` handoff grants are recorded. Generated integration inputs
-  still require exact-byte owner approval before compilation.
+  streaming session/action API. Charlie accepted reviewed Plan blob
+  `c0417a5ddb810bebbb71c2f82393273fde3f7535`, then approved the exact V5
+  generated input bytes. The credited fail-closed runner admitted those
+  sources and closures but stopped before Cargo because they contain no
+  approved bootstrap-covering read/execute admission launcher. The WIP slot is
+  closed; no real-producer or pixel credit was earned.
 - Older spine: LLP 0005 (Rust), LLP 0104 (reference-phone exit criteria),
   LLP 0120 (D6 definition, pinned at acceptance), LLP 0126/0134 (bench and
   safety rules; routing owned by LLP 0138 during the reset).
@@ -116,39 +118,23 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   blue, yellow `ACK`, zero Escape exit, and complete teardown. This closes the
   named supported-Linux visible-backend requirement. See
   `docs/host-window-runs/20260725T051642Z-ubuntu-24.04/`.
-- **Next gate:** execute the single authorized dependency/toolchain closure
-  transaction and hash-attested handoff to `expo-build-1000`, then stop before
-  integration compilation for owner approval of the exact generated inputs.
-  The accepted pre-acceptance Plan identity is blob
-  `c0417a5ddb810bebbb71c2f82393273fde3f7535`
-  (SHA-256
-  `a81021127f15ef5c48939b872fbe6c8e1618790296237ba71be528c29283798c`)
-  of `llp/0143-exact-native-expose-host-vertical.plan.md`. After the separate
-  generated-input approval, implement its bounded host/static counter
-  vertical. The r2 blob received Codex `READY` and
-  Fable `NOT READY`; r3 resolved Fable's four material concerns but received
-  Codex `NOT READY` on initial dependency-set admission, an unbounded
-  `NOT_STARTED` state, and native-toolchain injection. r4 closed those findings
-  but received Codex `NOT READY` because native SDK/sysroot inputs were not
-  byte-closed, protocol admission did not compare declared and decoded op
-  counts, and living LLPs retained the old API blocker. r5 adds a canonical
-  content-addressed native-toolchain/SDK closure with deny-by-default read/exec
-  admission, binds declared/decoded/materialized op counts with explicit
-  negatives, and reconciles the living corpus. Its independent Codex- and
-  Fable-family binding reviews are both `READY`, and Charlie accepted that
-  exact blob on 2026-07-25. Execution remains at zero charged hours until the
-  first acquisition or handoff action; see `docs/exact-native-host-gate.md`.
-  Exact `main` commit
-  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now exposes
-  `ExternalRootSession` with opaque projection acceptance, caller-routed
-  issued-handler actions, authenticated action receipts, and owned teardown;
-  `run_external_root()` uses the same authority. Expose must consume that
-  public seam and the pinned Exact kernel, not copy Exact's private wire
-  protocol. The pin is currently local-only and the ordinary Exact checkout
-  has an unrelated Swift modification, so credit requires a pristine detached
-  checkout, the now-authorized dependency acquisition and hash-attested Ubuntu
-  handoff, then owner approval of the exact generated integration
-  lock/graph/closure/toolchain inputs before any integration compilation.
+- **Current Exact gate:** V5 successfully froze the dedicated lock, canonical
+  graph, 17,847-file Cargo closure, and both native closures; Charlie approved
+  those exact bytes. The pristine credited admission run then reached LLP
+  0143 Outcome 2 at `SANDBOX_CAPABILITY_UNAPPROVED`: the approved lock has no
+  `credited_admission` binding and both host manifests have zero admitted
+  launcher roles. The durable receipt is
+  `docs/exact-native-host-runs/20260726T025650Z-credited-admission-outcome2/receipt.v1.json`.
+  It stopped before Cargo and does not claim a real Exact producer, new
+  goldens, `WindowBackendParity`, or attended Ubuntu Exact pixels.
+- **Next Exact decision:** reopening requires Charlie's explicit owner
+  decision. The bounded technical experiment is to design and independently
+  review a bootstrap-covering deny-by-default/read-exec-observing launcher,
+  capture its executable/runtime bytes and capability bindings in both native
+  closures, reacquire the changed lock/manifests, and obtain fresh exact-byte
+  approval before another preflight. Exact's public
+  `ExternalRootSession`/action-receipt seam remains the required application
+  boundary; Expose must not copy its private authenticated wire protocol.
 - **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in
   `docs/hermes-fabric-host-gate.md` closed under LLP 0138's permitted Outcome
   2 at 1.44 person-days. Its frozen-input verifier, read-only builder

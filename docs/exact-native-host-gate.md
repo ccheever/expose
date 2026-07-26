@@ -4,10 +4,10 @@
 ledger for the bounded Exact producer-to-Expose host vertical -->
 
 **Plan status:** Accepted
-**Execution state:** `OWNER_APPROVED_BUILD_PREFLIGHT_PENDING`
+**Execution state:** `CLOSED_OUTCOME_2_SOURCE_ADMISSION`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours hard cap; 13.35 cumulatively consumed (6.97
-before the first reopening), 26.65 remains available; the cap does not reset
+**Budget:** 40.00 person-hours hard cap; 13.64 cumulatively consumed (6.97
+before the first reopening), 26.36 remains available; the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -27,6 +27,7 @@ before the first reopening), 26.65 remains available; the cap does not reset
 | V4 failed transaction receipt | `docs/exact-native-host-runs/20260725T235310Z-initial-acquisition-v4/receipt.v1.json` |
 | V5 successful transaction receipt | `docs/exact-native-host-runs/20260726T002924Z-initial-acquisition-v5/receipt.v1.json` |
 | Approved integration-input record | `llp/acceptance-records/2026-07-26-llp-0143-integration-inputs.md`; approved pre-approval blob `d1452ae10d3f4382fe601638ce414ab425261238` |
+| Credited-admission Outcome-2 receipt | `docs/exact-native-host-runs/20260726T025650Z-credited-admission-outcome2/receipt.v1.json`; SHA-256 `f25a5adfef65feb645c76b9095ac57dab93a691cb44ec60507e3e60e93268da3` |
 
 At `2026-07-25T19:16:40Z`, Charlie Cheever explicitly accepted the exact Plan
 blob and separately authorized:
@@ -544,6 +545,63 @@ link_authority=PRESENT_ONLY_UNDER_ACCEPTED_FAIL_CLOSED_RUNNER
 integration_run_authority=PRESENT_ONLY_UNDER_ACCEPTED_FAIL_CLOSED_RUNNER
 ```
 
+## Credited-admission terminal disposition
+
+LLP 0143 reached its prescribed terminal Outcome 2 at the earliest named
+**source/admission** boundary. This ends the reopened WIP slot; it does not
+relax the Accepted Plan or earn real-producer, pixel, window, or bench credit.
+
+- **Read-only preflight correction:** the first pristine preflight at
+  `2026-07-26T02:55:21.431265Z` stopped before any durable run at
+  `PREAPPROVAL_RECORD_INVALID`. The immutable pre-approval blob spells its
+  status `AWAITING_OWNER_APPROVAL`; the initial verifier expected the shorter
+  `AWAITING_OWNER`. The retained correction checks the exact frozen spelling
+  and has a host fixture. No evidence directory, Cargo/build action, network
+  request, or device action was started by that preflight.
+- **Admitted preflight:** from pristine Expose commit
+  `0bafb839970f658856c497c9d248dbc8058e8173` and the pinned pristine Exact
+  commit, the corrected isolated-Python preflight returned the exact expected
+  `SANDBOX_CAPABILITY_UNAPPROVED` blocker. It passed runner/environment/store
+  admission, both complete source attestations, Plan and owner-approval
+  authority, every approved input identity, 21 dependency-manifest joins, all
+  17,847 Cargo closure files, and both native closure structures.
+- **Single durable run:** the only authorized `run` invocation started at
+  `2026-07-26T02:56:50.130837Z` and wrote its terminal receipt at
+  `2026-07-26T02:56:55.234098Z`. The external originals are under
+  `/Users/ccheever/expose-build/llp0143/credited-admission-20260726T025636Z/`.
+  `started.v1.json` is 526 bytes at SHA-256
+  `4be4562b5c8f76c0ba81a378801798c48a9f6daec18dc6496d823f4a7d940bc2`;
+  `receipt.v1.json` is 9,809 bytes at SHA-256
+  `f25a5adfef65feb645c76b9095ac57dab93a691cb44ec60507e3e60e93268da3`.
+  The checked-in evidence copies are byte-identical.
+- **Expected:** an owner-approved, closure-bound
+  `credited_admission_launcher` for each host, with bootstrap and descendant
+  filesystem/process deny-by-default enforcement, complete successful
+  read/execute observation, canonical `read-set.v1.json` and
+  `exec-set.v1.json`, and fail-closed zero-drop accounting.
+- **Observed:** the exact approved `input.lock` has no
+  `credited_admission` field. Both approved host manifests have zero launcher
+  roles. The matching Ubuntu closure entries are headers, libraries, and
+  symlinks; the matching macOS entries are SDK headers, text stubs,
+  directories, symlinks, and manpages—not an admitted executable launcher.
+  Ambient host tools cannot supply unapproved byte authority.
+- **Claim scope:** the receipt is
+  `ReproducibleBlockerNonCredit`. Its fixed runner control flow never reaches
+  the build phase, but the absent observer also means process counts,
+  network/device activity, Cargo/rustc/link/integration/worker/SSH executions
+  are recorded as unobserved rather than asserted as independently observed
+  zero. Both source worktrees read back pristine after the run.
+- **Remaining uncertainty:** no integration compilation, Exact external
+  worker, canonical-kernel projection, action receipt, pixels,
+  `WindowBackendParity`, named negative corpus, teardown, or
+  `UbuntuNativeWindowProof` received credit.
+- **Bounded next experiment:** design and independently review a
+  bootstrap-covering admission launcher; capture its executable and runtime
+  bytes plus capability binding in both native closures; reacquire the changed
+  lock/manifests; obtain fresh exact-byte owner approval; and repeat read-only
+  preflight before any Cargo invocation. This is a new tranche and requires an
+  owner decision under LLP 0143 §Outcomes.
+
 ## Append-only person-hour ledger
 
 Waiting for owner input or external state is not charged. Concurrent worker
@@ -633,6 +691,9 @@ needed.
 | 2026-07-26T02:36:01Z | 2026-07-26T02:42:58.317267Z | Codex credited-runner fixture reviewer | Independent read-only negative-fixture, evidence-race, and claim-scope review | 0.12 | 12.59 | 27.41 | must-fix findings resolved before transaction |
 | 2026-07-26T02:09:00Z | 2026-07-26T02:51:00Z | Codex root | Approved-input feasibility probes, fail-closed runner and durability fixtures, independent-review fixes, and full 89-fixture host/static regression | 0.70 | 13.29 | 26.71 | `credited_runner.py`; no Cargo/build/network/device transaction |
 | 2026-07-26T02:51:00Z | 2026-07-26T02:54:31Z | Codex root | Repository-wide host/static validation before credited-runner freeze | 0.06 | 13.35 | 26.65 | `./dev check`: 37 pass, 5 declared skips, 0 fail |
+| 2026-07-26T02:54:31Z | 2026-07-26T03:03:58Z | Codex root | Pristine preflight marker correction, admitted preflight, single durable Outcome-2 run, exact evidence freeze, current-state closeout, and targeted regression | 0.16 | 13.51 | 26.49 | terminal receipt above; 89 gate fixtures and LLP check PASS |
+| 2026-07-26T02:58:01.204723Z | 2026-07-26T03:03:19.520806Z | Codex terminal-evidence auditor | Independent source, authority, complete Cargo closure, native-manifest, canonical receipt, and blocker-fingerprint audit | 0.09 | 13.60 | 26.40 | PASS; all 17,847 Cargo files and 2,889 Expose entries rehashed |
+| 2026-07-26T03:03:58Z | 2026-07-26T03:06:25Z | Codex root | Final evidence/current-state repository validation | 0.04 | 13.64 | 26.36 | `./dev check`: 37 pass, 5 declared skips, 0 fail |
 
 ### Pre-acquisition checkpoint A
 
