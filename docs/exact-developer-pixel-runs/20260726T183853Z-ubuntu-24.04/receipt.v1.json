@@ -1,0 +1,50 @@
+{
+  "closed_at": "2026-07-26T18:38:53Z",
+  "complete_exec_set_observed": false,
+  "complete_read_set_observed": false,
+  "evidence_class": "DeveloperPixelProof",
+  "execution": {
+    "build_started": false,
+    "bundle_transferred": false,
+    "device_activity": false,
+    "package_mutation": false,
+    "presenter_started": false,
+    "remote_mutation": false,
+    "remote_transaction_started": false,
+    "session_a_started": false,
+    "session_b_started": false
+  },
+  "failure": {
+    "code": "READY_VIEWPORT_PLAN_MISMATCH",
+    "expected_by_accepted_plan": {
+      "height": 852,
+      "operation": 29,
+      "width": 393
+    },
+    "observed_in_fixed_caller_and_frozen_candidate": {
+      "height": 240,
+      "operation": 29,
+      "width": 320
+    },
+    "phase": "frozen-implementation-review"
+  },
+  "format": "exact-developer-pixel-proof-pre-execution-blocker-v1",
+  "historical_input_only": true,
+  "llp_0143_credited_admission": false,
+  "next_experiment": "Review and obtain owner acceptance for a successor Plan that binds Ready root style and ComputeLayout to the existing caller-owned 320x240 viewport, adds 393x852 Ready negatives, and changes no shared viewport or inherited transaction behavior.",
+  "outcome": "Reproducible blocker",
+  "pinned_real_producer_host_credit": false,
+  "plan": {
+    "acceptance_record_git_blob": "9763fb11a5833cea0b36d462cd2e057a190ac071",
+    "accepted_git_blob": "b4688597d924d5b1ad8b3d736111b1ee86b8866a",
+    "accepted_sha256": "9703ed8cb6ac0fe6ef8bf1dcf563d03d9c2e10af0d7116df03f61c41fe1dfee2",
+    "number": 148
+  },
+  "retroactive_credit_permitted": false,
+  "teardown": {
+    "processes_started": 0,
+    "remote_roots_created": 0,
+    "status": "NOT_APPLICABLE_NO_PROCESS_STARTED",
+    "units_started": 0
+  }
+}

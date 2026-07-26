@@ -1,0 +1,66 @@
+{
+  "caller_viewport": {
+    "height": 240,
+    "width": 320
+  },
+  "exact_commit": "fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f",
+  "exact_tree": "f900cd86e9e8c70bef8492fb87b2315133ec6b77",
+  "format": "exact-external-caller-viewport-source-trace-v1",
+  "reference_viewport_rejected": {
+    "height": 852,
+    "launch_path": "RootSelection::reference_viewport selection-based path",
+    "reason": "not the ExternalRootSessionConfig path used by this transaction",
+    "width": 393
+  },
+  "steps": [
+    {
+      "blob": "0d30d438e55a4f7c7be2fcf7d14a450a8d0f6981",
+      "fact": "WIDTH=320 and HEIGHT=240 are passed to ExternalRootViewport::new",
+      "path": "tools/exact-native-host/src/main.rs",
+      "repository": "Expose"
+    },
+    {
+      "blob": "28b281dbdce91ce1f548a961399423788dea9e17",
+      "fact": "config.viewport.as_tuple() is written to the external bootstrap",
+      "path": "packages/exact-native-worker/src/host.rs",
+      "repository": "Exact"
+    },
+    {
+      "blob": "d2d7dbc165b5a30c78adee326bc3dcb4c9e8eb8c",
+      "fact": "the viewport is encoded and decoded without substitution",
+      "path": "packages/exact-native-worker/src/bootstrap.rs",
+      "repository": "Exact"
+    },
+    {
+      "blob": "203ed705d9c79be6c317b9bf35f2f7dd737f01d3",
+      "fact": "bootstrap.viewport is passed to LiveRoot::mount_selection_with_snapback",
+      "path": "packages/exact-native-worker/src/worker.rs",
+      "repository": "Exact"
+    },
+    {
+      "blob": "ee1de4d70b21e864e8d7ad0df52a5acf656fcef5",
+      "fact": "the decoded viewport is passed to CounterSession::mount",
+      "path": "packages/exact-native-worker/src/live_root.rs",
+      "repository": "Exact"
+    },
+    {
+      "blob": "c526c12a8795641e0075824eab6b5f7faa921245",
+      "fact": "CounterSession mounts RustNativeSession with the supplied viewport",
+      "path": "packages/exact-native-ui/src/counter.rs",
+      "repository": "Exact"
+    },
+    {
+      "blob": "848ad0176190753173b0a3ad143752d9fc383f79",
+      "fact": "RustNativeSession passes viewport to install_host(viewport)",
+      "path": "packages/exact-native-ui/src/session.rs",
+      "repository": "Exact"
+    },
+    {
+      "blob": "32cf4f385e610db792c5e8cfdfdc1c51a0ebe45a",
+      "fact": "commit_batch writes the host viewport into root style and ComputeLayout",
+      "path": "contract-native/src/host.rs",
+      "repository": "Exact"
+    }
+  ],
+  "status": "PASS"
+}

@@ -48,6 +48,18 @@ not change that. A product-channel Decision is due by 2026-08-19.
   operations. Teardown and evidence validation passed; presenter installation
   and the attended run never began. This is a reproducible blocker, not a
   successful `DeveloperPixelProof` or LLP 0143 credit.
+- **LLP 0148** (Accepted 2026-07-26; terminal Outcome 2 on 2026-07-26):
+  Ready-only successor stopped before commit or remote execution when an
+  independent frozen review found its accepted operation-29 literal
+  (`393 x 852`) disagreed with the fixed Expose caller and candidate
+  (`320 x 240`). No build, package mutation, presenter, or attended process
+  began. The integrity-valid static packet is
+  `docs/exact-developer-pixel-runs/20260726T183853Z-ubuntu-24.04/`.
+- **LLP 0149** (Draft 2026-07-26): proposed minimum correction binds both
+  Ready viewport-bearing operations to the existing caller-owned
+  `320 x 240`, adds `393 x 852` adversaries, and changes no shared viewport or
+  inherited transaction behavior. It requires exact-byte independent review
+  and fresh owner acceptance before execution.
 - Older spine: LLP 0005 (Rust), LLP 0104 (reference-phone exit criteria),
   LLP 0120 (D6 definition, pinned at acceptance), LLP 0126/0134 (bench and
   safety rules; routing owned by LLP 0138 during the reset).
@@ -146,16 +158,25 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   `docs/exact-developer-pixel-runs/20260726T120228Z-ubuntu-24.04/`.
   All mutable roots, controls, units, cgroups, and processes are gone;
   `dpkg --audit` is clean and all 159 presenter packages remain uninstalled.
+- **Current LLP 0148 successor gate:** its implementation stayed local and
+  uncommitted. A frozen exact-hash review found the accepted Ready table used
+  Exact's selection-path reference viewport `393 x 852`, while this external
+  M2 transaction explicitly supplies `320 x 240`. Changing shared dimensions
+  would have widened the accepted delta into Interactive, adapter, renderer,
+  window, and hit testing, so execution failed closed before transfer. The
+  packet above records zero remote/process/package/device activity and the
+  closed 1.51-person-hour ledger.
 - **Next Exact decisions:** the shortest route to attended developer pixels is
-  a separately reviewed successor tranche that replaces the Ready allowlist
-  with only the exact 30-operation initial-mount sequence, updates the
-  producer-derived positive/header checks, adds second-root-create and
-  child-flush-order negatives, and reruns fresh Session A before provisioning
-  the presenter. The credited path remains the separate LLP 0143 experiment:
+  exact-byte review and fresh owner acceptance of Draft LLP 0149, followed by
+  an independently frozen implementation re-review and fresh Session A before
+  presenter provisioning. Its source proof must include the complete
+  `ExternalRootSessionConfig` → bootstrap → worker → `LiveRoot` → counter →
+  `RustNativeSession` → `install_host` chain. The credited path remains the
+  separate LLP 0143 experiment:
   design and review a bootstrap-covering deny-by-default/read-exec-observing
   launcher, capture its executable/runtime bytes and capability bindings in
   both native closures, reacquire the changed lock/manifests, and obtain fresh
-  exact-byte approval. LLP 0147's unused hours and the standing
+  exact-byte approval. LLP 0147/0148 unused hours and the standing
   `expo-build-*` machine grant do not authorize either retry. Exact's public
   `ExternalRootSession`/action-receipt seam remains the required application
   boundary; Expose must not copy its private authenticated wire protocol.

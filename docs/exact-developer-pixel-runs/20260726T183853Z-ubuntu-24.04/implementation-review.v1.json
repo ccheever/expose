@@ -1,0 +1,29 @@
+{
+  "base_expose_commit": "ca06edaea3adf895e8a3e320e4bae2098a58a649",
+  "candidate": {
+    "tools/exact-native-host/developer_runner.py": {
+      "bytes": 396690,
+      "sha256": "b0534172d0a09d6ac2186712ffe345596fef04b44b07cab9cd4f5b84714ed1a3"
+    },
+    "tools/exact-native-host/src/main.rs": {
+      "bytes": 106371,
+      "sha256": "224a4d421cfd59504c2b1f5d981736c72a8b4f31727fd3f51f0a5888bbb117cf"
+    },
+    "tools/exact-native-host/test_developer_runner.py": {
+      "bytes": 203482,
+      "sha256": "4d7da34ddd516524f28dd52f6afe1a8a8d539bf081fb6513a669c8392046b2c6"
+    }
+  },
+  "checks": {
+    "cargo_fmt": "PASS",
+    "git_diff_check": "PASS",
+    "runner_fixtures": 158,
+    "runner_fixtures_status": "PASS",
+    "rustfmt": "PASS"
+  },
+  "format": "exact-developer-pixel-proof-implementation-review-v1",
+  "independent_family": "Codex (OpenAI)",
+  "review_artifact": "llp/reviews/0148-exact-initial-mount-ready-retry.implementation-codex.md",
+  "reviewed_at": "2026-07-26",
+  "status": "NOT_READY"
+}

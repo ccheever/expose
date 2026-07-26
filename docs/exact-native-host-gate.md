@@ -958,3 +958,94 @@ authorize a retry.
   fresh Session A before any presenter provisioning. Do not accept “29 or
   30.” If reconnect is later admitted, give its 29-operation snapshot a
   separate frame kind and allowlist.
+
+## LLP 0148 Exact initial-mount Ready retry
+
+<!-- @ref LLP 0148#evidence-and-outcomes — the accepted successor closes at
+the earliest reproducible pre-execution blocker and extinguishes its unused
+ceiling. -->
+
+**Accepted Plan:** pre-acceptance blob
+`d14d94c4a4a3da95c16530a12e0b3214ef86b00e`; accepted status-only blob
+`b4688597d924d5b1ad8b3d736111b1ee86b8866a`.
+
+**Acceptance record:**
+`llp/acceptance-records/2026-07-26-llp-0148-acceptance.md`.
+
+**Evidence class:** `DeveloperPixelProof`.
+`llp_0143_credited_admission=false`,
+`pinned_real_producer_host_credit=false`,
+`complete_read_set_observed=false`,
+`complete_exec_set_observed=false`, and
+`retroactive_credit_permitted=false`.
+
+**Budget:** 6.00 additive person-hours beginning
+`2026-07-26T12:50:50Z`. Waiting for user input or an interrupted turn is not
+charged. Concurrent worker time is additive. Drafting and Plan review before
+acceptance are outside the ceiling. Never rewrite a charged row; append a
+correction row when needed.
+
+### LLP 0148 append-only person-hour ledger
+
+| Start UTC | End UTC | Worker | Activity | Hours | Cumulative | Remaining | Evidence |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| 2026-07-26T12:50:50Z | 2026-07-26T12:50:50Z | Charlie Cheever / Codex | Reviewed exact-byte authority activated; no implementation, transfer, package mutation, build, or run | 0.00 | 0.00 | 6.00 | LLP 0148 acceptance record |
+| 2026-07-26T12:50:50Z | 2026-07-26T13:04:00Z | Codex Rust implementer | Exact 30-operation Ready fixture/gate, reconnect rejection, repeated-root and dirty-parent adversaries, and LLP 0148 namespace | 0.22 | 0.22 | 5.78 | frozen `main.rs` `224a4d4…`; exact child start was not retained, so the full envelope is charged conservatively |
+| 2026-07-26T12:50:50Z | 2026-07-26T13:04:00Z | Codex runner implementer | LLP 0148 authority joins, checkpoint sidecar, namespace plumbing, and host negative fixtures | 0.22 | 0.44 | 5.56 | frozen runner `b053417…`, tests `4d7da34…`; full envelope charged conservatively |
+| 2026-07-26T12:50:50Z | 2026-07-26T13:15:00Z | Codex root | Implementation supervision, source/diff audit, 158-fixture gate, acquisition tests, formatting, and complete repository check | 0.40 | 0.84 | 5.16 | 158 runner fixtures, 26 acquisition fixtures, and `./dev check` 38 pass / 5 declared skips / 0 fail |
+| 2026-07-26T13:04:00Z | 2026-07-26T13:15:00Z | Codex initial frozen reviewer | Read-only implementation review begun before turn interruption; no verdict retained | 0.18 | 1.02 | 4.98 | candidate unchanged; no remote activity |
+| 2026-07-26T18:16:00Z | 2026-07-26T18:24:25Z | Codex replacement frozen reviewer | Independent exact-hash implementation, source-chain, authority, fixture, and control-flow review | 0.14 | 1.16 | 4.84 | `NOT READY`; accepted 393x852 operation 29 disagrees with fixed caller/candidate 320x240 |
+| 2026-07-26T18:16:00Z | 2026-07-26T18:24:25Z | Codex execution-runbook reviewer | Read-only immutable-input, fresh-root, strict-key, preflight, run, tunnel, and attended-prompt reconstruction | 0.14 | 1.30 | 4.70 | execution held; no remote mutation |
+| 2026-07-26T18:16:00Z | 2026-07-26T18:24:25Z | Codex root | Resume audit, exact source trace, reviewer reconciliation, and fail-closed transaction hold | 0.14 | 1.44 | 4.56 | Plan/candidate mismatch independently reproduced; no bundle or remote root |
+| 2026-07-26T18:38:53Z | 2026-07-26T18:43:00Z | Codex root | Canonical static blocker packet, integrity validation, ledger, current-state, and host-boundary closeout | 0.07 | 1.51 | 4.49 | packet `20260726T183853Z-ubuntu-24.04`; no process, unit, package, remote, or device activity |
+
+The passive interrupted interval `2026-07-26T13:15:00Z` through
+`2026-07-26T18:16:00Z` is not charged.
+
+### LLP 0148 terminal disposition — Reproducible blocker
+
+LLP 0148 reached terminal Outcome 2 at the **frozen implementation review**
+boundary, before an implementation commit or Ubuntu execution transaction.
+
+- **Expected by accepted Plan:** Ready operation 29
+  `ComputeLayout(0, 393, 852)`.
+- **Observed in the fixed caller and frozen candidate:** Expose passes
+  `WIDTH=320`, `HEIGHT=240` to `ExternalRootSessionConfig`; pinned Exact
+  transports that exact bootstrap viewport through the worker and counter host
+  into root style and `ComputeLayout`. The candidate therefore admits
+  `ComputeLayout(0, 320, 240)`.
+- **Why it stops:** changing the shared constants would also alter the
+  two-operation Interactive frame, adapter viewport, renderer, native window,
+  and hit testing. That is outside LLP 0148's Ready-only authority. Changing
+  the reviewed Plan literal requires new exact bytes, independent review, and
+  fresh owner authority.
+- **Satisfied implementation properties:** operations 0–28, exact count and
+  order, repeated-root and dirty-parent adversaries, 29-operation reconnect
+  rejection, two-operation Interactive shape, LLP 0148 authority joins and
+  checkpoint sidecar, namespace consistency, and unchanged
+  offline/presenter/evidence/control flow.
+- **Checks:** 158 runner fixtures, 26 acquisition fixtures, Python compile,
+  Rust/Cargo formatting, whitespace checks, and `./dev check` (38 passed, 5
+  declared platform skips, 0 failed).
+- **Execution and teardown:** no implementation commit was transferred; no
+  fresh remote root, runner transaction, build, unit, process, package
+  mutation, presenter, tunnel, attended prompt, or device action started.
+  Teardown is not applicable and no residual state was created.
+- **Evidence:** integrity-valid static packet
+  `docs/exact-developer-pixel-runs/20260726T183853Z-ubuntu-24.04/`; canonical
+  receipt format
+  `exact-developer-pixel-proof-pre-execution-blocker-v1`. The full runner
+  validator is intentionally inapplicable because starting `run` to mint its
+  schema would have crossed a known-invalid execution boundary.
+- **Claim scope:** this is not successful `DeveloperPixelProof`, human
+  readability, native pointer, or LLP 0143 credited admission. The evidence
+  class is the tranche's maximum class, not an earned success claim.
+- **One bounded next experiment:** review and obtain owner acceptance for a
+  successor that changes the normative Ready viewport to the existing
+  caller-owned `320 x 240`, adds Ready negatives for the rejected
+  `393 x 852` reference viewport, changes no shared viewport or inherited
+  transaction behavior, and reruns fresh Session A before presenter
+  provisioning.
+
+This result closes LLP 0148's one slot. Its unused 4.49 hours do not carry
+forward.

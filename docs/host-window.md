@@ -139,3 +139,16 @@ admission evidence. LLP 0147's execution slot is closed. A fresh attended
 Ubuntu Exact window run requires a separately reviewed successor tranche
 whose exact producer allowlist distinguishes the 30-operation initial mount
 from any separately admitted 29-operation reconnect snapshot.
+
+Accepted LLP 0148 attempted that Ready-only successor but stopped even earlier,
+at independent frozen implementation review. Its reviewed table used Exact's
+selection-path reference viewport `393 x 852`; the fixed external M2 caller
+and candidate use `320 x 240`. No implementation commit, transfer, build,
+presenter, window, or attended prompt began. The static terminal packet is
+`docs/exact-developer-pixel-runs/20260726T183853Z-ubuntu-24.04/`.
+
+Draft LLP 0149 is the proposed minimum correction: retain the existing shared
+`320 x 240` caller/Interactive/adapter/renderer/window behavior, bind the
+30-operation Ready frame to that viewport, and reject `393 x 852` as an
+adversarial fixture. It earns no observation by being drafted and cannot start
+an attended Ubuntu window until exact-byte review and fresh owner acceptance.
