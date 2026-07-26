@@ -593,8 +593,33 @@ def reject_injection_environment(environment: Mapping[str, str]) -> None:
     require(not rejected, "ambient build-injection environment is set: " + ", ".join(rejected))
 
 
-def closed_git_environment() -> dict[str, str]:
+def closed_git_environment(safe_directory: Path) -> dict[str, str]:
+    """Return closed Git configuration for one explicitly admitted root."""
+
+    safe = os.fspath(safe_directory)
+    require(
+        safe_directory.is_absolute() and "\0" not in safe and "*" not in safe,
+        "Git safe.directory must be one exact absolute path",
+    )
+    try:
+        canonical = safe_directory.resolve(strict=True)
+    except OSError as exc:
+        raise AcquisitionError(
+            f"Git safe.directory cannot be resolved: {safe_directory}: {exc}"
+        ) from exc
+    require(
+        canonical == safe_directory and canonical.is_dir(),
+        "Git safe.directory must be one canonical directory",
+    )
     return {
+        # @ref LLP 0147#developer-execution-boundary — the root controller must be
+        # able to verify the unprivileged owner's transferred checkout without
+        # trusting a wildcard or persistent host configuration.
+        # @ref LLP 0143#fixed-exact-input — this ownership exception never
+        # substitutes for the commit/tree/full-worktree identity checks below.
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "safe.directory",
+        "GIT_CONFIG_VALUE_0": safe,
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "HOME": "/nonexistent",
@@ -655,7 +680,7 @@ class GitRepository:
         return run_checked(
             [str(self.git), "-C", str(self.root), *arguments],
             cwd=self.root,
-            environment=closed_git_environment(),
+            environment=closed_git_environment(self.root),
             label=f"{self.label} git {' '.join(arguments[:2])}",
             maximum_stdout=maximum,
             timeout=120,

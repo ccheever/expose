@@ -48,6 +48,82 @@ class FakeRepository:
 
 
 class AcquisitionUnitTests(unittest.TestCase):
+    def test_git_environment_admits_only_the_exact_repository_root(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve(strict=True) / "exact-admitted-root"
+            root.mkdir()
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "GIT_CONFIG_COUNT": "9",
+                    "GIT_CONFIG_KEY_0": "include.path",
+                    "GIT_CONFIG_VALUE_0": "/tmp/ambient",
+                    "GIT_CONFIG_GLOBAL": "/tmp/ambient-global",
+                    "GIT_CONFIG_SYSTEM": "/tmp/ambient-system",
+                },
+            ):
+                environment = acquire.closed_git_environment(root)
+            self.assertEqual(
+                environment,
+                {
+                    "GIT_CONFIG_COUNT": "1",
+                    "GIT_CONFIG_KEY_0": "safe.directory",
+                    "GIT_CONFIG_VALUE_0": str(root),
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": "/dev/null",
+                    "HOME": "/nonexistent",
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "TZ": "UTC",
+                },
+            )
+            self.assertNotIn("*", environment.values())
+            for rejected in (Path("relative"), Path("*"), Path("/tmp/*")):
+                with self.subTest(rejected=rejected), self.assertRaisesRegex(
+                    acquire.AcquisitionError, "one exact absolute path"
+                ):
+                    acquire.closed_git_environment(rejected)
+            alias = root.parent / "alias"
+            os.symlink(root, alias)
+            with self.assertRaisesRegex(
+                acquire.AcquisitionError, "one canonical directory"
+            ):
+                acquire.closed_git_environment(alias)
+
+    def test_git_repository_scopes_safe_directory_per_command(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve(strict=True)
+            roots = (base / "exact-repo-a", base / "exact-repo-b")
+            for root in roots:
+                root.mkdir()
+            with mock.patch.object(
+                acquire, "run_checked", return_value=b"admitted"
+            ) as checked:
+                outputs = [
+                    acquire.GitRepository(
+                        Path("/usr/bin/git"), root, f"fixture-{index}"
+                    ).command("rev-parse", "HEAD")
+                    for index, root in enumerate(roots)
+                ]
+            self.assertEqual(outputs, [b"admitted", b"admitted"])
+            self.assertEqual(len(checked.call_args_list), 2)
+            for call, root, sibling in zip(
+                checked.call_args_list, roots, reversed(roots)
+            ):
+                self.assertEqual(
+                    call.args[0],
+                    ["/usr/bin/git", "-C", str(root), "rev-parse", "HEAD"],
+                )
+                self.assertEqual(call.kwargs["cwd"], root)
+                environment = call.kwargs["environment"]
+                self.assertEqual(environment["GIT_CONFIG_COUNT"], "1")
+                self.assertEqual(
+                    environment["GIT_CONFIG_KEY_0"], "safe.directory"
+                )
+                self.assertEqual(environment["GIT_CONFIG_VALUE_0"], str(root))
+                self.assertNotIn(str(sibling), environment.values())
+
     def test_acquire_source_has_no_duplicate_literal_dict_keys(self) -> None:
         tree = ast.parse((ROOT / "acquire.py").read_text(encoding="utf-8"))
         duplicates: list[str] = []
