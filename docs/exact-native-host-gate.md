@@ -4,7 +4,7 @@
 ledger for the bounded Exact producer-to-Expose host vertical -->
 
 **Plan status:** Accepted
-**Execution state:** `INTEGRATION_INPUTS_AWAITING_OWNER`
+**Execution state:** `OWNER_APPROVED_BUILD_PREFLIGHT_PENDING`
 **Owner:** Charlie Cheever
 **Budget:** 40.00 person-hours hard cap; 11.78 cumulatively consumed (6.97
 before the first reopening), 28.22 remains available; the cap does not reset
@@ -26,7 +26,7 @@ before the first reopening), 28.22 remains available; the cap does not reset
 | V3 failed transaction receipt | `docs/exact-native-host-runs/20260725T232507Z-initial-acquisition-v3/receipt.v1.json` |
 | V4 failed transaction receipt | `docs/exact-native-host-runs/20260725T235310Z-initial-acquisition-v4/receipt.v1.json` |
 | V5 successful transaction receipt | `docs/exact-native-host-runs/20260726T002924Z-initial-acquisition-v5/receipt.v1.json` |
-| Pending integration-input acceptance record | `llp/acceptance-records/2026-07-26-llp-0143-integration-inputs.md` |
+| Approved integration-input record | `llp/acceptance-records/2026-07-26-llp-0143-integration-inputs.md`; approved pre-approval blob `d1452ae10d3f4382fe601638ce414ab425261238` |
 
 At `2026-07-25T19:16:40Z`, Charlie Cheever explicitly accepted the exact Plan
 blob and separately authorized:
@@ -531,15 +531,17 @@ permitted or needed for these inputs.
   transaction process remains, and no integration compilation, linking,
   binary generation, or integration execution occurred.
 
-The exact-byte decision packet is the pending acceptance record named in
-`Fixed authority`. Acquisition authorization is not byte approval. Until
-Charlie Cheever explicitly approves that record, the execution state remains:
+At `2026-07-26T02:03:00Z`, Charlie Cheever explicitly approved the exact
+pre-approval record blob
+`d1452ae10d3f4382fe601638ce414ab425261238` and authorized the Accepted Plan's
+offline integration build and evidence run. The acquisition campaign remains
+closed, and all approved bytes remain immutable. The next state is:
 
 ```text
-execution_state=INTEGRATION_INPUTS_AWAITING_OWNER
-compile_authority=ABSENT
-link_authority=ABSENT
-integration_run_authority=ABSENT
+execution_state=OWNER_APPROVED_BUILD_PREFLIGHT_PENDING
+compile_authority=PRESENT_ONLY_UNDER_ACCEPTED_FAIL_CLOSED_RUNNER
+link_authority=PRESENT_ONLY_UNDER_ACCEPTED_FAIL_CLOSED_RUNNER
+integration_run_authority=PRESENT_ONLY_UNDER_ACCEPTED_FAIL_CLOSED_RUNNER
 ```
 
 ## Append-only person-hour ledger
@@ -619,6 +621,7 @@ needed.
 | 2026-07-26T00:32:09Z | 2026-07-26T00:37:33Z | Codex v5 semantic auditor | Read-only lock/graph/selection/manifest/full-closure semantic verification | 0.09 | 11.37 | 28.63 | PASS; no byte-approval blocker |
 | 2026-07-26T00:32:11Z | 2026-07-26T00:38:31Z | Codex v5 byte-inventory auditor | Read-only exact-byte, CAS namespace, source/output-set, and no-build inventory | 0.11 | 11.48 | 28.52 | PASS; acquisition and review copies byte-identical |
 | 2026-07-26T00:24:00Z | 2026-07-26T00:42:00Z | Codex root | V5 fresh-root/preflight/exactly-once invocation, evidence freeze, independent-audit coordination, and owner packet | 0.30 | 11.78 | 28.22 | v5 receipt and pending acceptance record above; no compile/link/run |
+| 2026-07-26T02:03:00Z | 2026-07-26T02:03:00Z | Charlie Cheever / Codex | Exact v5 integration-input approval and offline build/evidence authorization recorded | 0.00 | 11.78 | 28.22 | approved pre-approval record blob `d1452ae10d3f4382fe601638ce414ab425261238` |
 
 ### Pre-acquisition checkpoint A
 
