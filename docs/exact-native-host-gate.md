@@ -6,8 +6,8 @@ ledger for the bounded Exact producer-to-Expose host vertical -->
 **Plan status:** Accepted
 **Execution state:** `OWNER_APPROVED_BUILD_PREFLIGHT_PENDING`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours hard cap; 11.96 cumulatively consumed (6.97
-before the first reopening), 28.04 remains available; the cap does not reset
+**Budget:** 40.00 person-hours hard cap; 13.35 cumulatively consumed (6.97
+before the first reopening), 26.65 remains available; the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -625,6 +625,14 @@ needed.
 | 2026-07-26T02:01:55.272Z | 2026-07-26T02:01:55.272Z | Charlie Cheever / Codex | Timestamp correction: owner approval was received at this retained message UTC; the preceding `02:03:00Z` row is the later recording time | 0.00 | 11.78 | 28.22 | exact owner message; authority and approved blob unchanged |
 | 2026-07-26T02:03:49.776Z | 2026-07-26T02:07:32.597Z | Codex approval auditor | Read-only approval text, frozen blob/input, timestamp, and authority-scope audit | 0.06 | 11.84 | 28.16 | immutable bytes/scope PASS; timestamp blocker corrected above |
 | 2026-07-26T02:01:55.272Z | 2026-07-26T02:09:00Z | Codex root | Approval recording, governing-LLP orientation, authority audit coordination, and timestamp correction | 0.12 | 11.96 | 28.04 | approval record; no build/network/device action |
+| 2026-07-26T02:06:43Z | 2026-07-26T02:10:22Z | Codex admission-capability reviewer | Read-only macOS/Ubuntu confinement and complete read/execute-observation feasibility audit | 0.06 | 12.02 | 27.98 | no admitted launcher in either approved native closure |
+| 2026-07-26T02:06:45Z | 2026-07-26T02:15:09.650204Z | Codex adapter/input mapper | Read-only credited-entrypoint, Exact public-API, adapter, and integration-manifest identity audit | 0.14 | 12.16 | 27.84 | identified the canonical-template identity join |
+| 2026-07-26T02:06:45Z | 2026-07-26T02:14:48Z | Codex window-parity auditor | Read-only credited window/golden reachability and accepted-graph audit | 0.14 | 12.30 | 27.70 | no real-producer parity entrypoint in approved bytes |
+| 2026-07-26T02:18:50Z | 2026-07-26T02:22:39Z | Codex credited-preflight reviewer | Independent read-only fixed-input admission order, launcher authority, fixture, and Outcome-2 evidence review | 0.06 | 12.36 | 27.64 | source/admission Outcome 2 independently confirmed |
+| 2026-07-26T02:36:01Z | 2026-07-26T02:42:48Z | Codex credited-runner code reviewer | Independent read-only provenance, durability, and fail-closed control-flow review | 0.11 | 12.47 | 27.53 | must-fix findings resolved before transaction |
+| 2026-07-26T02:36:01Z | 2026-07-26T02:42:58.317267Z | Codex credited-runner fixture reviewer | Independent read-only negative-fixture, evidence-race, and claim-scope review | 0.12 | 12.59 | 27.41 | must-fix findings resolved before transaction |
+| 2026-07-26T02:09:00Z | 2026-07-26T02:51:00Z | Codex root | Approved-input feasibility probes, fail-closed runner and durability fixtures, independent-review fixes, and full 89-fixture host/static regression | 0.70 | 13.29 | 26.71 | `credited_runner.py`; no Cargo/build/network/device transaction |
+| 2026-07-26T02:51:00Z | 2026-07-26T02:54:31Z | Codex root | Repository-wide host/static validation before credited-runner freeze | 0.06 | 13.35 | 26.65 | `./dev check`: 37 pass, 5 declared skips, 0 fail |
 
 ### Pre-acquisition checkpoint A
 

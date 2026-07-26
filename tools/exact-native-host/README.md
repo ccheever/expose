@@ -23,6 +23,67 @@ The gate has three deliberately separate phases:
 3. Only the later credited command may compile and execute, always locked,
    offline, and inside the admitted read/execute boundary.
 
+## Credited-run admission
+
+Owner approval activates the fail-closed admission check; it does not waive
+any remaining Plan constraint. `credited_runner.py` verifies the accepted Plan
+and approval blobs, pristine explicit Expose/Exact roots, every approved input
+identity and dependency manifest, and the complete Cargo/native closure
+manifests. It then requires an owner-approved, closure-bound launcher that
+covers its own bootstrap, denies unapproved filesystem/process activity, and
+completely observes successful reads, directory enumeration, executable
+mapping, and execution with zero-drop evidence.
+
+The approved V5 bytes contain no such launcher or capability binding. The
+current exact result is therefore
+`SANDBOX_CAPABILITY_UNAPPROVED` at LLP 0143's `source/admission` Outcome-2
+boundary. Its fixed control flow stops before rendering a generated manifest
+or requesting Cargo, rustc, a compiler, linker, integration binary, Exact
+worker, SSH, network, or device activity. Because the absent wrapper is also
+the required complete process observer, the non-credit receipt deliberately
+records activity counts as unobserved rather than claiming independently
+observed zeros. Ambient `sandbox-exec`, `strace`, `unshare`, or a similarly
+named header/manpage cannot satisfy byte admission.
+
+From a pristine checkout of the final Expose source commit, the read-only
+preflight is:
+
+```sh
+env -i \
+  HOME=/nonexistent \
+  PATH=/usr/bin:/bin \
+  LANG=C \
+  LC_ALL=C \
+  TZ=UTC \
+  PYTHONDONTWRITEBYTECODE=1 \
+  /Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python \
+  -I -B tools/exact-native-host/credited_runner.py preflight \
+  --expose-root /absolute/pristine/expose \
+  --exact-root /absolute/pristine/exact-fc8775a \
+  --cargo-cas-root /Users/ccheever/expose-build/llp0143/cargo-cas-v5 \
+  --native-cas-root /Users/ccheever/expose-build/llp0143/native-cas-v5 \
+  --git /usr/bin/git
+```
+
+After that read-only command reports the expected blocker, the durable
+evidence form is the same command with `run` in place of `preflight` and one
+additional argument:
+
+```text
+--evidence-dir /absolute/initially-absent/evidence-directory
+```
+
+`run` requires isolated Python and binds its executing script to the same
+pristine Expose root it attests. It rejects an evidence directory that
+overlaps Expose, Exact, or either CAS, then retains directory descriptors while
+creating and fsyncing an exclusive `started.v1.json` before admission and an
+exclusive canonical `receipt.v1.json` at the terminal boundary. A reused,
+noncanonical, swapped, or symlinked evidence root, or any durable-write
+failure, cannot produce an Outcome-2 claim.
+
+<!-- @ref LLP 0143#hermetic-integration-build — missing approved confinement
+is a pre-Cargo blocker, never permission to fall back to ambient tracing. -->
+
 The checked-in `Cargo.integration.toml.in` uses two placeholders. The
 acquisition/verifier replaces them with TOML-escaped canonical roots only
 after source admission. Generated workspaces and Cargo state live outside both
@@ -55,7 +116,7 @@ Run the acquisition-tool fixtures, which use only temporary fake roots and
 executables:
 
 ```sh
-python3 -m unittest discover -s tools/exact-native-host -p 'test_*.py' -v
+scripts/test-exact-native-host-gate.sh
 ```
 
 <!-- @ref LLP 0143#initial-integration-input-approval — acquisition must stop
