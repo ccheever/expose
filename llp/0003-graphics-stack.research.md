@@ -442,6 +442,57 @@ becoming the primary funder/maintainer of Vello-on-mobile-GPUs — a
 staffing decision, not a library pick. "Track Vello" therefore mostly
 means tracking whether its mobile path gains a sponsor.
 
+**Momentum evidence (measured 2026-07-26).** Repo/registry data and a
+qualitative sweep, to answer "is Linebender a train losing steam?":
+
+- *Linebender output is at an all-time high, not declining.* vello 2026-H1
+  = 256 commits (highest half-year ever); parley 2026-H1 = 116 commits /
+  29 authors (both records); 10 vello-family release tags in the first
+  5.5 months of 2026; crates.io 90-day download slopes strongly up
+  (vello_cpu +151%, parley +74%, vello +105%) while skia-safe is flat
+  (+12%, and only 20% of its lifetime downloads are recent vs 57–80% for
+  the vello crates). vello's reverse-dependency count (57) already
+  matches skia-safe's (55) despite a 5-year head start for the latter.
+- *But the energy moved off the original bet.* Sparse strips vs the
+  classic GPU-compute crate: 220 vs 20 commits in 2026-H1; 28 vs 0 in
+  July 2026. The compute renderer — the architecturally radical part —
+  is in maintenance; what's thriving is a CPU-first/hybrid renderer
+  shaped by Canva's web-editor needs (downlevel GPUs, WebGL). Canva
+  authors now dominate the contributor list (~5 FTE-equivalents incl.
+  Levien and McNab; first Canva commit lands the same week sparse_strips
+  appears). Funding is again single-patron (Google→Canva) plus two NLnet
+  Parley grants; comms cadence dropped monthly→quarterly; no 1.0 or API-
+  stability roadmap exists (sparse strips is 0.0.x, vello_api self-
+  describes as short-term-experiments only).
+- *Adoption is real but confined to pre-1.0 Rust projects.* Servo deleted
+  raqote and is Vello-only for canvas (Mar 2026); Dioxus 0.7 shipped
+  Dioxus Native on Blitz/Vello; Bevy adopted Parley (text, not renderer);
+  Slint has a community feature request, no commitment; Zed still
+  bespoke. Zero mainstream-product adoptions. Xilem — the GUI layer — is
+  the genuinely slow car: no release since Oct 2025, still self-described
+  alpha.
+- *The Rust text/font layer is a separate, faster train.* Chrome shipped
+  fontations/skrifa for all font parsing and deleted FreeType from Blink
+  (Chrome 145); Google funds that stack independent of Linebender's
+  renderer; HarfRust is at parity but not yet in Chrome (pixel-identical
+  rebaseline required). Betting on Rust text plumbing is now the
+  consensus industry direction; betting on the Rust renderer is not.
+- *Skia/Graphite is executing on schedule at planetary scale.* Mac
+  default 2025, Windows default in Chromium builds 2026, Android
+  trailing; ~78 commits/week steady; Skia itself is absorbing Rust
+  components (skrifa inside Skia's font path). The weak link is the
+  boarding ramp, not the train: rust-skia is ~one maintainer
+  (~85–90% of commits) with flat activity, and Graphite bindings remain
+  a single-contributor exploration (Jan 2026, unlanded).
+
+Net: Vello is not losing steam — it is gaining steam *toward a different
+destination* (web/CPU/downlevel), with nobody funded to drive it toward
+mobile GPU. The "wrong train" risk for Expose is misdirection, not
+abandonment. Meanwhile the appealing "Rust instead of C++" property is
+partially separable: the text/font layer (skrifa/ICU4X/Parley-class) is
+winning industry-wide and usable with Skia, without betting the
+rasterizer.
+
 **Chromium ships on Expose (LLP 0016), which tilts everything further
 toward Skia.** (1) Chromium statically links its own Skia, so a Vello
 system renderer never yields a Skia-free OS — the "pure Rust stack, no
