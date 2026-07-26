@@ -55,15 +55,16 @@ not change that. A product-channel Decision is due by 2026-08-19.
   (`320 x 240`). No build, package mutation, presenter, or attended process
   began. The integrity-valid static packet is
   `docs/exact-developer-pixel-runs/20260726T183853Z-ubuntu-24.04/`.
-- **LLP 0149** (Accepted 2026-07-26; frozen implementation review READY
-  2026-07-26): the caller-viewport Ready successor binds both viewport-bearing
-  Ready operations to Expose's fixed `320 x 240`, rejects Exact's `393 x 852`
-  selection-path reference viewport, and changes no shared viewport or
-  inherited transaction behavior. Its exact three-file implementation is
-  committed and read back at the identities recorded in
-  `docs/exact-native-host-gate.md`. No transfer, remote mutation, build,
-  package mutation, presenter, window, attended prompt, or device action has
-  begun; no `DeveloperPixelProof` or LLP 0143 credit has been earned.
+- **LLP 0149** (Accepted 2026-07-26; terminal Outcome 2 on 2026-07-26):
+  the frozen implementation review passed, the pinned integration built
+  offline, and all 27 self-checks passed. Real Session A then stopped on the
+  first property-order mismatch: operation 12 was Rust `contract-native`'s
+  `testId="rust-counter-increment"`, while Expose's synthetic allowlist used
+  the separate TypeScript encoder order and expected
+  `accessibilityLabel="Increment"`. Teardown and evidence validation passed;
+  presenter installation, Session B, the attended window, and device work
+  never began. The terminal packet is
+  `docs/exact-developer-pixel-runs/20260726T202050Z-ubuntu-24.04/`.
 - Older spine: LLP 0005 (Rust), LLP 0104 (reference-phone exit criteria),
   LLP 0120 (D6 definition, pinned at acceptance), LLP 0126/0134 (bench and
   safety rules; routing owned by LLP 0138 during the reset).
@@ -170,16 +171,18 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   window, and hit testing, so execution failed closed before transfer. The
   packet above records zero remote/process/package/device activity and the
   closed 1.51-person-hour ledger.
-- **Next Exact action:** under Accepted LLP 0149, and only after the READY
-  implementation artifact, exact three-file implementation commit/tree, and
-  append-only ledger/status packet have been committed and read back,
-  re-attest all fixed authority, source, Cargo, native, presenter, and host
-  inputs, then transfer and run fresh Session A before presenter provisioning.
-  Any identity or preflight drift stops before remote mutation. The frozen
-  review covers the complete `ExternalRootSessionConfig` → bootstrap → worker
-  → `LiveRoot` → counter → `RustNativeSession` → `install_host` →
-  root-style/`ComputeLayout` chain. The credited path remains the separate LLP
-  0143 experiment:
+- **Next Exact action:** LLP 0149's slot is closed. A separately reviewed
+  Ready-only successor should reorder operations 12–14 to Rust
+  `contract-native`'s `testId`, `accessibilityLabel`, `accessibilityRole`
+  order, correct the reconnect negative, reject the old TypeScript order and
+  other permutations, pin the five ordering-authority blobs, and add
+  host/static parity against the real pinned Rust producer so a hand-authored
+  fixture cannot validate only its own matcher. The operation count,
+  topology, styles, two-operation Interactive frame, caller viewport,
+  authority, inputs, offline boundary, presenter policy, evidence schema, and
+  non-credit fields remain fixed. It needs fresh reviewed Plan bytes and owner
+  authority before another Ubuntu transaction. The credited path remains the
+  separate LLP 0143 experiment:
   design and review a bootstrap-covering deny-by-default/read-exec-observing
   launcher, capture its executable/runtime bytes and capability bindings in
   both native closures, reacquire the changed lock/manifests, and obtain fresh

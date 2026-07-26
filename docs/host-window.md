@@ -147,13 +147,13 @@ and candidate use `320 x 240`. No implementation commit, transfer, build,
 presenter, window, or attended prompt began. The static terminal packet is
 `docs/exact-developer-pixel-runs/20260726T183853Z-ubuntu-24.04/`.
 
-Accepted LLP 0149 is the minimum caller-viewport correction: retain the shared
-`320 x 240` caller/Interactive/adapter/renderer/window behavior, bind the
-30-operation Ready frame to that viewport, and reject `393 x 852` adversaries.
-Its exact three-file implementation passed the mandatory independent frozen
-review and is committed and read back at the identities recorded in
-`docs/exact-native-host-gate.md`. That READY result is static authorization
-evidence only: no transfer, Session A, presenter installation, window,
-attended prompt, or pixel observation has occurred. A fresh attended Ubuntu
-Exact window remains gated on exact re-attestation, fresh successful Session
-A, and the unchanged presenter/Session B protocol.
+Accepted LLP 0149 reached terminal Outcome 2 before presentation. Its frozen
+review, offline build, exact re-attestations, and 27 self-checks passed, but
+real Session A exposed a property-order mismatch at operation 12: Rust
+`contract-native` emitted the increment button's `testId` first, while the
+synthetic Expose fixture used the separate TypeScript encoder order and
+expected `accessibilityLabel`. The runner tore down cleanly and finalized
+`docs/exact-developer-pixel-runs/20260726T202050Z-ubuntu-24.04/`. No
+presenter package, Xfce/TigerVNC display, Session B, tunnel, attended prompt,
+native-pointer observation, or pixel claim began. A new window attempt
+requires a separately reviewed Ready-only successor and fresh owner authority.

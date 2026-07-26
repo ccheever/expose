@@ -1075,9 +1075,8 @@ charged. Concurrent worker time is additive. Drafting and Plan review before
 acceptance are outside the ceiling. Never rewrite a charged row; append a
 correction row when needed.
 
-**Execution state:** `IMPLEMENTATION_READY_PRE_REMOTE`; the exact reviewed
-implementation is committed and read back, and no LLP 0149 transfer or remote
-mutation has begun.
+**Execution state:** `TERMINAL_OUTCOME_2_REPRODUCIBLE_BLOCKER`; the accepted
+slot is closed and its unused ceiling does not authorize a retry.
 
 ### LLP 0149 append-only person-hour ledger
 
@@ -1088,6 +1087,9 @@ mutation has begun.
 | 2026-07-26T19:19:36Z | 2026-07-26T19:41:30Z | Codex delta mapper | Independent read-only complete-diff and allowed-delta map; exact completion timestamp was not retained, so the full envelope through frozen-review start is charged conservatively | 0.37 | 1.18 | 3.82 | exact diff `c9961e8…`, 52,620 bytes; no edits or remote access |
 | 2026-07-26T19:41:30Z | 2026-07-26T20:05:02Z | Codex frozen reviewer and source/closeout crosschecker | Independent exact-hash implementation review, eight-hop source proof, LLP 0148 closeout audit, host/static corpus, cached offline build, strict Clippy, and self-check validation; both-worker full envelope charged conservatively because the child interval was not retained | 0.78 | 1.96 | 3.04 | unqualified READY; implementation-review artifact `8c004c0…`; no edits or remote access |
 | 2026-07-26T19:42:28Z | 2026-07-26T20:05:02Z | Codex runbook/status auditors | Read-only exact execution-command derivation and accepted-state reconciliation; workers were nonoverlapping, but their transition timestamp was not retained, so the full combined envelope is charged conservatively | 0.38 | 2.34 | 2.66 | strict-key/preflight runbook and minimal two-commit status reconciliation; no edits or remote access |
+| 2026-07-26T20:05:02Z | 2026-07-26T20:34:05Z | Codex root | Strict-key host/input/package preflights, hash-attested transfer, same-root handoff correction, official offline run supervision, post-run residual audit, evidence return/validation, root-cause proof, and terminal-packet authoring | 0.48 | 2.82 | 2.18 | terminal packet `20260726T202050Z-ubuntu-24.04`; presenter/Session B not reached |
+| 2026-07-26T20:12:19Z | 2026-07-26T20:17:50Z | Codex handoff auditor | Independent read-only ruling on pre-clone `git bundle verify` context failure and exact same-root correction requirements | 0.09 | 2.91 | 2.09 | `CONTINUE_SAME_ROOT`; corrected handoff passed at `20:17:52Z`; no edits or remote access |
+| 2026-07-26T20:21:12Z | 2026-07-26T20:34:05Z | Codex outcome and property-order auditors | Independent packet/claim/teardown closeout plus pinned Rust-versus-TypeScript property-order trace; both-worker full envelope charged conservatively because exact child starts were not retained | 0.43 | 3.34 | 1.66 | packet valid; Rust ordering-authority blobs and narrow successor boundary identified; no edits or remote access |
 
 ### LLP 0149 frozen implementation checkpoint — READY
 
@@ -1131,3 +1133,83 @@ to the reviewed implementation commit.
   LLP 0143 credit.
 - **Next boundary:** commit and read back this review/status packet, then
   perform fresh exact-input and host preflights before the first transfer.
+
+### LLP 0149 terminal disposition — Reproducible blocker
+
+LLP 0149 reached terminal Outcome 2 at the official Session A
+`automated-session` boundary.
+
+- **Transaction:** the single fresh remote root was
+  `/home/ccheever/expose-build/llp0149/20260726T201033Z`; the runner began at
+  `2026-07-26T20:19:34.899759Z` and finalized at
+  `2026-07-26T20:20:50.011429Z`.
+- **Satisfied boundaries:** strict host/input/presenter-package preflights,
+  authority and immutable-input re-attestation, offline materialization and
+  build, post-build re-attestation, and all 27 binary self-checks passed.
+  Expose execution commit/tree were
+  `4adf3a46018231e39123ce0d3afc7df7c0ff6db7` /
+  `c981e6795b2e87b65130a13fa93adff64f69dfe5`; Exact remained
+  `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` /
+  `f900cd86e9e8c70bef8492fb87b2315133ec6b77`.
+- **Earliest blocker:** `SESSION_A_FAILED`; expected exit 0, observed exit 1.
+  The real 30-operation Ready frame matched operations 0–11, then emitted
+  operation 12 as
+  `SetProp(4, testId="rust-counter-increment")`. The reviewed synthetic
+  allowlist expected
+  `SetProp(4, accessibilityLabel="Increment")`. Session stderr SHA-256 is
+  `66cd40ed235528e34681e61dd4cf323e397fbe42fcead6f1abb120deaad1377f`.
+- **Root cause:** Expose copied the separate TypeScript encoder-table order
+  (`accessibilityLabel`, `accessibilityRole`, `testId`) into a transaction
+  whose real producer is Rust `contract-native`. Pinned `counter.rs`
+  `c526c12a8795641e0075824eab6b5f7faa921245`, `reconcile.rs`
+  `8f3f2faa304299acf293f2e6ddc804c8d8105d1a`, `stylenorm.rs`
+  `f33636d5b2b560096037ef3984e92c7a757da28b`,
+  `contract-native/Cargo.toml`
+  `599b5b6c481b577d2c4b6e95561accd722cec55b`, and `host.rs`
+  `32cf4f385e610db792c5e8cfdfdc1c51a0ebe45a` prove the Rust order is
+  `testId`, `accessibilityLabel`, `accessibilityRole`, then `BindEvent`.
+  Returned Cargo metadata confirms `serde_json` `indexmap,preserve_order`.
+  The packet dynamically observes only the first mismatch; operations 13–29
+  remain runtime-unobserved even though the pinned source/build graph proves
+  their expected sequence.
+- **Handoff disclosure:** the transferred 8,778,715-byte bundle SHA-256
+  `ad0236961d7327ee6fc2fe4c592bd1b37e3d65a7b77ce61edda90613c2f15282`
+  first hit an auxiliary pre-clone `git bundle verify` invocation-context
+  error (`need a repository to verify a bundle`). The root then contained
+  only that verified regular bundle. Independent audit required continuation
+  in the same root; one clone, repository-relative bundle verification,
+  strict `git fsck`, commit/tree/blob, and clean-status readback passed from
+  `20:17:50Z` through `20:17:52Z`. No replacement root or hidden retry was
+  used.
+- **Teardown:** Session A's unit stopped/reset with status `PASS` and final
+  `not-found/inactive/dead`, PID 0, empty cgroup, and no fallback kill. The
+  workspace, Cargo home, target, root control, units, cgroups, and related
+  processes are absent. The runner stopped before presenter staging or apt.
+  A separate strict-key read-only post-run audit found `dpkg --audit` clean,
+  all 159 presenter packages absent, no display `:42` socket, and no port
+  59042 listener.
+- **Evidence:** the checked-in packet is
+  `docs/exact-developer-pixel-runs/20260726T202050Z-ubuntu-24.04/`.
+  The remote original's 19-artifact `SHA256SUMS` SHA-256 is
+  `032f400a64f60e8860b0d22564a4ecfc6b637f03960eaa8d131c9448e9034aa4`;
+  the checked-in 20-entry sums including README have SHA-256
+  `49717dcbac7b9221f7e85c68b7fab9fb751e9fabba52720603a991644c566b9c`.
+  Receipt SHA-256 is
+  `c814c5c54b762a02de0d37e734d7da439b51c1c00bb7d1739d21586ebf7d96c0`.
+  Every checksum passes and the canonical validator reports
+  `EVIDENCE_VALID`.
+- **Claim scope:** no presenter, Xfce/TigerVNC, Session B, window, capture,
+  tunnel, attended prompt, native-pointer observation, or device action began.
+  This is not successful `DeveloperPixelProof`, observation evidence,
+  human-readability evidence, or LLP 0143 credit.
+- **One bounded next experiment:** a separately reviewed Ready-only successor
+  reorders operations 12–14 to the pinned Rust order, corrects the reconnect
+  negative, rejects the old TypeScript order and other permutations, pins the
+  five ordering-authority blobs above, and compares the hand-authored
+  allowlist with the real pinned Rust producer in host/static validation.
+  Operation count, topology, styles, Interactive, viewport, authority,
+  immutable inputs, offline boundary, presenter policy, evidence schema, and
+  non-credit fields remain unchanged.
+
+This result closes LLP 0149's one slot at 3.34 additive person-hours. Its
+unused 1.66 hours do not carry forward.
