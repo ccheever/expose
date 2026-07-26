@@ -6,8 +6,8 @@ ledger for the bounded Exact producer-to-Expose host vertical -->
 **Plan status:** Accepted
 **Execution state:** `OWNER_APPROVED_BUILD_PREFLIGHT_PENDING`
 **Owner:** Charlie Cheever
-**Budget:** 40.00 person-hours hard cap; 11.78 cumulatively consumed (6.97
-before the first reopening), 28.22 remains available; the cap does not reset
+**Budget:** 40.00 person-hours hard cap; 11.96 cumulatively consumed (6.97
+before the first reopening), 28.04 remains available; the cap does not reset
 **Phone/device scope:** none
 
 ## Fixed authority
@@ -531,7 +531,7 @@ permitted or needed for these inputs.
   transaction process remains, and no integration compilation, linking,
   binary generation, or integration execution occurred.
 
-At `2026-07-26T02:03:00Z`, Charlie Cheever explicitly approved the exact
+At `2026-07-26T02:01:55.272Z`, Charlie Cheever explicitly approved the exact
 pre-approval record blob
 `d1452ae10d3f4382fe601638ce414ab425261238` and authorized the Accepted Plan's
 offline integration build and evidence run. The acquisition campaign remains
@@ -622,6 +622,9 @@ needed.
 | 2026-07-26T00:32:11Z | 2026-07-26T00:38:31Z | Codex v5 byte-inventory auditor | Read-only exact-byte, CAS namespace, source/output-set, and no-build inventory | 0.11 | 11.48 | 28.52 | PASS; acquisition and review copies byte-identical |
 | 2026-07-26T00:24:00Z | 2026-07-26T00:42:00Z | Codex root | V5 fresh-root/preflight/exactly-once invocation, evidence freeze, independent-audit coordination, and owner packet | 0.30 | 11.78 | 28.22 | v5 receipt and pending acceptance record above; no compile/link/run |
 | 2026-07-26T02:03:00Z | 2026-07-26T02:03:00Z | Charlie Cheever / Codex | Exact v5 integration-input approval and offline build/evidence authorization recorded | 0.00 | 11.78 | 28.22 | approved pre-approval record blob `d1452ae10d3f4382fe601638ce414ab425261238` |
+| 2026-07-26T02:01:55.272Z | 2026-07-26T02:01:55.272Z | Charlie Cheever / Codex | Timestamp correction: owner approval was received at this retained message UTC; the preceding `02:03:00Z` row is the later recording time | 0.00 | 11.78 | 28.22 | exact owner message; authority and approved blob unchanged |
+| 2026-07-26T02:03:49.776Z | 2026-07-26T02:07:32.597Z | Codex approval auditor | Read-only approval text, frozen blob/input, timestamp, and authority-scope audit | 0.06 | 11.84 | 28.16 | immutable bytes/scope PASS; timestamp blocker corrected above |
+| 2026-07-26T02:01:55.272Z | 2026-07-26T02:09:00Z | Codex root | Approval recording, governing-LLP orientation, authority audit coordination, and timestamp correction | 0.12 | 11.96 | 28.04 | approval record; no build/network/device action |
 
 ### Pre-acquisition checkpoint A
 

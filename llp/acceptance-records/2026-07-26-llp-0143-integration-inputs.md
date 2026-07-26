@@ -6,7 +6,7 @@
 **Status:** `APPROVED`
 **Acquisition transaction:** V5, `2026-07-26T00:29:24Z` through
 `2026-07-26T00:31:32Z`
-**Approved at:** `2026-07-26T02:03:00Z`
+**Approved at:** `2026-07-26T02:01:55.272Z`
 
 ## Approval boundary
 
@@ -140,7 +140,7 @@ the canonical graph:
 
 ## Owner approval
 
-At `2026-07-26T02:03:00Z`, Charlie Cheever replied verbatim:
+At `2026-07-26T02:01:55.272Z`, Charlie Cheever replied verbatim:
 
 > I approve the exact LLP 0143 integration-input byte set identified by
 > acceptance-record blob
