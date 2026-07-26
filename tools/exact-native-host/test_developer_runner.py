@@ -1,0 +1,3763 @@
+#!/usr/bin/env python3
+"""Host-only fixtures for the LLP 0147 developer runner."""
+
+from __future__ import annotations
+
+import ast
+import errno
+import importlib.util
+import io
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+
+ROOT = Path(__file__).resolve().parent
+SPEC = importlib.util.spec_from_file_location(
+    "llp0147_developer_runner", ROOT / "developer_runner.py"
+)
+assert SPEC is not None and SPEC.loader is not None
+runner = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = runner
+SPEC.loader.exec_module(runner)
+
+
+def identities(count: int = runner.PRESENTER_ENTRY_COUNT) -> tuple:
+    return tuple(
+        runner.PackageIdentity(
+            package=f"fixture-package-{index:03d}",
+            version=f"1:{index}.0-1",
+            architecture="all" if index % 7 == 0 else "amd64",
+            filename=f"fixture-package-{index:03d}_{index}.0-1_amd64.deb",
+        )
+        for index in range(count)
+    )
+
+
+def apt_output(values: tuple, *, extra: runner.PackageIdentity | None = None) -> bytes:
+    planned = list(values)
+    if extra is not None:
+        planned.append(extra)
+    lines = [
+        "NOTE: This is only a simulation!",
+        (
+            f"0 upgraded, {len(planned)} newly installed, 0 to remove "
+            "and 16 not upgraded."
+        ),
+    ]
+    lines.extend(
+        f"Inst {item.package} ({item.version} Fixture:24.04 ["
+        f"{item.architecture}])"
+        for item in planned
+    )
+    return ("\n".join(lines) + "\n").encode()
+
+
+def presenter_payload_fixture(root: Path) -> tuple[runner.PresenterEntry, ...]:
+    entries = []
+    for index in range(runner.PRESENTER_ENTRY_COUNT):
+        filename = f"fixture-{index:03d}_1.0_amd64.deb"
+        raw = f"fixture deb {index:03d}\n".encode()
+        (root / filename).write_bytes(raw)
+        entries.append(
+            runner.PresenterEntry(
+                filename=filename,
+                sha256=runner.sha256_bytes(raw),
+                size=len(raw),
+            )
+        )
+    return tuple(entries)
+
+
+def blocker_receipt() -> dict:
+    value = runner.base_receipt("Reproducible blocker")
+    value["blocker"] = {
+        "code": "FIXTURE_BLOCKER",
+        "expected": {"pass": True},
+        "next_experiment": "run one bounded fixture",
+        "observed": {"pass": False},
+        "phase": "fixture",
+        "retained_log": "fixture.log",
+    }
+    return value
+
+
+def offline_unit_teardown_fixture(unit: str) -> dict:
+    return {
+        "fallback": [],
+        "launcher_reaped": True,
+        "properties": {
+            "ActiveState": "inactive",
+            "CGroupMembers": {},
+            "ControlGroup": f"/system.slice/{unit}.service",
+            "MainPID": "0",
+            "SubState": "dead",
+        },
+        "reset_exit": 0,
+        "status": "PASS",
+        "stop_exit": 0,
+    }
+
+
+def presenter_unit_teardown_fixture(unit: str) -> dict:
+    return {
+        "cgroup_members": {},
+        "cgroup_path": f"/sys/fs/cgroup/system.slice/{unit}.service",
+        "control_errors": [],
+        "fields": {
+            "ActiveState": "inactive",
+            "ControlGroup": f"/system.slice/{unit}.service",
+            "MainPID": "0",
+            "SubState": "dead",
+        },
+        "kill_fallback": False,
+        "status": "PASS",
+        "targeted_term_exit": None,
+        "unit": unit,
+    }
+
+
+def success_receipt() -> dict:
+    report, binary, unit, _ = session_b_fixture()
+    session_a_report, session_a_binary, session_a_unit = (
+        session_a_fixture()
+    )
+    assert session_a_binary == binary
+    nonce = "d" * 64
+    unit = f"{unit}-session-b"
+    for role in ("host_process", "worker_process"):
+        report["session"][role]["transient_unit"] = unit
+        report["session"][role][
+            "cgroup_path"
+        ] = f"/system.slice/{unit}.service"
+    report["session"]["run_nonce"] = nonce
+    title = f"Expose · Exact Developer Pixel Proof · {nonce}"
+    session_teardown = offline_unit_teardown_fixture(unit)
+    session_a_teardown = offline_unit_teardown_fixture(session_a_unit)
+    xvnc_unit = "expose-llp0147-abcdefgh-xvnc"
+    xfce_unit = "expose-llp0147-abcdefgh-xfce"
+    xvnc_teardown = presenter_unit_teardown_fixture(xvnc_unit)
+    xfce_teardown = presenter_unit_teardown_fixture(xfce_unit)
+    process_teardowns = []
+    for session_name, report_value in (
+        ("session-a", session_a_report),
+        ("session-b", report),
+    ):
+        for role in ("host", "worker"):
+            process = report_value["session"][f"{role}_process"]
+            process_teardowns.append(
+                {
+                    "gone": True,
+                    "pid": process["pid"],
+                    "recorded_start_ticks":
+                        process["proc_start_ticks"],
+                    "role": role,
+                    "session": session_name,
+                }
+            )
+    process_teardowns[0]["pid_reused_with_start_ticks"] = (
+        process_teardowns[0]["recorded_start_ticks"] + 1000
+    )
+    value = runner.base_receipt("Developer pixel round trip")
+    value.update(
+        {
+            "artifacts": {"sha256sums_finalized": True},
+            "authority": {"status": "PASS"},
+            "binary": binary,
+            "external_transport": {
+                "close": transport_close_fixture(transport_start_fixture()),
+                "start": transport_start_fixture(),
+                "status": "PASS",
+            },
+            "input_inventory": {"claim_scope": "fixture"},
+            "offline_boundary": {
+                "session_a": {
+                    "network": "denied",
+                    "unit": session_a_unit,
+                },
+                "session_b": {"network": "denied", "unit": unit},
+                "verified": True,
+            },
+            "operator_attestation": {
+                "closed": True,
+                "native_pointer": True,
+                "observed_initial": True,
+                "observed_update": True,
+            },
+            "presenter": {"installed_count": 159, "plan_exact": True},
+            "session_a": {
+                "report": session_a_report,
+                "report_sha256": runner.sha256_bytes(
+                    runner.canonical_bytes(session_a_report)
+                ),
+                "status": "PASS",
+            },
+            "session_b": {
+                "report": report,
+                "report_sha256": runner.sha256_bytes(
+                    runner.canonical_bytes(report)
+                ),
+                "status": "PASS",
+            },
+            "teardown": {
+                "display_socket_gone": True,
+                "listener_gone": True,
+                "mutable_roots_removed": True,
+                "root_control_removed": True,
+                "status": "PASS",
+                "surviving_processes": process_teardowns,
+                "surviving_units": [
+                    {
+                        "status": "PASS",
+                        "teardown": session_a_teardown,
+                        "unit": session_a_unit,
+                    },
+                    {
+                        "status": "PASS",
+                        "teardown": session_teardown,
+                        "unit": unit,
+                    },
+                    xvnc_teardown,
+                    xfce_teardown,
+                ],
+                "units": [xvnc_teardown, xfce_teardown],
+                "x11_window_gone": True,
+            },
+            "x11": {
+                "display": ":42",
+                "rfb_port": 59042,
+                "title": title,
+                "window_id": 123,
+                "xvnc": {
+                    "argv": [
+                        "/usr/bin/Xtigervnc",
+                        ":42",
+                        "-localhost",
+                        "yes",
+                        "-rfbport",
+                        "59042",
+                        "-SecurityTypes",
+                        "VncAuth",
+                        "-nolisten",
+                        "tcp",
+                    ],
+                    "control_group":
+                        f"/system.slice/{xvnc_unit}.service",
+                    "main_pid": 777,
+                    "process": {
+                        "executable": "/usr/bin/Xtigervnc",
+                        "executable_sha256": "e" * 64,
+                        "pid": 777,
+                        "proc_start_ticks": 888,
+                    },
+                    "status": "active",
+                    "unit": xvnc_unit,
+                },
+                "xfce": {
+                    "argv": ["/usr/bin/startxfce4"],
+                    "control_group":
+                        f"/system.slice/{xfce_unit}.service",
+                    "main_pid": 778,
+                    "status": "active",
+                    "unit": xfce_unit,
+                },
+            },
+        }
+    )
+    return value
+
+
+def session_b_checkpoint_fixtures(
+    receipt: dict,
+) -> tuple[dict, dict]:
+    report = receipt["session_b"]["report"]
+    session = report["session"]
+    common = {
+        "complete_exec_set_observed": False,
+        "complete_read_set_observed": False,
+        "evidence_class": runner.EVIDENCE_CLASS,
+        "format": "exact-developer-pixel-proof-checkpoint-v1",
+        "host_process": session["host_process"],
+        "human_readability_observed": False,
+        "llp_0143_credited_admission": False,
+        "pinned_real_producer_host_credit": False,
+        "retroactive_credit_permitted": False,
+        "run_nonce": session["run_nonce"],
+        "window_title": receipt["x11"]["title"],
+        "worker_process": session["worker_process"],
+    }
+    initial = {
+        **common,
+        "action_receipt": None,
+        "checkpoint": "initial-count-0-visible",
+        "frame_sha256": session["initial_frame_sha256"],
+        "projection": session["initial_projection"],
+    }
+    updated = {
+        **common,
+        "action_receipt": session["action_receipt"],
+        "checkpoint": "updated-count-1-visible",
+        "frame_sha256": session["update_frame_sha256"],
+        "projection": session["update_projection"],
+    }
+    return initial, updated
+
+
+def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
+    initial, updated = session_b_checkpoint_fixtures(receipt)
+    report = receipt["session_b"]["report"]
+    unit = report["session"]["host_process"]["transient_unit"]
+    session_a_report = receipt["session_a"]["report"]
+    session_a_unit = session_a_report["session"]["host_process"][
+        "transient_unit"
+    ]
+    teardown_by_unit = {
+        item["unit"]: item
+        for item in receipt["teardown"]["surviving_units"]
+    }
+    initial_png = b"\x89PNG\r\n\x1a\nfixture-initial"
+    updated_png = b"\x89PNG\r\n\x1a\nfixture-updated"
+    captures = {
+        "initial": {
+            "capture_tool_sha256": "f" * 64,
+            "frame_sha256": initial["frame_sha256"],
+            "projection_sha256": runner.sha256_bytes(
+                runner.canonical_bytes(initial["projection"])
+            ),
+            "sha256": runner.sha256_bytes(initial_png),
+            "window_id": receipt["x11"]["window_id"],
+        },
+        "updated": {
+            "capture_tool_sha256": "f" * 64,
+            "frame_sha256": updated["frame_sha256"],
+            "projection_sha256": runner.sha256_bytes(
+                runner.canonical_bytes(updated["projection"])
+            ),
+            "sha256": runner.sha256_bytes(updated_png),
+            "window_id": receipt["x11"]["window_id"],
+        },
+    }
+    session_b_stdout = (
+        runner.canonical_bytes(initial)
+        + runner.canonical_bytes(updated)
+        + runner.canonical_bytes(report)
+    )
+    artifacts = {
+        "binary.v1.json": receipt["binary"],
+        "external-transport-start.v1.json":
+            receipt["external_transport"]["start"],
+        "external-transport-close.v1.json":
+            receipt["external_transport"]["close"],
+        "session-b-terminal.v1.json": report,
+        "session-b-initial-checkpoint.v1.json": initial,
+        "session-b-updated-checkpoint.v1.json": updated,
+        "session-b-process.v1.json": {
+            "argv": ["/fixture/session-b"],
+            "boundary": receipt["offline_boundary"]["session_b"],
+            "returncode": 0,
+            "stderr": "",
+            "stderr_sha256": runner.sha256_bytes(b""),
+            "stdout": session_b_stdout.decode(),
+            "stdout_sha256": runner.sha256_bytes(session_b_stdout),
+            "unit": unit,
+            "unit_properties": {
+                "teardown": teardown_by_unit[unit]["teardown"]
+            },
+        },
+        "session-a-report.v1.json": session_a_report,
+        "session-a-process.v1.json": {
+            "argv": ["/fixture/session-a"],
+            "boundary": receipt["offline_boundary"]["session_a"],
+            "returncode": 0,
+            "stderr": "",
+            "stderr_sha256": runner.sha256_bytes(b""),
+            "stdout": runner.canonical_bytes(session_a_report).decode(),
+            "stdout_sha256": runner.sha256_bytes(
+                runner.canonical_bytes(session_a_report)
+            ),
+            "unit": session_a_unit,
+            "unit_properties": {
+                "teardown":
+                    teardown_by_unit[session_a_unit]["teardown"]
+            },
+        },
+        "presenter-tool-identities.v1.json": {
+            "scrot": {
+                "path": "/usr/bin/scrot",
+                "sha256": "f" * 64,
+                "size": 456,
+            },
+            "xvnc": {
+                "path": "/usr/bin/Xtigervnc",
+                "sha256": "e" * 64,
+                "size": 123,
+            }
+        },
+        "presenter-tool-reattest.v1.json": {
+            "identities": {
+                "scrot": {
+                    "path": "/usr/bin/scrot",
+                    "sha256": "f" * 64,
+                    "size": 456,
+                },
+                "xvnc": {
+                    "path": "/usr/bin/Xtigervnc",
+                    "sha256": "e" * 64,
+                    "size": 123,
+                }
+            },
+            "status": "PASS",
+        },
+        "presenter-installed-paths.v1.json": {
+            "records": [
+                {
+                    "kind": "regular",
+                    "path": "/usr/bin/Xtigervnc",
+                    "sha256": "e" * 64,
+                }
+            ]
+        },
+        "window-captures.v1.json": captures,
+        "vnc-listener.v1.json": {
+            "listeners": [
+                {
+                    "address": "0100007F",
+                    "inode": "999",
+                    "port": 59042,
+                    "process_descriptors": ["7"],
+                    "table": "tcp",
+                }
+            ],
+            "loopback_connect": "PASS",
+            "pid": 777,
+            "port": 59042,
+            "x11_unix_sockets": ["fixture"],
+        },
+        "teardown.v1.json": receipt["teardown"],
+        "workspace.v1.json": {
+            "identities": [
+                {
+                    "device": 11,
+                    "gid": 1000,
+                    "inode": 21,
+                    "mode": 0o700,
+                    "path": "/fixture/workspace",
+                    "uid": 1000,
+                },
+                {
+                    "device": 11,
+                    "gid": 1000,
+                    "inode": 22,
+                    "mode": 0o700,
+                    "path": "/fixture/cargo-home",
+                    "uid": 1000,
+                },
+                {
+                    "device": 11,
+                    "gid": 1000,
+                    "inode": 23,
+                    "mode": 0o700,
+                    "path": "/fixture/target",
+                    "uid": 1000,
+                },
+            ],
+            "paths": {
+                "cargo_home": "/fixture/cargo-home",
+                "manifest": "/fixture/workspace/Cargo.toml",
+                "target": "/fixture/target",
+                "vendor": "/fixture/cargo-cas/vendor",
+                "workspace": "/fixture/workspace",
+            },
+        },
+        "mutable-root-cleanup.v1.json": {
+            "roots": [
+                {
+                    "identity": {
+                        "device": 11,
+                        "gid": 1000,
+                        "inode": 23,
+                        "mode": 0o700,
+                        "path": "/fixture/target",
+                        "uid": 1000,
+                    },
+                    "removed": True,
+                },
+                {
+                    "identity": {
+                        "device": 11,
+                        "gid": 1000,
+                        "inode": 22,
+                        "mode": 0o700,
+                        "path": "/fixture/cargo-home",
+                        "uid": 1000,
+                    },
+                    "removed": True,
+                },
+                {
+                    "identity": {
+                        "device": 11,
+                        "gid": 1000,
+                        "inode": 21,
+                        "mode": 0o700,
+                        "path": "/fixture/workspace",
+                        "uid": 1000,
+                    },
+                    "removed": True,
+                },
+            ],
+            "status": "PASS",
+        },
+        "root-control-namespace.v1.json": {
+            "device": 12,
+            "inode": 23,
+            "mode": 0o711,
+            "path": "/run/expose-llp0147-0123456789abcdef",
+            "uid": 0,
+        },
+        "root-control-cleanup.v1.json": {
+            "identity": {
+                "device": 12,
+                "inode": 23,
+                "mode": 0o711,
+                "path": "/run/expose-llp0147-0123456789abcdef",
+                "uid": 0,
+            },
+            "path": "/run/expose-llp0147-0123456789abcdef",
+            "removed": True,
+        },
+    }
+    for name, value in artifacts.items():
+        (root / name).write_bytes(runner.canonical_bytes(value))
+    (root / "initial-window.png").write_bytes(initial_png)
+    (root / "updated-window.png").write_bytes(updated_png)
+
+
+def started_record() -> dict:
+    return {
+        "evidence_class": runner.EVIDENCE_CLASS,
+        "format": runner.FORMAT_STARTED,
+        **runner.NONCREDIT_FIELDS,
+        "started_at": "2026-07-26T00:00:00.000000Z",
+    }
+
+
+def self_check_fixture() -> dict:
+    return {
+        "checks": list(runner.SELF_CHECKS),
+        "evidence_class": runner.EVIDENCE_CLASS,
+        "format": runner.SELF_CHECK_FORMAT,
+        "human_readability_observed": False,
+        **runner.NONCREDIT_FIELDS,
+        "status": "passed",
+    }
+
+
+def transport_start_fixture() -> dict:
+    nonce = "d" * 64
+    process = {
+        "executable": "/usr/bin/ssh",
+        "executable_device": 1,
+        "executable_inode": 2,
+        "executable_sha256": "a" * 64,
+        "pid": 123,
+        "popen_owned": True,
+        "process_group": 123,
+        "start_monotonic_ns": 456,
+    }
+    return {
+        "format": "exact-developer-external-transport-start-v1",
+        "identity_agent": {
+            "device": 3,
+            "inode": 4,
+            "mode": 0o600,
+            "path": "<ssh-agent-socket>",
+            "unix_socket": True,
+        },
+        "known_hosts_sha256": runner.INPUT_FILE_IDENTITIES[
+            "known_hosts.expo-build-1000"
+        ][1],
+        "lsof_identity": {
+            "path": "/usr/sbin/lsof",
+            "sha256": "b" * 64,
+            "size": 1234,
+        },
+        "listener": {
+            "address": "127.0.0.1",
+            "family": "IPv4",
+            "port": 15999,
+            "protocol": "TCP",
+            "process_descriptors": ["7"],
+            "process_pid": 123,
+        },
+        "local_host": "127.0.0.1",
+        "local_port": 15999,
+        "nonce": nonce,
+        "process": process,
+        "proof_producer": "developer-runner-tunnel-v1",
+        "remote_host": "127.0.0.1",
+        "remote_port": 59042,
+        "sanitized_argv": [
+            "/usr/bin/ssh",
+            "-F",
+            "/dev/null",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "IdentityAgent=<ssh-agent-socket>",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "UserKnownHostsFile=<pinned-known-hosts>",
+            "-o",
+            "GlobalKnownHostsFile=/dev/null",
+            "-o",
+            "NumberOfPasswordPrompts=0",
+            "-o",
+            "KbdInteractiveAuthentication=no",
+            "-o",
+            "PasswordAuthentication=no",
+            "-o",
+            "ExitOnForwardFailure=yes",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=3",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "LogLevel=ERROR",
+            "-N",
+            "-T",
+            "-L",
+            "127.0.0.1:15999:127.0.0.1:59042",
+            "ccheever@100.65.137.99",
+        ],
+        "started_at": "2026-07-26T07:00:00Z",
+        "transport_host": "expo-build-1000",
+    }
+
+
+def transport_close_fixture(start: dict) -> dict:
+    return {
+        "closed_at": "2026-07-26T07:30:00Z",
+        "format": "exact-developer-external-transport-close-v1",
+        "listener_absent_tcp": True,
+        "listener_absent_tcp6": True,
+        "local_host": start["local_host"],
+        "local_port": start["local_port"],
+        "nonce": start["nonce"],
+        "process": start["process"],
+        "reaped": True,
+        "targeted_stop": True,
+    }
+
+
+def session_a_fixture() -> tuple[dict, dict, str]:
+    unit = "expose-llp0147-abcdefgh"
+    binary = {
+        "device": 11,
+        "inode": 22,
+        "path": "/run/target/debug/expose-exact-native-host-gate",
+        "sha256": "a" * 64,
+        "size": 123,
+    }
+
+    def process(pid: int) -> dict:
+        return {
+            "cgroup_path": f"/system.slice/{unit}.service",
+            "executable": binary["path"],
+            "executable_device": binary["device"],
+            "executable_inode": binary["inode"],
+            "executable_sha256": binary["sha256"],
+            "pid": pid,
+            "proc_start_ticks": 1000 + pid,
+            "process_group": 90,
+            "transient_unit": unit,
+        }
+
+    def projection(stage: str, sequence: int, exact_semantics: str) -> dict:
+        return {
+            "acknowledged_host_sequence": 0 if stage == "ready" else 1,
+            "fixture_id": "rust-native-counter-v0",
+            "generation": 1,
+            "handlers": [
+                {
+                    "generation": 1,
+                    "handler_id": 7,
+                    "root_id": "exact.native.counter",
+                    "test_id": "increment",
+                }
+            ],
+            "observation_producer_sequence": sequence,
+            "producer": "rust-native",
+            "protocol_frames": [
+                {
+                    "acknowledged_host_sequence": (
+                        0 if stage == "ready" else 1
+                    ),
+                    "generation": 1,
+                    "kind": (
+                        "full-snapshot" if stage == "ready" else "incremental"
+                    ),
+                    "payload_bytes": 32,
+                    "payload_schema": (
+                        "pkg:m2/protocol-frame#sha256:"
+                        "46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217"
+                    ),
+                    "payload_sha256": f"{sequence:x}" * 64,
+                    "producer_sequence": sequence - 1,
+                }
+            ],
+            "root_id": "exact.native.counter",
+            "semantics_sha256": runner.sha256_bytes(
+                exact_semantics.encode()
+            ),
+            "stage": stage,
+            "state": "count-0" if stage == "ready" else "count-1",
+            "terminal_producer_sequence": sequence,
+        }
+
+    initial_semantics = "button Count: 0"
+    update_semantics = "button Count: 1"
+    initial_exact_semantics = '{"text":"Count: 0"}'
+    update_exact_semantics = '{"text":"Count: 1"}'
+    report = {
+        "complete_exec_set_observed": False,
+        "complete_read_set_observed": False,
+        "evidence_class": runner.EVIDENCE_CLASS,
+        "format": runner.FORMAT_RECEIPT,
+        "llp_0143_credited_admission": False,
+        "pinned_real_producer_host_credit": False,
+        "retroactive_credit_permitted": False,
+        "session": {
+            "action_receipt": {
+                "acknowledged_host_sequence": 1,
+                "correlation_id": (
+                    "expose:00004558504f5345:0000455841435401:"
+                    "0000455853555246:0000000000000001:"
+                    "0000000000000001:00000007:0000000000000001"
+                ),
+                "generation": 1,
+                "handler_id": 7,
+                "handler_projection_ordinal": 1,
+                "host_sequence": 1,
+                "input_sequence": 1,
+                "observation_producer_sequence": 4,
+                "ownership": {
+                    "app_owner_id": 0x4558_504F_5345,
+                    "generation": 1,
+                    "root_id": 0x4558_4143_5401,
+                    "surface_id": 0x4558_5355_5246,
+                },
+                "root_id": "exact.native.counter",
+                "source": "pointer",
+                "terminal_producer_sequence": 4,
+                "test_id": "increment",
+            },
+            "executable": binary["path"],
+            "host_process": process(100),
+            "initial_exact_semantics": initial_exact_semantics,
+            "initial_expose_semantics_sha256": runner.sha256_bytes(
+                initial_semantics.encode()
+            ),
+            "initial_frame_sha256": "b" * 64,
+            "initial_projection": projection(
+                "ready", 2, initial_exact_semantics
+            ),
+            "initial_semantics": initial_semantics,
+            "name": "DeveloperExactRoundTrip",
+            "teardown": {
+                "acknowledged_host_sequence": 2,
+                "close_authenticated": True,
+                "close_producer_sequence": 5,
+                "eof_observed": True,
+                "exit_success": True,
+                "final_handler_count": 0,
+                "final_replay_frames": 0,
+                "final_semantic_node_count": 0,
+                "final_surface_count": 0,
+                "owner_removed": True,
+                "shutdown_acknowledged": True,
+                "shutdown_host_sequence": 2,
+                "worker_reaped": True,
+            },
+            "update_frame_sha256": "c" * 64,
+            "update_exact_semantics": update_exact_semantics,
+            "update_expose_semantics_sha256": runner.sha256_bytes(
+                update_semantics.encode()
+            ),
+            "update_projection": projection(
+                "interactive", 4, update_exact_semantics
+            ),
+            "update_semantics": update_semantics,
+            "window_backend_parity": True,
+            "worker_process": process(101),
+        },
+        "status": "passed",
+    }
+    return report, binary, unit
+
+
+def session_b_fixture() -> tuple[dict, dict, str, str]:
+    report, binary, unit = session_a_fixture()
+    nonce = "b" * 64
+    session = report["session"]
+    session["name"] = runner.OBSERVATION_NAME
+    session.pop("executable")
+    session.pop("window_backend_parity")
+    session["human_readability_observed"] = False
+    session["native_pointer_activation"] = True
+    session["run_nonce"] = nonce
+    session["teardown"]["window_closed"] = True
+    session["teardown"]["window_closed_after_update"] = True
+    for projection_name in ("initial_projection", "update_projection"):
+        projection = session[projection_name]
+        projection["generation"] = 2
+        for frame in projection["protocol_frames"]:
+            frame["generation"] = 2
+        for handler in projection["handlers"]:
+            handler["generation"] = 2
+    action = session["action_receipt"]
+    action["generation"] = 2
+    action["ownership"] = {
+        "app_owner_id": 0x4558_504F_5346,
+        "generation": 2,
+        "root_id": 0x4558_4143_5402,
+        "surface_id": 0x4558_5355_5247,
+    }
+    action["correlation_id"] = (
+        "expose:"
+        f"{action['ownership']['app_owner_id']:016x}:"
+        f"{action['ownership']['root_id']:016x}:"
+        f"{action['ownership']['surface_id']:016x}:"
+        f"{action['ownership']['generation']:016x}:"
+        f"{action['input_sequence']:016x}:"
+        f"{action['handler_id']:08x}:"
+        f"{action['handler_projection_ordinal']:016x}"
+    )
+    return report, binary, unit, nonce
+
+
+class DeveloperRunnerTests(unittest.TestCase):
+    def test_v5_verifier_and_capture_spec_identities_are_exact(self) -> None:
+        fixed = {
+            "acquire.py": (
+                runner.ACQUIRE_PROGRAM_SIZE,
+                runner.ACQUIRE_PROGRAM_SHA256,
+            ),
+            "capture_toolchain.py": (
+                runner.CAPTURE_PROGRAM_SIZE,
+                runner.CAPTURE_PROGRAM_SHA256,
+            ),
+            (
+                "native-toolchain-specs/"
+                "expo-build-1000-x86_64-unknown-linux-gnu.v1.json"
+            ): (
+                runner.UBUNTU_CAPTURE_SPEC_SIZE,
+                runner.UBUNTU_CAPTURE_SPEC_SHA256,
+            ),
+        }
+        for relative, (size, digest) in fixed.items():
+            raw = (ROOT / relative).read_bytes()
+            self.assertEqual((len(raw), runner.sha256_bytes(raw)), (size, digest))
+
+    def test_implementation_identities_include_runner_and_pinned_verifiers(self) -> None:
+        value = runner.implementation_identities()
+        self.assertEqual(
+            set(value), {"acquire", "capture_toolchain", "developer_runner"}
+        )
+        self.assertEqual(
+            value["acquire"]["sha256"], runner.ACQUIRE_PROGRAM_SHA256
+        )
+        self.assertEqual(
+            value["capture_toolchain"]["sha256"],
+            runner.CAPTURE_PROGRAM_SHA256,
+        )
+        self.assertEqual(
+            value["developer_runner"]["sha256"],
+            runner.sha256_file(ROOT / "developer_runner.py"),
+        )
+
+    def test_fixed_known_host_files_match_reviewed_identities(self) -> None:
+        for relative in (
+            "known_hosts.expo-build-1000",
+            "known_hosts.expo-build-450b",
+        ):
+            raw = (ROOT / relative).read_bytes()
+            self.assertEqual(
+                (len(raw), runner.sha256_bytes(raw)),
+                runner.INPUT_FILE_IDENTITIES[relative],
+            )
+
+    def test_source_has_no_duplicate_literal_dict_keys(self) -> None:
+        tree = ast.parse((ROOT / "developer_runner.py").read_text(encoding="utf-8"))
+        duplicates: list[str] = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Dict):
+                continue
+            keys = [
+                key.value
+                for key in node.keys
+                if isinstance(key, ast.Constant) and isinstance(key.value, str)
+            ]
+            duplicates.extend(
+                f"line {node.lineno}: {key}"
+                for key in set(keys)
+                if keys.count(key) > 1
+            )
+        self.assertEqual(duplicates, [])
+
+    def test_evidence_write_json_call_arity_is_exact(self) -> None:
+        tree = ast.parse(
+            (ROOT / "developer_runner.py").read_text(encoding="utf-8")
+        )
+        invalid = []
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "write_json"
+                and len(node.args) != 2
+            ):
+                invalid.append((node.lineno, len(node.args)))
+        self.assertEqual(invalid, [])
+
+    def test_every_fail_call_has_exact_four_positional_arguments(self) -> None:
+        tree = ast.parse((ROOT / "developer_runner.py").read_text(encoding="utf-8"))
+        invalid = [
+            (node.lineno, len(node.args), len(node.keywords))
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "fail"
+            and (len(node.args) != 4 or node.keywords)
+        ]
+        self.assertEqual(invalid, [])
+
+    def test_sha256_file_read_failure_is_structured(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing"
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.sha256_file(missing)
+        self.assertEqual(raised.exception.code, "INPUT_READ_FAILED")
+
+    def test_source_admission_helper_failure_is_structured(self) -> None:
+        with mock.patch.object(
+            runner.acquire,
+            "canonical_existing_file",
+            side_effect=runner.acquire.AcquisitionError("fixture git failure"),
+        ):
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.admit_sources(
+                    Path("/fixture/expose"),
+                    Path("/fixture/exact"),
+                    Path("/fixture/git"),
+                    "a" * 40,
+                )
+        self.assertEqual(raised.exception.code, "SOURCE_ADMISSION_FAILED")
+
+    def test_fixed_noncredit_fields_are_false(self) -> None:
+        self.assertEqual(
+            runner.NONCREDIT_FIELDS,
+            {
+                "complete_exec_set_observed": False,
+                "complete_read_set_observed": False,
+                "llp_0143_credited_admission": False,
+                "pinned_real_producer_host_credit": False,
+                "retroactive_credit_permitted": False,
+            },
+        )
+
+    def test_checked_in_presenter_manifest_parses_whole_file(self) -> None:
+        raw = (ROOT / "developer-presenter" /
+               "expo-build-1000-ubuntu-24.04-debs.v1.txt").read_bytes()
+        headers, entries = runner.parse_presenter_manifest(raw)
+        self.assertEqual(headers["format"], runner.PRESENTER_FORMAT)
+        self.assertEqual(len(entries), 159)
+        self.assertEqual(sum(item.size for item in entries), 89_450_494)
+        self.assertEqual(runner.sha256_bytes(raw), runner.PRESENTER_MANIFEST_SHA256)
+
+    def test_presenter_manifest_rejects_truncation(self) -> None:
+        raw = (ROOT / "developer-presenter" /
+               "expo-build-1000-ubuntu-24.04-debs.v1.txt").read_bytes()
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_presenter_manifest(raw[:-1])
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_MANIFEST_FRAMING_INVALID"
+        )
+
+    def test_presenter_manifest_rejects_complete_package_line_removal(self) -> None:
+        raw = (
+            ROOT
+            / "developer-presenter"
+            / "expo-build-1000-ubuntu-24.04-debs.v1.txt"
+        ).read_bytes()
+        lines = raw.splitlines(keepends=True)
+        mutated = b"".join(lines[:19] + lines[20:])
+        self.assertTrue(mutated.endswith(b"\n"))
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_presenter_manifest(mutated)
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_MANIFEST_LINE_COUNT"
+        )
+
+    def test_presenter_manifest_rejects_extra_entry(self) -> None:
+        raw = (ROOT / "developer-presenter" /
+               "expo-build-1000-ubuntu-24.04-debs.v1.txt").read_bytes()
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_presenter_manifest(raw + raw.splitlines()[-1] + b"\n")
+        self.assertEqual(raised.exception.code, "PRESENTER_MANIFEST_LINE_COUNT")
+
+    def test_presenter_manifest_rejects_header_drift(self) -> None:
+        raw = (ROOT / "developer-presenter" /
+               "expo-build-1000-ubuntu-24.04-debs.v1.txt").read_bytes()
+        mutated = raw.replace(b"entry_count=159", b"entry_count=158", 1)
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_presenter_manifest(mutated)
+        self.assertEqual(raised.exception.code, "PRESENTER_HEADER_MISMATCH")
+
+    def test_deb_control_preserves_epoch_from_control_not_filename(self) -> None:
+        value = runner.parse_deb_control(
+            b"Package: xdotool\nVersion: 1:3.20160805.1-5build1\n"
+            b"Architecture: amd64\n",
+            "xdotool_1%3a3.20160805.1-5build1_amd64.deb",
+        )
+        self.assertEqual(value.version, "1:3.20160805.1-5build1")
+
+    def test_deb_control_rejects_duplicate_field(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_deb_control(
+                b"Package: foo\nPackage: bar\nVersion: 1\nArchitecture: amd64\n",
+                "foo.deb",
+            )
+        self.assertEqual(raised.exception.code, "DEB_CONTROL_FIELD_INVALID")
+
+    def test_deb_control_rejects_unknown_architecture(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_deb_control(
+                b"Package: foo\nVersion: 1\nArchitecture: arm64\n", "foo.deb"
+            )
+        self.assertEqual(raised.exception.code, "DEB_CONTROL_IDENTITY_INVALID")
+
+    def test_apt_argv_disables_sources_downloads_and_recommendations(self) -> None:
+        values = identities()
+        argv = runner.apt_argv(
+            Path("/usr/bin/apt-get"),
+            values,
+            Path("/run/debs"),
+            Path("/run/empty/sources.list"),
+            Path("/run/empty/sources.list.d"),
+            Path("/run/empty/apt.conf"),
+            Path("/run/empty/apt.conf.d"),
+            simulate=True,
+        )
+        self.assertIn("--simulate", argv)
+        self.assertIn("--no-download", argv)
+        self.assertIn("--no-install-recommends", argv)
+        self.assertIn("Dir::Etc::sourcelist=/run/empty/sources.list", argv)
+        self.assertIn("Dir::Etc::sourceparts=/run/empty/sources.list.d", argv)
+        self.assertIn("Dir::Etc::main=/run/empty/apt.conf", argv)
+        self.assertIn("Dir::Etc::parts=/run/empty/apt.conf.d", argv)
+        self.assertEqual(argv.count("Acquire::Retries=0"), 1)
+        self.assertEqual(argv[-159:], [f"/run/debs/{item.filename}" for item in values])
+
+    def test_apt_install_argv_is_noninteractive_shape_without_simulate(self) -> None:
+        argv = runner.apt_argv(
+            Path("/usr/bin/apt-get"),
+            identities(),
+            Path("/run/debs"),
+            Path("/run/empty/sources.list"),
+            Path("/run/empty/sources.list.d"),
+            Path("/run/empty/apt.conf"),
+            Path("/run/empty/apt.conf.d"),
+            simulate=False,
+        )
+        self.assertNotIn("--simulate", argv)
+        self.assertIn("--assume-yes", argv)
+
+    def test_apt_argv_rejects_incomplete_manifest_set(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.apt_argv(
+                Path("/usr/bin/apt-get"),
+                identities(158),
+                Path("/debs"),
+                Path("/empty/list"),
+                Path("/empty/parts"),
+                Path("/empty/apt.conf"),
+                Path("/empty/apt.conf.d"),
+                simulate=True,
+            )
+        self.assertEqual(raised.exception.code, "APT_INPUT_SET_INVALID")
+
+    def test_exact_apt_plan_is_positive(self) -> None:
+        values = identities()
+        parsed = runner.parse_apt_plan(apt_output(values), values)
+        self.assertEqual(len(parsed.identities), 159)
+        self.assertEqual(parsed.not_upgraded, 16)
+
+    def test_apt_not_upgraded_prestate_can_be_bound(self) -> None:
+        values = identities()
+        parsed = runner.parse_apt_plan(
+            apt_output(values), values, expected_not_upgraded=16
+        )
+        self.assertEqual(parsed.not_upgraded, 16)
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_apt_plan(
+                apt_output(values), values, expected_not_upgraded=15
+            )
+        self.assertEqual(raised.exception.code, "APT_PLAN_PRESTATE_DRIFT")
+
+    def test_package_plan_expansion_is_fatal(self) -> None:
+        values = identities()
+        extra = runner.PackageIdentity(
+            package="unreviewed-extra",
+            version="1.0",
+            architecture="amd64",
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_apt_plan(apt_output(values, extra=extra), values)
+        self.assertIn(
+            raised.exception.code,
+            {"APT_PLAN_CARDINALITY_MISMATCH", "APT_PLAN_EXPANDED_OR_INCOMPLETE"},
+        )
+
+    def test_package_plan_version_drift_is_fatal(self) -> None:
+        values = identities()
+        output = apt_output(values).replace(
+            values[0].version.encode(), b"9:wrong-version", 1
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_apt_plan(output, values)
+        self.assertEqual(raised.exception.code, "APT_PLAN_EXPANDED_OR_INCOMPLETE")
+
+    def test_package_plan_upgrade_is_fatal(self) -> None:
+        values = identities()
+        output = apt_output(values).replace(
+            b"0 upgraded, 159 newly", b"1 upgraded, 159 newly"
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_apt_plan(output, values)
+        self.assertEqual(raised.exception.code, "APT_PLAN_CARDINALITY_MISMATCH")
+
+    def test_v5_cargo_build_argv_is_exact(self) -> None:
+        self.assertEqual(
+            runner.cargo_build_argv(Path("/cargo"), Path("/work/Cargo.toml")),
+            [
+                "/cargo",
+                "build",
+                "--locked",
+                "--offline",
+                "--manifest-path",
+                "/work/Cargo.toml",
+                "--package",
+                "expose-exact-native-host-integration",
+                "--bin",
+                "expose-exact-native-host-gate",
+            ],
+        )
+
+    def test_v5_build_environment_uses_only_attested_absolute_tools(self) -> None:
+        toolchain = runner.admit_build_toolchain(
+            runner.REPOSITORY_ROOT, physical=False
+        )
+        environment = runner.clean_environment(
+            Path("/run/cargo-home"),
+            Path("/run/target"),
+            Path("/home/ccheever"),
+            toolchain,
+        )
+        self.assertEqual(environment["PATH"], "")
+        self.assertEqual(
+            environment["RUSTC"], str(toolchain.paths["rustc"])
+        )
+        self.assertEqual(
+            environment["CC_x86_64_unknown_linux_gnu"],
+            str(toolchain.paths["c_compiler"]),
+        )
+        self.assertIn(
+            str(toolchain.paths["linker"]), environment["RUSTFLAGS"]
+        )
+        self.assertEqual(
+            environment["PKG_CONFIG"], str(toolchain.paths["pkg_config"])
+        )
+
+    def test_fixed_integration_mode_argv_is_exact(self) -> None:
+        binary = Path("/run/target/debug/expose-exact-native-host-gate")
+        self.assertEqual(
+            runner.fixed_integration_argv(binary, "self-checks"),
+            [str(binary), "--self-checks"],
+        )
+        self.assertEqual(
+            runner.fixed_integration_argv(binary, "automated"),
+            [str(binary), "--automated"],
+        )
+        nonce = "a" * 64
+        self.assertEqual(
+            runner.fixed_integration_argv(binary, "window", run_nonce=nonce),
+            [str(binary), "--window", "--run-nonce", nonce],
+        )
+
+    def test_fixed_integration_mode_rejects_bad_nonce_and_extra_mode(self) -> None:
+        binary = Path("/run/gate")
+        with self.assertRaises(runner.RunnerError):
+            runner.fixed_integration_argv(binary, "window", run_nonce="bad")
+        with self.assertRaises(runner.RunnerError):
+            runner.fixed_integration_argv(binary, "shell")
+
+    def test_self_check_report_accepts_exact_negative_corpus(self) -> None:
+        value = self_check_fixture()
+        self.assertEqual(
+            runner.validate_self_checks(runner.canonical_bytes(value)),
+            value,
+        )
+
+    def test_self_check_report_rejects_omitted_or_reordered_check(self) -> None:
+        for checks in (
+            list(runner.SELF_CHECKS[:-1]),
+            list(reversed(runner.SELF_CHECKS)),
+        ):
+            with self.subTest(checks=checks[:2]):
+                value = self_check_fixture()
+                value["checks"] = checks
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_self_checks(runner.canonical_bytes(value))
+                self.assertEqual(
+                    raised.exception.code, "SELF_CHECK_REPORT_INVALID"
+                )
+
+    def test_self_check_report_rejects_credit_or_extra_field(self) -> None:
+        for mutation in ("credit", "extra"):
+            with self.subTest(mutation=mutation):
+                value = self_check_fixture()
+                if mutation == "credit":
+                    value["llp_0143_credited_admission"] = True
+                else:
+                    value["unexpected"] = False
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_self_checks(runner.canonical_bytes(value))
+                self.assertEqual(
+                    raised.exception.code, "SELF_CHECK_REPORT_INVALID"
+                )
+
+    def test_metadata_argv_is_locked_offline(self) -> None:
+        argv = runner.cargo_metadata_argv(Path("/cargo"), Path("/work/Cargo.toml"))
+        self.assertEqual(argv[1], "metadata")
+        self.assertIn("--locked", argv)
+        self.assertIn("--offline", argv)
+
+    def test_systemd_boundary_has_required_properties_and_user(self) -> None:
+        argv = runner.systemd_unit_argv(
+            Path("/usr/bin/systemd-run"),
+            "expose-llp0147-abcdefgh",
+            ["/bin/true"],
+            user="ccheever",
+            stdout_path=Path("/run/proof/stdout"),
+            stderr_path=Path("/run/proof/stderr"),
+        )
+        self.assertIn("--property=PrivateNetwork=yes", argv)
+        self.assertIn("--property=PrivateTmp=no", argv)
+        self.assertIn("--property=RestrictAddressFamilies=AF_UNIX", argv)
+        self.assertIn("--property=NoNewPrivileges=yes", argv)
+        self.assertIn("--property=KillMode=control-group", argv)
+        self.assertIn("--property=User=ccheever", argv)
+        self.assertIn("--property=StandardInput=null", argv)
+        self.assertIn("--property=StandardOutput=file:/run/proof/stdout", argv)
+        self.assertIn("--property=StandardError=file:/run/proof/stderr", argv)
+        self.assertNotIn("--pipe", argv)
+
+    def test_systemd_boundary_rejects_unbounded_unit_name(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.systemd_unit_argv(
+                Path("/usr/bin/systemd-run"),
+                "../../../other.service",
+                ["/bin/true"],
+                user="ccheever",
+            )
+        self.assertEqual(raised.exception.code, "UNIT_NAME_INVALID")
+
+    def test_boundary_environment_injects_exact_unit_and_rejects_override(self) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        value = runner.boundary_command_environment({"PATH": ""}, unit)
+        self.assertEqual(value["EXPOSE_LLP0147_TRANSIENT_UNIT"], unit)
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.boundary_command_environment(
+                {"EXPOSE_LLP0147_TRANSIENT_UNIT": "other"},
+                unit,
+            )
+        self.assertEqual(
+            raised.exception.code, "BOUNDARY_ENVIRONMENT_RESERVED_KEY"
+        )
+
+    def test_unit_property_readback_positive(self) -> None:
+        raw = (
+            b"ActiveState=active\nMainPID=123\nNoNewPrivileges=yes\n"
+            b"PrivateNetwork=yes\nPrivateTmp=no\n"
+            b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
+        )
+        value = runner.parse_systemd_properties(raw, "ccheever")
+        self.assertEqual(value["MainPID"], "123")
+
+    def test_unit_property_readback_rejects_network_widening(self) -> None:
+        raw = (
+            b"ActiveState=active\nMainPID=123\nNoNewPrivileges=yes\n"
+            b"PrivateNetwork=no\nPrivateTmp=no\n"
+            b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.parse_systemd_properties(raw, "ccheever")
+        self.assertEqual(raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH")
+
+    def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
+        unit = "expose-llp0147-abcdefgh"
+        python_identity = {
+            "device": 1,
+            "inode": 2,
+            "path": "/usr/bin/python3.12",
+            "sha256": "a" * 64,
+        }
+        handshake = {
+            "address_families": {
+                "AF_INET": {"denied": True, "errno": errno.EAFNOSUPPORT},
+                "AF_INET6": {"denied": True, "errno": errno.EAFNOSUPPORT},
+                "AF_NETLINK": {"denied": True, "errno": errno.EAFNOSUPPORT},
+                "AF_UNIX": {"socket": "PASS", "socketpair": "PASS"},
+            },
+            "cgroup_path": f"/system.slice/{unit}.service",
+            "executable": python_identity["path"],
+            "executable_device": python_identity["device"],
+            "executable_inode": python_identity["inode"],
+            "executable_sha256": python_identity["sha256"],
+            "network_namespace": "net:[123]",
+            "nonstdio_descriptors": [],
+            "pid": 123,
+            "process_group": 123,
+            "start_ticks": 456,
+            "stdio": {
+                "0": {"is_socket": False},
+                "1": {"is_socket": False},
+                "2": {"is_socket": False},
+            },
+            "unit": unit,
+        }
+        self.assertEqual(
+            runner.validate_boundary_handshake(
+                handshake, 123, unit, python_identity=python_identity
+            ),
+            handshake,
+        )
+        for field, member in (
+            ("stdio", "2"),
+            ("address_families", "AF_NETLINK"),
+        ):
+            mutated = json.loads(json.dumps(handshake))
+            del mutated[field][member]
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_boundary_handshake(
+                    mutated, 123, unit, python_identity=python_identity
+                )
+            self.assertEqual(raised.exception.code, "OFFLINE_HANDSHAKE_MISMATCH")
+
+    def test_started_unit_failure_always_runs_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            process = mock.Mock()
+            account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
+            executor = runner.OfflineUnitExecutor(
+                systemd_run=Path("/usr/bin/systemd-run"),
+                systemctl=Path("/usr/bin/systemctl"),
+                python=Path(sys.executable),
+            )
+            with (
+                mock.patch.object(runner.os, "geteuid", return_value=0),
+                mock.patch.object(runner.pwd, "getpwnam", return_value=account),
+                mock.patch.object(runner.os, "chown"),
+                mock.patch.object(runner.subprocess, "Popen", return_value=process),
+                mock.patch.object(
+                    executor,
+                    "_complete_started_unit",
+                    side_effect=OSError("fixture post-start failure"),
+                ),
+                mock.patch.object(
+                    executor,
+                    "_cleanup_started_unit",
+                    return_value={"status": "PASS"},
+                ) as cleanup,
+            ):
+                with self.assertRaises(runner.RunnerError) as raised:
+                    executor.execute(
+                        unit="expose-llp0147-abcdefgh",
+                        command=["/bin/true"],
+                        environment={"PATH": ""},
+                        cwd=Path(directory),
+                        user="ccheever",
+                        control_root=Path(directory) / "control",
+                    )
+            self.assertEqual(
+                raised.exception.code, "OFFLINE_UNIT_OPERATION_UNEXPECTED"
+            )
+            self.assertEqual(
+                raised.exception.observed["unit_teardown"]["status"], "PASS"
+            )
+            cleanup.assert_called_once_with(
+                process, "expose-llp0147-abcdefgh", Path(directory)
+            )
+
+    def test_started_unit_cleanup_failure_preserves_both_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            process = mock.Mock()
+            account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
+            executor = runner.OfflineUnitExecutor(
+                systemd_run=Path("/usr/bin/systemd-run"),
+                systemctl=Path("/usr/bin/systemctl"),
+                python=Path(sys.executable),
+            )
+            with (
+                mock.patch.object(runner.os, "geteuid", return_value=0),
+                mock.patch.object(runner.pwd, "getpwnam", return_value=account),
+                mock.patch.object(runner.os, "chown"),
+                mock.patch.object(runner.subprocess, "Popen", return_value=process),
+                mock.patch.object(
+                    executor,
+                    "_complete_started_unit",
+                    side_effect=OSError("operation failed"),
+                ),
+                mock.patch.object(
+                    executor,
+                    "_cleanup_started_unit",
+                    side_effect=OSError("cleanup failed"),
+                ),
+            ):
+                with self.assertRaises(runner.RunnerError) as raised:
+                    executor.execute(
+                        unit="expose-llp0147-abcdefgh",
+                        command=["/bin/true"],
+                        environment={"PATH": ""},
+                        cwd=Path(directory),
+                        user="ccheever",
+                        control_root=Path(directory) / "control",
+                    )
+            self.assertEqual(
+                raised.exception.code, "OFFLINE_UNIT_TEARDOWN_FAILED"
+            )
+            self.assertIn("operation failed", raised.exception.observed["operation_error"])
+            self.assertIn("cleanup failed", raised.exception.observed["teardown_error"])
+
+    def test_address_family_probe_uses_stream_and_raw_netlink(self) -> None:
+        calls: list[tuple[int, int, int]] = []
+
+        class FakeSocket:
+            def close(self) -> None:
+                return None
+
+        def create_socket(
+            family: int, socket_type: int, protocol: int = 0
+        ) -> FakeSocket:
+            calls.append((family, socket_type, protocol))
+            if family == socket.AF_UNIX:
+                return FakeSocket()
+            raise OSError(errno.EAFNOSUPPORT, "fixture denial")
+
+        with (
+            mock.patch.object(runner.socket, "socket", side_effect=create_socket),
+            mock.patch.object(
+                runner.socket,
+                "socketpair",
+                return_value=(FakeSocket(), FakeSocket()),
+            ),
+        ):
+            value = runner.address_family_probe()
+        self.assertTrue(value["AF_INET"]["denied"])
+        self.assertIn((socket.AF_INET, socket.SOCK_STREAM, 0), calls)
+        self.assertIn((socket.AF_INET6, socket.SOCK_STREAM, 0), calls)
+        self.assertIn(
+            (
+                getattr(socket, "AF_NETLINK", 16),
+                socket.SOCK_RAW,
+                getattr(socket, "NETLINK_ROUTE", 0),
+            ),
+            calls,
+        )
+
+    def test_nonstdio_descriptor_is_fatal(self) -> None:
+        descriptor = os.open("/dev/null", os.O_RDONLY)
+        try:
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.inherited_nonstdio_probe()
+        finally:
+            os.close(descriptor)
+        self.assertEqual(
+            raised.exception.code, "INHERITED_NONSTDIO_DESCRIPTOR"
+        )
+
+    def test_cgroup_descendant_inventory_includes_nested_members(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "cgroup.procs").write_text("", encoding="ascii")
+            child = root / "child"
+            child.mkdir()
+            (child / "cgroup.procs").write_text("321\n", encoding="ascii")
+            self.assertEqual(
+                runner.cgroup_descendant_members(root),
+                {".": [], "child": [321]},
+            )
+
+    def test_private_boundary_child_is_parser_reachable(self) -> None:
+        options = runner.parser().parse_args(
+            ["_boundary-child", "--control-root", "/run/fixture"]
+        )
+        self.assertIs(options.handler, runner.execute_boundary_child)
+
+    def test_x11_preflight_accepts_filesystem_socket_and_private_authority(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            socket_root = root / "sockets"
+            socket_root.mkdir()
+            x_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            x_socket.bind(str(socket_root / "X17"))
+            self.addCleanup(x_socket.close)
+            authority = root / "authority"
+            authority.write_bytes(b"fixture-cookie")
+            authority.chmod(0o600)
+            value = runner.validate_x11_preflight(
+                ":17", authority, socket_root=socket_root
+            )
+            self.assertEqual(value["filesystem_socket"], str(socket_root / "X17"))
+
+    def test_x11_preflight_rejects_public_authority(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            socket_root = root / "sockets"
+            socket_root.mkdir()
+            x_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            x_socket.bind(str(socket_root / "X17"))
+            self.addCleanup(x_socket.close)
+            authority = root / "authority"
+            authority.write_bytes(b"fixture-cookie")
+            authority.chmod(0o666)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_x11_preflight(":17", authority, socket_root=socket_root)
+            self.assertEqual(raised.exception.code, "X11_AUTHORITY_OR_SOCKET_UNSAFE")
+
+    def test_input_inventory_scopes_fallback_claim(self) -> None:
+        value = runner.input_inventory(
+            xinput_available=False,
+            xinput_list=None,
+            proc_bus_input_devices="I: Bus=0003 Vendor=0000 Product=0000\n",
+            dev_input_entries=["event0", "mouse0"],
+            dev_input_inventory_complete=True,
+            xi2_source_device=None,
+        )
+        self.assertIn("operator-attestation", value["claim_scope"])
+        self.assertIn("no XI2", value["claim_scope"])
+
+    def test_input_inventory_requires_complete_fallback(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.input_inventory(
+                xinput_available=False,
+                xinput_list=None,
+                proc_bus_input_devices="",
+                dev_input_entries=[],
+                dev_input_inventory_complete=False,
+                xi2_source_device=None,
+            )
+        self.assertEqual(raised.exception.code, "INPUT_INVENTORY_INCOMPLETE")
+
+    def test_complete_xi2_allows_absent_dev_input_without_source_claim(self) -> None:
+        value = runner.input_inventory(
+            xinput_available=False,
+            xinput_list=None,
+            proc_bus_input_devices="kernel inventory",
+            dev_input_entries=[],
+            dev_input_inventory_complete=False,
+            xi2_source_device=None,
+            xi2_devices_complete=True,
+        )
+        self.assertFalse(value["xi2_source_observed"])
+        self.assertIn("no XI2 source identity", value["claim_scope"])
+
+    def test_session_a_strict_report_positive_and_negative_sequences(self) -> None:
+        report, binary, unit = session_a_fixture()
+        raw = runner.canonical_bytes(report)
+        self.assertEqual(runner.validate_session_a(raw, binary, unit), report)
+        report["session"]["action_receipt"]["host_sequence"] = -10
+        report["session"]["action_receipt"]["acknowledged_host_sequence"] = -9
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_session_a(runner.canonical_bytes(report), binary, unit)
+        self.assertEqual(raised.exception.code, "SESSION_A_REPORT_INVALID")
+
+    def test_session_a_rejects_missing_teardown_and_process_binding(self) -> None:
+        report, binary, unit = session_a_fixture()
+        del report["session"]["teardown"]["eof_observed"]
+        with self.assertRaises(runner.RunnerError):
+            runner.validate_session_a(runner.canonical_bytes(report), binary, unit)
+        report, binary, unit = session_a_fixture()
+        report["session"]["worker_process"]["executable_inode"] += 1
+        with self.assertRaises(runner.RunnerError):
+            runner.validate_session_a(runner.canonical_bytes(report), binary, unit)
+
+    def test_session_b_strict_report_positive_and_nonce_negative(self) -> None:
+        report, binary, unit, nonce = session_b_fixture()
+        self.assertEqual(
+            runner.validate_session_b(
+                runner.canonical_bytes(report), binary, unit, nonce
+            ),
+            report,
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_session_b(
+                runner.canonical_bytes(report), binary, unit, "c" * 64
+            )
+        self.assertEqual(raised.exception.code, "SESSION_B_REPORT_INVALID")
+        report, binary, unit, nonce = session_b_fixture()
+        report["session"]["action_receipt"]["ownership"]["app_owner_id"] -= 1
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_session_b(
+                runner.canonical_bytes(report), binary, unit, nonce
+            )
+        self.assertEqual(
+            raised.exception.code, "SESSION_B_OWNERSHIP_INVALID"
+        )
+
+    def test_session_b_checkpoint_terminal_join_is_exact(self) -> None:
+        report, _, _, nonce = session_b_fixture()
+        session = report["session"]
+        initial = {
+            "frame_sha256": session["initial_frame_sha256"],
+            "host_process": session["host_process"],
+            "projection": session["initial_projection"],
+            "run_nonce": nonce,
+            "worker_process": session["worker_process"],
+        }
+        updated = {
+            "action_receipt": session["action_receipt"],
+            "frame_sha256": session["update_frame_sha256"],
+            "host_process": session["host_process"],
+            "projection": session["update_projection"],
+            "run_nonce": nonce,
+            "worker_process": session["worker_process"],
+        }
+        self.assertEqual(
+            runner.validate_session_b_checkpoint_join(
+                initial, updated, report
+            ),
+            {"status": "PASS"},
+        )
+        updated["frame_sha256"] = "f" * 64
+        with self.assertRaises(runner.RunnerError):
+            runner.validate_session_b_checkpoint_join(
+                initial, updated, report
+            )
+
+    def test_live_json_lines_ignores_only_trailing_partial_line(self) -> None:
+        first = runner.canonical_bytes({"a": 1})
+        self.assertEqual(
+            runner.parse_live_json_lines(first + b'{"partial":', "fixture"),
+            [{"a": 1}],
+        )
+        with self.assertRaises(runner.RunnerError):
+            runner.parse_live_json_lines(
+                b'{"a":1}\nnot-json\n', "fixture"
+            )
+
+    def test_xdotool_geometry_is_exact_and_positive(self) -> None:
+        raw = b"WINDOW=42\nX=10\nY=20\nWIDTH=320\nHEIGHT=240\nSCREEN=0\n"
+        self.assertEqual(
+            runner.parse_xdotool_geometry(raw, 42)["WIDTH"], 320
+        )
+        with self.assertRaises(runner.RunnerError):
+            runner.parse_xdotool_geometry(
+                raw.replace(b"WIDTH=320", b"WIDTH=0"), 42
+            )
+
+    def test_window_capture_uses_exact_xid_and_attested_scrot(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "window.png"
+            executor = mock.Mock()
+
+            def run(argv, **_kwargs):
+                output.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
+                return mock.Mock(returncode=0, stdout=b"", stderr=b"")
+
+            executor.run.side_effect = run
+            value = runner.capture_window_by_id(
+                executor,
+                scrot=Path("/usr/bin/scrot"),
+                scrot_identity={
+                    "path": "/usr/bin/scrot",
+                    "sha256": "a" * 64,
+                },
+                window_id=42,
+                output=output,
+                environment={},
+                cwd=root,
+            )
+        self.assertEqual(
+            value["capture_argv"],
+            [
+                "/usr/bin/scrot",
+                "--overwrite",
+                "--silent",
+                "--window",
+                "42",
+                str(output),
+            ],
+        )
+        self.assertEqual(value["capture_tool_sha256"], "a" * 64)
+
+    def test_xauthority_proof_exact_schema(self) -> None:
+        proof = {
+            "correct_authority": {"exit": 0, "stdout_sha256": "a" * 64},
+            "format": "expose-developer-xauthority-proof-v1",
+            "wrong_authority": {"exit": 1, "stderr_sha256": "b" * 64},
+        }
+        self.assertEqual(runner.validate_xauthority_proof(proof), proof)
+        proof["wrong_authority"]["exit"] = 0
+        with self.assertRaises(runner.RunnerError):
+            runner.validate_xauthority_proof(proof)
+
+    def test_external_transport_start_close_join(self) -> None:
+        start = transport_start_fixture()
+        admitted = runner.validate_transport_start(
+            start,
+            nonce=start["nonce"],
+            remote_port=start["remote_port"],
+        )
+        close = transport_close_fixture(start)
+        self.assertEqual(
+            runner.validate_transport_close(close, start=admitted), close
+        )
+
+    def test_external_transport_tamper_and_missing_close_fail(self) -> None:
+        start = transport_start_fixture()
+        tampered = json.loads(json.dumps(start))
+        tampered["listener"]["process_pid"] += 1
+        with self.assertRaises(runner.RunnerError):
+            runner.validate_transport_start(
+                tampered,
+                nonce=start["nonce"],
+                remote_port=start["remote_port"],
+            )
+        with self.assertRaises(runner.RunnerError):
+            runner.validate_transport_close(None, start=start)
+
+    def test_execute_run_admits_and_persists_transport_before_ready(self) -> None:
+        source = (ROOT / "developer_runner.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        execute = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "execute_run"
+        )
+        segment = ast.get_source_segment(source, execute)
+        assert segment is not None
+        admitted = segment.index(
+            'transport_start = validate_transport_start('
+        )
+        persisted = segment.index(
+            '"external-transport-start.v1.json", transport_start'
+        )
+        ready = segment.index("viewer_ready = operator_confirmation(")
+        self.assertLess(admitted, persisted)
+        self.assertLess(persisted, ready)
+
+    def test_tunnel_invalid_or_eof_close_still_emits_verified_close(
+        self,
+    ) -> None:
+        class FakeProcess:
+            pid = 70697
+
+            def __init__(self) -> None:
+                self.returncode = None
+
+            def poll(self):
+                return self.returncode
+
+            def wait(self, timeout=None):
+                self.returncode = 0
+                return 0
+
+        listener = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"p70697\nf4\ntIPv4\nPTCP\nTST=LISTEN\n"
+                b"n127.0.0.1:25948\n"
+            ),
+            stderr=b"",
+        )
+        absent = subprocess.CompletedProcess(
+            (), 1, stdout=b"", stderr=b""
+        )
+        known_hosts = ROOT / "known_hosts.expo-build-1000"
+        for command in ("WRONG\n", ""):
+            with self.subTest(command=repr(command)):
+                with tempfile.TemporaryDirectory() as directory:
+                    agent_path = Path(directory).resolve() / "agent.sock"
+                    agent = socket.socket(socket.AF_UNIX)
+                    agent.bind(str(agent_path))
+                    output = io.StringIO()
+                    executor = mock.Mock()
+                    executor.run.side_effect = [absent, listener, absent]
+                    options = mock.Mock(
+                        nonce="d" * 64,
+                        local_port=25948,
+                        remote_port=59042,
+                        ssh=Path("/usr/bin/ssh"),
+                        lsof=Path("/usr/sbin/lsof"),
+                        known_hosts=known_hosts,
+                    )
+                    identities = [
+                        {
+                            "path": "/usr/bin/ssh",
+                            "sha256": "a" * 64,
+                            "size": 1,
+                        },
+                        {
+                            "path": "/usr/sbin/lsof",
+                            "sha256": "b" * 64,
+                            "size": 1,
+                        },
+                    ]
+                    try:
+                        with (
+                            mock.patch.object(
+                                runner,
+                                "admit_controller_executable",
+                                side_effect=identities,
+                            ),
+                            mock.patch.object(
+                                runner,
+                                "CommandExecutor",
+                                return_value=executor,
+                            ),
+                            mock.patch.object(
+                                runner.subprocess,
+                                "Popen",
+                                return_value=FakeProcess(),
+                            ),
+                            mock.patch.object(
+                                runner.os, "getpgid", return_value=70697
+                            ),
+                            mock.patch.object(runner.os, "killpg"),
+                            mock.patch.dict(
+                                runner.os.environ,
+                                {"SSH_AUTH_SOCK": str(agent_path)},
+                                clear=False,
+                            ),
+                            mock.patch.object(
+                                runner.sys, "stdin", io.StringIO(command)
+                            ),
+                            mock.patch.object(runner.sys, "stdout", output),
+                        ):
+                            with self.assertRaises(
+                                runner.RunnerError
+                            ) as raised:
+                                runner.execute_tunnel(options)
+                        self.assertEqual(
+                            raised.exception.code,
+                            "TUNNEL_CLOSE_COMMAND_INVALID",
+                        )
+                        records = [
+                            json.loads(line)
+                            for line in output.getvalue().splitlines()
+                        ]
+                        self.assertEqual(len(records), 2)
+                        self.assertEqual(
+                            records[1]["format"],
+                            "exact-developer-external-transport-close-v1",
+                        )
+                        runner.validate_transport_close(
+                            records[1], start=records[0]
+                        )
+                    finally:
+                        agent.close()
+
+    def test_lsof_error_cannot_masquerade_as_listener_absence(self) -> None:
+        no_match = subprocess.CompletedProcess(
+            args=("/usr/sbin/lsof",), returncode=1, stdout=b"", stderr=b""
+        )
+        runner.require_lsof_listener_absent(no_match, phase="fixture")
+        invocation_error = subprocess.CompletedProcess(
+            args=("/usr/sbin/lsof",),
+            returncode=1,
+            stdout=b"",
+            stderr=b"lsof: bad option\n",
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.require_lsof_listener_absent(
+                invocation_error, phase="fixture"
+            )
+        self.assertEqual(
+            raised.exception.code, "TUNNEL_LISTENER_ABSENCE_INVALID"
+        )
+
+    def test_macos_lsof_listener_fields_bind_pid_fd_family_and_protocol(
+        self,
+    ) -> None:
+        raw = (
+            b"p70697\nf4\ntIPv4\nPTCP\nTST=LISTEN\n"
+            b"n127.0.0.1:25948\n"
+        )
+        self.assertEqual(
+            runner.parse_lsof_listener(raw, pid=70697, port=25948),
+            {
+                "address": "127.0.0.1",
+                "family": "IPv4",
+                "port": 25948,
+                "process_descriptors": ["4"],
+                "process_pid": 70697,
+                "protocol": "TCP",
+            },
+        )
+
+    def test_failure_after_transport_start_requires_joined_close(self) -> None:
+        start = transport_start_fixture()
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.require_failure_transport_closed(start, None)
+        self.assertEqual(
+            raised.exception.code,
+            "EXTERNAL_TRANSPORT_FAILURE_CLOSE_MISSING",
+        )
+        runner.require_failure_transport_closed(
+            start, transport_close_fixture(start)
+        )
+        runner.require_failure_transport_closed(None, None)
+
+    def test_execute_run_failure_after_start_is_emergency_unfinalized(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence_path = parent / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                evidence_path, started_record()
+            )
+            status, record = runner.finalize_execute_run_failure(
+                evidence=evidence,
+                evidence_path=evidence_path,
+                error=runner.RunnerError(
+                    "FIXTURE_AFTER_START",
+                    "external-transport",
+                    {"joined_close": True},
+                    {"joined_close": False},
+                ),
+                cleanup_failures=[
+                    {"transport_close_required": True}
+                ],
+            )
+            self.assertEqual(status, 4)
+            self.assertFalse(record["transaction_finalized"])
+            self.assertEqual(
+                sorted(item.name for item in evidence_path.iterdir()),
+                ["started.v1.json"],
+            )
+            self.assertFalse((evidence_path / "receipt.v1.json").exists())
+            self.assertFalse((evidence_path / "run-complete").exists())
+            self.assertFalse((evidence_path / "SHA256SUMS").exists())
+
+    def test_malformed_start_attempt_withholds_all_finalization(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.require_transport_attempt_resolved(
+                pending=True, start=None, close=None
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "EXTERNAL_TRANSPORT_ATTEMPT_UNJOINED",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence_path = parent / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                evidence_path, started_record()
+            )
+            status, _ = runner.finalize_execute_run_failure(
+                evidence=evidence,
+                evidence_path=evidence_path,
+                error=raised.exception,
+                cleanup_failures=[
+                    {"transport_attempt_unjoined": True}
+                ],
+            )
+            self.assertEqual(status, 4)
+            self.assertEqual(
+                sorted(item.name for item in evidence_path.iterdir()),
+                ["started.v1.json"],
+            )
+            self.assertFalse((evidence_path / "receipt.v1.json").exists())
+            self.assertFalse((evidence_path / "run-complete").exists())
+            self.assertFalse((evidence_path / "SHA256SUMS").exists())
+
+    def test_credit_receipt_format_is_rejected(self) -> None:
+        value = runner.base_receipt("Reproducible blocker")
+        value["foreign_format"] = "exact-native-host-credit-receipt-v1"
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_receipt(value)
+        self.assertEqual(raised.exception.code, "CREDIT_LABEL_REJECTED")
+
+    def test_complete_success_receipt_is_admitted(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            self.assertEqual(
+                runner.validate_receipt(value, artifact_root=root), value
+            )
+
+    def test_success_receipt_missing_worker_teardown_is_fatal(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            value["teardown"]["surviving_processes"] = [
+                item
+                for item in value["teardown"]["surviving_processes"]
+                if not (
+                    item["session"] == "session-b"
+                    and item["role"] == "worker"
+                )
+            ]
+            write_success_receipt_artifacts(root, value)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_SESSION_PROCESS_TEARDOWN_INVALID",
+            )
+
+    def test_success_receipt_rejects_invalid_pid_reuse_start_ticks(
+        self,
+    ) -> None:
+        for value_factory in (
+            lambda recorded: recorded,
+            lambda _recorded: "not-an-integer",
+        ):
+            with self.subTest(value_factory=value_factory):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    value = success_receipt()
+                    record = value["teardown"][
+                        "surviving_processes"
+                    ][0]
+                    record["pid_reused_with_start_ticks"] = (
+                        value_factory(
+                            record["recorded_start_ticks"]
+                        )
+                    )
+                    write_success_receipt_artifacts(root, value)
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        runner.validate_receipt(
+                            value, artifact_root=root
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        "SUCCESS_SESSION_PROCESS_TEARDOWN_INVALID",
+                    )
+
+    def test_success_receipt_active_presenter_main_pid_is_fatal(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            xvnc_unit = value["x11"]["xvnc"]["unit"]
+            for collection in (
+                value["teardown"]["units"],
+                value["teardown"]["surviving_units"],
+            ):
+                proof = next(
+                    item
+                    for item in collection
+                    if item["unit"] == xvnc_unit
+                )
+                proof["fields"]["ActiveState"] = "active"
+                proof["fields"]["MainPID"] = "777"
+            write_success_receipt_artifacts(root, value)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
+            )
+
+    def test_success_receipt_shallow_session_b_unit_is_fatal(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            unit = value["session_b"]["report"]["session"][
+                "host_process"
+            ]["transient_unit"]
+            wrapper = next(
+                item
+                for item in value["teardown"]["surviving_units"]
+                if item["unit"] == unit
+            )
+            wrapper["teardown"] = {"status": "PASS"}
+            write_success_receipt_artifacts(root, value)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+            )
+
+    def test_success_receipt_missing_cleanup_artifacts_are_fatal(
+        self,
+    ) -> None:
+        for missing in (
+            "mutable-root-cleanup.v1.json",
+            "root-control-cleanup.v1.json",
+        ):
+            with self.subTest(missing=missing):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    value = success_receipt()
+                    write_success_receipt_artifacts(root, value)
+                    (root / missing).unlink()
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        runner.validate_receipt(
+                            value, artifact_root=root
+                        )
+                    self.assertEqual(
+                        raised.exception.code, "INPUT_READ_FAILED"
+                    )
+
+    def test_success_receipt_cleanup_identity_tamper_is_fatal(
+        self,
+    ) -> None:
+        fixtures = (
+            (
+                "mutable-root-cleanup.v1.json",
+                "SUCCESS_MUTABLE_ROOT_CLEANUP_JOIN_INVALID",
+            ),
+            (
+                "root-control-cleanup.v1.json",
+                "SUCCESS_ROOT_CONTROL_CLEANUP_JOIN_INVALID",
+            ),
+        )
+        for name, expected_code in fixtures:
+            with self.subTest(name=name):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    value = success_receipt()
+                    write_success_receipt_artifacts(root, value)
+                    artifact = json.loads((root / name).read_text())
+                    if name.startswith("mutable"):
+                        artifact["roots"][0]["identity"]["inode"] += 1
+                    else:
+                        artifact["identity"]["inode"] += 1
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        runner.validate_receipt(
+                            value, artifact_root=root
+                        )
+                    self.assertEqual(
+                        raised.exception.code, expected_code
+                    )
+
+    def test_success_receipt_missing_target_cleanup_is_fatal(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            workspace_path = root / "workspace.v1.json"
+            workspace = json.loads(workspace_path.read_text())
+            workspace["identities"] = [
+                identity
+                for identity in workspace["identities"]
+                if identity["path"] != workspace["paths"]["target"]
+            ]
+            workspace_path.write_bytes(
+                runner.canonical_bytes(workspace)
+            )
+            cleanup_path = root / "mutable-root-cleanup.v1.json"
+            cleanup = json.loads(cleanup_path.read_text())
+            cleanup["roots"] = [
+                item
+                for item in cleanup["roots"]
+                if item["identity"]["path"]
+                != workspace["paths"]["target"]
+            ]
+            cleanup_path.write_bytes(runner.canonical_bytes(cleanup))
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_MUTABLE_ROOT_CLEANUP_JOIN_INVALID",
+            )
+
+    def test_success_receipt_forged_root_control_identity_is_fatal(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            namespace_path = root / "root-control-namespace.v1.json"
+            namespace = json.loads(namespace_path.read_text())
+            namespace.update(
+                {
+                    "mode": 0o777,
+                    "path": "/tmp/expose-llp0147-0123456789abcdef",
+                    "uid": 1000,
+                }
+            )
+            namespace_path.write_bytes(
+                runner.canonical_bytes(namespace)
+            )
+            cleanup_path = root / "root-control-cleanup.v1.json"
+            cleanup = json.loads(cleanup_path.read_text())
+            cleanup["identity"] = namespace
+            cleanup["path"] = namespace["path"]
+            cleanup_path.write_bytes(runner.canonical_bytes(cleanup))
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_ROOT_CONTROL_CLEANUP_JOIN_INVALID",
+            )
+
+    def test_success_receipt_requires_exact_presenter_unit_set(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            xfce_unit = value["x11"]["xfce"]["unit"]
+            value["teardown"]["units"] = [
+                item
+                for item in value["teardown"]["units"]
+                if item["unit"] != xfce_unit
+            ]
+            value["teardown"]["surviving_units"] = [
+                item
+                for item in value["teardown"]["surviving_units"]
+                if item["unit"] != xfce_unit
+            ]
+            write_success_receipt_artifacts(root, value)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_TEARDOWN_UNIT_SET_INVALID",
+            )
+
+    def test_success_receipt_transport_shape_tamper_is_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            value["external_transport"]["start"]["listener"][
+                "process_pid"
+            ] += 1
+            with self.assertRaises(runner.RunnerError):
+                runner.validate_receipt(value, artifact_root=root)
+
+    def test_success_receipt_missing_transport_artifact_is_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            (root / "external-transport-start.v1.json").write_bytes(
+                runner.canonical_bytes(value["external_transport"]["start"])
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(raised.exception.code, "INPUT_READ_FAILED")
+
+    def test_success_receipt_transport_artifact_tamper_is_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            start = json.loads(
+                json.dumps(value["external_transport"]["start"])
+            )
+            start["local_port"] += 1
+            (root / "external-transport-start.v1.json").write_bytes(
+                runner.canonical_bytes(start)
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_TRANSPORT_ARTIFACT_INVALID",
+            )
+
+    def test_success_receipt_rejects_valid_transport_nonce_swap(self) -> None:
+        value = success_receipt()
+        value["external_transport"]["start"]["nonce"] = "e" * 64
+        value["external_transport"]["close"]["nonce"] = "e" * 64
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_receipt(value, artifact_root=Path("/unused"))
+        self.assertEqual(
+            raised.exception.code,
+            "SUCCESS_TRANSPORT_SESSION_JOIN_INVALID",
+        )
+
+    def test_success_receipt_rejects_valid_transport_port_swap(self) -> None:
+        value = success_receipt()
+        start = value["external_transport"]["start"]
+        start["remote_port"] = 59043
+        start["sanitized_argv"] = [
+            (
+                "127.0.0.1:15999:127.0.0.1:59043"
+                if item == "127.0.0.1:15999:127.0.0.1:59042"
+                else item
+            )
+            for item in start["sanitized_argv"]
+        ]
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_receipt(value, artifact_root=Path("/unused"))
+        self.assertEqual(
+            raised.exception.code,
+            "SUCCESS_TRANSPORT_SESSION_JOIN_INVALID",
+        )
+
+    def test_success_receipt_rejects_internally_consistent_shallow_session_a(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            fabricated = {"session": {}, "status": "passed"}
+            value["session_a"]["report"] = fabricated
+            value["session_a"]["report_sha256"] = runner.sha256_bytes(
+                runner.canonical_bytes(fabricated)
+            )
+            (root / "session-a-report.v1.json").write_bytes(
+                runner.canonical_bytes(fabricated)
+            )
+            process = json.loads(
+                (root / "session-a-process.v1.json").read_text()
+            )
+            process["stdout"] = runner.canonical_bytes(fabricated).decode()
+            process["stdout_sha256"] = runner.sha256_bytes(
+                runner.canonical_bytes(fabricated)
+            )
+            (root / "session-a-process.v1.json").write_bytes(
+                runner.canonical_bytes(process)
+            )
+            with self.assertRaises(runner.RunnerError):
+                runner.validate_receipt(value, artifact_root=root)
+
+    def test_success_receipt_rejects_internally_consistent_shallow_session_b(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            fabricated = {
+                "session": {"run_nonce": "d" * 64},
+                "status": "passed",
+            }
+            value["session_b"]["report"] = fabricated
+            value["session_b"]["report_sha256"] = runner.sha256_bytes(
+                runner.canonical_bytes(fabricated)
+            )
+            (root / "session-b-terminal.v1.json").write_bytes(
+                runner.canonical_bytes(fabricated)
+            )
+            with self.assertRaises(runner.RunnerError):
+                runner.validate_receipt(value, artifact_root=root)
+
+    def test_success_receipt_rejects_fabricated_xvnc_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            forged_sha = "9" * 64
+            value["x11"]["xvnc"]["process"][
+                "executable_sha256"
+            ] = forged_sha
+            tools = json.loads(
+                (root / "presenter-tool-identities.v1.json").read_text()
+            )
+            tools["xvnc"]["sha256"] = forged_sha
+            (root / "presenter-tool-identities.v1.json").write_bytes(
+                runner.canonical_bytes(tools)
+            )
+            reattest = {
+                "identities": tools,
+                "status": "PASS",
+            }
+            (root / "presenter-tool-reattest.v1.json").write_bytes(
+                runner.canonical_bytes(reattest)
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
+            )
+
+    def test_success_receipt_rejects_fabricated_checkpoint_terminal_pair(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            write_success_receipt_artifacts(root, value)
+            forged_frame = "8" * 64
+            report = value["session_b"]["report"]
+            report["session"]["initial_frame_sha256"] = forged_frame
+            value["session_b"]["report_sha256"] = runner.sha256_bytes(
+                runner.canonical_bytes(report)
+            )
+            (root / "session-b-terminal.v1.json").write_bytes(
+                runner.canonical_bytes(report)
+            )
+            initial = json.loads(
+                (
+                    root / "session-b-initial-checkpoint.v1.json"
+                ).read_text()
+            )
+            initial["frame_sha256"] = forged_frame
+            (
+                root / "session-b-initial-checkpoint.v1.json"
+            ).write_bytes(runner.canonical_bytes(initial))
+            process = json.loads(
+                (root / "session-b-process.v1.json").read_text()
+            )
+            updated = json.loads(
+                (
+                    root / "session-b-updated-checkpoint.v1.json"
+                ).read_text()
+            )
+            fabricated_stdout = (
+                runner.canonical_bytes(initial)
+                + runner.canonical_bytes(updated)
+                + runner.canonical_bytes(report)
+            )
+            process["stdout"] = fabricated_stdout.decode()
+            process["stdout_sha256"] = runner.sha256_bytes(
+                fabricated_stdout
+            )
+            (root / "session-b-process.v1.json").write_bytes(
+                runner.canonical_bytes(process)
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_SESSION_B_CAPTURE_JOIN_INVALID",
+            )
+
+    def test_success_receipt_rejects_nonempty_presenter_cgroup(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            value = success_receipt()
+            xvnc_unit = value["x11"]["xvnc"]["unit"]
+            xvnc_teardown = next(
+                item
+                for item in value["teardown"]["units"]
+                if item["unit"] == xvnc_unit
+            )
+            xvnc_survivor = next(
+                item
+                for item in value["teardown"]["surviving_units"]
+                if item["unit"] == xvnc_unit
+            )
+            xvnc_teardown["cgroup_members"] = {
+                "/fixture/cgroup": [777]
+            }
+            xvnc_survivor["cgroup_members"] = {
+                "/fixture/cgroup": [777]
+            }
+            write_success_receipt_artifacts(root, value)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_receipt(value, artifact_root=root)
+            self.assertEqual(
+                raised.exception.code,
+                "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
+            )
+
+    def test_empty_success_receipt_is_fatal(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_receipt(
+                runner.base_receipt("Developer pixel round trip")
+            )
+        self.assertEqual(
+            raised.exception.code, "SUCCESS_RECEIPT_INCOMPLETE"
+        )
+
+    def test_true_credit_field_is_rejected(self) -> None:
+        value = runner.base_receipt("Reproducible blocker")
+        value["llp_0143_credited_admission"] = True
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_receipt(value)
+        self.assertEqual(raised.exception.code, "RECEIPT_NONCREDIT_BARRIER_INVALID")
+
+    def test_evidence_finalization_and_hash_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence = runner.EvidenceDirectory.create(
+                parent / "evidence",
+                started_record(),
+            )
+            evidence.write_json("phase.json", {"status": "PASS"})
+            evidence.write_json("fixture.log", {"fixture": True})
+            receipt = blocker_receipt()
+            evidence.finalize(receipt)
+            self.assertEqual(
+                runner.validate_evidence_directory(parent / "evidence"), receipt
+            )
+            sums = (parent / "evidence" / "SHA256SUMS").read_text()
+            self.assertNotIn("SHA256SUMS", sums)
+            self.assertIn("run-complete", sums)
+
+    def test_evidence_hash_tamper_is_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence = runner.EvidenceDirectory.create(
+                parent / "evidence", started_record()
+            )
+            evidence.write_json("fixture.log", {"fixture": True})
+            evidence.finalize(blocker_receipt())
+            (parent / "evidence" / "started.v1.json").write_bytes(
+                runner.canonical_bytes(
+                    {**started_record(), "started_at": "2026-07-26T00:00:01Z"}
+                )
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_evidence_directory(parent / "evidence")
+            self.assertEqual(raised.exception.code, "EVIDENCE_HASH_MISMATCH")
+
+    def test_evidence_extra_directory_is_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence = runner.EvidenceDirectory.create(
+                parent / "evidence", started_record()
+            )
+            evidence.write_json("fixture.log", {"fixture": True})
+            evidence.finalize(blocker_receipt())
+            (parent / "evidence" / "unexpected").mkdir()
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_evidence_directory(parent / "evidence")
+            self.assertEqual(raised.exception.code, "EVIDENCE_NONREGULAR_ENTRY")
+
+    def test_evidence_missing_run_complete_is_fatal_even_with_rehashed_sums(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = runner.EvidenceDirectory.create(root, started_record())
+            evidence.write_json("fixture.log", {"fixture": True})
+            evidence.finalize(blocker_receipt())
+            (root / "run-complete").unlink()
+            names = sorted(
+                item.name for item in root.iterdir() if item.name != "SHA256SUMS"
+            )
+            (root / "SHA256SUMS").write_text(
+                "".join(f"{runner.sha256_file(root / name)}  {name}\n" for name in names),
+                encoding="ascii",
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_evidence_directory(root)
+            self.assertEqual(raised.exception.code, "INPUT_READ_FAILED")
+
+    def test_transaction_failure_uses_emergency_sink_when_primary_absent(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            evidence_path = Path(directory).resolve() / "evidence"
+            status, record = runner.finalize_transaction_failure(
+                evidence=None,
+                evidence_path=evidence_path,
+                error=OSError("fixture mkdir failure"),
+            )
+            self.assertEqual(status, 4)
+            emergency = (
+                evidence_path.parent
+                / "evidence.emergency-failure.v1.json"
+            )
+            self.assertTrue(emergency.is_file())
+            self.assertFalse(record["outcome_claimed"])
+            self.assertEqual(
+                record["failure"]["code"], "UNEXPECTED_TRANSACTION_FAILURE"
+            )
+
+    def test_transaction_finalize_failure_falls_back_to_emergency_sink(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            evidence_path = root / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                evidence_path, started_record()
+            )
+            with mock.patch.object(
+                evidence, "finalize", side_effect=OSError("fixture fsync failure")
+            ):
+                status, record = runner.finalize_transaction_failure(
+                    evidence=evidence,
+                    evidence_path=evidence_path,
+                    error=runner.RunnerError(
+                        "FIXTURE_FAILURE",
+                        "fixture",
+                        {"pass": True},
+                        {"pass": False},
+                    ),
+                )
+            self.assertEqual(status, 4)
+            self.assertIn("fsync failure", record["primary_sink_error"])
+            self.assertTrue(
+                (root / "evidence.emergency-failure.v1.json").is_file()
+            )
+
+    def test_evidence_write_failure_still_runs_teardown(self) -> None:
+        events: list[str] = []
+
+        def operation() -> None:
+            events.append("operation")
+            raise OSError("evidence sink failed")
+
+        def teardown() -> None:
+            events.append("teardown")
+
+        with self.assertRaises(OSError):
+            runner.run_with_teardown(operation, teardown)
+        self.assertEqual(events, ["operation", "teardown"])
+
+    def test_teardown_failure_after_operation_failure_is_explicit(self) -> None:
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.run_with_teardown(
+                lambda: (_ for _ in ()).throw(OSError("operation failed")),
+                lambda: (_ for _ in ()).throw(OSError("teardown failed")),
+            )
+        self.assertEqual(
+            raised.exception.code, "TEARDOWN_FAILED_AFTER_OPERATION_FAILURE"
+        )
+
+    def test_maintainer_script_failure_is_not_success(self) -> None:
+        result = runner.BoundaryCommandResult(
+            argv=("/usr/bin/apt-get",),
+            boundary={},
+            returncode=42,
+            stderr=b"postinst failed",
+            stdout=b"",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_presenter_install_result(result)
+        self.assertEqual(raised.exception.code, "PRESENTER_INSTALL_FAILED")
+        audit = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg", "--audit"),
+            boundary={},
+            returncode=0,
+            stderr=b"",
+            stdout=b"half-configured fixture\n",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        retained = runner.presenter_install_recovery_record(
+            result, audit, before_count=100, after_count=101
+        )
+        self.assertTrue(retained["dirty_host_possible"])
+        self.assertEqual(retained["installation_exit"], 42)
+        self.assertEqual(retained["poststate_installed_count"], 101)
+
+    def test_install_failure_remains_primary_when_dpkg_audit_is_dirty(
+        self,
+    ) -> None:
+        installation = runner.BoundaryCommandResult(
+            argv=("/usr/bin/apt-get",),
+            boundary={},
+            returncode=42,
+            stderr=b"postinst failed",
+            stdout=b"",
+            unit="expose-llp0147-abcdefgh-apt-install",
+            unit_properties={},
+        )
+        installation_evidence, primary = (
+            runner.capture_presenter_install_validation(installation)
+        )
+        self.assertIsNone(installation_evidence)
+        self.assertIsNotNone(primary)
+        assert primary is not None
+        self.assertEqual(primary.code, "PRESENTER_INSTALL_FAILED")
+        poststate = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg-query",),
+            boundary={},
+            returncode=0,
+            stderr=b"",
+            stdout=b"fixture\t1.0\tamd64\tii \n",
+            unit="expose-llp0147-abcdefgh-dpkg-after",
+            unit_properties={},
+        )
+        audit = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg", "--audit"),
+            boundary={},
+            returncode=1,
+            stderr=b"",
+            stdout=b"half-configured fixture\n",
+            unit="expose-llp0147-abcdefgh-dpkg-audit",
+            unit_properties={},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence_path = parent / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                evidence_path, started_record()
+            )
+            evidence.write_json(
+                "apt-install.raw.v1.json",
+                runner.boundary_result_evidence(installation),
+            )
+            evidence.write_json(
+                "presenter-path-delta.v1.json", {"status": "PASS"}
+            )
+            evidence.write_json(
+                "reattest-after-presenter-mutation.v1.json",
+                {"status": "PASS"},
+            )
+            executor = mock.Mock()
+            executor.execute.side_effect = [poststate, audit]
+            collected = runner.collect_dpkg_postmutation_evidence(
+                evidence=evidence,
+                unit_executor=executor,
+                transaction="abcdefgh",
+                controller={
+                    "dpkg_query": {"path": "/usr/bin/dpkg-query"},
+                    "dpkg": {"path": "/usr/bin/dpkg"},
+                },
+                package_environment={},
+                workspace=Path("/fixture"),
+            )
+            self.assertTrue(collected.poststate_complete)
+            self.assertFalse(collected.audit_complete)
+            evidence.write_json(
+                "presenter-install-recovery.v1.json",
+                runner.presenter_install_recovery_record(
+                    installation,
+                    collected.audit_result,
+                    before_count=100,
+                    after_count=len(collected.after_state or ()),
+                ),
+            )
+            _, _, failures = (
+                runner.collect_presenter_mutation_failure_evidence(
+                    evidence=evidence,
+                    options=mock.Mock(),
+                    original_error=primary,
+                    declared_paths=("/fixture",),
+                    path_prestate={},
+                    path_delta_recorded=True,
+                    immutable_reattest_recorded=True,
+                    dpkg_poststate_complete=
+                        collected.poststate_complete,
+                    dpkg_audit_complete=collected.audit_complete,
+                    mandated_collector_failures=collected.failures,
+                )
+            )
+            dirty = json.loads(
+                (
+                    evidence_path
+                    / "presenter-dirty-host-state.v1.json"
+                ).read_text()
+            )
+            recovery = json.loads(
+                (
+                    evidence_path
+                    / "presenter-install-recovery.v1.json"
+                ).read_text()
+            )
+            self.assertEqual(
+                dirty["original_failure"]["code"],
+                "PRESENTER_INSTALL_FAILED",
+            )
+            self.assertEqual(recovery["installation_exit"], 42)
+            self.assertEqual(recovery["dpkg_audit_exit"], 1)
+            self.assertTrue(failures)
+            status, _ = runner.finalize_execute_run_failure(
+                evidence=evidence,
+                evidence_path=evidence_path,
+                error=primary,
+                cleanup_failures=failures,
+            )
+            self.assertEqual(status, 4)
+            self.assertTrue(
+                (
+                    evidence_path
+                    / "presenter-install-recovery.v1.json"
+                ).is_file()
+            )
+            for name in (
+                "receipt.v1.json",
+                "run-complete",
+                "SHA256SUMS",
+            ):
+                self.assertFalse((evidence_path / name).exists())
+
+    def test_all_post_mutation_failure_classes_attempt_delta_and_v5(
+        self,
+    ) -> None:
+        before = {
+            "path_count": 1,
+            "records": [{"exists": False, "path": "/fixture"}],
+            "snapshot_sha256": "a" * 64,
+        }
+        after = {
+            "path_count": 1,
+            "records": [
+                {
+                    "device": 1,
+                    "exists": True,
+                    "gid": 0,
+                    "inode": 2,
+                    "kind": "regular",
+                    "mode": 0o644,
+                    "path": "/fixture",
+                    "sha256": "c" * 64,
+                    "size": 1,
+                    "uid": 0,
+                }
+            ],
+            "snapshot_sha256": "b" * 64,
+        }
+
+        class Sink:
+            def __init__(self) -> None:
+                self.values = {}
+
+            def write_json(self, name, value) -> None:
+                self.values[name] = value
+
+        for code in (
+            "PRESENTER_INSTALL_FAILED",
+            "DPKG_POSTSTATE_FAILED",
+            "PRESENTER_POSTSTATE_MISMATCH",
+            "DPKG_AUDIT_FAILED",
+        ):
+            with self.subTest(code=code):
+                sink = Sink()
+                original = runner.RunnerError(
+                    code, "presenter-package-state", {}, {}
+                )
+                with (
+                    mock.patch.object(
+                        runner,
+                        "capture_presenter_path_snapshot",
+                        return_value=after,
+                    ),
+                    mock.patch.object(
+                        runner,
+                        "reattest_immutable_union",
+                        return_value={"status": "PASS"},
+                    ),
+                ):
+                    delta, reattest, failures = (
+                        runner.collect_presenter_mutation_failure_evidence(
+                            evidence=sink,
+                            options=mock.Mock(),
+                            original_error=original,
+                            declared_paths=("/fixture",),
+                            path_prestate=before,
+                            path_delta_recorded=False,
+                            immutable_reattest_recorded=False,
+                        )
+                    )
+                self.assertTrue(delta)
+                self.assertTrue(reattest)
+                self.assertEqual(failures, [])
+                self.assertEqual(
+                    set(sink.values),
+                    {
+                        "presenter-dirty-host-state.v1.json",
+                        "presenter-path-delta.v1.json",
+                        "reattest-after-presenter-mutation.v1.json",
+                    },
+                )
+                self.assertEqual(
+                    sink.values[
+                        "presenter-dirty-host-state.v1.json"
+                    ]["original_failure"]["code"],
+                    code,
+                )
+
+    def test_execute_run_apt_raise_orders_mandatory_collectors_before_finalize(
+        self,
+    ) -> None:
+        source = (ROOT / "developer_runner.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        execute = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "execute_run"
+        )
+        segment = ast.get_source_segment(source, execute)
+        assert segment is not None
+        mutation = segment.index("apt_mutation_started = True")
+        install = segment.index(
+            "installation = unit_executor.execute(", mutation
+        )
+        failure_branch = segment.index("if apt_mutation_started:", install)
+        dpkg = segment.index(
+            "collect_dpkg_postmutation_evidence(", failure_branch
+        )
+        delta = segment.index(
+            "collect_presenter_mutation_failure_evidence(",
+            failure_branch,
+        )
+        finalize = segment.index(
+            "finalize_execute_run_failure(", failure_branch
+        )
+        self.assertLess(mutation, install)
+        self.assertLess(install, failure_branch)
+        self.assertLess(failure_branch, dpkg)
+        self.assertLess(dpkg, delta)
+        self.assertLess(delta, finalize)
+
+    def test_execute_run_preserves_apt_primary_through_collectors(
+        self,
+    ) -> None:
+        source = (ROOT / "developer_runner.py").read_text(
+            encoding="utf-8"
+        )
+        tree = ast.parse(source)
+        execute = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "execute_run"
+        )
+        segment = ast.get_source_segment(source, execute)
+        assert segment is not None
+        capture = segment.index(
+            "capture_presenter_install_validation("
+        )
+        raw = segment.index(
+            '"apt-install.raw.v1.json"', capture
+        )
+        delta = segment.index(
+            "capture_presenter_path_snapshot(", raw
+        )
+        reattest = segment.index(
+            '"reattest-after-presenter-mutation.v1.json"', delta
+        )
+        dpkg = segment.index(
+            "collect_dpkg_postmutation_evidence(", reattest
+        )
+        failure = segment.index(
+            "if installation_failure is not None:", dpkg
+        )
+        recovery = segment.index(
+            '"presenter-install-recovery.v1.json"', failure
+        )
+        dirty_state = segment.index(
+            "collect_presenter_mutation_failure_evidence(",
+            recovery,
+        )
+        primary_raise = segment.index(
+            "raise installation_failure", dirty_state
+        )
+        collector_primary = segment.index(
+            '"POST_MUTATION_DPKG_COLLECTOR_INCOMPLETE"',
+            primary_raise,
+        )
+        self.assertLess(capture, raw)
+        self.assertLess(raw, delta)
+        self.assertLess(delta, reattest)
+        self.assertLess(reattest, dpkg)
+        self.assertLess(dpkg, failure)
+        self.assertLess(failure, recovery)
+        self.assertLess(recovery, dirty_state)
+        self.assertLess(dirty_state, primary_raise)
+        self.assertLess(primary_raise, collector_primary)
+
+    def test_dpkg_poststate_failure_does_not_suppress_audit(self) -> None:
+        poststate = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg-query",),
+            boundary={},
+            returncode=1,
+            stderr=b"query failed",
+            stdout=b"",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        audit = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg", "--audit"),
+            boundary={},
+            returncode=0,
+            stderr=b"",
+            stdout=b"",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        sink = mock.Mock()
+        executor = mock.Mock()
+        executor.execute.side_effect = [poststate, audit]
+        value = runner.collect_dpkg_postmutation_evidence(
+            evidence=sink,
+            unit_executor=executor,
+            transaction="abcdefgh",
+            controller={
+                "dpkg_query": {"path": "/usr/bin/dpkg-query"},
+                "dpkg": {"path": "/usr/bin/dpkg"},
+            },
+            package_environment={},
+            workspace=Path("/fixture"),
+        )
+        self.assertEqual(executor.execute.call_count, 2)
+        self.assertFalse(value.poststate_complete)
+        self.assertTrue(value.audit_complete)
+        names = [call.args[0] for call in sink.write_json.call_args_list]
+        self.assertIn("dpkg-poststate.raw.v1.json", names)
+        self.assertIn("dpkg-audit.raw.v1.json", names)
+
+    def test_dpkg_poststate_parse_failure_does_not_suppress_audit(
+        self,
+    ) -> None:
+        malformed = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg-query",),
+            boundary={},
+            returncode=0,
+            stderr=b"",
+            stdout=b"not-a-dpkg-record\n",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        audit = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg", "--audit"),
+            boundary={},
+            returncode=0,
+            stderr=b"",
+            stdout=b"",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        sink = mock.Mock()
+        executor = mock.Mock()
+        executor.execute.side_effect = [malformed, audit]
+        value = runner.collect_dpkg_postmutation_evidence(
+            evidence=sink,
+            unit_executor=executor,
+            transaction="abcdefgh",
+            controller={
+                "dpkg_query": {"path": "/usr/bin/dpkg-query"},
+                "dpkg": {"path": "/usr/bin/dpkg"},
+            },
+            package_environment={},
+            workspace=Path("/fixture"),
+        )
+        self.assertEqual(executor.execute.call_count, 2)
+        self.assertFalse(value.poststate_complete)
+        self.assertTrue(value.audit_complete)
+
+    def test_dpkg_audit_failure_retains_poststate_delta_and_v5(self) -> None:
+        poststate = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg-query",),
+            boundary={},
+            returncode=0,
+            stderr=b"",
+            stdout=b"fixture\t1.0\tamd64\tii \n",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+        audit = runner.BoundaryCommandResult(
+            argv=("/usr/bin/dpkg", "--audit"),
+            boundary={},
+            returncode=1,
+            stderr=b"",
+            stdout=b"half-configured fixture\n",
+            unit="expose-llp0147-abcdefgh",
+            unit_properties={},
+        )
+
+        class Sink:
+            def __init__(self) -> None:
+                self.values = {
+                    "presenter-path-delta.v1.json": {"status": "PASS"},
+                    "reattest-after-presenter-mutation.v1.json": {
+                        "status": "PASS"
+                    },
+                }
+
+            def write_json(self, name, value) -> None:
+                self.values[name] = value
+
+        sink = Sink()
+        executor = mock.Mock()
+        executor.execute.side_effect = [poststate, audit]
+        collected = runner.collect_dpkg_postmutation_evidence(
+            evidence=sink,
+            unit_executor=executor,
+            transaction="abcdefgh",
+            controller={
+                "dpkg_query": {"path": "/usr/bin/dpkg-query"},
+                "dpkg": {"path": "/usr/bin/dpkg"},
+            },
+            package_environment={},
+            workspace=Path("/fixture"),
+        )
+        self.assertTrue(collected.poststate_complete)
+        self.assertFalse(collected.audit_complete)
+        _, _, failures = (
+            runner.collect_presenter_mutation_failure_evidence(
+                evidence=sink,
+                options=mock.Mock(),
+                original_error=runner.RunnerError(
+                    "DPKG_AUDIT_FAILED", "fixture", {}, {}
+                ),
+                declared_paths=("/fixture",),
+                path_prestate={},
+                path_delta_recorded=True,
+                immutable_reattest_recorded=True,
+                dpkg_poststate_complete=collected.poststate_complete,
+                dpkg_audit_complete=collected.audit_complete,
+                mandated_collector_failures=collected.failures,
+            )
+        )
+        self.assertTrue(failures)
+        self.assertIn("dpkg-poststate.v1.json", sink.values)
+        self.assertIn("presenter-path-delta.v1.json", sink.values)
+        self.assertIn(
+            "reattest-after-presenter-mutation.v1.json", sink.values
+        )
+
+    def test_dpkg_collector_failure_withholds_blocker_finalization(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            evidence_path = parent / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                evidence_path, started_record()
+            )
+            status, _ = runner.finalize_execute_run_failure(
+                evidence=evidence,
+                evidence_path=evidence_path,
+                error=runner.RunnerError(
+                    "POST_MUTATION_DPKG_COLLECTOR_INCOMPLETE",
+                    "presenter-package-state",
+                    {},
+                    {},
+                ),
+                cleanup_failures=[
+                    {"collector": "dpkg-audit-command"}
+                ],
+            )
+            self.assertEqual(status, 4)
+            self.assertEqual(
+                sorted(item.name for item in evidence_path.iterdir()),
+                ["started.v1.json"],
+            )
+
+    def test_presenter_path_delta_classifies_added_updated_removed(
+        self,
+    ) -> None:
+        before_records = [
+            {"exists": False, "path": "/added"},
+            {"exists": True, "path": "/removed", "kind": "regular"},
+            {
+                "exists": True,
+                "path": "/updated",
+                "kind": "regular",
+                "sha256": "a" * 64,
+            },
+        ]
+        after_records = [
+            {"exists": True, "path": "/added", "kind": "regular"},
+            {"exists": False, "path": "/removed"},
+            {
+                "exists": True,
+                "path": "/updated",
+                "kind": "regular",
+                "sha256": "b" * 64,
+            },
+        ]
+        value = runner.presenter_path_delta(
+            {
+                "path_count": 3,
+                "records": before_records,
+                "snapshot_sha256": "c" * 64,
+            },
+            {
+                "path_count": 3,
+                "records": after_records,
+                "snapshot_sha256": "d" * 64,
+            },
+        )
+        self.assertEqual(
+            [item["change"] for item in value["changes"]],
+            ["added", "removed", "updated"],
+        )
+
+    def test_maintainer_environment_path_is_fixed_not_empty(self) -> None:
+        self.assertEqual(
+            runner.MAINTAINER_SCRIPT_PATH,
+            "/usr/sbin:/usr/bin:/sbin:/bin",
+        )
+        self.assertNotEqual(runner.MAINTAINER_SCRIPT_PATH, "")
+
+    def test_targeted_teardown_uses_recorded_group_only(self) -> None:
+        identity = runner.ProcessIdentity(
+            pid=123,
+            start_ticks=456,
+            cgroup_path="/system.slice/expose-llp0147-abcdefgh.service",
+            executable="/fixture/bin",
+            executable_device=1,
+            executable_inode=2,
+            executable_sha256="a" * 64,
+            process_group=789,
+            unit="expose-llp0147-abcdefgh",
+        )
+        signals: list[tuple[int, int]] = []
+        with mock.patch.object(
+            runner, "process_identity_matches", side_effect=[True, False]
+        ):
+            value = runner.targeted_teardown(
+                identity,
+                kill_fn=lambda group, sig: signals.append((group, sig)),
+            )
+        self.assertEqual(signals, [(789, runner.signal.SIGTERM)])
+        self.assertFalse(value["surviving"])
+
+    def test_presenter_unit_stop_failure_is_not_proven_teardown(self) -> None:
+        active = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=active\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=123\nSubState=running\n"
+            ),
+            stderr=b"",
+        )
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        failed = subprocess.CompletedProcess(
+            (), 1, b"", b"command failed"
+        )
+        executor = mock.Mock()
+        executor.run.side_effect = [
+            active,
+            okay,
+            active,
+            active,
+            active,
+            okay,
+            active,
+            active,
+            active,
+            failed,
+            failed,
+            active,
+            active,
+            active,
+        ]
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.stop_presenter_unit(
+                executor,
+                systemctl=Path("/usr/bin/systemctl"),
+                unit="expose-llp0147-abcdefgh",
+                cwd=Path("/fixture"),
+            )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_UNIT_TEARDOWN_FAILED"
+        )
+        argv = [call.args[0] for call in executor.run.call_args_list]
+        self.assertIn(
+            [
+                "/usr/bin/systemctl",
+                "kill",
+                "--kill-whom=all",
+                "--signal=TERM",
+                "expose-llp0147-abcdefgh",
+            ],
+            argv,
+        )
+        term_index = argv.index(
+            [
+                "/usr/bin/systemctl",
+                "kill",
+                "--kill-whom=all",
+                "--signal=TERM",
+                "expose-llp0147-abcdefgh",
+            ]
+        )
+        kill_index = argv.index(
+            [
+                "/usr/bin/systemctl",
+                "kill",
+                "--kill-whom=all",
+                "--signal=KILL",
+                "expose-llp0147-abcdefgh",
+            ]
+        )
+        graceful_index = argv.index(
+            [
+                "/usr/bin/systemctl",
+                "stop",
+                "expose-llp0147-abcdefgh",
+            ]
+        )
+        self.assertLess(graceful_index, term_index)
+        self.assertLess(term_index, kill_index)
+
+    def test_presenter_unit_nonempty_final_cgroup_is_fatal(self) -> None:
+        active = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=active\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=123\nSubState=running\n"
+            ),
+            stderr=b"",
+        )
+        inactive = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=inactive\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=0\nSubState=dead\n"
+            ),
+            stderr=b"",
+        )
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        executor = mock.Mock()
+        executor.run.side_effect = [
+            active,
+            okay,
+            active,
+            active,
+            active,
+            okay,
+            active,
+            active,
+            active,
+            okay,
+            okay,
+            inactive,
+            inactive,
+            inactive,
+        ]
+        with (
+            mock.patch.object(runner.Path, "exists", return_value=True),
+            mock.patch.object(
+                runner,
+                "cgroup_descendant_members",
+                return_value={"/fixture/cgroup": [123]},
+            ),
+        ):
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.stop_presenter_unit(
+                    executor,
+                    systemctl=Path("/usr/bin/systemctl"),
+                    unit="expose-llp0147-abcdefgh",
+                    cwd=Path("/fixture"),
+                )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_UNIT_TEARDOWN_FAILED"
+        )
+        argv = [call.args[0] for call in executor.run.call_args_list]
+        self.assertIn(
+            [
+                "/usr/bin/systemctl",
+                "kill",
+                "--kill-whom=all",
+                "--signal=KILL",
+                "expose-llp0147-abcdefgh",
+            ],
+            argv,
+        )
+
+    def test_presenter_unit_failed_stop_can_recover_via_term_kill(self) -> None:
+        active = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=active\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=123\nSubState=running\n"
+            ),
+            stderr=b"",
+        )
+        inactive = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=inactive\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=0\nSubState=dead\n"
+            ),
+            stderr=b"",
+        )
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        failed = subprocess.CompletedProcess(
+            (), 1, b"", b"stop failed"
+        )
+        executor = mock.Mock()
+        executor.run.side_effect = [
+            active,
+            failed,
+            active,
+            active,
+            active,
+            okay,
+            active,
+            active,
+            active,
+            okay,
+            okay,
+            inactive,
+        ]
+        value = runner.stop_presenter_unit(
+            executor,
+            systemctl=Path("/usr/bin/systemctl"),
+            unit="expose-llp0147-abcdefgh",
+            cwd=Path("/fixture"),
+        )
+        self.assertEqual(value["status"], "PASS")
+        self.assertTrue(value["kill_fallback"])
+
+    def test_presenter_unit_stop_timeout_still_runs_term_kill(self) -> None:
+        active = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=active\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=123\nSubState=running\n"
+            ),
+            stderr=b"",
+        )
+        inactive = subprocess.CompletedProcess(
+            (),
+            0,
+            stdout=(
+                b"ActiveState=inactive\n"
+                b"ControlGroup=/system.slice/expose-llp0147-abcdefgh.service\n"
+                b"MainPID=0\nSubState=dead\n"
+            ),
+            stderr=b"",
+        )
+        okay = subprocess.CompletedProcess((), 0, b"", b"")
+        executor = mock.Mock()
+        executor.run.side_effect = [
+            active,
+            subprocess.TimeoutExpired(["systemctl", "stop"], 30),
+            active,
+            active,
+            active,
+            okay,
+            active,
+            active,
+            active,
+            okay,
+            okay,
+            inactive,
+        ]
+        value = runner.stop_presenter_unit(
+            executor,
+            systemctl=Path("/usr/bin/systemctl"),
+            unit="expose-llp0147-abcdefgh",
+            cwd=Path("/fixture"),
+        )
+        self.assertEqual(value["status"], "PASS")
+        self.assertTrue(value["kill_fallback"])
+        self.assertEqual(
+            value["control_errors"][0]["operation"], "graceful-stop"
+        )
+
+    def test_mutable_root_cleanup_is_inode_guarded_and_complete(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            roots = tuple(parent / name for name in ("work", "cargo", "target"))
+            for path in roots:
+                path.mkdir(mode=0o700)
+                (path / "fixture").write_text("mutable", encoding="utf-8")
+            identities = runner.mutable_root_identities(
+                roots, owner_uid=os.getuid(), owner_gid=os.getgid()
+            )
+            result = runner.cleanup_mutable_roots(identities)
+            self.assertEqual(result["status"], "PASS")
+            self.assertTrue(all(not path.exists() for path in roots))
+
+    def test_mutable_root_cleanup_rejects_swapped_inode(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            root = parent / "work"
+            root.mkdir(mode=0o700)
+            identities = runner.mutable_root_identities(
+                (root,), owner_uid=os.getuid(), owner_gid=os.getgid()
+            )
+            original = parent / "original"
+            root.rename(original)
+            root.mkdir(mode=0o700)
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.cleanup_mutable_roots(identities)
+            self.assertEqual(
+                raised.exception.code,
+                "MUTABLE_ROOT_CLEANUP_TARGET_INVALID",
+            )
+            self.assertTrue(root.is_dir())
+
+    def test_materialization_failures_cleanup_every_recorded_stage(
+        self,
+    ) -> None:
+        for failure_kind, failure_index in (
+            ("mkdir", 1),
+            ("mkdir", 2),
+            ("mkdir", 3),
+            ("write", 1),
+            ("write", 2),
+            ("write", 3),
+            ("render", 1),
+            ("identity", 1),
+        ):
+            with self.subTest(
+                failure_kind=failure_kind,
+                failure_index=failure_index,
+            ), tempfile.TemporaryDirectory() as directory:
+                parent = Path(directory).resolve()
+                roots = (
+                    parent / "workspace",
+                    parent / "cargo-home",
+                    parent / "target",
+                )
+                original_mkdir = runner.Path.mkdir
+                mkdir_calls = 0
+
+                def maybe_mkdir(path, *args, **kwargs):
+                    nonlocal mkdir_calls
+                    if path in roots:
+                        mkdir_calls += 1
+                        if (
+                            failure_kind == "mkdir"
+                            and mkdir_calls == failure_index
+                        ):
+                            raise OSError("injected mkdir failure")
+                    return original_mkdir(path, *args, **kwargs)
+
+                original_write = runner.acquire.write_file_durable
+                write_calls = 0
+
+                def maybe_write(path, raw, *args, **kwargs):
+                    nonlocal write_calls
+                    write_calls += 1
+                    if (
+                        failure_kind == "write"
+                        and write_calls == failure_index
+                    ):
+                        raise OSError("injected population failure")
+                    return original_write(path, raw, *args, **kwargs)
+
+                render = (
+                    mock.Mock(side_effect=OSError("injected render failure"))
+                    if failure_kind == "render"
+                    else mock.Mock(
+                        wraps=runner.acquire.render_template
+                    )
+                )
+                identity_capture = (
+                    mock.Mock(
+                        side_effect=OSError(
+                            "injected identity capture failure"
+                        )
+                    )
+                    if failure_kind == "identity"
+                    else mock.Mock(
+                        wraps=runner.mutable_root_identities
+                    )
+                )
+                with (
+                    mock.patch.object(
+                        runner.Path, "mkdir", new=maybe_mkdir
+                    ),
+                    mock.patch.object(
+                        runner.acquire,
+                        "write_file_durable",
+                        new=maybe_write,
+                    ),
+                    mock.patch.object(
+                        runner.acquire, "render_template", render
+                    ),
+                    mock.patch.object(
+                        runner,
+                        "mutable_root_identities",
+                        identity_capture,
+                    ),
+                ):
+                    with self.assertRaises(BaseException):
+                        runner.materialize_workspace(
+                            runner.REPOSITORY_ROOT,
+                            parent / "exact",
+                            parent / "cargo-cas",
+                            roots[0],
+                            roots[1],
+                            roots[2],
+                            os.getuid(),
+                            os.getgid(),
+                        )
+                self.assertTrue(all(not path.exists() for path in roots))
+
+    def test_post_mkdir_pre_identity_failure_is_unproven_and_unfinalized(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            roots = (
+                parent / "workspace",
+                parent / "cargo-home",
+                parent / "target",
+            )
+            original_open = runner.os.open
+
+            def fail_first_root(path, flags, *args, **kwargs):
+                if Path(path) == roots[0]:
+                    raise OSError("injected post-mkdir identity failure")
+                return original_open(path, flags, *args, **kwargs)
+
+            with mock.patch.object(
+                runner.os, "open", side_effect=fail_first_root
+            ):
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.materialize_workspace(
+                        runner.REPOSITORY_ROOT,
+                        parent / "exact",
+                        parent / "cargo-cas",
+                        roots[0],
+                        roots[1],
+                        roots[2],
+                        os.getuid(),
+                        os.getgid(),
+                    )
+            self.assertEqual(
+                raised.exception.code,
+                "MUTABLE_ROOT_MATERIALIZATION_CLEANUP_UNPROVEN",
+            )
+            self.assertTrue(roots[0].is_dir())
+            evidence_path = parent / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                evidence_path, started_record()
+            )
+            status, _ = runner.finalize_execute_run_failure(
+                evidence=evidence,
+                evidence_path=evidence_path,
+                error=raised.exception,
+                cleanup_failures=[
+                    {"mutable_root_cleanup_unproven": True}
+                ],
+            )
+            self.assertEqual(status, 4)
+            self.assertFalse((evidence_path / "run-complete").exists())
+            self.assertFalse((evidence_path / "SHA256SUMS").exists())
+
+    def test_root_overlap_rejects_prefix_ancestor(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            child = root / "child"
+            child.mkdir()
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.admit_nonoverlap({"source": root, "evidence": child})
+            self.assertEqual(raised.exception.code, "ROOT_OVERLAP")
+
+    def test_presenter_payload_rejects_extra_directory_before_hashing(self) -> None:
+        entry = mock.Mock()
+        entry.name = "unexpected-directory"
+        entry.is_file.return_value = False
+        with mock.patch.object(runner.os, "scandir", return_value=[entry]):
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.verify_presenter_payload(
+                    (),
+                    Path("/fixture/debs"),
+                    Path("/usr/bin/dpkg-deb"),
+                    mock.Mock(),
+                )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_PAYLOAD_NONREGULAR_ENTRY"
+        )
+
+    def test_presenter_payload_rejects_removed_manifest_artifact(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entries = presenter_payload_fixture(root)
+            (root / entries[17].filename).unlink()
+            executor = mock.Mock()
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.verify_presenter_payload(
+                    entries, root, Path("/usr/bin/dpkg-deb"), executor
+                )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_PAYLOAD_SET_MISMATCH"
+        )
+        executor.run.assert_not_called()
+
+    def test_presenter_payload_rejects_tampered_deb_byte(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entries = presenter_payload_fixture(root)
+            target = root / entries[0].filename
+            raw = bytearray(target.read_bytes())
+            raw[0] ^= 1
+            target.write_bytes(raw)
+            executor = mock.Mock()
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.verify_presenter_payload(
+                    entries, root, Path("/usr/bin/dpkg-deb"), executor
+                )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_PACKAGE_IDENTITY_MISMATCH"
+        )
+        executor.run.assert_not_called()
+
+    def test_presenter_control_rejects_duplicate_package_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entries = presenter_payload_fixture(root)
+            executor = mock.Mock()
+            executor.run.return_value = mock.Mock(
+                returncode=0,
+                stdout=b"Package: duplicate\nVersion: 1\nArchitecture: amd64\n",
+                stderr=b"",
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.verify_presenter_payload(
+                    entries, root, Path("/usr/bin/dpkg-deb"), executor
+                )
+        self.assertEqual(
+            raised.exception.code, "DEB_CONTROL_IDENTITY_DUPLICATE"
+        )
+        self.assertEqual(
+            executor.run.call_count, runner.PRESENTER_ENTRY_COUNT
+        )
+
+    def test_apt_policy_rejects_enabled_source(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "sources.list"
+            source.write_text("deb http://example.invalid stable main\n")
+            source_parts = root / "sources.list.d"
+            config = root / "apt.conf"
+            config_parts = root / "apt.conf.d"
+            source_parts.mkdir()
+            config.write_bytes(b"")
+            config_parts.mkdir()
+            with self.assertRaises(runner.RunnerError) as raised:
+                runner.validate_apt_policy(
+                    source, source_parts, config, config_parts
+                )
+        self.assertEqual(
+            raised.exception.code, "APT_SOURCE_POLICY_ENABLED_OR_WRITABLE"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

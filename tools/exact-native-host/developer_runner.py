@@ -1,0 +1,10407 @@
+#!/usr/bin/env python3
+"""Fail-closed developer-only orchestration for LLP 0147.
+
+This runner deliberately produces ``DeveloperPixelProof`` only.  It reuses
+the owner-approved V5 inputs, but it never imports the LLP 0143 credited
+runner, emits a credited receipt format, or claims complete read/execute
+observation.
+
+The default ``preflight`` and ``validate`` commands are read-only.  Filesystem,
+Cargo, package-manager, X11, and process mutations are reachable only through
+the explicit ``run`` command or the private boundary child it starts.
+
+@ref LLP 0147#developer-execution-boundary — V5 reuse is developer evidence,
+not LLP 0143 credited admission.
+@ref LLP 0147#offline-means-offline — build and execution descendants use the
+named systemd network boundary and prove their inherited descriptors.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import ctypes
+import errno
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import time
+import types
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, MutableSequence, Sequence
+
+
+SCRIPT_PATH = Path(__file__).absolute()
+ROOT = SCRIPT_PATH.parent.resolve()
+REPOSITORY_ROOT = ROOT.parents[1]
+PLAN = Path("llp/0147-ubuntu-first-exact-pixel-tranche.plan.md")
+ACCEPTANCE_RECORD = Path("llp/acceptance-records/2026-07-26-llp-0147-acceptance.md")
+PRESENTER_MANIFEST = Path(
+    "tools/exact-native-host/developer-presenter/"
+    "expo-build-1000-ubuntu-24.04-debs.v1.txt"
+)
+
+PLAN_BLOB = "bbe40282b7ef232c333d42a88e35d55a2dd59505"
+PLAN_SHA256 = "09392e0a9a486a8d1190169af9d50092fe5631786523bf48aa58f99b80916d04"
+PLAN_SIZE = 28_677
+PREACCEPTANCE_PLAN_BLOB = "49459f918f60eb4ffdcef2d98c45e8196dde48ae"
+PREACCEPTANCE_PLAN_SHA256 = (
+    "42b58c15c9a9e05635bda1d5715f0fc081f45fb429135d91160c6b6dda0bef4e"
+)
+ACCEPTANCE_RECORD_BLOB = "3e4f4ff6aea1f178adfd01df69f74254484216a1"
+ACCEPTANCE_RECORD_SHA256 = (
+    "c90c3ab3e6e632af4aadfd8b5d930dc81cd5bc9962584d7a2e7db496d2a1edf7"
+)
+ACCEPTANCE_RECORD_SIZE = 6_774
+V5_ACCEPTANCE_BLOB = "d1452ae10d3f4382fe601638ce414ab425261238"
+V5_ACCEPTANCE_SHA256 = (
+    "a205686f9f9dce7bded8fab5d6469e5809888e2a76003fc800e39e78708f5b2d"
+)
+V5_ACCEPTANCE_SIZE = 12_116
+
+INPUT_ROOT = Path("tools/exact-native-host")
+ACQUIRE_PROGRAM_SIZE = 125_015
+ACQUIRE_PROGRAM_SHA256 = (
+    "27f421211bc30a77142fd173b40204a5401953f3cf72aa28840a14437d310635"
+)
+CAPTURE_PROGRAM_SIZE = 59_590
+CAPTURE_PROGRAM_SHA256 = (
+    "894dcbb5cc9a42d00323e289f0cccdd8c0025103755bb410264d9ad40d713d04"
+)
+UBUNTU_CAPTURE_SPEC_SIZE = 11_010
+UBUNTU_CAPTURE_SPEC_SHA256 = (
+    "1297c18a90a99ed278d9366a79030147f42d6ebe6bfd7cfc521105b4608acf04"
+)
+INPUT_FILE_IDENTITIES = {
+    "Cargo.integration.toml.in": (
+        1_564,
+        "c9b953d56b36f24bd35b6b7a947f1df361ae50079fe6fa740e05f5a707e050ae",
+    ),
+    "Cargo.lock": (
+        60_113,
+        "90c1f15ab71b4eb6a90a1a48708b14cc33b0d8171914667e5ee2f59b3f04661e",
+    ),
+    "input.lock": (
+        8_110,
+        "051b73c116ddc33c00569bfe31ed72c42d4d18a7e230612b45eb881475537f9b",
+    ),
+    "resolved-graph.v1.json": (
+        532_286,
+        "e744a2553309efeb7f3db88ac862faa91fc2b4211136e179cf0647a8c055a321",
+    ),
+    "native-toolchains/expo-build-1000-x86_64-unknown-linux-gnu.v1.json": (
+        28_045,
+        "21425de0d19d3f360bf630976ac0e2555fa7e976194a398b05a2d8e11d78e28d",
+    ),
+    "known_hosts.expo-build-1000": (
+        289,
+        "68f79bb13c75b7321224d02c757c453f472b7305731fdfc870da5ea30eccdcdd",
+    ),
+    "known_hosts.expo-build-450b": (
+        95,
+        "ce8b03ddd0037e3bee7595de2b324bd250101a1b707f4048fcd7aa4a07686b29",
+    ),
+}
+PRESENTER_MANIFEST_BLOB = "0480785844a1db5e9f1068b8c4de81530b473b43"
+PRESENTER_MANIFEST_SHA256 = (
+    "5597d52f921e912e89caa43b53591606bacce1a6a790113ad6e7ffc5c1eb6360"
+)
+PRESENTER_MANIFEST_SIZE = 17_883
+PRESENTER_ENTRY_COUNT = 159
+PRESENTER_PAYLOAD_BYTES = 89_450_494
+PRESENTER_FORMAT = "expose-developer-presenter-deb-closure-v1"
+UBUNTU_HOST_ID = "expo-build-1000-x86_64-unknown-linux-gnu"
+UBUNTU_TARGET = "x86_64-unknown-linux-gnu"
+BUILD_USER = "ccheever"
+NATIVE_CLOSURE_SHA256 = (
+    "81ad0e3f7003c6530a9964f463cedfd73a768ad13d8deb069bf408a907480f73"
+)
+CARGO_CLOSURE_SHA256 = (
+    "38723a6a1589c2d68ff7d7f0bbcae1cc5f58d85070103d97d5d1a5270578b9f2"
+)
+TARGET_SELECTION_IDENTITY = (
+    "869f429aa914ed94348480b7bec05a457312df9cbceb162741f61065c4a3c700"
+)
+
+FORMAT_RECEIPT = "exact-developer-pixel-proof-v1"
+FORMAT_STARTED = "exact-developer-pixel-proof-started-v1"
+FORMAT_COMPLETE = "exact-developer-pixel-proof-complete-v1"
+EVIDENCE_CLASS = "DeveloperPixelProof"
+OBSERVATION_NAME = "DeveloperUbuntuPixelObservation"
+MAX_INPUT_BYTES = 512 * 1024 * 1024
+MAX_OUTPUT_BYTES = 32 * 1024 * 1024
+MAX_ERROR_BYTES = 16 * 1024
+READ_CHUNK = 1024 * 1024
+
+FORBIDDEN_CREDIT_TEXT = (
+    "PinnedRealProducerHostCredit",
+    "UbuntuNativeWindowProof",
+    "credited admission",
+    "credited_admission",
+    "exact-native-host-credit-receipt-v1",
+)
+NONCREDIT_FIELDS = {
+    "complete_exec_set_observed": False,
+    "complete_read_set_observed": False,
+    "llp_0143_credited_admission": False,
+    "pinned_real_producer_host_credit": False,
+    "retroactive_credit_permitted": False,
+}
+UNIT_PROPERTIES = {
+    "PrivateNetwork": "yes",
+    "PrivateTmp": "no",
+    "RestrictAddressFamilies": "AF_UNIX",
+    "NoNewPrivileges": "yes",
+}
+SELF_CHECK_FORMAT = "exact-developer-pixel-self-checks-v1"
+SELF_CHECKS = (
+    "positive-ready-allowlist",
+    "positive-interactive-allowlist",
+    "positive-protocol-header",
+    "over-declared-protocol-header",
+    "under-declared-protocol-header",
+    "wrong-operation-count",
+    "replay-order-mutation",
+    "unsupported-node",
+    "unsupported-style",
+    "unsupported-property",
+    "unsupported-event",
+    "unsupported-handler",
+    "unsupported-layout",
+    "positive-nonce",
+    "short-nonce",
+    "uppercase-nonce",
+    "non-hex-nonce",
+)
+MAINTAINER_SCRIPT_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+
+PACKAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]*$")
+PACKAGE_VERSION = re.compile(r"^[!-~]+$")
+PACKAGE_ARCH = re.compile(r"^(?:all|amd64)$")
+DISPLAY_PATTERN = re.compile(r"^:([1-9][0-9]*)$")
+RFB_PORT_PATTERN = re.compile(r"^(?:[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
+UNIT_PATTERN = re.compile(r"^expose-llp0147-[a-z0-9-]{8,80}$")
+MANIFEST_ENTRY = re.compile(
+    r"^([0-9a-f]{64}) ([1-9][0-9]*) ([A-Za-z0-9][A-Za-z0-9+.%_~:-]*\.deb)$"
+)
+APT_SUMMARY = re.compile(
+    r"^([0-9]+) upgraded, ([0-9]+) newly installed, ([0-9]+) to remove "
+    r"and ([0-9]+) not upgraded\.$"
+)
+APT_INST = re.compile(
+    r"^Inst ([a-z0-9][a-z0-9+.-]*) "
+    r"\(([^ )]+)(?: [^)]*)? \[(all|amd64)\]\)(?: \[\])?$"
+)
+
+
+class RunnerError(Exception):
+    """One deterministic fail-closed developer-runner boundary."""
+
+    def __init__(
+        self,
+        code: str,
+        phase: str,
+        expected: Any,
+        observed: Any,
+    ) -> None:
+        super().__init__(code)
+        self.code = code
+        self.phase = phase
+        self.expected = expected
+        self.observed = observed
+
+
+def fail(code: str, phase: str, expected: Any, observed: Any) -> None:
+    raise RunnerError(code, phase, expected, observed)
+
+
+def require(
+    condition: bool, code: str, phase: str, expected: Any, observed: Any
+) -> None:
+    if not condition:
+        fail(code, phase, expected, observed)
+
+
+def bootstrap_verify_regular(
+    path: Path, expected_size: int, expected_sha256: str, label: str
+) -> bytes:
+    """Verify a verifier implementation before importing any of its code."""
+
+    try:
+        metadata = path.lstat()
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        fail(
+            "VERIFIER_IDENTITY_UNAVAILABLE",
+            "verifier-bootstrap",
+            {"label": label, "regular": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        opened = os.fstat(descriptor)
+        require(
+            stat.S_ISREG(metadata.st_mode)
+            and stat.S_ISREG(opened.st_mode)
+            and (metadata.st_dev, metadata.st_ino) == (opened.st_dev, opened.st_ino),
+            "VERIFIER_IDENTITY_UNSAFE",
+            "verifier-bootstrap",
+            {"label": label, "same_regular_inode": True},
+            {"path": str(path)},
+        )
+        raw = b""
+        chunks: list[bytes] = []
+        total = 0
+        while block := os.read(descriptor, READ_CHUNK):
+            total += len(block)
+            require(
+                total <= expected_size,
+                "VERIFIER_IDENTITY_MISMATCH",
+                "verifier-bootstrap",
+                {
+                    "label": label,
+                    "bytes": expected_size,
+                    "sha256": expected_sha256,
+                },
+                {"bytes_greater_than": expected_size},
+            )
+            chunks.append(block)
+        raw = b"".join(chunks)
+    finally:
+        os.close(descriptor)
+    observed = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    expected = {"bytes": expected_size, "sha256": expected_sha256}
+    require(
+        observed == expected,
+        "VERIFIER_IDENTITY_MISMATCH",
+        "verifier-bootstrap",
+        {"label": label, **expected},
+        {"label": label, **observed},
+    )
+    return raw
+
+
+def load_local_module(
+    name: str,
+    path: Path,
+    expected_size: int,
+    expected_sha256: str,
+) -> Any:
+    # @ref LLP 0147#fixed-inputs — helper code that enforces admission is
+    # itself pinned to the V5 implementation identity before import.
+    raw = bootstrap_verify_regular(path, expected_size, expected_sha256, name)
+    module = types.ModuleType(name)
+    module.__dict__.update(
+        {
+            "__file__": str(path),
+            "__loader__": None,
+            "__package__": "",
+            "__spec__": None,
+        }
+    )
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        # Compile and execute the bytes read from the verified descriptor. A
+        # path-based loader would reopen the file (and may consult bytecode),
+        # creating a verify/execute race before Git admission.
+        exec(compile(raw, str(path), "exec", dont_inherit=True), module.__dict__)
+    except Exception as exc:
+        fail(
+            "VERIFIER_MODULE_UNAVAILABLE",
+            "verifier-bootstrap",
+            {"module": str(path), "loadable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
+
+
+acquire = load_local_module(
+    "llp0147_acquire_helpers",
+    ROOT / "acquire.py",
+    ACQUIRE_PROGRAM_SIZE,
+    ACQUIRE_PROGRAM_SHA256,
+)
+capture = load_local_module(
+    "llp0147_capture_helpers",
+    ROOT / "capture_toolchain.py",
+    CAPTURE_PROGRAM_SIZE,
+    CAPTURE_PROGRAM_SHA256,
+)
+
+
+def utc_now() -> str:
+    return (
+        datetime.now(timezone.utc)
+        .isoformat(timespec="microseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def canonical_bytes(value: Any) -> bytes:
+    return (
+        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        + "\n"
+    ).encode("utf-8")
+
+
+def sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as source:
+            while block := source.read(READ_CHUNK):
+                digest.update(block)
+    except OSError as exc:
+        fail(
+            "INPUT_READ_FAILED",
+            "input-verification",
+            {"path": str(path), "readable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return digest.hexdigest()
+
+
+def read_regular(path: Path, maximum: int, label: str) -> bytes:
+    try:
+        listed = path.lstat()
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        fail(
+            "INPUT_READ_FAILED",
+            "input-verification",
+            {"label": label, "regular_non_symlink": True},
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        before = os.fstat(descriptor)
+        require(
+            stat.S_ISREG(before.st_mode)
+            and not stat.S_ISLNK(listed.st_mode)
+            and before.st_dev == listed.st_dev
+            and before.st_ino == listed.st_ino,
+            "INPUT_NOT_REGULAR",
+            "input-verification",
+            {"label": label, "regular_non_symlink": True},
+            {"path": str(path), "mode": stat.S_IFMT(listed.st_mode)},
+        )
+        require(
+            before.st_size <= maximum,
+            "INPUT_OVERSIZED",
+            "input-verification",
+            {"label": label, "maximum": maximum},
+            {"bytes": before.st_size},
+        )
+        chunks: list[bytes] = []
+        total = 0
+        while block := os.read(descriptor, min(READ_CHUNK, maximum + 1 - total)):
+            chunks.append(block)
+            total += len(block)
+            if total > maximum:
+                break
+        after = os.fstat(descriptor)
+    finally:
+        os.close(descriptor)
+    stable = (
+        before.st_dev,
+        before.st_ino,
+        before.st_mode,
+        before.st_size,
+        before.st_mtime_ns,
+        before.st_ctime_ns,
+    ) == (
+        after.st_dev,
+        after.st_ino,
+        after.st_mode,
+        after.st_size,
+        after.st_mtime_ns,
+        after.st_ctime_ns,
+    )
+    raw = b"".join(chunks)
+    require(
+        stable and len(raw) == before.st_size and len(raw) <= maximum,
+        "INPUT_CHANGED_DURING_READ",
+        "input-verification",
+        {"label": label, "stable": True},
+        {"path": str(path), "stable": stable, "bytes": len(raw)},
+    )
+    return raw
+
+
+def parse_json(raw: bytes, label: str) -> Any:
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            require(
+                key not in result,
+                "JSON_DUPLICATE_KEY",
+                "input-verification",
+                {"label": label, "unique_keys": True},
+                {"duplicate": key},
+            )
+            result[key] = value
+        return result
+
+    try:
+        value = json.loads(
+            raw,
+            object_pairs_hook=unique,
+            parse_constant=lambda item: fail(
+                "JSON_NONFINITE",
+                "input-verification",
+                {"label": label, "finite": True},
+                {"value": item},
+            ),
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(
+            "JSON_INVALID",
+            "input-verification",
+            {"label": label, "canonical_json": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        canonical_bytes(value) == raw,
+        "JSON_NONCANONICAL",
+        "input-verification",
+        {"label": label, "canonical_json": True},
+        {"canonical_json": False},
+    )
+    return value
+
+
+def verify_identity(
+    path: Path, expected_size: int, expected_sha256: str, label: str
+) -> bytes:
+    raw = read_regular(path, MAX_INPUT_BYTES, label)
+    observed = {"bytes": len(raw), "sha256": sha256_bytes(raw)}
+    expected = {"bytes": expected_size, "sha256": expected_sha256}
+    require(
+        observed == expected,
+        "INPUT_IDENTITY_MISMATCH",
+        "input-verification",
+        {"label": label, **expected},
+        {"label": label, **observed},
+    )
+    return raw
+
+
+def canonical_root(path: Path, label: str, *, existing: bool) -> Path:
+    require(
+        path.is_absolute() and Path(os.path.normpath(str(path))) == path,
+        "PATH_NOT_CANONICAL",
+        "path-admission",
+        {"label": label, "absolute_normalized": True},
+        {"path": str(path)},
+    )
+    try:
+        resolved = path.resolve(strict=existing)
+    except OSError as exc:
+        fail(
+            "PATH_UNAVAILABLE",
+            "path-admission",
+            {"label": label, "existing": existing},
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    if existing:
+        require(
+            resolved == path and path.is_dir() and not path.is_symlink(),
+            "PATH_ALIAS_REJECTED",
+            "path-admission",
+            {"label": label, "canonical_directory": True},
+            {"path": str(path), "resolved": str(resolved)},
+        )
+    return resolved
+
+
+def admit_nonoverlap(roots: Mapping[str, Path]) -> None:
+    items = sorted(roots.items())
+    for index, (name, path) in enumerate(items):
+        for other_name, other_path in items[:index]:
+            require(
+                not acquire.paths_overlap(path, other_path),
+                "ROOT_OVERLAP",
+                "path-admission",
+                {"overlap": False},
+                {
+                    "first": {"name": name, "path": str(path)},
+                    "second": {"name": other_name, "path": str(other_path)},
+                },
+            )
+
+
+def reject_injection_environment(environment: Mapping[str, str]) -> None:
+    try:
+        acquire.reject_injection_environment(environment)
+    except Exception as exc:
+        fail(
+            "AMBIENT_BUILD_INJECTION",
+            "environment-admission",
+            {"rejected_names": []},
+            {"detail": str(exc)[:MAX_ERROR_BYTES]},
+        )
+
+
+def verify_git_blob(
+    repository: Any,
+    blob: str,
+    size: int,
+    digest: str,
+    label: str,
+) -> bytes:
+    try:
+        raw = repository.command("cat-file", "blob", blob, maximum=MAX_INPUT_BYTES)
+    except Exception as exc:
+        fail(
+            "AUTHORITY_BLOB_MISSING",
+            "authority-verification",
+            {"label": label, "git_blob": blob},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    observed = {
+        "bytes": len(raw),
+        "git_blob": acquire.git_blob_sha1(raw),
+        "sha256": sha256_bytes(raw),
+    }
+    expected = {"bytes": size, "git_blob": blob, "sha256": digest}
+    require(
+        observed == expected,
+        "AUTHORITY_BLOB_MISMATCH",
+        "authority-verification",
+        {"label": label, **expected},
+        {"label": label, **observed},
+    )
+    return raw
+
+
+def verify_authority(repository: Any) -> dict[str, Any]:
+    plan = verify_git_blob(
+        repository, PLAN_BLOB, PLAN_SIZE, PLAN_SHA256, "Accepted LLP 0147"
+    )
+    current_plan = verify_identity(
+        repository.root / PLAN,
+        PLAN_SIZE,
+        PLAN_SHA256,
+        "operative Accepted LLP 0147",
+    )
+    require(
+        current_plan == plan
+        and repository.blob_id(PLAN.as_posix()) == PLAN_BLOB,
+        "ACCEPTED_PLAN_PATH_BINDING_MISMATCH",
+        "authority-verification",
+        {"git_blob": PLAN_BLOB, "worktree_sha256": PLAN_SHA256},
+        {
+            "git_blob": repository.blob_id(PLAN.as_posix()),
+            "worktree_sha256": sha256_bytes(current_plan),
+        },
+    )
+    require(
+        b"**Status:** Accepted" in plan
+        and b"DeveloperPixelProof" in plan
+        and b"llp_0143_credited_admission=false" in plan,
+        "ACCEPTED_PLAN_MARKERS_MISSING",
+        "authority-verification",
+        {"status": "Accepted", "noncredit_markers": True},
+        {"markers": False},
+    )
+    verify_git_blob(
+        repository,
+        PREACCEPTANCE_PLAN_BLOB,
+        28_674,
+        PREACCEPTANCE_PLAN_SHA256,
+        "pre-acceptance LLP 0147",
+    )
+    verify_git_blob(
+        repository,
+        V5_ACCEPTANCE_BLOB,
+        V5_ACCEPTANCE_SIZE,
+        V5_ACCEPTANCE_SHA256,
+        "LLP 0143 V5 acceptance input",
+    )
+    current_record = verify_identity(
+        repository.root / ACCEPTANCE_RECORD,
+        ACCEPTANCE_RECORD_SIZE,
+        ACCEPTANCE_RECORD_SHA256,
+        "LLP 0147 acceptance record",
+    )
+    require(
+        repository.blob_id(ACCEPTANCE_RECORD.as_posix()) == ACCEPTANCE_RECORD_BLOB,
+        "ACCEPTANCE_RECORD_BLOB_MISMATCH",
+        "authority-verification",
+        {"git_blob": ACCEPTANCE_RECORD_BLOB},
+        {"git_blob": repository.blob_id(ACCEPTANCE_RECORD.as_posix())},
+    )
+    required = (
+        PREACCEPTANCE_PLAN_BLOB,
+        PREACCEPTANCE_PLAN_SHA256,
+        PLAN_BLOB,
+        PLAN_SHA256,
+        V5_ACCEPTANCE_BLOB,
+        "DeveloperPixelProof only",
+        "does not claim LLP 0143 credited admission",
+    )
+    text = current_record.decode("utf-8")
+    missing = [marker for marker in required if marker not in text]
+    require(
+        not missing,
+        "ACCEPTANCE_RECORD_MARKER_MISSING",
+        "authority-verification",
+        {"missing": []},
+        {"missing": missing},
+    )
+    return {
+        "acceptance_record": {
+            "git_blob": ACCEPTANCE_RECORD_BLOB,
+            "sha256": ACCEPTANCE_RECORD_SHA256,
+        },
+        "accepted_plan": {"git_blob": PLAN_BLOB, "sha256": PLAN_SHA256},
+        "preacceptance_plan": {
+            "git_blob": PREACCEPTANCE_PLAN_BLOB,
+            "sha256": PREACCEPTANCE_PLAN_SHA256,
+        },
+    }
+
+
+def admit_sources(
+    expose_root: Path,
+    exact_root: Path,
+    git: Path,
+    expected_expose_commit: str,
+) -> tuple[Any, Any]:
+    try:
+        git = acquire.canonical_existing_file(git, "Git executable", executable=True)
+        expose = acquire.GitRepository(git, expose_root, "Expose")
+        expose.admit(expected_commit=expected_expose_commit)
+        exact = acquire.GitRepository(git, exact_root, "Exact")
+        exact.admit(
+            expected_commit=acquire.EXACT_COMMIT,
+            expected_tree=acquire.EXACT_TREE,
+            allowed_gitlinks={"vendor/ibex"},
+        )
+        exact_lock = read_regular(
+            exact_root / "Cargo.lock", acquire.MAX_LOCK_BYTES, "Exact Cargo.lock"
+        )
+        acquire.require(
+            sha256_bytes(exact_lock) == acquire.EXACT_LOCK_SHA256,
+            "Exact Cargo.lock identity differs",
+        )
+        acquire.require(
+            exact.text("rev-parse", "HEAD:vendor/taffy") == acquire.TAFFY_TREE,
+            "Exact Taffy tree differs",
+        )
+    except RunnerError:
+        raise
+    except Exception as exc:
+        fail(
+            "SOURCE_ADMISSION_FAILED",
+            "source-admission",
+            {
+                "Expose": {"commit": expected_expose_commit, "pristine": True},
+                "Exact": {
+                    "commit": acquire.EXACT_COMMIT,
+                    "tree": acquire.EXACT_TREE,
+                    "pristine": True,
+                },
+            },
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return expose, exact
+
+
+def load_fixed_inputs(expose: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    raw: dict[str, bytes] = {}
+    for relative, (size, digest) in INPUT_FILE_IDENTITIES.items():
+        raw[relative] = verify_identity(
+            expose.root / INPUT_ROOT / relative,
+            size,
+            digest,
+            f"fixed input {relative}",
+        )
+    input_lock = parse_json(raw["input.lock"], "input.lock")
+    graph = parse_json(raw["resolved-graph.v1.json"], "resolved graph")
+    require(
+        isinstance(input_lock, dict)
+        and input_lock.get("format") == acquire.FORMAT_INPUT
+        and input_lock.get("status") == acquire.STATUS_AWAITING_OWNER,
+        "INPUT_LOCK_SCHEMA_MISMATCH",
+        "input-verification",
+        {
+            "format": acquire.FORMAT_INPUT,
+            "status": acquire.STATUS_AWAITING_OWNER,
+        },
+        {
+            "format": input_lock.get("format"),
+            "status": input_lock.get("status"),
+        },
+    )
+    selection = graph.get("target_selection") if isinstance(graph, dict) else None
+    require(
+        isinstance(selection, dict)
+        and selection.get("identity_sha256") == TARGET_SELECTION_IDENTITY
+        and selection.get("cargo_arguments")
+        == [
+            "build",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            "<INTEGRATION>/Cargo.toml",
+            "--package",
+            "expose-exact-native-host-integration",
+            "--bin",
+            "expose-exact-native-host-gate",
+        ]
+        and selection.get("profile") == "dev"
+        and selection.get("selectors", {}).get("tests") is False,
+        "TARGET_SELECTION_MISMATCH",
+        "input-verification",
+        {"identity_sha256": TARGET_SELECTION_IDENTITY},
+        {"target_selection": selection},
+    )
+    return input_lock, graph
+
+
+def verify_dependency_manifests(input_lock: Mapping[str, Any], expose: Any, exact: Any) -> None:
+    records = input_lock.get("dependency_manifests")
+    require(
+        isinstance(records, list) and records,
+        "DEPENDENCY_MANIFEST_SET_INVALID",
+        "dependency-manifest-verification",
+        {"nonempty": True},
+        {"records": type(records).__name__},
+    )
+    identities: list[str] = []
+    for record in records:
+        require(
+            isinstance(record, dict)
+            and isinstance(record.get("id"), str)
+            and isinstance(record.get("manifest_path"), str)
+            and isinstance(record.get("manifest"), dict),
+            "DEPENDENCY_MANIFEST_RECORD_INVALID",
+            "dependency-manifest-verification",
+            {"valid": True},
+            {"record": record},
+        )
+        logical = record["manifest_path"]
+        if logical.startswith("<EXPOSE>/"):
+            relative = logical.removeprefix("<EXPOSE>/")
+            repository = expose
+        elif logical.startswith("<EXACT>/"):
+            relative = logical.removeprefix("<EXACT>/")
+            repository = exact
+        elif logical == "<INTEGRATION>/Cargo.toml":
+            relative = (INPUT_ROOT / "Cargo.integration.toml.in").as_posix()
+            repository = expose
+        else:
+            fail(
+                "DEPENDENCY_MANIFEST_OUTSIDE_ROOT",
+                "dependency-manifest-verification",
+                {"approved_prefix": True},
+                {"manifest_path": logical},
+            )
+        body = read_regular(
+            repository.root / relative,
+            acquire.MAX_TEMPLATE_BYTES,
+            f"dependency manifest {logical}",
+        )
+        observed = {
+            "git_blob_sha1": repository.blob_id(relative),
+            "sha256": sha256_bytes(body),
+        }
+        if logical == "<INTEGRATION>/Cargo.toml":
+            observed["identity_basis"] = "canonical-template"
+        require(
+            observed == record["manifest"],
+            "DEPENDENCY_MANIFEST_MISMATCH",
+            "dependency-manifest-verification",
+            {"manifest_path": logical, **record["manifest"]},
+            {"manifest_path": logical, **observed},
+        )
+        identities.append(record["id"])
+    require(
+        identities == sorted(set(identities)),
+        "DEPENDENCY_MANIFEST_ORDER_INVALID",
+        "dependency-manifest-verification",
+        {"sorted_unique": True},
+        {"identities": identities},
+    )
+
+
+def verify_cargo_closure(input_lock: Mapping[str, Any], cargo_cas: Path) -> Path:
+    binding = input_lock.get("registry_closure")
+    require(
+        isinstance(binding, dict)
+        and binding.get("sha256") == CARGO_CLOSURE_SHA256,
+        "CARGO_CLOSURE_BINDING_MISMATCH",
+        "cargo-closure-verification",
+        {"sha256": CARGO_CLOSURE_SHA256},
+        {"binding": binding},
+    )
+    root = acquire.canonical_existing_dir(
+        cargo_cas / "cargo" / "sha256" / CARGO_CLOSURE_SHA256,
+        "Cargo closure",
+    )
+    manifest_raw = verify_identity(
+        root / "manifest.v1.json",
+        int(binding["byte_size"]),
+        CARGO_CLOSURE_SHA256,
+        "Cargo closure manifest",
+    )
+    manifest = parse_json(manifest_raw, "Cargo closure manifest")
+    try:
+        acquire.verify_registry_closure(root / "vendor", manifest)
+    except Exception as exc:
+        fail(
+            "CARGO_CLOSURE_CONTENT_MISMATCH",
+            "cargo-closure-verification",
+            {"exact_manifest_match": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return root
+
+
+def verify_native_closure(
+    input_lock: Mapping[str, Any],
+    expose_root: Path,
+    native_cas: Path,
+    *,
+    physical: bool,
+) -> dict[str, Any]:
+    records = input_lock.get("native_toolchains")
+    selected = [
+        item
+        for item in records or []
+        if isinstance(item, dict) and item.get("host_id") == UBUNTU_HOST_ID
+    ]
+    require(
+        len(selected) == 1
+        and selected[0].get("target_triple") == UBUNTU_TARGET
+        and selected[0].get("closure", {}).get("sha256") == NATIVE_CLOSURE_SHA256,
+        "NATIVE_CLOSURE_BINDING_MISMATCH",
+        "native-closure-verification",
+        {"host_id": UBUNTU_HOST_ID, "sha256": NATIVE_CLOSURE_SHA256},
+        {"selected": selected},
+    )
+    spec = (
+        expose_root
+        / INPUT_ROOT
+        / "native-toolchain-specs"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    host = (
+        expose_root
+        / INPUT_ROOT
+        / "native-toolchains"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    # The V5 receipt pins the capture specification independently of the host
+    # manifest.  Verify it before invoking capture.verify so changed policy
+    # cannot weaken physical closure admission.
+    # @ref LLP 0147#fixed-inputs — the native verifier's policy bytes are
+    # authority, not an ambient implementation detail.
+    verify_identity(
+        spec,
+        UBUNTU_CAPTURE_SPEC_SIZE,
+        UBUNTU_CAPTURE_SPEC_SHA256,
+        "Ubuntu native capture specification",
+    )
+    try:
+        if physical:
+            capture.verify(spec, host, native_cas)
+        else:
+            capture.validate_capture_artifacts(
+                spec, host, native_cas, require_physical_roots=False
+            )
+    except Exception as exc:
+        fail(
+            "NATIVE_CLOSURE_CONTENT_MISMATCH",
+            "native-closure-verification",
+            {"host_id": UBUNTU_HOST_ID, "physical": physical},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return selected[0]
+
+
+def implementation_identities() -> dict[str, dict[str, Any]]:
+    """Record every Python implementation that decides this transaction."""
+
+    paths = {
+        "acquire": ROOT / "acquire.py",
+        "capture_toolchain": ROOT / "capture_toolchain.py",
+        "developer_runner": SCRIPT_PATH,
+    }
+    result: dict[str, dict[str, Any]] = {}
+    for name, path in paths.items():
+        raw = read_regular(path, MAX_INPUT_BYTES, f"{name} implementation")
+        result[name] = {
+            "path": str(path),
+            "sha256": sha256_bytes(raw),
+            "size": len(raw),
+        }
+    require(
+        result["acquire"]["sha256"] == ACQUIRE_PROGRAM_SHA256
+        and result["acquire"]["size"] == ACQUIRE_PROGRAM_SIZE
+        and result["capture_toolchain"]["sha256"] == CAPTURE_PROGRAM_SHA256
+        and result["capture_toolchain"]["size"] == CAPTURE_PROGRAM_SIZE,
+        "VERIFIER_IMPLEMENTATION_CHANGED",
+        "verifier-bootstrap",
+        {
+            "acquire": {
+                "sha256": ACQUIRE_PROGRAM_SHA256,
+                "size": ACQUIRE_PROGRAM_SIZE,
+            },
+            "capture_toolchain": {
+                "sha256": CAPTURE_PROGRAM_SHA256,
+                "size": CAPTURE_PROGRAM_SIZE,
+            },
+        },
+        result,
+    )
+    return result
+
+
+@dataclass(frozen=True, order=True)
+class PresenterEntry:
+    filename: str
+    sha256: str
+    size: int
+
+
+@dataclass(frozen=True, order=True)
+class PackageIdentity:
+    package: str
+    version: str
+    architecture: str
+    filename: str = ""
+
+
+@dataclass(frozen=True)
+class ParsedAptPlan:
+    identities: tuple[PackageIdentity, ...]
+    not_upgraded: int
+
+
+@dataclass(frozen=True)
+class BuildToolchain:
+    paths: Mapping[str, Path]
+    roots: Mapping[str, Path]
+    identities: Mapping[str, Mapping[str, Any]]
+
+    def evidence(self) -> dict[str, Any]:
+        return {
+            "identities": {
+                key: dict(value) for key, value in sorted(self.identities.items())
+            },
+            "paths": {key: str(value) for key, value in sorted(self.paths.items())},
+            "roots": {key: str(value) for key, value in sorted(self.roots.items())},
+        }
+
+
+def admit_build_toolchain(
+    expose_root: Path, *, physical: bool
+) -> BuildToolchain:
+    """Derive build bytes only from the hash-pinned V5 Ubuntu host manifest."""
+
+    relative = (
+        "native-toolchains/"
+        f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    raw = verify_identity(
+        expose_root / INPUT_ROOT / relative,
+        *INPUT_FILE_IDENTITIES[relative],
+        "Ubuntu native host manifest",
+    )
+    host = parse_json(raw, "Ubuntu native host manifest")
+    tool_records = host.get("tools") if isinstance(host, dict) else None
+    root_records = host.get("roots") if isinstance(host, dict) else None
+    required = {
+        "archiver",
+        "c_compiler",
+        "cargo",
+        "cxx_compiler",
+        "linker",
+        "pkg_config",
+        "ranlib",
+        "rustc",
+    }
+    require(
+        isinstance(tool_records, list)
+        and len(tool_records) == len(required)
+        and all(
+            isinstance(item, dict)
+            and isinstance(item.get("name"), str)
+            and isinstance(item.get("declared_path"), str)
+            and isinstance(item.get("sha256"), str)
+            for item in tool_records
+        )
+        and {item["name"] for item in tool_records} == required
+        and isinstance(root_records, dict)
+        and all(isinstance(key, str) and isinstance(value, str) for key, value in root_records.items()),
+        "BUILD_TOOLCHAIN_MANIFEST_INVALID",
+        "native-toolchain-verification",
+        {"tool_names": sorted(required), "roots": "mapping"},
+        {"tools": tool_records, "roots_type": type(root_records).__name__},
+    )
+    paths: dict[str, Path] = {}
+    roots: dict[str, Path] = {}
+    identities: dict[str, dict[str, Any]] = {}
+    for name, value in sorted(root_records.items()):
+        path = Path(value)
+        require(
+            path.is_absolute() and Path(os.path.normpath(str(path))) == path,
+            "BUILD_TOOLCHAIN_PATH_INVALID",
+            "native-toolchain-verification",
+            {"absolute_normalized": True},
+            {"name": name, "path": value},
+        )
+        roots[name] = path
+    for record in tool_records:
+        name = record["name"]
+        path = Path(record["declared_path"])
+        require(
+            path.is_absolute()
+            and Path(os.path.normpath(str(path))) == path
+            and re.fullmatch(r"[0-9a-f]{64}", record["sha256"]) is not None,
+            "BUILD_TOOLCHAIN_PATH_INVALID",
+            "native-toolchain-verification",
+            {"name": name, "absolute_normalized": True, "sha256": "lower-hex"},
+            {"path": str(path), "sha256": record.get("sha256")},
+        )
+        identity = {
+            "declared_path": str(path),
+            "resolved_entry": record.get("resolved_entry"),
+            "sha256": record["sha256"],
+            "version_output": record.get("version_output"),
+        }
+        if physical:
+            try:
+                resolved = path.resolve(strict=True)
+                metadata = resolved.stat()
+            except OSError as exc:
+                fail(
+                    "BUILD_TOOL_UNAVAILABLE",
+                    "native-toolchain-verification",
+                    {"name": name, "available": True},
+                    {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+                )
+            observed_sha256 = (
+                sha256_bytes(
+                    read_regular(
+                        resolved,
+                        MAX_INPUT_BYTES,
+                        f"native build tool {name}",
+                    )
+                )
+                if resolved.is_file()
+                else None
+            )
+            require(
+                resolved.is_file()
+                and stat.S_ISREG(metadata.st_mode)
+                and os.access(resolved, os.X_OK)
+                and observed_sha256 == record["sha256"],
+                "BUILD_TOOL_IDENTITY_MISMATCH",
+                "native-toolchain-verification",
+                {"name": name, "sha256": record["sha256"], "executable": True},
+                {
+                    "path": str(path),
+                    "resolved_path": str(resolved),
+                    "sha256": observed_sha256,
+                },
+            )
+            identity["resolved_path"] = str(resolved)
+            identity["size"] = metadata.st_size
+        paths[name] = path
+        identities[name] = identity
+    return BuildToolchain(paths=paths, roots=roots, identities=identities)
+
+
+def parse_presenter_manifest(raw: bytes) -> tuple[dict[str, str], tuple[PresenterEntry, ...]]:
+    """Parse the whole reviewed manifest before package bytes are admitted.
+
+    @ref LLP 0147#fixed-inputs — package identity comes from reviewed hashes;
+    cache filenames are locators, not Debian version authority.
+    """
+
+    require(
+        raw.endswith(b"\n") and b"\r" not in raw and b"\0" not in raw,
+        "PRESENTER_MANIFEST_FRAMING_INVALID",
+        "presenter-manifest-verification",
+        {"terminated_lf": True, "forbidden_controls": False},
+        {"terminated_lf": raw.endswith(b"\n")},
+    )
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "PRESENTER_MANIFEST_NOT_ASCII",
+            "presenter-manifest-verification",
+            {"ascii": True},
+            {"error": str(exc)},
+        )
+    require(
+        len(lines) == 5 + PRESENTER_ENTRY_COUNT,
+        "PRESENTER_MANIFEST_LINE_COUNT",
+        "presenter-manifest-verification",
+        {"lines": 5 + PRESENTER_ENTRY_COUNT},
+        {"lines": len(lines)},
+    )
+    headers: dict[str, str] = {}
+    for line in lines[:5]:
+        require(
+            line.count("=") == 1,
+            "PRESENTER_HEADER_INVALID",
+            "presenter-manifest-verification",
+            {"key_value": True},
+            {"line": line},
+        )
+        key, value = line.split("=", 1)
+        require(
+            key not in headers and key and value,
+            "PRESENTER_HEADER_DUPLICATE",
+            "presenter-manifest-verification",
+            {"unique_nonempty": True},
+            {"key": key},
+        )
+        headers[key] = value
+    expected_headers = {
+        "format": PRESENTER_FORMAT,
+        "source_host": "expo-build-450b",
+        "source_run": "20260725T051642Z-ubuntu-24.04",
+        "entry_count": str(PRESENTER_ENTRY_COUNT),
+        "payload_bytes": str(PRESENTER_PAYLOAD_BYTES),
+    }
+    require(
+        headers == expected_headers,
+        "PRESENTER_HEADER_MISMATCH",
+        "presenter-manifest-verification",
+        expected_headers,
+        headers,
+    )
+    entries: list[PresenterEntry] = []
+    for line in lines[5:]:
+        match = MANIFEST_ENTRY.fullmatch(line)
+        require(
+            match is not None,
+            "PRESENTER_ENTRY_INVALID",
+            "presenter-manifest-verification",
+            {"canonical_entry": True},
+            {"line": line[:256]},
+        )
+        assert match is not None
+        entries.append(
+            PresenterEntry(
+                filename=match.group(3),
+                sha256=match.group(1),
+                size=int(match.group(2)),
+            )
+        )
+    require(
+        [item.filename for item in entries]
+        == sorted({item.filename for item in entries})
+        and sum(item.size for item in entries) == PRESENTER_PAYLOAD_BYTES,
+        "PRESENTER_ENTRY_SET_MISMATCH",
+        "presenter-manifest-verification",
+        {
+            "sorted_unique": True,
+            "count": PRESENTER_ENTRY_COUNT,
+            "payload_bytes": PRESENTER_PAYLOAD_BYTES,
+        },
+        {
+            "count": len(entries),
+            "payload_bytes": sum(item.size for item in entries),
+        },
+    )
+    return headers, tuple(entries)
+
+
+def parse_deb_control(raw: bytes, filename: str) -> PackageIdentity:
+    require(
+        raw.endswith(b"\n") and b"\r" not in raw and b"\0" not in raw,
+        "DEB_CONTROL_FRAMING_INVALID",
+        "presenter-control-verification",
+        {"filename": filename, "terminated": True},
+        {"terminated": raw.endswith(b"\n")},
+    )
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "DEB_CONTROL_NOT_ASCII",
+            "presenter-control-verification",
+            {"filename": filename, "ascii": True},
+            {"error": str(exc)},
+        )
+    fields: dict[str, str] = {}
+    for line in lines:
+        require(
+            ": " in line,
+            "DEB_CONTROL_LINE_INVALID",
+            "presenter-control-verification",
+            {"field_line": True},
+            {"line": line[:256]},
+        )
+        key, value = line.split(": ", 1)
+        require(
+            key in {"Package", "Version", "Architecture"} and key not in fields,
+            "DEB_CONTROL_FIELD_INVALID",
+            "presenter-control-verification",
+            {"fields": ["Architecture", "Package", "Version"]},
+            {"field": key},
+        )
+        fields[key] = value
+    require(
+        set(fields) == {"Package", "Version", "Architecture"}
+        and PACKAGE_NAME.fullmatch(fields.get("Package", "")) is not None
+        and PACKAGE_VERSION.fullmatch(fields.get("Version", "")) is not None
+        and PACKAGE_ARCH.fullmatch(fields.get("Architecture", "")) is not None,
+        "DEB_CONTROL_IDENTITY_INVALID",
+        "presenter-control-verification",
+        {"valid_package_version_architecture": True},
+        {"fields": fields},
+    )
+    return PackageIdentity(
+        package=fields["Package"],
+        version=fields["Version"],
+        architecture=fields["Architecture"],
+        filename=filename,
+    )
+
+
+class CommandExecutor:
+    """Bounded subprocess executor with no inherited descriptors."""
+
+    def run(
+        self,
+        argv: Sequence[str],
+        *,
+        environment: Mapping[str, str],
+        cwd: Path,
+        timeout: int = 1800,
+        input_bytes: bytes | None = None,
+    ) -> subprocess.CompletedProcess[bytes]:
+        require(
+            argv and all(isinstance(item, str) and "\0" not in item for item in argv),
+            "COMMAND_ARGV_INVALID",
+            "command-execution",
+            {"valid_argv": True},
+            {"argv": list(argv)},
+        )
+        require(
+            input_bytes is None or len(input_bytes) <= MAX_ERROR_BYTES,
+            "COMMAND_INPUT_OVERSIZED",
+            "command-execution",
+            {"maximum": MAX_ERROR_BYTES},
+            {"bytes": len(input_bytes) if input_bytes is not None else 0},
+        )
+        try:
+            input_options: dict[str, Any] = (
+                {"input": input_bytes}
+                if input_bytes is not None
+                else {"stdin": subprocess.DEVNULL}
+            )
+            result = subprocess.run(
+                list(argv),
+                cwd=str(cwd),
+                env=dict(environment),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                close_fds=True,
+                check=False,
+                timeout=timeout,
+                **input_options,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            fail(
+                "COMMAND_UNAVAILABLE",
+                "command-execution",
+                {"argv": list(argv), "completed": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        require(
+            len(result.stdout) <= MAX_OUTPUT_BYTES
+            and len(result.stderr) <= MAX_OUTPUT_BYTES,
+            "COMMAND_OUTPUT_OVERSIZED",
+            "command-execution",
+            {"maximum": MAX_OUTPUT_BYTES},
+            {"stdout": len(result.stdout), "stderr": len(result.stderr)},
+        )
+        return result
+
+
+@dataclass(frozen=True)
+class BoundaryCommandResult:
+    argv: tuple[str, ...]
+    boundary: dict[str, Any]
+    returncode: int
+    stderr: bytes
+    stdout: bytes
+    unit: str
+    unit_properties: dict[str, Any]
+
+
+def boundary_command_environment(
+    environment: Mapping[str, str], unit: str
+) -> dict[str, str]:
+    key = "EXPOSE_LLP0147_TRANSIENT_UNIT"
+    require(
+        key not in environment and UNIT_PATTERN.fullmatch(unit) is not None,
+        "BOUNDARY_ENVIRONMENT_RESERVED_KEY",
+        "offline-boundary",
+        {"caller_supplied_reserved_names": [], "unit": "canonical"},
+        {
+            "caller_supplied_reserved_names": (
+                [key] if key in environment else []
+            ),
+            "unit": unit,
+        },
+    )
+    return {**dict(environment), key: unit}
+
+
+class OfflineUnitExecutor:
+    """Run one fixed command after an active-unit admission handshake.
+
+    The service starts a private child that records its actual descriptor,
+    address-family, namespace, PID, and executable identity, then blocks.
+    Only after the root parent reads back the live systemd properties and
+    validates that handshake does it create the release marker.
+
+    @ref LLP 0147#offline-means-offline — readback precedes Cargo/session
+    execution and ``--pipe`` is forbidden because it can make stdio sockets.
+    """
+
+    def __init__(
+        self,
+        *,
+        systemd_run: Path,
+        systemctl: Path,
+        python: Path,
+        executor: CommandExecutor | None = None,
+    ) -> None:
+        self.systemd_run = systemd_run
+        self.systemctl = systemctl
+        self.python = python
+        self.executor = executor or CommandExecutor()
+
+    def execute(
+        self,
+        *,
+        unit: str,
+        command: Sequence[str],
+        environment: Mapping[str, str],
+        cwd: Path,
+        user: str,
+        control_root: Path,
+        timeout: int = 1800,
+    ) -> BoundaryCommandResult:
+        require(
+            os.geteuid() == 0,
+            "ROOT_ORCHESTRATOR_REQUIRED",
+            "offline-boundary",
+            {"effective_uid": 0},
+            {"effective_uid": os.geteuid()},
+        )
+        account = pwd.getpwnam(user)
+        command_environment = boundary_command_environment(environment, unit)
+        python_resolved = self.python.resolve(strict=True)
+        python_metadata = python_resolved.stat()
+        python_identity = {
+            "device": python_metadata.st_dev,
+            "inode": python_metadata.st_ino,
+            "path": str(python_resolved),
+            "sha256": sha256_bytes(
+                read_regular(
+                    python_resolved,
+                    MAX_INPUT_BYTES,
+                    "boundary Python executable",
+                )
+            ),
+        }
+        require(
+            not control_root.exists() and not control_root.is_symlink(),
+            "BOUNDARY_CONTROL_REUSED",
+            "offline-boundary",
+            {"exists": False},
+            {"path": str(control_root)},
+        )
+        # Root owns the release namespace. The build UID can read the fixed
+        # payload and write only its child subdirectory, so another same-UID
+        # process cannot create the release gate and start the command early.
+        control_root.mkdir(mode=0o755)
+        child_root = control_root / "child"
+        child_root.mkdir(mode=0o700)
+        os.chown(child_root, account.pw_uid, account.pw_gid)
+        release_token = os.urandom(32).hex()
+        payload = {
+            "argv": list(command),
+            "cwd": str(cwd),
+            "environment": command_environment,
+            "release_token": release_token,
+            "unit": unit,
+        }
+        payload_path = control_root / "payload.v1.json"
+        write_exclusive(payload_path, canonical_bytes(payload), mode=0o444)
+        stdout_path = control_root / "unit.stdout"
+        stderr_path = control_root / "unit.stderr"
+        write_exclusive(stdout_path, b"", mode=0o600)
+        write_exclusive(stderr_path, b"", mode=0o600)
+        child_argv = [
+            str(self.python),
+            "-I",
+            str(SCRIPT_PATH),
+            "_boundary-child",
+            "--control-root",
+            str(control_root),
+        ]
+        launch = systemd_unit_argv(
+            self.systemd_run,
+            unit,
+            child_argv,
+            user=user,
+            stdout_path=stdout_path,
+            stderr_path=stderr_path,
+        )
+        require(
+            "--pipe" not in launch,
+            "OFFLINE_BOUNDARY_PIPE_FORBIDDEN",
+            "offline-boundary",
+            {"pipe": False},
+            {"argv": launch},
+        )
+        try:
+            process = subprocess.Popen(
+                launch,
+                cwd=str(cwd),
+                env={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                close_fds=True,
+            )
+        except OSError as exc:
+            fail(
+                "OFFLINE_UNIT_START_FAILED",
+                "offline-boundary",
+                {"unit": unit, "started": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        try:
+            result = self._complete_started_unit(
+                process=process,
+                unit=unit,
+                command=command,
+                user=user,
+                cwd=cwd,
+                control_root=control_root,
+                child_root=child_root,
+                python_identity=python_identity,
+                release_token=release_token,
+                stdout_path=stdout_path,
+                stderr_path=stderr_path,
+                timeout=timeout,
+            )
+        except BaseException as operation_error:
+            try:
+                cleanup = self._cleanup_started_unit(process, unit, cwd)
+            except BaseException as cleanup_error:
+                fail(
+                    "OFFLINE_UNIT_TEARDOWN_FAILED",
+                    "offline-boundary-teardown",
+                    {"unit": unit, "inactive_empty_reaped": True},
+                    {
+                        "operation_error": repr(operation_error)[:MAX_ERROR_BYTES],
+                        "teardown_error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                    },
+                )
+            if isinstance(operation_error, RunnerError):
+                operation_error.observed = {
+                    "failure": operation_error.observed,
+                    "unit_teardown": cleanup,
+                }
+                raise
+            fail(
+                "OFFLINE_UNIT_OPERATION_UNEXPECTED",
+                "offline-boundary",
+                {"operation": "completed through a named boundary"},
+                {
+                    "operation_error": repr(operation_error)[:MAX_ERROR_BYTES],
+                    "unit_teardown": cleanup,
+                },
+            )
+        cleanup = self._cleanup_started_unit(process, unit, cwd)
+        require(
+            cleanup.get("status") == "PASS",
+            "OFFLINE_UNIT_REQUIRED_FALLBACK_TEARDOWN",
+            "offline-boundary-teardown",
+            {"graceful": True},
+            {"cleanup": cleanup},
+        )
+        return BoundaryCommandResult(
+            argv=result.argv,
+            boundary=result.boundary,
+            returncode=result.returncode,
+            stderr=result.stderr,
+            stdout=result.stdout,
+            unit=result.unit,
+            unit_properties={**result.unit_properties, "teardown": cleanup},
+        )
+
+    def _complete_started_unit(
+        self,
+        *,
+        process: subprocess.Popen[bytes],
+        unit: str,
+        command: Sequence[str],
+        user: str,
+        cwd: Path,
+        control_root: Path,
+        child_root: Path,
+        python_identity: Mapping[str, Any],
+        release_token: str,
+        stdout_path: Path,
+        stderr_path: Path,
+        timeout: int,
+    ) -> BoundaryCommandResult:
+        handshake_path = child_root / "boundary-handshake.v1.json"
+        ready_path = child_root / "boundary-ready"
+        deadline = time.monotonic() + min(timeout, 60)
+        while not ready_path.exists():
+            if process.poll() is not None:
+                _, launcher_stderr = process.communicate()
+                fail(
+                    "OFFLINE_UNIT_EARLY_EXIT",
+                    "offline-boundary",
+                    {"unit": unit, "ready": True},
+                    {
+                        "exit": process.returncode,
+                        "stderr": launcher_stderr[:MAX_ERROR_BYTES].decode(
+                            "utf-8", "replace"
+                        ),
+                    },
+                )
+            if time.monotonic() >= deadline:
+                fail(
+                    "OFFLINE_UNIT_READY_TIMEOUT",
+                    "offline-boundary",
+                    {"unit": unit, "ready": True},
+                    {"ready": False},
+                )
+            time.sleep(0.02)
+        handshake = parse_json(
+            read_regular(handshake_path, MAX_INPUT_BYTES, "boundary handshake"),
+            "boundary handshake",
+        )
+        show = self.executor.run(
+            systemctl_show_argv(self.systemctl, unit),
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=cwd,
+            timeout=30,
+        )
+        require(
+            show.returncode == 0,
+            "OFFLINE_UNIT_READBACK_FAILED",
+            "offline-boundary",
+            {"exit": 0},
+            {
+                "exit": show.returncode,
+                "stderr": show.stderr[:MAX_ERROR_BYTES].decode("utf-8", "replace"),
+            },
+        )
+        properties = parse_systemd_properties(show.stdout, user)
+        main_pid = int(properties["MainPID"])
+        validate_boundary_handshake(
+            handshake, main_pid, unit, python_identity=python_identity
+        )
+        properties["parent_descriptor_readback"] = parent_descriptor_readback(
+            main_pid
+        )
+        for label, output_path in (
+            ("stdout", stdout_path),
+            ("stderr", stderr_path),
+        ):
+            try:
+                output_metadata = output_path.lstat()
+            except OSError as exc:
+                fail(
+                    "OFFLINE_OUTPUT_SINK_UNAVAILABLE",
+                    "offline-boundary",
+                    {"label": label, "root_owned_regular": True},
+                    {"error": str(exc)[:MAX_ERROR_BYTES]},
+                )
+            require(
+                stat.S_ISREG(output_metadata.st_mode)
+                and not output_path.is_symlink()
+                and output_metadata.st_uid == 0,
+                "OFFLINE_OUTPUT_SINK_UNSAFE",
+                "offline-boundary",
+                {"label": label, "root_owned_regular": True},
+                {
+                    "mode": stat.S_IFMT(output_metadata.st_mode),
+                    "uid": output_metadata.st_uid,
+                },
+            )
+        host_namespace = os.readlink("/proc/self/ns/net")
+        child_namespace = os.readlink(f"/proc/{main_pid}/ns/net")
+        require(
+            child_namespace == handshake.get("network_namespace")
+            and child_namespace != host_namespace,
+            "OFFLINE_NAMESPACE_NOT_PRIVATE",
+            "offline-boundary",
+            {"different_from_host": True, "child": child_namespace},
+            {
+                "host": host_namespace,
+                "child": child_namespace,
+                "handshake": handshake.get("network_namespace"),
+            },
+        )
+        write_exclusive(
+            control_root / "release",
+            (release_token + "\n").encode("ascii"),
+            mode=0o644,
+        )
+        try:
+            _, launcher_stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            fail(
+                "OFFLINE_COMMAND_TIMEOUT",
+                "offline-boundary",
+                {"unit": unit, "completed": True},
+                {"completed": False},
+            )
+        result = parse_json(
+            read_regular(
+                child_root / "command-result.v1.json",
+                MAX_INPUT_BYTES,
+                "boundary command result",
+            ),
+            "boundary command result",
+        )
+        require(
+            (child_root / "command-result-complete").is_file()
+            and not (child_root / "command-result-complete").is_symlink(),
+            "OFFLINE_COMMAND_RESULT_INCOMPLETE",
+            "offline-boundary",
+            {"completion_marker": True},
+            {"completion_marker": False},
+        )
+        stdout = read_regular(stdout_path, MAX_OUTPUT_BYTES, "offline unit stdout")
+        stderr = read_regular(stderr_path, MAX_OUTPUT_BYTES, "offline unit stderr")
+        require(
+            result.get("returncode") == process.returncode
+            and result.get("argv") == list(command),
+            "OFFLINE_COMMAND_RESULT_MISMATCH",
+            "offline-boundary",
+            {"argv": list(command), "returncode": process.returncode},
+            {"result": result},
+        )
+        return BoundaryCommandResult(
+            argv=tuple(command),
+            boundary=handshake,
+            returncode=int(result["returncode"]),
+            stderr=stderr + launcher_stderr,
+            stdout=stdout,
+            unit=unit,
+            unit_properties=properties,
+        )
+
+    def _cleanup_started_unit(
+        self, process: subprocess.Popen[bytes], unit: str, cwd: Path
+    ) -> dict[str, Any]:
+        """Stop the exact unit, reap its launcher, and prove it is empty."""
+
+        stop_exit: int | None = None
+        fallback: list[dict[str, Any]] = []
+        try:
+            stop = self.executor.run(
+                [str(self.systemctl), "stop", unit],
+                environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                cwd=cwd,
+                timeout=30,
+            )
+            stop_exit = stop.returncode
+            stop_failed = stop.returncode != 0
+        except BaseException as exc:
+            stop_failed = True
+            fallback.append(
+                {"action": "stop", "error": repr(exc)[:MAX_ERROR_BYTES]}
+            )
+        if stop_failed:
+            for signal_name in ("SIGTERM", "SIGKILL"):
+                try:
+                    signalled = self.executor.run(
+                        [
+                            str(self.systemctl),
+                            "kill",
+                            "--kill-whom=all",
+                            f"--signal={signal_name}",
+                            unit,
+                        ],
+                        environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                        cwd=cwd,
+                        timeout=30,
+                    )
+                    fallback.append(
+                        {
+                            "action": signal_name,
+                            "exit": signalled.returncode,
+                            "stderr": signalled.stderr[:MAX_ERROR_BYTES].decode(
+                                "utf-8", "replace"
+                            ),
+                        }
+                    )
+                except BaseException as exc:
+                    fallback.append(
+                        {
+                            "action": signal_name,
+                            "error": repr(exc)[:MAX_ERROR_BYTES],
+                        }
+                    )
+        if process.poll() is None:
+            try:
+                process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=30)
+                fallback.append(
+                    {
+                        "action": "launcher-SIGKILL",
+                        "reason": "launcher-reap-timeout",
+                    }
+                )
+        show = self.executor.run(
+            [
+                str(self.systemctl),
+                "show",
+                unit,
+                "--property=ActiveState",
+                "--property=ControlGroup",
+                "--property=MainPID",
+                "--property=SubState",
+            ],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=cwd,
+            timeout=30,
+        )
+        require(
+            show.returncode == 0,
+            "OFFLINE_UNIT_TEARDOWN_READBACK_FAILED",
+            "offline-boundary-teardown",
+            {"unit": unit, "readback": True},
+            {
+                "exit": show.returncode,
+                "stderr": show.stderr.decode(
+                    "utf-8", "replace"
+                )[:MAX_ERROR_BYTES],
+            },
+        )
+        try:
+            fields = dict(
+                line.split("=", 1)
+                for line in show.stdout.decode("ascii").splitlines()
+                if "=" in line
+            )
+        except UnicodeDecodeError as exc:
+            fail(
+                "OFFLINE_UNIT_TEARDOWN_READBACK_INVALID",
+                "offline-boundary-teardown",
+                {"ascii": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        control_group = fields.get("ControlGroup", "")
+        require(
+            fields.get("ActiveState") in {"inactive", "failed"}
+            and fields.get("MainPID") == "0"
+            and control_group == f"/system.slice/{unit}.service",
+            "OFFLINE_UNIT_NOT_EMPTY",
+            "offline-boundary-teardown",
+            {
+                "active": False,
+                "MainPID": "0",
+                "control_group": f"/system.slice/{unit}.service",
+            },
+            {"properties": fields},
+        )
+        cgroup_root = Path("/sys/fs/cgroup") / control_group.removeprefix("/")
+        cgroup_members: dict[str, list[int]] = {}
+        if cgroup_root.exists():
+            cgroup_members = cgroup_descendant_members(cgroup_root)
+        require(
+            all(not values for values in cgroup_members.values()),
+            "OFFLINE_UNIT_CGROUP_NOT_EMPTY",
+            "offline-boundary-teardown",
+            {"descendant_members": {}},
+            {"members": cgroup_members},
+        )
+        fields["CGroupMembers"] = cgroup_members
+        reset = self.executor.run(
+            [str(self.systemctl), "reset-failed", unit],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=cwd,
+            timeout=30,
+        )
+        reset_exit = reset.returncode
+        require(
+            reset.returncode == 0,
+            "OFFLINE_UNIT_RESET_FAILED",
+            "offline-boundary-teardown",
+            {"unit": unit, "exit": 0},
+            {
+                "exit": reset.returncode,
+                "stderr": reset.stderr[:MAX_ERROR_BYTES].decode(
+                    "utf-8", "replace"
+                ),
+            },
+        )
+        return {
+            "fallback": fallback,
+            "launcher_reaped": process.poll() is not None,
+            "properties": fields,
+            "reset_exit": reset_exit,
+            "status": "PASS" if not fallback else "FALLBACK_COMPLETE",
+            "stop_exit": stop_exit,
+        }
+
+
+def execute_boundary_child(options: argparse.Namespace) -> int:
+    control = canonical_root(options.control_root, "boundary control", existing=True)
+    child = canonical_root(control / "child", "boundary child output", existing=True)
+    payload = parse_json(
+        read_regular(control / "payload.v1.json", MAX_INPUT_BYTES, "boundary payload"),
+        "boundary payload",
+    )
+    require(
+        isinstance(payload, dict)
+        and set(payload)
+        == {"argv", "cwd", "environment", "release_token", "unit"}
+        and isinstance(payload["argv"], list)
+        and payload["argv"]
+        and all(isinstance(item, str) and "\0" not in item for item in payload["argv"])
+        and isinstance(payload["environment"], dict)
+        and all(
+            isinstance(key, str)
+            and isinstance(value, str)
+            and "\0" not in key + value
+            for key, value in payload["environment"].items()
+        )
+        and UNIT_PATTERN.fullmatch(payload["unit"]) is not None
+        and re.fullmatch(r"[0-9a-f]{64}", payload["release_token"]) is not None,
+        "BOUNDARY_PAYLOAD_INVALID",
+        "offline-boundary",
+        {"valid": True},
+        {"payload": payload},
+    )
+    identity = read_process_identity(os.getpid(), payload["unit"])
+    ready = {
+        "address_families": address_family_probe(),
+        "cgroup_path": identity.cgroup_path,
+        "executable": identity.executable,
+        "executable_device": identity.executable_device,
+        "executable_inode": identity.executable_inode,
+        "executable_sha256": identity.executable_sha256,
+        "network_namespace": os.readlink("/proc/self/ns/net"),
+        "nonstdio_descriptors": inherited_nonstdio_probe(),
+        "pid": identity.pid,
+        "process_group": identity.process_group,
+        "start_ticks": identity.start_ticks,
+        "stdio": inherited_descriptor_probe(),
+        "unit": payload["unit"],
+    }
+    write_exclusive(child / "boundary-handshake.v1.json", canonical_bytes(ready))
+    # Publish readiness only after the payload is durable; polling the payload
+    # pathname itself could race the O_EXCL write before its body is complete.
+    write_exclusive(child / "boundary-ready", b"ready\n")
+    release = control / "release"
+    deadline = time.monotonic() + 60
+    while not release.exists():
+        require(
+            time.monotonic() < deadline,
+            "BOUNDARY_RELEASE_TIMEOUT",
+            "offline-boundary",
+            {"released": True},
+            {"released": False},
+        )
+        time.sleep(0.02)
+    token = read_regular(release, 128, "boundary release")
+    require(
+        token == (payload["release_token"] + "\n").encode("ascii"),
+        "BOUNDARY_RELEASE_MISMATCH",
+        "offline-boundary",
+        {"token": payload["release_token"]},
+        {"sha256": sha256_bytes(token)},
+    )
+    result = subprocess.run(
+        payload["argv"],
+        cwd=payload["cwd"],
+        env=payload["environment"],
+        stdin=None,
+        stdout=None,
+        stderr=None,
+        close_fds=True,
+        check=False,
+    )
+    write_exclusive(
+        child / "command-result.v1.json",
+        canonical_bytes({"argv": payload["argv"], "returncode": result.returncode}),
+    )
+    write_exclusive(child / "command-result-complete", b"complete\n")
+    return int(result.returncode)
+
+
+def verify_presenter_payload(
+    entries: Sequence[PresenterEntry],
+    deb_root: Path,
+    dpkg_deb: Path,
+    executor: CommandExecutor,
+) -> tuple[PackageIdentity, ...]:
+    scanned = list(os.scandir(deb_root))
+    invalid = sorted(
+        item.name for item in scanned if not item.is_file(follow_symlinks=False)
+    )
+    require(
+        not invalid,
+        "PRESENTER_PAYLOAD_NONREGULAR_ENTRY",
+        "presenter-control-verification",
+        {"nonregular_entries": []},
+        {"nonregular_entries": invalid},
+    )
+    observed_names = sorted(item.name for item in scanned)
+    expected_names = [item.filename for item in entries]
+    require(
+        observed_names == expected_names,
+        "PRESENTER_PAYLOAD_SET_MISMATCH",
+        "presenter-control-verification",
+        {"filenames": expected_names},
+        {"filenames": observed_names},
+    )
+    identities: list[PackageIdentity] = []
+    for entry in entries:
+        path = deb_root / entry.filename
+        raw = read_regular(path, entry.size, f"presenter package {entry.filename}")
+        require(
+            len(raw) == entry.size and sha256_bytes(raw) == entry.sha256,
+            "PRESENTER_PACKAGE_IDENTITY_MISMATCH",
+            "presenter-control-verification",
+            {"filename": entry.filename, "size": entry.size, "sha256": entry.sha256},
+            {"size": len(raw), "sha256": sha256_bytes(raw)},
+        )
+        result = executor.run(
+            [
+                str(dpkg_deb),
+                "--field",
+                str(path),
+                "Package",
+                "Version",
+                "Architecture",
+            ],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=deb_root,
+            timeout=30,
+        )
+        require(
+            result.returncode == 0,
+            "DEB_CONTROL_READ_FAILED",
+            "presenter-control-verification",
+            {"filename": entry.filename, "exit": 0},
+            {
+                "exit": result.returncode,
+                "stderr": result.stderr[:MAX_ERROR_BYTES].decode("utf-8", "replace"),
+            },
+        )
+        identities.append(parse_deb_control(result.stdout, entry.filename))
+    package_keys = [
+        (item.package, item.version, item.architecture) for item in identities
+    ]
+    require(
+        len(set(package_keys)) == len(package_keys)
+        and len({item.package for item in identities}) == len(identities),
+        "DEB_CONTROL_IDENTITY_DUPLICATE",
+        "presenter-control-verification",
+        {"unique": True},
+        {"identities": package_keys},
+    )
+    return tuple(sorted(identities))
+
+
+def stage_presenter_payload(
+    entries: Sequence[PresenterEntry],
+    source_root: Path,
+    staged_root: Path,
+) -> dict[str, Any]:
+    """Copy the reviewed payload into a root-owned immutable install view."""
+
+    require(
+        os.geteuid() == 0
+        and not staged_root.exists()
+        and not staged_root.is_symlink()
+        and staged_root.parent.is_dir(),
+        "PRESENTER_STAGE_ROOT_INVALID",
+        "presenter-staging",
+        {"effective_uid": 0, "new_root": True},
+        {"effective_uid": os.geteuid(), "path": str(staged_root)},
+    )
+    expected_names = [item.filename for item in entries]
+    try:
+        scanned = list(os.scandir(source_root))
+    except OSError as exc:
+        fail(
+            "PRESENTER_PAYLOAD_UNAVAILABLE",
+            "presenter-staging",
+            {"source_root": str(source_root), "readable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    observed_names = sorted(item.name for item in scanned)
+    nonregular = sorted(
+        item.name for item in scanned if not item.is_file(follow_symlinks=False)
+    )
+    require(
+        observed_names == expected_names and not nonregular,
+        "PRESENTER_PAYLOAD_SET_MISMATCH",
+        "presenter-staging",
+        {"filenames": expected_names, "nonregular": []},
+        {"filenames": observed_names, "nonregular": nonregular},
+    )
+    staged_root.mkdir(mode=0o700)
+    records: list[dict[str, Any]] = []
+    for entry in entries:
+        raw = read_regular(
+            source_root / entry.filename,
+            entry.size,
+            f"presenter source {entry.filename}",
+        )
+        require(
+            len(raw) == entry.size and sha256_bytes(raw) == entry.sha256,
+            "PRESENTER_PACKAGE_IDENTITY_MISMATCH",
+            "presenter-staging",
+            {"filename": entry.filename, "size": entry.size, "sha256": entry.sha256},
+            {"size": len(raw), "sha256": sha256_bytes(raw)},
+        )
+        destination = staged_root / entry.filename
+        write_exclusive(destination, raw, mode=0o444)
+        metadata = destination.stat()
+        records.append(
+            {
+                "device": metadata.st_dev,
+                "filename": entry.filename,
+                "inode": metadata.st_ino,
+                "sha256": entry.sha256,
+                "size": entry.size,
+            }
+        )
+    os.chmod(staged_root, 0o555)
+    parent = os.open(staged_root.parent, directory_flags())
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+    return {
+        "entry_count": len(records),
+        "format": "expose-developer-presenter-staged-v1",
+        "payload_bytes": sum(item["size"] for item in records),
+        "records": records,
+        "root": str(staged_root),
+        "root_mode": "0555",
+    }
+
+
+def root_control_identity(path: Path) -> dict[str, Any]:
+    metadata = path.lstat()
+    require(
+        stat.S_ISDIR(metadata.st_mode)
+        and not path.is_symlink()
+        and metadata.st_uid == 0
+        and stat.S_IMODE(metadata.st_mode) == 0o711,
+        "ROOT_CONTROL_NAMESPACE_UNSAFE",
+        "presenter-staging",
+        {"root_owned_directory_mode": "0711"},
+        {
+            "path": str(path),
+            "uid": metadata.st_uid,
+            "mode": stat.S_IMODE(metadata.st_mode),
+        },
+    )
+    return {
+        "device": metadata.st_dev,
+        "inode": metadata.st_ino,
+        "mode": stat.S_IMODE(metadata.st_mode),
+        "path": str(path),
+        "uid": metadata.st_uid,
+    }
+
+
+def remove_root_control(path: Path, expected: Mapping[str, Any]) -> dict[str, Any]:
+    current = root_control_identity(path)
+    require(
+        current == dict(expected)
+        and path.parent == Path("/run")
+        and re.fullmatch(r"expose-llp0147-[0-9a-f]{16}", path.name) is not None,
+        "ROOT_CONTROL_CLEANUP_TARGET_INVALID",
+        "teardown",
+        {"identity": dict(expected), "bounded_run_child": True},
+        {"identity": current, "path": str(path)},
+    )
+    try:
+        shutil.rmtree(path)
+    except OSError as exc:
+        fail(
+            "ROOT_CONTROL_CLEANUP_FAILED",
+            "teardown",
+            {"removed": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        not path.exists() and not path.is_symlink(),
+        "ROOT_CONTROL_CLEANUP_FAILED",
+        "teardown",
+        {"removed": True},
+        {"removed": False},
+    )
+    return {
+        "identity": current,
+        "path": str(path),
+        "removed": True,
+    }
+
+
+def reattest_staged_presenter(
+    entries: Sequence[PresenterEntry], staged_root: Path
+) -> dict[str, Any]:
+    records: list[dict[str, Any]] = []
+    require(
+        stat.S_IMODE(staged_root.stat().st_mode) == 0o555
+        and staged_root.stat().st_uid == 0,
+        "PRESENTER_STAGE_PERMISSIONS_CHANGED",
+        "presenter-staging",
+        {"uid": 0, "mode": "0555"},
+        {
+            "uid": staged_root.stat().st_uid,
+            "mode": f"{stat.S_IMODE(staged_root.stat().st_mode):04o}",
+        },
+    )
+    observed = sorted(item.name for item in os.scandir(staged_root))
+    require(
+        observed == [item.filename for item in entries],
+        "PRESENTER_STAGE_SET_CHANGED",
+        "presenter-staging",
+        {"filenames": [item.filename for item in entries]},
+        {"filenames": observed},
+    )
+    for entry in entries:
+        raw = read_regular(
+            staged_root / entry.filename,
+            entry.size,
+            f"staged presenter {entry.filename}",
+        )
+        metadata = (staged_root / entry.filename).stat()
+        require(
+            len(raw) == entry.size
+            and sha256_bytes(raw) == entry.sha256
+            and metadata.st_uid == 0
+            and stat.S_IMODE(metadata.st_mode) == 0o444,
+            "PRESENTER_STAGE_IDENTITY_CHANGED",
+            "presenter-staging",
+            {
+                "filename": entry.filename,
+                "sha256": entry.sha256,
+                "size": entry.size,
+                "uid": 0,
+                "mode": "0444",
+            },
+            {
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+                "uid": metadata.st_uid,
+                "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
+            },
+        )
+        records.append(
+            {
+                "device": metadata.st_dev,
+                "filename": entry.filename,
+                "inode": metadata.st_ino,
+                "sha256": entry.sha256,
+                "size": entry.size,
+            }
+        )
+    return {
+        "entry_count": len(records),
+        "payload_bytes": sum(item["size"] for item in records),
+        "records": records,
+        "root": str(staged_root),
+    }
+
+
+def cargo_metadata_argv(cargo: Path, manifest: Path) -> list[str]:
+    return [
+        str(cargo),
+        "metadata",
+        "--locked",
+        "--offline",
+        "--format-version",
+        "1",
+        "--manifest-path",
+        str(manifest),
+    ]
+
+
+def cargo_build_argv(cargo: Path, manifest: Path) -> list[str]:
+    """Return exactly the target selection fixed by V5."""
+
+    return [
+        str(cargo),
+        "build",
+        "--locked",
+        "--offline",
+        "--manifest-path",
+        str(manifest),
+        "--package",
+        "expose-exact-native-host-integration",
+        "--bin",
+        "expose-exact-native-host-gate",
+    ]
+
+
+def apt_argv(
+    apt_get: Path,
+    identities: Sequence[PackageIdentity],
+    deb_root: Path,
+    empty_source_file: Path,
+    empty_source_directory: Path,
+    empty_config_file: Path,
+    empty_config_directory: Path,
+    *,
+    simulate: bool,
+) -> list[str]:
+    require(
+        len(identities) == PRESENTER_ENTRY_COUNT,
+        "APT_INPUT_SET_INVALID",
+        "presenter-package-plan",
+        {"count": PRESENTER_ENTRY_COUNT},
+        {"count": len(identities)},
+    )
+    argv = [str(apt_get)]
+    if simulate:
+        argv.append("--simulate")
+    else:
+        argv.append("--assume-yes")
+    argv.extend(
+        [
+            "--no-download",
+            "--no-install-recommends",
+            "-o",
+            f"Dir::Etc::sourcelist={empty_source_file}",
+            "-o",
+            f"Dir::Etc::sourceparts={empty_source_directory}",
+            "-o",
+            f"Dir::Etc::main={empty_config_file}",
+            "-o",
+            f"Dir::Etc::parts={empty_config_directory}",
+            "-o",
+            "Acquire::Retries=0",
+            "-o",
+            "APT::Get::AllowUnauthenticated=false",
+            "-o",
+            "Dpkg::Use-Pty=0",
+            "install",
+        ]
+    )
+    argv.extend(str(deb_root / item.filename) for item in identities)
+    return argv
+
+
+def validate_apt_policy(
+    source_file: Path,
+    source_directory: Path,
+    config_file: Path,
+    config_directory: Path,
+) -> dict[str, Any]:
+    source_raw = read_regular(
+        source_file, MAX_ERROR_BYTES, "disabled apt source file"
+    )
+    try:
+        directory_metadata = source_directory.lstat()
+        config_directory_metadata = config_directory.lstat()
+        entries = list(os.scandir(source_directory))
+        config_entries = list(os.scandir(config_directory))
+    except OSError as exc:
+        fail(
+            "APT_SOURCE_POLICY_UNAVAILABLE",
+            "presenter-package-plan",
+            {"available": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        source_raw == b""
+        and read_regular(
+            config_file, MAX_ERROR_BYTES, "disabled apt config file"
+        )
+        == b""
+        and stat.S_ISDIR(directory_metadata.st_mode)
+        and stat.S_ISDIR(config_directory_metadata.st_mode)
+        and not source_directory.is_symlink()
+        and not entries
+        and not config_entries
+        and source_file.stat().st_uid == 0
+        and directory_metadata.st_uid == 0
+        and not (stat.S_IMODE(source_file.stat().st_mode) & 0o222)
+        and not (stat.S_IMODE(directory_metadata.st_mode) & 0o222)
+        and config_file.stat().st_uid == 0
+        and config_directory_metadata.st_uid == 0
+        and not (stat.S_IMODE(config_file.stat().st_mode) & 0o222)
+        and not (stat.S_IMODE(config_directory_metadata.st_mode) & 0o222),
+        "APT_SOURCE_POLICY_ENABLED_OR_WRITABLE",
+        "presenter-package-plan",
+        {"source_file": "empty-root-readonly", "source_parts": "empty-root-readonly"},
+        {
+            "source_bytes": len(source_raw),
+            "source_uid": source_file.stat().st_uid,
+            "source_parts": [item.name for item in entries],
+            "source_parts_uid": directory_metadata.st_uid,
+            "config_parts": [item.name for item in config_entries],
+        },
+    )
+    return {
+        "source_file": str(source_file),
+        "source_file_sha256": sha256_bytes(source_raw),
+        "source_parts": str(source_directory),
+        "source_parts_entries": [],
+        "config_file": str(config_file),
+        "config_file_sha256": sha256_file(config_file),
+        "config_parts": str(config_directory),
+        "config_parts_entries": [],
+    }
+
+
+def validate_presenter_install_result(
+    result: BoundaryCommandResult,
+) -> dict[str, Any]:
+    require(
+        result.returncode == 0,
+        "PRESENTER_INSTALL_FAILED",
+        "presenter-install",
+        {"exit": 0, "maintainer_scripts": "completed"},
+        {
+            "exit": result.returncode,
+            "stderr_sha256": sha256_bytes(result.stderr),
+        },
+    )
+    return boundary_result_evidence(result)
+
+
+def capture_presenter_install_validation(
+    result: BoundaryCommandResult,
+) -> tuple[dict[str, Any] | None, RunnerError | None]:
+    """Capture apt's primary result without suppressing later collectors."""
+
+    try:
+        return validate_presenter_install_result(result), None
+    except RunnerError as error:
+        return None, error
+
+
+def presenter_install_recovery_record(
+    installation: BoundaryCommandResult,
+    dpkg_audit: BoundaryCommandResult | None,
+    *,
+    before_count: int,
+    after_count: int | None,
+) -> dict[str, Any]:
+    require(
+        installation.returncode != 0,
+        "PRESENTER_RECOVERY_RECORD_INVALID",
+        "presenter-install",
+        {"installation_exit": "nonzero"},
+        {"installation_exit": installation.returncode},
+    )
+    return {
+        "dirty_host_possible": True,
+        "disposition": (
+            "stop transaction; inspect retained dpkg poststate and audit "
+            "before any manual recovery"
+        ),
+        "dpkg_audit_available": dpkg_audit is not None,
+        "dpkg_audit_exit": (
+            dpkg_audit.returncode if dpkg_audit is not None else None
+        ),
+        "dpkg_audit_stdout_sha256": (
+            sha256_bytes(dpkg_audit.stdout)
+            if dpkg_audit is not None
+            else None
+        ),
+        "installation_exit": installation.returncode,
+        "poststate_installed_count": after_count,
+        "prestate_installed_count": before_count,
+    }
+
+
+def parse_apt_plan(
+    output: bytes,
+    expected: Sequence[PackageIdentity],
+    *,
+    expected_not_upgraded: int | None = None,
+) -> ParsedAptPlan:
+    try:
+        lines = output.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "APT_PLAN_NOT_UTF8",
+            "presenter-package-plan",
+            {"utf8": True},
+            {"error": str(exc)},
+        )
+    summaries = [APT_SUMMARY.fullmatch(line) for line in lines]
+    summaries = [item for item in summaries if item is not None]
+    require(
+        len(summaries) == 1,
+        "APT_PLAN_SUMMARY_MISSING",
+        "presenter-package-plan",
+        {"summary_count": 1},
+        {"summary_count": len(summaries)},
+    )
+    summary = summaries[0]
+    assert summary is not None
+    require(
+        tuple(int(summary.group(index)) for index in range(1, 4)) == (0, 159, 0),
+        "APT_PLAN_CARDINALITY_MISMATCH",
+        "presenter-package-plan",
+        {"upgraded": 0, "new": 159, "removed": 0},
+        {
+            "upgraded": int(summary.group(1)),
+            "new": int(summary.group(2)),
+            "removed": int(summary.group(3)),
+        },
+    )
+    not_upgraded = int(summary.group(4))
+    if expected_not_upgraded is not None:
+        require(
+            not_upgraded == expected_not_upgraded,
+            "APT_PLAN_PRESTATE_DRIFT",
+            "presenter-package-plan",
+            {"not_upgraded": expected_not_upgraded},
+            {"not_upgraded": not_upgraded},
+        )
+    planned: list[PackageIdentity] = []
+    for line in lines:
+        if not line.startswith("Inst "):
+            continue
+        match = APT_INST.fullmatch(line)
+        require(
+            match is not None,
+            "APT_PLAN_RECORD_INVALID",
+            "presenter-package-plan",
+            {"canonical_inst_record": True},
+            {"line": line[:512]},
+        )
+        assert match is not None
+        planned.append(
+            PackageIdentity(
+                package=match.group(1),
+                version=match.group(2),
+                architecture=match.group(3),
+            )
+        )
+    expected_set = {
+        (item.package, item.version, item.architecture) for item in expected
+    }
+    planned_set = {
+        (item.package, item.version, item.architecture) for item in planned
+    }
+    require(
+        len(planned) == PRESENTER_ENTRY_COUNT and planned_set == expected_set,
+        "APT_PLAN_EXPANDED_OR_INCOMPLETE",
+        "presenter-package-plan",
+        {"identities": sorted(expected_set)},
+        {"identities": sorted(planned_set), "record_count": len(planned)},
+    )
+    # The not-upgraded count is ambient host pre-state, not a package-closure
+    # identity.  It is returned so the transaction must record it explicitly.
+    return ParsedAptPlan(tuple(sorted(planned)), not_upgraded)
+
+
+def dpkg_query_argv(dpkg_query: Path) -> list[str]:
+    return [
+        str(dpkg_query),
+        "--show",
+        "--showformat=${binary:Package}\\t${Version}\\t${Architecture}\\t${db:Status-Abbrev}\\n",
+    ]
+
+
+def parse_dpkg_state(raw: bytes) -> tuple[PackageIdentity, ...]:
+    require(
+        raw.endswith(b"\n") and b"\r" not in raw and b"\0" not in raw,
+        "DPKG_STATE_FRAMING_INVALID",
+        "presenter-package-state",
+        {"terminal_lf": True, "forbidden_controls": False},
+        {"terminal_lf": raw.endswith(b"\n")},
+    )
+    try:
+        lines = raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "DPKG_STATE_ENCODING_INVALID",
+            "presenter-package-state",
+            {"encoding": "utf-8"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    result: list[PackageIdentity] = []
+    seen: set[tuple[str, str]] = set()
+    for line in lines:
+        fields = line.split("\t")
+        require(
+            len(fields) == 4
+            and PACKAGE_NAME.fullmatch(fields[0].split(":", 1)[0]) is not None
+            and PACKAGE_VERSION.fullmatch(fields[1]) is not None
+            and PACKAGE_ARCH.fullmatch(fields[2]) is not None
+            and re.fullmatch(r"[a-z? ][a-z? ][a-z? ]", fields[3]) is not None,
+            "DPKG_STATE_LINE_INVALID",
+            "presenter-package-state",
+            {"canonical_fields": 4},
+            {"line": line[:512]},
+        )
+        key = (fields[0], fields[2])
+        require(
+            key not in seen,
+            "DPKG_STATE_DUPLICATE",
+            "presenter-package-state",
+            {"unique": True},
+            {"package_architecture": key},
+        )
+        seen.add(key)
+        if fields[3].startswith("ii"):
+            result.append(
+                PackageIdentity(
+                    package=fields[0].split(":", 1)[0],
+                    version=fields[1],
+                    architecture=fields[2],
+                )
+            )
+    return tuple(sorted(result))
+
+
+def require_presenter_poststate(
+    before: Sequence[PackageIdentity],
+    after: Sequence[PackageIdentity],
+    presenter: Sequence[PackageIdentity],
+) -> dict[str, Any]:
+    before_keys = {
+        (item.package, item.version, item.architecture) for item in before
+    }
+    after_keys = {
+        (item.package, item.version, item.architecture) for item in after
+    }
+    presenter_keys = {
+        (item.package, item.version, item.architecture) for item in presenter
+    }
+    require(
+        presenter_keys <= after_keys
+        and after_keys == before_keys | presenter_keys,
+        "PRESENTER_POSTSTATE_MISMATCH",
+        "presenter-package-state",
+        {"after": sorted(before_keys | presenter_keys)},
+        {"after": sorted(after_keys)},
+    )
+    return {
+        "before_count": len(before_keys),
+        "installed_count": len(presenter_keys - before_keys),
+        "post_count": len(after_keys),
+        "presenter_count": len(presenter_keys),
+    }
+
+
+def capture_presenter_installed_paths(
+    presenter: Sequence[PackageIdentity],
+    *,
+    info_root: Path = Path("/var/lib/dpkg/info"),
+) -> dict[str, Any]:
+    """Bind package list-file ownership to the post-install filesystem view."""
+
+    # @ref LLP 0147#evidence-packet — this is an exact package-declared path
+    # union, not a claim that every ambient filesystem write was observed.
+    ownership: dict[str, list[str]] = {}
+    list_files: list[dict[str, Any]] = []
+    for item in presenter:
+        candidates = (
+            info_root / f"{item.package}:{item.architecture}.list",
+            info_root / f"{item.package}.list",
+        )
+        present = [
+            path for path in candidates if path.exists() or path.is_symlink()
+        ]
+        require(
+            len(present) == 1,
+            "PRESENTER_LIST_FILE_MISSING_OR_AMBIGUOUS",
+            "presenter-package-state",
+            {"package": item.package, "list_files": 1},
+            {"paths": [str(path) for path in present]},
+        )
+        list_path = present[0]
+        raw = read_regular(
+            list_path, MAX_INPUT_BYTES, f"dpkg list file for {item.package}"
+        )
+        try:
+            lines = raw.decode("utf-8").splitlines()
+        except UnicodeDecodeError as exc:
+            fail(
+                "PRESENTER_LIST_FILE_INVALID",
+                "presenter-package-state",
+                {"package": item.package, "utf8": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        package_paths = sorted(set(lines))
+        require(
+            bool(package_paths)
+            and len(package_paths) == len(lines)
+            and all(
+                path.startswith("/")
+                and "\0" not in path
+                and os.path.normpath(path) == path
+                for path in package_paths
+            ),
+            "PRESENTER_LIST_FILE_INVALID",
+            "presenter-package-state",
+            {"package": item.package, "canonical_unique_absolute_paths": True},
+            {"path_count": len(lines)},
+        )
+        owner = f"{item.package}:{item.architecture}={item.version}"
+        for path in package_paths:
+            ownership.setdefault(path, []).append(owner)
+        list_files.append(
+            {
+                "package": owner,
+                "path": str(list_path),
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+            }
+        )
+    require(
+        0 < len(ownership) <= 100_000,
+        "PRESENTER_PATH_UNION_OVERSIZED",
+        "presenter-package-state",
+        {"path_count": "1..100000"},
+        {"path_count": len(ownership)},
+    )
+    records: list[dict[str, Any]] = []
+    for raw_path, owners in sorted(ownership.items()):
+        path = Path(raw_path)
+        try:
+            metadata = path.lstat()
+        except OSError as exc:
+            fail(
+                "PRESENTER_INSTALLED_PATH_MISSING",
+                "presenter-package-state",
+                {"path": raw_path, "exists": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        kind = (
+            "regular"
+            if stat.S_ISREG(metadata.st_mode)
+            else "directory"
+            if stat.S_ISDIR(metadata.st_mode)
+            else "symlink"
+            if stat.S_ISLNK(metadata.st_mode)
+            else "other"
+        )
+        record: dict[str, Any] = {
+            "device": metadata.st_dev,
+            "inode": metadata.st_ino,
+            "kind": kind,
+            "mode": stat.S_IMODE(metadata.st_mode),
+            "owners": sorted(owners),
+            "path": raw_path,
+        }
+        if kind == "regular":
+            raw = read_regular(path, MAX_INPUT_BYTES, f"installed path {raw_path}")
+            record.update({"sha256": sha256_bytes(raw), "size": len(raw)})
+        elif kind == "symlink":
+            record["target"] = os.readlink(path)
+        records.append(record)
+    ambient_state = []
+    for path in (
+        Path("/var/cache/apt/archives"),
+        Path("/var/lib/dpkg/status"),
+        Path("/var/lib/dpkg/triggers"),
+        Path("/var/lib/dpkg/updates"),
+    ):
+        metadata = path.lstat()
+        record = {
+            "kind": (
+                "regular"
+                if stat.S_ISREG(metadata.st_mode)
+                else "directory"
+                if stat.S_ISDIR(metadata.st_mode)
+                else "other"
+            ),
+            "path": str(path),
+        }
+        if stat.S_ISREG(metadata.st_mode):
+            record["sha256"] = sha256_file(path)
+            record["size"] = metadata.st_size
+        ambient_state.append(record)
+    return {
+        "ambient_transaction_state_paths": ambient_state,
+        "claim_scope": "package-declared path union; not complete write observation",
+        "list_files": list_files,
+        "path_count": len(records),
+        "records": records,
+    }
+
+
+def presenter_declared_path_union(
+    entries: Sequence[PresenterEntry],
+    deb_root: Path,
+    dpkg_deb: Path,
+    executor: CommandExecutor,
+) -> tuple[str, ...]:
+    """Preparse the fixed deb payload into a bounded path audit universe."""
+
+    paths: set[str] = set()
+    for entry in entries:
+        result = executor.run(
+            [str(dpkg_deb), "--contents", str(deb_root / entry.filename)],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=deb_root,
+            timeout=30,
+        )
+        require(
+            result.returncode == 0
+            and result.stdout.endswith(b"\n")
+            and b"\0" not in result.stdout,
+            "PRESENTER_CONTENTS_READ_FAILED",
+            "presenter-mutation-audit",
+            {"filename": entry.filename, "exit": 0},
+            {
+                "exit": result.returncode,
+                "stderr_sha256": sha256_bytes(result.stderr),
+            },
+        )
+        try:
+            lines = result.stdout.decode("utf-8").splitlines()
+        except UnicodeDecodeError as exc:
+            fail(
+                "PRESENTER_CONTENTS_INVALID",
+                "presenter-mutation-audit",
+                {"filename": entry.filename, "utf8": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        for line in lines:
+            fields = line.split(maxsplit=5)
+            require(
+                len(fields) == 6 and fields[5].startswith("./"),
+                "PRESENTER_CONTENTS_INVALID",
+                "presenter-mutation-audit",
+                {"filename": entry.filename, "canonical_line": True},
+                {"line": line[:512]},
+            )
+            relative = fields[5].split(" -> ", 1)[0].rstrip("/")
+            if relative in {"", "."}:
+                continue
+            path = "/" + relative.removeprefix("./")
+            require(
+                os.path.normpath(path) == path
+                and "\n" not in path
+                and "\r" not in path,
+                "PRESENTER_CONTENTS_INVALID",
+                "presenter-mutation-audit",
+                {"canonical_absolute_path": True},
+                {"path": path[:512]},
+            )
+            paths.add(path)
+            require(
+                len(paths) <= 100_000,
+                "PRESENTER_PATH_UNION_OVERSIZED",
+                "presenter-mutation-audit",
+                {"maximum_paths": 100_000},
+                {"paths": len(paths)},
+            )
+    require(
+        bool(paths),
+        "PRESENTER_CONTENTS_INVALID",
+        "presenter-mutation-audit",
+        {"path_union_nonempty": True},
+        {"path_union_nonempty": False},
+    )
+    return tuple(sorted(paths))
+
+
+def filesystem_path_state(path: Path) -> dict[str, Any]:
+    try:
+        metadata = path.lstat()
+    except OSError as exc:
+        if exc.errno == errno.ENOENT:
+            return {"exists": False, "path": str(path)}
+        fail(
+            "PRESENTER_PATH_SNAPSHOT_FAILED",
+            "presenter-mutation-audit",
+            {"path": str(path), "readable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    kind = (
+        "regular"
+        if stat.S_ISREG(metadata.st_mode)
+        else "directory"
+        if stat.S_ISDIR(metadata.st_mode)
+        else "symlink"
+        if stat.S_ISLNK(metadata.st_mode)
+        else "other"
+    )
+    record: dict[str, Any] = {
+        "device": metadata.st_dev,
+        "exists": True,
+        "gid": metadata.st_gid,
+        "inode": metadata.st_ino,
+        "kind": kind,
+        "mode": stat.S_IMODE(metadata.st_mode),
+        "path": str(path),
+        "uid": metadata.st_uid,
+    }
+    if kind == "regular":
+        record.update(
+            {"sha256": sha256_file(path), "size": metadata.st_size}
+        )
+    elif kind == "symlink":
+        record["target"] = os.readlink(path)
+    return record
+
+
+def capture_presenter_path_snapshot(
+    paths: Sequence[str],
+) -> dict[str, Any]:
+    require(
+        0 < len(paths) <= 100_000
+        and list(paths) == sorted(set(paths)),
+        "PRESENTER_PATH_AUDIT_SET_INVALID",
+        "presenter-mutation-audit",
+        {"canonical_unique_paths": True},
+        {"path_count": len(paths)},
+    )
+    records = [filesystem_path_state(Path(path)) for path in paths]
+    return {
+        "claim_scope": "complete package-declared path union",
+        "path_count": len(records),
+        "records": records,
+        "snapshot_sha256": sha256_bytes(canonical_bytes(records)),
+    }
+
+
+def presenter_path_delta(
+    before: Mapping[str, Any], after: Mapping[str, Any]
+) -> dict[str, Any]:
+    before_records = {
+        item["path"]: item for item in before.get("records", [])
+    }
+    after_records = {
+        item["path"]: item for item in after.get("records", [])
+    }
+    require(
+        before_records
+        and set(before_records) == set(after_records)
+        and len(before_records) == before.get("path_count")
+        and len(after_records) == after.get("path_count"),
+        "PRESENTER_PATH_DELTA_INVALID",
+        "presenter-mutation-audit",
+        {"same_complete_path_union": True},
+        {
+            "before_count": len(before_records),
+            "after_count": len(after_records),
+        },
+    )
+    delta = []
+    for path in sorted(before_records):
+        old = before_records[path]
+        new = after_records[path]
+        if old == new:
+            continue
+        change = (
+            "added"
+            if old.get("exists") is False and new.get("exists") is True
+            else "removed"
+            if old.get("exists") is True and new.get("exists") is False
+            else "updated"
+        )
+        delta.append(
+            {"after": new, "before": old, "change": change, "path": path}
+        )
+    return {
+        "after_snapshot_sha256": after["snapshot_sha256"],
+        "before_snapshot_sha256": before["snapshot_sha256"],
+        "changed_count": len(delta),
+        "changes": delta,
+        "claim_scope": "actual added/updated/removed delta over complete package-declared path union",
+        "path_count": len(before_records),
+    }
+
+
+def clean_environment(
+    cargo_home: Path,
+    target: Path,
+    home: Path,
+    toolchain: BuildToolchain,
+) -> dict[str, str]:
+    """Construct a build environment solely from the re-attested V5 tools."""
+
+    paths = toolchain.paths
+    roots = toolchain.roots
+    environment = {
+        "AR_x86_64_unknown_linux_gnu": str(paths["archiver"]),
+        "CC_x86_64_unknown_linux_gnu": str(paths["c_compiler"]),
+        "CXX_x86_64_unknown_linux_gnu": str(paths["cxx_compiler"]),
+        "CARGO_CACHE_RUSTC_INFO": "0",
+        "CARGO_HOME": str(cargo_home),
+        "CARGO_NET_OFFLINE": "true",
+        "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER": str(
+            paths["c_compiler"]
+        ),
+        "CARGO_TARGET_DIR": str(target),
+        "HOME": str(home),
+        "LANG": "C",
+        "LC_ALL": "C",
+        # No ambient command directory is admitted. Cargo, rustc, C/C++, LLVM
+        # archive tools, linker, and pkgconf are all selected by absolute path.
+        "PATH": "",
+        "PKG_CONFIG": str(paths["pkg_config"]),
+        "RANLIB_x86_64_unknown_linux_gnu": str(paths["ranlib"]),
+        "RUSTC": str(paths["rustc"]),
+        "RUSTFLAGS": f"-Clink-arg=-fuse-ld={paths['linker']}",
+        "TZ": "UTC",
+    }
+    if "pkgconfig_share" in roots and "sysroot_lib" in roots:
+        environment["PKG_CONFIG_PATH"] = (
+            f"{roots['sysroot_lib']}/pkgconfig:{roots['pkgconfig_share']}"
+        )
+    return environment
+
+
+def materialize_workspace(
+    expose_root: Path,
+    exact_root: Path,
+    cargo_closure: Path,
+    workspace: Path,
+    cargo_home: Path,
+    target: Path,
+    owner_uid: int,
+    owner_gid: int,
+) -> tuple[dict[str, Path], tuple[dict[str, Any], ...]]:
+    """Create the external mutable roots only after explicit run admission."""
+
+    for label, path in (
+        ("workspace", workspace),
+        ("Cargo home", cargo_home),
+        ("target", target),
+    ):
+        require(
+            not path.exists() and not path.is_symlink(),
+            "MUTABLE_ROOT_REUSED",
+            "workspace-materialization",
+            {"label": label, "exists": False},
+            {"path": str(path), "exists": path.exists()},
+        )
+        require(
+            path.parent.is_dir()
+            and path.parent.resolve(strict=True) == path.parent
+            and not path.parent.is_symlink(),
+            "MUTABLE_ROOT_PARENT_INVALID",
+            "workspace-materialization",
+            {"label": label, "canonical_parent": True},
+            {"parent": str(path.parent)},
+        )
+    # @ref LLP 0147#developer-execution-boundary — each newly-created mutable
+    # root is inode-recorded before population; partial construction either
+    # removes that exact set or propagates an explicit no-finalize failure.
+    try:
+        created: list[dict[str, Any]] = []
+        pending_created_path: Path | None = None
+        for path in (workspace, cargo_home, target):
+            path.mkdir(mode=0o700)
+            pending_created_path = path
+            descriptor = os.open(path, directory_flags())
+            try:
+                metadata = os.fstat(descriptor)
+            finally:
+                os.close(descriptor)
+            created.append(
+                {
+                    "device": metadata.st_dev,
+                    "inode": metadata.st_ino,
+                    "path": str(path),
+                }
+            )
+            pending_created_path = None
+            os.chown(path, owner_uid, owner_gid)
+            os.chmod(path, 0o700)
+        template = verify_identity(
+            expose_root / INPUT_ROOT / "Cargo.integration.toml.in",
+            *INPUT_FILE_IDENTITIES["Cargo.integration.toml.in"],
+            "integration template",
+        )
+        try:
+            rendered = acquire.render_template(
+                template, expose_root, exact_root
+            )
+        except Exception as exc:
+            fail(
+                "INTEGRATION_TEMPLATE_FAILED",
+                "workspace-materialization",
+                {"rendered": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        manifest = workspace / "Cargo.toml"
+        lock = workspace / "Cargo.lock"
+        config = cargo_home / "config.toml"
+        acquire.write_file_durable(manifest, rendered)
+        acquire.write_file_durable(
+            lock,
+            verify_identity(
+                expose_root / INPUT_ROOT / "Cargo.lock",
+                *INPUT_FILE_IDENTITIES["Cargo.lock"],
+                "integration lock",
+            ),
+        )
+        vendor = cargo_closure / "vendor"
+        cargo_config = (
+            "[net]\noffline = true\n\n"
+            "[source.crates-io]\nreplace-with = \"llp0147-vendor\"\n\n"
+            "[source.llp0147-vendor]\n"
+            f'directory = "{acquire.toml_string_fragment(str(vendor))}"\n'
+        ).encode("utf-8")
+        acquire.write_file_durable(config, cargo_config, mode=0o600)
+        for path in (manifest, lock, config):
+            os.chown(path, owner_uid, owner_gid)
+        for path in (manifest, lock):
+            os.chmod(path, 0o600)
+        result = {
+            "cargo_home": cargo_home,
+            "manifest": manifest,
+            "target": target,
+            "vendor": vendor,
+            "workspace": workspace,
+        }
+        identities = mutable_root_identities(
+            (workspace, cargo_home, target),
+            owner_uid=owner_uid,
+            owner_gid=owner_gid,
+        )
+        return result, identities
+    except BaseException as materialization_error:
+        cleanup_error: BaseException | None = None
+        try:
+            cleanup_partial_mutable_roots(created)
+        except BaseException as exc:
+            cleanup_error = exc
+        if pending_created_path is not None:
+            cleanup_error = RunnerError(
+                "MUTABLE_ROOT_POST_MKDIR_IDENTITY_UNPROVEN",
+                "workspace-materialization",
+                {"new_root_inode_recorded": True},
+                {"path": str(pending_created_path)},
+            )
+        if cleanup_error is not None:
+            fail(
+                "MUTABLE_ROOT_MATERIALIZATION_CLEANUP_UNPROVEN",
+                "workspace-materialization",
+                {"all_created_roots_removed": True},
+                {
+                    "materialization_failure": normalize_failure(
+                        materialization_error
+                    ),
+                    "cleanup_failure": normalize_failure(cleanup_error),
+                },
+            )
+        raise
+
+
+def cleanup_partial_mutable_roots(
+    identities: Sequence[Mapping[str, Any]],
+) -> None:
+    """Recover only roots created and inode-recorded by materialization."""
+
+    for expected in reversed(tuple(identities)):
+        path = Path(str(expected["path"]))
+        metadata = path.lstat()
+        require(
+            stat.S_ISDIR(metadata.st_mode)
+            and not path.is_symlink()
+            and metadata.st_dev == expected["device"]
+            and metadata.st_ino == expected["inode"]
+            and path.parent.resolve(strict=True) == path.parent,
+            "MUTABLE_ROOT_PARTIAL_CLEANUP_TARGET_INVALID",
+            "workspace-materialization",
+            {"identity": dict(expected), "same_inode_directory": True},
+            {
+                "device": metadata.st_dev,
+                "inode": metadata.st_ino,
+                "path": str(path),
+            },
+        )
+        shutil.rmtree(path)
+        require(
+            not path.exists() and not path.is_symlink(),
+            "MUTABLE_ROOT_PARTIAL_CLEANUP_FAILED",
+            "workspace-materialization",
+            {"path": str(path), "removed": True},
+            {"removed": False},
+        )
+
+
+def mutable_root_identities(
+    roots: Sequence[Path], *, owner_uid: int, owner_gid: int
+) -> tuple[dict[str, Any], ...]:
+    """Capture the exact newly-created roots authorized for later cleanup."""
+
+    records = []
+    for path in roots:
+        metadata = path.lstat()
+        require(
+            stat.S_ISDIR(metadata.st_mode)
+            and not path.is_symlink()
+            and metadata.st_uid == owner_uid
+            and metadata.st_gid == owner_gid
+            and stat.S_IMODE(metadata.st_mode) == 0o700,
+            "MUTABLE_ROOT_IDENTITY_INVALID",
+            "workspace-materialization",
+            {
+                "path": str(path),
+                "uid": owner_uid,
+                "gid": owner_gid,
+                "mode": "0700",
+            },
+            {
+                "uid": metadata.st_uid,
+                "gid": metadata.st_gid,
+                "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
+            },
+        )
+        records.append(
+            {
+                "device": metadata.st_dev,
+                "gid": metadata.st_gid,
+                "inode": metadata.st_ino,
+                "mode": stat.S_IMODE(metadata.st_mode),
+                "path": str(path),
+                "uid": metadata.st_uid,
+            }
+        )
+    return tuple(records)
+
+
+def cleanup_mutable_roots(
+    identities: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Remove only the exact per-run roots whose inode identities still join."""
+
+    removed: list[dict[str, Any]] = []
+    for expected in reversed(tuple(identities)):
+        path = Path(str(expected["path"]))
+        metadata = path.lstat()
+        observed = {
+            "device": metadata.st_dev,
+            "gid": metadata.st_gid,
+            "inode": metadata.st_ino,
+            "mode": stat.S_IMODE(metadata.st_mode),
+            "path": str(path),
+            "uid": metadata.st_uid,
+        }
+        require(
+            observed == dict(expected)
+            and stat.S_ISDIR(metadata.st_mode)
+            and not path.is_symlink()
+            and path.is_absolute()
+            and path.parent.resolve(strict=True) == path.parent,
+            "MUTABLE_ROOT_CLEANUP_TARGET_INVALID",
+            "teardown",
+            {"identity": dict(expected), "canonical_directory": True},
+            {"identity": observed},
+        )
+        try:
+            shutil.rmtree(path)
+        except OSError as exc:
+            fail(
+                "MUTABLE_ROOT_CLEANUP_FAILED",
+                "teardown",
+                {"path": str(path), "removed": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        require(
+            not path.exists() and not path.is_symlink(),
+            "MUTABLE_ROOT_CLEANUP_FAILED",
+            "teardown",
+            {"path": str(path), "removed": True},
+            {"removed": False},
+        )
+        removed.append({"identity": observed, "removed": True})
+    return {
+        "roots": removed,
+        "status": "PASS",
+    }
+
+
+def systemd_unit_argv(
+    systemd_run: Path,
+    unit: str,
+    command: Sequence[str],
+    *,
+    user: str,
+    stdout_path: Path | None = None,
+    stderr_path: Path | None = None,
+) -> list[str]:
+    require(
+        UNIT_PATTERN.fullmatch(unit) is not None,
+        "UNIT_NAME_INVALID",
+        "offline-boundary",
+        {"canonical_unit": True},
+        {"unit": unit},
+    )
+    argv = [
+        str(systemd_run),
+        "--quiet",
+        "--wait",
+        f"--unit={unit}",
+        "--service-type=exec",
+        "--property=PrivateNetwork=yes",
+        "--property=PrivateTmp=no",
+        "--property=RestrictAddressFamilies=AF_UNIX",
+        "--property=NoNewPrivileges=yes",
+        "--property=KillMode=control-group",
+        "--property=StandardInput=null",
+        f"--property=User={user}",
+    ]
+    if stdout_path is not None:
+        argv.append(f"--property=StandardOutput=file:{stdout_path}")
+    if stderr_path is not None:
+        argv.append(f"--property=StandardError=file:{stderr_path}")
+    return [*argv, "--", *command]
+
+
+def systemctl_show_argv(systemctl: Path, unit: str) -> list[str]:
+    return [
+        str(systemctl),
+        "show",
+        unit,
+        "--property=ActiveState",
+        "--property=MainPID",
+        "--property=NoNewPrivileges",
+        "--property=PrivateNetwork",
+        "--property=PrivateTmp",
+        "--property=RestrictAddressFamilies",
+        "--property=User",
+    ]
+
+
+def inherited_descriptor_probe() -> dict[str, Any]:
+    descriptors: dict[str, dict[str, Any]] = {}
+    for descriptor in range(3):
+        metadata = os.fstat(descriptor)
+        is_socket = stat.S_ISSOCK(metadata.st_mode)
+        descriptors[str(descriptor)] = {
+            "is_socket": is_socket,
+            "mode_type": stat.S_IFMT(metadata.st_mode),
+        }
+        require(
+            not is_socket,
+            "INHERITED_STDIO_SOCKET",
+            "offline-boundary",
+            {"descriptor": descriptor, "socket": False},
+            {"socket": True},
+        )
+    return descriptors
+
+
+def inherited_nonstdio_probe() -> list[int]:
+    """Reject every live descriptor above stderr.
+
+    Listing ``/proc/self/fd`` briefly creates an enumeration descriptor.  It
+    is closed before the liveness pass and therefore ignored only when
+    ``fstat`` proves it is already EBADF.
+    """
+
+    descriptor_root = (
+        Path("/proc/self/fd") if Path("/proc/self/fd").is_dir() else Path("/dev/fd")
+    )
+    try:
+        candidates = [
+            int(item.name)
+            for item in descriptor_root.iterdir()
+            if item.name.isdigit() and int(item.name) > 2
+        ]
+    except OSError as exc:
+        fail(
+            "DESCRIPTOR_INVENTORY_UNAVAILABLE",
+            "offline-boundary",
+            {"proc_fd_inventory": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    live: list[int] = []
+    for descriptor in candidates:
+        try:
+            os.fstat(descriptor)
+        except OSError as exc:
+            if exc.errno == errno.EBADF:
+                continue
+            raise
+        live.append(descriptor)
+    require(
+        not live,
+        "INHERITED_NONSTDIO_DESCRIPTOR",
+        "offline-boundary",
+        {"live_descriptors_above_2": []},
+        {"live_descriptors_above_2": live},
+    )
+    return live
+
+
+def parent_descriptor_readback(pid: int) -> dict[str, Any]:
+    """Independently read a live boundary child's complete descriptor union."""
+
+    root = Path(f"/proc/{pid}/fd")
+    try:
+        names = sorted(
+            (item.name for item in root.iterdir() if item.name.isdigit()),
+            key=int,
+        )
+        descriptors: dict[str, dict[str, Any]] = {}
+        for name in names:
+            metadata = (root / name).stat()
+            descriptors[name] = {
+                "is_socket": stat.S_ISSOCK(metadata.st_mode),
+                "mode_type": stat.S_IFMT(metadata.st_mode),
+            }
+    except OSError as exc:
+        fail(
+            "PARENT_DESCRIPTOR_READBACK_FAILED",
+            "offline-boundary",
+            {"pid": pid, "readable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        set(descriptors) == {"0", "1", "2"}
+        and all(item["is_socket"] is False for item in descriptors.values()),
+        "PARENT_DESCRIPTOR_UNION_MISMATCH",
+        "offline-boundary",
+        {"descriptors": ["0", "1", "2"], "socket_descriptors": []},
+        {"descriptors": descriptors},
+    )
+    return descriptors
+
+
+def address_family_probe() -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    unix = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    unix.close()
+    left.close()
+    right.close()
+    result["AF_UNIX"] = {"socket": "PASS", "socketpair": "PASS"}
+    for name, family, socket_type, protocol in (
+        ("AF_INET", socket.AF_INET, socket.SOCK_STREAM, 0),
+        ("AF_INET6", socket.AF_INET6, socket.SOCK_STREAM, 0),
+        (
+            "AF_NETLINK",
+            getattr(socket, "AF_NETLINK", 16),
+            socket.SOCK_RAW,
+            getattr(socket, "NETLINK_ROUTE", 0),
+        ),
+    ):
+        try:
+            candidate = socket.socket(family, socket_type, protocol)
+        except OSError as exc:
+            require(
+                exc.errno in {errno.EAFNOSUPPORT, errno.EPERM, errno.EACCES},
+                "NETWORK_DENIAL_UNEXPECTED",
+                "offline-boundary",
+                {"family": name, "denied": True},
+                {"errno": exc.errno},
+            )
+            result[name] = {"denied": True, "errno": exc.errno}
+        else:
+            candidate.close()
+            fail(
+                "NETWORK_FAMILY_AVAILABLE",
+                "offline-boundary",
+                {"family": name, "denied": True},
+                {"denied": False},
+            )
+    return result
+
+
+def validate_boundary_handshake(
+    handshake: Any,
+    main_pid: int,
+    unit: str,
+    *,
+    python_identity: Mapping[str, Any],
+) -> dict[str, Any]:
+    stdio = handshake.get("stdio") if isinstance(handshake, dict) else None
+    families = (
+        handshake.get("address_families") if isinstance(handshake, dict) else None
+    )
+    network_names = ("AF_INET", "AF_INET6", "AF_NETLINK")
+    valid = (
+        isinstance(handshake, dict)
+        and set(handshake)
+        == {
+            "address_families",
+            "cgroup_path",
+            "executable",
+            "executable_device",
+            "executable_inode",
+            "executable_sha256",
+            "network_namespace",
+            "nonstdio_descriptors",
+            "pid",
+            "process_group",
+            "start_ticks",
+            "stdio",
+            "unit",
+        }
+        and handshake.get("pid") == main_pid
+        and handshake.get("unit") == unit
+        and handshake.get("executable") == python_identity.get("path")
+        and handshake.get("executable_sha256") == python_identity.get("sha256")
+        and handshake.get("executable_device") == python_identity.get("device")
+        and handshake.get("executable_inode") == python_identity.get("inode")
+        and _positive_integer(handshake.get("process_group"))
+        and _positive_integer(handshake.get("start_ticks"))
+        and isinstance(handshake.get("cgroup_path"), str)
+        and handshake["cgroup_path"].endswith(f"/{unit}.service")
+        and isinstance(stdio, dict)
+        and set(stdio) == {"0", "1", "2"}
+        and all(
+            isinstance(item, dict) and item.get("is_socket") is False
+            for item in stdio.values()
+        )
+        and handshake.get("nonstdio_descriptors") == []
+        and isinstance(families, dict)
+        and set(families) == {"AF_INET", "AF_INET6", "AF_NETLINK", "AF_UNIX"}
+        and families.get("AF_UNIX") == {"socket": "PASS", "socketpair": "PASS"}
+        and all(
+            isinstance(families.get(name), dict)
+            and families[name].get("denied") is True
+            and families[name].get("errno")
+            in {errno.EAFNOSUPPORT, errno.EPERM, errno.EACCES}
+            for name in network_names
+        )
+    )
+    require(
+        valid,
+        "OFFLINE_HANDSHAKE_MISMATCH",
+        "offline-boundary",
+        {
+            "address_families": [
+                "AF_INET",
+                "AF_INET6",
+                "AF_NETLINK",
+                "AF_UNIX",
+            ],
+            "pid": main_pid,
+            "python_identity": dict(python_identity),
+            "stdio": ["0", "1", "2"],
+            "stdio_sockets": False,
+            "unit": unit,
+        },
+        {"handshake": handshake},
+    )
+    return handshake
+
+
+def parse_systemd_properties(raw: bytes, expected_user: str) -> dict[str, Any]:
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "UNIT_PROPERTIES_INVALID",
+            "offline-boundary",
+            {"ascii": True},
+            {"error": str(exc)},
+        )
+    fields: dict[str, str] = {}
+    for line in lines:
+        require(
+            line.count("=") == 1,
+            "UNIT_PROPERTIES_INVALID",
+            "offline-boundary",
+            {"key_value": True},
+            {"line": line},
+        )
+        key, value = line.split("=", 1)
+        require(
+            key not in fields,
+            "UNIT_PROPERTIES_DUPLICATE",
+            "offline-boundary",
+            {"unique": True},
+            {"key": key},
+        )
+        fields[key] = value
+    expected = {**UNIT_PROPERTIES, "ActiveState": "active", "User": expected_user}
+    mismatches = {
+        key: {"expected": value, "observed": fields.get(key)}
+        for key, value in expected.items()
+        if fields.get(key) != value
+    }
+    require(
+        not mismatches,
+        "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+        "offline-boundary",
+        expected,
+        fields,
+    )
+    pid = fields.get("MainPID", "")
+    require(
+        pid.isdigit() and int(pid) > 1,
+        "OFFLINE_BOUNDARY_PID_INVALID",
+        "offline-boundary",
+        {"MainPID": "integer > 1"},
+        {"MainPID": pid},
+    )
+    return fields
+
+
+def cgroup_descendant_members(root: Path) -> dict[str, list[int]]:
+    """Enumerate every cgroup.procs file in one bounded subtree."""
+
+    require(
+        root.is_absolute() and root.is_dir() and not root.is_symlink(),
+        "CGROUP_ROOT_INVALID",
+        "offline-boundary-teardown",
+        {"directory": True, "symlink": False},
+        {"root": str(root)},
+    )
+    pending = [root]
+    members: dict[str, list[int]] = {}
+    visited = 0
+    while pending:
+        directory = pending.pop()
+        visited += 1
+        require(
+            visited <= 10_000,
+            "CGROUP_SUBTREE_OVERSIZED",
+            "offline-boundary-teardown",
+            {"maximum_directories": 10_000},
+            {"directories": visited},
+        )
+        raw = read_regular(
+            directory / "cgroup.procs",
+            MAX_INPUT_BYTES,
+            "offline unit cgroup membership",
+        )
+        try:
+            values = [int(line) for line in raw.decode("ascii").splitlines()]
+        except (UnicodeDecodeError, ValueError) as exc:
+            fail(
+                "OFFLINE_UNIT_CGROUP_INVALID",
+                "offline-boundary-teardown",
+                {"integer_members": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        relative = directory.relative_to(root).as_posix()
+        members["." if relative == "." else relative] = values
+        try:
+            children = [
+                Path(item.path)
+                for item in os.scandir(directory)
+                if item.is_dir(follow_symlinks=False)
+            ]
+        except OSError as exc:
+            fail(
+                "OFFLINE_UNIT_CGROUP_ENUMERATION_FAILED",
+                "offline-boundary-teardown",
+                {"complete_subtree": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        pending.extend(sorted(children, reverse=True))
+    return dict(sorted(members.items()))
+
+
+def fixed_integration_argv(
+    binary: Path, mode: str, *, run_nonce: str | None = None
+) -> list[str]:
+    """Return one of the reviewed integration command shapes."""
+
+    require(
+        mode in {"automated", "self-checks", "window"},
+        "INTEGRATION_MODE_INVALID",
+        "integration-execution",
+        {"mode": ["automated", "self-checks", "window"]},
+        {"mode": mode},
+    )
+    if mode in {"automated", "self-checks"}:
+        require(
+            run_nonce is None,
+            "INTEGRATION_NONCE_UNEXPECTED",
+            "integration-execution",
+            {"run_nonce": None},
+            {"run_nonce": run_nonce},
+        )
+        return [
+            str(binary),
+            "--automated" if mode == "automated" else "--self-checks",
+        ]
+    require(
+        isinstance(run_nonce, str)
+        and re.fullmatch(r"[0-9a-f]{64}", run_nonce) is not None,
+        "RUN_NONCE_INVALID",
+        "integration-execution",
+        {"run_nonce": "64 lowercase hexadecimal characters"},
+        {"run_nonce": run_nonce},
+    )
+    return [
+        str(binary),
+        "--window",
+        "--run-nonce",
+        run_nonce,
+    ]
+
+
+def validate_self_checks(raw: bytes) -> dict[str, Any]:
+    """Admit only the fixed producer-carried negative corpus report."""
+
+    # @ref LLP 0147#required-verification — the approved V5 Cargo surface has
+    # no test target, so the selected binary must prove this exact bounded
+    # negative corpus before either automated or attended execution.
+    value = parse_json(raw, "integration self-check report")
+    required_keys = {
+        "checks",
+        "complete_exec_set_observed",
+        "complete_read_set_observed",
+        "evidence_class",
+        "format",
+        "human_readability_observed",
+        "llp_0143_credited_admission",
+        "pinned_real_producer_host_credit",
+        "retroactive_credit_permitted",
+        "status",
+    }
+    require(
+        isinstance(value, dict)
+        and set(value) == required_keys
+        and value.get("format") == SELF_CHECK_FORMAT
+        and value.get("evidence_class") == EVIDENCE_CLASS
+        and value.get("status") == "passed"
+        and value.get("checks") == list(SELF_CHECKS)
+        and value.get("human_readability_observed") is False
+        and all(
+            value.get(name) is expected
+            for name, expected in NONCREDIT_FIELDS.items()
+        ),
+        "SELF_CHECK_REPORT_INVALID",
+        "integration-self-checks",
+        {
+            "checks": list(SELF_CHECKS),
+            "evidence_class": EVIDENCE_CLASS,
+            "format": SELF_CHECK_FORMAT,
+            "human_readability_observed": False,
+            **NONCREDIT_FIELDS,
+            "status": "passed",
+        },
+        {"report": value},
+    )
+    reject_credit_labels(value)
+    return value
+
+
+def boundary_result_evidence(result: BoundaryCommandResult) -> dict[str, Any]:
+    return {
+        "argv": list(result.argv),
+        "boundary": result.boundary,
+        "returncode": result.returncode,
+        "stderr": result.stderr.decode("utf-8", "replace"),
+        "stderr_sha256": sha256_bytes(result.stderr),
+        "stdout": result.stdout.decode("utf-8", "replace"),
+        "stdout_sha256": sha256_bytes(result.stdout),
+        "unit": result.unit,
+        "unit_properties": result.unit_properties,
+    }
+
+
+def _empty_recursive_cgroup_members(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and all(
+            isinstance(path, str)
+            and bool(path)
+            and isinstance(members, list)
+            and all(_positive_integer(pid) for pid in members)
+            and not members
+            for path, members in value.items()
+        )
+    )
+
+
+def validate_offline_unit_teardown_record(
+    value: Any, *, unit: str
+) -> dict[str, Any]:
+    """Validate the complete teardown readback for one boundary unit."""
+
+    expected_cgroup = f"/system.slice/{unit}.service"
+    properties = value.get("properties") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "fallback",
+            "launcher_reaped",
+            "properties",
+            "reset_exit",
+            "status",
+            "stop_exit",
+        }
+        and value.get("fallback") == []
+        and value.get("launcher_reaped") is True
+        and value.get("reset_exit") == 0
+        and value.get("status") == "PASS"
+        and value.get("stop_exit") == 0
+        and isinstance(properties, dict)
+        and set(properties)
+        == {
+            "ActiveState",
+            "CGroupMembers",
+            "ControlGroup",
+            "MainPID",
+            "SubState",
+        }
+        and properties.get("ActiveState") in {"inactive", "failed"}
+        and properties.get("ControlGroup") == expected_cgroup
+        and properties.get("MainPID") == "0"
+        and isinstance(properties.get("SubState"), str)
+        and bool(properties["SubState"])
+        and _empty_recursive_cgroup_members(
+            properties.get("CGroupMembers")
+        )
+    )
+    require(
+        valid,
+        "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+        "evidence-validation",
+        {
+            "unit": unit,
+            "control_group": expected_cgroup,
+            "inactive_main_pid_zero_recursive_cgroup_empty": True,
+        },
+        {"teardown": value},
+    )
+    return value
+
+
+def validate_presenter_unit_teardown_record(
+    value: Any, *, unit: str
+) -> dict[str, Any]:
+    """Validate the exact stopped Xfce/Xvnc systemd identity."""
+
+    expected_control_group = f"/system.slice/{unit}.service"
+    expected_cgroup_path = (
+        f"/sys/fs/cgroup{expected_control_group}"
+    )
+    fields = value.get("fields") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "cgroup_members",
+            "cgroup_path",
+            "control_errors",
+            "fields",
+            "kill_fallback",
+            "status",
+            "targeted_term_exit",
+            "unit",
+        }
+        and value.get("unit") == unit
+        and value.get("status") == "PASS"
+        and value.get("cgroup_path") == expected_cgroup_path
+        and isinstance(value.get("control_errors"), list)
+        and isinstance(value.get("kill_fallback"), bool)
+        and (
+            value.get("targeted_term_exit") is None
+            or isinstance(value.get("targeted_term_exit"), int)
+        )
+        and isinstance(fields, dict)
+        and set(fields)
+        == {"ActiveState", "ControlGroup", "MainPID", "SubState"}
+        and fields.get("ActiveState") in {"inactive", "failed"}
+        and fields.get("ControlGroup") == expected_control_group
+        and fields.get("MainPID") == "0"
+        and isinstance(fields.get("SubState"), str)
+        and bool(fields["SubState"])
+        and _empty_recursive_cgroup_members(
+            value.get("cgroup_members")
+        )
+    )
+    require(
+        valid,
+        "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
+        "evidence-validation",
+        {
+            "unit": unit,
+            "control_group": expected_control_group,
+            "inactive_main_pid_zero_recursive_cgroup_empty": True,
+        },
+        {"teardown": value},
+    )
+    return value
+
+
+def validate_terminal_process_teardown_records(
+    values: Any,
+    *,
+    session_a: Mapping[str, Any],
+    session_b: Mapping[str, Any],
+) -> tuple[dict[str, Any], ...]:
+    """Join both sessions' host/worker absence to terminal identities."""
+
+    by_key = (
+        {
+            (item.get("session"), item.get("role")): item
+            for item in values
+            if isinstance(item, dict)
+        }
+        if isinstance(values, list)
+        else {}
+    )
+    valid = (
+        isinstance(values, list)
+        and len(values) == 4
+        and set(by_key)
+        == {
+            ("session-a", "host"),
+            ("session-a", "worker"),
+            ("session-b", "host"),
+            ("session-b", "worker"),
+        }
+    )
+    if valid:
+        for session_name, session in (
+            ("session-a", session_a),
+            ("session-b", session_b),
+        ):
+            for role in ("host", "worker"):
+                process = session.get(f"{role}_process")
+                record = by_key[(session_name, role)]
+                allowed = {
+                    "gone",
+                    "pid",
+                    "recorded_start_ticks",
+                    "role",
+                    "session",
+                }
+                if "pid_reused_with_start_ticks" in record:
+                    allowed.add("pid_reused_with_start_ticks")
+                reused_start_ticks = record.get(
+                    "pid_reused_with_start_ticks"
+                )
+                valid = (
+                    valid
+                    and isinstance(process, dict)
+                    and set(record) == allowed
+                    and record.get("gone") is True
+                    and record.get("pid") == process.get("pid")
+                    and record.get("recorded_start_ticks")
+                    == process.get("proc_start_ticks")
+                    and (
+                        "pid_reused_with_start_ticks" not in record
+                        or (
+                            _positive_integer(reused_start_ticks)
+                            and reused_start_ticks
+                            != record.get("recorded_start_ticks")
+                        )
+                    )
+                )
+    require(
+        valid,
+        "SUCCESS_SESSION_PROCESS_TEARDOWN_INVALID",
+        "evidence-validation",
+        {
+            "sessions": ["session-a", "session-b"],
+            "roles": ["host", "worker"],
+            "terminal_identity_join": True,
+        },
+        {"records": values},
+    )
+    return tuple(
+        by_key[(session_name, role)]
+        for session_name in ("session-a", "session-b")
+        for role in ("host", "worker")
+    )
+
+
+def _positive_integer(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def is_canonical_json_string(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = json.loads(
+            value,
+            parse_constant=lambda item: (_ for _ in ()).throw(
+                ValueError(f"non-finite {item}")
+            ),
+        )
+    except (ValueError, json.JSONDecodeError):
+        return False
+    return canonical_bytes(parsed)[:-1].decode("utf-8") == value
+
+
+def validate_session_process(
+    value: Any,
+    *,
+    binary: Mapping[str, Any],
+    unit: str,
+) -> bool:
+    keys = {
+        "cgroup_path",
+        "executable",
+        "executable_device",
+        "executable_inode",
+        "executable_sha256",
+        "pid",
+        "proc_start_ticks",
+        "process_group",
+        "transient_unit",
+    }
+    return (
+        isinstance(value, dict)
+        and set(value) == keys
+        and all(
+            _positive_integer(value.get(name))
+            for name in (
+                "executable_device",
+                "executable_inode",
+                "pid",
+                "proc_start_ticks",
+                "process_group",
+            )
+        )
+        and value.get("executable") == binary.get("path")
+        and value.get("executable_sha256") == binary.get("sha256")
+        and value.get("executable_device") == binary.get("device")
+        and value.get("executable_inode") == binary.get("inode")
+        and value.get("transient_unit") == unit
+        and isinstance(value.get("cgroup_path"), str)
+        and value["cgroup_path"].endswith(f"/{unit}.service")
+    )
+
+
+def validate_projection(
+    value: Any,
+    *,
+    stage: str,
+    state: str,
+    exact_semantics: str,
+    generation: int,
+) -> bool:
+    keys = {
+        "acknowledged_host_sequence",
+        "fixture_id",
+        "generation",
+        "handlers",
+        "observation_producer_sequence",
+        "producer",
+        "protocol_frames",
+        "root_id",
+        "semantics_sha256",
+        "stage",
+        "state",
+        "terminal_producer_sequence",
+    }
+    frame_keys = {
+        "acknowledged_host_sequence",
+        "generation",
+        "kind",
+        "payload_bytes",
+        "payload_schema",
+        "payload_sha256",
+        "producer_sequence",
+    }
+    handler_keys = {"generation", "handler_id", "root_id", "test_id"}
+    if not isinstance(value, dict) or set(value) != keys:
+        return False
+    frames = value["protocol_frames"]
+    handlers = value["handlers"]
+    if (
+        value.get("fixture_id") != "rust-native-counter-v0"
+        or value.get("producer") != "rust-native"
+        or value.get("generation") != generation
+        or value.get("stage") != stage
+        or value.get("state") != state
+        or value.get("root_id") != "exact.native.counter"
+        or value.get("semantics_sha256")
+        != sha256_bytes(exact_semantics.encode("utf-8"))
+        or not isinstance(frames, list)
+        or not frames
+        or not isinstance(handlers, list)
+        or len(handlers) != 1
+    ):
+        return False
+    for frame in frames:
+        if (
+            not isinstance(frame, dict)
+            or set(frame) != frame_keys
+            or frame.get("generation") != generation
+            or frame.get("kind") not in {"full-snapshot", "incremental"}
+            or not _positive_integer(frame.get("producer_sequence"))
+            or not isinstance(frame.get("acknowledged_host_sequence"), int)
+            or frame["acknowledged_host_sequence"] < 0
+            or not _positive_integer(frame.get("payload_bytes"))
+            or frame.get("payload_schema")
+            != (
+                "pkg:m2/protocol-frame#sha256:"
+                "46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217"
+            )
+            or re.fullmatch(r"[0-9a-f]{64}", frame.get("payload_sha256", ""))
+            is None
+        ):
+            return False
+    handler = handlers[0]
+    return (
+        isinstance(handler, dict)
+        and set(handler) == handler_keys
+        and handler.get("generation") == generation
+        and handler.get("root_id") == value["root_id"]
+        and _positive_integer(handler.get("handler_id"))
+        and isinstance(handler.get("test_id"), str)
+        and bool(handler["test_id"])
+        and isinstance(value.get("acknowledged_host_sequence"), int)
+        and value["acknowledged_host_sequence"] >= 0
+        and _positive_integer(value.get("observation_producer_sequence"))
+        and _positive_integer(value.get("terminal_producer_sequence"))
+        and value["terminal_producer_sequence"]
+        >= value["observation_producer_sequence"]
+        and max(frame["producer_sequence"] for frame in frames)
+        < value["observation_producer_sequence"]
+    )
+
+
+def validate_session_a(
+    raw: bytes,
+    binary: Mapping[str, Any],
+    unit: str,
+) -> dict[str, Any]:
+    """Validate the one canonical automated DeveloperExactRoundTrip report."""
+
+    value = parse_json(raw, "Session A report")
+    session = value.get("session") if isinstance(value, dict) else None
+    action = session.get("action_receipt") if isinstance(session, dict) else None
+    initial_semantics = (
+        session.get("initial_semantics") if isinstance(session, dict) else None
+    )
+    update_semantics = (
+        session.get("update_semantics") if isinstance(session, dict) else None
+    )
+    initial_exact_semantics = (
+        session.get("initial_exact_semantics")
+        if isinstance(session, dict)
+        else None
+    )
+    update_exact_semantics = (
+        session.get("update_exact_semantics")
+        if isinstance(session, dict)
+        else None
+    )
+    initial = (
+        session.get("initial_projection") if isinstance(session, dict) else None
+    )
+    update = (
+        session.get("update_projection") if isinstance(session, dict) else None
+    )
+    teardown = session.get("teardown") if isinstance(session, dict) else None
+    process_keys_valid = (
+        validate_session_process(
+            session.get("host_process") if isinstance(session, dict) else None,
+            binary=binary,
+            unit=unit,
+        )
+        and validate_session_process(
+            session.get("worker_process") if isinstance(session, dict) else None,
+            binary=binary,
+            unit=unit,
+        )
+    )
+    action_keys = {
+        "acknowledged_host_sequence",
+        "correlation_id",
+        "generation",
+        "handler_id",
+        "handler_projection_ordinal",
+        "host_sequence",
+        "input_sequence",
+        "observation_producer_sequence",
+        "ownership",
+        "root_id",
+        "source",
+        "terminal_producer_sequence",
+        "test_id",
+    }
+    ownership_keys = {"app_owner_id", "generation", "root_id", "surface_id"}
+    teardown_keys = {
+        "acknowledged_host_sequence",
+        "close_authenticated",
+        "close_producer_sequence",
+        "eof_observed",
+        "exit_success",
+        "final_handler_count",
+        "final_replay_frames",
+        "final_semantic_node_count",
+        "final_surface_count",
+        "owner_removed",
+        "shutdown_acknowledged",
+        "shutdown_host_sequence",
+        "worker_reaped",
+    }
+    exact_session_keys = {
+        "action_receipt",
+        "executable",
+        "host_process",
+        "initial_frame_sha256",
+        "initial_exact_semantics",
+        "initial_expose_semantics_sha256",
+        "initial_projection",
+        "initial_semantics",
+        "name",
+        "teardown",
+        "update_frame_sha256",
+        "update_exact_semantics",
+        "update_expose_semantics_sha256",
+        "update_projection",
+        "update_semantics",
+        "window_backend_parity",
+        "worker_process",
+    }
+    require(
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "complete_exec_set_observed",
+            "complete_read_set_observed",
+            "evidence_class",
+            "format",
+            "llp_0143_credited_admission",
+            "pinned_real_producer_host_credit",
+            "retroactive_credit_permitted",
+            "session",
+            "status",
+        }
+        and value.get("format") == FORMAT_RECEIPT
+        and value.get("evidence_class") == EVIDENCE_CLASS
+        and value.get("status") == "passed"
+        and all(value.get(name) is False for name in NONCREDIT_FIELDS)
+        and isinstance(session, dict)
+        and set(session) == exact_session_keys
+        and session.get("name") == "DeveloperExactRoundTrip"
+        and session.get("executable") == binary.get("path")
+        and session.get("window_backend_parity") is True
+        and re.fullmatch(r"[0-9a-f]{64}", session.get("initial_frame_sha256", ""))
+        is not None
+        and re.fullmatch(r"[0-9a-f]{64}", session.get("update_frame_sha256", ""))
+        is not None
+        and session.get("initial_frame_sha256")
+        != session.get("update_frame_sha256")
+        and isinstance(initial_semantics, str)
+        and "Count: 0" in initial_semantics
+        and isinstance(update_semantics, str)
+        and "Count: 1" in update_semantics
+        and initial_semantics != update_semantics
+        and is_canonical_json_string(initial_exact_semantics)
+        and "Count: 0" in initial_exact_semantics
+        and is_canonical_json_string(update_exact_semantics)
+        and "Count: 1" in update_exact_semantics
+        and initial_exact_semantics != update_exact_semantics
+        and session.get("initial_expose_semantics_sha256")
+        == sha256_bytes(initial_semantics.encode("utf-8"))
+        and session.get("update_expose_semantics_sha256")
+        == sha256_bytes(update_semantics.encode("utf-8"))
+        and validate_projection(
+            initial,
+            stage="ready",
+            state="count-0",
+            exact_semantics=initial_exact_semantics,
+            generation=1,
+        )
+        and validate_projection(
+            update,
+            stage="interactive",
+            state="count-1",
+            exact_semantics=update_exact_semantics,
+            generation=1,
+        )
+        and initial["root_id"] == update["root_id"]
+        and initial["handlers"] == update["handlers"]
+        and initial["observation_producer_sequence"]
+        < update["observation_producer_sequence"]
+        and initial["terminal_producer_sequence"]
+        < update["terminal_producer_sequence"]
+        and process_keys_valid
+        and session["host_process"]["pid"] != session["worker_process"]["pid"]
+        and session["host_process"]["cgroup_path"]
+        == session["worker_process"]["cgroup_path"]
+        and isinstance(action, dict)
+        and set(action) == action_keys
+        and isinstance(action.get("ownership"), dict)
+        and set(action["ownership"]) == ownership_keys
+        and action["ownership"]
+        == {
+            "app_owner_id": 0x4558_504F_5345,
+            "generation": 1,
+            "root_id": 0x4558_4143_5401,
+            "surface_id": 0x4558_5355_5246,
+        }
+        and action.get("source") == "pointer"
+        and all(
+            _positive_integer(action.get(name))
+            for name in (
+                "input_sequence",
+                "generation",
+                "handler_id",
+                "handler_projection_ordinal",
+                "host_sequence",
+                "acknowledged_host_sequence",
+                "observation_producer_sequence",
+                "terminal_producer_sequence",
+            )
+        )
+        and action["generation"] == 1
+        and action["root_id"] == "exact.native.counter"
+        and action["handler_id"] == update["handlers"][0]["handler_id"]
+        and action["test_id"] == update["handlers"][0]["test_id"]
+        and action.get("correlation_id")
+        == (
+            "expose:"
+            f"{action['ownership']['app_owner_id']:016x}:"
+            f"{action['ownership']['root_id']:016x}:"
+            f"{action['ownership']['surface_id']:016x}:"
+            f"{action['ownership']['generation']:016x}:"
+            f"{action['input_sequence']:016x}:"
+            f"{action['handler_id']:08x}:"
+            f"{action['handler_projection_ordinal']:016x}"
+        )
+        and action["acknowledged_host_sequence"] >= action["host_sequence"]
+        and action["acknowledged_host_sequence"]
+        == update["acknowledged_host_sequence"]
+        and action["observation_producer_sequence"]
+        == update["observation_producer_sequence"]
+        and action["terminal_producer_sequence"]
+        == update["terminal_producer_sequence"]
+        and isinstance(teardown, dict)
+        and set(teardown) == teardown_keys
+        and all(
+            teardown.get(name) is True
+            for name in (
+                "close_authenticated",
+                "eof_observed",
+                "exit_success",
+                "owner_removed",
+                "shutdown_acknowledged",
+                "worker_reaped",
+            )
+        )
+        and all(
+            teardown.get(name) == 0
+            for name in (
+                "final_handler_count",
+                "final_replay_frames",
+                "final_semantic_node_count",
+                "final_surface_count",
+            )
+        )
+        and all(
+            _positive_integer(teardown.get(name))
+            for name in (
+                "acknowledged_host_sequence",
+                "close_producer_sequence",
+                "shutdown_host_sequence",
+            )
+        )
+        and teardown["acknowledged_host_sequence"]
+        >= teardown["shutdown_host_sequence"],
+        "SESSION_A_REPORT_INVALID",
+        "automated-session",
+        {
+            "name": "DeveloperExactRoundTrip",
+            "noncredit": True,
+            "parity": True,
+            "teardown": True,
+        },
+        {"report": value},
+    )
+    return value
+
+
+def validate_session_b(
+    raw: bytes,
+    binary: Mapping[str, Any],
+    unit: str,
+    run_nonce: str,
+) -> dict[str, Any]:
+    """Validate the terminal attended report without weakening Session A."""
+
+    value = parse_json(raw, "Session B report")
+    session = value.get("session") if isinstance(value, dict) else None
+    exact_keys = {
+        "action_receipt",
+        "host_process",
+        "human_readability_observed",
+        "initial_exact_semantics",
+        "initial_expose_semantics_sha256",
+        "initial_frame_sha256",
+        "initial_projection",
+        "initial_semantics",
+        "name",
+        "native_pointer_activation",
+        "run_nonce",
+        "teardown",
+        "update_exact_semantics",
+        "update_expose_semantics_sha256",
+        "update_frame_sha256",
+        "update_projection",
+        "update_semantics",
+        "worker_process",
+    }
+    teardown = session.get("teardown") if isinstance(session, dict) else None
+    require(
+        isinstance(value, dict)
+        and isinstance(session, dict)
+        and set(session) == exact_keys
+        and session.get("name") == OBSERVATION_NAME
+        and session.get("run_nonce") == run_nonce
+        and session.get("native_pointer_activation") is True
+        and session.get("human_readability_observed") is False
+        and isinstance(teardown, dict)
+        and teardown.get("window_closed") is True
+        and teardown.get("window_closed_after_update") is True,
+        "SESSION_B_REPORT_INVALID",
+        "attended-session",
+        {
+            "name": OBSERVATION_NAME,
+            "nonce": run_nonce,
+            "native_pointer_activation": True,
+            "window_closed_after_update": True,
+        },
+        {"report": value},
+    )
+    action = session.get("action_receipt")
+    b_ownership = {
+        "app_owner_id": 0x4558_504F_5346,
+        "generation": 2,
+        "root_id": 0x4558_4143_5402,
+        "surface_id": 0x4558_5355_5247,
+    }
+    original_projections = (
+        session.get("initial_projection"),
+        session.get("update_projection"),
+    )
+    original_b_identity = (
+        all(isinstance(projection, dict) for projection in original_projections)
+        and all(
+            projection.get("generation") == 2
+            and all(
+                frame.get("generation") == 2
+                for frame in projection.get("protocol_frames", [])
+            )
+            and all(
+                handler.get("generation") == 2
+                for handler in projection.get("handlers", [])
+            )
+            for projection in original_projections
+        )
+        and isinstance(action, dict)
+        and action.get("generation") == 2
+        and action.get("ownership") == b_ownership
+        and action.get("correlation_id")
+        == (
+            "expose:"
+            f"{b_ownership['app_owner_id']:016x}:"
+            f"{b_ownership['root_id']:016x}:"
+            f"{b_ownership['surface_id']:016x}:"
+            f"{b_ownership['generation']:016x}:"
+            f"{action.get('input_sequence', 0):016x}:"
+            f"{action.get('handler_id', 0):08x}:"
+            f"{action.get('handler_projection_ordinal', 0):016x}"
+        )
+    )
+    require(
+        original_b_identity,
+        "SESSION_B_OWNERSHIP_INVALID",
+        "attended-session",
+        {"generation": 2, "ownership": b_ownership},
+        {"action": action},
+    )
+    # Session B's producer and teardown joins are identical to Session A
+    # except for owner generation, action correlation owner, and two explicit
+    # attended-window terminal fields. Validate the shared shape after a
+    # mechanical owner-preserving normalization.
+    normalized = json.loads(json.dumps(value))
+    normalized_session = normalized["session"]
+    normalized_session["name"] = "DeveloperExactRoundTrip"
+    normalized_session["executable"] = session["host_process"]["executable"]
+    normalized_session["window_backend_parity"] = True
+    for key in (
+        "human_readability_observed",
+        "native_pointer_activation",
+        "run_nonce",
+    ):
+        normalized_session.pop(key)
+    normalized_session["teardown"].pop("window_closed")
+    normalized_session["teardown"].pop("window_closed_after_update")
+
+    # The common validator intentionally fixes Session A generation/ownership.
+    # Normalize only those fixed owner fields; every causal sequence, hash,
+    # process identity, handler, and teardown fact remains original.
+    for projection_name in ("initial_projection", "update_projection"):
+        projection = normalized_session[projection_name]
+        projection["generation"] = 1
+        for frame in projection["protocol_frames"]:
+            frame["generation"] = 1
+        for handler in projection["handlers"]:
+            handler["generation"] = 1
+    action = normalized_session["action_receipt"]
+    action["generation"] = 1
+    action["ownership"]["generation"] = 1
+    action["ownership"]["app_owner_id"] = 0x4558_504F_5345
+    action["ownership"]["root_id"] = 0x4558_4143_5401
+    action["ownership"]["surface_id"] = 0x4558_5355_5246
+    action["correlation_id"] = (
+        "expose:"
+        f"{action['ownership']['app_owner_id']:016x}:"
+        f"{action['ownership']['root_id']:016x}:"
+        f"{action['ownership']['surface_id']:016x}:"
+        f"{action['ownership']['generation']:016x}:"
+        f"{action['input_sequence']:016x}:"
+        f"{action['handler_id']:08x}:"
+        f"{action['handler_projection_ordinal']:016x}"
+    )
+    validate_session_a(canonical_bytes(normalized), binary, unit)
+    reject_credit_labels(value)
+    return value
+
+
+def validate_session_b_checkpoint_join(
+    initial: Mapping[str, Any],
+    updated: Mapping[str, Any],
+    report: Mapping[str, Any],
+) -> dict[str, Any]:
+    session = report.get("session")
+    valid = (
+        isinstance(session, dict)
+        and initial.get("frame_sha256") == session.get("initial_frame_sha256")
+        and updated.get("frame_sha256") == session.get("update_frame_sha256")
+        and initial.get("projection") == session.get("initial_projection")
+        and updated.get("projection") == session.get("update_projection")
+        and updated.get("action_receipt") == session.get("action_receipt")
+        and initial.get("host_process") == session.get("host_process")
+        and updated.get("host_process") == session.get("host_process")
+        and initial.get("worker_process") == session.get("worker_process")
+        and updated.get("worker_process") == session.get("worker_process")
+        and initial.get("run_nonce") == session.get("run_nonce")
+        and updated.get("run_nonce") == session.get("run_nonce")
+    )
+    require(
+        valid,
+        "SESSION_B_CHECKPOINT_JOIN_INVALID",
+        "attended-session",
+        {"checkpoints_join_terminal_report": True},
+        {"joined": False},
+    )
+    return {"status": "PASS"}
+
+
+def validate_x11_preflight(
+    display: str,
+    xauthority: Path,
+    socket_root: Path = Path("/tmp/.X11-unix"),
+) -> dict[str, Any]:
+    match = DISPLAY_PATTERN.fullmatch(display)
+    require(
+        match is not None,
+        "DISPLAY_INVALID",
+        "x11-preflight",
+        {"display": ":N, N > 0"},
+        {"display": display},
+    )
+    assert match is not None
+    x_socket = socket_root / f"X{match.group(1)}"
+    try:
+        socket_metadata = x_socket.lstat()
+        authority_metadata = xauthority.lstat()
+    except OSError as exc:
+        fail(
+            "X11_AUTHORITY_OR_SOCKET_MISSING",
+            "x11-preflight",
+            {"socket": str(x_socket), "xauthority": str(xauthority)},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        stat.S_ISSOCK(socket_metadata.st_mode)
+        and stat.S_ISREG(authority_metadata.st_mode)
+        and not xauthority.is_symlink()
+        and not (stat.S_IMODE(authority_metadata.st_mode) & 0o022),
+        "X11_AUTHORITY_OR_SOCKET_UNSAFE",
+        "x11-preflight",
+        {"filesystem_socket": True, "authority_regular_private": True},
+        {
+            "socket_mode": stat.S_IFMT(socket_metadata.st_mode),
+            "authority_mode": stat.S_IMODE(authority_metadata.st_mode),
+        },
+    )
+    return {
+        "display": display,
+        "filesystem_socket": str(x_socket),
+        "xauthority": str(xauthority),
+        "xauthority_inode": authority_metadata.st_ino,
+        "xauthority_mode": stat.S_IMODE(authority_metadata.st_mode),
+        "xauthority_size": authority_metadata.st_size,
+    }
+
+
+def x11_boundary_probe_argv(xdpyinfo: Path, display: str) -> list[str]:
+    return [str(xdpyinfo), "-display", display]
+
+
+def presenter_unit_argv(
+    systemd_run: Path,
+    unit: str,
+    command: Sequence[str],
+    *,
+    user: str,
+    environment: Mapping[str, str],
+) -> list[str]:
+    """Start one named, teardown-addressable presenter service."""
+
+    require(
+        UNIT_PATTERN.fullmatch(unit) is not None
+        and command
+        and all(
+            re.fullmatch(r"[A-Z][A-Z0-9_]*", key) is not None
+            and "\0" not in value
+            for key, value in environment.items()
+        ),
+        "PRESENTER_UNIT_REQUEST_INVALID",
+        "display-preflight",
+        {"canonical_unit_command_environment": True},
+        {
+            "unit": unit,
+            "command": list(command),
+            "environment_keys": sorted(environment),
+        },
+    )
+    return [
+        str(systemd_run),
+        "--quiet",
+        f"--unit={unit}",
+        "--service-type=exec",
+        "--property=KillMode=control-group",
+        "--property=PrivateTmp=no",
+        f"--property=User={user}",
+        *[
+            f"--setenv={key}={value}"
+            for key, value in sorted(environment.items())
+        ],
+        "--",
+        *command,
+    ]
+
+
+def start_presenter_unit(
+    executor: CommandExecutor,
+    *,
+    systemd_run: Path,
+    systemctl: Path,
+    unit: str,
+    command: Sequence[str],
+    environment: Mapping[str, str],
+    cwd: Path,
+) -> dict[str, Any]:
+    launch = executor.run(
+        presenter_unit_argv(
+            systemd_run,
+            unit,
+            command,
+            user=BUILD_USER,
+            environment=environment,
+        ),
+        environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+        cwd=cwd,
+        timeout=30,
+    )
+    require(
+        launch.returncode == 0,
+        "PRESENTER_UNIT_START_FAILED",
+        "display-preflight",
+        {"unit": unit, "launcher_exit": 0},
+        {
+            "unit": unit,
+            "exit": launch.returncode,
+            "stderr": launch.stderr.decode("utf-8", "replace")[:MAX_ERROR_BYTES],
+        },
+    )
+    deadline = time.monotonic() + 30
+    while True:
+        show = executor.run(
+            [
+                str(systemctl),
+                "show",
+                unit,
+                "--property=ActiveState",
+                "--property=ControlGroup",
+                "--property=MainPID",
+                "--property=SubState",
+                "--property=User",
+            ],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=cwd,
+            timeout=10,
+        )
+        fields = (
+            dict(
+                line.split("=", 1)
+                for line in show.stdout.decode("ascii").splitlines()
+                if "=" in line
+            )
+            if show.returncode == 0
+            else {}
+        )
+        if (
+            fields.get("ActiveState") == "active"
+            and fields.get("SubState") == "running"
+            and fields.get("User") == BUILD_USER
+            and fields.get("ControlGroup")
+            == f"/system.slice/{unit}.service"
+            and fields.get("MainPID", "").isdigit()
+            and int(fields["MainPID"]) > 1
+        ):
+            return {
+                "argv": list(command),
+                "control_group": fields["ControlGroup"],
+                "main_pid": int(fields["MainPID"]),
+                "status": "active",
+                "unit": unit,
+            }
+        require(
+            time.monotonic() < deadline,
+            "PRESENTER_UNIT_NOT_ACTIVE",
+            "display-preflight",
+            {"unit": unit, "active_running": True},
+            {"fields": fields},
+        )
+        time.sleep(0.05)
+
+
+def stop_presenter_unit(
+    executor: CommandExecutor,
+    *,
+    systemctl: Path,
+    unit: str,
+    cwd: Path,
+) -> dict[str, Any]:
+    def show_unit() -> tuple[BoundaryCommandResult, dict[str, str]]:
+        result = executor.run(
+            [
+                str(systemctl),
+                "show",
+                unit,
+                "--property=ActiveState",
+                "--property=ControlGroup",
+                "--property=MainPID",
+                "--property=SubState",
+            ],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=cwd,
+            timeout=30,
+        )
+        fields = (
+            dict(
+                line.split("=", 1)
+                for line in result.stdout.decode("ascii").splitlines()
+                if "=" in line
+            )
+            if result.returncode == 0
+            else {}
+        )
+        return result, fields
+
+    initial_show, initial = show_unit()
+    require(
+        initial_show.returncode == 0
+        and initial.get("ControlGroup", "").startswith("/"),
+        "PRESENTER_UNIT_IDENTITY_UNAVAILABLE",
+        "teardown",
+        {"unit": unit, "exact_control_group": True},
+        {
+            "show_exit": initial_show.returncode,
+            "fields": initial,
+        },
+    )
+    cgroup_path = (
+        Path("/sys/fs/cgroup")
+        / initial["ControlGroup"].removeprefix("/")
+    )
+    control_errors: list[dict[str, Any]] = []
+
+    def wait_empty() -> tuple[
+        BoundaryCommandResult | None,
+        dict[str, str],
+        dict[str, list[int]],
+    ]:
+        last_result: BoundaryCommandResult | None = None
+        last_fields: dict[str, str] = {}
+        last_members: dict[str, list[int]] = {}
+        for attempt in range(3):
+            try:
+                last_result, last_fields = show_unit()
+            except BaseException as show_error:
+                control_errors.append(
+                    {
+                        "operation": "show",
+                        "failure": normalize_failure(show_error),
+                    }
+                )
+                last_result = None
+                last_fields = {}
+            last_members = (
+                cgroup_descendant_members(cgroup_path)
+                if cgroup_path.exists()
+                else {}
+            )
+            if (
+                last_result is not None
+                and last_result.returncode == 0
+                and last_fields.get("ActiveState") in {"inactive", "failed"}
+                and last_fields.get("MainPID") == "0"
+                and all(not values for values in last_members.values())
+            ):
+                break
+            if attempt < 2:
+                time.sleep(0.05)
+        return last_result, last_fields, last_members
+
+    # @ref LLP 0147#attended-ubuntu-pixel-observation — request the exact unit's
+    # graceful stop first; only a bounded failure to empty its cgroup admits
+    # targeted TERM and then KILL fallback.
+    graceful_stop: BoundaryCommandResult | None = None
+    try:
+        graceful_stop = executor.run(
+            [str(systemctl), "stop", unit],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=cwd,
+            timeout=30,
+        )
+    except BaseException as stop_error:
+        control_errors.append(
+            {
+                "operation": "graceful-stop",
+                "failure": normalize_failure(stop_error),
+            }
+        )
+    graceful_show, graceful_fields, graceful_members = wait_empty()
+    terminated: BoundaryCommandResult | None = None
+    killed: BoundaryCommandResult | None = None
+    final_stop: BoundaryCommandResult | None = None
+    kill_fallback_attempted = False
+    fields = graceful_fields
+    members = graceful_members
+    final_show = graceful_show
+    if not (
+        graceful_stop is not None
+        and graceful_stop.returncode == 0
+        and graceful_show is not None
+        and graceful_show.returncode == 0
+        and graceful_fields.get("ActiveState") in {"inactive", "failed"}
+        and graceful_fields.get("MainPID") == "0"
+        and all(not values for values in graceful_members.values())
+    ):
+        try:
+            terminated = executor.run(
+                [
+                    str(systemctl),
+                    "kill",
+                    "--kill-whom=all",
+                    "--signal=TERM",
+                    unit,
+                ],
+                environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                cwd=cwd,
+                timeout=30,
+            )
+        except BaseException as term_error:
+            control_errors.append(
+                {
+                    "operation": "targeted-term",
+                    "failure": normalize_failure(term_error),
+                }
+            )
+        final_show, fields, members = wait_empty()
+        if not (
+            terminated is not None
+            and terminated.returncode == 0
+            and final_show is not None
+            and final_show.returncode == 0
+            and fields.get("ActiveState") in {"inactive", "failed"}
+            and fields.get("MainPID") == "0"
+            and all(not values for values in members.values())
+        ):
+            kill_fallback_attempted = True
+            try:
+                killed = executor.run(
+                    [
+                        str(systemctl),
+                        "kill",
+                        "--kill-whom=all",
+                        "--signal=KILL",
+                        unit,
+                    ],
+                    environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                    cwd=cwd,
+                    timeout=30,
+                )
+            except BaseException as kill_error:
+                control_errors.append(
+                    {
+                        "operation": "targeted-kill",
+                        "failure": normalize_failure(kill_error),
+                    }
+                )
+            try:
+                final_stop = executor.run(
+                    [str(systemctl), "stop", unit],
+                    environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                    cwd=cwd,
+                    timeout=30,
+                )
+            except BaseException as stop_error:
+                control_errors.append(
+                    {
+                        "operation": "final-stop",
+                        "failure": normalize_failure(stop_error),
+                    }
+                )
+            final_show, fields, members = wait_empty()
+    require(
+        final_show is not None
+        and final_show.returncode == 0
+        and (
+            not kill_fallback_attempted
+            or (killed is not None and killed.returncode == 0)
+        )
+        and (
+            not kill_fallback_attempted
+            or (final_stop is not None and final_stop.returncode == 0)
+        )
+        and fields.get("ActiveState") in {"inactive", "failed"}
+        and fields.get("MainPID") == "0"
+        and fields.get("ControlGroup")
+        == f"/system.slice/{unit}.service"
+        and all(not values for values in members.values()),
+        "PRESENTER_UNIT_TEARDOWN_FAILED",
+        "teardown",
+        {
+            "unit": unit,
+            "targeted_term_then_kill_fallback": True,
+            "inactive": True,
+            "main_pid": 0,
+            "cgroup_members": [],
+        },
+        {
+            "graceful_stop_exit": (
+                graceful_stop.returncode
+                if graceful_stop is not None
+                else None
+            ),
+            "term_exit": (
+                terminated.returncode if terminated is not None else None
+            ),
+            "kill_exit": killed.returncode if killed is not None else None,
+            "final_stop_exit": (
+                final_stop.returncode if final_stop is not None else None
+            ),
+            "show_exit": final_show.returncode,
+            "fields": fields,
+            "members": members,
+            "control_errors": control_errors,
+        },
+    )
+    return {
+        "cgroup_members": members,
+        "cgroup_path": str(cgroup_path),
+        "control_errors": control_errors,
+        "fields": fields,
+        "kill_fallback": kill_fallback_attempted,
+        "status": "PASS",
+        "targeted_term_exit": (
+            terminated.returncode if terminated is not None else None
+        ),
+        "unit": unit,
+    }
+
+
+def parse_xdotool_geometry(raw: bytes, window_id: int) -> dict[str, int]:
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "X11_WINDOW_GEOMETRY_INVALID",
+            "attended-session",
+            {"ascii": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    fields: dict[str, int] = {}
+    for line in lines:
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key in {"WINDOW", "X", "Y", "WIDTH", "HEIGHT", "SCREEN"}:
+            require(
+                key not in fields and re.fullmatch(r"-?[0-9]+", value) is not None,
+                "X11_WINDOW_GEOMETRY_INVALID",
+                "attended-session",
+                {"unique_integer_fields": True},
+                {"line": line},
+            )
+            fields[key] = int(value)
+    require(
+        set(fields) == {"WINDOW", "X", "Y", "WIDTH", "HEIGHT", "SCREEN"}
+        and fields["WINDOW"] == window_id
+        and fields["X"] >= 0
+        and fields["Y"] >= 0
+        and fields["WIDTH"] > 0
+        and fields["HEIGHT"] > 0,
+        "X11_WINDOW_GEOMETRY_INVALID",
+        "attended-session",
+        {"window": window_id, "positive_bounded_geometry": True},
+        {"geometry": fields},
+    )
+    return fields
+
+
+def parse_live_json_lines(raw: bytes, label: str) -> list[dict[str, Any]]:
+    """Parse only complete canonical JSON lines from a live append-only sink."""
+
+    complete = raw.split(b"\n")
+    if complete and complete[-1]:
+        complete.pop()
+    values: list[dict[str, Any]] = []
+    for index, line in enumerate(complete):
+        if not line:
+            continue
+        value = parse_json(line + b"\n", f"{label} line {index + 1}")
+        require(
+            isinstance(value, dict),
+            "LIVE_OUTPUT_SCHEMA_INVALID",
+            "attended-session",
+            {"objects": True},
+            {"line": index + 1, "type": type(value).__name__},
+        )
+        values.append(value)
+    return values
+
+
+def wait_for_window_checkpoint(
+    stdout_path: Path,
+    *,
+    checkpoint: str,
+    future: concurrent.futures.Future[BoundaryCommandResult],
+    timeout: int = 600,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if stdout_path.exists():
+            raw = read_regular(
+                stdout_path, MAX_OUTPUT_BYTES, "live Session B stdout"
+            )
+            matches = [
+                value
+                for value in parse_live_json_lines(raw, "live Session B")
+                if value.get("checkpoint") == checkpoint
+            ]
+            require(
+                len(matches) <= 1,
+                "WINDOW_CHECKPOINT_DUPLICATE",
+                "attended-session",
+                {"checkpoint": checkpoint, "count": "<=1"},
+                {"count": len(matches)},
+            )
+            if matches:
+                return matches[0]
+        require(
+            not future.done(),
+            "SESSION_B_EARLY_EXIT",
+            "attended-session",
+            {"checkpoint": checkpoint, "process_live": True},
+            {"checkpoint": checkpoint},
+        )
+        time.sleep(0.05)
+    fail(
+        "WINDOW_CHECKPOINT_TIMEOUT",
+        "attended-session",
+        {"checkpoint": checkpoint, "observed": True},
+        {"observed": False},
+    )
+
+
+def locate_exact_window(
+    executor: CommandExecutor,
+    *,
+    xdotool: Path,
+    title: str,
+    environment: Mapping[str, str],
+    cwd: Path,
+) -> tuple[int, dict[str, int], int]:
+    deadline = time.monotonic() + 10
+    ids: list[int] = []
+    while True:
+        searched = executor.run(
+            [
+                str(xdotool),
+                "search",
+                "--onlyvisible",
+                "--name",
+                f"^{re.escape(title)}$",
+            ],
+            environment=environment,
+            cwd=cwd,
+            timeout=30,
+        )
+        try:
+            ids = [
+                int(line)
+                for line in searched.stdout.decode("ascii").splitlines()
+                if line
+            ]
+        except (UnicodeDecodeError, ValueError) as exc:
+            fail(
+                "X11_WINDOW_ID_INVALID",
+                "attended-session",
+                {"single_integer_id": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        if searched.returncode == 0 and len(ids) == 1 and ids[0] > 0:
+            break
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.05)
+    require(
+        searched.returncode == 0 and len(ids) == 1 and ids[0] > 0,
+        "X11_WINDOW_ID_INVALID",
+        "attended-session",
+        {"single_visible_window": title},
+        {
+            "exit": searched.returncode,
+            "ids": ids,
+            "stderr": searched.stderr.decode("utf-8", "replace")[:MAX_ERROR_BYTES],
+        },
+    )
+    geometry_result = executor.run(
+        [str(xdotool), "getwindowgeometry", "--shell", str(ids[0])],
+        environment=environment,
+        cwd=cwd,
+        timeout=30,
+    )
+    require(
+        geometry_result.returncode == 0,
+        "X11_WINDOW_GEOMETRY_INVALID",
+        "attended-session",
+        {"exit": 0},
+        {"exit": geometry_result.returncode},
+    )
+    pid_result = executor.run(
+        [str(xdotool), "getwindowpid", str(ids[0])],
+        environment=environment,
+        cwd=cwd,
+        timeout=30,
+    )
+    try:
+        pid = int(pid_result.stdout.decode("ascii").strip())
+    except (UnicodeDecodeError, ValueError) as exc:
+        fail(
+            "X11_WINDOW_PID_INVALID",
+            "attended-session",
+            {"positive_pid": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        pid_result.returncode == 0 and pid > 1,
+        "X11_WINDOW_PID_INVALID",
+        "attended-session",
+        {"positive_pid": True},
+        {"exit": pid_result.returncode, "pid": pid},
+    )
+    return ids[0], parse_xdotool_geometry(geometry_result.stdout, ids[0]), pid
+
+
+def process_start_utc(pid: int, start_ticks: int) -> str:
+    raw = read_regular(Path("/proc/stat"), MAX_INPUT_BYTES, "kernel process epoch")
+    boot_lines = [
+        line for line in raw.decode("ascii").splitlines() if line.startswith("btime ")
+    ]
+    require(
+        len(boot_lines) == 1
+        and boot_lines[0].split()[1].isdigit()
+        and start_ticks > 0,
+        "PROCESS_START_TIME_INVALID",
+        "process-identity",
+        {"boot_epoch_and_ticks": True},
+        {"boot_lines": boot_lines, "start_ticks": start_ticks},
+    )
+    seconds = int(boot_lines[0].split()[1]) + start_ticks / os.sysconf(
+        "SC_CLK_TCK"
+    )
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat(
+        timespec="microseconds"
+    ).replace("+00:00", "Z")
+
+
+def attest_process_record_gone(process: Mapping[str, Any]) -> dict[str, Any]:
+    pid = process.get("pid")
+    start_ticks = process.get("proc_start_ticks")
+    require(
+        _positive_integer(pid) and _positive_integer(start_ticks),
+        "PROCESS_TEARDOWN_IDENTITY_INVALID",
+        "teardown",
+        {"pid_and_start_ticks": "positive"},
+        {"process": dict(process)},
+    )
+    path = Path(f"/proc/{pid}/stat")
+    if not path.exists():
+        return {"pid": pid, "recorded_start_ticks": start_ticks, "gone": True}
+    try:
+        raw = path.read_text(encoding="ascii")
+    except OSError:
+        return {"pid": pid, "recorded_start_ticks": start_ticks, "gone": True}
+    closing = raw.rfind(")")
+    fields = raw[closing + 2 :].split()
+    observed = int(fields[19]) if closing > 0 and len(fields) >= 20 else None
+    require(
+        observed != start_ticks,
+        "RECORDED_PROCESS_SURVIVED",
+        "teardown",
+        {"pid": pid, "recorded_start_ticks": start_ticks, "gone": True},
+        {"observed_start_ticks": observed},
+    )
+    return {
+        "pid": pid,
+        "recorded_start_ticks": start_ticks,
+        "gone": True,
+        "pid_reused_with_start_ticks": observed,
+    }
+
+
+def attest_loopback_listener(pid: int, port: int) -> dict[str, Any]:
+    """Join the selected RFB listener inode to the exact Xvnc process."""
+
+    port_hex = f"{port:04X}"
+    loopback = {
+        "0100007F",
+        "00000000000000000000000001000000",
+        "0000000000000000FFFF00000100007F",
+    }
+    listeners: list[dict[str, Any]] = []
+    for table in ("tcp", "tcp6"):
+        raw = read_regular(
+            Path(f"/proc/{pid}/net/{table}"),
+            MAX_INPUT_BYTES,
+            f"Xvnc {table} listeners",
+        )
+        for line in raw.decode("ascii").splitlines()[1:]:
+            fields = line.split()
+            if len(fields) < 10:
+                continue
+            address, observed_port = fields[1].rsplit(":", 1)
+            if observed_port == port_hex and fields[3] == "0A":
+                listeners.append(
+                    {
+                        "address": address,
+                        "inode": fields[9],
+                        "port": port,
+                        "table": table,
+                    }
+                )
+    require(
+        bool(listeners)
+        and all(item["address"] in loopback for item in listeners)
+        and len({item["inode"] for item in listeners}) == len(listeners),
+        "VNC_LISTENER_NOT_LOOPBACK_ONLY",
+        "display-preflight",
+        {"port": port, "all_addresses": "loopback", "listeners": "nonempty"},
+        {"listeners": listeners},
+    )
+    try:
+        descriptor_targets = {
+            entry.name: os.readlink(entry.path)
+            for entry in os.scandir(f"/proc/{pid}/fd")
+        }
+    except OSError as exc:
+        fail(
+            "VNC_LISTENER_PROCESS_JOIN_FAILED",
+            "display-preflight",
+            {"pid": pid, "all_listener_inodes_owned": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    for listener in listeners:
+        owners = sorted(
+            descriptor
+            for descriptor, target in descriptor_targets.items()
+            if target == f"socket:[{listener['inode']}]"
+        )
+        require(
+            bool(owners),
+            "VNC_LISTENER_PROCESS_JOIN_FAILED",
+            "display-preflight",
+            {"pid": pid, "inode": listener["inode"], "owned": True},
+            {"owners": owners},
+        )
+        listener["process_descriptors"] = owners
+    return {"listeners": listeners, "pid": pid, "port": port}
+
+
+def port_listener_inventory(port: int) -> list[dict[str, str]]:
+    port_hex = f"{port:04X}"
+    records: list[dict[str, str]] = []
+    for table in ("tcp", "tcp6"):
+        raw = read_regular(
+            Path(f"/proc/net/{table}"),
+            MAX_INPUT_BYTES,
+            f"host {table} listener inventory",
+        )
+        for line in raw.decode("ascii").splitlines()[1:]:
+            fields = line.split()
+            if len(fields) >= 10:
+                address, observed_port = fields[1].rsplit(":", 1)
+                if observed_port == port_hex and fields[3] == "0A":
+                    records.append(
+                        {
+                            "address": address,
+                            "inode": fields[9],
+                            "table": table,
+                        }
+                    )
+    return records
+
+
+def x11_unix_socket_inventory(display: str) -> list[str]:
+    target = f"/tmp/.X11-unix/X{display[1:]}"
+    raw = read_regular(
+        Path("/proc/net/unix"), MAX_INPUT_BYTES, "Unix socket inventory"
+    )
+    return sorted(
+        line
+        for line in raw.decode("ascii").splitlines()[1:]
+        if target in line
+    )
+
+
+def capture_window_by_id(
+    executor: CommandExecutor,
+    *,
+    scrot: Path,
+    scrot_identity: Mapping[str, Any],
+    window_id: int,
+    output: Path,
+    environment: Mapping[str, str],
+    cwd: Path,
+) -> dict[str, Any]:
+    argv = [
+        str(scrot),
+        "--overwrite",
+        "--silent",
+        "--window",
+        str(window_id),
+        str(output),
+    ]
+    require(
+        scrot_identity.get("path") == str(scrot)
+        and re.fullmatch(r"[0-9a-f]{64}", scrot_identity.get("sha256", ""))
+        is not None,
+        "CAPTURE_TOOL_IDENTITY_INVALID",
+        "attended-session",
+        {"path": str(scrot), "sha256": "lowercase hex"},
+        {"identity": dict(scrot_identity)},
+    )
+    captured = executor.run(
+        argv,
+        environment=environment,
+        cwd=cwd,
+        timeout=30,
+    )
+    require(
+        captured.returncode == 0,
+        "WINDOW_CAPTURE_FAILED",
+        "attended-session",
+        {"exit": 0, "window_id": window_id},
+        {
+            "exit": captured.returncode,
+            "stderr": captured.stderr.decode("utf-8", "replace")[:MAX_ERROR_BYTES],
+        },
+    )
+    raw = read_regular(output, MAX_OUTPUT_BYTES, "window-only capture")
+    require(
+        raw.startswith(b"\x89PNG\r\n\x1a\n"),
+        "WINDOW_CAPTURE_INVALID",
+        "attended-session",
+        {"png": True},
+        {"prefix": raw[:8].hex()},
+    )
+    return {
+        "captured_monotonic_ns": time.monotonic_ns(),
+        "capture_argv": argv,
+        "capture_tool_sha256": scrot_identity["sha256"],
+        "path": str(output),
+        "sha256": sha256_bytes(raw),
+        "size": len(raw),
+        "window_id": window_id,
+        "window_only": True,
+    }
+
+
+def operator_confirmation(prompt: str, expected: str) -> dict[str, Any]:
+    print(prompt, flush=True)
+    try:
+        response = input().strip()
+    except EOFError:
+        response = ""
+    require(
+        response == expected,
+        "OPERATOR_ATTESTATION_REJECTED",
+        "operator-attestation",
+        {"response": expected},
+        {"response": response},
+    )
+    return {
+        "expected": expected,
+        "observed_at": utc_now(),
+        "response": response,
+    }
+
+
+def canonical_stdin_record(prompt: str, label: str) -> dict[str, Any]:
+    print(prompt, flush=True)
+    raw = sys.stdin.readline()
+    require(
+        raw.endswith("\n") and raw.count("\n") == 1,
+        "EXTERNAL_PROOF_FRAMING_INVALID",
+        "external-transport",
+        {"label": label, "one_terminated_line": True},
+        {"terminated": raw.endswith("\n")},
+    )
+    value = parse_json(raw.encode("utf-8"), label)
+    require(
+        isinstance(value, dict)
+        and canonical_bytes(value).decode("utf-8") == raw,
+        "EXTERNAL_PROOF_NOT_CANONICAL",
+        "external-transport",
+        {"label": label, "canonical_json": True},
+        {"canonical_json": False},
+    )
+    return value
+
+
+def valid_utc_timestamp(value: Any) -> bool:
+    if not isinstance(value, str) or not value.endswith("Z"):
+        return False
+    try:
+        datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
+    except ValueError:
+        return False
+    return True
+
+
+def validate_transport_start(
+    value: Any,
+    *,
+    nonce: str,
+    remote_port: int,
+) -> dict[str, Any]:
+    process_keys = {
+        "executable",
+        "executable_device",
+        "executable_inode",
+        "executable_sha256",
+        "pid",
+        "popen_owned",
+        "process_group",
+        "start_monotonic_ns",
+    }
+    listener_keys = {
+        "address",
+        "family",
+        "port",
+        "protocol",
+        "process_descriptors",
+        "process_pid",
+    }
+    keys = {
+        "format",
+        "identity_agent",
+        "known_hosts_sha256",
+        "listener",
+        "lsof_identity",
+        "local_host",
+        "local_port",
+        "nonce",
+        "process",
+        "proof_producer",
+        "remote_host",
+        "remote_port",
+        "sanitized_argv",
+        "started_at",
+        "transport_host",
+    }
+    process = value.get("process") if isinstance(value, dict) else None
+    listener = value.get("listener") if isinstance(value, dict) else None
+    local_port = value.get("local_port") if isinstance(value, dict) else None
+    expected_mapping = (
+        f"127.0.0.1:{local_port}:127.0.0.1:{remote_port}"
+        if isinstance(local_port, int)
+        else ""
+    )
+    valid = (
+        isinstance(value, dict)
+        and set(value) == keys
+        and value.get("format")
+        == "exact-developer-external-transport-start-v1"
+        and value.get("known_hosts_sha256")
+        == INPUT_FILE_IDENTITIES["known_hosts.expo-build-1000"][1]
+        and value.get("nonce") == nonce
+        and value.get("transport_host") == "expo-build-1000"
+        and value.get("remote_host") == "127.0.0.1"
+        and value.get("remote_port") == remote_port
+        and value.get("local_host") == "127.0.0.1"
+        and isinstance(local_port, int)
+        and 1024 <= local_port <= 65535
+        and local_port != remote_port
+        and valid_utc_timestamp(value.get("started_at"))
+        and isinstance(process, dict)
+        and set(process) == process_keys
+        and all(
+            _positive_integer(process.get(name))
+            for name in (
+                "executable_device",
+                "executable_inode",
+                "pid",
+                "process_group",
+                "start_monotonic_ns",
+            )
+        )
+        and process.get("popen_owned") is True
+        and isinstance(process.get("executable"), str)
+        and process["executable"].startswith("/")
+        and re.fullmatch(
+            r"[0-9a-f]{64}", process.get("executable_sha256", "")
+        )
+        is not None
+        and value.get("proof_producer") == "developer-runner-tunnel-v1"
+        and isinstance(value.get("identity_agent"), dict)
+        and set(value["identity_agent"])
+        == {"device", "inode", "mode", "path", "unix_socket"}
+        and value["identity_agent"].get("path") == "<ssh-agent-socket>"
+        and value["identity_agent"].get("unix_socket") is True
+        and _positive_integer(value["identity_agent"].get("device"))
+        and _positive_integer(value["identity_agent"].get("inode"))
+        and isinstance(value["identity_agent"].get("mode"), int)
+        and isinstance(value.get("lsof_identity"), dict)
+        and set(value["lsof_identity"]) == {"path", "sha256", "size"}
+        and value["lsof_identity"].get("path") == "/usr/sbin/lsof"
+        and re.fullmatch(
+            r"[0-9a-f]{64}", value["lsof_identity"].get("sha256", "")
+        )
+        is not None
+        and _positive_integer(value["lsof_identity"].get("size"))
+        and value.get("sanitized_argv")
+        == [
+            process["executable"],
+            "-F",
+            "/dev/null",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "IdentityAgent=<ssh-agent-socket>",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "UserKnownHostsFile=<pinned-known-hosts>",
+            "-o",
+            "GlobalKnownHostsFile=/dev/null",
+            "-o",
+            "NumberOfPasswordPrompts=0",
+            "-o",
+            "KbdInteractiveAuthentication=no",
+            "-o",
+            "PasswordAuthentication=no",
+            "-o",
+            "ExitOnForwardFailure=yes",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=3",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "LogLevel=ERROR",
+            "-N",
+            "-T",
+            "-L",
+            expected_mapping,
+            "ccheever@100.65.137.99",
+        ]
+        and isinstance(listener, dict)
+        and set(listener) == listener_keys
+        and listener.get("address") == "127.0.0.1"
+        and listener.get("family") == "IPv4"
+        and listener.get("port") == local_port
+        and listener.get("protocol") == "TCP"
+        and listener.get("process_pid") == process["pid"]
+        and isinstance(listener.get("process_descriptors"), list)
+        and bool(listener["process_descriptors"])
+        and all(
+            isinstance(descriptor, str) and descriptor.isdigit()
+            for descriptor in listener["process_descriptors"]
+        )
+    )
+    require(
+        valid,
+        "EXTERNAL_TRANSPORT_START_INVALID",
+        "external-transport",
+        {
+            "nonce": nonce,
+            "remote_port": remote_port,
+            "loopback_listener_process_join": True,
+        },
+        {"proof": value},
+    )
+    return value
+
+
+def validate_transport_close(
+    value: Any,
+    *,
+    start: Mapping[str, Any],
+) -> dict[str, Any]:
+    keys = {
+        "closed_at",
+        "format",
+        "listener_absent_tcp",
+        "listener_absent_tcp6",
+        "local_host",
+        "local_port",
+        "nonce",
+        "process",
+        "reaped",
+        "targeted_stop",
+    }
+    valid = (
+        isinstance(value, dict)
+        and set(value) == keys
+        and value.get("format")
+        == "exact-developer-external-transport-close-v1"
+        and value.get("nonce") == start.get("nonce")
+        and value.get("local_host") == start.get("local_host")
+        and value.get("local_port") == start.get("local_port")
+        and value.get("process") == start.get("process")
+        and value.get("targeted_stop") is True
+        and value.get("reaped") is True
+        and value.get("listener_absent_tcp") is True
+        and value.get("listener_absent_tcp6") is True
+        and valid_utc_timestamp(value.get("closed_at"))
+    )
+    if valid:
+        started_at = datetime.fromisoformat(
+            str(start["started_at"]).removesuffix("Z") + "+00:00"
+        )
+        closed_at = datetime.fromisoformat(
+            value["closed_at"].removesuffix("Z") + "+00:00"
+        )
+        valid = closed_at >= started_at
+    require(
+        valid,
+        "EXTERNAL_TRANSPORT_CLOSE_INVALID",
+        "external-transport",
+        {
+            "same_nonce_process_listener": True,
+            "targeted_stop_reap_and_absence": True,
+        },
+        {"proof": value},
+    )
+    return value
+
+
+def require_failure_transport_closed(
+    start: Mapping[str, Any] | None,
+    close: Mapping[str, Any] | None,
+) -> None:
+    """Keep a post-start failure from finalizing without joined close proof."""
+
+    # @ref LLP 0147#attended-ubuntu-pixel-observation — once the remote side
+    # admits a tunnel-start record, even a failed transaction must receive and
+    # validate the exact process teardown before its blocker is finalized.
+    if start is None:
+        return
+    require(
+        close is not None,
+        "EXTERNAL_TRANSPORT_FAILURE_CLOSE_MISSING",
+        "external-transport",
+        {"joined_close_proof": True},
+        {"joined_close_proof": False},
+    )
+    validate_transport_close(close, start=start)
+
+
+def require_transport_attempt_resolved(
+    *,
+    pending: bool,
+    start: Mapping[str, Any] | None,
+    close: Mapping[str, Any] | None,
+) -> None:
+    """Forbid finalization while a possibly-live helper lacks a joined close."""
+
+    require(
+        not (pending and start is None),
+        "EXTERNAL_TRANSPORT_ATTEMPT_UNJOINED",
+        "external-transport",
+        {"parsed_start_or_no_attempt": True},
+        {
+            "parsed_start": False,
+            "disposition": (
+                "target-stop/reap the local helper manually and retain its "
+                "close output; the malformed start cannot authenticate it"
+            ),
+        },
+    )
+    require_failure_transport_closed(start, close)
+
+
+def validate_window_checkpoint(
+    value: Any,
+    *,
+    checkpoint: str,
+    run_nonce: str,
+    title: str,
+    binary: Mapping[str, Any],
+    unit: str,
+) -> dict[str, Any]:
+    """Validate one flushed producer checkpoint while its window is live."""
+
+    keys = {
+        "action_receipt",
+        "checkpoint",
+        "complete_exec_set_observed",
+        "complete_read_set_observed",
+        "evidence_class",
+        "format",
+        "frame_sha256",
+        "host_process",
+        "human_readability_observed",
+        "llp_0143_credited_admission",
+        "pinned_real_producer_host_credit",
+        "projection",
+        "retroactive_credit_permitted",
+        "run_nonce",
+        "window_title",
+        "worker_process",
+    }
+    initial = checkpoint == "initial-count-0-visible"
+    projection = value.get("projection") if isinstance(value, dict) else None
+    action = value.get("action_receipt") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value) == keys
+        and value.get("format")
+        == "exact-developer-pixel-proof-checkpoint-v1"
+        and value.get("evidence_class") == EVIDENCE_CLASS
+        and value.get("checkpoint") == checkpoint
+        and value.get("run_nonce") == run_nonce
+        and value.get("window_title") == title
+        and value.get("human_readability_observed") is False
+        and all(value.get(name) is False for name in NONCREDIT_FIELDS)
+        and re.fullmatch(r"[0-9a-f]{64}", value.get("frame_sha256", ""))
+        is not None
+        and validate_session_process(value.get("host_process"), binary=binary, unit=unit)
+        and validate_session_process(
+            value.get("worker_process"), binary=binary, unit=unit
+        )
+        and value["host_process"]["pid"] != value["worker_process"]["pid"]
+    )
+    # Checkpoints carry only the Exact semantics digest. Its canonical source
+    # is joined in the terminal Session B report, so validate the rest of the
+    # projection here without inventing semantics.
+    if isinstance(projection, dict):
+        placeholder = dict(projection)
+        placeholder["semantics_sha256"] = sha256_bytes(
+            b'{"placeholder":"checkpoint semantics are hash-bound only"}'
+        )
+        valid = valid and validate_projection(
+            placeholder,
+            stage="ready" if initial else "interactive",
+            state="count-0" if initial else "count-1",
+            exact_semantics='{"placeholder":"checkpoint semantics are hash-bound only"}',
+            generation=2,
+        )
+    if initial:
+        valid = valid and action is None
+    else:
+        valid = (
+            valid
+            and isinstance(action, dict)
+            and action.get("source") == "pointer"
+            and action.get("generation") == 2
+            and action.get("root_id") == "exact.native.counter"
+            and action.get("acknowledged_host_sequence")
+            == projection.get("acknowledged_host_sequence")
+        )
+    require(
+        valid,
+        "WINDOW_CHECKPOINT_INVALID",
+        "attended-session",
+        {"checkpoint": checkpoint, "nonce": run_nonce, "unit": unit},
+        {"checkpoint": value},
+    )
+    reject_credit_labels(value)
+    return value
+
+
+def validate_xauthority_proof(value: Any) -> dict[str, Any]:
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {"correct_authority", "format", "wrong_authority"}
+        and value.get("format") == "expose-developer-xauthority-proof-v1"
+        and isinstance(value.get("correct_authority"), dict)
+        and set(value["correct_authority"]) == {"exit", "stdout_sha256"}
+        and value["correct_authority"].get("exit") == 0
+        and re.fullmatch(
+            r"[0-9a-f]{64}",
+            value["correct_authority"].get("stdout_sha256", ""),
+        )
+        is not None
+        and isinstance(value.get("wrong_authority"), dict)
+        and set(value["wrong_authority"]) == {"exit", "stderr_sha256"}
+        and isinstance(value["wrong_authority"].get("exit"), int)
+        and value["wrong_authority"]["exit"] != 0
+        and re.fullmatch(
+            r"[0-9a-f]{64}",
+            value["wrong_authority"].get("stderr_sha256", ""),
+        )
+        is not None
+    )
+    require(
+        valid,
+        "XAUTHORITY_PROOF_INVALID",
+        "x11-preflight",
+        {"wrong_rejected": True, "correct_admitted": True, "exact_schema": True},
+        {"proof": value},
+    )
+    return value
+
+
+def xi2_device_inventory(
+    display: str,
+    xauthority: Path,
+    libx11_path: Path,
+    libxi_path: Path,
+) -> dict[str, Any]:
+    """Query the complete XIAllDevices set through the attested libraries."""
+
+    # @ref LLP 0147#attended-ubuntu-pixel-observation — physical-origin scope
+    # is bounded by complete XI2 inventory plus the nonce-bound operator
+    # attestation; no ambient xinput or synthetic click is used.
+    class XIDeviceInfo(ctypes.Structure):
+        _fields_ = [
+            ("deviceid", ctypes.c_int),
+            ("name", ctypes.c_char_p),
+            ("use", ctypes.c_int),
+            ("attachment", ctypes.c_int),
+            ("enabled", ctypes.c_int),
+            ("num_classes", ctypes.c_int),
+            ("classes", ctypes.c_void_p),
+        ]
+
+    libx11 = ctypes.CDLL(str(libx11_path))
+    libxi = ctypes.CDLL(str(libxi_path))
+    libx11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    libx11.XOpenDisplay.restype = ctypes.c_void_p
+    libx11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+    libx11.XCloseDisplay.restype = ctypes.c_int
+    libxi.XIQueryDevice.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    libxi.XIQueryDevice.restype = ctypes.POINTER(XIDeviceInfo)
+    libxi.XIQueryVersion.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int),
+    ]
+    libxi.XIQueryVersion.restype = ctypes.c_int
+    libxi.XIFreeDeviceInfo.argtypes = [ctypes.POINTER(XIDeviceInfo)]
+    prior_display = os.environ.get("DISPLAY")
+    prior_authority = os.environ.get("XAUTHORITY")
+    os.environ["DISPLAY"] = display
+    os.environ["XAUTHORITY"] = str(xauthority)
+    connection = libx11.XOpenDisplay(display.encode("ascii"))
+    devices_pointer: ctypes.POINTER(XIDeviceInfo) | None = None
+    try:
+        require(
+            bool(connection),
+            "XI2_DISPLAY_OPEN_FAILED",
+            "input-evidence",
+            {"display_open": True},
+            {"display": display},
+        )
+        major = ctypes.c_int(2)
+        minor = ctypes.c_int(0)
+        version_status = libxi.XIQueryVersion(
+            connection, ctypes.byref(major), ctypes.byref(minor)
+        )
+        require(
+            version_status == 0 and major.value >= 2,
+            "XI2_VERSION_UNAVAILABLE",
+            "input-evidence",
+            {"major": ">=2", "status": 0},
+            {
+                "major": major.value,
+                "minor": minor.value,
+                "status": version_status,
+            },
+        )
+        count = ctypes.c_int(0)
+        devices_pointer = libxi.XIQueryDevice(connection, 0, ctypes.byref(count))
+        require(
+            bool(devices_pointer) and 0 < count.value <= 1024,
+            "XI2_DEVICE_QUERY_FAILED",
+            "input-evidence",
+            {"device_count": "1..1024"},
+            {"device_count": count.value},
+        )
+        devices = []
+        for index in range(count.value):
+            item = devices_pointer[index]
+            devices.append(
+                {
+                    "attachment": item.attachment,
+                    "class_count": item.num_classes,
+                    "device_id": item.deviceid,
+                    "enabled": bool(item.enabled),
+                    "name": (
+                        item.name.decode("utf-8", "strict") if item.name else ""
+                    ),
+                    "use": item.use,
+                }
+            )
+        require(
+            len({item["device_id"] for item in devices}) == len(devices)
+            and all(item["name"] for item in devices),
+            "XI2_DEVICE_QUERY_FAILED",
+            "input-evidence",
+            {"unique_ids_and_names": True},
+            {"devices": devices},
+        )
+        return {
+            "devices": sorted(devices, key=lambda item: item["device_id"]),
+            "source_observed": False,
+            "version": {"major": major.value, "minor": minor.value},
+        }
+    finally:
+        if devices_pointer:
+            libxi.XIFreeDeviceInfo(devices_pointer)
+        if connection:
+            libx11.XCloseDisplay(connection)
+        if prior_display is None:
+            os.environ.pop("DISPLAY", None)
+        else:
+            os.environ["DISPLAY"] = prior_display
+        if prior_authority is None:
+            os.environ.pop("XAUTHORITY", None)
+        else:
+            os.environ["XAUTHORITY"] = prior_authority
+
+
+def capture_kernel_input_inventory(
+    *,
+    proc_devices: Path = Path("/proc/bus/input/devices"),
+    dev_input: Path = Path("/dev/input"),
+) -> tuple[str, list[str], bool]:
+    """Read the complete kernel-visible fallback inventory fail closed."""
+
+    raw = read_regular(proc_devices, MAX_INPUT_BYTES, "kernel input inventory")
+    try:
+        proc_text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        fail(
+            "INPUT_INVENTORY_ENCODING_INVALID",
+            "input-evidence",
+            {"encoding": "utf-8"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        root_metadata = dev_input.lstat()
+    except OSError as exc:
+        if exc.errno == errno.ENOENT:
+            return proc_text, [], False
+        fail(
+            "INPUT_INVENTORY_UNAVAILABLE",
+            "input-evidence",
+            {"proc_devices": True, "dev_input": "present-or-absent"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        stat.S_ISDIR(root_metadata.st_mode) and not dev_input.is_symlink(),
+        "INPUT_INVENTORY_ROOT_UNSAFE",
+        "input-evidence",
+        {"directory": True, "symlink": False},
+        {"path": str(dev_input)},
+    )
+    entries: list[str] = []
+
+    def walk(directory: Path, prefix: str) -> None:
+        try:
+            scanned = sorted(os.scandir(directory), key=lambda item: item.name)
+        except OSError as exc:
+            fail(
+                "INPUT_INVENTORY_UNAVAILABLE",
+                "input-evidence",
+                {"directory": str(directory), "enumerated": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        for entry in scanned:
+            metadata = entry.stat(follow_symlinks=False)
+            relative = f"{prefix}/{entry.name}" if prefix else entry.name
+            kind = (
+                "character"
+                if stat.S_ISCHR(metadata.st_mode)
+                else "directory"
+                if stat.S_ISDIR(metadata.st_mode)
+                else "symlink"
+                if stat.S_ISLNK(metadata.st_mode)
+                else "other"
+            )
+            suffix = f"|{os.readlink(entry.path)}" if kind == "symlink" else ""
+            entries.append(
+                f"{relative}|{kind}|{stat.S_IMODE(metadata.st_mode):04o}|"
+                f"{metadata.st_rdev}{suffix}"
+            )
+            require(
+                len(entries) <= 10_000,
+                "INPUT_INVENTORY_OVERSIZED",
+                "input-evidence",
+                {"maximum_entries": 10_000},
+                {"entries": len(entries)},
+            )
+            if kind == "directory":
+                walk(Path(entry.path), relative)
+
+    walk(dev_input, "")
+    require(
+        bool(proc_text),
+        "INPUT_INVENTORY_INCOMPLETE",
+        "input-evidence",
+        {"proc_devices_nonempty": True},
+        {"proc_devices_nonempty": bool(proc_text), "dev_input_entries": len(entries)},
+    )
+    return proc_text, entries, True
+
+
+def input_inventory(
+    *,
+    xinput_available: bool,
+    xinput_list: str | None,
+    proc_bus_input_devices: str,
+    dev_input_entries: Sequence[str],
+    dev_input_inventory_complete: bool,
+    xi2_source_device: str | None,
+    xi2_devices_complete: bool = False,
+) -> dict[str, Any]:
+    complete_fallback = (
+        dev_input_inventory_complete
+        and bool(proc_bus_input_devices)
+        and bool(dev_input_entries)
+        and list(dev_input_entries) == sorted(set(dev_input_entries))
+    )
+    require(
+        xi2_devices_complete
+        or (xinput_available and bool(xinput_list))
+        or (not xinput_available and complete_fallback),
+        "INPUT_INVENTORY_INCOMPLETE",
+        "input-evidence",
+        {"xinput_or_complete_fallback": True},
+        {
+            "xinput_available": xinput_available,
+            "xinput_list": bool(xinput_list),
+            "fallback": complete_fallback,
+            "xi2_devices_complete": xi2_devices_complete,
+        },
+    )
+    return {
+        "claim_scope": (
+            "xi2-source-device-and-nonce-bound-operator-attestation"
+            if xi2_source_device
+            else "nonce-bound-operator-attestation; no XI2 source identity exposed"
+        ),
+        "dev_input_entries": list(dev_input_entries),
+        "dev_input_inventory_complete": dev_input_inventory_complete,
+        "proc_bus_input_devices": proc_bus_input_devices,
+        "xinput_available": xinput_available,
+        "xinput_list": xinput_list,
+        "xi2_source_device": xi2_source_device,
+        "xi2_source_observed": xi2_source_device is not None,
+    }
+
+
+@dataclass(frozen=True)
+class ProcessIdentity:
+    pid: int
+    start_ticks: int
+    cgroup_path: str
+    executable: str
+    executable_device: int
+    executable_inode: int
+    executable_sha256: str
+    process_group: int
+    unit: str
+
+
+def read_process_identity(pid: int, unit: str) -> ProcessIdentity:
+    require(
+        pid > 1 and UNIT_PATTERN.fullmatch(unit) is not None,
+        "PROCESS_IDENTITY_REQUEST_INVALID",
+        "process-identity",
+        {"pid": ">1", "unit": "canonical"},
+        {"pid": pid, "unit": unit},
+    )
+    descriptor = -1
+    try:
+        raw_stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii")
+        cgroup_raw = Path(f"/proc/{pid}/cgroup").read_text(encoding="ascii")
+        executable = os.readlink(f"/proc/{pid}/exe")
+        descriptor = os.open(
+            f"/proc/{pid}/exe",
+            os.O_RDONLY | getattr(os, "O_CLOEXEC", 0),
+        )
+        executable_metadata = os.fstat(descriptor)
+        digest = hashlib.sha256()
+        while block := os.read(descriptor, READ_CHUNK):
+            digest.update(block)
+    except OSError as exc:
+        fail(
+            "PROCESS_IDENTITY_UNAVAILABLE",
+            "process-identity",
+            {"pid": pid, "alive": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    closing = raw_stat.rfind(")")
+    fields = raw_stat[closing + 2 :].split()
+    require(
+        closing > 0 and len(fields) >= 20,
+        "PROCESS_STAT_INVALID",
+        "process-identity",
+        {"valid": True},
+        {"stat": raw_stat[:512]},
+    )
+    cgroup_paths = [
+        line.split(":", 2)[2]
+        for line in cgroup_raw.splitlines()
+        if line.count(":") >= 2
+        and f"/{unit}.service" in line.split(":", 2)[2]
+    ]
+    require(
+        len(cgroup_paths) == 1
+        and cgroup_paths[0].endswith(f"/{unit}.service"),
+        "PROCESS_UNIT_BINDING_MISMATCH",
+        "process-identity",
+        {"unit": unit, "exact_cgroup_suffix": f"/{unit}.service"},
+        {"cgroup_paths": cgroup_paths},
+    )
+    return ProcessIdentity(
+        pid=pid,
+        start_ticks=int(fields[19]),
+        cgroup_path=cgroup_paths[0],
+        executable=executable,
+        executable_device=executable_metadata.st_dev,
+        executable_inode=executable_metadata.st_ino,
+        executable_sha256=digest.hexdigest(),
+        process_group=int(fields[2]),
+        unit=unit,
+    )
+
+
+def process_identity_matches(identity: ProcessIdentity) -> bool:
+    try:
+        current = read_process_identity(identity.pid, identity.unit)
+    except RunnerError:
+        return False
+    return current == identity
+
+
+def targeted_teardown(
+    identity: ProcessIdentity,
+    *,
+    grace_seconds: float = 2.0,
+    kill_fn: Callable[[int, int], None] = os.killpg,
+) -> dict[str, Any]:
+    """Stop only the recorded PID/start-time/process-group identity."""
+
+    if not process_identity_matches(identity):
+        return {"identity_match": False, "signal": "none", "surviving": False}
+    kill_fn(identity.process_group, signal.SIGTERM)
+    deadline = time.monotonic() + grace_seconds
+    while time.monotonic() < deadline:
+        if not process_identity_matches(identity):
+            return {"identity_match": True, "signal": "TERM", "surviving": False}
+        time.sleep(0.02)
+    require(
+        process_identity_matches(identity),
+        "PROCESS_IDENTITY_CHANGED_DURING_TEARDOWN",
+        "teardown",
+        {"identity_unchanged": True},
+        {"identity_unchanged": False},
+    )
+    kill_fn(identity.process_group, signal.SIGKILL)
+    deadline = time.monotonic() + grace_seconds
+    while time.monotonic() < deadline:
+        if not process_identity_matches(identity):
+            return {"identity_match": True, "signal": "KILL", "surviving": False}
+        time.sleep(0.02)
+    fail(
+        "PROCESS_SURVIVED_KILL",
+        "teardown",
+        {"surviving": False},
+        {"pid": identity.pid, "surviving": True},
+    )
+
+
+def reject_credit_labels(value: Any, *, path: str = "$") -> None:
+    if isinstance(value, dict):
+        for key, child in value.items():
+            require(
+                isinstance(key, str),
+                "EVIDENCE_KEY_INVALID",
+                "evidence-validation",
+                {"string_key": True},
+                {"path": path},
+            )
+            # The explicit false field is the non-credit barrier, not a credit
+            # claim.  Other uses of the credited-admission spelling remain
+            # forbidden.
+            if key != "llp_0143_credited_admission":
+                reject_credit_labels(key, path=f"{path}.<key>")
+            reject_credit_labels(child, path=f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            reject_credit_labels(child, path=f"{path}[{index}]")
+    elif isinstance(value, str):
+        folded = value.casefold()
+        forbidden = [
+            marker
+            for marker in FORBIDDEN_CREDIT_TEXT
+            if marker.casefold() in folded
+        ]
+        require(
+            not forbidden,
+            "CREDIT_LABEL_REJECTED",
+            "evidence-validation",
+            {"forbidden": []},
+            {"path": path, "forbidden": forbidden},
+        )
+
+
+def read_canonical_receipt_artifact(
+    root: Path, name: str
+) -> dict[str, Any]:
+    raw = read_regular(
+        root / name, MAX_OUTPUT_BYTES, f"receipt artifact {name}"
+    )
+    parsed = parse_json(raw, name)
+    require(
+        isinstance(parsed, dict) and canonical_bytes(parsed) == raw,
+        "SUCCESS_ARTIFACT_NONCANONICAL",
+        "evidence-validation",
+        {"name": name, "canonical_object": True},
+        {"name": name},
+    )
+    return parsed
+
+
+def validate_session_b_receipt_artifacts(
+    receipt: Mapping[str, Any], artifact_root: Path
+) -> None:
+    """Revalidate Session B from its terminal, live, and presenter artifacts."""
+
+    # @ref LLP 0147#evidence-packet — success is reconstructed from canonical
+    # artifacts and cross-joins, never blessed by receipt-local PASS fields.
+
+    session_b = receipt["session_b"]
+    binary = receipt["binary"]
+    binary_artifact = read_canonical_receipt_artifact(
+        artifact_root, "binary.v1.json"
+    )
+    require(
+        binary_artifact == binary,
+        "SUCCESS_BINARY_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"binary_artifact_equals_receipt": True},
+        {"joined": binary_artifact == binary},
+    )
+    session_a = receipt["session_a"]
+    session_a_report = read_canonical_receipt_artifact(
+        artifact_root, "session-a-report.v1.json"
+    )
+    session_a_session = session_a_report.get("session")
+    session_a_host = (
+        session_a_session.get("host_process")
+        if isinstance(session_a_session, dict)
+        else None
+    )
+    require(
+        session_a_report == session_a.get("report")
+        and session_a.get("report_sha256")
+        == sha256_bytes(canonical_bytes(session_a_report))
+        and isinstance(session_a_host, dict)
+        and isinstance(session_a_host.get("transient_unit"), str)
+        and UNIT_PATTERN.fullmatch(session_a_host["transient_unit"])
+        is not None,
+        "SUCCESS_SESSION_A_REPORT_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"report_hash_unit_join": True},
+        {"joined": session_a_report == session_a.get("report")},
+    )
+    session_a_unit = session_a_host["transient_unit"]
+    validate_session_a(
+        canonical_bytes(session_a_report), binary, session_a_unit
+    )
+    require(
+        all(
+            session_a_session[f"{role}_process"].get("cgroup_path")
+            == f"/system.slice/{session_a_unit}.service"
+            for role in ("host", "worker")
+        ),
+        "SUCCESS_SESSION_A_CGROUP_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "unit": session_a_unit,
+            "control_group": f"/system.slice/{session_a_unit}.service",
+        },
+        {"session": session_a_session},
+    )
+    session_a_process = read_canonical_receipt_artifact(
+        artifact_root, "session-a-process.v1.json"
+    )
+    session_a_stdout = str(session_a_process.get("stdout", ""))
+    session_a_stderr = str(session_a_process.get("stderr", ""))
+    session_a_process_teardown = (
+        session_a_process.get("unit_properties", {}).get("teardown")
+        if isinstance(session_a_process.get("unit_properties"), dict)
+        else None
+    )
+    require(
+        session_a_process.get("returncode") == 0
+        and session_a_process.get("unit") == session_a_unit
+        and session_a_process.get("boundary")
+        == receipt["offline_boundary"].get("session_a")
+        and parse_json(
+            session_a_stdout.encode("utf-8"),
+            "receipt Session A process stdout",
+        )
+        == session_a_report
+        and session_a_process.get("stdout_sha256")
+        == sha256_bytes(session_a_stdout.encode("utf-8"))
+        and session_a_process.get("stderr_sha256")
+        == sha256_bytes(session_a_stderr.encode("utf-8"))
+        and isinstance(session_a_process_teardown, dict)
+        and session_a_process_teardown.get("status") == "PASS",
+        "SUCCESS_SESSION_A_PROCESS_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"process_report_boundary_teardown_join": True},
+        {"unit": session_a_process.get("unit")},
+    )
+    validate_offline_unit_teardown_record(
+        session_a_process_teardown, unit=session_a_unit
+    )
+    terminal = read_canonical_receipt_artifact(
+        artifact_root, "session-b-terminal.v1.json"
+    )
+    require(
+        terminal == session_b.get("report")
+        and session_b.get("report_sha256")
+        == sha256_bytes(canonical_bytes(terminal)),
+        "SUCCESS_SESSION_B_TERMINAL_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"receipt_terminal_join": True},
+        {"joined": terminal == session_b.get("report")},
+    )
+    session = terminal.get("session")
+    host_process = (
+        session.get("host_process") if isinstance(session, dict) else None
+    )
+    require(
+        isinstance(host_process, dict)
+        and isinstance(host_process.get("transient_unit"), str)
+        and UNIT_PATTERN.fullmatch(host_process["transient_unit"])
+        is not None,
+        "SUCCESS_SESSION_B_UNIT_INVALID",
+        "evidence-validation",
+        {"terminal_unit": "canonical"},
+        {"host_process": host_process},
+    )
+    unit = host_process["transient_unit"]
+    nonce = session.get("run_nonce")
+    title = receipt["x11"].get("title")
+    require(
+        isinstance(nonce, str)
+        and isinstance(title, str)
+        and bool(title)
+        and unit != session_a_unit,
+        "SUCCESS_SESSION_B_IDENTITY_INVALID",
+        "evidence-validation",
+        {"nonce_and_title": True},
+        {"nonce": nonce, "title": title},
+    )
+    validate_session_b(
+        canonical_bytes(terminal), binary, unit, nonce
+    )
+    require(
+        all(
+            session[f"{role}_process"].get("cgroup_path")
+            == f"/system.slice/{unit}.service"
+            for role in ("host", "worker")
+        ),
+        "SUCCESS_SESSION_B_CGROUP_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "unit": unit,
+            "control_group": f"/system.slice/{unit}.service",
+        },
+        {"session": session},
+    )
+    initial = read_canonical_receipt_artifact(
+        artifact_root, "session-b-initial-checkpoint.v1.json"
+    )
+    updated = read_canonical_receipt_artifact(
+        artifact_root, "session-b-updated-checkpoint.v1.json"
+    )
+    validate_window_checkpoint(
+        initial,
+        checkpoint="initial-count-0-visible",
+        run_nonce=nonce,
+        title=title,
+        binary=binary,
+        unit=unit,
+    )
+    validate_window_checkpoint(
+        updated,
+        checkpoint="updated-count-1-visible",
+        run_nonce=nonce,
+        title=title,
+        binary=binary,
+        unit=unit,
+    )
+    validate_session_b_checkpoint_join(initial, updated, terminal)
+    captures = read_canonical_receipt_artifact(
+        artifact_root, "window-captures.v1.json"
+    )
+    for label, checkpoint in (
+        ("initial", initial),
+        ("updated", updated),
+    ):
+        capture = captures.get(label)
+        image_name = f"{label}-window.png"
+        image_raw = read_regular(
+            artifact_root / image_name,
+            MAX_OUTPUT_BYTES,
+            f"receipt {label} window capture",
+        )
+        require(
+            isinstance(capture, dict)
+            and image_raw.startswith(b"\x89PNG\r\n\x1a\n")
+            and capture.get("sha256") == sha256_bytes(image_raw)
+            and capture.get("frame_sha256")
+            == checkpoint.get("frame_sha256")
+            and capture.get("projection_sha256")
+            == sha256_bytes(canonical_bytes(checkpoint.get("projection")))
+            and capture.get("window_id")
+            == receipt["x11"].get("window_id"),
+            "SUCCESS_SESSION_B_CAPTURE_JOIN_INVALID",
+            "evidence-validation",
+            {"label": label, "checkpoint_png_window_join": True},
+            {"label": label, "capture": capture},
+        )
+
+    process = read_canonical_receipt_artifact(
+        artifact_root, "session-b-process.v1.json"
+    )
+    process_lines = parse_live_json_lines(
+        str(process.get("stdout", "")).encode("utf-8"),
+        "receipt Session B process stdout",
+    )
+    terminal_lines = [
+        item for item in process_lines if item.get("format") == FORMAT_RECEIPT
+    ]
+    initial_lines = [
+        item
+        for item in process_lines
+        if item.get("format")
+        == "exact-developer-pixel-proof-checkpoint-v1"
+        and item.get("checkpoint") == "initial-count-0-visible"
+    ]
+    updated_lines = [
+        item
+        for item in process_lines
+        if item.get("format")
+        == "exact-developer-pixel-proof-checkpoint-v1"
+        and item.get("checkpoint") == "updated-count-1-visible"
+    ]
+    process_teardown = (
+        process.get("unit_properties", {}).get("teardown")
+        if isinstance(process.get("unit_properties"), dict)
+        else None
+    )
+    require(
+        process.get("returncode") == 0
+        and process.get("unit") == unit
+        and process.get("boundary")
+        == receipt["offline_boundary"].get("session_b")
+        and terminal_lines == [terminal]
+        and initial_lines == [initial]
+        and updated_lines == [updated]
+        and isinstance(process_teardown, dict)
+        and process_teardown.get("status") == "PASS"
+        and process.get("stdout_sha256")
+        == sha256_bytes(str(process.get("stdout", "")).encode("utf-8"))
+        and process.get("stderr_sha256")
+        == sha256_bytes(str(process.get("stderr", "")).encode("utf-8")),
+        "SUCCESS_SESSION_B_PROCESS_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"process_terminal_boundary_teardown_join": True},
+        {
+            "unit": process.get("unit"),
+            "terminal_count": len(terminal_lines),
+            "initial_count": len(initial_lines),
+            "updated_count": len(updated_lines),
+        },
+    )
+    validate_offline_unit_teardown_record(
+        process_teardown, unit=unit
+    )
+
+    tools = read_canonical_receipt_artifact(
+        artifact_root, "presenter-tool-identities.v1.json"
+    )
+    tool_reattest = read_canonical_receipt_artifact(
+        artifact_root, "presenter-tool-reattest.v1.json"
+    )
+    installed_paths = read_canonical_receipt_artifact(
+        artifact_root, "presenter-installed-paths.v1.json"
+    )
+    listener = read_canonical_receipt_artifact(
+        artifact_root, "vnc-listener.v1.json"
+    )
+    teardown = read_canonical_receipt_artifact(
+        artifact_root, "teardown.v1.json"
+    )
+    workspace_artifact = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    mutable_cleanup = read_canonical_receipt_artifact(
+        artifact_root, "mutable-root-cleanup.v1.json"
+    )
+    root_control_identity_artifact = read_canonical_receipt_artifact(
+        artifact_root, "root-control-namespace.v1.json"
+    )
+    root_control_cleanup = read_canonical_receipt_artifact(
+        artifact_root, "root-control-cleanup.v1.json"
+    )
+    x11 = receipt["x11"]
+    xvnc = x11.get("xvnc")
+    xfce = x11.get("xfce")
+    xvnc_tool = tools.get("xvnc")
+    xvnc_process = (
+        xvnc.get("process") if isinstance(xvnc, dict) else None
+    )
+    rfb_port = x11.get("rfb_port")
+    listeners = listener.get("listeners")
+    loopback = {
+        "0100007F",
+        "00000000000000000000000001000000",
+        "0000000000000000FFFF00000100007F",
+    }
+    valid_listeners = (
+        isinstance(listeners, list)
+        and bool(listeners)
+        and all(
+            isinstance(item, dict)
+            and item.get("address") in loopback
+            and item.get("port") == rfb_port
+            and item.get("table") in {"tcp", "tcp6"}
+            and isinstance(item.get("inode"), str)
+            and bool(item["inode"])
+            and isinstance(item.get("process_descriptors"), list)
+            and bool(item["process_descriptors"])
+            for item in listeners
+        )
+    )
+    argv = xvnc.get("argv") if isinstance(xvnc, dict) else None
+    port_index = (
+        argv.index("-rfbport")
+        if isinstance(argv, list) and "-rfbport" in argv
+        else -1
+    )
+    unit_teardowns = teardown.get("units")
+    installed_xvnc = [
+        item
+        for item in installed_paths.get("records", [])
+        if isinstance(item, dict)
+        and isinstance(xvnc_tool, dict)
+        and item.get("path") == xvnc_tool.get("path")
+    ]
+    xvnc_unit = xvnc.get("unit") if isinstance(xvnc, dict) else None
+    xfce_unit = xfce.get("unit") if isinstance(xfce, dict) else None
+    expected_presenter_units = {xvnc_unit, xfce_unit}
+    presenter_teardown_by_unit = (
+        {
+            item.get("unit"): item
+            for item in unit_teardowns
+            if isinstance(item, dict)
+        }
+        if isinstance(unit_teardowns, list)
+        else {}
+    )
+    surviving_units = teardown.get("surviving_units")
+    surviving_unit_by_name = (
+        {
+            item.get("unit"): item
+            for item in surviving_units
+            if isinstance(item, dict)
+        }
+        if isinstance(surviving_units, list)
+        else {}
+    )
+    expected_all_units = {
+        session_a_unit,
+        unit,
+        xvnc_unit,
+        xfce_unit,
+    }
+    unit_sets_exact = (
+        all(
+            isinstance(name, str)
+            and UNIT_PATTERN.fullmatch(name) is not None
+            for name in expected_all_units
+        )
+        and len(expected_all_units) == 4
+        and isinstance(unit_teardowns, list)
+        and len(unit_teardowns) == 2
+        and len(presenter_teardown_by_unit) == 2
+        and set(presenter_teardown_by_unit)
+        == expected_presenter_units
+        and isinstance(surviving_units, list)
+        and len(surviving_units) == 4
+        and len(surviving_unit_by_name) == 4
+        and set(surviving_unit_by_name) == expected_all_units
+    )
+    require(
+        unit_sets_exact,
+        "SUCCESS_TEARDOWN_UNIT_SET_INVALID",
+        "evidence-validation",
+        {
+            "offline": sorted([session_a_unit, unit]),
+            "presenter": sorted(
+                name
+                for name in expected_presenter_units
+                if isinstance(name, str)
+            ),
+        },
+        {
+            "units": (
+                [
+                    item.get("unit")
+                    for item in surviving_units
+                    if isinstance(item, dict)
+                ]
+                if isinstance(surviving_units, list)
+                else surviving_units
+            )
+        },
+    )
+    for offline_unit, offline_teardown in (
+        (session_a_unit, session_a_process_teardown),
+        (unit, process_teardown),
+    ):
+        wrapper = surviving_unit_by_name[offline_unit]
+        require(
+            isinstance(wrapper, dict)
+            and set(wrapper) == {"status", "teardown", "unit"}
+            and wrapper.get("status") == "PASS"
+            and wrapper.get("teardown") == offline_teardown,
+            "SUCCESS_OFFLINE_UNIT_TEARDOWN_JOIN_INVALID",
+            "evidence-validation",
+            {"unit": offline_unit, "process_artifact_join": True},
+            {"proof": wrapper},
+        )
+        validate_offline_unit_teardown_record(
+            wrapper["teardown"], unit=offline_unit
+        )
+    for presenter_unit in sorted(expected_presenter_units):
+        proof = presenter_teardown_by_unit[presenter_unit]
+        require(
+            surviving_unit_by_name[presenter_unit] == proof,
+            "SUCCESS_PRESENTER_UNIT_TEARDOWN_JOIN_INVALID",
+            "evidence-validation",
+            {"unit": presenter_unit, "teardown_artifact_join": True},
+            {
+                "unit_record": proof,
+                "surviving_unit_record":
+                    surviving_unit_by_name[presenter_unit],
+            },
+        )
+        validate_presenter_unit_teardown_record(
+            proof, unit=presenter_unit
+        )
+    require(
+        isinstance(xvnc, dict)
+        and isinstance(xfce, dict)
+        and xvnc.get("control_group")
+        == f"/system.slice/{xvnc_unit}.service"
+        and xfce.get("control_group")
+        == f"/system.slice/{xfce_unit}.service",
+        "SUCCESS_PRESENTER_START_TEARDOWN_IDENTITY_INVALID",
+        "evidence-validation",
+        {"exact_start_control_groups": True},
+        {"xvnc": xvnc, "xfce": xfce},
+    )
+    validate_terminal_process_teardown_records(
+        teardown.get("surviving_processes"),
+        session_a=session_a_session,
+        session_b=session,
+    )
+    workspace_identities = workspace_artifact.get("identities")
+    workspace_paths = workspace_artifact.get("paths")
+    cleanup_roots = mutable_cleanup.get("roots")
+    cleanup_identities = (
+        [
+            item.get("identity")
+            for item in cleanup_roots
+            if isinstance(item, dict) and item.get("removed") is True
+        ]
+        if isinstance(cleanup_roots, list)
+        else []
+    )
+    require(
+        set(workspace_artifact) == {"identities", "paths"}
+        and isinstance(workspace_identities, list)
+        and len(workspace_identities) == 3
+        and all(
+            isinstance(item, dict)
+            and set(item)
+            == {"device", "gid", "inode", "mode", "path", "uid"}
+            for item in workspace_identities
+        )
+        and len(
+            {canonical_bytes(item) for item in workspace_identities}
+        )
+        == len(workspace_identities)
+        and isinstance(workspace_paths, dict)
+        and set(workspace_paths)
+        == {"cargo_home", "manifest", "target", "vendor", "workspace"}
+        and all(
+            isinstance(path, str) and Path(path).is_absolute()
+            for path in workspace_paths.values()
+        )
+        and {
+            item["path"] for item in workspace_identities
+        }
+        == {
+            workspace_paths["workspace"],
+            workspace_paths["cargo_home"],
+            workspace_paths["target"],
+        }
+        and mutable_cleanup.get("status") == "PASS"
+        and set(mutable_cleanup) == {"roots", "status"}
+        and isinstance(cleanup_roots, list)
+        and all(
+            isinstance(item, dict)
+            and set(item) == {"identity", "removed"}
+            and item.get("removed") is True
+            and isinstance(item.get("identity"), dict)
+            for item in cleanup_roots
+        )
+        and len(cleanup_roots) == len(workspace_identities)
+        and len(cleanup_identities) == len(workspace_identities)
+        and sorted(
+            canonical_bytes(item) for item in cleanup_identities
+        )
+        == sorted(
+            canonical_bytes(item) for item in workspace_identities
+        ),
+        "SUCCESS_MUTABLE_ROOT_CLEANUP_JOIN_INVALID",
+        "evidence-validation",
+        {"workspace_identities_removed_exactly_once": True},
+        {
+            "workspace_identities": workspace_identities,
+            "cleanup_roots": cleanup_roots,
+        },
+    )
+    root_control_path = root_control_identity_artifact.get("path")
+    require(
+        set(root_control_identity_artifact)
+        == {"device", "inode", "mode", "path", "uid"}
+        and _positive_integer(
+            root_control_identity_artifact.get("device")
+        )
+        and _positive_integer(
+            root_control_identity_artifact.get("inode")
+        )
+        and type(root_control_identity_artifact.get("mode")) is int
+        and root_control_identity_artifact.get("mode") == 0o711
+        and type(root_control_identity_artifact.get("uid")) is int
+        and root_control_identity_artifact.get("uid") == 0
+        and isinstance(root_control_path, str)
+        and re.fullmatch(
+            r"/run/expose-llp0147-[0-9a-f]{16}",
+            root_control_path,
+        )
+        is not None
+        and set(root_control_cleanup)
+        == {"identity", "path", "removed"}
+        and root_control_cleanup.get("identity")
+        == root_control_identity_artifact
+        and root_control_cleanup.get("path")
+        == root_control_path
+        and root_control_cleanup.get("removed") is True,
+        "SUCCESS_ROOT_CONTROL_CLEANUP_JOIN_INVALID",
+        "evidence-validation",
+        {"creation_identity_removed": True},
+        {
+            "creation": root_control_identity_artifact,
+            "cleanup": root_control_cleanup,
+        },
+    )
+    require(
+        teardown == receipt["teardown"]
+        and isinstance(xvnc, dict)
+        and xvnc.get("status") == "active"
+        and isinstance(xvnc_tool, dict)
+        and tool_reattest.get("status") == "PASS"
+        and tool_reattest.get("identities") == tools
+        and len(installed_xvnc) == 1
+        and installed_xvnc[0].get("kind") == "regular"
+        and installed_xvnc[0].get("sha256")
+        == xvnc_tool.get("sha256")
+        and isinstance(tools.get("scrot"), dict)
+        and captures["initial"].get("capture_tool_sha256")
+        == tools["scrot"].get("sha256")
+        and captures["updated"].get("capture_tool_sha256")
+        == tools["scrot"].get("sha256")
+        and isinstance(xvnc_process, dict)
+        and xvnc.get("main_pid") == xvnc_process.get("pid")
+        and xvnc_process.get("executable") == xvnc_tool.get("path")
+        and xvnc_process.get("executable_sha256")
+        == xvnc_tool.get("sha256")
+        and listener.get("pid") == xvnc.get("main_pid")
+        and listener.get("port") == rfb_port
+        and listener.get("loopback_connect") == "PASS"
+        and isinstance(listener.get("x11_unix_sockets"), list)
+        and bool(listener["x11_unix_sockets"])
+        and valid_listeners
+        and port_index >= 0
+        and len(argv) > port_index + 1
+        and argv[port_index + 1] == str(rfb_port)
+        and argv[0] == xvnc_tool.get("path")
+        and len(argv) > 1
+        and argv[1] == x11.get("display")
+        and "-localhost" in argv
+        and argv[argv.index("-localhost") + 1] == "yes"
+        and "-SecurityTypes" in argv
+        and argv[argv.index("-SecurityTypes") + 1] == "VncAuth"
+        and "-nolisten" in argv
+        and argv[argv.index("-nolisten") + 1] == "tcp",
+        "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "xvnc_tool_process_listener_rfb_and_teardown_join": True,
+            "session_unit_process_teardown_join": True,
+        },
+        {
+            "xvnc": xvnc,
+            "xfce": xfce,
+            "listener": listener,
+            "presenter_teardowns": presenter_teardown_by_unit,
+        },
+    )
+
+
+def validate_receipt(
+    value: Any, *, artifact_root: Path | None = None
+) -> dict[str, Any]:
+    require(
+        isinstance(value, dict),
+        "RECEIPT_SCHEMA_INVALID",
+        "evidence-validation",
+        {"object": True},
+        {"type": type(value).__name__},
+    )
+    reject_credit_labels(value)
+    require(
+        value.get("format") == FORMAT_RECEIPT
+        and value.get("evidence_class") == EVIDENCE_CLASS
+        and all(value.get(key) is expected for key, expected in NONCREDIT_FIELDS.items()),
+        "RECEIPT_NONCREDIT_BARRIER_INVALID",
+        "evidence-validation",
+        {
+            "format": FORMAT_RECEIPT,
+            "evidence_class": EVIDENCE_CLASS,
+            **NONCREDIT_FIELDS,
+        },
+        {
+            "format": value.get("format"),
+            "evidence_class": value.get("evidence_class"),
+            **{key: value.get(key) for key in NONCREDIT_FIELDS},
+        },
+    )
+    require(
+        value.get("observation_name") in {OBSERVATION_NAME, "not applicable"},
+        "RECEIPT_OBSERVATION_NAME_INVALID",
+        "evidence-validation",
+        {"observation_name": OBSERVATION_NAME},
+        {"observation_name": value.get("observation_name")},
+    )
+    outcome = value.get("outcome")
+    require(
+        outcome
+        in {
+            "Developer pixel round trip",
+            "Reproducible blocker",
+            "Ceiling stop",
+        },
+        "RECEIPT_OUTCOME_INVALID",
+        "evidence-validation",
+        {
+            "outcomes": [
+                "Ceiling stop",
+                "Developer pixel round trip",
+                "Reproducible blocker",
+            ]
+        },
+        {"outcome": outcome},
+    )
+    if outcome == "Developer pixel round trip":
+        required_objects = (
+            "artifacts",
+            "authority",
+            "binary",
+            "external_transport",
+            "input_inventory",
+            "offline_boundary",
+            "operator_attestation",
+            "presenter",
+            "session_a",
+            "session_b",
+            "teardown",
+            "x11",
+        )
+        missing = [
+            name
+            for name in required_objects
+            if not isinstance(value.get(name), dict) or not value.get(name)
+        ]
+        require(
+            not missing
+            and value["session_a"].get("status") == "PASS"
+            and value["session_b"].get("status") == "PASS"
+            and value["teardown"].get("status") == "PASS"
+            and isinstance(
+                value["teardown"].get("surviving_processes"), list
+            )
+            and bool(value["teardown"]["surviving_processes"])
+            and all(
+                isinstance(item, dict) and item.get("gone") is True
+                for item in value["teardown"]["surviving_processes"]
+            )
+            and isinstance(value["teardown"].get("surviving_units"), list)
+            and bool(value["teardown"]["surviving_units"])
+            and all(
+                isinstance(item, dict) and item.get("status") == "PASS"
+                for item in value["teardown"]["surviving_units"]
+            )
+            and value["teardown"].get("display_socket_gone") is True
+            and value["teardown"].get("listener_gone") is True
+            and value["teardown"].get("mutable_roots_removed") is True
+            and value["teardown"].get("root_control_removed") is True
+            and value["teardown"].get("x11_window_gone") is True
+            and value["presenter"].get("plan_exact") is True
+            and value["presenter"].get("installed_count") == PRESENTER_ENTRY_COUNT
+            and value["offline_boundary"].get("verified") is True
+            and value["artifacts"].get("sha256sums_finalized") is True
+            and value["operator_attestation"].get("observed_initial") is True
+            and value["operator_attestation"].get("observed_update") is True
+            and value["operator_attestation"].get("native_pointer") is True
+            and value["operator_attestation"].get("closed") is True,
+            "SUCCESS_RECEIPT_INCOMPLETE",
+            "evidence-validation",
+            {"complete_success_evidence": True},
+            {"missing_objects": missing},
+        )
+        require(
+            value.get("observation_name") == OBSERVATION_NAME,
+            "SUCCESS_OBSERVATION_NAME_INVALID",
+            "evidence-validation",
+            {"observation_name": OBSERVATION_NAME},
+            {"observation_name": value.get("observation_name")},
+        )
+        external = value["external_transport"]
+        require(
+            set(external) == {"close", "start", "status"}
+            and external.get("status") == "PASS"
+            and isinstance(external.get("start"), dict)
+            and isinstance(external.get("close"), dict),
+            "SUCCESS_TRANSPORT_INVALID",
+            "evidence-validation",
+            {"exact_start_close_join": True},
+            {"external_transport": external},
+        )
+        start = external["start"]
+        session_b_report = value["session_b"].get("report")
+        session_b_session = (
+            session_b_report.get("session")
+            if isinstance(session_b_report, dict)
+            else None
+        )
+        receipt_nonce = (
+            session_b_session.get("run_nonce")
+            if isinstance(session_b_session, dict)
+            else None
+        )
+        receipt_rfb_port = value["x11"].get("rfb_port")
+        require(
+            isinstance(receipt_nonce, str)
+            and re.fullmatch(r"[0-9a-f]{64}", receipt_nonce) is not None
+            and isinstance(receipt_rfb_port, int)
+            and start.get("nonce") == receipt_nonce
+            and start.get("remote_port") == receipt_rfb_port,
+            "SUCCESS_TRANSPORT_SESSION_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "start_nonce_equals_session_b_nonce": True,
+                "start_remote_port_equals_presenter_rfb_port": True,
+            },
+            {
+                "session_b_nonce": receipt_nonce,
+                "start_nonce": start.get("nonce"),
+                "presenter_rfb_port": receipt_rfb_port,
+                "start_remote_port": start.get("remote_port"),
+            },
+        )
+        admitted_start = validate_transport_start(
+            start,
+            nonce=start.get("nonce", ""),
+            remote_port=start.get("remote_port", -1),
+        )
+        admitted_close = validate_transport_close(
+            external["close"], start=admitted_start
+        )
+        require(
+            artifact_root is not None,
+            "SUCCESS_TRANSPORT_ARTIFACT_ROOT_MISSING",
+            "evidence-validation",
+            {"artifact_root": True},
+            {"artifact_root": False},
+        )
+        assert artifact_root is not None
+        artifact_values: dict[str, Any] = {}
+        for name, expected in (
+            ("external-transport-start.v1.json", admitted_start),
+            ("external-transport-close.v1.json", admitted_close),
+        ):
+            raw = read_regular(
+                artifact_root / name,
+                MAX_INPUT_BYTES,
+                f"success transport artifact {name}",
+            )
+            parsed = parse_json(raw, name)
+            require(
+                canonical_bytes(parsed) == raw and parsed == expected,
+                "SUCCESS_TRANSPORT_ARTIFACT_INVALID",
+                "evidence-validation",
+                {"name": name, "canonical_and_receipt_equal": True},
+                {
+                    "name": name,
+                    "canonical": canonical_bytes(parsed) == raw,
+                    "receipt_equal": parsed == expected,
+                },
+            )
+            artifact_values[name] = parsed
+        validate_session_b_receipt_artifacts(value, artifact_root)
+    elif outcome == "Reproducible blocker":
+        blocker = value.get("blocker")
+        require(
+            isinstance(blocker, dict)
+            and set(blocker)
+            >= {
+                "code",
+                "expected",
+                "next_experiment",
+                "observed",
+                "phase",
+                "retained_log",
+            }
+            and all(
+                blocker.get(name)
+                for name in ("code", "next_experiment", "phase", "retained_log")
+            ),
+            "BLOCKER_RECEIPT_INCOMPLETE",
+            "evidence-validation",
+            {
+                "blocker_fields": [
+                    "code",
+                    "expected",
+                    "next_experiment",
+                    "observed",
+                    "phase",
+                    "retained_log",
+                ]
+            },
+            {"blocker": blocker},
+        )
+    else:
+        ceiling = value.get("ceiling")
+        require(
+            isinstance(ceiling, dict)
+            and set(ceiling)
+            >= {"charged_person_hours", "earliest_unmet", "last_satisfied"},
+            "CEILING_RECEIPT_INCOMPLETE",
+            "evidence-validation",
+            {
+                "ceiling_fields": [
+                    "charged_person_hours",
+                    "earliest_unmet",
+                    "last_satisfied",
+                ]
+            },
+            {"ceiling": ceiling},
+        )
+    return value
+
+
+def base_receipt(outcome: str) -> dict[str, Any]:
+    return {
+        "evidence_class": EVIDENCE_CLASS,
+        "format": FORMAT_RECEIPT,
+        **NONCREDIT_FIELDS,
+        "observation_name": (
+            OBSERVATION_NAME if outcome == "Developer pixel round trip" else "not applicable"
+        ),
+        "outcome": outcome,
+    }
+
+
+def directory_flags() -> int:
+    return os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+
+
+def write_exclusive(path: Path, raw: bytes, mode: int = 0o600) -> None:
+    descriptor = os.open(
+        path,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+        mode,
+    )
+    try:
+        os.fchmod(descriptor, mode)
+        with os.fdopen(descriptor, "wb", closefd=False) as destination:
+            destination.write(raw)
+            destination.flush()
+            os.fsync(destination.fileno())
+    finally:
+        os.close(descriptor)
+    parent = os.open(path.parent, directory_flags())
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+class EvidenceDirectory:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.metadata = path.lstat()
+
+    @classmethod
+    def create(cls, path: Path, started: Mapping[str, Any]) -> "EvidenceDirectory":
+        require(
+            path.is_absolute()
+            and Path(os.path.normpath(str(path))) == path
+            and path.parent.resolve(strict=True) == path.parent
+            and path.parent.is_dir()
+            and not path.parent.is_symlink()
+            and not path.exists()
+            and not path.is_symlink(),
+            "EVIDENCE_ROOT_INVALID",
+            "evidence-start",
+            {"exclusive_canonical_root": True},
+            {"path": str(path)},
+        )
+        path.mkdir(mode=0o700)
+        evidence = cls(path)
+        evidence.write_json("started.v1.json", started)
+        return evidence
+
+    def verify(self) -> None:
+        current = self.path.lstat()
+        require(
+            stat.S_ISDIR(current.st_mode)
+            and (current.st_dev, current.st_ino)
+            == (self.metadata.st_dev, self.metadata.st_ino),
+            "EVIDENCE_ROOT_CHANGED",
+            "evidence-write",
+            {"same_inode": True},
+            {"path": str(self.path)},
+        )
+
+    def write_json(self, name: str, value: Any) -> None:
+        self.verify()
+        require(
+            name not in {"", ".", ".."} and "/" not in name,
+            "EVIDENCE_NAME_INVALID",
+            "evidence-write",
+            {"single_component": True},
+            {"name": name},
+        )
+        write_exclusive(self.path / name, canonical_bytes(value))
+        self.verify()
+
+    def write_bytes(self, name: str, raw: bytes) -> None:
+        self.verify()
+        require(
+            name not in {"", ".", ".."}
+            and "/" not in name
+            and len(raw) <= MAX_OUTPUT_BYTES,
+            "EVIDENCE_NAME_INVALID",
+            "evidence-write",
+            {"single_component_bounded": True},
+            {"name": name, "bytes": len(raw)},
+        )
+        write_exclusive(self.path / name, raw)
+        self.verify()
+
+    def finalize(self, receipt: Mapping[str, Any]) -> None:
+        validated = validate_receipt(dict(receipt), artifact_root=self.path)
+        self.write_json("receipt.v1.json", validated)
+        self.write_json(
+            "run-complete",
+            {"completed_at": utc_now(), "format": FORMAT_COMPLETE},
+        )
+        records: list[str] = []
+        for entry in sorted(os.scandir(self.path), key=lambda item: item.name):
+            if entry.name == "SHA256SUMS":
+                continue
+            metadata = entry.stat(follow_symlinks=False)
+            require(
+                stat.S_ISREG(metadata.st_mode),
+                "EVIDENCE_ARTIFACT_NOT_REGULAR",
+                "evidence-finalization",
+                {"regular": True},
+                {"name": entry.name},
+            )
+            records.append(f"{sha256_file(Path(entry.path))}  {entry.name}\n")
+        write_exclusive(self.path / "SHA256SUMS", "".join(records).encode("ascii"))
+
+
+def validate_evidence_directory(path: Path) -> dict[str, Any]:
+    require(
+        path.is_dir() and not path.is_symlink(),
+        "EVIDENCE_DIRECTORY_INVALID",
+        "evidence-validation",
+        {"directory": True},
+        {"path": str(path)},
+    )
+    receipt_raw = read_regular(path / "receipt.v1.json", MAX_INPUT_BYTES, "receipt")
+    receipt = validate_receipt(
+        parse_json(receipt_raw, "receipt"), artifact_root=path
+    )
+    started = parse_json(
+        read_regular(path / "started.v1.json", MAX_INPUT_BYTES, "started record"),
+        "started record",
+    )
+    require(
+        isinstance(started, dict)
+        and started.get("format") == FORMAT_STARTED
+        and started.get("evidence_class") == EVIDENCE_CLASS
+        and all(started.get(name) is expected for name, expected in NONCREDIT_FIELDS.items())
+        and isinstance(started.get("started_at"), str),
+        "STARTED_RECORD_INVALID",
+        "evidence-validation",
+        {"format": FORMAT_STARTED, "noncredit": True},
+        {"started": started},
+    )
+    complete = parse_json(
+        read_regular(path / "run-complete", MAX_INPUT_BYTES, "completion marker"),
+        "completion marker",
+    )
+    require(
+        isinstance(complete, dict)
+        and set(complete) == {"completed_at", "format"}
+        and complete.get("format") == FORMAT_COMPLETE
+        and isinstance(complete.get("completed_at"), str),
+        "RUN_COMPLETE_INVALID",
+        "evidence-validation",
+        {"format": FORMAT_COMPLETE},
+        {"run_complete": complete},
+    )
+    sums_raw = read_regular(path / "SHA256SUMS", MAX_INPUT_BYTES, "SHA256SUMS")
+    try:
+        require(
+            sums_raw.endswith(b"\n") and b"\r" not in sums_raw and b"\0" not in sums_raw,
+            "SHA256SUMS_INVALID",
+            "evidence-validation",
+            {"terminal_lf": True, "forbidden_controls": False},
+            {"terminal_lf": sums_raw.endswith(b"\n")},
+        )
+        lines = sums_raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "SHA256SUMS_INVALID",
+            "evidence-validation",
+            {"ascii": True},
+            {"error": str(exc)},
+        )
+    scanned = list(os.scandir(path))
+    nonregular = sorted(
+        item.name for item in scanned if not item.is_file(follow_symlinks=False)
+    )
+    require(
+        not nonregular,
+        "EVIDENCE_NONREGULAR_ENTRY",
+        "evidence-validation",
+        {"nonregular_entries": []},
+        {"nonregular_entries": nonregular},
+    )
+    expected_names = sorted(
+        item.name for item in scanned if item.name != "SHA256SUMS"
+    )
+    observed: dict[str, str] = {}
+    for line in lines:
+        require(
+            re.fullmatch(r"[0-9a-f]{64}  [^/]+", line) is not None,
+            "SHA256SUMS_INVALID",
+            "evidence-validation",
+            {"canonical_line": True},
+            {"line": line[:256]},
+        )
+        digest, name = line.split("  ", 1)
+        require(
+            name not in observed,
+            "SHA256SUMS_DUPLICATE",
+            "evidence-validation",
+            {"unique": True},
+            {"name": name},
+        )
+        observed[name] = digest
+    require(
+        sorted(observed) == expected_names
+        and all(sha256_file(path / name) == digest for name, digest in observed.items()),
+        "EVIDENCE_HASH_MISMATCH",
+        "evidence-validation",
+        {"names": expected_names, "hashes_match": True},
+        {"names": sorted(observed)},
+    )
+    canonical_lines = [
+        f"{sha256_file(path / name)}  {name}" for name in expected_names
+    ]
+    require(
+        lines == canonical_lines,
+        "SHA256SUMS_NONCANONICAL",
+        "evidence-validation",
+        {"sorted_exact_lines": canonical_lines},
+        {"lines": lines},
+    )
+    if receipt["outcome"] == "Reproducible blocker":
+        retained = receipt["blocker"]["retained_log"]
+        require(
+            retained in observed,
+            "BLOCKER_LOG_NOT_RETAINED",
+            "evidence-validation",
+            {"retained_log": retained},
+            {"artifacts": sorted(observed)},
+        )
+    return receipt
+
+
+def run_with_teardown(
+    operation: Callable[[], Any],
+    teardown: Callable[[], Any],
+) -> Any:
+    """Evidence/operation failure never bypasses targeted teardown."""
+
+    try:
+        result = operation()
+    except BaseException as operation_error:
+        try:
+            teardown()
+        except BaseException as teardown_error:
+            fail(
+                "TEARDOWN_FAILED_AFTER_OPERATION_FAILURE",
+                "teardown",
+                {"teardown": "PASS"},
+                {
+                    "operation_error": repr(operation_error)[:MAX_ERROR_BYTES],
+                    "teardown_error": repr(teardown_error)[:MAX_ERROR_BYTES],
+                },
+            )
+        raise
+    teardown()
+    return result
+
+
+def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> dict[str, Any]:
+    roots = {
+        "Expose": canonical_root(options.expose_root, "Expose", existing=True),
+        "Exact": canonical_root(options.exact_root, "Exact", existing=True),
+        "Cargo CAS": canonical_root(options.cargo_cas_root, "Cargo CAS", existing=True),
+        "native CAS": canonical_root(
+            options.native_cas_root, "native CAS", existing=True
+        ),
+        "workspace": canonical_root(options.workspace, "workspace", existing=False),
+        "Cargo home": canonical_root(options.cargo_home, "Cargo home", existing=False),
+        "target": canonical_root(options.target, "target", existing=False),
+        "evidence": canonical_root(options.evidence, "evidence", existing=False),
+    }
+    admit_nonoverlap(roots)
+    reject_injection_environment(os.environ)
+    expose, exact = admit_sources(
+        roots["Expose"],
+        roots["Exact"],
+        options.git,
+        options.expected_expose_commit,
+    )
+    authority = verify_authority(expose)
+    input_lock, graph = load_fixed_inputs(expose)
+    verify_dependency_manifests(input_lock, expose, exact)
+    cargo_closure = verify_cargo_closure(input_lock, roots["Cargo CAS"])
+    native = verify_native_closure(
+        input_lock,
+        expose.root,
+        roots["native CAS"],
+        physical=physical_native,
+    )
+    build_toolchain = admit_build_toolchain(
+        expose.root, physical=physical_native
+    )
+    presenter_raw = verify_identity(
+        expose.root / PRESENTER_MANIFEST,
+        PRESENTER_MANIFEST_SIZE,
+        PRESENTER_MANIFEST_SHA256,
+        "presenter manifest",
+    )
+    require(
+        expose.blob_id(PRESENTER_MANIFEST.as_posix()) == PRESENTER_MANIFEST_BLOB,
+        "PRESENTER_MANIFEST_BLOB_MISMATCH",
+        "presenter-manifest-verification",
+        {"git_blob": PRESENTER_MANIFEST_BLOB},
+        {"git_blob": expose.blob_id(PRESENTER_MANIFEST.as_posix())},
+    )
+    _, presenter = parse_presenter_manifest(presenter_raw)
+    return {
+        "Exact": {"commit": exact.commit, "tree": exact.tree},
+        "Expose": {"commit": expose.commit, "tree": expose.tree},
+        "authority": authority,
+        "build_toolchain": build_toolchain.evidence(),
+        "cargo_closure": str(cargo_closure),
+        "implementation_sources": implementation_identities(),
+        "native": native,
+        "presenter_entries": len(presenter),
+        "target_selection": graph["target_selection"],
+    }
+
+
+def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
+    """Re-admit source and all applicable V5/presenter bytes after a phase."""
+
+    expose_root = canonical_root(options.expose_root, "Expose", existing=True)
+    exact_root = canonical_root(options.exact_root, "Exact", existing=True)
+    cargo_cas = canonical_root(
+        options.cargo_cas_root, "Cargo CAS", existing=True
+    )
+    native_cas = canonical_root(
+        options.native_cas_root, "native CAS", existing=True
+    )
+    expose, exact = admit_sources(
+        expose_root,
+        exact_root,
+        options.git,
+        options.expected_expose_commit,
+    )
+    authority = verify_authority(expose)
+    input_lock, _ = load_fixed_inputs(expose)
+    verify_dependency_manifests(input_lock, expose, exact)
+    cargo_closure = verify_cargo_closure(input_lock, cargo_cas)
+    native = verify_native_closure(
+        input_lock, expose.root, native_cas, physical=True
+    )
+    toolchain = admit_build_toolchain(expose.root, physical=True)
+    presenter_raw = verify_identity(
+        expose.root / PRESENTER_MANIFEST,
+        PRESENTER_MANIFEST_SIZE,
+        PRESENTER_MANIFEST_SHA256,
+        "presenter manifest",
+    )
+    require(
+        expose.blob_id(PRESENTER_MANIFEST.as_posix()) == PRESENTER_MANIFEST_BLOB,
+        "PRESENTER_MANIFEST_BLOB_MISMATCH",
+        "presenter-manifest-verification",
+        {"git_blob": PRESENTER_MANIFEST_BLOB},
+        {"git_blob": expose.blob_id(PRESENTER_MANIFEST.as_posix())},
+    )
+    _, presenter = parse_presenter_manifest(presenter_raw)
+    return {
+        "Exact": {"commit": exact.commit, "tree": exact.tree},
+        "Expose": {"commit": expose.commit, "tree": expose.tree},
+        "authority": authority,
+        "build_toolchain": toolchain.evidence(),
+        "cargo_closure": str(cargo_closure),
+        "implementation_sources": implementation_identities(),
+        "native": native,
+        "presenter_entries": len(presenter),
+        "reattested_at": utc_now(),
+    }
+
+
+def execute_preflight(options: argparse.Namespace) -> int:
+    value = static_preflight(options, physical_native=False)
+    print(canonical_bytes({"status": "PREFLIGHT_PASS", **value}).decode(), end="")
+    return 0
+
+
+def execute_build_user_probe(options: argparse.Namespace) -> int:
+    """Re-run immutable admission as the exact unprivileged build user."""
+
+    reject_injection_environment(os.environ)
+    expose_root = canonical_root(options.expose_root, "Expose", existing=True)
+    exact_root = canonical_root(options.exact_root, "Exact", existing=True)
+    cargo_cas = canonical_root(
+        options.cargo_cas_root, "Cargo CAS", existing=True
+    )
+    native_cas = canonical_root(
+        options.native_cas_root, "native CAS", existing=True
+    )
+    admit_nonoverlap(
+        {
+            "Cargo CAS": cargo_cas,
+            "Exact": exact_root,
+            "Expose": expose_root,
+            "native CAS": native_cas,
+        }
+    )
+    expose, exact = admit_sources(
+        expose_root,
+        exact_root,
+        options.git,
+        options.expected_expose_commit,
+    )
+    verify_authority(expose)
+    input_lock, _ = load_fixed_inputs(expose)
+    verify_dependency_manifests(input_lock, expose, exact)
+    verify_cargo_closure(input_lock, cargo_cas)
+    verify_native_closure(input_lock, expose.root, native_cas, physical=True)
+    toolchain = admit_build_toolchain(expose.root, physical=True)
+    value = {
+        "effective_gid": os.getegid(),
+        "effective_uid": os.geteuid(),
+        "format": "exact-developer-build-user-access-v1",
+        "status": "PASS",
+        "toolchain": toolchain.evidence(),
+    }
+    print(canonical_bytes(value).decode(), end="")
+    return 0
+
+
+def execute_presenter_control_probe(options: argparse.Namespace) -> int:
+    manifest_raw = verify_identity(
+        options.expose_root / PRESENTER_MANIFEST,
+        PRESENTER_MANIFEST_SIZE,
+        PRESENTER_MANIFEST_SHA256,
+        "presenter manifest",
+    )
+    _, entries = parse_presenter_manifest(manifest_raw)
+    identities = verify_presenter_payload(
+        entries,
+        options.staged_root,
+        options.dpkg_deb,
+        CommandExecutor(),
+    )
+    value = {
+        "format": "expose-developer-presenter-control-identities-v1",
+        "identities": [
+            {
+                "architecture": item.architecture,
+                "filename": item.filename,
+                "package": item.package,
+                "version": item.version,
+            }
+            for item in identities
+        ],
+        "status": "PASS",
+    }
+    print(canonical_bytes(value).decode(), end="")
+    return 0
+
+
+def execute_session_b_child(options: argparse.Namespace) -> int:
+    """Run the two Xauthority probes, then the fixed attended binary."""
+
+    environment = {
+        "DISPLAY": options.display,
+        "HOME": str(options.home),
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": "",
+        "TZ": "UTC",
+        "XAUTHORITY": str(options.wrong_xauthority),
+    }
+    executor = CommandExecutor()
+    wrong = executor.run(
+        x11_boundary_probe_argv(options.xdpyinfo, options.display),
+        environment=environment,
+        cwd=options.home,
+        timeout=30,
+    )
+    require(
+        wrong.returncode != 0,
+        "WRONG_XAUTHORITY_UNEXPECTEDLY_ADMITTED",
+        "x11-preflight",
+        {"wrong_authority_exit": "nonzero"},
+        {"exit": wrong.returncode},
+    )
+    environment["XAUTHORITY"] = str(options.xauthority)
+    correct = executor.run(
+        x11_boundary_probe_argv(options.xdpyinfo, options.display),
+        environment=environment,
+        cwd=options.home,
+        timeout=30,
+    )
+    require(
+        correct.returncode == 0,
+        "CORRECT_XAUTHORITY_REJECTED",
+        "x11-preflight",
+        {"correct_authority_exit": 0},
+        {
+            "exit": correct.returncode,
+            "stderr_sha256": sha256_bytes(correct.stderr),
+        },
+    )
+    proof = {
+        "correct_authority": {
+            "exit": correct.returncode,
+            "stdout_sha256": sha256_bytes(correct.stdout),
+        },
+        "format": "expose-developer-xauthority-proof-v1",
+        "wrong_authority": {
+            "exit": wrong.returncode,
+            "stderr_sha256": sha256_bytes(wrong.stderr),
+        },
+    }
+    os.write(1, canonical_bytes(proof))
+    argv = fixed_integration_argv(
+        options.binary, "window", run_nonce=options.run_nonce
+    )
+    try:
+        process = subprocess.Popen(
+            argv,
+            cwd=str(options.home),
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            close_fds=True,
+        )
+        return process.wait(timeout=3600)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        fail(
+            "SESSION_B_EXECUTION_FAILED",
+            "attended-session",
+            {"completed": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+
+
+def parse_lsof_listener(
+    raw: bytes, *, pid: int, port: int
+) -> dict[str, Any]:
+    try:
+        lines = raw.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "TUNNEL_LISTENER_PROOF_INVALID",
+            "external-transport",
+            {"utf8": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    pid_lines = [line for line in lines if line == f"p{pid}"]
+    descriptors = sorted(
+        line[1:] for line in lines if re.fullmatch(r"f[0-9]+", line)
+    )
+    families = sorted(
+        line[1:] for line in lines if line in {"tIPv4", "tIPv6"}
+    )
+    protocols = sorted(
+        line[1:] for line in lines if line in {"PTCP"}
+    )
+    endpoints = [
+        line[1:]
+        for line in lines
+        if line.startswith("n") and f"127.0.0.1:{port}" in line
+    ]
+    require(
+        len(pid_lines) == 1
+        and bool(descriptors)
+        and bool(endpoints)
+        and families == ["IPv4"]
+        and protocols == ["TCP"]
+        and "TST=LISTEN" in lines,
+        "TUNNEL_LISTENER_PROOF_INVALID",
+        "external-transport",
+        {"pid": pid, "loopback_port": port, "family": "IPv4", "protocol": "TCP"},
+        {
+            "descriptors": descriptors,
+            "endpoints": endpoints,
+            "families": families,
+            "protocols": protocols,
+            "pid_lines": pid_lines,
+        },
+    )
+    return {
+        "address": "127.0.0.1",
+        "family": "IPv4",
+        "port": port,
+        "protocol": "TCP",
+        "process_descriptors": descriptors,
+        "process_pid": pid,
+    }
+
+
+def require_lsof_listener_absent(
+    result: subprocess.CompletedProcess[bytes], *, phase: str
+) -> None:
+    """Distinguish lsof's no-match exit from an invocation/parse failure."""
+
+    require(
+        result.returncode == 1
+        and result.stdout == b""
+        and result.stderr == b"",
+        "TUNNEL_LISTENER_ABSENCE_INVALID",
+        "external-transport",
+        {"phase": phase, "lsof_exit": 1, "stdout": "", "stderr": ""},
+        {
+            "phase": phase,
+            "exit": result.returncode,
+            "stdout": result.stdout.decode("utf-8", "replace")[:MAX_ERROR_BYTES],
+            "stderr": result.stderr.decode("utf-8", "replace")[:MAX_ERROR_BYTES],
+        },
+    )
+
+
+def execute_tunnel(options: argparse.Namespace) -> int:
+    """Own one local Mac SSH tunnel and emit joined canonical proofs."""
+
+    require(
+        re.fullmatch(r"[0-9a-f]{64}", options.nonce) is not None
+        and 1024 <= options.local_port <= 65535
+        and 10000 <= options.remote_port <= 65535
+        and options.local_port != options.remote_port,
+        "TUNNEL_REQUEST_INVALID",
+        "external-transport",
+        {"canonical_nonce_and_distinct_ports": True},
+        {
+            "nonce": options.nonce,
+            "local_port": options.local_port,
+            "remote_port": options.remote_port,
+        },
+    )
+    ssh = admit_controller_executable(options.ssh, "local SSH")
+    lsof = admit_controller_executable(options.lsof, "local lsof")
+    require(
+        ssh["path"] == "/usr/bin/ssh" and lsof["path"] == "/usr/sbin/lsof",
+        "TUNNEL_TOOL_PATH_INVALID",
+        "external-transport",
+        {"ssh": "/usr/bin/ssh", "lsof": "/usr/sbin/lsof"},
+        {"ssh": ssh["path"], "lsof": lsof["path"]},
+    )
+    known_hosts = verify_identity(
+        options.known_hosts,
+        *INPUT_FILE_IDENTITIES["known_hosts.expo-build-1000"],
+        "pinned expo-build-1000 known hosts",
+    )
+    agent_raw = os.environ.get("SSH_AUTH_SOCK", "")
+    agent_path = Path(agent_raw)
+    try:
+        agent_metadata = agent_path.lstat()
+        resolved_agent_path = agent_path.resolve(strict=True)
+    except OSError as exc:
+        fail(
+            "SSH_AGENT_SOCKET_INVALID",
+            "external-transport",
+            {"absolute_canonical_unix_socket": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        agent_path.is_absolute()
+        and Path(os.path.normpath(agent_raw)) == agent_path
+        and resolved_agent_path == agent_path
+        and not agent_path.is_symlink()
+        and stat.S_ISSOCK(agent_metadata.st_mode),
+        "SSH_AGENT_SOCKET_INVALID",
+        "external-transport",
+        {"absolute_canonical_unix_socket": True},
+        {
+            "path": "<ssh-agent-socket>",
+            "mode": stat.S_IFMT(agent_metadata.st_mode),
+        },
+    )
+    agent_identity = {
+        "device": agent_metadata.st_dev,
+        "inode": agent_metadata.st_ino,
+        "mode": stat.S_IMODE(agent_metadata.st_mode),
+        "path": "<ssh-agent-socket>",
+        "unix_socket": True,
+    }
+    mapping = (
+        f"127.0.0.1:{options.local_port}:"
+        f"127.0.0.1:{options.remote_port}"
+    )
+    actual_argv = [
+        ssh["path"],
+        "-F",
+        "/dev/null",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "IdentitiesOnly=yes",
+        "-o",
+        f"IdentityAgent={agent_path}",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        f"UserKnownHostsFile={options.known_hosts}",
+        "-o",
+        "GlobalKnownHostsFile=/dev/null",
+        "-o",
+        "NumberOfPasswordPrompts=0",
+        "-o",
+        "KbdInteractiveAuthentication=no",
+        "-o",
+        "PasswordAuthentication=no",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-o",
+        "ConnectTimeout=15",
+        "-o",
+        "LogLevel=ERROR",
+        "-N",
+        "-T",
+        "-L",
+        mapping,
+        "ccheever@100.65.137.99",
+    ]
+    sanitized_argv = [
+        (
+            "UserKnownHostsFile=<pinned-known-hosts>"
+            if item.startswith("UserKnownHostsFile=")
+            else "IdentityAgent=<ssh-agent-socket>"
+            if item.startswith("IdentityAgent=")
+            else item
+        )
+        for item in actual_argv
+    ]
+    executor = CommandExecutor()
+    pre = executor.run(
+        [
+            lsof["path"],
+            "-nP",
+            f"-iTCP:{options.local_port}",
+            "-sTCP:LISTEN",
+            "-FpftnPT",
+        ],
+        environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+        cwd=Path.cwd(),
+        timeout=30,
+    )
+    require_lsof_listener_absent(pre, phase="before-start")
+    started_at = utc_now()
+    started_monotonic = time.monotonic_ns()
+    try:
+        process = subprocess.Popen(
+            actual_argv,
+            cwd=str(Path.cwd()),
+            env={
+                "HOME": os.environ.get("HOME", ""),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+                **(
+                    {"SSH_AUTH_SOCK": os.environ["SSH_AUTH_SOCK"]}
+                    if "SSH_AUTH_SOCK" in os.environ
+                    else {}
+                ),
+            },
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            close_fds=True,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        fail(
+            "TUNNEL_START_FAILED",
+            "external-transport",
+            {"started": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    process_identity = {
+        "executable": ssh["path"],
+        "executable_device": Path(ssh["path"]).stat().st_dev,
+        "executable_inode": Path(ssh["path"]).stat().st_ino,
+        "executable_sha256": ssh["sha256"],
+        "pid": process.pid,
+        "popen_owned": True,
+        "process_group": os.getpgid(process.pid),
+        "start_monotonic_ns": started_monotonic,
+    }
+    require(
+        process_identity["process_group"] == process.pid,
+        "TUNNEL_PROCESS_GROUP_INVALID",
+        "external-transport",
+        {"process_group_equals_pid": True},
+        {"process": process_identity},
+    )
+    try:
+        deadline = time.monotonic() + 30
+        listener_result: subprocess.CompletedProcess[bytes] | None = None
+        while time.monotonic() < deadline:
+            require(
+                process.poll() is None,
+                "TUNNEL_EARLY_EXIT",
+                "external-transport",
+                {"running": True},
+                {"exit": process.returncode},
+            )
+            listener_result = executor.run(
+                [
+                    lsof["path"],
+                    "-nP",
+                    "-a",
+                    "-p",
+                    str(process.pid),
+                    f"-iTCP@127.0.0.1:{options.local_port}",
+                    "-sTCP:LISTEN",
+                    "-FpftnPT",
+                ],
+                environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                cwd=Path.cwd(),
+                timeout=10,
+            )
+            require(
+                listener_result.returncode in {0, 1},
+                "TUNNEL_LISTENER_QUERY_FAILED",
+                "external-transport",
+                {"lsof_exit": [0, 1]},
+                {
+                    "exit": listener_result.returncode,
+                    "stderr": listener_result.stderr.decode(
+                        "utf-8", "replace"
+                    )[:MAX_ERROR_BYTES],
+                },
+            )
+            if listener_result.stdout:
+                break
+            time.sleep(0.05)
+        require(
+            listener_result is not None and bool(listener_result.stdout),
+            "TUNNEL_LISTENER_TIMEOUT",
+            "external-transport",
+            {"listener_ready": True},
+            {"listener_ready": False},
+        )
+        listener = parse_lsof_listener(
+            listener_result.stdout,
+            pid=process.pid,
+            port=options.local_port,
+        )
+        start = {
+            "format": "exact-developer-external-transport-start-v1",
+            "identity_agent": agent_identity,
+            "known_hosts_sha256": sha256_bytes(known_hosts),
+            "listener": listener,
+            "local_host": "127.0.0.1",
+            "local_port": options.local_port,
+            "lsof_identity": lsof,
+            "nonce": options.nonce,
+            "process": process_identity,
+            "proof_producer": "developer-runner-tunnel-v1",
+            "remote_host": "127.0.0.1",
+            "remote_port": options.remote_port,
+            "sanitized_argv": sanitized_argv,
+            "started_at": started_at,
+            "transport_host": "expo-build-1000",
+        }
+        validate_transport_start(
+            start, nonce=options.nonce, remote_port=options.remote_port
+        )
+        print(canonical_bytes(start).decode(), end="", flush=True)
+        command = sys.stdin.readline()
+        close_command_valid = command == f"CLOSE {options.nonce}\n"
+        # @ref LLP 0147#attended-ubuntu-pixel-observation — after start has been
+        # emitted, EOF or a malformed controller command cannot bypass exact
+        # tunnel teardown and the independently verified close record.
+        os.killpg(process_identity["process_group"], signal.SIGTERM)
+        try:
+            process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            os.killpg(process_identity["process_group"], signal.SIGKILL)
+            process.wait(timeout=30)
+        post = executor.run(
+            [
+                lsof["path"],
+                "-nP",
+                f"-iTCP:{options.local_port}",
+                "-sTCP:LISTEN",
+                "-FpftnPT",
+            ],
+            environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=Path.cwd(),
+            timeout=30,
+        )
+        require_lsof_listener_absent(post, phase="after-stop")
+        close = {
+            "closed_at": utc_now(),
+            "format": "exact-developer-external-transport-close-v1",
+            "listener_absent_tcp": True,
+            "listener_absent_tcp6": True,
+            "local_host": "127.0.0.1",
+            "local_port": options.local_port,
+            "nonce": options.nonce,
+            "process": process_identity,
+            "reaped": process.poll() is not None,
+            "targeted_stop": True,
+        }
+        validate_transport_close(close, start=start)
+        print(canonical_bytes(close).decode(), end="", flush=True)
+        require(
+            close_command_valid,
+            "TUNNEL_CLOSE_COMMAND_INVALID",
+            "external-transport",
+            {"command": f"CLOSE {options.nonce}"},
+            {"command": command.rstrip("\n")},
+        )
+        return 0
+    finally:
+        if process.poll() is None:
+            os.killpg(process_identity["process_group"], signal.SIGTERM)
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(process_identity["process_group"], signal.SIGKILL)
+                process.wait(timeout=30)
+
+
+def admit_controller_executable(path: Path, label: str) -> dict[str, Any]:
+    """Admit and record a controller byte without treating it as a build tool."""
+
+    try:
+        executable = acquire.canonical_existing_file(path, label, executable=True)
+    except Exception as exc:
+        fail(
+            "CONTROLLER_EXECUTABLE_UNAVAILABLE",
+            "controller-admission",
+            {"label": label, "available": True},
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    raw = read_regular(executable, MAX_INPUT_BYTES, label)
+    return {
+        "path": str(executable),
+        "sha256": sha256_bytes(raw),
+        "size": len(raw),
+    }
+
+
+def reattest_tool_identities(
+    identities: Mapping[str, Mapping[str, Any]]
+) -> dict[str, Any]:
+    records: dict[str, Any] = {}
+    for label, identity in sorted(identities.items()):
+        path = Path(identity["path"])
+        raw = read_regular(path, MAX_INPUT_BYTES, f"tool reattestation {label}")
+        observed = {
+            "path": str(path.resolve(strict=True)),
+            "sha256": sha256_bytes(raw),
+            "size": len(raw),
+        }
+        require(
+            observed == dict(identity),
+            "PRESENTER_TOOL_IDENTITY_CHANGED",
+            "input-verification",
+            dict(identity),
+            observed,
+        )
+        records[label] = observed
+    return {"identities": records, "status": "PASS"}
+
+
+def normalize_failure(error: BaseException) -> dict[str, Any]:
+    if isinstance(error, RunnerError):
+        return {
+            "code": error.code,
+            "expected": error.expected,
+            "observed": error.observed,
+            "phase": error.phase,
+        }
+    return {
+        "code": "UNEXPECTED_TRANSACTION_FAILURE",
+        "expected": {"transaction": "completed through a named boundary"},
+        "observed": {
+            "error": repr(error)[:MAX_ERROR_BYTES],
+            "type": type(error).__name__,
+        },
+        "phase": "transaction",
+    }
+
+
+def finalize_transaction_failure(
+    *,
+    evidence: EvidenceDirectory | None,
+    evidence_path: Path,
+    error: BaseException,
+    finalization_permitted: bool = True,
+) -> tuple[int, dict[str, Any]]:
+    """Durably record every failure after transaction mutation begins."""
+
+    failure = normalize_failure(error)
+    receipt = base_receipt("Reproducible blocker")
+    receipt["blocker"] = {
+        **failure,
+        "next_experiment": (
+            f"repeat exactly phase {failure['phase']} after correcting only "
+            f"blocker {failure['code']}"
+        ),
+        "retained_log": "failure.v1.json",
+    }
+    sink_error: BaseException | None = None
+    if evidence is not None and finalization_permitted:
+        try:
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            return 3, receipt
+        except BaseException as exc:
+            sink_error = exc
+    emergency = {
+        "evidence_class": EVIDENCE_CLASS,
+        "failure": failure,
+        "format": "exact-developer-pixel-proof-emergency-failure-v1",
+        **NONCREDIT_FIELDS,
+        "outcome_claimed": False,
+        "transaction_finalized": False,
+        "primary_sink_error": (
+            repr(sink_error)[:MAX_ERROR_BYTES]
+            if sink_error is not None
+            else (
+                "transaction finalization deliberately withheld because "
+                "required teardown proof is absent or invalid"
+                if not finalization_permitted
+                else "evidence directory creation failed"
+            )
+        ),
+        "recorded_at": utc_now(),
+    }
+    emergency_path = evidence_path.parent / (
+        f"{evidence_path.name}.emergency-failure.v1.json"
+    )
+    try:
+        write_exclusive(emergency_path, canonical_bytes(emergency))
+    except BaseException as emergency_error:
+        emergency["emergency_sink_error"] = repr(emergency_error)[:MAX_ERROR_BYTES]
+        return 4, emergency
+    emergency["emergency_path"] = str(emergency_path)
+    return 4, emergency
+
+
+def finalize_execute_run_failure(
+    *,
+    evidence: EvidenceDirectory | None,
+    evidence_path: Path,
+    error: BaseException,
+    cleanup_failures: Sequence[Mapping[str, Any]],
+) -> tuple[int, dict[str, Any]]:
+    """Apply execute_run's teardown-proof gate to its only failure finalizer."""
+
+    return finalize_transaction_failure(
+        evidence=evidence,
+        evidence_path=evidence_path,
+        error=error,
+        finalization_permitted=not cleanup_failures,
+    )
+
+
+@dataclass(frozen=True)
+class DpkgPostMutationCollection:
+    poststate_result: BoundaryCommandResult | None
+    after_state: tuple[PackageIdentity, ...] | None
+    audit_result: BoundaryCommandResult | None
+    poststate_complete: bool
+    audit_complete: bool
+    failures: tuple[dict[str, Any], ...]
+
+
+def collect_dpkg_postmutation_evidence(
+    *,
+    evidence: EvidenceDirectory,
+    unit_executor: OfflineUnitExecutor,
+    transaction: str,
+    controller: Mapping[str, Mapping[str, Any]],
+    package_environment: Mapping[str, str],
+    workspace: Path,
+) -> DpkgPostMutationCollection:
+    """Independently retain dpkg poststate and audit after apt may mutate."""
+
+    failures: list[dict[str, Any]] = []
+    poststate_result: BoundaryCommandResult | None = None
+    after_state: tuple[PackageIdentity, ...] | None = None
+    poststate_complete = False
+    try:
+        poststate_result = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-dpkg-after",
+            command=dpkg_query_argv(
+                Path(controller["dpkg_query"]["path"])
+            ),
+            environment=package_environment,
+            cwd=workspace,
+            user="root",
+            control_root=workspace / "boundary-dpkg-after",
+        )
+    except BaseException as collector_error:
+        failures.append(
+            {
+                "collector": "dpkg-poststate-execution",
+                "failure": normalize_failure(collector_error),
+            }
+        )
+    if poststate_result is not None:
+        raw_written = False
+        parsed_written = False
+        try:
+            evidence.write_json(
+                "dpkg-poststate.raw.v1.json",
+                boundary_result_evidence(poststate_result),
+            )
+            raw_written = True
+        except BaseException as collector_error:
+            failures.append(
+                {
+                    "collector": "dpkg-poststate-raw-evidence",
+                    "failure": normalize_failure(collector_error),
+                }
+            )
+        if poststate_result.returncode != 0:
+            failures.append(
+                {
+                    "collector": "dpkg-poststate-command",
+                    "exit": poststate_result.returncode,
+                }
+            )
+        else:
+            try:
+                after_state = parse_dpkg_state(poststate_result.stdout)
+                evidence.write_json(
+                    "dpkg-poststate.v1.json",
+                    {
+                        "installed": [
+                            {
+                                "architecture": item.architecture,
+                                "package": item.package,
+                                "version": item.version,
+                            }
+                            for item in after_state
+                        ],
+                        "installed_count": len(after_state),
+                    },
+                )
+                parsed_written = True
+            except BaseException as collector_error:
+                failures.append(
+                    {
+                        "collector": "dpkg-poststate-parse-evidence",
+                        "failure": normalize_failure(collector_error),
+                    }
+                )
+        poststate_complete = (
+            raw_written and parsed_written and after_state is not None
+        )
+
+    # @ref LLP 0147#fixed-inputs — audit is intentionally outside
+    # the poststate try path: command, framing, parse, or evidence failure in
+    # one mandatory collector must never suppress the other.
+    audit_result: BoundaryCommandResult | None = None
+    audit_complete = False
+    try:
+        audit_result = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-dpkg-audit",
+            command=[str(Path(controller["dpkg"]["path"])), "--audit"],
+            environment=package_environment,
+            cwd=workspace,
+            user="root",
+            control_root=workspace / "boundary-dpkg-audit",
+        )
+    except BaseException as collector_error:
+        failures.append(
+            {
+                "collector": "dpkg-audit-execution",
+                "failure": normalize_failure(collector_error),
+            }
+        )
+    if audit_result is not None:
+        raw_written = False
+        try:
+            evidence.write_json(
+                "dpkg-audit.raw.v1.json",
+                boundary_result_evidence(audit_result),
+            )
+            raw_written = True
+        except BaseException as collector_error:
+            failures.append(
+                {
+                    "collector": "dpkg-audit-raw-evidence",
+                    "failure": normalize_failure(collector_error),
+                }
+            )
+        audit_clean = (
+            audit_result.returncode == 0 and audit_result.stdout == b""
+        )
+        if not audit_clean:
+            failures.append(
+                {
+                    "collector": "dpkg-audit-command",
+                    "exit": audit_result.returncode,
+                    "stdout_sha256": sha256_bytes(audit_result.stdout),
+                }
+            )
+        audit_complete = raw_written and audit_clean
+    return DpkgPostMutationCollection(
+        poststate_result=poststate_result,
+        after_state=after_state,
+        audit_result=audit_result,
+        poststate_complete=poststate_complete,
+        audit_complete=audit_complete,
+        failures=tuple(failures),
+    )
+
+
+def collect_presenter_mutation_failure_evidence(
+    *,
+    evidence: EvidenceDirectory,
+    options: argparse.Namespace,
+    original_error: BaseException,
+    declared_paths: Sequence[str],
+    path_prestate: Mapping[str, Any],
+    path_delta_recorded: bool,
+    immutable_reattest_recorded: bool,
+    dpkg_poststate_complete: bool = True,
+    dpkg_audit_complete: bool = True,
+    mandated_collector_failures: Sequence[Mapping[str, Any]] = (),
+) -> tuple[bool, bool, list[dict[str, Any]]]:
+    """Attempt both post-mutation collectors without replacing the cause."""
+
+    failures = [dict(item) for item in mandated_collector_failures]
+    if not path_delta_recorded:
+        try:
+            after = capture_presenter_path_snapshot(declared_paths)
+            evidence.write_json(
+                "presenter-path-delta.v1.json",
+                presenter_path_delta(path_prestate, after),
+            )
+            path_delta_recorded = True
+        except BaseException as evidence_error:
+            failures.append(
+                {
+                    "collector": "presenter-path-delta",
+                    "error": repr(evidence_error)[:MAX_ERROR_BYTES],
+                }
+            )
+    if not immutable_reattest_recorded:
+        try:
+            evidence.write_json(
+                "reattest-after-presenter-mutation.v1.json",
+                reattest_immutable_union(options),
+            )
+            immutable_reattest_recorded = True
+        except BaseException as evidence_error:
+            failures.append(
+                {
+                    "collector": "v5-immutable-union",
+                    "error": repr(evidence_error)[:MAX_ERROR_BYTES],
+                }
+            )
+    dirty_state = {
+        "changed_path_evidence_complete": path_delta_recorded,
+        "collection_failures": list(failures),
+        "dirty_host_possible": True,
+        "dpkg_audit_complete": dpkg_audit_complete,
+        "dpkg_poststate_complete": dpkg_poststate_complete,
+        "disposition": (
+            "presenter packages may remain installed or partially "
+            "configured; preserve host for bounded recovery"
+        ),
+        "original_failure": normalize_failure(original_error),
+        "v5_immutable_union_reattested": immutable_reattest_recorded,
+    }
+    try:
+        evidence.write_json(
+            "presenter-dirty-host-state.v1.json", dirty_state
+        )
+    except BaseException as evidence_error:
+        failures.append(
+            {
+                "collector": "dirty-host-state",
+                "error": repr(evidence_error)[:MAX_ERROR_BYTES],
+            }
+        )
+    return path_delta_recorded, immutable_reattest_recorded, failures
+
+
+def execute_run(options: argparse.Namespace) -> int:
+    # @ref LLP 0147#developer-execution-boundary — no mutation occurs before
+    # authority, source, path, Cargo closure, and physical native admission.
+    preflight = static_preflight(options, physical_native=True)
+    require(
+        os.geteuid() == 0,
+        "ROOT_ORCHESTRATOR_REQUIRED",
+        "run-start",
+        {"effective_uid": 0},
+        {"effective_uid": os.geteuid()},
+    )
+    try:
+        account = pwd.getpwnam(BUILD_USER)
+    except KeyError:
+        fail(
+            "BUILD_USER_UNAVAILABLE",
+            "run-start",
+            {"user": BUILD_USER, "available": True},
+            {"available": False},
+        )
+    started = {
+        "evidence_class": EVIDENCE_CLASS,
+        "format": FORMAT_STARTED,
+        **NONCREDIT_FIELDS,
+        "preflight": preflight,
+        "started_at": utc_now(),
+    }
+    evidence: EvidenceDirectory | None = None
+    live_presenter_units: list[str] = []
+    session_a_process_observations: tuple[dict[str, Any], ...] = ()
+    presenter_executor = CommandExecutor()
+    root_control: Path | None = None
+    root_control_before: dict[str, Any] | None = None
+    transport_start: dict[str, Any] | None = None
+    transport_close: dict[str, Any] | None = None
+    transport_attempt_pending = False
+    mutable_identities: tuple[dict[str, Any], ...] = ()
+    apt_mutation_started = False
+    presenter_declared_paths: tuple[str, ...] = ()
+    presenter_path_prestate: dict[str, Any] | None = None
+    presenter_path_delta_recorded = False
+    post_mutation_reattest_recorded = False
+    dpkg_collection_attempted = False
+    dpkg_collection: DpkgPostMutationCollection | None = None
+    post_mutation_secondary_failures: list[dict[str, Any]] = []
+    mutation_failure_evidence_recorded = False
+    recorded_mutation_evidence_failures: list[dict[str, Any]] = []
+    try:
+        presenter_source = canonical_root(
+            options.presenter_deb_root,
+            "presenter payload",
+            existing=True,
+        )
+        admit_nonoverlap(
+            {
+                "Cargo CAS": options.cargo_cas_root,
+                "Cargo home": options.cargo_home,
+                "Exact": options.exact_root,
+                "Expose": options.expose_root,
+                "evidence": options.evidence,
+                "native CAS": options.native_cas_root,
+                "presenter payload": presenter_source,
+                "target": options.target,
+                "workspace": options.workspace,
+            }
+        )
+        evidence = EvidenceDirectory.create(options.evidence, started)
+        controller = {
+            "apt_get": admit_controller_executable(options.apt_get, "apt-get"),
+            "dpkg": admit_controller_executable(options.dpkg, "dpkg"),
+            "dpkg_deb": admit_controller_executable(options.dpkg_deb, "dpkg-deb"),
+            "dpkg_query": admit_controller_executable(
+                options.dpkg_query, "dpkg-query"
+            ),
+            "python": admit_controller_executable(options.python, "Python controller"),
+            "systemctl": admit_controller_executable(
+                options.systemctl, "systemctl controller"
+            ),
+            "systemd_run": admit_controller_executable(
+                options.systemd_run, "systemd-run controller"
+            ),
+        }
+        evidence.write_json("controller-identities.v1.json", controller)
+        cargo_closure = Path(preflight["cargo_closure"])
+        workspace, mutable_identities = materialize_workspace(
+            options.expose_root,
+            options.exact_root,
+            cargo_closure,
+            options.workspace,
+            options.cargo_home,
+            options.target,
+            account.pw_uid,
+            account.pw_gid,
+        )
+        evidence.write_json(
+            "workspace.v1.json",
+            {
+                "identities": list(mutable_identities),
+                "paths": {
+                    key: str(value)
+                    for key, value in sorted(workspace.items())
+                },
+            },
+        )
+        toolchain = admit_build_toolchain(options.expose_root, physical=True)
+        environment = clean_environment(
+            options.cargo_home,
+            options.target,
+            options.workspace,
+            toolchain,
+        )
+        evidence.write_json(
+            "build-environment.v1.json",
+            {
+                "environment": environment,
+                "owner": {
+                    "gid": account.pw_gid,
+                    "uid": account.pw_uid,
+                    "user": BUILD_USER,
+                },
+                "toolchain": toolchain.evidence(),
+            },
+        )
+        unit_executor = OfflineUnitExecutor(
+            systemd_run=Path(controller["systemd_run"]["path"]),
+            systemctl=Path(controller["systemctl"]["path"]),
+            python=Path(controller["python"]["path"]),
+        )
+        transaction = os.urandom(8).hex()
+        root_control = Path("/run") / f"expose-llp0147-{transaction}"
+        require(
+            not root_control.exists() and not root_control.is_symlink(),
+            "ROOT_CONTROL_NAMESPACE_REUSED",
+            "presenter-staging",
+            {"exists": False},
+            {"path": str(root_control)},
+        )
+        root_control.mkdir(mode=0o711)
+        root_control_before = root_control_identity(root_control)
+        evidence.write_json(
+            "root-control-namespace.v1.json", root_control_before
+        )
+        access_probe = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-access",
+            command=[
+                str(Path(controller["python"]["path"])),
+                "-I",
+                str(SCRIPT_PATH),
+                "_build-user-probe",
+                "--expose-root",
+                str(options.expose_root),
+                "--exact-root",
+                str(options.exact_root),
+                "--cargo-cas-root",
+                str(options.cargo_cas_root),
+                "--native-cas-root",
+                str(options.native_cas_root),
+                "--git",
+                str(options.git),
+                "--expected-expose-commit",
+                options.expected_expose_commit,
+            ],
+            environment={
+                "GIT_CONFIG_GLOBAL": "/dev/null",
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "TZ": "UTC",
+            },
+            cwd=options.workspace,
+            user=BUILD_USER,
+            control_root=options.workspace / "boundary-access",
+        )
+        require(
+            access_probe.returncode == 0,
+            "BUILD_USER_ACCESS_FAILED",
+            "build-user-access",
+            {"exit": 0, "uid": account.pw_uid, "gid": account.pw_gid},
+            {
+                "exit": access_probe.returncode,
+                "stderr_sha256": sha256_bytes(access_probe.stderr),
+            },
+        )
+        access_report = parse_json(access_probe.stdout, "build-user access report")
+        require(
+            isinstance(access_report, dict)
+            and access_report.get("format")
+            == "exact-developer-build-user-access-v1"
+            and access_report.get("status") == "PASS"
+            and access_report.get("effective_uid") == account.pw_uid
+            and access_report.get("effective_gid") == account.pw_gid,
+            "BUILD_USER_ACCESS_REPORT_INVALID",
+            "build-user-access",
+            {"uid": account.pw_uid, "gid": account.pw_gid, "status": "PASS"},
+            {"report": access_report},
+        )
+        evidence.write_json(
+            "build-user-access.v1.json",
+            {
+                "process": boundary_result_evidence(access_probe),
+                "report": access_report,
+            },
+        )
+        metadata = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-metadata",
+            command=cargo_metadata_argv(
+                toolchain.paths["cargo"], workspace["manifest"]
+            ),
+            environment=environment,
+            cwd=options.workspace,
+            user=BUILD_USER,
+            control_root=options.workspace / "boundary-metadata",
+        )
+        evidence.write_json(
+            "cargo-metadata.v1.json", boundary_result_evidence(metadata)
+        )
+        require(
+            metadata.returncode == 0,
+            "CARGO_METADATA_FAILED",
+            "integration-build",
+            {"exit": 0},
+            {
+                "exit": metadata.returncode,
+                "stderr_sha256": sha256_bytes(metadata.stderr),
+            },
+        )
+        build = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-build",
+            command=cargo_build_argv(
+                toolchain.paths["cargo"], workspace["manifest"]
+            ),
+            environment=environment,
+            cwd=options.workspace,
+            user=BUILD_USER,
+            control_root=options.workspace / "boundary-build",
+        )
+        evidence.write_json("cargo-build.v1.json", boundary_result_evidence(build))
+        require(
+            build.returncode == 0,
+            "CARGO_BUILD_FAILED",
+            "integration-build",
+            {"exit": 0},
+            {
+                "exit": build.returncode,
+                "stderr_sha256": sha256_bytes(build.stderr),
+            },
+        )
+        binary = (
+            options.target / "debug" / "expose-exact-native-host-gate"
+        )
+        binary_raw = read_regular(binary, MAX_INPUT_BYTES, "integration binary")
+        metadata_binary = binary.stat()
+        require(
+            stat.S_ISREG(metadata_binary.st_mode)
+            and not binary.is_symlink()
+            and bool(metadata_binary.st_mode & 0o111),
+            "INTEGRATION_BINARY_UNSAFE",
+            "integration-build",
+            {"regular_executable": True},
+            {"path": str(binary), "mode": stat.S_IMODE(metadata_binary.st_mode)},
+        )
+        binary_identity = {
+            "device": metadata_binary.st_dev,
+            "inode": metadata_binary.st_ino,
+            "path": str(binary),
+            "sha256": sha256_bytes(binary_raw),
+            "size": len(binary_raw),
+        }
+        evidence.write_json("binary.v1.json", binary_identity)
+        evidence.write_json(
+            "reattest-after-build.v1.json", reattest_immutable_union(options)
+        )
+        self_checks = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-self-checks",
+            command=fixed_integration_argv(binary, "self-checks"),
+            environment={
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+                "TZ": "UTC",
+            },
+            cwd=options.workspace,
+            user=BUILD_USER,
+            control_root=options.workspace / "boundary-self-checks",
+        )
+        evidence.write_json(
+            "self-checks-process.v1.json",
+            boundary_result_evidence(self_checks),
+        )
+        require(
+            self_checks.returncode == 0,
+            "SELF_CHECKS_FAILED",
+            "integration-self-checks",
+            {"exit": 0},
+            {
+                "exit": self_checks.returncode,
+                "stderr_sha256": sha256_bytes(self_checks.stderr),
+            },
+        )
+        evidence.write_json(
+            "self-checks-report.v1.json",
+            validate_self_checks(self_checks.stdout),
+        )
+        evidence.write_json(
+            "reattest-after-self-checks.v1.json",
+            reattest_immutable_union(options),
+        )
+        session_a = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-session-a",
+            command=fixed_integration_argv(binary, "automated"),
+            environment={
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+                "TZ": "UTC",
+            },
+            cwd=options.workspace,
+            user=BUILD_USER,
+            control_root=options.workspace / "boundary-session-a",
+        )
+        evidence.write_json(
+            "session-a-process.v1.json", boundary_result_evidence(session_a)
+        )
+        require(
+            session_a.returncode == 0,
+            "SESSION_A_FAILED",
+            "automated-session",
+            {"exit": 0},
+            {
+                "exit": session_a.returncode,
+                "stderr_sha256": sha256_bytes(session_a.stderr),
+            },
+        )
+        session_a_report = validate_session_a(
+            session_a.stdout,
+            binary_identity,
+            session_a.unit,
+        )
+        session_a_process_observations = tuple(
+            {
+                "role": role,
+                "session": "session-a",
+                **attest_process_record_gone(
+                    session_a_report["session"][f"{role}_process"]
+                ),
+            }
+            for role in ("host", "worker")
+        )
+        evidence.write_json("session-a-report.v1.json", session_a_report)
+        evidence.write_json(
+            "reattest-after-session-a.v1.json",
+            reattest_immutable_union(options),
+        )
+        presenter_manifest_raw = verify_identity(
+            options.expose_root / PRESENTER_MANIFEST,
+            PRESENTER_MANIFEST_SIZE,
+            PRESENTER_MANIFEST_SHA256,
+            "presenter manifest",
+        )
+        _, presenter_entries = parse_presenter_manifest(presenter_manifest_raw)
+        staged_presenter_root = root_control / "presenter-debs"
+        staged_presenter = stage_presenter_payload(
+            presenter_entries,
+            presenter_source,
+            staged_presenter_root,
+        )
+        evidence.write_json("presenter-stage.v1.json", staged_presenter)
+        presenter_control = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-deb-control",
+            command=[
+                str(Path(controller["python"]["path"])),
+                "-I",
+                str(SCRIPT_PATH),
+                "_presenter-control-probe",
+                "--expose-root",
+                str(options.expose_root),
+                "--staged-root",
+                str(staged_presenter_root),
+                "--dpkg-deb",
+                str(Path(controller["dpkg_deb"]["path"])),
+            ],
+            environment={
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "TZ": "UTC",
+            },
+            cwd=options.workspace,
+            user="root",
+            control_root=options.workspace / "boundary-deb-control",
+        )
+        evidence.write_json(
+            "presenter-control-process.raw.v1.json",
+            boundary_result_evidence(presenter_control),
+        )
+        require(
+            presenter_control.returncode == 0,
+            "PRESENTER_CONTROL_PROBE_FAILED",
+            "presenter-control-verification",
+            {"exit": 0},
+            {
+                "exit": presenter_control.returncode,
+                "stderr_sha256": sha256_bytes(presenter_control.stderr),
+            },
+        )
+        control_report = parse_json(
+            presenter_control.stdout, "presenter control report"
+        )
+        require(
+            isinstance(control_report, dict)
+            and control_report.get("format")
+            == "expose-developer-presenter-control-identities-v1"
+            and control_report.get("status") == "PASS"
+            and isinstance(control_report.get("identities"), list)
+            and len(control_report["identities"]) == PRESENTER_ENTRY_COUNT,
+            "PRESENTER_CONTROL_REPORT_INVALID",
+            "presenter-control-verification",
+            {"identity_count": PRESENTER_ENTRY_COUNT, "status": "PASS"},
+            {"report": control_report},
+        )
+        presenter_identities = tuple(
+            sorted(
+                PackageIdentity(
+                    package=item["package"],
+                    version=item["version"],
+                    architecture=item["architecture"],
+                    filename=item["filename"],
+                )
+                for item in control_report["identities"]
+            )
+        )
+        evidence.write_json(
+            "presenter-control.v1.json",
+            {
+                "process": boundary_result_evidence(presenter_control),
+                "report": control_report,
+            },
+        )
+        package_environment = {
+            "DEBIAN_FRONTEND": "noninteractive",
+            "HOME": "/root",
+            "LANG": "C",
+            "LC_ALL": "C",
+            # Debian maintainer scripts resolve their package-owned helpers by
+            # name. This fixed Ubuntu path is ambient developer-control state,
+            # explicitly recorded without upgrading complete-exec claims.
+            # @ref LLP 0147#fixed-inputs — presenter installation is not a V5
+            # execution-closure admission and remains DeveloperPixelProof.
+            "PATH": MAINTAINER_SCRIPT_PATH,
+            "TZ": "UTC",
+        }
+        evidence.write_json(
+            "presenter-environment.v1.json",
+            {
+                "complete_exec_set_observed": False,
+                "environment": package_environment,
+                "maintainer_script_path_class": "ambient Ubuntu developer-control",
+            },
+        )
+        dpkg_before = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-dpkg-before",
+            command=dpkg_query_argv(Path(controller["dpkg_query"]["path"])),
+            environment=package_environment,
+            cwd=options.workspace,
+            user="root",
+            control_root=options.workspace / "boundary-dpkg-before",
+        )
+        evidence.write_json(
+            "dpkg-prestate.raw.v1.json",
+            boundary_result_evidence(dpkg_before),
+        )
+        require(
+            dpkg_before.returncode == 0,
+            "DPKG_PRESTATE_FAILED",
+            "presenter-package-state",
+            {"exit": 0},
+            {"exit": dpkg_before.returncode},
+        )
+        before_state = parse_dpkg_state(dpkg_before.stdout)
+        evidence.write_json(
+            "dpkg-prestate.v1.json",
+            {
+                "installed_count": len(before_state),
+                "process": boundary_result_evidence(dpkg_before),
+            },
+        )
+        apt_policy = root_control / "apt-policy"
+        apt_policy.mkdir(mode=0o700)
+        empty_sources = apt_policy / "sources.list"
+        empty_parts = apt_policy / "sources.list.d"
+        empty_config = apt_policy / "apt.conf"
+        empty_config_parts = apt_policy / "apt.conf.d"
+        write_exclusive(empty_sources, b"", mode=0o444)
+        write_exclusive(empty_config, b"", mode=0o444)
+        empty_parts.mkdir(mode=0o555)
+        empty_config_parts.mkdir(mode=0o555)
+        os.chmod(apt_policy, 0o555)
+        apt_policy_evidence = validate_apt_policy(
+            empty_sources,
+            empty_parts,
+            empty_config,
+            empty_config_parts,
+        )
+        evidence.write_json("apt-policy.v1.json", apt_policy_evidence)
+        simulation = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-apt-simulate",
+            command=apt_argv(
+                Path(controller["apt_get"]["path"]),
+                presenter_identities,
+                staged_presenter_root,
+                empty_sources,
+                empty_parts,
+                empty_config,
+                empty_config_parts,
+                simulate=True,
+            ),
+            environment=package_environment,
+            cwd=options.workspace,
+            user="root",
+            control_root=options.workspace / "boundary-apt-simulate",
+        )
+        evidence.write_json(
+            "apt-simulation.raw.v1.json",
+            boundary_result_evidence(simulation),
+        )
+        require(
+            simulation.returncode == 0,
+            "PRESENTER_SIMULATION_FAILED",
+            "presenter-package-plan",
+            {"exit": 0},
+            {
+                "exit": simulation.returncode,
+                "stderr_sha256": sha256_bytes(simulation.stderr),
+            },
+        )
+        parsed_plan = parse_apt_plan(simulation.stdout, presenter_identities)
+        evidence.write_json(
+            "apt-simulation.v1.json",
+            {
+                "not_upgraded": parsed_plan.not_upgraded,
+                "planned_count": len(parsed_plan.identities),
+                "process": boundary_result_evidence(simulation),
+            },
+        )
+        require(
+            reattest_staged_presenter(
+                presenter_entries, staged_presenter_root
+            )["records"]
+            == staged_presenter["records"],
+            "PRESENTER_STAGE_INODE_CHANGED",
+            "presenter-staging",
+            {"same_inodes": True},
+            {"same_inodes": False},
+        )
+        require(
+            root_control_identity(root_control) == root_control_before,
+            "ROOT_CONTROL_NAMESPACE_CHANGED",
+            "presenter-staging",
+            root_control_before,
+            root_control_identity(root_control),
+        )
+        presenter_declared_paths = presenter_declared_path_union(
+            presenter_entries,
+            staged_presenter_root,
+            Path(controller["dpkg_deb"]["path"]),
+            presenter_executor,
+        )
+        presenter_path_prestate = capture_presenter_path_snapshot(
+            presenter_declared_paths
+        )
+        evidence.write_json(
+            "presenter-path-prestate.v1.json",
+            presenter_path_prestate,
+        )
+        # @ref LLP 0147#fixed-inputs — from this assignment onward
+        # apt/maintainer code may have mutated the host, so every exit must run
+        # the independent delta and immutable-input evidence epilogue.
+        apt_mutation_started = True
+        installation = unit_executor.execute(
+            unit=f"expose-llp0147-{transaction}-apt-install",
+            command=apt_argv(
+                Path(controller["apt_get"]["path"]),
+                presenter_identities,
+                staged_presenter_root,
+                empty_sources,
+                empty_parts,
+                empty_config,
+                empty_config_parts,
+                simulate=False,
+            ),
+            environment=package_environment,
+            cwd=options.workspace,
+            user="root",
+            control_root=options.workspace / "boundary-apt-install",
+            timeout=3600,
+        )
+        # @ref LLP 0147#fixed-inputs — apt/maintainer failure is the
+        # primary transaction cause.  Capture it before independently running
+        # every post-mutation collector, then raise it only after their durable
+        # evidence attempts have completed.
+        installation_evidence, installation_failure = (
+            capture_presenter_install_validation(installation)
+        )
+        try:
+            evidence.write_json(
+                "apt-install.raw.v1.json",
+                boundary_result_evidence(installation),
+            )
+        except BaseException as collector_error:
+            if installation_failure is None:
+                raise
+            post_mutation_secondary_failures.append(
+                {
+                    "collector": "apt-install-raw-evidence",
+                    "failure": normalize_failure(collector_error),
+                }
+            )
+        assert presenter_path_prestate is not None
+        try:
+            presenter_path_after = capture_presenter_path_snapshot(
+                presenter_declared_paths
+            )
+            evidence.write_json(
+                "presenter-path-delta.v1.json",
+                presenter_path_delta(
+                    presenter_path_prestate, presenter_path_after
+                ),
+            )
+            presenter_path_delta_recorded = True
+        except BaseException as collector_error:
+            post_mutation_secondary_failures.append(
+                {
+                    "collector": "presenter-path-delta",
+                    "failure": normalize_failure(collector_error),
+                }
+            )
+        try:
+            evidence.write_json(
+                "reattest-after-presenter-mutation.v1.json",
+                reattest_immutable_union(options),
+            )
+            post_mutation_reattest_recorded = True
+        except BaseException as collector_error:
+            post_mutation_secondary_failures.append(
+                {
+                    "collector": "v5-immutable-union",
+                    "failure": normalize_failure(collector_error),
+                }
+            )
+        try:
+            dpkg_collection = collect_dpkg_postmutation_evidence(
+                evidence=evidence,
+                unit_executor=unit_executor,
+                transaction=transaction,
+                controller=controller,
+                package_environment=package_environment,
+                workspace=options.workspace,
+            )
+        except BaseException as collector_error:
+            dpkg_collection = DpkgPostMutationCollection(
+                poststate_result=None,
+                after_state=None,
+                audit_result=None,
+                poststate_complete=False,
+                audit_complete=False,
+                failures=(
+                    {
+                        "collector": "dpkg-collector-orchestrator",
+                        "failure": normalize_failure(collector_error),
+                    },
+                ),
+            )
+        dpkg_collection_attempted = True
+        if installation_failure is not None:
+            try:
+                evidence.write_json(
+                    "presenter-install-recovery.v1.json",
+                    presenter_install_recovery_record(
+                        installation,
+                        dpkg_collection.audit_result,
+                        before_count=len(before_state),
+                        after_count=(
+                            len(dpkg_collection.after_state)
+                            if dpkg_collection.after_state is not None
+                            else None
+                        ),
+                    ),
+                )
+            except BaseException as collector_error:
+                post_mutation_secondary_failures.append(
+                    {
+                        "collector": "presenter-install-recovery",
+                        "failure": normalize_failure(collector_error),
+                    }
+                )
+            (
+                presenter_path_delta_recorded,
+                post_mutation_reattest_recorded,
+                recorded_mutation_evidence_failures,
+            ) = collect_presenter_mutation_failure_evidence(
+                evidence=evidence,
+                options=options,
+                original_error=installation_failure,
+                declared_paths=presenter_declared_paths,
+                path_prestate=presenter_path_prestate,
+                path_delta_recorded=presenter_path_delta_recorded,
+                immutable_reattest_recorded=
+                    post_mutation_reattest_recorded,
+                dpkg_poststate_complete=
+                    dpkg_collection.poststate_complete,
+                dpkg_audit_complete=dpkg_collection.audit_complete,
+                mandated_collector_failures=(
+                    *post_mutation_secondary_failures,
+                    *dpkg_collection.failures,
+                ),
+            )
+            mutation_failure_evidence_recorded = True
+            raise installation_failure
+        require(
+            not post_mutation_secondary_failures
+            and not dpkg_collection.failures
+            and dpkg_collection.poststate_complete
+            and dpkg_collection.audit_complete,
+            "POST_MUTATION_DPKG_COLLECTOR_INCOMPLETE",
+            "presenter-package-state",
+            {
+                "dpkg_poststate_complete": True,
+                "dpkg_audit_complete": True,
+            },
+            {
+                "failures": [
+                    *post_mutation_secondary_failures,
+                    *dpkg_collection.failures,
+                ]
+            },
+        )
+        assert dpkg_collection.poststate_result is not None
+        assert dpkg_collection.audit_result is not None
+        assert dpkg_collection.after_state is not None
+        dpkg_after = dpkg_collection.poststate_result
+        dpkg_audit = dpkg_collection.audit_result
+        after_state = dpkg_collection.after_state
+        staged_after = reattest_staged_presenter(
+            presenter_entries, staged_presenter_root
+        )
+        require(
+            root_control_identity(root_control) == root_control_before,
+            "ROOT_CONTROL_NAMESPACE_CHANGED",
+            "presenter-staging",
+            root_control_before,
+            root_control_identity(root_control),
+        )
+        require(
+            staged_after["records"] == staged_presenter["records"],
+            "PRESENTER_STAGE_INODE_CHANGED",
+            "presenter-staging",
+            {"same_inodes": True},
+            {"same_inodes": False},
+        )
+        assert installation_evidence is not None
+        evidence.write_json(
+            "apt-install.v1.json",
+            installation_evidence,
+        )
+        poststate = require_presenter_poststate(
+            before_state, after_state, presenter_identities
+        )
+        require(
+            poststate["installed_count"] == PRESENTER_ENTRY_COUNT,
+            "PRESENTER_PREINSTALLED_PACKAGE",
+            "presenter-package-state",
+            {"newly_installed": PRESENTER_ENTRY_COUNT},
+            {"newly_installed": poststate["installed_count"]},
+        )
+        installed_paths = capture_presenter_installed_paths(
+            presenter_identities
+        )
+        evidence.write_json(
+            "presenter-installed-paths.v1.json", installed_paths
+        )
+        presenter_evidence = {
+            "disposition": "installed packages remain installed",
+            "installed_count": PRESENTER_ENTRY_COUNT,
+            "manifest_sha256": PRESENTER_MANIFEST_SHA256,
+            "plan_exact": True,
+            "poststate": poststate,
+            "installed_path_count": installed_paths["path_count"],
+            "stage": staged_after,
+        }
+        evidence.write_json(
+            "presenter-poststate.v1.json",
+            {
+                **presenter_evidence,
+                "dpkg_audit": boundary_result_evidence(dpkg_audit),
+                "dpkg_poststate": boundary_result_evidence(dpkg_after),
+            },
+        )
+        evidence.write_json(
+            "reattest-after-presenter.v1.json",
+            reattest_immutable_union(options),
+        )
+        presenter_tools = {
+            "scrot": admit_controller_executable(options.scrot, "scrot"),
+            "startxfce4": admit_controller_executable(
+                options.startxfce4, "startxfce4"
+            ),
+            "vncpasswd": admit_controller_executable(
+                options.vncpasswd, "tigervncpasswd"
+            ),
+            "xauth": admit_controller_executable(options.xauth, "xauth"),
+            "xdotool": admit_controller_executable(
+                options.xdotool, "xdotool"
+            ),
+            "xdpyinfo": admit_controller_executable(
+                options.xdpyinfo, "xdpyinfo"
+            ),
+            "xprop": admit_controller_executable(options.xprop, "xprop"),
+            "xvnc": admit_controller_executable(options.xvnc, "Xtigervnc"),
+        }
+        for label, library in (
+            ("lib_x11", options.lib_x11),
+            ("lib_xi", options.lib_xi),
+        ):
+            resolved_library = library.resolve(strict=True)
+            raw = read_regular(
+                resolved_library, MAX_INPUT_BYTES, label
+            )
+            presenter_tools[label] = {
+                "path": str(resolved_library),
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+            }
+        evidence.write_json(
+            "presenter-tool-identities.v1.json", presenter_tools
+        )
+        require(
+            DISPLAY_PATTERN.fullmatch(options.display) is not None
+            and RFB_PORT_PATTERN.fullmatch(str(options.rfb_port)) is not None,
+            "DISPLAY_SELECTION_INVALID",
+            "display-preflight",
+            {"display": ":N", "rfb_port": "10000..65535"},
+            {"display": options.display, "rfb_port": options.rfb_port},
+        )
+        vnc_plaintext = os.urandom(4).hex()
+        vnc_password_result = presenter_executor.run(
+            [presenter_tools["vncpasswd"]["path"], "-f"],
+            environment={
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+            },
+            cwd=options.workspace,
+            timeout=30,
+            input_bytes=(vnc_plaintext + "\n").encode("ascii"),
+        )
+        password_raw = vnc_password_result.stdout
+        require(
+            vnc_password_result.returncode == 0
+            and
+            bool(password_raw)
+            and len(password_raw) == 8,
+            "VNC_PASSWORD_FILE_UNSAFE",
+            "display-preflight",
+            {"generator_exit": 0, "output_bytes": 8},
+            {
+                "exit": vnc_password_result.returncode,
+                "bytes": len(password_raw),
+            },
+        )
+        staged_vnc_password = root_control / "vnc-password"
+        write_exclusive(staged_vnc_password, password_raw, mode=0o400)
+        os.chown(staged_vnc_password, account.pw_uid, account.pw_gid)
+        require(
+            read_regular(
+                staged_vnc_password, 8, "staged VNC password verifier"
+            )
+            == password_raw,
+            "VNC_PASSWORD_STAGE_MISMATCH",
+            "display-preflight",
+            {"same_bytes_in_memory": True},
+            {"same_bytes_in_memory": False},
+        )
+        evidence.write_json(
+            "vnc-password-stage.v1.json",
+            {
+                "mode": stat.S_IMODE(staged_vnc_password.stat().st_mode),
+                "inode": staged_vnc_password.stat().st_ino,
+                "secret_hash_recorded": False,
+                "size": len(password_raw),
+                "staged_path": str(staged_vnc_password),
+            },
+        )
+        print(
+            f"Per-run loopback VNC password: {vnc_plaintext}",
+            flush=True,
+        )
+        display_number = int(options.display[1:])
+        display_socket = Path("/tmp/.X11-unix") / f"X{display_number}"
+        require(
+            not display_socket.exists() and not display_socket.is_symlink(),
+            "DISPLAY_ALREADY_IN_USE",
+            "display-preflight",
+            {"socket_exists": False},
+            {"socket": str(display_socket)},
+        )
+        require(
+            port_listener_inventory(options.rfb_port) == [],
+            "VNC_PORT_ALREADY_IN_USE",
+            "display-preflight",
+            {"listeners": []},
+            {"listeners": port_listener_inventory(options.rfb_port)},
+        )
+        xauthority = root_control / "Xauthority"
+        wrong_xauthority = root_control / "wrong-Xauthority"
+        write_exclusive(wrong_xauthority, b"", mode=0o444)
+        cookie = os.urandom(16).hex()
+        xauth_result = presenter_executor.run(
+            [
+                presenter_tools["xauth"]["path"],
+                "-f",
+                str(xauthority),
+            ],
+            environment={"HOME": str(options.workspace), "LANG": "C", "LC_ALL": "C", "PATH": ""},
+            cwd=options.workspace,
+            timeout=30,
+            input_bytes=(
+                f"add {options.display} MIT-MAGIC-COOKIE-1 {cookie}\n"
+            ).encode("ascii"),
+        )
+        require(
+            xauth_result.returncode == 0,
+            "XAUTHORITY_CREATION_FAILED",
+            "display-preflight",
+            {"exit": 0},
+            {"exit": xauth_result.returncode},
+        )
+        os.chown(xauthority, account.pw_uid, account.pw_gid)
+        os.chmod(xauthority, 0o400)
+        x11_preflight = validate_x11_preflight(
+            options.display, xauthority
+        ) if display_socket.exists() else {
+            "display": options.display,
+            "xauthority": str(xauthority),
+            "xauthority_inode": xauthority.stat().st_ino,
+            "xauthority_mode": stat.S_IMODE(xauthority.stat().st_mode),
+            "xauthority_size": xauthority.stat().st_size,
+        }
+        xvnc_unit = f"expose-llp0147-{transaction}-xvnc"
+        live_presenter_units.append(xvnc_unit)
+        xvnc_record = start_presenter_unit(
+            presenter_executor,
+            systemd_run=Path(controller["systemd_run"]["path"]),
+            systemctl=Path(controller["systemctl"]["path"]),
+            unit=xvnc_unit,
+            command=[
+                presenter_tools["xvnc"]["path"],
+                options.display,
+                "-localhost",
+                "yes",
+                "-rfbport",
+                str(options.rfb_port),
+                "-SecurityTypes",
+                "VncAuth",
+                "-PasswordFile",
+                str(staged_vnc_password),
+                "-auth",
+                str(xauthority),
+                "-geometry",
+                "1280x800",
+                "-depth",
+                "24",
+                "-nolisten",
+                "tcp",
+            ],
+            environment={
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": MAINTAINER_SCRIPT_PATH,
+                "TZ": "UTC",
+                "XAUTHORITY": str(xauthority),
+            },
+            cwd=options.workspace,
+        )
+        xvnc_process = read_process_identity(
+            xvnc_record["main_pid"], xvnc_unit
+        )
+        require(
+            xvnc_process.executable == presenter_tools["xvnc"]["path"]
+            and xvnc_process.executable_sha256
+            == presenter_tools["xvnc"]["sha256"],
+            "XVNC_PROCESS_IDENTITY_MISMATCH",
+            "display-preflight",
+            {
+                "path": presenter_tools["xvnc"]["path"],
+                "sha256": presenter_tools["xvnc"]["sha256"],
+            },
+            {
+                "path": xvnc_process.executable,
+                "sha256": xvnc_process.executable_sha256,
+            },
+        )
+        xvnc_record["process"] = {
+            "executable": xvnc_process.executable,
+            "executable_sha256": xvnc_process.executable_sha256,
+            "pid": xvnc_process.pid,
+            "proc_start_ticks": xvnc_process.start_ticks,
+        }
+        deadline = time.monotonic() + 30
+        while not display_socket.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        x11_preflight = validate_x11_preflight(options.display, xauthority)
+        listener_evidence = attest_loopback_listener(
+            xvnc_record["main_pid"], options.rfb_port
+        )
+        try:
+            with socket.create_connection(
+                ("127.0.0.1", options.rfb_port), timeout=2
+            ):
+                listener_evidence["loopback_connect"] = "PASS"
+        except OSError as exc:
+            fail(
+                "VNC_LOOPBACK_CONNECT_FAILED",
+                "display-preflight",
+                {"loopback_connect": "PASS"},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        listener_evidence["x11_unix_sockets"] = x11_unix_socket_inventory(
+            options.display
+        )
+        require(
+            bool(listener_evidence["x11_unix_sockets"]),
+            "X11_UNIX_SOCKET_UNAVAILABLE",
+            "display-preflight",
+            {"filesystem_or_abstract_socket": True},
+            {"sockets": listener_evidence["x11_unix_sockets"]},
+        )
+        evidence.write_json("vnc-listener.v1.json", listener_evidence)
+        xfce_unit = f"expose-llp0147-{transaction}-xfce"
+        live_presenter_units.append(xfce_unit)
+        xfce_record = start_presenter_unit(
+            presenter_executor,
+            systemd_run=Path(controller["systemd_run"]["path"]),
+            systemctl=Path(controller["systemctl"]["path"]),
+            unit=xfce_unit,
+            command=[presenter_tools["startxfce4"]["path"]],
+            environment={
+                "DISPLAY": options.display,
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": MAINTAINER_SCRIPT_PATH,
+                "TZ": "UTC",
+                "XAUTHORITY": str(xauthority),
+            },
+            cwd=options.workspace,
+        )
+        x11_environment = {
+            "DISPLAY": options.display,
+            "HOME": str(options.workspace),
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+            "XAUTHORITY": str(xauthority),
+        }
+        run_nonce = os.urandom(32).hex()
+        wm_deadline = time.monotonic() + 30
+        wm_output = b""
+        while time.monotonic() < wm_deadline:
+            wm_probe = presenter_executor.run(
+                [
+                    presenter_tools["xprop"]["path"],
+                    "-root",
+                    "_NET_SUPPORTING_WM_CHECK",
+                ],
+                environment=x11_environment,
+                cwd=options.workspace,
+                timeout=10,
+            )
+            wm_output = wm_probe.stdout
+            if (
+                wm_probe.returncode == 0
+                and b"_NET_SUPPORTING_WM_CHECK(WINDOW): window id #" in wm_output
+            ):
+                break
+            time.sleep(0.05)
+        require(
+            b"_NET_SUPPORTING_WM_CHECK(WINDOW): window id #" in wm_output,
+            "WINDOW_MANAGER_NOT_READY",
+            "display-preflight",
+            {"ewmh_window_manager": True},
+            {"stdout": wm_output.decode("utf-8", "replace")},
+        )
+        # The external helper may be live before its pasted proof can be
+        # parsed. Mark that uncertainty before reading so malformed framing
+        # cannot fall through to an ordinary finalized blocker.
+        transport_attempt_pending = True
+        transport_start = validate_transport_start(
+            canonical_stdin_record(
+                (
+                    "Provide the canonical one-line external SSH transport "
+                    f"start proof for nonce {run_nonce}."
+                ),
+                "external transport start proof",
+            ),
+            nonce=run_nonce,
+            remote_port=options.rfb_port,
+        )
+        evidence.write_json(
+            "external-transport-start.v1.json", transport_start
+        )
+        viewer_ready = operator_confirmation(
+            (
+                f"Presenter ready for nonce {run_nonce} on loopback RFB port "
+                f"{options.rfb_port}. The external transport start is now "
+                f"durably admitted; connect its viewer, then enter "
+                f"READY {run_nonce} YES"
+            ),
+            f"READY {run_nonce} YES",
+        )
+        proc_devices, dev_entries, dev_input_present = (
+            capture_kernel_input_inventory()
+        )
+        xi2_inventory = xi2_device_inventory(
+            options.display,
+            xauthority,
+            Path(presenter_tools["lib_x11"]["path"]),
+            Path(presenter_tools["lib_xi"]["path"]),
+        )
+        input_evidence = input_inventory(
+            xinput_available=False,
+            xinput_list=None,
+            proc_bus_input_devices=proc_devices,
+            dev_input_entries=dev_entries,
+            dev_input_inventory_complete=dev_input_present,
+            xi2_source_device=None,
+            xi2_devices_complete=True,
+        )
+        input_evidence["dev_input_present"] = dev_input_present
+        input_evidence["xi2"] = xi2_inventory
+        evidence.write_json("input-inventory.v1.json", input_evidence)
+        title = f"Expose · Exact Developer Pixel Proof · {run_nonce}"
+        session_b_unit = f"expose-llp0147-{transaction}-session-b"
+        session_b_control = options.workspace / "boundary-session-b"
+        session_b_command = [
+            controller["python"]["path"],
+            "-I",
+            str(SCRIPT_PATH),
+            "_session-b-child",
+            "--binary",
+            str(binary),
+            "--display",
+            options.display,
+            "--home",
+            str(options.workspace),
+            "--run-nonce",
+            run_nonce,
+            "--xdpyinfo",
+            presenter_tools["xdpyinfo"]["path"],
+            "--xauthority",
+            str(xauthority),
+            "--wrong-xauthority",
+            str(wrong_xauthority),
+        ]
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        session_future = pool.submit(
+            unit_executor.execute,
+            unit=session_b_unit,
+            command=session_b_command,
+            environment={
+                "DISPLAY": options.display,
+                "HOME": str(options.workspace),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "",
+                "TZ": "UTC",
+                "XAUTHORITY": str(xauthority),
+            },
+            cwd=options.workspace,
+            user=BUILD_USER,
+            control_root=session_b_control,
+            timeout=3600,
+        )
+        try:
+            initial_checkpoint = wait_for_window_checkpoint(
+                session_b_control / "unit.stdout",
+                checkpoint="initial-count-0-visible",
+                future=session_future,
+            )
+            initial_live_lines = parse_live_json_lines(
+                read_regular(
+                    session_b_control / "unit.stdout",
+                    MAX_OUTPUT_BYTES,
+                    "live Session B stdout",
+                ),
+                "live Session B",
+            )
+            initial_authority_proofs = [
+                value
+                for value in initial_live_lines
+                if value.get("format")
+                == "expose-developer-xauthority-proof-v1"
+            ]
+            require(
+                len(initial_authority_proofs) == 1,
+                "XAUTHORITY_PROOF_INVALID",
+                "x11-preflight",
+                {"proof_count": 1},
+                {"proof_count": len(initial_authority_proofs)},
+            )
+            authority_proof_initial = validate_xauthority_proof(
+                initial_authority_proofs[0]
+            )
+            validate_window_checkpoint(
+                initial_checkpoint,
+                checkpoint="initial-count-0-visible",
+                run_nonce=run_nonce,
+                title=title,
+                binary=binary_identity,
+                unit=session_b_unit,
+            )
+            evidence.write_json(
+                "session-b-initial-checkpoint.v1.json",
+                initial_checkpoint,
+            )
+            window_id, geometry, window_pid = locate_exact_window(
+                presenter_executor,
+                xdotool=Path(presenter_tools["xdotool"]["path"]),
+                title=title,
+                environment=x11_environment,
+                cwd=options.workspace,
+            )
+            require(
+                window_pid == initial_checkpoint["host_process"]["pid"],
+                "X11_WINDOW_PROCESS_MISMATCH",
+                "attended-session",
+                {"pid": initial_checkpoint["host_process"]["pid"]},
+                {"pid": window_pid},
+            )
+            window_process_started_at = process_start_utc(
+                window_pid,
+                initial_checkpoint["host_process"]["proc_start_ticks"],
+            )
+            initial_capture_path = root_control / "initial-window.png"
+            initial_capture = capture_window_by_id(
+                presenter_executor,
+                scrot=Path(presenter_tools["scrot"]["path"]),
+                scrot_identity=presenter_tools["scrot"],
+                window_id=window_id,
+                output=initial_capture_path,
+                environment=x11_environment,
+                cwd=options.workspace,
+            )
+            initial_capture.update(
+                {
+                    "frame_sha256": initial_checkpoint["frame_sha256"],
+                    "projection_sha256": sha256_bytes(
+                        canonical_bytes(initial_checkpoint["projection"])
+                    ),
+                    "window_id": window_id,
+                }
+            )
+            evidence.write_bytes(
+                "initial-window.png",
+                read_regular(initial_capture_path, MAX_OUTPUT_BYTES, "initial capture"),
+            )
+            initial_checkpoint_id = sha256_bytes(
+                canonical_bytes(initial_checkpoint)
+            )
+            initial_operator = operator_confirmation(
+                (
+                    f"Nonce {run_nonce}; checkpoint {initial_checkpoint_id}. "
+                    "Confirm readable Count: 0 and Increment by entering "
+                    f"INITIAL {run_nonce} YES"
+                ),
+                f"INITIAL {run_nonce} YES",
+            )
+            print(
+                "Now use the physical/native pointer in the shared Ubuntu "
+                "desktop to click Increment once. Do not use xdotool.",
+                flush=True,
+            )
+            update_checkpoint = wait_for_window_checkpoint(
+                session_b_control / "unit.stdout",
+                checkpoint="updated-count-1-visible",
+                future=session_future,
+            )
+            validate_window_checkpoint(
+                update_checkpoint,
+                checkpoint="updated-count-1-visible",
+                run_nonce=run_nonce,
+                title=title,
+                binary=binary_identity,
+                unit=session_b_unit,
+            )
+            evidence.write_json(
+                "session-b-updated-checkpoint.v1.json",
+                update_checkpoint,
+            )
+            same_window_id, update_geometry, update_window_pid = locate_exact_window(
+                presenter_executor,
+                xdotool=Path(presenter_tools["xdotool"]["path"]),
+                title=title,
+                environment=x11_environment,
+                cwd=options.workspace,
+            )
+            require(
+                same_window_id == window_id and update_window_pid == window_pid,
+                "X11_WINDOW_ID_CHANGED",
+                "attended-session",
+                {"window_id": window_id},
+                {"window_id": same_window_id, "pid": update_window_pid},
+            )
+            update_capture_path = root_control / "updated-window.png"
+            update_capture = capture_window_by_id(
+                presenter_executor,
+                scrot=Path(presenter_tools["scrot"]["path"]),
+                scrot_identity=presenter_tools["scrot"],
+                window_id=window_id,
+                output=update_capture_path,
+                environment=x11_environment,
+                cwd=options.workspace,
+            )
+            update_capture.update(
+                {
+                    "frame_sha256": update_checkpoint["frame_sha256"],
+                    "projection_sha256": sha256_bytes(
+                        canonical_bytes(update_checkpoint["projection"])
+                    ),
+                    "window_id": window_id,
+                }
+            )
+            require(
+                update_capture["sha256"] != initial_capture["sha256"],
+                "WINDOW_CAPTURE_DID_NOT_CHANGE",
+                "attended-session",
+                {"different_content_hashes": True},
+                {
+                    "initial": initial_capture["sha256"],
+                    "update": update_capture["sha256"],
+                },
+            )
+            evidence.write_bytes(
+                "updated-window.png",
+                read_regular(update_capture_path, MAX_OUTPUT_BYTES, "updated capture"),
+            )
+            update_checkpoint_id = sha256_bytes(
+                canonical_bytes(update_checkpoint)
+            )
+            update_operator = operator_confirmation(
+                (
+                    f"Nonce {run_nonce}; checkpoint {update_checkpoint_id}. "
+                    "Confirm readable Count: 1 and the reported authenticated "
+                    f"update by entering UPDATE {run_nonce} YES"
+                ),
+                f"UPDATE {run_nonce} YES",
+            )
+            print(
+                "Press Escape or close the Exact proof window now.",
+                flush=True,
+            )
+            session_b = session_future.result(timeout=600)
+        except BaseException:
+            presenter_executor.run(
+                [controller["systemctl"]["path"], "stop", session_b_unit],
+                environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
+                cwd=options.workspace,
+                timeout=30,
+            )
+            raise
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
+        evidence.write_json(
+            "session-b-process.v1.json", boundary_result_evidence(session_b)
+        )
+        require(
+            session_b.returncode == 0,
+            "SESSION_B_FAILED",
+            "attended-session",
+            {"exit": 0},
+            {
+                "exit": session_b.returncode,
+                "stderr_sha256": sha256_bytes(session_b.stderr),
+            },
+        )
+        live_lines = parse_live_json_lines(session_b.stdout, "Session B")
+        reports = [
+            value for value in live_lines if value.get("format") == FORMAT_RECEIPT
+        ]
+        require(
+            len(reports) == 1,
+            "SESSION_B_REPORT_INVALID",
+            "attended-session",
+            {"terminal_reports": 1},
+            {"terminal_reports": len(reports)},
+        )
+        session_b_report = validate_session_b(
+            canonical_bytes(reports[0]),
+            binary_identity,
+            session_b_unit,
+            run_nonce,
+        )
+        evidence.write_json(
+            "session-b-terminal.v1.json", session_b_report
+        )
+        session_b_join = validate_session_b_checkpoint_join(
+            initial_checkpoint,
+            update_checkpoint,
+            session_b_report,
+        )
+        evidence.write_json(
+            "session-b-checkpoint-join.v1.json", session_b_join
+        )
+        closed_operator = operator_confirmation(
+            (
+                f"Nonce {run_nonce}. Confirm the Exact proof window closed by "
+                f"entering CLOSED {run_nonce} YES"
+            ),
+            f"CLOSED {run_nonce} YES",
+        )
+        authority_proofs = [
+            value
+            for value in live_lines
+            if value.get("format") == "expose-developer-xauthority-proof-v1"
+        ]
+        require(
+            len(authority_proofs) == 1,
+            "XAUTHORITY_PROOF_INVALID",
+            "x11-preflight",
+            {"proof_count": 1},
+            {"proof_count": len(authority_proofs)},
+        )
+        authority_proof_value = authority_proofs[0]
+        require(
+            validate_xauthority_proof(authority_proof_value)
+            == authority_proof_initial,
+            "XAUTHORITY_PROOF_CHANGED",
+            "x11-preflight",
+            {"same_proof": True},
+            {"same_proof": False},
+        )
+        evidence.write_json("xauthority-proof.v1.json", authority_proof_value)
+        operator_evidence = {
+            "closed": True,
+            "closed_response": closed_operator,
+            "native_pointer": True,
+            "nonce": run_nonce,
+            "observed_initial": True,
+            "observed_update": True,
+            "initial_response": initial_operator,
+            "update_response": update_operator,
+            "viewer_ready_response": viewer_ready,
+            "viewer_transport_scope": "externally tracked SSH tunnel/viewer",
+        }
+        evidence.write_json("operator-attestation.v1.json", operator_evidence)
+        evidence.write_json(
+            "window-captures.v1.json",
+            {"initial": initial_capture, "updated": update_capture},
+        )
+        searched_after = presenter_executor.run(
+            [
+                presenter_tools["xdotool"]["path"],
+                "search",
+                "--onlyvisible",
+                "--name",
+                f"^{re.escape(title)}$",
+            ],
+            environment=x11_environment,
+            cwd=options.workspace,
+            timeout=30,
+        )
+        require(
+            searched_after.returncode != 0 and searched_after.stdout == b"",
+            "X11_WINDOW_SURVIVED",
+            "teardown",
+            {"window_gone_before_presenter_stop": True},
+            {
+                "exit": searched_after.returncode,
+                "stdout": searched_after.stdout.decode("ascii", "replace"),
+            },
+        )
+        teardown_units: list[dict[str, Any]] = []
+        for unit in reversed(live_presenter_units):
+            teardown_units.append(
+                stop_presenter_unit(
+                    presenter_executor,
+                    systemctl=Path(controller["systemctl"]["path"]),
+                    unit=unit,
+                    cwd=options.workspace,
+                )
+            )
+        live_presenter_units.clear()
+        session_unit_teardown = session_b.unit_properties.get("teardown")
+        session_a_unit_teardown = session_a.unit_properties.get("teardown")
+        require(
+            isinstance(session_unit_teardown, dict)
+            and isinstance(session_a_unit_teardown, dict),
+            "SESSION_UNIT_TEARDOWN_INVALID",
+            "teardown",
+            {"session_a_and_b": True},
+            {
+                "session_a": session_a_unit_teardown,
+                "session_b": session_unit_teardown,
+            },
+        )
+        validate_offline_unit_teardown_record(
+            session_a_unit_teardown, unit=session_a.unit
+        )
+        validate_offline_unit_teardown_record(
+            session_unit_teardown, unit=session_b.unit
+        )
+        process_observations = [
+            *session_a_process_observations,
+            *(
+                {
+                    "role": role,
+                    "session": "session-b",
+                    **attest_process_record_gone(
+                        session_b_report["session"][f"{role}_process"]
+                    ),
+                }
+                for role in ("host", "worker")
+            ),
+        ]
+        validate_terminal_process_teardown_records(
+            process_observations,
+            session_a=session_a_report["session"],
+            session_b=session_b_report["session"],
+        )
+        unit_observations = [
+            {
+                "status": "PASS",
+                "teardown": session_a_unit_teardown,
+                "unit": session_a.unit,
+            },
+            {
+                "status": "PASS",
+                "teardown": session_unit_teardown,
+                "unit": session_b.unit,
+            },
+            *teardown_units,
+        ]
+        expected_presenter_units = {xvnc_unit, xfce_unit}
+        require(
+            len(teardown_units) == 2
+            and {item.get("unit") for item in teardown_units}
+            == expected_presenter_units
+            and len(unit_observations) == 4
+            and {item.get("unit") for item in unit_observations}
+            == {
+                session_a.unit,
+                session_b.unit,
+                *expected_presenter_units,
+            },
+            "TEARDOWN_UNIT_SET_INVALID",
+            "teardown",
+            {
+                "offline_units": [session_a.unit, session_b.unit],
+                "presenter_units": sorted(expected_presenter_units),
+            },
+            {
+                "units": [
+                    item.get("unit") for item in unit_observations
+                ]
+            },
+        )
+        for item in teardown_units:
+            validate_presenter_unit_teardown_record(
+                item, unit=item["unit"]
+            )
+        require(
+            not display_socket.exists(),
+            "DISPLAY_SOCKET_SURVIVED",
+            "teardown",
+            {"socket_gone": True},
+            {"socket": str(display_socket)},
+        )
+        require(
+            port_listener_inventory(options.rfb_port) == []
+            and x11_unix_socket_inventory(options.display) == [],
+            "PRESENTER_LISTENER_SURVIVED",
+            "teardown",
+            {"tcp_tcp6_and_unix_listeners": []},
+            {
+                "rfb": port_listener_inventory(options.rfb_port),
+                "x11": x11_unix_socket_inventory(options.display),
+            },
+        )
+        listener_gone = False
+        try:
+            with socket.create_connection(("127.0.0.1", options.rfb_port), timeout=1):
+                listener_gone = False
+        except OSError:
+            listener_gone = True
+        require(
+            listener_gone,
+            "VNC_LISTENER_SURVIVED",
+            "teardown",
+            {"listener_gone": True},
+            {"listener_gone": False},
+        )
+        transport_close = validate_transport_close(
+            canonical_stdin_record(
+                (
+                    "Target-stop and reap the exact external SSH tunnel, prove "
+                    "its local tcp/tcp6 listener absent, then provide the "
+                    f"canonical one-line close proof for nonce {run_nonce}."
+                ),
+                "external transport close proof",
+            ),
+            start=transport_start,
+        )
+        evidence.write_json(
+            "external-transport-close.v1.json", transport_close
+        )
+        transport_attempt_pending = False
+        teardown_evidence = {
+            "display_socket_gone": True,
+            "listener_gone": True,
+            "status": "PASS",
+            "surviving_processes": process_observations,
+            "surviving_units": unit_observations,
+            "units": teardown_units,
+            "x11_window_gone": True,
+        }
+        evidence.write_json(
+            "presenter-tool-reattest.v1.json",
+            reattest_tool_identities(presenter_tools),
+        )
+        evidence.write_json(
+            "reattest-after-session-b.v1.json",
+            reattest_immutable_union(options),
+        )
+        assert root_control is not None and root_control_before is not None
+        root_cleanup = remove_root_control(
+            root_control, root_control_before
+        )
+        evidence.write_json(
+            "root-control-cleanup.v1.json", root_cleanup
+        )
+        teardown_evidence["root_control_removed"] = True
+        mutable_cleanup = cleanup_mutable_roots(mutable_identities)
+        mutable_identities = ()
+        evidence.write_json(
+            "mutable-root-cleanup.v1.json", mutable_cleanup
+        )
+        teardown_evidence["mutable_roots_removed"] = True
+        evidence.write_json("teardown.v1.json", teardown_evidence)
+        receipt = base_receipt("Developer pixel round trip")
+        receipt.update(
+            {
+                "artifacts": {"sha256sums_finalized": True},
+                "authority": {
+                    "accepted_plan_blob": PLAN_BLOB,
+                    "acceptance_record_blob": ACCEPTANCE_RECORD_BLOB,
+                    "status": "PASS",
+                },
+                "binary": binary_identity,
+                "input_inventory": input_evidence,
+                "external_transport": {
+                    "close": transport_close,
+                    "start": transport_start,
+                    "status": "PASS",
+                },
+                "offline_boundary": {
+                    "session_a": session_a.boundary,
+                    "session_b": session_b.boundary,
+                    "verified": True,
+                },
+                "operator_attestation": operator_evidence,
+                "presenter": presenter_evidence,
+                "session_a": {
+                    "report": session_a_report,
+                    "report_sha256": sha256_bytes(
+                        canonical_bytes(session_a_report)
+                    ),
+                    "status": "PASS",
+                },
+                "session_b": {
+                    "report": session_b_report,
+                    "report_sha256": sha256_bytes(
+                        canonical_bytes(session_b_report)
+                    ),
+                    "status": "PASS",
+                },
+                "teardown": teardown_evidence,
+                "x11": {
+                    **x11_preflight,
+                    "geometry": geometry,
+                    "rfb_port": options.rfb_port,
+                    "title": title,
+                    "window_id": window_id,
+                    "window_pid": window_pid,
+                    "window_process_started_at": window_process_started_at,
+                    "xfce": xfce_record,
+                    "xvnc": xvnc_record,
+                },
+            }
+        )
+        evidence.finalize(receipt)
+        print(canonical_bytes(receipt).decode(), end="")
+        return 0
+    except BaseException as exc:
+        # @ref LLP 0147#timebox-and-outcomes — after the evidence root exists,
+        # named failures retain expected/observed data and finalize a blocker.
+        cleanup_failures: list[dict[str, Any]] = []
+        if (
+            isinstance(exc, RunnerError)
+            and exc.code
+            == "MUTABLE_ROOT_MATERIALIZATION_CLEANUP_UNPROVEN"
+        ):
+            cleanup_failures.append(
+                {"mutable_root_cleanup_unproven": True}
+            )
+        if apt_mutation_started:
+            assert evidence is not None
+            assert presenter_path_prestate is not None
+            if not dpkg_collection_attempted:
+                try:
+                    dpkg_collection = collect_dpkg_postmutation_evidence(
+                        evidence=evidence,
+                        unit_executor=unit_executor,
+                        transaction=transaction,
+                        controller=controller,
+                        package_environment=package_environment,
+                        workspace=options.workspace,
+                    )
+                except BaseException as collector_error:
+                    dpkg_collection = DpkgPostMutationCollection(
+                        poststate_result=None,
+                        after_state=None,
+                        audit_result=None,
+                        poststate_complete=False,
+                        audit_complete=False,
+                        failures=(
+                            {
+                                "collector": "dpkg-collector-orchestrator",
+                                "failure": normalize_failure(
+                                    collector_error
+                                ),
+                            },
+                        ),
+                    )
+                dpkg_collection_attempted = True
+            assert dpkg_collection is not None
+            if mutation_failure_evidence_recorded:
+                mutation_evidence_failures = (
+                    recorded_mutation_evidence_failures
+                )
+            else:
+                (
+                    presenter_path_delta_recorded,
+                    post_mutation_reattest_recorded,
+                    mutation_evidence_failures,
+                ) = collect_presenter_mutation_failure_evidence(
+                    evidence=evidence,
+                    options=options,
+                    original_error=exc,
+                    declared_paths=presenter_declared_paths,
+                    path_prestate=presenter_path_prestate,
+                    path_delta_recorded=presenter_path_delta_recorded,
+                    immutable_reattest_recorded=
+                        post_mutation_reattest_recorded,
+                    dpkg_poststate_complete=
+                        dpkg_collection.poststate_complete,
+                    dpkg_audit_complete=dpkg_collection.audit_complete,
+                    mandated_collector_failures=(
+                        *post_mutation_secondary_failures,
+                        *dpkg_collection.failures,
+                    ),
+                )
+            cleanup_failures.extend(mutation_evidence_failures)
+        for unit in reversed(live_presenter_units):
+            try:
+                stop_presenter_unit(
+                    presenter_executor,
+                    systemctl=Path(controller["systemctl"]["path"]),
+                    unit=unit,
+                    cwd=options.workspace,
+                )
+            except BaseException as cleanup_error:
+                cleanup_failures.append(
+                    {
+                        "error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                        "unit": unit,
+                    }
+                )
+        root_cleanup: dict[str, Any] | None = None
+        if (
+            root_control is not None
+            and root_control_before is not None
+            and (root_control.exists() or root_control.is_symlink())
+        ):
+            try:
+                root_cleanup = remove_root_control(
+                    root_control, root_control_before
+                )
+            except BaseException as cleanup_error:
+                cleanup_failures.append(
+                    {
+                        "error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                        "path": str(root_control),
+                    }
+                )
+        if mutable_identities:
+            try:
+                mutable_cleanup = cleanup_mutable_roots(
+                    mutable_identities
+                )
+                mutable_identities = ()
+                if evidence is not None:
+                    evidence.write_json(
+                        "mutable-root-cleanup.v1.json",
+                        mutable_cleanup,
+                    )
+            except BaseException as cleanup_error:
+                cleanup_failures.append(
+                    {
+                        "error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                        "mutable_root_cleanup_required": True,
+                    }
+                )
+        if transport_start is not None and transport_close is None:
+            try:
+                transport_close = validate_transport_close(
+                    canonical_stdin_record(
+                        (
+                            "The remote transaction failed after external "
+                            "transport start. Target-stop/reap the exact SSH "
+                            "tunnel and provide its canonical close proof now."
+                        ),
+                        "external transport failure-path close proof",
+                    ),
+                    start=transport_start,
+                )
+                if evidence is not None:
+                    evidence.write_json(
+                        "external-transport-close.v1.json",
+                        transport_close,
+                    )
+                transport_attempt_pending = False
+            except BaseException as cleanup_error:
+                cleanup_failures.append(
+                    {
+                        "error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                        "transport_close_required": True,
+                    }
+                )
+        try:
+            require_transport_attempt_resolved(
+                pending=transport_attempt_pending,
+                start=transport_start,
+                close=transport_close,
+            )
+        except BaseException as cleanup_error:
+            cleanup_failures.append(
+                {
+                    "error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                    "failure": normalize_failure(cleanup_error),
+                    "transport_close_required": True,
+                }
+            )
+        if cleanup_failures and isinstance(exc, RunnerError):
+            exc.observed = {
+                "failure": exc.observed,
+                "presenter_cleanup_failures": cleanup_failures,
+            }
+        elif root_cleanup is not None and isinstance(exc, RunnerError):
+            exc.observed = {
+                "failure": exc.observed,
+                "root_control_cleanup": root_cleanup,
+            }
+        # @ref LLP 0147#timebox-and-outcomes — an admitted transport start or presenter
+        # process without joined teardown proof leaves only an explicitly
+        # unfinalized emergency record.  It must not mint a blocker receipt,
+        # completion marker, or SHA256SUMS.
+        status, record = finalize_execute_run_failure(
+            evidence=evidence,
+            evidence_path=options.evidence,
+            error=exc,
+            cleanup_failures=cleanup_failures,
+        )
+        stream = sys.stdout if status == 3 else sys.stderr
+        print(canonical_bytes(record).decode(), end="", file=stream)
+        return status
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(description=__doc__)
+    commands = root.add_subparsers(dest="command", required=True)
+
+    def common(command: argparse.ArgumentParser) -> None:
+        command.add_argument("--expose-root", type=Path, required=True)
+        command.add_argument("--exact-root", type=Path, required=True)
+        command.add_argument("--cargo-cas-root", type=Path, required=True)
+        command.add_argument("--native-cas-root", type=Path, required=True)
+        command.add_argument("--workspace", type=Path, required=True)
+        command.add_argument("--cargo-home", type=Path, required=True)
+        command.add_argument("--target", type=Path, required=True)
+        command.add_argument("--evidence", type=Path, required=True)
+        command.add_argument("--git", type=Path, required=True)
+        command.add_argument("--expected-expose-commit", required=True)
+
+    preflight = commands.add_parser("preflight")
+    common(preflight)
+    preflight.set_defaults(handler=execute_preflight)
+
+    run = commands.add_parser("run")
+    common(run)
+    run.add_argument("--python", type=Path, required=True)
+    run.add_argument("--systemctl", type=Path, required=True)
+    run.add_argument("--systemd-run", type=Path, required=True)
+    run.add_argument("--presenter-deb-root", type=Path, required=True)
+    run.add_argument("--apt-get", type=Path, required=True)
+    run.add_argument("--dpkg", type=Path, required=True)
+    run.add_argument("--dpkg-deb", type=Path, required=True)
+    run.add_argument("--dpkg-query", type=Path, required=True)
+    run.add_argument("--display", required=True)
+    run.add_argument("--rfb-port", type=int, required=True)
+    run.add_argument("--vncpasswd", type=Path, required=True)
+    run.add_argument("--xvnc", type=Path, required=True)
+    run.add_argument("--startxfce4", type=Path, required=True)
+    run.add_argument("--xauth", type=Path, required=True)
+    run.add_argument("--xdpyinfo", type=Path, required=True)
+    run.add_argument("--xprop", type=Path, required=True)
+    run.add_argument("--xdotool", type=Path, required=True)
+    run.add_argument("--scrot", type=Path, required=True)
+    run.add_argument("--lib-x11", type=Path, required=True)
+    run.add_argument("--lib-xi", type=Path, required=True)
+    run.set_defaults(handler=execute_run)
+
+    boundary_child = commands.add_parser("_boundary-child")
+    boundary_child.add_argument("--control-root", type=Path, required=True)
+    boundary_child.set_defaults(handler=execute_boundary_child)
+
+    build_user_probe = commands.add_parser("_build-user-probe")
+    build_user_probe.add_argument("--expose-root", type=Path, required=True)
+    build_user_probe.add_argument("--exact-root", type=Path, required=True)
+    build_user_probe.add_argument("--cargo-cas-root", type=Path, required=True)
+    build_user_probe.add_argument("--native-cas-root", type=Path, required=True)
+    build_user_probe.add_argument("--git", type=Path, required=True)
+    build_user_probe.add_argument("--expected-expose-commit", required=True)
+    build_user_probe.set_defaults(handler=execute_build_user_probe)
+
+    presenter_control = commands.add_parser("_presenter-control-probe")
+    presenter_control.add_argument("--expose-root", type=Path, required=True)
+    presenter_control.add_argument("--staged-root", type=Path, required=True)
+    presenter_control.add_argument("--dpkg-deb", type=Path, required=True)
+    presenter_control.set_defaults(handler=execute_presenter_control_probe)
+
+    session_b_child = commands.add_parser("_session-b-child")
+    session_b_child.add_argument("--binary", type=Path, required=True)
+    session_b_child.add_argument("--display", required=True)
+    session_b_child.add_argument("--home", type=Path, required=True)
+    session_b_child.add_argument("--run-nonce", required=True)
+    session_b_child.add_argument("--xdpyinfo", type=Path, required=True)
+    session_b_child.add_argument("--xauthority", type=Path, required=True)
+    session_b_child.add_argument(
+        "--wrong-xauthority", type=Path, required=True
+    )
+    session_b_child.set_defaults(handler=execute_session_b_child)
+
+    tunnel = commands.add_parser("tunnel")
+    tunnel.add_argument("--ssh", type=Path, required=True)
+    tunnel.add_argument("--lsof", type=Path, required=True)
+    tunnel.add_argument("--known-hosts", type=Path, required=True)
+    tunnel.add_argument("--local-port", type=int, required=True)
+    tunnel.add_argument("--remote-port", type=int, required=True)
+    tunnel.add_argument("--nonce", required=True)
+    tunnel.set_defaults(handler=execute_tunnel)
+
+    validate = commands.add_parser("validate")
+    validate.add_argument("--evidence", type=Path, required=True)
+    validate.set_defaults(
+        handler=lambda options: (
+            print(
+                canonical_bytes(
+                    {
+                        "receipt": validate_evidence_directory(options.evidence),
+                        "status": "EVIDENCE_VALID",
+                    }
+                ).decode(),
+                end="",
+            )
+            or 0
+        )
+    )
+    return root
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    options = parser().parse_args(arguments)
+    try:
+        return int(options.handler(options))
+    except RunnerError as exc:
+        value = {
+            "code": exc.code,
+            "expected": exc.expected,
+            "observed": exc.observed,
+            "phase": exc.phase,
+            "status": "DEVELOPER_PIXEL_PROOF_FAILED",
+        }
+        print(canonical_bytes(value).decode(), end="", file=sys.stderr)
+        return 2
+    except BaseException as exc:
+        value = {
+            "code": "UNEXPECTED_PREFLIGHT_FAILURE",
+            "expected": {"named_failure": True},
+            "observed": {
+                "error": repr(exc)[:MAX_ERROR_BYTES],
+                "type": type(exc).__name__,
+            },
+            "phase": "preflight",
+            "status": "DEVELOPER_PIXEL_PROOF_FAILED",
+        }
+        print(canonical_bytes(value).decode(), end="", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

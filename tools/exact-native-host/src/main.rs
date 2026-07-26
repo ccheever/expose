@@ -1,10 +1,2566 @@
-//! Credited LLP 0143 integration-only host-gate entry point.
+//! Developer-only Exact → Expose pixel proof.
 
-// @ref LLP 0143#initial-integration-input-approval — this entry point must not
-// be compiled or executed before the generated integration inputs receive
-// separate exact-byte owner approval.
+use std::collections::{BTreeMap, BTreeSet};
+use std::env;
+use std::fs;
+use std::io::{self, Write};
+use std::os::unix::fs::MetadataExt;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use exact_kernel::protocol::parser::ParsedOp;
+use exact_kernel::protocol::HostInterpositionFrame;
+use exact_kernel::style::{AlignItems, Direction, JustifyContent, WritingMode};
+use exact_kernel::{Dimension, EventType, FlexDirection, Kernel, Node, NodeType, PropValue};
+use exact_native_worker::{
+    build_descriptor_set, run_worker_from_inherited_descriptors, ExternalProjectionStage,
+    ExternalProtocolFrameKind, ExternalRootAction, ExternalRootDeadlines, ExternalRootProjection,
+    ExternalRootSession, ExternalRootSessionConfig, ExternalRootViewport, RootKind,
+    RUST_FIXTURE_ID,
+};
+use expose_backend_headless::HeadlessBackend;
+use expose_backend_window::{HostWindow, WindowBackend};
+use expose_exact_adapter::{
+    ActionReceipt, ActivationSource, AdapterReadback, AppOwnerId, CounterState, ExactAdapter,
+    Generation, HandlerId, Lifecycle, NodeKind, NormalizedActionDispatch, NormalizedDimension,
+    NormalizedDirection, NormalizedEdges, NormalizedFlexDirection, NormalizedNode,
+    NormalizedProjection, NormalizedSemanticNode, NormalizedStyle, NormalizedWritingMode,
+    Ownership, ProjectionStage, ProtocolFrameKind, ReplayFrame, RootId, SemanticAction,
+    SemanticRole, ViewId, Viewport, EXACT_COUNTER_COUNT_TEST_ID, EXACT_COUNTER_HANDLER_TEST_ID,
+    EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
+};
+use expose_input::{InputEvent, PointerEvent, PointerPhase};
+use expose_scene::backend::RenderBackend;
+use expose_scene::{Color, Rect, SurfaceId};
+use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
+
+type Result<T> = std::result::Result<T, String>;
+
+const WIDTH: u32 = 320;
+const HEIGHT: u32 = 240;
+const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0147_TRANSIENT_UNIT";
+const COUNTER_PROTOCOL_SCHEMA: &str =
+    "pkg:m2/protocol-frame#sha256:46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217";
+// @ref LLP 0147#admitted-pixel-transaction — the two real sessions share no
+// Expose owner, root, surface, or generation identity.
+const SESSION_A_OWNER: Ownership = Ownership {
+    app: AppOwnerId(0x4558_504f_5345),
+    root: RootId(0x4558_4143_5401),
+    surface: SurfaceId(0x4558_5355_5246),
+    generation: Generation(1),
+};
+const SESSION_B_OWNER: Ownership = Ownership {
+    app: AppOwnerId(0x4558_504f_5346),
+    root: RootId(0x4558_4143_5402),
+    surface: SurfaceId(0x4558_5355_5247),
+    generation: Generation(2),
+};
+
+#[derive(Debug)]
+struct Candidate {
+    projection: NormalizedProjection,
+    frames: Vec<ReplayFrame>,
+    button_rect: Rect,
+    projection_identity: Value,
+    exact_semantics: String,
+}
+
+#[derive(Debug)]
+struct ProducerStart {
+    candidate: Candidate,
+    worker_pid: u32,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct ProducerShutdown {
+    worker_process_id: u32,
+    shutdown_host_sequence: u64,
+    close_producer_sequence: u64,
+    acknowledged_host_sequence: u64,
+}
+
+enum ProducerCommand {
+    Accept(Sender<Result<()>>),
+    Dispatch {
+        root_id: String,
+        generation: u64,
+        handler_id: u32,
+        correlation_id: String,
+        reply: Sender<Result<NormalizedActionDispatch>>,
+    },
+    Receive(Sender<Result<Candidate>>),
+    Shutdown(Sender<Result<ProducerShutdown>>),
+}
+
+struct ProducerThread {
+    commands: Option<Sender<ProducerCommand>>,
+    join: Option<thread::JoinHandle<()>>,
+}
+
+#[derive(Clone, Debug)]
+struct SemanticRow {
+    id: u32,
+    parent: Option<u32>,
+    tag: String,
+    test_id: Option<String>,
+    accessibility_role: Option<String>,
+    accessibility_label: Option<String>,
+    text: Option<String>,
+    children: Vec<u32>,
+    props: Map<String, Value>,
+    style: Map<String, Value>,
+    behaviors: Option<Map<String, Value>>,
+}
+
+#[derive(Clone, Debug)]
+struct ProcessIdentity {
+    pid: u32,
+    start_ticks: u64,
+    process_group: u32,
+    executable: PathBuf,
+    executable_sha256: String,
+    executable_device: u64,
+    executable_inode: u64,
+    cgroup_path: String,
+    transient_unit: String,
+}
 
 fn main() {
-    eprintln!("INTEGRATION_INPUTS_AWAITING_OWNER");
-    std::process::exit(78);
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    let result = match args.as_slice() {
+        [mode] if mode == "--worker" => {
+            return match run_worker_from_inherited_descriptors() {
+                Ok(()) => {}
+                Err(error) => {
+                    eprintln!("exact worker failed: {error}");
+                    std::process::exit(1);
+                }
+            };
+        }
+        [mode] if mode == "--automated" => run_automated_threaded(),
+        [mode] if mode == "--self-checks" => run_self_checks(),
+        [mode, once, nonce] if mode == "--window" && once == "--run-nonce" => {
+            validate_nonce(nonce).and_then(|_| run_window(nonce))
+        }
+        _ => Err(
+            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex>)"
+                .into(),
+        ),
+    };
+    if let Err(error) = result {
+        eprintln!("DeveloperPixelProof failed: {error}");
+        std::process::exit(1);
+    }
+}
+
+fn validate_nonce(nonce: &str) -> Result<()> {
+    if nonce.len() == 64
+        && nonce
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        Ok(())
+    } else {
+        Err("run nonce must be exactly 64 lowercase hexadecimal characters".into())
+    }
+}
+
+fn run_self_checks() -> Result<()> {
+    // @ref LLP 0147#required-verification — V5 disables Cargo test targets,
+    // so the selected integration binary carries a fixed, bounded negative
+    // corpus for its producer-specific operation and nonce gates.
+    const HANDLER_ID: u32 = 0x0147;
+
+    require_counter_operations(
+        &counter_ready_operation_fixture(HANDLER_ID),
+        CounterFrame::Ready,
+        HANDLER_ID,
+    )
+    .map_err(|error| format!("positive ready allowlist self-check failed: {error}"))?;
+    require_counter_operations(
+        &counter_interactive_operation_fixture(),
+        CounterFrame::Interactive,
+        HANDLER_ID,
+    )
+    .map_err(|error| format!("positive interactive allowlist self-check failed: {error}"))?;
+    require_protocol_header(29, 29, 29, 0)
+        .map_err(|error| format!("positive protocol-header self-check failed: {error}"))?;
+    require_self_check_rejection(
+        "over-declared protocol header",
+        require_protocol_header(30, 29, 29, 0),
+    )?;
+    require_self_check_rejection(
+        "under-declared protocol header",
+        require_protocol_header(28, 29, 29, 0),
+    )?;
+
+    let mut wrong_count = counter_ready_operation_fixture(HANDLER_ID);
+    wrong_count.pop();
+    require_self_check_rejection(
+        "wrong operation count",
+        require_counter_operations(&wrong_count, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut wrong_order = counter_ready_operation_fixture(HANDLER_ID);
+    wrong_order.swap(13, 14);
+    require_self_check_rejection(
+        "replay/order mutation",
+        require_counter_operations(&wrong_order, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut unsupported_node = counter_ready_operation_fixture(HANDLER_ID);
+    unsupported_node[1] = ParsedOp::CreateView {
+        view_id: 1,
+        node_type: NodeType::Text,
+    };
+    require_self_check_rejection(
+        "unsupported node",
+        require_counter_operations(&unsupported_node, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut unsupported_style = counter_ready_operation_fixture(HANDLER_ID);
+    unsupported_style[2] = ParsedOp::SetStyle {
+        view_id: 1,
+        styles: counter_style_fixture(0x0000_0003_2004_43c2, 0x300),
+    };
+    require_self_check_rejection(
+        "unsupported style",
+        require_counter_operations(&unsupported_style, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut unsupported_prop = counter_ready_operation_fixture(HANDLER_ID);
+    unsupported_prop[3] = ParsedOp::SetProp {
+        view_id: 1,
+        key: "testId".into(),
+        value: PropValue::String("wrong-root".into()),
+    };
+    require_self_check_rejection(
+        "unsupported property",
+        require_counter_operations(&unsupported_prop, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut unsupported_event = counter_ready_operation_fixture(HANDLER_ID);
+    unsupported_event[16] = ParsedOp::BindEvent {
+        view_id: 4,
+        event_type: EventType::Change,
+        handler_id: HANDLER_ID,
+    };
+    require_self_check_rejection(
+        "unsupported event",
+        require_counter_operations(&unsupported_event, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut unsupported_handler = counter_ready_operation_fixture(HANDLER_ID);
+    unsupported_handler[16] = ParsedOp::BindEvent {
+        view_id: 4,
+        event_type: EventType::Press,
+        handler_id: HANDLER_ID + 1,
+    };
+    require_self_check_rejection(
+        "unsupported handler",
+        require_counter_operations(&unsupported_handler, CounterFrame::Ready, HANDLER_ID),
+    )?;
+
+    let mut unsupported_layout = counter_interactive_operation_fixture();
+    unsupported_layout[1] = ParsedOp::ComputeLayout {
+        view_id: 0,
+        width: WIDTH as f32 + 1.0,
+        height: HEIGHT as f32,
+    };
+    require_self_check_rejection(
+        "unsupported layout",
+        require_counter_operations(&unsupported_layout, CounterFrame::Interactive, HANDLER_ID),
+    )?;
+
+    let valid_nonce = "0".repeat(64);
+    validate_nonce(&valid_nonce)
+        .map_err(|error| format!("positive nonce validation self-check failed: {error}"))?;
+    require_self_check_rejection("short nonce", validate_nonce(&"0".repeat(63)))?;
+    require_self_check_rejection("uppercase nonce", validate_nonce(&"A".repeat(64)))?;
+    require_self_check_rejection("non-hex nonce", validate_nonce(&"g".repeat(64)))?;
+
+    let report = json!({
+        "checks": [
+            "positive-ready-allowlist",
+            "positive-interactive-allowlist",
+            "positive-protocol-header",
+            "over-declared-protocol-header",
+            "under-declared-protocol-header",
+            "wrong-operation-count",
+            "replay-order-mutation",
+            "unsupported-node",
+            "unsupported-style",
+            "unsupported-property",
+            "unsupported-event",
+            "unsupported-handler",
+            "unsupported-layout",
+            "positive-nonce",
+            "short-nonce",
+            "uppercase-nonce",
+            "non-hex-nonce"
+        ],
+        "complete_exec_set_observed": false,
+        "complete_read_set_observed": false,
+        "evidence_class": "DeveloperPixelProof",
+        "format": "exact-developer-pixel-self-checks-v1",
+        "human_readability_observed": false,
+        "llp_0143_credited_admission": false,
+        "pinned_real_producer_host_credit": false,
+        "retroactive_credit_permitted": false,
+        "status": "passed"
+    });
+    let line = canonical_json(&report)?;
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{line}")
+        .map_err(|error| format!("self-check report write failed: {error}"))?;
+    stdout
+        .flush()
+        .map_err(|error| format!("self-check report flush failed: {error}"))
+}
+
+fn require_self_check_rejection(label: &str, result: Result<()>) -> Result<()> {
+    if result.is_err() {
+        Ok(())
+    } else {
+        Err(format!("{label} self-check was unexpectedly admitted"))
+    }
+}
+
+impl ProducerThread {
+    fn start(ownership: Ownership) -> Result<(Self, ProducerStart)> {
+        let (start_tx, start_rx) = mpsc::sync_channel(1);
+        let (commands, receiver) = mpsc::channel();
+        let join = thread::Builder::new()
+            .name("exact-external-root-owner".into())
+            .spawn(move || producer_thread_main(start_tx, receiver, ownership))
+            .map_err(|error| format!("could not start Exact producer thread: {error}"))?;
+        let started = start_rx
+            .recv()
+            .map_err(|_| "Exact producer thread exited before startup receipt".to_owned())??;
+        Ok((
+            Self {
+                commands: Some(commands),
+                join: Some(join),
+            },
+            started,
+        ))
+    }
+
+    fn accept(&self) -> Result<()> {
+        let (reply, response) = mpsc::channel();
+        self.send(ProducerCommand::Accept(reply))?;
+        receive_reply(response, "projection acceptance")
+    }
+
+    fn dispatch(
+        &self,
+        root_id: &str,
+        generation: u64,
+        handler_id: u32,
+        correlation_id: &str,
+    ) -> Result<NormalizedActionDispatch> {
+        let (reply, response) = mpsc::channel();
+        self.send(ProducerCommand::Dispatch {
+            root_id: root_id.to_owned(),
+            generation,
+            handler_id,
+            correlation_id: correlation_id.to_owned(),
+            reply,
+        })?;
+        receive_reply(response, "action dispatch")
+    }
+
+    fn receive(&self) -> Result<Candidate> {
+        let (reply, response) = mpsc::channel();
+        self.send(ProducerCommand::Receive(reply))?;
+        receive_reply(response, "update projection")
+    }
+
+    fn shutdown(&mut self) -> Result<ProducerShutdown> {
+        let (reply, response) = mpsc::channel();
+        self.send(ProducerCommand::Shutdown(reply))?;
+        let shutdown = receive_reply(response, "orderly shutdown")?;
+        self.commands.take();
+        self.join()?;
+        Ok(shutdown)
+    }
+
+    fn send(&self, command: ProducerCommand) -> Result<()> {
+        self.commands
+            .as_ref()
+            .ok_or_else(|| "Exact producer thread is already closed".to_owned())?
+            .send(command)
+            .map_err(|_| "Exact producer thread exited before command delivery".to_owned())
+    }
+
+    fn join(&mut self) -> Result<()> {
+        if let Some(join) = self.join.take() {
+            join.join()
+                .map_err(|_| "Exact producer thread panicked".to_owned())?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for ProducerThread {
+    fn drop(&mut self) {
+        // Closing the command channel enters ExternalRootSession's synchronous
+        // fail-safe Drop, which targets and reaps only its recorded child.
+        self.commands.take();
+        let _ = self.join();
+    }
+}
+
+fn receive_reply<T>(receiver: Receiver<Result<T>>, operation: &str) -> Result<T> {
+    receiver
+        .recv()
+        .map_err(|_| format!("Exact producer thread exited during {operation}"))?
+}
+
+fn producer_thread_main(
+    start: mpsc::SyncSender<Result<ProducerStart>>,
+    commands: Receiver<ProducerCommand>,
+    ownership: Ownership,
+) {
+    let result = producer_thread_start(ownership);
+    let (mut exact, initial, initial_candidate) = match result {
+        Ok(value) => value,
+        Err(error) => {
+            let _ = start.send(Err(error));
+            return;
+        }
+    };
+    let worker_pid = exact.worker_process_id();
+    let mut pending_projection = Some(initial);
+    let mut pending_frames = initial_candidate.frames.clone();
+    let mut accepted_history = Vec::new();
+    let mut current_projection = None;
+    if start
+        .send(Ok(ProducerStart {
+            candidate: initial_candidate,
+            worker_pid,
+        }))
+        .is_err()
+    {
+        let _ = exact.shutdown();
+        return;
+    }
+
+    while let Ok(command) = commands.recv() {
+        match command {
+            ProducerCommand::Accept(reply) => {
+                let result = (|| {
+                    let projection = pending_projection
+                        .take()
+                        .ok_or_else(|| "no Exact projection is awaiting acceptance".to_owned())?;
+                    exact
+                        .accept_projection(projection.acceptance_token())
+                        .map_err(|error| format!("Exact projection acceptance failed: {error}"))?;
+                    accepted_history.append(&mut pending_frames);
+                    current_projection = Some(projection);
+                    Ok(())
+                })();
+                let terminal = result.is_err() || reply.send(result).is_err();
+                if terminal {
+                    let _ = exact.shutdown();
+                    return;
+                }
+            }
+            ProducerCommand::Dispatch {
+                root_id,
+                generation,
+                handler_id,
+                correlation_id,
+                reply,
+            } => {
+                let result = (|| {
+                    let projection = current_projection
+                        .as_ref()
+                        .ok_or_else(|| "action dispatch preceded accepted projection".to_owned())?;
+                    let handler = projection
+                        .handler(EXACT_COUNTER_HANDLER_TEST_ID)
+                        .filter(|handler| handler.handler_id() == handler_id)
+                        .cloned()
+                        .ok_or_else(|| "requested handler is stale or foreign".to_owned())?;
+                    let dispatch = exact
+                        .dispatch_action(ExternalRootAction::new(
+                            root_id,
+                            generation,
+                            handler,
+                            correlation_id,
+                            Instant::now() + Duration::from_secs(10),
+                        ))
+                        .map_err(|error| format!("Exact action dispatch failed: {error}"))?;
+                    Ok(NormalizedActionDispatch {
+                        root_id: dispatch.root_id,
+                        generation: dispatch.generation,
+                        test_id: dispatch.test_id,
+                        handler_id: dispatch.handler_id,
+                        handler_projection_ordinal: dispatch.handler_projection_ordinal,
+                        correlation_id: dispatch.correlation_id,
+                        host_sequence: dispatch.host_sequence,
+                    })
+                })();
+                let terminal = result.is_err() || reply.send(result).is_err();
+                if terminal {
+                    let _ = exact.shutdown();
+                    return;
+                }
+            }
+            ProducerCommand::Receive(reply) => {
+                let result = (|| {
+                    let projection = exact
+                        .receive_projection()
+                        .map_err(|error| format!("Exact update receive failed: {error}"))?;
+                    let candidate =
+                        normalize_projection(ownership, &accepted_history, &projection)?;
+                    pending_frames = candidate.frames.clone();
+                    pending_projection = Some(projection);
+                    Ok(candidate)
+                })();
+                let terminal = result.is_err() || reply.send(result).is_err();
+                if terminal {
+                    let _ = exact.shutdown();
+                    return;
+                }
+            }
+            ProducerCommand::Shutdown(reply) => {
+                let result = exact
+                    .shutdown()
+                    .map(|receipt| ProducerShutdown {
+                        worker_process_id: receipt.worker_process_id,
+                        shutdown_host_sequence: receipt.shutdown_host_sequence,
+                        close_producer_sequence: receipt.close_producer_sequence,
+                        acknowledged_host_sequence: receipt.acknowledged_host_sequence,
+                    })
+                    .map_err(|error| format!("Exact orderly shutdown failed: {error}"));
+                let _ = reply.send(result);
+                return;
+            }
+        }
+    }
+    let _ = exact.shutdown();
+}
+
+fn producer_thread_start(
+    ownership: Ownership,
+) -> Result<(ExternalRootSession, ExternalRootProjection, Candidate)> {
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNative,
+        generation: ownership.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("Exact producer startup failed: {error}"))?;
+    let candidate = match normalize_projection(ownership, &[], &initial) {
+        Ok(candidate) => candidate,
+        Err(error) => {
+            let mut exact = exact;
+            let shutdown = exact
+                .shutdown()
+                .map(|_| "orderly shutdown succeeded".to_owned())
+                .unwrap_or_else(|shutdown_error| {
+                    format!("orderly shutdown attempt failed: {shutdown_error}")
+                });
+            return Err(format!("{error}; {shutdown}; targeted Drop/reap follows"));
+        }
+    };
+    Ok((exact, initial, candidate))
+}
+
+fn run_automated_threaded() -> Result<()> {
+    // @ref LLP 0147#admitted-pixel-transaction — Exact's blocking session
+    // stays off the caller/UI thread, and joining it is part of teardown.
+    thread::Builder::new()
+        .name("exact-developer-round-trip".into())
+        .spawn(run_automated)
+        .map_err(|error| format!("could not start Exact integration thread: {error}"))?
+        .join()
+        .map_err(|_| "Exact integration thread panicked".to_owned())?
+}
+
+fn run_automated() -> Result<()> {
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNative,
+        generation: SESSION_A_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("Exact producer startup failed: {error}"))?;
+    let worker_pid = exact.worker_process_id();
+    if worker_pid == std::process::id() {
+        return Err(fail_started_exact(
+            &mut exact,
+            "Exact worker and integration host must be distinct processes".into(),
+        ));
+    }
+    let host_identity = match process_identity(std::process::id()) {
+        Ok(identity) => identity,
+        Err(error) => return Err(fail_started_exact(&mut exact, error)),
+    };
+    let worker_identity = match process_identity(worker_pid) {
+        Ok(identity) => identity,
+        Err(error) => return Err(fail_started_exact(&mut exact, error)),
+    };
+    if let Err(error) = require_same_executable(&host_identity, &worker_identity) {
+        return Err(fail_started_exact(&mut exact, error));
+    }
+
+    let mut adapter =
+        match ExactAdapter::new(SESSION_A_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32)) {
+            Ok(adapter) => adapter,
+            Err(error) => return Err(fail_started_exact(&mut exact, error.to_string())),
+        };
+    let transaction = run_automated_transaction(
+        &mut exact,
+        &mut adapter,
+        initial,
+        worker_pid,
+        &worker_program,
+        &host_identity,
+        &worker_identity,
+    );
+    if let Err(error) = transaction {
+        let shutdown = exact
+            .shutdown()
+            .map(|_| "orderly shutdown succeeded".to_owned())
+            .unwrap_or_else(|shutdown_error| {
+                format!("orderly shutdown attempt failed: {shutdown_error}")
+            });
+        // @ref LLP 0147#admitted-pixel-transaction — every failed
+        // transaction terminally removes scene, semantics, routing, pending
+        // state, and replay, including a failure before first publication.
+        adapter.fail_visible("developer-pixel-transaction-failed");
+        let readback = adapter.readback();
+        if require_adapter_removed(
+            &readback,
+            Lifecycle::Poisoned,
+            Some("developer-pixel-transaction-failed"),
+        )
+        .is_err()
+        {
+            return Err(format!(
+                "{error}; {shutdown}; visible-failure cleanup left owner state"
+            ));
+        }
+        return Err(format!("{error}; {shutdown}; targeted Drop/reap follows"));
+    }
+    Ok(())
+}
+
+fn fail_started_exact(exact: &mut ExternalRootSession, error: String) -> String {
+    let shutdown = exact
+        .shutdown()
+        .map(|_| "orderly shutdown succeeded".to_owned())
+        .unwrap_or_else(|shutdown_error| {
+            format!("orderly shutdown attempt failed: {shutdown_error}")
+        });
+    format!("{error}; {shutdown}; targeted Drop/reap follows")
+}
+
+fn run_window(run_nonce: &str) -> Result<()> {
+    let (mut producer, started) = ProducerThread::start(SESSION_B_OWNER)?;
+    if started.worker_pid == std::process::id() {
+        return Err(fail_started_producer(
+            &mut producer,
+            "Exact worker and attended host must be distinct processes".into(),
+        ));
+    }
+    let host_identity = match process_identity(std::process::id()) {
+        Ok(identity) => identity,
+        Err(error) => return Err(fail_started_producer(&mut producer, error)),
+    };
+    let worker_identity = match process_identity(started.worker_pid) {
+        Ok(identity) => identity,
+        Err(error) => return Err(fail_started_producer(&mut producer, error)),
+    };
+    if let Err(error) = require_same_executable(&host_identity, &worker_identity) {
+        return Err(fail_started_producer(&mut producer, error));
+    }
+    let mut adapter =
+        match ExactAdapter::new(SESSION_B_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32)) {
+            Ok(adapter) => adapter,
+            Err(error) => return Err(fail_started_producer(&mut producer, error.to_string())),
+        };
+    let result = run_window_transaction(
+        &mut producer,
+        &mut adapter,
+        started.candidate,
+        started.worker_pid,
+        run_nonce,
+        &host_identity,
+        &worker_identity,
+    );
+    if let Err(error) = result {
+        let shutdown = producer
+            .shutdown()
+            .map(|_| "orderly shutdown succeeded".to_owned())
+            .unwrap_or_else(|shutdown_error| {
+                format!("orderly shutdown attempt failed: {shutdown_error}")
+            });
+        // @ref LLP 0147#admitted-pixel-transaction — failed window
+        // transactions are terminal even when they stop before publication.
+        adapter.fail_visible("attended-pixel-transaction-failed");
+        let readback = adapter.readback();
+        if require_adapter_removed(
+            &readback,
+            Lifecycle::Poisoned,
+            Some("attended-pixel-transaction-failed"),
+        )
+        .is_err()
+        {
+            return Err(format!(
+                "{error}; {shutdown}; visible-failure cleanup left owner state"
+            ));
+        }
+        return Err(format!("{error}; {shutdown}; targeted Drop/reap follows"));
+    }
+    Ok(())
+}
+
+fn fail_started_producer(producer: &mut ProducerThread, error: String) -> String {
+    let shutdown = producer
+        .shutdown()
+        .map(|_| "orderly shutdown succeeded".to_owned())
+        .unwrap_or_else(|shutdown_error| {
+            format!("orderly shutdown attempt failed: {shutdown_error}")
+        });
+    format!("{error}; {shutdown}; targeted Drop/reap follows")
+}
+
+fn require_adapter_removed(
+    readback: &AdapterReadback,
+    lifecycle: Lifecycle,
+    poison_reason: Option<&'static str>,
+) -> Result<()> {
+    // @ref LLP 0147#evidence-packet — an owner-removal claim is joined to
+    // every public lifecycle/readback dimension, not inferred from counts.
+    if readback.lifecycle != lifecycle
+        || readback.visible_state.is_some()
+        || readback.surface_count != 0
+        || readback.semantic_node_count != 0
+        || readback.handler_count != 0
+        || readback.focused_surface.is_some()
+        || readback.focused_semantic_node.is_some()
+        || readback.replay.frames != 0
+        || readback.replay.bytes != 0
+        || readback.projection_pending
+        || readback.action_pending
+        || readback.poison_reason != poison_reason
+    {
+        return Err(format!(
+            "Expose adapter removal readback differs from the terminal contract: {readback:?}"
+        ));
+    }
+    Ok(())
+}
+
+fn run_window_transaction(
+    producer: &mut ProducerThread,
+    adapter: &mut ExactAdapter,
+    initial: Candidate,
+    worker_pid: u32,
+    run_nonce: &str,
+    host_identity: &ProcessIdentity,
+    worker_identity: &ProcessIdentity,
+) -> Result<()> {
+    if initial.projection.ownership != SESSION_B_OWNER
+        || initial.projection.state != CounterState::Count0
+    {
+        return Err("attended initial projection crossed session identity or state".into());
+    }
+    let initial_projection_identity = initial.projection_identity.clone();
+    let initial_exact_semantics = initial.exact_semantics.clone();
+    let button_rect = initial.button_rect;
+    let initial_token = adapter
+        .stage_initial(initial.projection, initial.frames)
+        .map_err(|error| format!("attended initial private stage failed: {error}"))?;
+    adapter
+        .publish(initial_token)
+        .map_err(|error| format!("attended initial publication failed: {error}"))?;
+    producer.accept()?;
+    let initial_semantics = adapter
+        .visible_semantics()
+        .ok_or_else(|| "initial attended semantics are absent".to_owned())?
+        .dump();
+    if !initial_semantics.contains("Count: 0") {
+        return Err("initial attended semantics do not contain Count: 0".into());
+    }
+
+    // OS presentation follows both atomic Expose publication and the
+    // process-local Exact acceptance barrier.
+    let mut backend = WindowBackend::new();
+    let initial_frame = backend.render(
+        adapter
+            .visible_scene()
+            .ok_or_else(|| "initial attended scene is absent".to_owned())?,
+        WIDTH,
+        HEIGHT,
+    );
+    let initial_hash = initial_frame.sha256_hex();
+    let window_title = format!("Expose · Exact Developer Pixel Proof · {run_nonce}");
+    let mut window = HostWindow::new(&window_title, WIDTH, HEIGHT)
+        .map_err(|error| format!("attended window creation failed: {error}"))?;
+    window
+        .present(&initial_frame)
+        .map_err(|error| format!("initial attended presentation failed: {error}"))?;
+    emit_window_checkpoint(
+        "initial-count-0-visible",
+        run_nonce,
+        &window_title,
+        &initial_hash,
+        &initial_projection_identity,
+        None,
+        (host_identity, worker_identity),
+    )?;
+
+    let mut activated = false;
+    let mut updated_frame = None;
+    let mut updated_projection_identity = None;
+    let mut updated_exact_semantics = None;
+    let mut updated_semantics = None;
+    let mut action_receipt = None;
+    while window.is_open() {
+        let frame = updated_frame.as_ref().unwrap_or(&initial_frame);
+        window
+            .present(frame)
+            .map_err(|error| format!("attended presentation failed: {error}"))?;
+        for event in window.input_events() {
+            let pointer = match event {
+                InputEvent::Pointer(pointer)
+                    if !activated
+                        && pointer.phase == PointerPhase::Down
+                        && button_rect.contains(pointer.x, pointer.y) =>
+                {
+                    pointer
+                }
+                _ => continue,
+            };
+            let intent = adapter
+                .begin_pointer_activation(InputEvent::Pointer(pointer))
+                .map_err(|error| format!("native pointer routing failed: {error}"))?;
+            let dispatch = producer.dispatch(
+                EXACT_COUNTER_ROOT_ID,
+                intent.ownership().generation.0,
+                intent.handler().0,
+                intent.correlation_id(),
+            )?;
+            adapter
+                .mark_dispatched(&intent, dispatch)
+                .map_err(|error| format!("native dispatch binding failed: {error}"))?;
+            let update = producer.receive()?;
+            if update.projection.ownership != SESSION_B_OWNER
+                || update.projection.state != CounterState::Count1
+            {
+                return Err("attended update crossed session identity or state".into());
+            }
+            let update_identity = update.projection_identity.clone();
+            let update_exact_semantics = update.exact_semantics.clone();
+            let staged = adapter
+                .stage_update(update.projection, update.frames)
+                .map_err(|error| format!("attended receipt-gated update failed: {error}"))?;
+            let receipt = staged.receipt().clone();
+            let receipt_identity = action_receipt_json(&receipt);
+            adapter
+                .publish(staged.into_token())
+                .map_err(|error| format!("attended update publication failed: {error}"))?;
+            producer.accept()?;
+            let next_semantics = adapter
+                .visible_semantics()
+                .ok_or_else(|| "updated attended semantics are absent".to_owned())?
+                .dump();
+            if !next_semantics.contains("Count: 1") {
+                return Err("updated attended semantics do not contain Count: 1".into());
+            }
+            let next = backend.render(
+                adapter
+                    .visible_scene()
+                    .ok_or_else(|| "updated attended scene is absent".to_owned())?,
+                WIDTH,
+                HEIGHT,
+            );
+            if next.sha256_hex() == initial_hash {
+                return Err("attended Count:1 pixels equal Count:0 pixels".into());
+            }
+            window
+                .present(&next)
+                .map_err(|error| format!("updated attended presentation failed: {error}"))?;
+            emit_window_checkpoint(
+                "updated-count-1-visible",
+                run_nonce,
+                &window_title,
+                &next.sha256_hex(),
+                &update_identity,
+                Some(&receipt_identity),
+                (host_identity, worker_identity),
+            )?;
+            updated_frame = Some(next);
+            updated_projection_identity = Some(update_identity);
+            updated_exact_semantics = Some(update_exact_semantics);
+            updated_semantics = Some(next_semantics);
+            action_receipt = Some(receipt);
+            activated = true;
+        }
+    }
+    if !activated {
+        return Err("attended window closed before the native button activation".into());
+    }
+    let receipt = action_receipt.ok_or_else(|| "attended action receipt is absent".to_owned())?;
+    let update_hash = updated_frame
+        .as_ref()
+        .ok_or_else(|| "attended updated frame is absent".to_owned())?
+        .sha256_hex();
+    let update_projection_identity = updated_projection_identity
+        .ok_or_else(|| "attended updated projection identity is absent".to_owned())?;
+    let update_exact_semantics = updated_exact_semantics
+        .ok_or_else(|| "attended updated Exact semantics are absent".to_owned())?;
+    let update_semantics = updated_semantics
+        .ok_or_else(|| "attended updated semantics identity is absent".to_owned())?;
+    drop(window);
+
+    let shutdown = producer.shutdown()?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("attended Exact shutdown receipt is inconsistent".into());
+    }
+    let teardown = adapter
+        .teardown()
+        .map_err(|error| format!("attended Expose teardown failed: {error}"))?;
+    if teardown.ownership != SESSION_B_OWNER
+        || require_adapter_removed(&teardown.final_readback, Lifecycle::TornDown, None).is_err()
+    {
+        return Err("attended teardown left owner-scoped state behind".into());
+    }
+
+    let report = json!({
+        "complete_exec_set_observed": false,
+        "complete_read_set_observed": false,
+        "evidence_class": "DeveloperPixelProof",
+        "format": "exact-developer-pixel-proof-v1",
+        "llp_0143_credited_admission": false,
+        "pinned_real_producer_host_credit": false,
+        "retroactive_credit_permitted": false,
+        "session": {
+            "action_receipt": action_receipt_json(&receipt),
+            "host_process": process_identity_json(host_identity),
+            "initial_exact_semantics": initial_exact_semantics,
+            "initial_expose_semantics_sha256": hex_digest(Sha256::digest(initial_semantics.as_bytes())),
+            "initial_frame_sha256": initial_hash,
+            "initial_projection": initial_projection_identity,
+            "initial_semantics": initial_semantics,
+            "human_readability_observed": false,
+            "name": "DeveloperUbuntuPixelObservation",
+            "native_pointer_activation": true,
+            "run_nonce": run_nonce,
+            "teardown": {
+                "acknowledged_host_sequence": shutdown.acknowledged_host_sequence,
+                "close_authenticated": true,
+                "close_producer_sequence": shutdown.close_producer_sequence,
+                "eof_observed": true,
+                "exit_success": true,
+                "final_handler_count": teardown.final_readback.handler_count,
+                "final_replay_frames": teardown.final_readback.replay.frames,
+                "final_semantic_node_count": teardown.final_readback.semantic_node_count,
+                "final_surface_count": teardown.final_readback.surface_count,
+                "owner_removed": true,
+                "shutdown_acknowledged": true,
+                "shutdown_host_sequence": shutdown.shutdown_host_sequence,
+                "worker_reaped": true,
+                "window_closed": true,
+                "window_closed_after_update": true
+            },
+            "update_frame_sha256": update_hash,
+            "update_exact_semantics": update_exact_semantics,
+            "update_expose_semantics_sha256": hex_digest(Sha256::digest(update_semantics.as_bytes())),
+            "update_projection": update_projection_identity,
+            "update_semantics": update_semantics,
+            "worker_process": process_identity_json(worker_identity)
+        },
+        "status": "passed"
+    });
+    println!("{}", canonical_json(&report)?);
+    Ok(())
+}
+
+fn emit_window_checkpoint(
+    checkpoint: &str,
+    run_nonce: &str,
+    window_title: &str,
+    frame_sha256: &str,
+    projection_identity: &Value,
+    action_receipt: Option<&Value>,
+    process_identities: (&ProcessIdentity, &ProcessIdentity),
+) -> Result<()> {
+    // @ref LLP 0147#attended-ubuntu-pixel-observation — flushed checkpoints
+    // let the outside controller bind captures while the nonce-named window
+    // remains live; they make no claim about human readability.
+    let (host_identity, worker_identity) = process_identities;
+    let value = json!({
+        "checkpoint": checkpoint,
+        "complete_exec_set_observed": false,
+        "complete_read_set_observed": false,
+        "evidence_class": "DeveloperPixelProof",
+        "format": "exact-developer-pixel-proof-checkpoint-v1",
+        "frame_sha256": frame_sha256,
+        "host_process": process_identity_json(host_identity),
+        "human_readability_observed": false,
+        "llp_0143_credited_admission": false,
+        "pinned_real_producer_host_credit": false,
+        "projection": projection_identity,
+        "action_receipt": action_receipt,
+        "retroactive_credit_permitted": false,
+        "run_nonce": run_nonce,
+        "window_title": window_title,
+        "worker_process": process_identity_json(worker_identity)
+    });
+    let line = canonical_json(&value)?;
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{line}").map_err(|error| format!("checkpoint write failed: {error}"))?;
+    stdout
+        .flush()
+        .map_err(|error| format!("checkpoint flush failed: {error}"))
+}
+
+fn action_receipt_json(receipt: &ActionReceipt) -> Value {
+    json!({
+        "acknowledged_host_sequence": receipt.acknowledged_host_sequence,
+        "correlation_id": receipt.correlation_id.as_str(),
+        "generation": receipt.generation,
+        "handler_id": receipt.handler_id,
+        "handler_projection_ordinal": receipt.handler_projection_ordinal,
+        "host_sequence": receipt.host_sequence,
+        "input_sequence": receipt.input_sequence.0,
+        "observation_producer_sequence": receipt.observation_producer_sequence,
+        "ownership": {
+            "app_owner_id": receipt.ownership.app.0,
+            "generation": receipt.ownership.generation.0,
+            "root_id": receipt.ownership.root.0,
+            "surface_id": receipt.ownership.surface.0
+        },
+        "root_id": receipt.root_id.as_str(),
+        "source": match receipt.source {
+            ActivationSource::Pointer => "pointer",
+            ActivationSource::Semantic => "semantic",
+        },
+        "terminal_producer_sequence": receipt.terminal_producer_sequence,
+        "test_id": receipt.test_id.as_str()
+    })
+}
+
+fn run_automated_transaction(
+    exact: &mut ExternalRootSession,
+    adapter: &mut ExactAdapter,
+    initial: ExternalRootProjection,
+    worker_pid: u32,
+    worker_program: &PathBuf,
+    host_identity: &ProcessIdentity,
+    worker_identity: &ProcessIdentity,
+) -> Result<()> {
+    let initial_history = Vec::new();
+    let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
+    if initial_candidate.projection.ownership != SESSION_A_OWNER
+        || initial_candidate.projection.state != CounterState::Count0
+    {
+        return Err("automated initial projection crossed session identity or state".into());
+    }
+    let initial_projection_identity = initial_candidate.projection_identity.clone();
+    let initial_exact_semantics = initial_candidate.exact_semantics.clone();
+    let initial_token = adapter
+        .stage_initial(
+            initial_candidate.projection,
+            initial_candidate.frames.clone(),
+        )
+        .map_err(|error| format!("initial private stage failed: {error}"))?;
+
+    // @ref LLP 0147#admitted-pixel-transaction — Expose publishes first;
+    // only then may the process-local Exact acceptance token be consumed.
+    adapter
+        .publish(initial_token)
+        .map_err(|error| format!("initial atomic publication failed: {error}"))?;
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("initial Exact acceptance failed: {error}"))?;
+
+    let initial_hash = require_backend_parity(adapter)?;
+    let semantics_initial = adapter
+        .visible_semantics()
+        .ok_or_else(|| "initial semantics disappeared after publication".to_owned())?
+        .dump();
+
+    let button = initial_candidate.button_rect;
+    let input = InputEvent::Pointer(PointerEvent {
+        x: button.x + button.w / 2.0,
+        y: button.y + button.h / 2.0,
+        phase: PointerPhase::Down,
+    });
+    let intent = adapter
+        .begin_pointer_activation(input)
+        .map_err(|error| format!("Expose pointer routing failed: {error}"))?;
+    let issued_handler = initial
+        .handler(EXACT_COUNTER_HANDLER_TEST_ID)
+        .cloned()
+        .ok_or_else(|| "initial Exact projection omitted its increment handler".to_owned())?;
+    if issued_handler.handler_id() != intent.handler().0 {
+        return Err("Expose-routed handler differs from Exact-issued handler".into());
+    }
+    let exact_dispatch = exact
+        .dispatch_action(ExternalRootAction::new(
+            EXACT_COUNTER_ROOT_ID,
+            intent.ownership().generation.0,
+            issued_handler,
+            intent.correlation_id(),
+            Instant::now() + Duration::from_secs(10),
+        ))
+        .map_err(|error| format!("Exact action dispatch failed: {error}"))?;
+    let dispatch = NormalizedActionDispatch {
+        root_id: exact_dispatch.root_id,
+        generation: exact_dispatch.generation,
+        test_id: exact_dispatch.test_id,
+        handler_id: exact_dispatch.handler_id,
+        handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
+        correlation_id: exact_dispatch.correlation_id,
+        host_sequence: exact_dispatch.host_sequence,
+    };
+    adapter
+        .mark_dispatched(&intent, dispatch.clone())
+        .map_err(|error| format!("dispatch binding failed: {error}"))?;
+
+    let update = exact
+        .receive_projection()
+        .map_err(|error| format!("Exact update receive failed: {error}"))?;
+    let update_candidate =
+        normalize_projection(SESSION_A_OWNER, &initial_candidate.frames, &update)?;
+    if update_candidate.projection.ownership != SESSION_A_OWNER
+        || update_candidate.projection.state != CounterState::Count1
+    {
+        return Err("automated update crossed session identity or state".into());
+    }
+    let update_projection_identity = update_candidate.projection_identity.clone();
+    let update_exact_semantics = update_candidate.exact_semantics.clone();
+    let staged = adapter
+        .stage_update(update_candidate.projection, update_candidate.frames.clone())
+        .map_err(|error| format!("receipt-gated update stage failed: {error}"))?;
+    let receipt = staged.receipt().clone();
+    if receipt.host_sequence != dispatch.host_sequence
+        || receipt.acknowledged_host_sequence < dispatch.host_sequence
+    {
+        return Err("authenticated update did not receipt the dispatched host sequence".into());
+    }
+
+    // @ref LLP 0147#admitted-pixel-transaction — output cannot be presented
+    // until the authenticated Interactive receipt is bound and published.
+    adapter
+        .publish(staged.into_token())
+        .map_err(|error| format!("update atomic publication failed: {error}"))?;
+    exact
+        .accept_projection(update.acceptance_token())
+        .map_err(|error| format!("update Exact acceptance failed: {error}"))?;
+
+    let update_hash = require_backend_parity(adapter)?;
+    if initial_hash == update_hash {
+        return Err("Count:0 and Count:1 rendered to the same pixel hash".into());
+    }
+    let semantics_update = adapter
+        .visible_semantics()
+        .ok_or_else(|| "updated semantics disappeared after publication".to_owned())?
+        .dump();
+    if !semantics_initial.contains("Count: 0") || !semantics_update.contains("Count: 1") {
+        return Err("visible semantics did not advance from Count: 0 to Count: 1".into());
+    }
+
+    // @ref LLP 0147#admitted-pixel-transaction — authenticated Close,
+    // successful exit, EOF, and reap precede removal of Expose-owned state.
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("Exact orderly shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("Exact shutdown receipt did not bind and acknowledge the worker".into());
+    }
+    let teardown = adapter
+        .teardown()
+        .map_err(|error| format!("Expose teardown failed: {error}"))?;
+    if teardown.ownership != SESSION_A_OWNER
+        || require_adapter_removed(&teardown.final_readback, Lifecycle::TornDown, None).is_err()
+    {
+        return Err("Expose teardown left owner-scoped state behind".into());
+    }
+
+    let report = json!({
+        "complete_exec_set_observed": false,
+        "complete_read_set_observed": false,
+        "evidence_class": "DeveloperPixelProof",
+        "format": "exact-developer-pixel-proof-v1",
+        "llp_0143_credited_admission": false,
+        "pinned_real_producer_host_credit": false,
+        "retroactive_credit_permitted": false,
+        "session": {
+            "action_receipt": action_receipt_json(&receipt),
+            "executable": worker_program,
+            "host_process": process_identity_json(host_identity),
+            "initial_exact_semantics": initial_exact_semantics,
+            "initial_expose_semantics_sha256": hex_digest(Sha256::digest(semantics_initial.as_bytes())),
+            "initial_frame_sha256": initial_hash,
+            "initial_projection": initial_projection_identity,
+            "initial_semantics": semantics_initial,
+            "name": "DeveloperExactRoundTrip",
+            "teardown": {
+                "acknowledged_host_sequence": shutdown.acknowledged_host_sequence,
+                "close_authenticated": true,
+                "close_producer_sequence": shutdown.close_producer_sequence,
+                "eof_observed": true,
+                "exit_success": true,
+                "final_handler_count": teardown.final_readback.handler_count,
+                "final_replay_frames": teardown.final_readback.replay.frames,
+                "final_semantic_node_count": teardown.final_readback.semantic_node_count,
+                "final_surface_count": teardown.final_readback.surface_count,
+                "owner_removed": true,
+                "shutdown_acknowledged": true,
+                "shutdown_host_sequence": shutdown.shutdown_host_sequence,
+                "worker_reaped": true
+            },
+            "update_frame_sha256": update_hash,
+            "update_exact_semantics": update_exact_semantics,
+            "update_expose_semantics_sha256": hex_digest(Sha256::digest(semantics_update.as_bytes())),
+            "update_projection": update_projection_identity,
+            "update_semantics": semantics_update,
+            "window_backend_parity": true,
+            "worker_process": process_identity_json(worker_identity)
+        },
+        "status": "passed"
+    });
+    println!("{}", canonical_json(&report)?);
+    Ok(())
+}
+
+fn require_backend_parity(adapter: &ExactAdapter) -> Result<String> {
+    let scene = adapter
+        .visible_scene()
+        .ok_or_else(|| "renderer parity requested without a visible scene".to_owned())?;
+    let mut headless = HeadlessBackend::new();
+    let first = headless.render(scene, WIDTH, HEIGHT);
+    let second = headless.render(scene, WIDTH, HEIGHT);
+    if first != second {
+        return Err("headless renderer was nondeterministic".into());
+    }
+    let mut window = WindowBackend::new();
+    let window_frame = window.render(scene, WIDTH, HEIGHT);
+    if first != window_frame {
+        return Err("WindowBackend RGBA8 output differs from HeadlessBackend".into());
+    }
+    Ok(first.sha256_hex())
+}
+
+fn normalize_projection(
+    ownership: Ownership,
+    accepted_history: &[ReplayFrame],
+    external: &ExternalRootProjection,
+) -> Result<Candidate> {
+    if external.fixture_id != RUST_FIXTURE_ID
+        || external.root_id != EXACT_COUNTER_ROOT_ID
+        || external.producer != "rust-native"
+        || external.generation != ownership.generation.0
+        || !external.diagnostics.is_empty()
+    {
+        return Err(
+            "Exact projection identity or diagnostics differ from the admitted counter".into(),
+        );
+    }
+    let expected_stage = if accepted_history.is_empty() {
+        ExternalProjectionStage::Ready
+    } else {
+        ExternalProjectionStage::Interactive
+    };
+    if external.stage != expected_stage {
+        return Err("Exact projection stage is out of order".into());
+    }
+    let handler = external
+        .handler(EXACT_COUNTER_HANDLER_TEST_ID)
+        .ok_or_else(|| "Exact projection omitted its increment handler".to_owned())?;
+    if external.handlers.len() != 1
+        || handler.root_id() != EXACT_COUNTER_ROOT_ID
+        || handler.generation() != ownership.generation.0
+        || handler.handler_id() == 0
+    {
+        return Err("Exact projection handler union differs from the counter allowlist".into());
+    }
+
+    let candidate_frames = external
+        .protocol_frames
+        .iter()
+        .map(|frame| {
+            if frame.payload_schema != COUNTER_PROTOCOL_SCHEMA {
+                return Err("Exact protocol frame used an unreviewed payload schema".into());
+            }
+            if frame.generation != ownership.generation.0 {
+                return Err("Exact protocol frame crossed the admitted generation".into());
+            }
+            Ok(ReplayFrame {
+                kind: match frame.kind {
+                    ExternalProtocolFrameKind::FullSnapshot => ProtocolFrameKind::FullSnapshot,
+                    ExternalProtocolFrameKind::Incremental => ProtocolFrameKind::Incremental,
+                },
+                generation: Generation(frame.generation),
+                producer_sequence: frame.producer_sequence,
+                acknowledged_host_sequence: frame.acknowledged_host_sequence,
+                payload_schema: frame.payload_schema.clone(),
+                payload: frame.payload.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let frame_shape_ok = if accepted_history.is_empty() {
+        candidate_frames.len() == 1 && candidate_frames[0].kind == ProtocolFrameKind::FullSnapshot
+    } else {
+        accepted_history.len() == 1
+            && accepted_history[0].kind == ProtocolFrameKind::FullSnapshot
+            && candidate_frames.len() == 1
+            && candidate_frames[0].kind == ProtocolFrameKind::Incremental
+    };
+    if !frame_shape_ok {
+        return Err("Exact counter frame union differs from one snapshot plus one delta".into());
+    }
+    let mut replay = accepted_history.to_vec();
+    replay.extend(candidate_frames.iter().cloned());
+    let replay_bytes = replay
+        .iter()
+        .try_fold(0usize, |total, frame| {
+            total.checked_add(frame.payload.len())
+        })
+        .ok_or_else(|| "replay byte count overflowed".to_owned())?;
+    if replay.len() > MAX_REPLAY_FRAMES || replay_bytes > MAX_REPLAY_BYTES {
+        return Err("Exact replay history exceeds its reviewed bound".into());
+    }
+
+    // @ref LLP 0147#admitted-pixel-transaction — every candidate is decoded
+    // strictly and replayed from the full accepted history into a fresh Exact
+    // kernel; no visible tree is incrementally trusted in place.
+    let mut kernel = Kernel::new();
+    for (frame_index, frame) in replay.iter().enumerate() {
+        let decoded = HostInterpositionFrame::decode(&frame.payload)
+            .map_err(|error| format!("Exact protocol decode failed: {error}"))?;
+        require_protocol_header(
+            decoded.declared_op_count(),
+            decoded.decoded_op_count(),
+            decoded.operations().len(),
+            decoded.root_id(),
+        )?;
+        require_counter_operations(
+            decoded.operations(),
+            if frame_index == 0 {
+                CounterFrame::Ready
+            } else {
+                CounterFrame::Interactive
+            },
+            handler.handler_id(),
+        )?;
+        let applied = decoded
+            .apply(&mut kernel)
+            .map_err(|error| format!("Exact transactional replay failed: {error}"))?;
+        if !applied.sidecars.is_empty() {
+            return Err("counter protocol carried an unsupported sidecar".into());
+        }
+    }
+
+    let semantic_rows = parse_counter_semantics(&external.semantics)?;
+    if semantic_rows.len() != 6 || kernel.node_count() != 7 {
+        return Err("counter projection must contain one synthetic and six material nodes".into());
+    }
+    validate_kernel_root(&kernel)?;
+    let handler_id = HandlerId(handler.handler_id());
+    let state = counter_state(&semantic_rows)?;
+    let mut nodes = Vec::with_capacity(6);
+    let mut semantics = Vec::with_capacity(6);
+    for (index, row) in semantic_rows.iter().enumerate() {
+        let exact_node = kernel
+            .get_node(row.id)
+            .ok_or_else(|| format!("semantics view {} is absent from Exact kernel", row.id))?;
+        validate_kernel_node(index, row, exact_node, handler.handler_id())?;
+        let layout = kernel
+            .get_absolute_layout(row.id)
+            .map_err(|error| format!("Exact absolute layout failed: {error}"))?;
+        let kind = match index {
+            0 => NodeKind::Column,
+            1 | 4 => NodeKind::Text,
+            2 | 5 => NodeKind::RawText,
+            3 => NodeKind::Button,
+            _ => unreachable!(),
+        };
+        let style = normalize_style(exact_node, kind)?;
+        nodes.push(NormalizedNode {
+            id: ViewId(row.id),
+            parent: row.parent.map(ViewId),
+            kind,
+            test_id: row.test_id.clone(),
+            rect: Rect::new(
+                layout.location.x,
+                layout.location.y,
+                layout.size.width,
+                layout.size.height,
+            ),
+            style,
+            text: row.text.clone(),
+            handler: (index == 3).then_some(handler_id),
+        });
+        semantics.push(NormalizedSemanticNode {
+            view_id: ViewId(row.id),
+            parent: row.parent.map(ViewId),
+            role: match index {
+                0 => SemanticRole::Group,
+                3 => SemanticRole::Button,
+                _ => SemanticRole::Text,
+            },
+            label: match index {
+                0 => None,
+                3 => Some("Increment".into()),
+                _ => row.text.clone(),
+            },
+            actions: if index == 3 {
+                vec![SemanticAction::Activate]
+            } else {
+                Vec::new()
+            },
+            handler: (index == 3).then_some(handler_id),
+        });
+    }
+
+    let button_rect = nodes[3].rect;
+    let exact_semantics = canonical_json(&external.semantics)?;
+    Ok(Candidate {
+        projection_identity: projection_identity(external, state, &exact_semantics),
+        projection: NormalizedProjection {
+            ownership,
+            stage: match external.stage {
+                ExternalProjectionStage::Ready => ProjectionStage::Ready,
+                ExternalProjectionStage::Interactive => ProjectionStage::Interactive,
+            },
+            state,
+            observation_producer_sequence: external.observation_producer_sequence,
+            terminal_producer_sequence: external.terminal_producer_sequence,
+            acknowledged_host_sequence: external.acknowledged_host_sequence,
+            nodes,
+            semantics,
+        },
+        frames: candidate_frames,
+        button_rect,
+        exact_semantics,
+    })
+}
+
+fn projection_identity(
+    external: &ExternalRootProjection,
+    state: CounterState,
+    exact_semantics: &str,
+) -> Value {
+    let protocol_frames = external
+        .protocol_frames
+        .iter()
+        .map(|frame| {
+            json!({
+                "acknowledged_host_sequence": frame.acknowledged_host_sequence,
+                "generation": frame.generation,
+                "kind": match frame.kind {
+                    ExternalProtocolFrameKind::FullSnapshot => "full-snapshot",
+                    ExternalProtocolFrameKind::Incremental => "incremental",
+                },
+                "payload_bytes": frame.payload.len(),
+                "payload_schema": frame.payload_schema,
+                "payload_sha256": hex_digest(Sha256::digest(&frame.payload)),
+                "producer_sequence": frame.producer_sequence
+            })
+        })
+        .collect::<Vec<_>>();
+    let handlers = external
+        .handlers
+        .iter()
+        .map(|handler| {
+            json!({
+                "generation": handler.generation(),
+                "handler_id": handler.handler_id(),
+                "root_id": handler.root_id(),
+                "test_id": handler.test_id()
+            })
+        })
+        .collect::<Vec<_>>();
+    json!({
+        "acknowledged_host_sequence": external.acknowledged_host_sequence,
+        "fixture_id": external.fixture_id,
+        "generation": external.generation,
+        "handlers": handlers,
+        "observation_producer_sequence": external.observation_producer_sequence,
+        "producer": external.producer,
+        "protocol_frames": protocol_frames,
+        "root_id": external.root_id,
+        "semantics_sha256": hex_digest(Sha256::digest(exact_semantics.as_bytes())),
+        "stage": match external.stage {
+            ExternalProjectionStage::Ready => "ready",
+            ExternalProjectionStage::Interactive => "interactive",
+        },
+        "state": match state {
+            CounterState::Count0 => "count-0",
+            CounterState::Count1 => "count-1",
+        },
+        "terminal_producer_sequence": external.terminal_producer_sequence
+    })
+}
+
+#[derive(Clone, Copy, Debug)]
+enum CounterFrame {
+    Ready,
+    Interactive,
+}
+
+fn require_protocol_header(
+    declared_op_count: u16,
+    decoded_op_count: usize,
+    parsed_op_count: usize,
+    root_id: u32,
+) -> Result<()> {
+    if usize::from(declared_op_count) != decoded_op_count
+        || decoded_op_count != parsed_op_count
+        || root_id != 0
+    {
+        return Err("protocol header/decode/root counts are inconsistent".into());
+    }
+    Ok(())
+}
+
+fn counter_ready_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
+    vec![
+        ParsedOp::CreateView {
+            view_id: 0,
+            node_type: NodeType::View,
+        },
+        ParsedOp::CreateView {
+            view_id: 1,
+            node_type: NodeType::View,
+        },
+        ParsedOp::SetStyle {
+            view_id: 1,
+            styles: counter_style_fixture(0x0000_0003_2004_43c3, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 1,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_ROOT_TEST_ID.into()),
+        },
+        ParsedOp::CreateView {
+            view_id: 2,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetStyle {
+            view_id: 2,
+            styles: counter_style_fixture(0x1800_8000_0004_4000, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 2,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_COUNT_TEST_ID.into()),
+        },
+        ParsedOp::CreateView {
+            view_id: 3,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetProp {
+            view_id: 3,
+            key: "text".into(),
+            value: PropValue::String("Count: 0".into()),
+        },
+        ParsedOp::SetStyle {
+            view_id: 3,
+            styles: counter_style_fixture(0x0800_8000_0000_0000, 0x100),
+        },
+        ParsedOp::SetChildren {
+            view_id: 2,
+            children: vec![3],
+        },
+        ParsedOp::CreateView {
+            view_id: 4,
+            node_type: NodeType::Pressable,
+        },
+        ParsedOp::SetStyle {
+            view_id: 4,
+            styles: counter_style_fixture(0x1000_0030_a004_43c0, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "accessibilityLabel".into(),
+            value: PropValue::String("Increment".into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "accessibilityRole".into(),
+            value: PropValue::String("button".into()),
+        },
+        ParsedOp::SetProp {
+            view_id: 4,
+            key: "testId".into(),
+            value: PropValue::String(EXACT_COUNTER_HANDLER_TEST_ID.into()),
+        },
+        ParsedOp::BindEvent {
+            view_id: 4,
+            event_type: EventType::Press,
+            handler_id,
+        },
+        ParsedOp::CreateView {
+            view_id: 5,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetStyle {
+            view_id: 5,
+            styles: counter_style_fixture(0x0000_0000_0004_4000, 0x300),
+        },
+        ParsedOp::SetProp {
+            view_id: 5,
+            key: "selectable".into(),
+            value: PropValue::String("false".into()),
+        },
+        ParsedOp::CreateView {
+            view_id: 6,
+            node_type: NodeType::Text,
+        },
+        ParsedOp::SetProp {
+            view_id: 6,
+            key: "text".into(),
+            value: PropValue::String("Increment".into()),
+        },
+        ParsedOp::SetStyle {
+            view_id: 6,
+            styles: counter_style_fixture(0, 0x100),
+        },
+        ParsedOp::SetChildren {
+            view_id: 5,
+            children: vec![6],
+        },
+        ParsedOp::SetChildren {
+            view_id: 4,
+            children: vec![5],
+        },
+        ParsedOp::SetChildren {
+            view_id: 1,
+            children: vec![2, 4],
+        },
+        ParsedOp::SetChildren {
+            view_id: 0,
+            children: vec![1],
+        },
+        ParsedOp::SetStyle {
+            view_id: 0,
+            styles: counter_root_style_fixture(),
+        },
+        ParsedOp::ComputeLayout {
+            view_id: 0,
+            width: WIDTH as f32,
+            height: HEIGHT as f32,
+        },
+    ]
+}
+
+fn counter_interactive_operation_fixture() -> Vec<ParsedOp> {
+    vec![
+        ParsedOp::SetProp {
+            view_id: 3,
+            key: "text".into(),
+            value: PropValue::String("Count: 1".into()),
+        },
+        ParsedOp::ComputeLayout {
+            view_id: 0,
+            width: WIDTH as f32,
+            height: HEIGHT as f32,
+        },
+    ]
+}
+
+fn counter_style_fixture(
+    style_mask_lo: u64,
+    style_mask_hi: u64,
+) -> exact_kernel::style::StyleProps {
+    exact_kernel::style::StyleProps {
+        style_mask_lo,
+        style_mask_hi,
+        ..Default::default()
+    }
+}
+
+fn counter_root_style_fixture() -> exact_kernel::style::StyleProps {
+    let mut styles = counter_style_fixture(0x0000_0000_0001_c003, 0);
+    styles.width = Dimension::Points(WIDTH as f32);
+    styles.height = Dimension::Points(HEIGHT as f32);
+    styles.flex_direction = FlexDirection::Column;
+    styles.justify_content = JustifyContent::FlexStart;
+    styles.align_items = AlignItems::Stretch;
+    styles
+}
+
+fn require_counter_operations(
+    operations: &[ParsedOp],
+    frame: CounterFrame,
+    handler_id: u32,
+) -> Result<()> {
+    // @ref LLP 0147#admitted-pixel-transaction — this is an exact
+    // producer-specific transaction allowlist, not a general Exact opcode
+    // filter. It rejects even transient mutations that a later op could hide.
+    let admitted = match frame {
+        CounterFrame::Ready if operations.len() == 29 => [
+            is_create(&operations[0], 0, NodeType::View),
+            is_create(&operations[1], 1, NodeType::View),
+            is_style(&operations[2], 1, 0x0000_0003_2004_43c3, 0x300),
+            is_prop_string(&operations[3], 1, "testId", EXACT_COUNTER_ROOT_TEST_ID),
+            is_create(&operations[4], 2, NodeType::Text),
+            is_style(&operations[5], 2, 0x1800_8000_0004_4000, 0x300),
+            is_prop_string(&operations[6], 2, "testId", EXACT_COUNTER_COUNT_TEST_ID),
+            is_create(&operations[7], 3, NodeType::Text),
+            is_prop_string(&operations[8], 3, "text", "Count: 0"),
+            is_style(&operations[9], 3, 0x0800_8000_0000_0000, 0x100),
+            is_children(&operations[10], 2, &[3]),
+            is_create(&operations[11], 4, NodeType::Pressable),
+            is_style(&operations[12], 4, 0x1000_0030_a004_43c0, 0x300),
+            is_prop_string(&operations[13], 4, "accessibilityLabel", "Increment"),
+            is_prop_string(&operations[14], 4, "accessibilityRole", "button"),
+            is_prop_string(&operations[15], 4, "testId", EXACT_COUNTER_HANDLER_TEST_ID),
+            is_bind_press(&operations[16], 4, handler_id),
+            is_create(&operations[17], 5, NodeType::Text),
+            is_style(&operations[18], 5, 0x0000_0000_0004_4000, 0x300),
+            is_prop_string(&operations[19], 5, "selectable", "false"),
+            is_create(&operations[20], 6, NodeType::Text),
+            is_prop_string(&operations[21], 6, "text", "Increment"),
+            is_style(&operations[22], 6, 0, 0x100),
+            is_children(&operations[23], 5, &[6]),
+            is_children(&operations[24], 4, &[5]),
+            is_children(&operations[25], 1, &[2, 4]),
+            is_children(&operations[26], 0, &[1]),
+            is_root_style(&operations[27]),
+            is_layout(&operations[28], 0, WIDTH as f32, HEIGHT as f32),
+        ]
+        .into_iter()
+        .enumerate()
+        .find_map(|(index, ok)| (!ok).then_some(index)),
+        CounterFrame::Interactive if operations.len() == 2 => [
+            is_prop_string(&operations[0], 3, "text", "Count: 1"),
+            is_layout(&operations[1], 0, WIDTH as f32, HEIGHT as f32),
+        ]
+        .into_iter()
+        .enumerate()
+        .find_map(|(index, ok)| (!ok).then_some(index)),
+        _ => {
+            return Err(format!(
+                "counter {frame:?} frame has {} operations, outside the exact allowlist",
+                operations.len()
+            ))
+        }
+    };
+    if let Some(index) = admitted {
+        return Err(format!(
+            "counter {frame:?} operation {index} differs from the exact allowlist: {:?}",
+            operations[index]
+        ));
+    }
+    Ok(())
+}
+
+fn is_create(operation: &ParsedOp, id: u32, expected_type: NodeType) -> bool {
+    matches!(
+        operation,
+        ParsedOp::CreateView { view_id, node_type }
+            if *view_id == id && *node_type == expected_type
+    )
+}
+
+fn is_style(operation: &ParsedOp, id: u32, mask_lo: u64, mask_hi: u64) -> bool {
+    matches!(
+        operation,
+        ParsedOp::SetStyle { view_id, styles }
+            if *view_id == id
+                && styles.style_mask_lo == mask_lo
+                && styles.style_mask_hi == mask_hi
+    )
+}
+
+fn is_root_style(operation: &ParsedOp) -> bool {
+    matches!(
+        operation,
+        ParsedOp::SetStyle { view_id, styles }
+            if *view_id == 0
+                && styles.style_mask_lo == 0x0000_0000_0001_c003
+                && styles.style_mask_hi == 0
+                && styles.width == Dimension::Points(WIDTH as f32)
+                && styles.height == Dimension::Points(HEIGHT as f32)
+                && styles.flex_direction == FlexDirection::Column
+                && styles.justify_content == JustifyContent::FlexStart
+                && styles.align_items == AlignItems::Stretch
+    )
+}
+
+fn is_prop_string(operation: &ParsedOp, id: u32, expected_key: &str, expected: &str) -> bool {
+    matches!(
+        operation,
+        ParsedOp::SetProp {
+            view_id,
+            key,
+            value: PropValue::String(value),
+        } if *view_id == id && key == expected_key && value == expected
+    )
+}
+
+fn is_children(operation: &ParsedOp, id: u32, expected: &[u32]) -> bool {
+    matches!(
+        operation,
+        ParsedOp::SetChildren { view_id, children }
+            if *view_id == id && children.as_slice() == expected
+    )
+}
+
+fn is_bind_press(operation: &ParsedOp, id: u32, expected_handler: u32) -> bool {
+    matches!(
+        operation,
+        ParsedOp::BindEvent {
+            view_id,
+            event_type,
+            handler_id,
+        } if *view_id == id
+            && *event_type == EventType::Press
+            && *handler_id == expected_handler
+    )
+}
+
+fn is_layout(operation: &ParsedOp, id: u32, expected_width: f32, expected_height: f32) -> bool {
+    matches!(
+        operation,
+        ParsedOp::ComputeLayout {
+            view_id,
+            width,
+            height,
+        } if *view_id == id && *width == expected_width && *height == expected_height
+    )
+}
+
+fn parse_counter_semantics(value: &Value) -> Result<Vec<SemanticRow>> {
+    let root = value
+        .as_object()
+        .ok_or_else(|| "Exact semantics root is not an object".to_owned())?;
+    require_object_keys(root, &["children", "props", "style", "type", "viewId"], &[])?;
+    let root_props = root
+        .get("props")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "Exact semantics synthetic-root props are not an object".to_owned())?;
+    if root.get("viewId").and_then(Value::as_u64) != Some(0)
+        || root.get("type").and_then(Value::as_str) != Some("View")
+        || root_props.get("rootId").and_then(Value::as_u64) != Some(0)
+        || root_props.len() != 1
+        || !root
+            .get("style")
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+    {
+        return Err("Exact semantics synthetic root identity drifted".into());
+    }
+    let root_children = root
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "Exact semantics root children are absent".to_owned())?;
+    if root_children.len() != 1 {
+        return Err("Exact counter semantics must have one synthetic-root child".into());
+    }
+    let mut rows = Vec::new();
+    flatten_semantic_node(&root_children[0], None, 0, &mut rows)?;
+    if rows.len() != 6 {
+        return Err("Exact counter semantics must contain six material nodes".into());
+    }
+    if rows.iter().map(|row| row.id).collect::<Vec<_>>() != [1, 2, 3, 4, 5, 6] {
+        return Err("Exact counter material view IDs must be exactly 1 through 6".into());
+    }
+    let expected_parents = [
+        None,
+        Some(rows[0].id),
+        Some(rows[1].id),
+        Some(rows[0].id),
+        Some(rows[3].id),
+        Some(rows[4].id),
+    ];
+    let expected_tags = ["View", "Text", "Text", "Pressable", "Text", "Text"];
+    let expected_tests = [
+        Some(EXACT_COUNTER_ROOT_TEST_ID),
+        Some(EXACT_COUNTER_COUNT_TEST_ID),
+        None,
+        Some(EXACT_COUNTER_HANDLER_TEST_ID),
+        None,
+        None,
+    ];
+    for index in 0..6 {
+        if rows[index].parent != expected_parents[index]
+            || rows[index].tag != expected_tags[index]
+            || rows[index].test_id.as_deref() != expected_tests[index]
+        {
+            return Err("Exact counter semantic topology/test identity drifted".into());
+        }
+    }
+    if rows[0].children != vec![rows[1].id, rows[3].id]
+        || rows[1].children != vec![rows[2].id]
+        || rows[3].children != vec![rows[4].id]
+        || rows[4].children != vec![rows[5].id]
+        || !rows[2].children.is_empty()
+        || !rows[5].children.is_empty()
+    {
+        return Err("Exact counter semantic child order drifted".into());
+    }
+    if rows[3].accessibility_role.as_deref() != Some("button")
+        || rows[3].accessibility_label.as_deref() != Some("Increment")
+    {
+        return Err("Exact counter button semantics drifted".into());
+    }
+    let expected_props = [
+        json!({"testId": EXACT_COUNTER_ROOT_TEST_ID}),
+        json!({"testId": EXACT_COUNTER_COUNT_TEST_ID}),
+        json!({}),
+        json!({
+            "accessibilityLabel": "Increment",
+            "accessibilityRole": "button",
+            "testId": EXACT_COUNTER_HANDLER_TEST_ID
+        }),
+        json!({}),
+        json!({}),
+    ];
+    let expected_styles = [
+        json!({
+            "backgroundColor": {"a": 255, "b": 39, "g": 24, "r": 17},
+            "columnGap": 16,
+            "direction": "ltr",
+            "flexDirection": "column",
+            "flexShrink": 0,
+            "height": {"type": "percent", "value": 100},
+            "paddingBottom": {"type": "points", "value": 24},
+            "paddingLeft": {"type": "points", "value": 24},
+            "paddingRight": {"type": "points", "value": 24},
+            "paddingTop": {"type": "points", "value": 24},
+            "rowGap": 16,
+            "width": {"type": "percent", "value": 100},
+            "writingMode": "horizontal-tb"
+        }),
+        json!({
+            "direction": "ltr",
+            "flexDirection": "column",
+            "flexShrink": 0,
+            "fontSize": 24,
+            "fontWeight": 700,
+            "textColor": {"a": 255, "b": 251, "g": 250, "r": 249},
+            "writingMode": "horizontal-tb"
+        }),
+        json!({}),
+        json!({
+            "backgroundColor": {"a": 255, "b": 235, "g": 99, "r": 37},
+            "borderColor": {"a": 255, "b": 250, "g": 165, "r": 96},
+            "borderRadius": 8,
+            "borderWidth": 1,
+            "direction": "ltr",
+            "flexDirection": "column",
+            "flexShrink": 0,
+            "paddingBottom": {"type": "points", "value": 12},
+            "paddingLeft": {"type": "points", "value": 12},
+            "paddingRight": {"type": "points", "value": 12},
+            "paddingTop": {"type": "points", "value": 12},
+            "textColor": {"a": 255, "b": 255, "g": 255, "r": 255},
+            "writingMode": "horizontal-tb"
+        }),
+        json!({
+            "direction": "ltr",
+            "flexDirection": "column",
+            "flexShrink": 0,
+            "writingMode": "horizontal-tb"
+        }),
+        json!({}),
+    ];
+    for index in 0..6 {
+        if Value::Object(rows[index].props.clone()) != expected_props[index]
+            || Value::Object(rows[index].style.clone()) != expected_styles[index]
+        {
+            return Err(format!(
+                "Exact counter public props/style drifted at material view {}",
+                rows[index].id
+            ));
+        }
+        let expected_behavior = (index == 3).then(|| json!({"accessibilityRole": "button"}));
+        if rows[index]
+            .behaviors
+            .as_ref()
+            .map(|value| Value::Object(value.clone()))
+            != expected_behavior
+        {
+            return Err(format!(
+                "Exact counter semantic behaviors drifted at material view {}",
+                rows[index].id
+            ));
+        }
+    }
+    Ok(rows)
+}
+
+fn flatten_semantic_node(
+    value: &Value,
+    parent: Option<u32>,
+    depth: usize,
+    rows: &mut Vec<SemanticRow>,
+) -> Result<()> {
+    if depth >= 6 || rows.len() >= 6 {
+        return Err("Exact semantics exceeds the six-node counter bound".into());
+    }
+    let object = value
+        .as_object()
+        .ok_or_else(|| "Exact semantic node is not an object".to_owned())?;
+    require_object_keys(
+        object,
+        &["children", "props", "style", "type", "viewId"],
+        &["behaviors", "text"],
+    )?;
+    let id = u32::try_from(
+        object
+            .get("viewId")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "semantic viewId is not an unsigned integer".to_owned())?,
+    )
+    .map_err(|_| "semantic viewId exceeds u32".to_owned())?;
+    if id == 0 || rows.iter().any(|row| row.id == id) {
+        return Err("semantic viewId is zero or duplicated".into());
+    }
+    let props = object
+        .get("props")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "semantic props are not an object".to_owned())?;
+    for key in props.keys() {
+        if !matches!(
+            key.as_str(),
+            "testId" | "accessibilityRole" | "accessibilityLabel"
+        ) {
+            return Err(format!("unsupported public semantic prop {key}"));
+        }
+    }
+    match object.get("behaviors") {
+        None => {}
+        Some(Value::Object(behaviors))
+            if behaviors.len() == 1
+                && behaviors.get("accessibilityRole") == props.get("accessibilityRole") => {}
+        Some(_) => {
+            return Err("semantic behaviors differ from the admitted role projection".into())
+        }
+    }
+    let children = object
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "semantic children are not an array".to_owned())?;
+    if children.len() > 2 {
+        return Err("Exact counter semantic node exceeds the child-cardinality bound".into());
+    }
+    let child_ids = children
+        .iter()
+        .map(|child| {
+            u32::try_from(
+                child
+                    .get("viewId")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "semantic child viewId is invalid".to_owned())?,
+            )
+            .map_err(|_| "semantic child viewId exceeds u32".to_owned())
+        })
+        .collect::<Result<Vec<_>>>()?;
+    rows.push(SemanticRow {
+        id,
+        parent,
+        tag: object
+            .get("type")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "semantic type is absent".to_owned())?
+            .to_owned(),
+        test_id: json_string(props, "testId")?,
+        accessibility_role: json_string(props, "accessibilityRole")?,
+        accessibility_label: json_string(props, "accessibilityLabel")?,
+        text: object
+            .get("text")
+            .map(|value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "semantic text is not a string".to_owned())
+            })
+            .transpose()?,
+        children: child_ids,
+        props: props.clone(),
+        style: object
+            .get("style")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "semantic style is not an object".to_owned())?
+            .clone(),
+        behaviors: object.get("behaviors").map(|value| {
+            value
+                .as_object()
+                .expect("behaviors shape validated above")
+                .clone()
+        }),
+    });
+    for child in children {
+        flatten_semantic_node(child, Some(id), depth + 1, rows)?;
+    }
+    Ok(())
+}
+
+fn require_object_keys(
+    object: &Map<String, Value>,
+    required: &[&str],
+    optional: &[&str],
+) -> Result<()> {
+    for key in required {
+        if !object.contains_key(*key) {
+            return Err(format!("canonical semantic object omitted {key}"));
+        }
+    }
+    for key in object.keys() {
+        if !required.contains(&key.as_str()) && !optional.contains(&key.as_str()) {
+            return Err(format!(
+                "canonical semantic object contains unsupported key {key}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn json_string(object: &Map<String, Value>, key: &str) -> Result<Option<String>> {
+    object
+        .get(key)
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("semantic prop {key} is not a string"))
+        })
+        .transpose()
+}
+
+fn counter_state(rows: &[SemanticRow]) -> Result<CounterState> {
+    let text = rows
+        .get(1)
+        .and_then(|row| row.text.as_deref())
+        .ok_or_else(|| "counter semantics omitted aggregate count text".to_owned())?;
+    let state = match text {
+        "Count: 0" => CounterState::Count0,
+        "Count: 1" => CounterState::Count1,
+        _ => return Err("counter semantics exceeded the admitted Count:0/Count:1 states".into()),
+    };
+    if rows[2].text.as_deref() != Some(state.count_text())
+        || rows[3].text.as_deref() != Some("Increment")
+        || rows[4].text.as_deref() != Some("Increment")
+        || rows[5].text.as_deref() != Some("Increment")
+        || rows[0].text.as_deref()
+            != Some(match state {
+                CounterState::Count0 => "Count: 0Increment",
+                CounterState::Count1 => "Count: 1Increment",
+            })
+    {
+        return Err("counter semantic text join drifted".into());
+    }
+    Ok(state)
+}
+
+fn validate_kernel_root(kernel: &Kernel) -> Result<()> {
+    let root = kernel
+        .get_node(0)
+        .ok_or_else(|| "Exact kernel omitted its synthetic viewport root".to_owned())?;
+    let style = &root.styles;
+    if root.id != 0
+        || root.parent.is_some()
+        || root.node_type != NodeType::View
+        || root.children != [1]
+        || !root.props.is_empty()
+        || !root.event_handlers.is_empty()
+        || style.style_mask_lo != 0x0000_0000_0001_c003
+        || style.style_mask_hi != 0
+        || style.width != Dimension::Points(WIDTH as f32)
+        || style.height != Dimension::Points(HEIGHT as f32)
+        || style.flex_direction != FlexDirection::Column
+        || style.justify_content != JustifyContent::FlexStart
+        || style.align_items != AlignItems::Stretch
+    {
+        return Err("Exact kernel synthetic viewport root drifted".into());
+    }
+    let layout = kernel
+        .get_absolute_layout(0)
+        .map_err(|error| format!("Exact synthetic-root layout failed: {error}"))?;
+    if layout.location.x != 0.0
+        || layout.location.y != 0.0
+        || layout.size.width != WIDTH as f32
+        || layout.size.height != HEIGHT as f32
+    {
+        return Err("Exact synthetic viewport layout drifted".into());
+    }
+    Ok(())
+}
+
+fn validate_kernel_node(
+    index: usize,
+    row: &SemanticRow,
+    node: &Node,
+    handler_id: u32,
+) -> Result<()> {
+    let expected_type = match index {
+        0 => NodeType::View,
+        1 | 2 | 4 | 5 => NodeType::Text,
+        3 => NodeType::Pressable,
+        _ => return Err("unexpected counter node index".into()),
+    };
+    let expected_kernel_parent = if index == 0 { Some(0) } else { row.parent };
+    if node.id != row.id
+        || node.parent != expected_kernel_parent
+        || node.node_type != expected_type
+        || node.children != row.children
+    {
+        return Err(format!(
+            "Exact kernel/semantics topology mismatch at view {}",
+            row.id
+        ));
+    }
+    let allowed_props = BTreeSet::from([
+        "text",
+        "testId",
+        "accessibilityRole",
+        "accessibilityLabel",
+        "selectable",
+    ]);
+    let mut kernel_props = Map::new();
+    for (key, value) in &node.props {
+        if !allowed_props.contains(key.as_str()) {
+            return Err(format!(
+                "Exact kernel view {} has an unsupported prop",
+                row.id
+            ));
+        }
+        if key == "selectable" {
+            if index != 4 || value != &PropValue::String("false".into()) {
+                return Err("Exact kernel selectable transport prop drifted".into());
+            }
+            continue;
+        }
+        if key != "text" {
+            kernel_props.insert(key.clone(), prop_value_json(value)?);
+        }
+    }
+    if kernel_props != row.props {
+        return Err(format!(
+            "Exact kernel/semantics props mismatch at view {}",
+            row.id
+        ));
+    }
+    let expected_leaf_text = matches!(index, 2 | 5).then(|| row.text.clone()).flatten();
+    let kernel_text = match node.props.get("text") {
+        None => None,
+        Some(PropValue::String(value)) => Some(value.clone()),
+        Some(_) => return Err("Exact kernel text prop is not a string".into()),
+    };
+    if kernel_text != expected_leaf_text {
+        return Err(format!(
+            "Exact kernel/semantics text mismatch at view {}",
+            row.id
+        ));
+    }
+    if index == 3 {
+        if node.event_handlers.len() != 1
+            || node.event_handlers.get(&EventType::Press) != Some(&handler_id)
+        {
+            return Err("Exact button handler does not match the issued handler".into());
+        }
+    } else if !node.event_handlers.is_empty() {
+        return Err("non-button counter node carried an event handler".into());
+    }
+    Ok(())
+}
+
+fn prop_value_json(value: &PropValue) -> Result<Value> {
+    Ok(match value {
+        PropValue::Null => Value::Null,
+        PropValue::Bool(value) => Value::Bool(*value),
+        PropValue::Int(value) => json!(value),
+        PropValue::Float(value) if value.is_finite() => json!(value),
+        PropValue::Float(_) => return Err("Exact kernel prop contains a non-finite float".into()),
+        PropValue::String(value) => Value::String(value.clone()),
+    })
+}
+
+fn normalize_style(node: &Node, kind: NodeKind) -> Result<NormalizedStyle> {
+    let style = &node.styles;
+    if kind == NodeKind::RawText {
+        let exact_measurement_style = match node.id {
+            3 => {
+                style.style_mask_lo == 0x0800_8000_0000_0000
+                    && style.style_mask_hi == 0x100
+                    && style.font_size == 24.0
+                    && style.font_weight == 700
+                    && style.direction == Direction::Ltr
+            }
+            6 => {
+                style.style_mask_lo == 0
+                    && style.style_mask_hi == 0x100
+                    && style.direction == Direction::Ltr
+            }
+            _ => false,
+        };
+        if !exact_measurement_style {
+            return Err("raw-text inherited measurement style drifted".into());
+        }
+        // The inherited style exists only so Exact can measure the raw leaf.
+        // Its authored semantic style is empty at the Expose boundary.
+        return Ok(NormalizedStyle::raw_text());
+    }
+    Ok(NormalizedStyle {
+        style_mask_lo: style.style_mask_lo,
+        style_mask_hi: style.style_mask_hi,
+        flex_direction: has_lo(style.style_mask_lo, 14).then_some(match style.flex_direction {
+            FlexDirection::Row => NormalizedFlexDirection::Row,
+            FlexDirection::Column => NormalizedFlexDirection::Column,
+            FlexDirection::RowReverse => NormalizedFlexDirection::RowReverse,
+            FlexDirection::ColumnReverse => NormalizedFlexDirection::ColumnReverse,
+        }),
+        flex_shrink: has_lo(style.style_mask_lo, 18).then_some(style.flex_shrink),
+        direction: has_hi(style.style_mask_hi, 8).then_some(match style.direction {
+            Direction::Ltr => NormalizedDirection::Ltr,
+            Direction::Rtl => NormalizedDirection::Rtl,
+        }),
+        writing_mode: has_hi(style.style_mask_hi, 9).then_some(match style.writing_mode {
+            WritingMode::HorizontalTb => NormalizedWritingMode::HorizontalTb,
+            WritingMode::VerticalRl => NormalizedWritingMode::VerticalRl,
+            WritingMode::VerticalLr => NormalizedWritingMode::VerticalLr,
+        }),
+        width: has_lo(style.style_mask_lo, 0).then_some(normalize_dimension(style.width)),
+        height: has_lo(style.style_mask_lo, 1).then_some(normalize_dimension(style.height)),
+        padding: NormalizedEdges {
+            top: has_lo(style.style_mask_lo, 6).then_some(normalize_dimension(style.padding.top)),
+            right: has_lo(style.style_mask_lo, 7)
+                .then_some(normalize_dimension(style.padding.right)),
+            bottom: has_lo(style.style_mask_lo, 8)
+                .then_some(normalize_dimension(style.padding.bottom)),
+            left: has_lo(style.style_mask_lo, 9).then_some(normalize_dimension(style.padding.left)),
+        },
+        row_gap: has_lo(style.style_mask_lo, 32).then_some(style.row_gap),
+        column_gap: has_lo(style.style_mask_lo, 33).then_some(style.column_gap),
+        background: has_lo(style.style_mask_lo, 29)
+            .then_some(normalize_color(style.background_color)),
+        foreground: has_lo(style.style_mask_lo, 60).then_some(normalize_color(style.text_color)),
+        border_width: if has_lo(style.style_mask_lo, 36) {
+            style.border_width
+        } else {
+            0.0
+        },
+        border_color: has_lo(style.style_mask_lo, 37)
+            .then_some(normalize_color(style.border_color)),
+        radius: if has_lo(style.style_mask_lo, 31) {
+            style.border_radius
+        } else {
+            0.0
+        },
+        font_size: has_lo(style.style_mask_lo, 59).then_some(style.font_size),
+        font_weight: has_lo(style.style_mask_lo, 47).then_some(style.font_weight),
+    })
+}
+
+const fn has_lo(mask: u64, bit: u32) -> bool {
+    mask & (1_u64 << bit) != 0
+}
+
+const fn has_hi(mask: u64, bit: u32) -> bool {
+    mask & (1_u64 << bit) != 0
+}
+
+const fn normalize_dimension(value: Dimension) -> NormalizedDimension {
+    match value {
+        Dimension::Points(value) => NormalizedDimension::Points(value),
+        Dimension::Percent(value) => NormalizedDimension::Percent(value),
+        Dimension::Auto => NormalizedDimension::Auto,
+    }
+}
+
+const fn normalize_color(value: exact_kernel::Color) -> Color {
+    Color::rgba(value.r, value.g, value.b, value.a)
+}
+
+fn process_identity(pid: u32) -> Result<ProcessIdentity> {
+    // @ref LLP 0147#evidence-packet — identity is sampled while each process
+    // is live and joins PID/start time, mapped inode/hash, process group, and
+    // the exact transient-unit cgroup.
+    let transient_unit = env::var(TRANSIENT_UNIT_ENV)
+        .map_err(|_| format!("{TRANSIENT_UNIT_ENV} is required for process identity"))?;
+    if !transient_unit.starts_with("expose-llp0147-")
+        || transient_unit.len() > 96
+        || !transient_unit
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    {
+        return Err("transient-unit identity is not canonical".into());
+    }
+    let stat_path = PathBuf::from(format!("/proc/{pid}/stat"));
+    let stat = fs::read_to_string(&stat_path)
+        .map_err(|error| format!("cannot read {}: {error}", stat_path.display()))?;
+    let suffix = stat
+        .rsplit_once(") ")
+        .map(|(_, suffix)| suffix)
+        .ok_or_else(|| format!("{} has malformed process stat", stat_path.display()))?;
+    let fields = suffix.split_ascii_whitespace().collect::<Vec<_>>();
+    let start_ticks = fields
+        .get(19)
+        .ok_or_else(|| format!("{} omits process start ticks", stat_path.display()))?
+        .parse::<u64>()
+        .map_err(|error| {
+            format!(
+                "{} has invalid process start ticks: {error}",
+                stat_path.display()
+            )
+        })?;
+    let process_group = fields
+        .get(2)
+        .ok_or_else(|| format!("{} omits process group", stat_path.display()))?
+        .parse::<u32>()
+        .map_err(|error| format!("{} has invalid process group: {error}", stat_path.display()))?;
+    let exe_link = PathBuf::from(format!("/proc/{pid}/exe"));
+    let executable = fs::read_link(&exe_link)
+        .map_err(|error| format!("cannot read {}: {error}", exe_link.display()))?;
+    let before = fs::metadata(&exe_link)
+        .map_err(|error| format!("cannot stat {}: {error}", exe_link.display()))?;
+    // Hash through procfs' open handle to the recorded image, not by
+    // reopening the replaceable pathname returned by read_link(2).
+    let bytes = fs::read(&exe_link)
+        .map_err(|error| format!("cannot hash {}: {error}", exe_link.display()))?;
+    let after = fs::metadata(&exe_link)
+        .map_err(|error| format!("cannot restat {}: {error}", exe_link.display()))?;
+    if !before.is_file()
+        || before.dev() != after.dev()
+        || before.ino() != after.ino()
+        || before.len() != after.len()
+        || before.len() != bytes.len() as u64
+    {
+        return Err("mapped executable identity changed while hashing".into());
+    }
+    let executable_sha256 = hex_digest(Sha256::digest(bytes));
+    let cgroup_file = PathBuf::from(format!("/proc/{pid}/cgroup"));
+    let cgroup = fs::read_to_string(&cgroup_file)
+        .map_err(|error| format!("cannot read {}: {error}", cgroup_file.display()))?;
+    let cgroup_paths = cgroup
+        .lines()
+        .map(|line| {
+            line.splitn(3, ':')
+                .nth(2)
+                .filter(|path| path.starts_with('/'))
+                .ok_or_else(|| format!("{} has malformed cgroup data", cgroup_file.display()))
+        })
+        .collect::<Result<BTreeSet<_>>>()?;
+    let expected_suffix = format!("/{transient_unit}.service");
+    if cgroup_paths.len() != 1
+        || !cgroup_paths
+            .iter()
+            .all(|path| path.ends_with(&expected_suffix))
+    {
+        return Err(format!(
+            "process {pid} is outside transient unit {transient_unit}: {cgroup_paths:?}"
+        ));
+    }
+    let cgroup_path = (*cgroup_paths
+        .first()
+        .ok_or_else(|| "process cgroup path is absent".to_owned())?)
+    .to_owned();
+    Ok(ProcessIdentity {
+        pid,
+        start_ticks,
+        process_group,
+        executable,
+        executable_sha256,
+        executable_device: before.dev(),
+        executable_inode: before.ino(),
+        cgroup_path,
+        transient_unit,
+    })
+}
+
+fn require_same_executable(host: &ProcessIdentity, worker: &ProcessIdentity) -> Result<()> {
+    if host.pid == worker.pid
+        || host.executable != worker.executable
+        || host.executable_sha256 != worker.executable_sha256
+        || host.executable_device != worker.executable_device
+        || host.executable_inode != worker.executable_inode
+        || host.cgroup_path != worker.cgroup_path
+        || host.transient_unit != worker.transient_unit
+    {
+        return Err(
+            "host/worker process identity does not prove distinct execution of one binary".into(),
+        );
+    }
+    Ok(())
+}
+
+fn process_identity_json(identity: &ProcessIdentity) -> Value {
+    json!({
+        "executable": identity.executable.display().to_string(),
+        "executable_device": identity.executable_device,
+        "executable_inode": identity.executable_inode,
+        "executable_sha256": identity.executable_sha256.as_str(),
+        "cgroup_path": identity.cgroup_path.as_str(),
+        "pid": identity.pid,
+        "proc_start_ticks": identity.start_ticks,
+        "process_group": identity.process_group,
+        "transient_unit": identity.transient_unit.as_str()
+    })
+}
+
+fn hex_digest(bytes: impl AsRef<[u8]>) -> String {
+    let mut output = String::with_capacity(bytes.as_ref().len() * 2);
+    for byte in bytes.as_ref() {
+        use std::fmt::Write as _;
+        let _ = write!(&mut output, "{byte:02x}");
+    }
+    output
+}
+
+fn canonical_json(value: &Value) -> Result<String> {
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
+            serde_json::to_string(value).map_err(|error| error.to_string())
+        }
+        Value::Array(values) => {
+            let members = values
+                .iter()
+                .map(canonical_json)
+                .collect::<Result<Vec<_>>>()?;
+            Ok(format!("[{}]", members.join(",")))
+        }
+        Value::Object(object) => {
+            let sorted = object.iter().collect::<BTreeMap<_, _>>();
+            let members = sorted
+                .into_iter()
+                .map(|(key, value)| {
+                    Ok(format!(
+                        "{}:{}",
+                        serde_json::to_string(key).map_err(|error| error.to_string())?,
+                        canonical_json(value)?
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Ok(format!("{{{}}}", members.join(",")))
+        }
+    }
 }

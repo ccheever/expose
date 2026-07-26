@@ -143,6 +143,18 @@ check_python_oracle() {
   fi
 }
 
+check_exact_developer_runner() {
+  hdr "python: Exact developer pixel runner fixtures"
+  # @ref LLP 0147#implementation-slices — keep the ordinary host gate
+  # independent of an Exact checkout and external CAS while still exercising
+  # the bounded fail-closed runner corpus.
+  if python3 -m unittest tools/exact-native-host/test_developer_runner.py; then
+    pass "python-exact-developer-runner"
+  else
+    fail "python-exact-developer-runner"
+  fi
+}
+
 check_script_tests() {
   hdr "script fixture tests (scripts/test-*.sh; exclusions: scripts/checks/slow-or-broken-tests.txt)"
   local manifest="scripts/checks/slow-or-broken-tests.txt"
@@ -254,6 +266,7 @@ cmd_check() {
   check_shellcheck
   check_c_builds
   check_python_oracle
+  check_exact_developer_runner
   check_script_tests
   check_stage0
   check_llp_refs
