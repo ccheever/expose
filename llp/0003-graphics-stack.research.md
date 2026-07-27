@@ -517,6 +517,23 @@ bake-off. The promotion gates below stand, with the investment question
 added: promotion additionally requires a credible external sponsor for
 Vello's mobile path (or an explicit Expose staffing commitment to it).
 
+### Build-time cost (measured 2026-07-27): a non-factor
+
+One sometimes-cited Vello advantage is avoiding Skia's C++ build. Measured
+on an M5 Max (18 cores), clean debug builds of a minimal consumer crate:
+vello 0.9 + wgpu (219 crates) 1m 51s; vello_cpu (sparse strips, 72 crates)
+13s; skia-safe from prebuilt binaries 26s; skia-safe **built from C++
+source** with `vulkan` + `textlayout` (HarfBuzz/ICU included) 2m 36s.
+Incremental rebuilds after touching the leaf crate are ~0.5–2s in every
+configuration — Skia is a static lib you never edit, so the day-to-day
+loop is identical. The from-source cost is paid only per Skia version
+bump or feature/target change, and caching the built library (sccache or
+artifact cache on the builder fleet) reduces it to the prebuilt case.
+The real Skia build cost is not minutes but *toolchain surface*: gn,
+ninja, python, clang, NDK wrangling for the phone target — complexity
+already priced into "own the boarding ramp" above. Build time itself
+should carry ~zero weight in the renderer decision.
+
 ### Risk symmetry, stated plainly
 
 Skia's risks are **known and bounded**: shader jank on Ganesh (structural,
