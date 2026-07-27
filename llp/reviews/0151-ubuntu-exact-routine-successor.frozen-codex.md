@@ -95,3 +95,82 @@ Checks:
 > - Python compilation, Rust formatting, diff hygiene, and LLP checks passed.
 > - All mandatory coherent-forgery and immutable-union adversaries passed.
 > - No edits were made.
+
+---
+
+## 2026-07-27 R2 frozen-implementation re-review
+
+This dated section records a fresh review actually received after the R1
+presenter transaction stopped at Ubuntu APT's local-package locator handling.
+It does not overwrite or retroactively change the earlier R1 review.
+
+### Provenance
+
+- **Family:** Codex (OpenAI)
+- **Provider/runtime:** Fresh read-only Codex collaboration reviewer; exact
+  model identifier and reasoning setting were not exposed to the orchestrator
+- **Date:** 2026-07-27
+- **Scope:** exact uncommitted three-file R2 delta from Expose `HEAD`, including
+  Exact producer ordering, inherited fixed inputs, V2 successor evidence,
+  external input-locator authority, immutable private APT/controller inputs,
+  APT result tri-state, Session B causal routes, finalization, and teardown
+- **Method:** Complete 14,765-line diff audit; eight-object Exact identity and
+  resolved-feature inspection; full host/static gates; six coherent-forgery
+  probes; and before/after byte-identity comparison
+- **Independence:** The reviewer did not author or edit the candidate and was
+  explicitly barred from reading existing `llp/reviews/0151-*` artifacts
+- **Remote/device/provider activity:** None
+- **Edits:** None
+- **Final verdict:** **READY**
+
+### Assessment and findings
+
+The reviewer found no blocking, material, or advisory issue and no open
+question. It confirmed:
+
+- the Rust producer emits `testId`, `accessibilityLabel`,
+  `accessibilityRole`, then `BindEvent`, and reconnect verifies the
+  corresponding property order;
+- all 33 self-checks remain mandatory, including real-producer parity and
+  wrong-permutation rejection;
+- V2 process artifacts coexist with the legacy V1
+  started/failure/receipt boundary without changing the non-credit claim;
+- independently supplied build-input locators and exact argv, environment,
+  user, process role, and transaction identities are reconstructed on success
+  and failure paths;
+- the private APT cache is inode-joined; controllers, packages, and policy are
+  immutably sealed; capabilities are constrained and read back; and the
+  installation remains `--no-download`;
+- pre-result, nonzero-result, and zero-result APT states are distinct and
+  fail closed;
+- Session B interaction and post-result failures retain the correct causal
+  process requirements; and
+- finalization, evidence-write failure, mutation cleanup, emergency handling,
+  and teardown remain fail closed.
+
+The reviewer rechecked all eight pinned Exact ordering-proof objects and the
+resolved `serde_json@1.0.151` feature set:
+`default,float_roundtrip,indexmap,preserve_order,std`.
+
+### Frozen identities and checks
+
+| File | Git blob | SHA-256 | Bytes |
+|---|---|---|---:|
+| `tools/exact-native-host/developer_runner.py` | `68f8d4ec5a9e2e804c8065b0ff45a1b6faaa1d78` | `24f3f60000b417cb1533e8a4e73a794cdd42b8b9936dac9bc7da51fb4a8a8eb1` | 712,111 |
+| `tools/exact-native-host/test_developer_runner.py` | `573229b70da81025ce4f7fd2ed91db5c1a249ddc` | `b232ccc451574ae56b23e577d8ca1c600b04b2cf9f151d06fc1964bafeb3a9ca` | 393,323 |
+| `tools/exact-native-host/src/main.rs` | `3086978414ec941282376dbce0db764f7780bbec` | `9ceeb6ee8de0a4fbf3bffa624611f6636ea059d7566d922b703004edc1c7a2f6` | 122,851 |
+
+The complete binary three-file diff SHA-256 was
+`1afbe39f6a243e0a4392433cf3fb8374fe840d3806a322b58e64a3a744c5ad73`.
+The before/after identities matched exactly.
+
+- Python runner suite: 224 passed, 1 expected macOS platform skip
+- Six targeted coherent-forgery probes: passed
+- `python3 -m py_compile`: passed
+- `rustfmt --check`: passed
+- scoped and repository-wide `git diff --check`: passed
+- `./dev check`: 38 passed, 5 declared platform/bench skips, 0 failed
+
+### Verbatim final verdict
+
+> READY

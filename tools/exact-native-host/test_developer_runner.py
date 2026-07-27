@@ -9,18 +9,20 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote
 from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location(
-    "llp0151_r1_developer_runner", ROOT / "developer_runner.py"
+    "llp0151_r2_developer_runner", ROOT / "developer_runner.py"
 )
 assert SPEC is not None and SPEC.loader is not None
 runner = importlib.util.module_from_spec(SPEC)
@@ -29,6 +31,7 @@ SPEC.loader.exec_module(runner)
 
 FIXTURE_EXPOSE_COMMIT = "b" * 40
 FIXTURE_EXPOSE_TREE = "c" * 40
+FIXTURE_TRANSACTION = "0123456789abcdef"
 FIXTURE_IMPLEMENTATION_SOURCES = {}
 for _name, _relative in runner.IMPLEMENTATION_SOURCE_PATHS.items():
     _raw = (runner.REPOSITORY_ROOT / _relative).read_bytes()
@@ -52,6 +55,7 @@ def immutable_union_fixture() -> dict:
             "tree": FIXTURE_EXPOSE_TREE,
         },
         "authority": runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
+        "build_input_locators": build_input_locators_fixture(),
         "build_toolchain": {
             "identities": {
                 name: static_toolchain["identities"][name]
@@ -80,6 +84,120 @@ def identities(count: int = runner.PRESENTER_ENTRY_COUNT) -> tuple:
         )
         for index in range(count)
     )
+
+
+def fixed_presenter_entries() -> tuple[runner.PresenterEntry, ...]:
+    raw = (
+        runner.REPOSITORY_ROOT / runner.PRESENTER_MANIFEST
+    ).read_bytes()
+    _, entries = runner.parse_presenter_manifest(raw)
+    return entries
+
+
+def fixed_presenter_identities(
+    entries: tuple[runner.PresenterEntry, ...] | None = None,
+) -> tuple[runner.PackageIdentity, ...]:
+    values = []
+    for entry in entries or fixed_presenter_entries():
+        package, version, architecture = entry.filename.removesuffix(
+            ".deb"
+        ).split("_")
+        identity = runner.PackageIdentity(
+            package=unquote(package),
+            version=unquote(version),
+            architecture=unquote(architecture),
+            filename=entry.filename,
+        )
+        assert runner.apt_cache_filename(identity) == entry.filename
+        values.append(identity)
+    return tuple(sorted(values))
+
+
+def apt_policy_paths(root: Path = Path("/run/empty")) -> runner.AptPolicyPaths:
+    return runner.AptPolicyPaths(
+        archives=root / "cache" / "archives",
+        bootstrap=root / "policy" / "bootstrap.conf",
+        config=root / "policy" / "apt.conf",
+        config_parts=root / "policy" / "apt.conf.d",
+        dpkg=root / "controllers" / "dpkg",
+        lists=root / "lists",
+        log=root / "log",
+        netrc=root / "policy" / "auth.conf",
+        netrc_parts=root / "policy" / "auth.conf.d",
+        preferences=root / "policy" / "preferences",
+        preferences_parts=root / "policy" / "preferences.d",
+        sources=root / "policy" / "sources.list",
+        source_parts=root / "policy" / "sources.list.d",
+    )
+
+
+def materialize_apt_policy_fixture(policy: runner.AptPolicyPaths) -> None:
+    for path in (
+        policy.archives / "partial",
+        policy.config_parts,
+        policy.lists / "auxfiles",
+        policy.lists / "partial",
+        policy.log,
+        policy.netrc_parts,
+        policy.preferences_parts,
+        policy.source_parts,
+    ):
+        path.mkdir(parents=True, exist_ok=True)
+    for path in (
+        policy.config,
+        policy.netrc,
+        policy.preferences,
+        policy.sources,
+    ):
+        path.write_bytes(b"")
+    policy.bootstrap.write_bytes(runner.apt_policy_bootstrap_bytes(policy))
+
+
+def runtime_apt_policy_paths(cache_root: Path) -> runner.AptPolicyPaths:
+    return runner.AptPolicyPaths(
+        archives=cache_root / "archives",
+        bootstrap=cache_root / "policy" / "bootstrap.conf",
+        config=cache_root / "policy" / "apt.conf",
+        config_parts=cache_root / "policy" / "apt.conf.d",
+        dpkg=cache_root.parent / "controllers" / "dpkg",
+        lists=cache_root / "lists",
+        log=cache_root / "log",
+        netrc=cache_root / "policy" / "auth.conf",
+        netrc_parts=cache_root / "policy" / "auth.conf.d",
+        preferences=cache_root / "policy" / "preferences",
+        preferences_parts=cache_root / "policy" / "preferences.d",
+        sources=cache_root / "policy" / "sources.list",
+        source_parts=cache_root / "policy" / "sources.list.d",
+    )
+
+
+def materialize_closed_apt_policy_fixture(
+    policy: runner.AptPolicyPaths,
+) -> None:
+    materialize_apt_policy_fixture(policy)
+    for path, mode in (
+        (policy.archives.parent, 0o700),
+        (policy.archives, 0o700),
+        (policy.archives / "partial", 0o700),
+        (policy.bootstrap.parent, 0o700),
+        (policy.config_parts, 0o500),
+        (policy.lists, 0o700),
+        (policy.lists / "auxfiles", 0o755),
+        (policy.lists / "partial", 0o700),
+        (policy.log, 0o700),
+        (policy.netrc_parts, 0o500),
+        (policy.preferences_parts, 0o500),
+        (policy.source_parts, 0o500),
+    ):
+        path.chmod(mode)
+    for path in (
+        policy.bootstrap,
+        policy.config,
+        policy.netrc,
+        policy.preferences,
+        policy.sources,
+    ):
+        path.chmod(0o400)
 
 
 def apt_output(values: tuple, *, extra: runner.PackageIdentity | None = None) -> bytes:
@@ -206,6 +324,7 @@ def create_evidence(
     return runner.EvidenceDirectory.create(
         path,
         started_record() if started is None else started,
+        expected_build_input_locators=build_input_locators_fixture(),
         expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
         expected_expose_tree=FIXTURE_EXPOSE_TREE,
         expected_implementation_sources=FIXTURE_IMPLEMENTATION_SOURCES,
@@ -219,6 +338,7 @@ def validate_evidence(
 ) -> dict:
     return runner.validate_evidence_directory(
         path,
+        expected_build_input_locators=build_input_locators_fixture(),
         expected_expose_commit=expected_expose_commit,
         expected_expose_tree=FIXTURE_EXPOSE_TREE,
         expected_implementation_sources=FIXTURE_IMPLEMENTATION_SOURCES,
@@ -276,23 +396,17 @@ def presenter_unit_teardown_fixture(unit: str) -> dict:
 
 def controller_identities_fixture() -> dict:
     return {
-        "apt_get": {
-            "path": "/usr/bin/apt-get",
-            "sha256": "1" * 64,
-            "size": 101,
+        **{
+            name: {
+                key: profile[key]
+                for key in ("path", "sha256", "size")
+            }
+            for name, profile in (
+                runner.PINNED_PRESENTER_CONTROLLERS.items()
+            )
         },
-        "dpkg": {
-            "path": "/usr/bin/dpkg",
-            "sha256": "2" * 64,
-            "size": 102,
-        },
-        "dpkg_deb": {
-            "path": "/usr/bin/dpkg-deb",
-            "sha256": "3" * 64,
-            "size": 103,
-        },
-        "dpkg_query": {
-            "path": "/usr/bin/dpkg-query",
+        "git": {
+            "path": "/usr/bin/git",
             "sha256": "4" * 64,
             "size": 104,
         },
@@ -314,8 +428,49 @@ def controller_identities_fixture() -> dict:
     }
 
 
+def build_input_locators_fixture() -> dict[str, str]:
+    return runner.build_input_locator_evidence(
+        expose_root=runner.REPOSITORY_ROOT,
+        exact_root=Path("/fixture/exact"),
+        cargo_cas_root=Path("/fixture/cargo-cas"),
+        native_cas_root=Path("/fixture/native-cas"),
+        git=Path(controller_identities_fixture()["git"]["path"]),
+        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+    )
+
+
+def immutable_capabilities_fixture(
+    *,
+    required: bool = False,
+    forbidden_absent: bool = True,
+) -> dict:
+    forbidden_mask = (
+        (1 << runner.CAP_LINUX_IMMUTABLE)
+        | (1 << runner.CAP_SYS_ADMIN)
+    )
+    protected_value = 0 if forbidden_absent else forbidden_mask
+    return {
+        "forbidden": ["CAP_LINUX_IMMUTABLE", "CAP_SYS_ADMIN"],
+        "forbidden_absent": forbidden_absent,
+        "no_new_privs": 1,
+        "required": required,
+        "sets": {
+            "CapAmb": "0" * 16,
+            "CapBnd": f"{protected_value:016x}",
+            "CapEff": f"{protected_value:016x}",
+            "CapPrm": f"{protected_value:016x}",
+        },
+        "status": "PASS",
+    }
+
+
 def offline_boundary_fixture(
-    unit: str, *, main_pid: int, namespace: str
+    unit: str,
+    *,
+    main_pid: int,
+    namespace: str,
+    environment: dict[str, str] | None = None,
+    immutable_protection: bool = False,
 ) -> dict:
     python = controller_identities_fixture()["python"]
     stdio = {
@@ -349,6 +504,19 @@ def offline_boundary_fixture(
         "executable_device": 41,
         "executable_inode": main_pid + 10_000,
         "executable_sha256": python["sha256"],
+        "environment_sha256": (
+            runner.sha256_bytes(
+                runner.canonical_bytes(
+                    runner.boundary_command_environment(environment, unit)
+                )
+            )
+            if environment is not None
+            else "a" * 64
+        ),
+        "format": "expose-offline-boundary-handshake-v2",
+        "immutable_capabilities": immutable_capabilities_fixture(
+            required=immutable_protection
+        ),
         "network_namespace": namespace,
         "nonstdio_descriptors": [],
         "pid": main_pid,
@@ -365,8 +533,9 @@ def offline_unit_properties_fixture(
     teardown: dict,
     *,
     user: str = runner.BUILD_USER,
+    immutable_protection: bool = False,
 ) -> dict:
-    return {
+    value = {
         "ActiveState": "active",
         "ControlGroup": f"/system.slice/{unit}.service",
         "MainPID": str(boundary["pid"]),
@@ -385,33 +554,1153 @@ def offline_unit_properties_fixture(
         "parent_descriptor_readback": boundary["stdio"],
         "teardown": teardown,
     }
+    if immutable_protection:
+        value.update(
+            {
+                "AmbientCapabilities": "",
+                "CapabilityBoundingSet":
+                    "cap_chown cap_dac_override cap_setuid",
+            }
+        )
+    return value
+
+
+def offline_process_fixture(
+    argv: list[str],
+    unit: str,
+    *,
+    environment: dict[str, str],
+    main_pid: int,
+    namespace: str,
+    stdout: bytes = b"",
+    stderr: bytes = b"",
+    user: str = runner.BUILD_USER,
+    immutable_protection: bool = False,
+) -> dict:
+    boundary = offline_boundary_fixture(
+        unit,
+        main_pid=main_pid,
+        namespace=namespace,
+        environment=environment,
+        immutable_protection=immutable_protection,
+    )
+    return {
+        "argv": argv,
+        "boundary": boundary,
+        "returncode": 0,
+        "stderr": stderr.decode("utf-8"),
+        "stderr_sha256": runner.sha256_bytes(stderr),
+        "stdout": stdout.decode("utf-8"),
+        "stdout_sha256": runner.sha256_bytes(stdout),
+        "unit": unit,
+        "unit_properties": offline_unit_properties_fixture(
+            unit,
+            boundary,
+            offline_unit_teardown_fixture(unit),
+            user=user,
+            immutable_protection=immutable_protection,
+        ),
+    }
+
+
+def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
+    entries = fixed_presenter_entries()
+    identities = fixed_presenter_identities(entries)
+    root_control = Path(
+        "/run/expose-llp0151-r2-0123456789abcdef"
+    )
+    stage_root = root_control / "presenter-debs"
+    stage_records = [
+        {
+            "device": 51,
+            "filename": entry.filename,
+            "gid": 0,
+            "inode": 10_000 + index,
+            "mode": 0o444,
+            "nlink": 1,
+            "sha256": entry.sha256,
+            "size": entry.size,
+            "uid": 0,
+        }
+        for index, entry in enumerate(entries)
+    ]
+    stage = {
+        "entry_count": runner.PRESENTER_ENTRY_COUNT,
+        "format": "expose-developer-presenter-staged-v2",
+        "payload_bytes": runner.PRESENTER_PAYLOAD_BYTES,
+        "records": stage_records,
+        "root": str(stage_root),
+        "root_device": 51,
+        "root_gid": 0,
+        "root_inode": 9_900,
+        "root_mode": "0555",
+        "root_nlink": 2,
+        "root_uid": 0,
+    }
+    stage_preinstall = {
+        **stage,
+        "records": [
+            {**record, "nlink": 2} for record in stage_records
+        ],
+    }
+
+    helper_environment = {
+        "HOME": "/fixture/workspace",
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": "",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TZ": "UTC",
+    }
+    declared_paths = [
+        f"/fixture/presenter/{index:03d}"
+        for index in range(len(entries))
+    ]
+    declared_path_inventory = {
+        "format": "expose-developer-presenter-path-inventory-v2",
+        "package_count": len(entries),
+        "packages": [
+            {
+                "filename": entry.filename,
+                "path_count": 1,
+                "paths": [declared_paths[index]],
+                "paths_sha256": runner.sha256_bytes(
+                    runner.canonical_bytes([declared_paths[index]])
+                ),
+                "stdout_sha256": runner.sha256_bytes(
+                    f"fixture contents {entry.filename}\n".encode()
+                ),
+            }
+            for index, entry in enumerate(entries)
+        ],
+        "path_count": len(declared_paths),
+        "paths": declared_paths,
+        "paths_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(declared_paths)
+        ),
+    }
+    control_report = {
+        "declared_path_inventory": declared_path_inventory,
+        "format": "expose-developer-presenter-control-identities-v2",
+        "helper_environment": {
+            "environment": runner.presenter_helper_environment(),
+            "helper_path_class": "ambient Ubuntu developer-control",
+            **runner.NONCREDIT_FIELDS,
+        },
+        "identities": [
+            {
+                "architecture": identity.architecture,
+                "filename": identity.filename,
+                "package": identity.package,
+                "version": identity.version,
+            }
+            for identity in identities
+        ],
+        "status": "PASS",
+    }
+    control_unit = (
+        "expose-llp0151-r2-0123456789abcdef-deb-control"
+    )
+    controller = controller_identities_fixture()
+    controller_root = root_control / "controllers"
+    controller_filenames = {
+        "apt_get": "apt-get",
+        "dpkg": "dpkg",
+        "dpkg_deb": "dpkg-deb",
+        "dpkg_query": "dpkg-query",
+    }
+    staged_controller_paths = {
+        name: controller_root / filename
+        for name, filename in controller_filenames.items()
+    }
+    controller_stage_records = {
+        name: {
+            "source": {
+                "device": 41,
+                "gid": 0,
+                "inode": 40_000 + index,
+                "mode": 0o755,
+                "nlink": 1,
+                **controller[name],
+                "uid": 0,
+            },
+            "staged": {
+                "device": 51,
+                "gid": 0,
+                "inode": 41_000 + index,
+                "mode": 0o555,
+                "nlink": 1,
+                "path": str(staged_controller_paths[name]),
+                "sha256": controller[name]["sha256"],
+                "size": controller[name]["size"],
+                "uid": 0,
+            },
+            "version":
+                runner.PINNED_PRESENTER_CONTROLLERS[name]["version"],
+        }
+        for index, name in enumerate(controller_filenames)
+    }
+    controller_root_identity = {
+        "device": 51,
+        "gid": 0,
+        "inode": 41_100,
+        "kind": "directory",
+        "mode": 0o555,
+        "nlink": 2,
+        "path": str(controller_root),
+        "uid": 0,
+    }
+    controller_stage = {
+        "controllers": controller_stage_records,
+        "format": "expose-developer-presenter-controllers-v2",
+        "root": str(controller_root),
+        "root_identity": controller_root_identity,
+    }
+    control_process = offline_process_fixture(
+        [
+            controller["python"]["path"],
+            "-I",
+            str(runner.SCRIPT_PATH),
+            "_presenter-control-probe",
+            "--expose-root",
+            str(runner.REPOSITORY_ROOT),
+            "--staged-root",
+            str(stage_root),
+            "--dpkg-deb",
+            str(staged_controller_paths["dpkg_deb"]),
+        ],
+        control_unit,
+        environment=helper_environment,
+        main_pid=7005,
+        namespace="net:[4026533005]",
+        stdout=runner.canonical_bytes(control_report),
+        user=runner.BUILD_USER,
+        immutable_protection=True,
+    )
+
+    cache_root = root_control / "apt-cache"
+    archives = cache_root / "archives"
+    archive_identity = {
+        "device": 51,
+        "gid": 0,
+        "inode": 20_000,
+        "mode": 0o700,
+        "path": str(archives),
+        "uid": 0,
+    }
+    cache_records = [
+        {
+            **record,
+            "gid": 0,
+            "mode": 0o444,
+            "nlink": 2,
+            "uid": 0,
+        }
+        for record in stage_records
+    ]
+    partial_record = {
+        "device": 51,
+        "entries": [],
+        "gid": 0,
+        "inode": 20_001,
+        "kind": "directory",
+        "mode": 0o700,
+        "name": "partial",
+        "uid": 0,
+    }
+
+    def cache_attestation(state: str) -> dict:
+        installed = state == "post-install"
+        auxiliary_records = [partial_record]
+        if installed:
+            auxiliary_records.append(
+                {
+                    "device": 51,
+                    "gid": 0,
+                    "inode": 20_002,
+                    "kind": "regular",
+                    "mode": 0o640,
+                    "name": "lock",
+                    "nlink": 1,
+                    "sha256": runner.sha256_bytes(b""),
+                    "size": 0,
+                    "uid": 0,
+                }
+            )
+        return {
+            "archive_identity": archive_identity,
+            "archives": str(archives),
+            "auxiliary_entries": (
+                ["lock", "partial"] if installed else ["partial"]
+            ),
+            "auxiliary_records": sorted(
+                auxiliary_records, key=lambda item: item["name"]
+            ),
+            "entry_count": runner.PRESENTER_ENTRY_COUNT,
+            "format": "expose-developer-presenter-apt-cache-v1",
+            "payload_bytes": runner.PRESENTER_PAYLOAD_BYTES,
+            "records": cache_records,
+            "stage_root": str(stage_root),
+            "state": state,
+        }
+
+    policy = runner.AptPolicyPaths(
+        archives=archives,
+        bootstrap=cache_root / "policy" / "bootstrap.conf",
+        config=cache_root / "policy" / "apt.conf",
+        config_parts=cache_root / "policy" / "apt.conf.d",
+        dpkg=staged_controller_paths["dpkg"],
+        lists=cache_root / "lists",
+        log=cache_root / "log",
+        netrc=cache_root / "policy" / "auth.conf",
+        netrc_parts=cache_root / "policy" / "auth.conf.d",
+        preferences=cache_root / "policy" / "preferences",
+        preferences_parts=cache_root / "policy" / "preferences.d",
+        sources=cache_root / "policy" / "sources.list",
+        source_parts=cache_root / "policy" / "sources.list.d",
+    )
+    def policy_directory(
+        path: Path,
+        *,
+        entries: list[str],
+        inode: int,
+        mode: int,
+    ) -> dict:
+        return {
+            "device": 51,
+            "entries": sorted(entries),
+            "gid": 0,
+            "inode": inode,
+            "kind": "directory",
+            "mode": mode,
+            "nlink": 2,
+            "path": str(path),
+            "uid": 0,
+        }
+
+    def policy_file(
+        path: Path,
+        *,
+        inode: int,
+        mode: int = 0o400,
+        raw: bytes = b"",
+    ) -> dict:
+        return {
+            "device": 51,
+            "gid": 0,
+            "inode": inode,
+            "kind": "regular",
+            "mode": mode,
+            "nlink": 1,
+            "path": str(path),
+            "sha256": runner.sha256_bytes(raw),
+            "size": len(raw),
+            "uid": 0,
+        }
+
+    immutable_policy_paths = {
+        "bootstrap": policy_file(
+            policy.bootstrap,
+            inode=30_000,
+            raw=runner.apt_policy_bootstrap_bytes(policy),
+        ),
+        "cache_root": policy_directory(
+            cache_root,
+            entries=["archives", "lists", "log", "policy"],
+            inode=30_001,
+            mode=0o700,
+        ),
+        "config": policy_file(policy.config, inode=30_002),
+        "config_parts": policy_directory(
+            policy.config_parts,
+            entries=[],
+            inode=30_003,
+            mode=0o500,
+        ),
+        "lists": policy_directory(
+            policy.lists,
+            entries=["auxfiles", "partial"],
+            inode=30_004,
+            mode=0o700,
+        ),
+        "lists_auxfiles": policy_directory(
+            policy.lists / "auxfiles",
+            entries=[],
+            inode=30_005,
+            mode=0o755,
+        ),
+        "lists_partial": policy_directory(
+            policy.lists / "partial",
+            entries=[],
+            inode=30_006,
+            mode=0o700,
+        ),
+        "log": policy_directory(
+            policy.log,
+            entries=[],
+            inode=30_007,
+            mode=0o700,
+        ),
+        "netrc": policy_file(policy.netrc, inode=30_008),
+        "netrc_parts": policy_directory(
+            policy.netrc_parts,
+            entries=[],
+            inode=30_009,
+            mode=0o500,
+        ),
+        "policy_root": policy_directory(
+            policy.bootstrap.parent,
+            entries=[
+                "apt.conf",
+                "apt.conf.d",
+                "auth.conf",
+                "auth.conf.d",
+                "bootstrap.conf",
+                "preferences",
+                "preferences.d",
+                "sources.list",
+                "sources.list.d",
+            ],
+            inode=30_010,
+            mode=0o700,
+        ),
+        "preferences": policy_file(
+            policy.preferences, inode=30_011
+        ),
+        "preferences_parts": policy_directory(
+            policy.preferences_parts,
+            entries=[],
+            inode=30_012,
+            mode=0o500,
+        ),
+        "sources": policy_file(policy.sources, inode=30_013),
+        "source_parts": policy_directory(
+            policy.source_parts,
+            entries=[],
+            inode=30_014,
+            mode=0o500,
+        ),
+    }
+
+    def policy_attestation(state: str) -> dict:
+        return {
+            "apt_config_environment": str(policy.bootstrap),
+            "cache_archives": str(policy.archives),
+            "format": "expose-developer-apt-policy-v2",
+            "logs": [],
+            "paths": immutable_policy_paths,
+            "state": state,
+        }
+    package_environment = runner.presenter_package_environment()
+    apt_environment = {
+        **package_environment,
+        "APT_CONFIG": str(policy.bootstrap),
+    }
+    simulation_stdout = apt_output(identities)
+    simulation_unit = (
+        "expose-llp0151-r2-0123456789abcdef-apt-simulate"
+    )
+    simulation_process = offline_process_fixture(
+        runner.apt_argv(
+            staged_controller_paths["apt_get"],
+            identities,
+            stage_root,
+            policy,
+            simulate=True,
+        ),
+        simulation_unit,
+        environment=apt_environment,
+        main_pid=7006,
+        namespace="net:[4026533006]",
+        stdout=simulation_stdout,
+        user="root",
+        immutable_protection=True,
+    )
+    installation_unit = (
+        "expose-llp0151-r2-0123456789abcdef-apt-install"
+    )
+    installation_process = offline_process_fixture(
+        runner.apt_argv(
+            staged_controller_paths["apt_get"],
+            identities,
+            stage_root,
+            policy,
+            simulate=False,
+        ),
+        installation_unit,
+        environment=apt_environment,
+        main_pid=7007,
+        namespace="net:[4026533007]",
+        user="root",
+        immutable_protection=True,
+    )
+    dpkg_before_unit = (
+        "expose-llp0151-r2-0123456789abcdef-dpkg-before"
+    )
+    dpkg_before = offline_process_fixture(
+        runner.dpkg_query_argv(
+            staged_controller_paths["dpkg_query"]
+        ),
+        dpkg_before_unit,
+        environment=package_environment,
+        main_pid=7008,
+        namespace="net:[4026533008]",
+        user="root",
+        immutable_protection=True,
+    )
+    dpkg_after_stdout = "".join(
+        f"{identity.package}\t{identity.version}\t"
+        f"{identity.architecture}\tii \n"
+        for identity in identities
+    ).encode()
+    dpkg_after_unit = (
+        "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+    )
+    dpkg_after = offline_process_fixture(
+        runner.dpkg_query_argv(
+            staged_controller_paths["dpkg_query"]
+        ),
+        dpkg_after_unit,
+        environment=package_environment,
+        main_pid=7009,
+        namespace="net:[4026533009]",
+        stdout=dpkg_after_stdout,
+        user="root",
+        immutable_protection=True,
+    )
+    dpkg_audit_unit = (
+        "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+    )
+    dpkg_audit = offline_process_fixture(
+        [str(staged_controller_paths["dpkg"]), "--audit"],
+        dpkg_audit_unit,
+        environment=package_environment,
+        main_pid=7010,
+        namespace="net:[4026533010]",
+        user="root",
+        immutable_protection=True,
+    )
+
+    def immutable_identity(
+        value: dict,
+        *,
+        kind: str | None = None,
+    ) -> dict:
+        identity = {
+            key: value[key]
+            for key in (
+                "device",
+                "gid",
+                "inode",
+                "mode",
+                "nlink",
+                "path",
+                "uid",
+            )
+        }
+        identity["kind"] = kind or value["kind"]
+        return identity
+
+    def sealed_record(identity: dict) -> dict:
+        return {
+            **identity,
+            "flags": runner.FS_IMMUTABLE_FL,
+            "immutable": True,
+        }
+
+    controller_seal = {
+        "format": "expose-developer-presenter-immutable-seal-v2",
+        "label": "presenter-controllers",
+        "records": [
+            *[
+                sealed_record(
+                    immutable_identity(
+                        controller_stage_records[name]["staged"],
+                        kind="regular",
+                    )
+                )
+                for name in controller_filenames
+            ],
+            sealed_record(controller_root_identity),
+        ],
+        "status": "SEALED",
+    }
+    package_seal_identities = [
+        *[
+            {
+                "device": record["device"],
+                "gid": record["gid"],
+                "inode": record["inode"],
+                "kind": "regular",
+                "mode": record["mode"],
+                "nlink": record["nlink"],
+                "path": str(stage_root / record["filename"]),
+                "uid": record["uid"],
+            }
+            for record in stage_preinstall["records"]
+        ],
+        *[
+            immutable_identity(immutable_policy_paths[label])
+            for label in (
+                "bootstrap",
+                "config",
+                "netrc",
+                "preferences",
+                "sources",
+                "config_parts",
+                "netrc_parts",
+                "preferences_parts",
+                "source_parts",
+                "lists",
+                "policy_root",
+                "cache_root",
+            )
+        ],
+        {
+            "device": stage_preinstall["root_device"],
+            "gid": stage_preinstall["root_gid"],
+            "inode": stage_preinstall["root_inode"],
+            "kind": "directory",
+            "mode": 0o555,
+            "nlink": stage_preinstall["root_nlink"],
+            "path": str(stage_root),
+            "uid": stage_preinstall["root_uid"],
+        },
+    ]
+    package_seal = {
+        "format": "expose-developer-presenter-immutable-seal-v2",
+        "label": "presenter-packages-and-policy",
+        "records": [
+            sealed_record(identity)
+            for identity in package_seal_identities
+        ],
+        "status": "SEALED",
+    }
+    seals = [controller_seal, package_seal]
+
+    def seal_set(phase: str) -> dict:
+        return {
+            "format": "expose-developer-presenter-seal-set-v2",
+            "phase": phase,
+            "seals": seals,
+            "status": "SEALED",
+        }
+
+    unseal = {
+        "format": "expose-developer-presenter-immutable-unseal-v2",
+        "records": [
+            {
+                **record,
+                "flags":
+                    record["flags"] & ~runner.FS_IMMUTABLE_FL,
+                "immutable": False,
+            }
+            for record in [
+                *reversed(package_seal["records"]),
+                *reversed(controller_seal["records"]),
+            ]
+        ],
+        "status": "UNSEALED",
+    }
+    poststate = runner.require_presenter_poststate(
+        (), identities, identities
+    )
+    receipt_presenter = {
+        "disposition": "installed packages remain installed",
+        "installed_count": runner.PRESENTER_ENTRY_COUNT,
+        "installed_path_count": 3,
+        "manifest_sha256": runner.PRESENTER_MANIFEST_SHA256,
+        "plan_exact": True,
+        "poststate": poststate,
+        "stage": stage_preinstall,
+    }
+    receipt["presenter"] = receipt_presenter
+    presenter_poststate = {
+        **receipt_presenter,
+        "dpkg_audit": dpkg_audit,
+        "dpkg_poststate": dpkg_after,
+    }
+    return {
+        "apt-install-attempt.v2.json": {
+            "argv": installation_process["argv"],
+            "environment_sha256": runner.sha256_bytes(
+                runner.canonical_bytes(
+                    runner.boundary_command_environment(
+                        apt_environment, installation_process["unit"]
+                    )
+                )
+            ),
+            "format": "expose-developer-apt-install-attempt-v2",
+            "state": "ARMED_PRE_EXECUTE",
+            "unit": installation_process["unit"],
+        },
+        "apt-install.raw.v2.json": installation_process,
+        "apt-install.v2.json": installation_process,
+        "apt-policy-poststate.v2.json":
+            policy_attestation("post-install"),
+        "apt-policy-preinstall.v2.json":
+            policy_attestation("post-simulation-preinstall"),
+        "apt-policy.v2.json": policy_attestation("prepared"),
+        "apt-simulation.raw.v2.json": simulation_process,
+        "apt-simulation.v2.json": {
+            "not_upgraded": 16,
+            "planned_count": runner.PRESENTER_ENTRY_COUNT,
+            "process": simulation_process,
+        },
+        "dpkg-audit.raw.v2.json": dpkg_audit,
+        "dpkg-poststate.raw.v2.json": dpkg_after,
+        "dpkg-poststate.v1.json": {
+            "installed": [
+                {
+                    "architecture": identity.architecture,
+                    "package": identity.package,
+                    "version": identity.version,
+                }
+                for identity in identities
+            ],
+            "installed_count": runner.PRESENTER_ENTRY_COUNT,
+        },
+        "dpkg-prestate.raw.v2.json": dpkg_before,
+        "dpkg-prestate.v2.json": {
+            "installed_count": 0,
+            "process": dpkg_before,
+        },
+        "presenter-apt-cache-poststate.v1.json":
+            cache_attestation("post-install"),
+        "presenter-apt-cache-preinstall.v1.json":
+            cache_attestation("post-simulation-preinstall"),
+        "presenter-apt-cache.v1.json":
+            cache_attestation("prepared"),
+        "presenter-controller-seal.v2.json": controller_seal,
+        "presenter-controllers.v2.json": controller_stage,
+        "presenter-control.v2.json": {
+            "process": control_process,
+            "report": control_report,
+        },
+        "presenter-control-process.raw.v2.json": control_process,
+        "presenter-environment.v2.json": {
+            "apt_environment": apt_environment,
+            "complete_exec_set_observed": False,
+            "environment": package_environment,
+            "maintainer_script_path_class":
+                "ambient Ubuntu developer-control",
+        },
+        "presenter-immutable-postinstall.v2.json":
+            seal_set("post-install"),
+        "presenter-immutable-preinstall.v2.json":
+            seal_set("post-simulation-preinstall"),
+        "presenter-immutable-unseal.v2.json": unseal,
+        "presenter-package-seal.v2.json": package_seal,
+        "presenter-path-inventory.v2.json":
+            declared_path_inventory,
+        "presenter-poststate.v2.json": presenter_poststate,
+        "presenter-stage-postinstall.v2.json": stage_preinstall,
+        "presenter-stage-preinstall.v2.json": stage_preinstall,
+        "presenter-stage.v2.json": stage,
+    }
+
+
+APT_FAILURE_CONTEXT_ARTIFACTS = (
+    "apt-policy-preinstall.v2.json",
+    "apt-policy.v2.json",
+    "presenter-apt-cache-preinstall.v1.json",
+    "presenter-apt-cache.v1.json",
+    "presenter-control.v2.json",
+    "presenter-controllers.v2.json",
+    "presenter-environment.v2.json",
+    "presenter-path-inventory.v2.json",
+    "presenter-stage-preinstall.v2.json",
+    "presenter-stage.v2.json",
+)
+
+
+def failure_root_control_fixture() -> dict:
+    return {
+        "device": 12,
+        "inode": 23,
+        "mode": 0o711,
+        "path": (
+            f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}"
+        ),
+        "uid": 0,
+    }
+
+
+def failure_workspace_fixture() -> dict:
+    return {
+        "identities": [
+            {
+                "device": 11,
+                "gid": 1000,
+                "inode": 21,
+                "mode": 0o700,
+                "path": "/fixture/workspace",
+                "uid": 1000,
+            },
+            {
+                "device": 11,
+                "gid": 1000,
+                "inode": 22,
+                "mode": 0o700,
+                "path": "/fixture/cargo-home",
+                "uid": 1000,
+            },
+            {
+                "device": 11,
+                "gid": 1000,
+                "inode": 23,
+                "mode": 0o700,
+                "path": "/fixture/target",
+                "uid": 1000,
+            },
+        ],
+        "paths": {
+            "cargo_home": "/fixture/cargo-home",
+            "manifest": "/fixture/workspace/Cargo.toml",
+            "target": "/fixture/target",
+            "vendor": "/fixture/cargo-cas/vendor",
+            "workspace": "/fixture/workspace",
+        },
+    }
+
+
+def write_failure_transaction_context(
+    evidence: runner.EvidenceDirectory,
+    *,
+    workspace: bool = False,
+) -> None:
+    # @ref LLP 0151#routine-successor-transaction-binding — partial blockers
+    # derive every process role from this sole root-control namespace.
+    evidence.write_json(
+        "root-control-namespace.v1.json",
+        failure_root_control_fixture(),
+    )
+    if workspace:
+        workspace_value = failure_workspace_fixture()
+        evidence.write_json(
+            "workspace.v1.json", workspace_value
+        )
+        static_toolchain = runner.expected_build_toolchain_static()
+        toolchain = runner.BuildToolchain(
+            paths={
+                name: Path(path)
+                for name, path in static_toolchain["paths"].items()
+            },
+            roots={
+                name: Path(path)
+                for name, path in static_toolchain["roots"].items()
+            },
+            identities=static_toolchain["identities"],
+        )
+        evidence.write_json(
+            "build-environment.v1.json",
+            {
+                "environment": runner.clean_environment(
+                    Path(workspace_value["paths"]["cargo_home"]),
+                    Path(workspace_value["paths"]["target"]),
+                    Path(workspace_value["paths"]["workspace"]),
+                    toolchain,
+                ),
+                "owner": {
+                    "gid": 1000,
+                    "uid": 1000,
+                    "user": runner.BUILD_USER,
+                },
+                "toolchain": static_toolchain,
+            },
+        )
+        evidence.write_json(
+            "build-input-locators.v1.json",
+            build_input_locators_fixture(),
+        )
+
+
+def session_b_failure_process_fixture(
+    *,
+    returncode: int = 0,
+    stderr: bytes = b"",
+    stdout: bytes = b"",
+) -> tuple[dict, dict]:
+    success = success_receipt()
+    unit = runner.transaction_unit(FIXTURE_TRANSACTION, "session-b")
+    root_control = Path(failure_root_control_fixture()["path"])
+    nonce = success["session_b"]["report"]["session"]["run_nonce"]
+    environment = {
+        "DISPLAY": success["x11"]["display"],
+        "HOME": "/fixture/workspace",
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": "",
+        "TZ": "UTC",
+        "XAUTHORITY": str(root_control / "Xauthority"),
+    }
+    process = offline_process_fixture(
+        [
+            controller_identities_fixture()["python"]["path"],
+            "-I",
+            str(runner.SCRIPT_PATH),
+            "_session-b-child",
+            "--binary",
+            success["binary"]["path"],
+            "--display",
+            success["x11"]["display"],
+            "--home",
+            "/fixture/workspace",
+            "--run-nonce",
+            nonce,
+            "--xdpyinfo",
+            "/usr/bin/xdpyinfo",
+            "--xauthority",
+            str(root_control / "Xauthority"),
+            "--wrong-xauthority",
+            str(root_control / "wrong-Xauthority"),
+        ],
+        unit,
+        environment=environment,
+        main_pid=7018,
+        namespace="net:[4026533018]",
+        stderr=stderr,
+        stdout=stdout,
+    )
+    process["returncode"] = returncode
+    return success, process
+
+
+def write_session_b_failure_context(
+    evidence: runner.EvidenceDirectory,
+    success: dict,
+    process: dict | None,
+) -> None:
+    evidence.write_json("binary.v1.json", success["binary"])
+    evidence.write_json(
+        "controller-identities.v1.json",
+        controller_identities_fixture(),
+    )
+    evidence.write_json(
+        "presenter-tool-identities.v1.json",
+        {
+            "xdpyinfo": {
+                "path": "/usr/bin/xdpyinfo",
+                "sha256": "4" * 64,
+                "size": 321,
+            }
+        },
+    )
+    write_failure_transaction_context(evidence, workspace=True)
+    if process is not None:
+        evidence.write_json("session-b-process.v2.json", process)
+
+
+def write_apt_failure_context(
+    evidence: runner.EvidenceDirectory,
+    fixtures: dict[str, dict],
+) -> None:
+    # @ref LLP 0151#routine-successor-transaction-binding — a root APT
+    # blocker is credible only when its exact pre-mutation transaction inputs
+    # accompany it; omit terminal-success-only artifacts from this fixture.
+    for name in APT_FAILURE_CONTEXT_ARTIFACTS:
+        evidence.write_json(name, fixtures[name])
+    write_failure_transaction_context(evidence, workspace=True)
+
+
+APT_MUTATION_FAILURE_CONTEXT_ARTIFACTS = (
+    "apt-install-attempt.v2.json",
+    "apt-policy-poststate.v2.json",
+    "apt-simulation.raw.v2.json",
+    "apt-simulation.v2.json",
+    "dpkg-audit.raw.v2.json",
+    "dpkg-poststate.raw.v2.json",
+    "dpkg-poststate.v1.json",
+    "dpkg-prestate.raw.v2.json",
+    "dpkg-prestate.v2.json",
+    "presenter-apt-cache-poststate.v1.json",
+    "presenter-controller-seal.v2.json",
+    "presenter-control-process.raw.v2.json",
+    "presenter-immutable-postinstall.v2.json",
+    "presenter-immutable-preinstall.v2.json",
+    "presenter-immutable-unseal.v2.json",
+    "presenter-package-seal.v2.json",
+    "presenter-stage-postinstall.v2.json",
+)
+
+
+def write_apt_mutation_failure_context(
+    evidence: runner.EvidenceDirectory,
+    fixtures: dict[str, dict],
+    *,
+    failure: dict,
+    installation: dict | None,
+    include_recovery: bool = True,
+    include_attempt: bool = True,
+    attempt_override: dict | None = None,
+) -> None:
+    write_apt_failure_context(evidence, fixtures)
+    for name in APT_MUTATION_FAILURE_CONTEXT_ARTIFACTS:
+        if name == "apt-install-attempt.v2.json":
+            if not include_attempt:
+                continue
+            value = (
+                fixtures[name]
+                if attempt_override is None
+                else attempt_override
+            )
+        else:
+            value = fixtures[name]
+        evidence.write_json(name, value)
+
+    declared_paths = fixtures[
+        "presenter-path-inventory.v2.json"
+    ]["paths"]
+    prestate_records = [
+        {"exists": False, "path": path} for path in declared_paths
+    ]
+    prestate = {
+        "claim_scope": "complete package-declared path union",
+        "path_count": len(prestate_records),
+        "records": prestate_records,
+        "snapshot_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(prestate_records)
+        ),
+    }
+    evidence.write_json(
+        "presenter-path-prestate.v1.json", prestate
+    )
+    evidence.write_json(
+        "presenter-path-delta.v1.json",
+        runner.presenter_path_delta(prestate, prestate),
+    )
+    evidence.write_json(
+        "presenter-helper-environment.v1.json",
+        {
+            "environment": runner.presenter_helper_environment(),
+            "format":
+                "expose-developer-presenter-helper-environment-v1",
+            "helper_path_class":
+                "ambient Ubuntu developer-control",
+            **runner.NONCREDIT_FIELDS,
+        },
+    )
+    if include_recovery:
+        assert installation is not None
+        evidence.write_json(
+            "presenter-install-recovery.v1.json",
+            {
+                "dirty_host_possible": True,
+                "disposition": (
+                    "stop transaction; inspect retained dpkg poststate "
+                    "and audit before any manual recovery"
+                ),
+                "dpkg_audit_available": True,
+                "dpkg_audit_exit": 0,
+                "dpkg_audit_stdout_sha256": runner.sha256_bytes(b""),
+                "installation_exit": installation["returncode"],
+                "poststate_installed_count": fixtures[
+                    "dpkg-poststate.v1.json"
+                ]["installed_count"],
+                "prestate_installed_count": fixtures[
+                    "dpkg-prestate.v2.json"
+                ]["installed_count"],
+            },
+        )
+    evidence.write_json(
+        "reattest-after-presenter-mutation.v1.json",
+        {
+            **immutable_union_fixture(),
+            "reattested_at": "2026-07-26T00:00:01.000000Z",
+        },
+    )
+    evidence.write_json(
+        "presenter-dirty-host-state.v1.json",
+        {
+            "changed_path_evidence_complete": True,
+            "collection_failures": [],
+            "dirty_host_possible": True,
+            "dpkg_audit_complete": True,
+            "dpkg_poststate_complete": True,
+            "disposition": (
+                "presenter packages may remain installed or partially "
+                "configured; preserve host for bounded recovery"
+            ),
+            "original_failure": failure,
+            "v5_immutable_union_reattested": True,
+        },
+    )
+    workspace = failure_workspace_fixture()
+    evidence.write_json(
+        "mutable-root-cleanup.v1.json",
+        {
+            "roots": [
+                {"identity": identity, "removed": True}
+                for identity in reversed(workspace["identities"])
+            ],
+            "status": "PASS",
+        },
+    )
+    root_identity = failure_root_control_fixture()
+    evidence.write_json(
+        "root-control-cleanup.v1.json",
+        {
+            "identity": root_identity,
+            "path": root_identity["path"],
+            "removed": True,
+        },
+    )
 
 
 def success_receipt() -> dict:
-    report, binary, unit, _ = session_b_fixture()
-    session_a_report, session_a_binary, session_a_unit = (
-        session_a_fixture()
-    )
+    report, binary, _, _ = session_b_fixture()
+    session_a_report, session_a_binary, _ = session_a_fixture()
     assert session_a_binary == binary
+    root_control = (
+        Path("/run") / f"expose-llp0151-r2-{FIXTURE_TRANSACTION}"
+    )
+    workspace = Path("/fixture/workspace")
+    session_a_unit = runner.transaction_unit(
+        FIXTURE_TRANSACTION, "session-a"
+    )
+    unit = runner.transaction_unit(FIXTURE_TRANSACTION, "session-b")
+    for report_value, report_unit in (
+        (session_a_report, session_a_unit),
+        (report, unit),
+    ):
+        for role in ("host_process", "worker_process"):
+            report_value["session"][role]["transient_unit"] = report_unit
+            report_value["session"][role][
+                "cgroup_path"
+            ] = f"/system.slice/{report_unit}.service"
     nonce = "d" * 64
-    unit = f"{unit}-session-b"
-    for role in ("host_process", "worker_process"):
-        report["session"][role]["transient_unit"] = unit
-        report["session"][role][
-            "cgroup_path"
-        ] = f"/system.slice/{unit}.service"
     report["session"]["run_nonce"] = nonce
     title = f"Expose · Exact Developer Pixel Proof · {nonce}"
     session_teardown = offline_unit_teardown_fixture(unit)
     session_a_teardown = offline_unit_teardown_fixture(session_a_unit)
     session_boundary = offline_boundary_fixture(
-        unit, main_pid=7002, namespace="net:[4026533002]"
+        unit,
+        main_pid=7002,
+        namespace="net:[4026533002]",
+        environment={
+            "DISPLAY": ":42",
+            "HOME": str(workspace),
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+            "XAUTHORITY": str(root_control / "Xauthority"),
+        },
     )
     session_a_boundary = offline_boundary_fixture(
-        session_a_unit, main_pid=7001, namespace="net:[4026533001]"
+        session_a_unit,
+        main_pid=7001,
+        namespace="net:[4026533001]",
+        environment={
+            "HOME": str(workspace),
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+        },
     )
-    xvnc_unit = "expose-llp0151-r1-abcdefgh-xvnc"
-    xfce_unit = "expose-llp0151-r1-abcdefgh-xfce"
+    xvnc_unit = runner.transaction_unit(FIXTURE_TRANSACTION, "xvnc")
+    xfce_unit = runner.transaction_unit(FIXTURE_TRANSACTION, "xfce")
     xvnc_teardown = presenter_unit_teardown_fixture(xvnc_unit)
     xfce_teardown = presenter_unit_teardown_fixture(xfce_unit)
     process_teardowns = []
@@ -447,8 +1736,12 @@ def success_receipt() -> dict:
             },
             "input_inventory": {"claim_scope": "fixture"},
             "offline_boundary": {
-                "session_a": session_a_boundary,
-                "session_b": session_boundary,
+                "session_a": runner.boundary_receipt_v1_projection(
+                    session_a_boundary
+                ),
+                "session_b": runner.boundary_receipt_v1_projection(
+                    session_boundary
+                ),
                 "verified": True,
             },
             "operator_attestation": {
@@ -598,34 +1891,111 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
     initial, updated = session_b_checkpoint_fixtures(receipt)
     report = receipt["session_b"]["report"]
     unit = report["session"]["host_process"]["transient_unit"]
+    root_control = (
+        Path("/run") / f"expose-llp0151-r2-{FIXTURE_TRANSACTION}"
+    )
+    workspace = Path("/fixture/workspace")
+    cargo_home = Path("/fixture/cargo-home")
+    target = Path("/fixture/target")
     session_a_report = receipt["session_a"]["report"]
     session_a_unit = session_a_report["session"]["host_process"][
         "transient_unit"
     ]
+    session_a_environment = {
+        "HOME": str(workspace),
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": "",
+        "TZ": "UTC",
+    }
+    session_b_environment = {
+        "DISPLAY": receipt["x11"]["display"],
+        "HOME": str(workspace),
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": "",
+        "TZ": "UTC",
+        "XAUTHORITY": str(root_control / "Xauthority"),
+    }
     self_check_report = self_check_fixture()
     self_check_stdout = runner.canonical_bytes(self_check_report)
-    self_check_unit = "expose-llp0151-r1-abcdefgh-self-checks"
-    self_check_teardown = offline_unit_teardown_fixture(self_check_unit)
-    self_check_boundary = offline_boundary_fixture(
-        self_check_unit,
-        main_pid=7003,
-        namespace="net:[4026533003]",
+    self_check_unit = runner.transaction_unit(
+        FIXTURE_TRANSACTION, "self-checks"
     )
     metadata_stdout = (
         json.dumps(cargo_metadata_fixture(), separators=(",", ":")) + "\n"
     ).encode()
-    metadata_unit = "expose-llp0151-r1-abcdefgh-metadata"
-    metadata_teardown = offline_unit_teardown_fixture(metadata_unit)
-    metadata_boundary = offline_boundary_fixture(
-        metadata_unit,
-        main_pid=7004,
-        namespace="net:[4026533004]",
+    metadata_unit = runner.transaction_unit(FIXTURE_TRANSACTION, "metadata")
+    static_toolchain = runner.expected_build_toolchain_static()
+    toolchain = runner.BuildToolchain(
+        paths={
+            name: Path(path)
+            for name, path in static_toolchain["paths"].items()
+        },
+        roots={
+            name: Path(path)
+            for name, path in static_toolchain["roots"].items()
+        },
+        identities=static_toolchain["identities"],
     )
-    cargo_path = Path("/fixture/bin/cargo")
-    teardown_by_unit = {
-        item["unit"]: item
-        for item in receipt["teardown"]["surviving_units"]
+    build_environment = runner.clean_environment(
+        cargo_home, target, workspace, toolchain
+    )
+    cargo_path = toolchain.paths["cargo"]
+    access_environment = {
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "HOME": str(workspace),
+        "LANG": "C",
+        "LC_ALL": "C",
+        "PATH": "",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TZ": "UTC",
     }
+    access_report = {
+        "effective_gid": 1000,
+        "effective_uid": 1000,
+        "format": "exact-developer-build-user-access-v1",
+        "status": "PASS",
+        "toolchain": static_toolchain,
+    }
+    access_unit = runner.transaction_unit(FIXTURE_TRANSACTION, "access")
+    access_argv = [
+        controller_identities_fixture()["python"]["path"],
+        "-I",
+        str(runner.SCRIPT_PATH),
+        "_build-user-probe",
+        "--expose-root",
+        str(runner.REPOSITORY_ROOT),
+        "--exact-root",
+        "/fixture/exact",
+        "--cargo-cas-root",
+        "/fixture/cargo-cas",
+        "--native-cas-root",
+        "/fixture/native-cas",
+        "--git",
+        "/usr/bin/git",
+        "--expected-expose-commit",
+        FIXTURE_EXPOSE_COMMIT,
+    ]
+    access_process = offline_process_fixture(
+        access_argv,
+        access_unit,
+        environment=access_environment,
+        main_pid=7006,
+        namespace="net:[4026533006]",
+        stdout=runner.canonical_bytes(access_report),
+    )
+    build_unit = runner.transaction_unit(FIXTURE_TRANSACTION, "build")
+    build_process = offline_process_fixture(
+        runner.cargo_build_argv(
+            cargo_path, Path("/fixture/workspace/Cargo.toml")
+        ),
+        build_unit,
+        environment=build_environment,
+        main_pid=7007,
+        namespace="net:[4026533007]",
+    )
     initial_png = b"\x89PNG\r\n\x1a\nfixture-initial"
     updated_png = b"\x89PNG\r\n\x1a\nfixture-updated"
     captures = {
@@ -648,12 +2018,104 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "window_id": receipt["x11"]["window_id"],
         },
     }
+    xauthority_proof = {
+        "correct_authority": {
+            "exit": 0,
+            "stdout_sha256": "8" * 64,
+        },
+        "format": "expose-developer-xauthority-proof-v1",
+        "wrong_authority": {
+            "exit": 1,
+            "stderr_sha256": "9" * 64,
+        },
+    }
     session_b_stdout = (
-        runner.canonical_bytes(initial)
+        runner.canonical_bytes(xauthority_proof)
+        + runner.canonical_bytes(initial)
         + runner.canonical_bytes(updated)
         + runner.canonical_bytes(report)
     )
+    presenter_tools = {
+        "scrot": {
+            "path": "/usr/bin/scrot",
+            "sha256": "f" * 64,
+            "size": 456,
+        },
+        "startxfce4": {
+            "path": "/usr/bin/startxfce4",
+            "sha256": "d" * 64,
+            "size": 789,
+        },
+        "xdpyinfo": {
+            "path": "/usr/bin/xdpyinfo",
+            "sha256": "4" * 64,
+            "size": 321,
+        },
+        "xvnc": {
+            "path": "/usr/bin/Xtigervnc",
+            "sha256": "e" * 64,
+            "size": 123,
+        },
+    }
+    session_b_process = offline_process_fixture(
+        [
+            controller_identities_fixture()["python"]["path"],
+            "-I",
+            str(runner.SCRIPT_PATH),
+            "_session-b-child",
+            "--binary",
+            receipt["binary"]["path"],
+            "--display",
+            receipt["x11"]["display"],
+            "--home",
+            str(workspace),
+            "--run-nonce",
+            report["session"]["run_nonce"],
+            "--xdpyinfo",
+            presenter_tools["xdpyinfo"]["path"],
+            "--xauthority",
+            str(root_control / "Xauthority"),
+            "--wrong-xauthority",
+            str(root_control / "wrong-Xauthority"),
+        ],
+        unit,
+        environment=session_b_environment,
+        main_pid=7002,
+        namespace="net:[4026533002]",
+        stdout=session_b_stdout,
+    )
+    session_a_process = offline_process_fixture(
+        runner.fixed_integration_argv(
+            Path(receipt["binary"]["path"]), "automated"
+        ),
+        session_a_unit,
+        environment=session_a_environment,
+        main_pid=7001,
+        namespace="net:[4026533001]",
+        stdout=runner.canonical_bytes(session_a_report),
+    )
+    self_check_process = offline_process_fixture(
+        runner.fixed_integration_argv(
+            Path(receipt["binary"]["path"]), "self-checks"
+        ),
+        self_check_unit,
+        environment=session_a_environment,
+        main_pid=7003,
+        namespace="net:[4026533003]",
+        stdout=self_check_stdout,
+    )
+    metadata_process = offline_process_fixture(
+        runner.cargo_metadata_argv(
+            cargo_path, Path("/fixture/workspace/Cargo.toml")
+        ),
+        metadata_unit,
+        environment=build_environment,
+        main_pid=7004,
+        namespace="net:[4026533004]",
+        stdout=metadata_stdout,
+    )
     artifacts = {
+        **presenter_success_artifact_fixtures(receipt),
         "binary.v1.json": receipt["binary"],
         "controller-identities.v1.json": controller_identities_fixture(),
         "external-transport-start.v1.json":
@@ -671,130 +2133,35 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 run_nonce=report["session"]["run_nonce"],
                 unit=unit,
             ),
-        "session-b-process.v1.json": {
-            "argv": runner.fixed_integration_argv(
-                Path(receipt["binary"]["path"]),
-                "window",
-                run_nonce=report["session"]["run_nonce"],
-            ),
-            "boundary": receipt["offline_boundary"]["session_b"],
-            "returncode": 0,
-            "stderr": "",
-            "stderr_sha256": runner.sha256_bytes(b""),
-            "stdout": session_b_stdout.decode(),
-            "stdout_sha256": runner.sha256_bytes(session_b_stdout),
-            "unit": unit,
-            "unit_properties": offline_unit_properties_fixture(
-                unit,
-                receipt["offline_boundary"]["session_b"],
-                teardown_by_unit[unit]["teardown"],
-            ),
-        },
+        "session-b-process.v2.json": session_b_process,
         "session-a-report.v1.json": session_a_report,
-        "session-a-process.v1.json": {
-            "argv": runner.fixed_integration_argv(
-                Path(receipt["binary"]["path"]), "automated"
-            ),
-            "boundary": receipt["offline_boundary"]["session_a"],
-            "returncode": 0,
-            "stderr": "",
-            "stderr_sha256": runner.sha256_bytes(b""),
-            "stdout": runner.canonical_bytes(session_a_report).decode(),
-            "stdout_sha256": runner.sha256_bytes(
-                runner.canonical_bytes(session_a_report)
-            ),
-            "unit": session_a_unit,
-            "unit_properties": offline_unit_properties_fixture(
-                session_a_unit,
-                receipt["offline_boundary"]["session_a"],
-                teardown_by_unit[session_a_unit]["teardown"],
-            ),
-        },
+        "session-a-process.v2.json": session_a_process,
         "self-checks-report.v1.json": self_check_report,
-        "self-checks-process.v1.json": {
-            "argv": runner.fixed_integration_argv(
-                Path(receipt["binary"]["path"]), "self-checks"
-            ),
-            "boundary": self_check_boundary,
-            "returncode": 0,
-            "stderr": "",
-            "stderr_sha256": runner.sha256_bytes(b""),
-            "stdout": self_check_stdout.decode(),
-            "stdout_sha256": runner.sha256_bytes(self_check_stdout),
-            "unit": self_check_unit,
-            "unit_properties": offline_unit_properties_fixture(
-                self_check_unit,
-                self_check_boundary,
-                self_check_teardown,
-            ),
+        "self-checks-process.v2.json": self_check_process,
+        "cargo-metadata.v2.json": metadata_process,
+        "build-user-access.v2.json": {
+            "process": access_process,
+            "report": access_report,
         },
-        "cargo-metadata.v1.json": {
-            "argv": runner.cargo_metadata_argv(
-                cargo_path, Path("/fixture/workspace/Cargo.toml")
-            ),
-            "boundary": metadata_boundary,
-            "returncode": 0,
-            "stderr": "",
-            "stderr_sha256": runner.sha256_bytes(b""),
-            "stdout": metadata_stdout.decode(),
-            "stdout_sha256": runner.sha256_bytes(metadata_stdout),
-            "unit": metadata_unit,
-            "unit_properties": offline_unit_properties_fixture(
-                metadata_unit,
-                metadata_boundary,
-                metadata_teardown,
-            ),
-        },
+        "build-user-access.raw.v2.json": access_process,
+        "build-input-locators.v1.json":
+            build_input_locators_fixture(),
+        "cargo-build.v2.json": build_process,
         "build-environment.v1.json": {
-            "environment": {"fixture": True},
+            "environment": build_environment,
             "owner": {
                 "gid": 1000,
                 "uid": 1000,
                 "user": runner.BUILD_USER,
             },
-            "toolchain": {
-                "identities": {},
-                "paths": {"cargo": str(cargo_path)},
-                "roots": {},
-            },
+            "toolchain": static_toolchain,
         },
-        "presenter-tool-identities.v1.json": {
-            "scrot": {
-                "path": "/usr/bin/scrot",
-                "sha256": "f" * 64,
-                "size": 456,
-            },
-            "startxfce4": {
-                "path": "/usr/bin/startxfce4",
-                "sha256": "d" * 64,
-                "size": 789,
-            },
-            "xvnc": {
-                "path": "/usr/bin/Xtigervnc",
-                "sha256": "e" * 64,
-                "size": 123,
-            }
-        },
+        "presenter-tool-identities.v1.json": presenter_tools,
         "presenter-tool-reattest.v1.json": {
-            "identities": {
-                "scrot": {
-                    "path": "/usr/bin/scrot",
-                    "sha256": "f" * 64,
-                    "size": 456,
-                },
-                "startxfce4": {
-                    "path": "/usr/bin/startxfce4",
-                    "sha256": "d" * 64,
-                    "size": 789,
-                },
-                "xvnc": {
-                    "path": "/usr/bin/Xtigervnc",
-                    "sha256": "e" * 64,
-                    "size": 123,
-                }
-            },
+            "identities": presenter_tools,
             "status": "PASS",
         },
+        "xauthority-proof.v1.json": xauthority_proof,
         "presenter-installed-paths.v1.json": {
             "records": [
                 {
@@ -908,7 +2275,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "device": 12,
             "inode": 23,
             "mode": 0o711,
-            "path": "/run/expose-llp0151-r1-0123456789abcdef",
+            "path": "/run/expose-llp0151-r2-0123456789abcdef",
             "uid": 0,
         },
         "root-control-cleanup.v1.json": {
@@ -916,10 +2283,10 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 "device": 12,
                 "inode": 23,
                 "mode": 0o711,
-                "path": "/run/expose-llp0151-r1-0123456789abcdef",
+                "path": "/run/expose-llp0151-r2-0123456789abcdef",
                 "uid": 0,
             },
-            "path": "/run/expose-llp0151-r1-0123456789abcdef",
+            "path": "/run/expose-llp0151-r2-0123456789abcdef",
             "removed": True,
         },
         **{
@@ -1223,7 +2590,7 @@ def transport_close_fixture(start: dict) -> dict:
 
 
 def session_a_fixture() -> tuple[dict, dict, str]:
-    unit = "expose-llp0151-r1-abcdefgh"
+    unit = "expose-llp0151-r2-abcdefgh"
     binary = {
         "device": 11,
         "inode": 22,
@@ -1719,30 +3086,30 @@ class DeveloperRunnerTests(unittest.TestCase):
                     raised.exception.code, "INPUT_IDENTITY_MISMATCH"
                 )
 
-    def test_successor_namespace_accepts_only_llp0151_r1(self) -> None:
+    def test_successor_namespace_accepts_only_llp0151_r2(self) -> None:
         self.assertIsNotNone(
-            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r1-abcdefgh")
+            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r2-abcdefgh")
         )
         self.assertIsNotNone(
             runner.UNIT_PATTERN.fullmatch(
-                f"expose-llp0151-r1-{'a' * 78}"
+                f"expose-llp0151-r2-{'a' * 78}"
             )
         )
         for rejected in (
             "expose-llp0150-abcdefgh",
-            "expose-llp0151-r2-abcdefgh",
-            "expose-llp0151-r1-",
-            "expose-llp0151-r1-abcdefg",
-            f"expose-llp0151-r1-{'a' * 79}",
-            "expose-llp0151-r1-ABCDefgh",
+            "expose-llp0151-r1-abcdefgh",
+            "expose-llp0151-r2-",
+            "expose-llp0151-r2-abcdefg",
+            f"expose-llp0151-r2-{'a' * 79}",
+            "expose-llp0151-r2-ABCDefgh",
         ):
             with self.subTest(rejected=rejected):
                 self.assertIsNone(runner.UNIT_PATTERN.fullmatch(rejected))
 
     def test_successor_helper_and_cargo_aliases_are_profile_specific(self) -> None:
-        self.assertEqual(runner.acquire.__name__, "llp0151_r1_acquire_helpers")
+        self.assertEqual(runner.acquire.__name__, "llp0151_r2_acquire_helpers")
         self.assertEqual(
-            runner.capture.__name__, "llp0151_r1_capture_helpers"
+            runner.capture.__name__, "llp0151_r2_capture_helpers"
         )
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
@@ -1765,8 +3132,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                 (
                     "[net]\noffline = true\n\n"
                     "[source.crates-io]\n"
-                    'replace-with = "llp0151-r1-vendor"\n\n'
-                    "[source.llp0151-r1-vendor]\n"
+                    'replace-with = "llp0151-r2-vendor"\n\n'
+                    "[source.llp0151-r2-vendor]\n"
                     f'directory = "{cargo_closure}/vendor"\n'
                 ),
             )
@@ -2050,19 +3417,27 @@ class DeveloperRunnerTests(unittest.TestCase):
             Path("/usr/bin/apt-get"),
             values,
             Path("/run/debs"),
-            Path("/run/empty/sources.list"),
-            Path("/run/empty/sources.list.d"),
-            Path("/run/empty/apt.conf"),
-            Path("/run/empty/apt.conf.d"),
+            apt_policy_paths(),
             simulate=True,
         )
         self.assertIn("--simulate", argv)
         self.assertIn("--no-download", argv)
         self.assertIn("--no-install-recommends", argv)
-        self.assertIn("Dir::Etc::sourcelist=/run/empty/sources.list", argv)
-        self.assertIn("Dir::Etc::sourceparts=/run/empty/sources.list.d", argv)
-        self.assertIn("Dir::Etc::main=/run/empty/apt.conf", argv)
-        self.assertIn("Dir::Etc::parts=/run/empty/apt.conf.d", argv)
+        self.assertIn(
+            "Dir::Etc::sourcelist=/run/empty/policy/sources.list", argv
+        )
+        self.assertIn(
+            "Dir::Etc::sourceparts=/run/empty/policy/sources.list.d/", argv
+        )
+        self.assertIn("Dir::Etc::main=/run/empty/policy/apt.conf", argv)
+        self.assertIn("Dir::Etc::parts=/run/empty/policy/apt.conf.d/", argv)
+        self.assertIn(
+            "Dir::Cache::archives=/run/empty/cache/archives/", argv
+        )
+        self.assertIn("Dir::State::lists=/run/empty/lists/", argv)
+        self.assertIn("Dir::Cache::pkgcache=", argv)
+        self.assertIn("Dir::Cache::srcpkgcache=", argv)
+        self.assertIn("APT::Keep-Downloaded-Packages=true", argv)
         self.assertEqual(argv.count("Acquire::Retries=0"), 1)
         self.assertEqual(argv.count("APT::Sandbox::User=root"), 1)
         self.assertLess(
@@ -2076,14 +3451,130 @@ class DeveloperRunnerTests(unittest.TestCase):
             Path("/usr/bin/apt-get"),
             identities(),
             Path("/run/debs"),
-            Path("/run/empty/sources.list"),
-            Path("/run/empty/sources.list.d"),
-            Path("/run/empty/apt.conf"),
-            Path("/run/empty/apt.conf.d"),
+            apt_policy_paths(),
             simulate=False,
         )
         self.assertNotIn("--simulate", argv)
         self.assertIn("--assume-yes", argv)
+
+    def test_apt_cache_filename_matches_epoch_locator(self) -> None:
+        identity = runner.PackageIdentity(
+            package="xdotool",
+            version="1:3.20160805.1-5build1",
+            architecture="amd64",
+            filename="xdotool_1%3a3.20160805.1-5build1_amd64.deb",
+        )
+        self.assertEqual(
+            runner.apt_cache_filename(identity),
+            identity.filename,
+        )
+        self.assertNotEqual(
+            runner.apt_cache_filename(identity),
+            "xdotool_1%3A3.20160805.1-5build1_amd64.deb",
+        )
+
+    def test_apt_cache_quote_escapes_percent_underscore_and_colon(self) -> None:
+        self.assertEqual(
+            runner.apt_cache_quote("1%2:3_4", "_:"),
+            "1%252%3a3%5f4",
+        )
+
+    def test_private_apt_cache_reattest_rejects_symlink_fifo_or_replacement(
+        self,
+    ) -> None:
+        for mutation in ("cache-symlink", "partial-fifo", "replacement"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve()
+                stage = root / "stage"
+                archives = root / "archives"
+                stage.mkdir(mode=0o755)
+                archives.mkdir(mode=0o700)
+                partial = archives / "partial"
+                partial.mkdir(mode=0o700)
+                entry = single_presenter_entry(stage)
+                staged = stage / entry.filename
+                staged.chmod(0o444)
+                cached = archives / entry.filename
+                os.link(staged, cached)
+                stage.chmod(0o555)
+
+                original_lstat = Path.lstat
+                original_fstat = os.fstat
+
+                def root_owned(metadata: os.stat_result) -> os.stat_result:
+                    fields = list(metadata)
+                    fields[4] = 0
+                    fields[5] = 0
+                    return os.stat_result(fields)
+
+                def root_owned_lstat(path: Path) -> os.stat_result:
+                    return root_owned(original_lstat(path))
+
+                def root_owned_fstat(descriptor: int) -> os.stat_result:
+                    return root_owned(original_fstat(descriptor))
+
+                with (
+                    mock.patch.object(
+                        Path, "lstat", new=root_owned_lstat
+                    ),
+                    mock.patch.object(
+                        os, "fstat", new=root_owned_fstat
+                    ),
+                ):
+                    admitted = runner.reattest_presenter_apt_cache(
+                        (entry,),
+                        stage,
+                        archives,
+                        installation_started=False,
+                        state="prepared",
+                    )
+                self.assertEqual(admitted["entry_count"], 1)
+
+                if mutation == "cache-symlink":
+                    cached.unlink()
+                    cached.symlink_to(staged)
+                elif mutation == "partial-fifo":
+                    partial.rmdir()
+                    os.mkfifo(partial, 0o700)
+                else:
+                    cached.unlink()
+                    cached.write_bytes(b"replacement\n")
+                    cached.chmod(0o444)
+                with (
+                    mock.patch.object(
+                        Path, "lstat", new=root_owned_lstat
+                    ),
+                    mock.patch.object(
+                        os, "fstat", new=root_owned_fstat
+                    ),
+                    self.assertRaises(runner.RunnerError),
+                ):
+                    runner.reattest_presenter_apt_cache(
+                        (entry,),
+                        stage,
+                        archives,
+                        installation_started=False,
+                        state="prepared",
+                    )
+
+    def test_apt_bootstrap_preloads_private_state_before_ambient_config(self) -> None:
+        policy = apt_policy_paths()
+        raw = runner.apt_policy_bootstrap_bytes(policy).decode("ascii")
+        self.assertIn(
+            'Dir::Etc::parts "/run/empty/policy/apt.conf.d/";',
+            raw,
+        )
+        self.assertIn(
+            'Dir::Cache::archives "/run/empty/cache/archives/";',
+            raw,
+        )
+        self.assertIn('Dir::Cache::pkgcache "";', raw)
+        self.assertIn('Dir::Cache::srcpkgcache "";', raw)
+        self.assertIn('Dir::State::lists "/run/empty/lists/";', raw)
+        self.assertIn('APT::Keep-Downloaded-Packages "true";', raw)
 
     def test_apt_argv_rejects_incomplete_manifest_set(self) -> None:
         with self.assertRaises(runner.RunnerError) as raised:
@@ -2091,13 +3582,183 @@ class DeveloperRunnerTests(unittest.TestCase):
                 Path("/usr/bin/apt-get"),
                 identities(158),
                 Path("/debs"),
-                Path("/empty/list"),
-                Path("/empty/parts"),
-                Path("/empty/apt.conf"),
-                Path("/empty/apt.conf.d"),
+                apt_policy_paths(Path("/empty")),
                 simulate=True,
             )
         self.assertEqual(raised.exception.code, "APT_INPUT_SET_INVALID")
+
+    @unittest.skipUnless(
+        sys.platform.startswith("linux")
+        and os.geteuid() == 0
+        and shutil.which("apt-get") is not None
+        and shutil.which("dpkg-deb") is not None,
+        "requires root on Linux with apt-get and dpkg-deb",
+    )
+    def test_real_apt_no_download_requires_inode_joined_private_cache(
+        self,
+    ) -> None:
+        """Exercise APT's real acquire/dpkg argv path without executing dpkg."""
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            package_root = root / "package"
+            control_root = package_root / "DEBIAN"
+            control_root.mkdir(parents=True)
+            control_root.joinpath("control").write_text(
+                "Package: expose-apt-path-fixture\n"
+                "Version: 1:2\n"
+                "Architecture: all\n"
+                "Maintainer: Expose <nobody@example.invalid>\n"
+                "Description: no-download path fixture\n",
+                encoding="ascii",
+            )
+            deb = root / "expose-apt-path-fixture_1%3a2_all.deb"
+            subprocess.run(
+                [str(shutil.which("dpkg-deb")), "--build", str(package_root), str(deb)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            deb.chmod(0o444)
+            policy = runtime_apt_policy_paths(root / "apt")
+            materialize_closed_apt_policy_fixture(policy)
+            prepared_policy = runner.validate_apt_policy(
+                policy, state="prepared"
+            )
+            self.assertEqual(prepared_policy["logs"], [])
+
+            ambient_archives = root / "ambient-shared-cache"
+            ambient_archives.mkdir()
+            poisoned = ambient_archives / deb.name
+            poisoned.write_bytes(b"x" * deb.stat().st_size)
+            poisoned.chmod(0o444)
+            state = root / "state"
+            state.mkdir()
+            (state / "status").write_bytes(b"")
+            (state / "extended_states").write_bytes(b"")
+            environment = {
+                "APT_CONFIG": str(policy.bootstrap),
+                "HOME": str(root),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": "/usr/bin:/bin",
+            }
+            common = [
+                str(shutil.which("apt-get")),
+                "--assume-yes",
+                "--no-download",
+                "--no-install-recommends",
+                "-o",
+                f"Dir::Cache::archives={ambient_archives}/",
+                *runner.apt_policy_options(policy),
+                "-o",
+                "Debug::pkgDPkgPM=1",
+                "-o",
+                "APT::Sandbox::User=root",
+                "-o",
+                "Dpkg::Use-Pty=0",
+                "-o",
+                f"Dir::State={state}/",
+                "-o",
+                f"Dir::State::status={state / 'status'}",
+                "install",
+                str(deb),
+            ]
+            simulated = subprocess.run(
+                [common[0], "--simulate", *common[1:]],
+                env=environment,
+                cwd=root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(
+                simulated.returncode,
+                0,
+                simulated.stderr.decode(),
+            )
+            self.assertEqual(
+                sorted(item.name for item in policy.archives.iterdir()),
+                ["partial"],
+            )
+            preinstall_policy = runner.validate_apt_policy(
+                policy, state="post-simulation-preinstall"
+            )
+            self.assertLessEqual(
+                {
+                    item["name"]
+                    for item in preinstall_policy["logs"]
+                },
+                {"eipp.log.xz", "history.log", "term.log"},
+            )
+
+            missing = subprocess.run(
+                common,
+                env=environment,
+                cwd=root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn(
+                b"Pathname to install is not absolute "
+                b"'expose-apt-path-fixture_1%3a2_all.deb'",
+                missing.stderr,
+            )
+            cached = policy.archives / deb.name
+            os.link(deb, cached)
+            self.assertNotEqual(
+                poisoned.stat().st_ino,
+                cached.stat().st_ino,
+            )
+            admitted = subprocess.run(
+                common,
+                env=environment,
+                cwd=root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(admitted.returncode, 0, admitted.stderr.decode())
+            self.assertIn(
+                str(cached).encode("ascii"),
+                admitted.stdout + admitted.stderr,
+            )
+            self.assertNotIn(
+                str(poisoned).encode("ascii"),
+                admitted.stdout + admitted.stderr,
+            )
+            self.assertEqual(deb.stat().st_dev, cached.stat().st_dev)
+            self.assertEqual(deb.stat().st_ino, cached.stat().st_ino)
+            self.assertEqual(
+                sorted(item.name for item in policy.archives.iterdir()),
+                [deb.name, "lock", "partial"],
+            )
+            self.assertEqual(
+                (policy.archives / "lock").stat().st_mode & 0o777,
+                0o640,
+            )
+            self.assertEqual(
+                sorted(item.name for item in policy.lists.iterdir()),
+                ["auxfiles", "partial"],
+            )
+            self.assertLessEqual(
+                {item.name for item in policy.log.iterdir()},
+                {"eipp.log.xz", "history.log", "term.log"},
+            )
+            try:
+                postinstall_policy = runner.validate_apt_policy(
+                    policy, state="post-install"
+                )
+            except runner.RunnerError as error:
+                self.fail(
+                    f"{error.code}: {error.observed!r}"
+                )
+            self.assertEqual(
+                postinstall_policy["state"],
+                "post-install",
+            )
 
     def test_exact_apt_plan_is_positive(self) -> None:
         values = identities()
@@ -2448,7 +4109,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_systemd_boundary_has_required_properties_and_user(self) -> None:
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
-            "expose-llp0151-r1-abcdefgh",
+            "expose-llp0151-r2-abcdefgh",
             ["/bin/true"],
             user="ccheever",
             stdout_path=Path("/run/proof/stdout"),
@@ -2463,7 +4124,37 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertIn("--property=StandardInput=null", argv)
         self.assertIn("--property=StandardOutput=file:/run/proof/stdout", argv)
         self.assertIn("--property=StandardError=file:/run/proof/stderr", argv)
+        self.assertIn("--expand-environment=no", argv)
+        self.assertNotIn(
+            "--property=CapabilityBoundingSet="
+            "~CAP_SYS_ADMIN CAP_LINUX_IMMUTABLE",
+            argv,
+        )
+        self.assertNotIn("--property=AmbientCapabilities=", argv)
         self.assertNotIn("--pipe", argv)
+
+    def test_systemd_boundary_removes_immutable_override_capabilities(self) -> None:
+        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        argv = runner.systemd_unit_argv(
+            Path("/usr/bin/systemd-run"),
+            unit,
+            ["/usr/bin/apt-get"],
+            user="root",
+            immutable_protection=True,
+        )
+        self.assertIn(
+            "--property=CapabilityBoundingSet="
+            "~CAP_SYS_ADMIN CAP_LINUX_IMMUTABLE",
+            argv,
+        )
+        self.assertIn("--property=AmbientCapabilities=", argv)
+        show = runner.systemctl_show_argv(
+            Path("/usr/bin/systemctl"),
+            unit,
+            immutable_protection=True,
+        )
+        self.assertIn("--property=CapabilityBoundingSet", show)
+        self.assertIn("--property=AmbientCapabilities", show)
 
     def test_systemd_boundary_rejects_unbounded_unit_name(self) -> None:
         with self.assertRaises(runner.RunnerError) as raised:
@@ -2476,12 +4167,14 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "UNIT_NAME_INVALID")
 
     def test_boundary_environment_injects_exact_unit_and_rejects_override(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         value = runner.boundary_command_environment({"PATH": ""}, unit)
         self.assertEqual(value[runner.TRANSIENT_UNIT_ENV], unit)
+        self.assertNotIn(runner.PREDECESSOR_TRANSIENT_UNIT_ENV, value)
         self.assertNotIn(runner.LEGACY_TRANSIENT_UNIT_ENV, value)
         for reserved in (
             runner.TRANSIENT_UNIT_ENV,
+            runner.PREDECESSOR_TRANSIENT_UNIT_ENV,
             runner.LEGACY_TRANSIENT_UNIT_ENV,
         ):
             with (
@@ -2497,10 +4190,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             )
 
     def test_unit_property_readback_positive(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -2509,10 +4202,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(value["MainPID"], "123")
 
     def test_unit_property_readback_rejects_network_widening(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=no\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -2531,16 +4224,74 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         with self.assertRaises(runner.RunnerError) as raised:
             runner.parse_systemd_properties(
-                raw, "ccheever", "expose-llp0151-r1-abcdefgh"
+                raw, "ccheever", "expose-llp0151-r2-abcdefgh"
             )
         self.assertEqual(
             raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"
         )
 
+    def test_immutable_property_readback_requires_positive_capability_set(
+        self,
+    ) -> None:
+        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        raw = (
+            b"ActiveState=active\n"
+            b"AmbientCapabilities=\n"
+            b"CapabilityBoundingSet=cap_chown cap_dac_override cap_setuid\n"
+            b"ControlGroup=/system.slice/"
+            b"expose-llp0151-r2-abcdefgh-apt-install.service\n"
+            b"MainPID=123\nNoNewPrivileges=yes\n"
+            b"PrivateNetwork=yes\nPrivateTmp=no\n"
+            b"RestrictAddressFamilies=AF_UNIX\nUser=root\n"
+        )
+        value = runner.parse_systemd_properties(
+            raw,
+            "root",
+            unit,
+            immutable_protection=True,
+        )
+        self.assertEqual(value["AmbientCapabilities"], "")
+        for label, mutation in {
+            "missing-bounding": raw.replace(
+                b"CapabilityBoundingSet=cap_chown cap_dac_override cap_setuid\n",
+                b"",
+            ),
+            "ambient-retained": raw.replace(
+                b"AmbientCapabilities=\n",
+                b"AmbientCapabilities=cap_sys_admin\n",
+            ),
+            "sys-admin-retained": raw.replace(
+                b"cap_chown cap_dac_override cap_setuid",
+                b"cap_chown cap_sys_admin cap_setuid",
+            ),
+            "linux-immutable-retained": raw.replace(
+                b"cap_chown cap_dac_override cap_setuid",
+                b"cap_chown cap_linux_immutable cap_setuid",
+            ),
+            "inverted-readback": raw.replace(
+                b"cap_chown cap_dac_override cap_setuid",
+                b"~cap_sys_admin cap_linux_immutable",
+            ),
+        }.items():
+            with (
+                self.subTest(label=label),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.parse_systemd_properties(
+                    mutation,
+                    "root",
+                    unit,
+                    immutable_protection=True,
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+            )
+
     def test_offline_boundary_evidence_uses_explicit_expected_unit_user(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh-apt-simulate"
+        unit = "expose-llp0151-r2-abcdefgh-apt-simulate"
         argv = ["/usr/bin/apt-get", "--simulate"]
         boundary = offline_boundary_fixture(
             unit, main_pid=7009, namespace="net:[4026533009]"
@@ -2596,8 +4347,74 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
                 )
 
+    def test_offline_boundary_evidence_reconstructs_immutable_protection(
+        self,
+    ) -> None:
+        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        argv = ["/usr/bin/apt-get", "--no-download"]
+        environment = {"APT_CONFIG": "/run/policy.conf", "PATH": ""}
+        process = offline_process_fixture(
+            argv,
+            unit,
+            environment=environment,
+            immutable_protection=True,
+            main_pid=7011,
+            namespace="net:[4026533011]",
+            user="root",
+        )
+        self.assertEqual(
+            runner.validate_offline_boundary_evidence(
+                process,
+                unit=unit,
+                controller_python=controller_identities_fixture()["python"],
+                expected_argv=argv,
+                expected_environment=environment,
+                expected_unit_user="root",
+                immutable_protection=True,
+            ),
+            process,
+        )
+        for label, mutate in (
+            (
+                "missing-property",
+                lambda value: value["unit_properties"].pop(
+                    "AmbientCapabilities"
+                ),
+            ),
+            (
+                "property-retains-capability",
+                lambda value: value["unit_properties"].__setitem__(
+                    "CapabilityBoundingSet",
+                    "cap_chown cap_sys_admin",
+                ),
+            ),
+            (
+                "handshake-mode-drift",
+                lambda value: value["boundary"][
+                    "immutable_capabilities"
+                ].__setitem__("required", False),
+            ),
+        ):
+            mutated = json.loads(json.dumps(process))
+            mutate(mutated)
+            with (
+                self.subTest(label=label),
+                self.assertRaises(runner.RunnerError),
+            ):
+                runner.validate_offline_boundary_evidence(
+                    mutated,
+                    unit=unit,
+                    controller_python=controller_identities_fixture()[
+                        "python"
+                    ],
+                    expected_argv=argv,
+                    expected_environment=environment,
+                    expected_unit_user="root",
+                    immutable_protection=True,
+                )
+
     def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         python_identity = {
             "device": 1,
             "inode": 2,
@@ -2616,6 +4433,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             "executable_device": python_identity["device"],
             "executable_inode": python_identity["inode"],
             "executable_sha256": python_identity["sha256"],
+            "environment_sha256": "b" * 64,
+            "format": "expose-offline-boundary-handshake-v2",
+            "immutable_capabilities":
+                immutable_capabilities_fixture(),
             "network_namespace": "net:[123]",
             "nonstdio_descriptors": [],
             "pid": 123,
@@ -2655,8 +4476,110 @@ class DeveloperRunnerTests(unittest.TestCase):
                 )
             self.assertEqual(raised.exception.code, "OFFLINE_HANDSHAKE_MISMATCH")
 
+    def test_boundary_handshake_binds_immutable_capability_mode(self) -> None:
+        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        python_identity = {
+            "device": 41,
+            "inode": 17_123,
+            "path": "/usr/bin/python3.12",
+            "sha256": "5" * 64,
+        }
+        handshake = offline_boundary_fixture(
+            unit,
+            main_pid=7123,
+            namespace="net:[4026533123]",
+            immutable_protection=True,
+        )
+        self.assertEqual(
+            runner.validate_boundary_handshake(
+                handshake,
+                7123,
+                unit,
+                python_identity=python_identity,
+                immutable_protection=True,
+            ),
+            handshake,
+        )
+        mutations = {}
+        missing = json.loads(json.dumps(handshake))
+        del missing["immutable_capabilities"]
+        mutations["missing"] = missing
+        required_drift = json.loads(json.dumps(handshake))
+        required_drift["immutable_capabilities"]["required"] = False
+        mutations["required-drift"] = required_drift
+        forbidden = json.loads(json.dumps(handshake))
+        forbidden["immutable_capabilities"] = immutable_capabilities_fixture(
+            required=True,
+            forbidden_absent=False,
+        )
+        mutations["forbidden-retained"] = forbidden
+        forged_verdict = json.loads(json.dumps(handshake))
+        forged_verdict["immutable_capabilities"]["forbidden_absent"] = False
+        mutations["forged-verdict"] = forged_verdict
+        ambient = json.loads(json.dumps(handshake))
+        ambient["immutable_capabilities"]["sets"]["CapAmb"] = (
+            f"{1 << runner.CAP_SYS_ADMIN:016x}"
+        )
+        mutations["ambient-retained"] = ambient
+        no_new_privs = json.loads(json.dumps(handshake))
+        no_new_privs["immutable_capabilities"]["no_new_privs"] = 0
+        mutations["no-new-privileges-disabled"] = no_new_privs
+        for label, mutation in mutations.items():
+            with (
+                self.subTest(label=label),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.validate_boundary_handshake(
+                    mutation,
+                    7123,
+                    unit,
+                    python_identity=python_identity,
+                    immutable_protection=True,
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "OFFLINE_HANDSHAKE_CAPABILITY_MISMATCH",
+            )
+
+    def test_unprotected_handshake_records_exact_false_mode(self) -> None:
+        unit = "expose-llp0151-r2-abcdefgh-build"
+        handshake = offline_boundary_fixture(
+            unit,
+            main_pid=7124,
+            namespace="net:[4026533124]",
+        )
+        capabilities = handshake["immutable_capabilities"]
+        self.assertIs(capabilities["required"], False)
+        runner.validate_immutable_capability_evidence(
+            capabilities,
+            required=False,
+        )
+        ambient_root = immutable_capabilities_fixture(
+            required=False,
+            forbidden_absent=False,
+        )
+        self.assertEqual(
+            runner.validate_immutable_capability_evidence(
+                ambient_root,
+                required=False,
+            ),
+            ambient_root,
+        )
+        optional_kernel_fields_absent = json.loads(
+            json.dumps(capabilities)
+        )
+        optional_kernel_fields_absent["sets"]["CapAmb"] = None
+        optional_kernel_fields_absent["no_new_privs"] = None
+        self.assertEqual(
+            runner.validate_immutable_capability_evidence(
+                optional_kernel_fields_absent,
+                required=False,
+            ),
+            optional_kernel_fields_absent,
+        )
+
     def test_offline_teardown_accepts_systemd_released_control_group(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -2698,7 +4621,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_accepts_nonzero_stop_only_after_release(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"Unit is not loaded.\n"
         )
@@ -2742,7 +4665,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_nonterminal_nonzero_stop_uses_fallback(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"stop failed\n"
         )
@@ -2805,7 +4728,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -2843,7 +4766,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_resets_loaded_unit_and_reads_release_back(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2904,7 +4827,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_reset_failure_is_fatal(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2939,7 +4862,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_must_read_back_unloaded(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2969,7 +4892,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_rejects_wrong_nonempty_control_group(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         wrong = subprocess.CompletedProcess(
             (),
@@ -2998,7 +4921,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_offline_teardown_rejects_missing_control_group_field(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         missing = subprocess.CompletedProcess(
             (),
@@ -3026,7 +4949,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_teardown_validators_bind_released_group_to_expected_path(self) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         offline = offline_unit_teardown_fixture(unit)
         self.assertEqual(
             runner.validate_offline_unit_teardown_record(
@@ -3207,7 +5130,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0151-r1-abcdefgh",
+                        unit="expose-llp0151-r2-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -3221,8 +5144,79 @@ class DeveloperRunnerTests(unittest.TestCase):
                 raised.exception.observed["unit_teardown"]["status"], "PASS"
             )
             cleanup.assert_called_once_with(
-                process, "expose-llp0151-r1-abcdefgh", Path(directory)
+                process, "expose-llp0151-r2-abcdefgh", Path(directory)
             )
+
+    def test_executor_propagates_immutable_protection_to_child_and_readback(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            unit = "expose-llp0151-r2-abcdefgh-apt-install"
+            process = mock.Mock()
+            account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
+            completed = runner.BoundaryCommandResult(
+                argv=("/bin/true",),
+                boundary={},
+                returncode=0,
+                stderr=b"",
+                stdout=b"",
+                unit=unit,
+                unit_properties={},
+            )
+            executor = runner.OfflineUnitExecutor(
+                systemd_run=Path("/usr/bin/systemd-run"),
+                systemctl=Path("/usr/bin/systemctl"),
+                python=Path(sys.executable),
+            )
+            with (
+                mock.patch.object(runner.os, "geteuid", return_value=0),
+                mock.patch.object(
+                    runner.pwd,
+                    "getpwnam",
+                    return_value=account,
+                ),
+                mock.patch.object(runner.os, "chown"),
+                mock.patch.object(
+                    runner.subprocess,
+                    "Popen",
+                    return_value=process,
+                ) as popen,
+                mock.patch.object(
+                    executor,
+                    "_complete_started_unit",
+                    return_value=completed,
+                ) as complete,
+                mock.patch.object(
+                    executor,
+                    "_cleanup_started_unit",
+                    return_value={"status": "PASS"},
+                ),
+            ):
+                executor.execute(
+                    unit=unit,
+                    command=["/bin/true"],
+                    environment={"PATH": ""},
+                    cwd=root,
+                    user="root",
+                    control_root=root / "control",
+                    immutable_protection=True,
+                )
+            launch = popen.call_args.args[0]
+            self.assertIn(
+                "--property=CapabilityBoundingSet="
+                "~CAP_SYS_ADMIN CAP_LINUX_IMMUTABLE",
+                launch,
+            )
+            self.assertIn("--property=AmbientCapabilities=", launch)
+            self.assertIs(
+                complete.call_args.kwargs["immutable_protection"],
+                True,
+            )
+            payload = json.loads(
+                (root / "control" / "payload.v2.json").read_text()
+            )
+            self.assertIs(payload["immutable_protection"], True)
 
     def test_started_unit_cleanup_failure_preserves_both_errors(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -3251,7 +5245,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0151-r1-abcdefgh",
+                        unit="expose-llp0151-r2-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -3868,7 +5862,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertFalse(record["transaction_finalized"])
             self.assertEqual(
                 sorted(item.name for item in evidence_path.iterdir()),
-                ["started.v1.json"],
+                [
+                    "evidence-schema-profile.v2.json",
+                    "started.v1.json",
+                ],
             )
             self.assertFalse((evidence_path / "receipt.v1.json").exists())
             self.assertFalse((evidence_path / "run-complete").exists())
@@ -3901,7 +5898,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(status, 4)
             self.assertEqual(
                 sorted(item.name for item in evidence_path.iterdir()),
-                ["started.v1.json"],
+                [
+                    "evidence-schema-profile.v2.json",
+                    "started.v1.json",
+                ],
             )
             self.assertFalse((evidence_path / "receipt.v1.json").exists())
             self.assertFalse((evidence_path / "run-complete").exists())
@@ -3922,6 +5922,270 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(
                 runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), value
             )
+
+    def test_success_receipt_requires_each_apt_transaction_phase_artifact(
+        self,
+    ) -> None:
+        required = (
+            "presenter-stage.v2.json",
+            "presenter-stage-preinstall.v2.json",
+            "presenter-stage-postinstall.v2.json",
+            "presenter-apt-cache.v1.json",
+            "presenter-apt-cache-preinstall.v1.json",
+            "presenter-apt-cache-poststate.v1.json",
+            "apt-policy.v2.json",
+            "apt-policy-preinstall.v2.json",
+            "apt-policy-poststate.v2.json",
+        )
+        for missing in required:
+            with (
+                self.subTest(missing=missing),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                (root / missing).unlink()
+                with self.assertRaises(runner.RunnerError):
+                    runner.validate_receipt(
+                        receipt,
+                        artifact_root=root,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                    )
+
+    def test_success_receipt_rejects_stage_or_cache_identity_drift(
+        self,
+    ) -> None:
+        artifacts = (
+            "presenter-stage.v2.json",
+            "presenter-stage-preinstall.v2.json",
+            "presenter-stage-postinstall.v2.json",
+            "presenter-apt-cache.v1.json",
+            "presenter-apt-cache-preinstall.v1.json",
+            "presenter-apt-cache-poststate.v1.json",
+        )
+        for name in artifacts:
+            for field, value in (("inode", 99_999), ("mode", 0o640)):
+                with (
+                    self.subTest(name=name, field=field),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
+                    root = Path(directory)
+                    receipt = success_receipt()
+                    write_success_receipt_artifacts(root, receipt)
+                    artifact = json.loads((root / name).read_text())
+                    artifact["records"][0][field] = value
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                    with self.assertRaises(runner.RunnerError):
+                        runner.validate_receipt(
+                            receipt,
+                            artifact_root=root,
+                            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                        )
+
+    def test_success_receipt_rejects_apt_policy_environment_or_lock_drift(
+        self,
+    ) -> None:
+        for mutation in (
+            "bootstrap-hash",
+            "policy-inode",
+            "apt-config",
+            "environment-hash",
+            "final-lock-mode",
+        ):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                if mutation == "bootstrap-hash":
+                    name = "apt-policy.v2.json"
+                    artifact = json.loads((root / name).read_text())
+                    artifact["paths"]["bootstrap"]["sha256"] = "0" * 64
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                elif mutation == "policy-inode":
+                    name = "apt-policy-preinstall.v2.json"
+                    artifact = json.loads((root / name).read_text())
+                    artifact["paths"]["config"]["inode"] += 1
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                elif mutation == "apt-config":
+                    name = "presenter-environment.v2.json"
+                    artifact = json.loads((root / name).read_text())
+                    artifact["apt_environment"]["APT_CONFIG"] = (
+                        "/run/ambient/apt.conf"
+                    )
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                elif mutation == "environment-hash":
+                    for name in (
+                        "apt-install.raw.v2.json",
+                        "apt-install.v2.json",
+                    ):
+                        artifact = json.loads((root / name).read_text())
+                        artifact["boundary"][
+                            "environment_sha256"
+                        ] = "0" * 64
+                        (root / name).write_bytes(
+                            runner.canonical_bytes(artifact)
+                        )
+                else:
+                    name = "presenter-apt-cache-poststate.v1.json"
+                    artifact = json.loads((root / name).read_text())
+                    lock = next(
+                        item
+                        for item in artifact["auxiliary_records"]
+                        if item["name"] == "lock"
+                    )
+                    lock["mode"] = 0o600
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                with self.assertRaises(runner.RunnerError):
+                    runner.validate_receipt(
+                        receipt,
+                        artifact_root=root,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                    )
+
+    def test_success_receipt_joins_ubuntu_apt_terminal_log_identity(
+        self,
+    ) -> None:
+        for gid, admitted in ((4, True), (0, False)):
+            with (
+                self.subTest(gid=gid),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                path = root / "apt-policy-poststate.v2.json"
+                artifact = json.loads(path.read_text())
+                log_root = artifact["paths"]["log"]["path"]
+                artifact["paths"]["log"]["entries"] = ["term.log"]
+                artifact["logs"] = [
+                    {
+                        "device": 51,
+                        "gid": gid,
+                        "inode": 40_000,
+                        "mode": 0o640,
+                        "name": "term.log",
+                        "nlink": 1,
+                        "path": f"{log_root}/term.log",
+                        "sha256": runner.sha256_bytes(b""),
+                        "size": 0,
+                        "uid": 0,
+                    }
+                ]
+                path.write_bytes(runner.canonical_bytes(artifact))
+                if admitted:
+                    self.assertEqual(
+                        runner.validate_receipt(
+                            receipt,
+                            artifact_root=root,
+                            expected_expose_commit=
+                                FIXTURE_EXPOSE_COMMIT,
+                        ),
+                        receipt,
+                    )
+                else:
+                    with self.assertRaises(runner.RunnerError):
+                        runner.validate_receipt(
+                            receipt,
+                            artifact_root=root,
+                            expected_expose_commit=
+                                FIXTURE_EXPOSE_COMMIT,
+                        )
+
+    def test_success_receipt_rejects_incomplete_private_cache_apt_argv(
+        self,
+    ) -> None:
+        for mutation in (
+            "missing-no-download",
+            "missing-private-cache",
+            "missing-staged-argument",
+        ):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                for name in (
+                    "apt-install.raw.v2.json",
+                    "apt-install.v2.json",
+                ):
+                    artifact = json.loads((root / name).read_text())
+                    argv = artifact["argv"]
+                    if mutation == "missing-no-download":
+                        argv.remove("--no-download")
+                    elif mutation == "missing-private-cache":
+                        index = next(
+                            index
+                            for index, item in enumerate(argv)
+                            if item.startswith(
+                                "Dir::Cache::archives="
+                            )
+                        )
+                        del argv[index - 1:index + 1]
+                    else:
+                        self.assertTrue(argv[-1].endswith(".deb"))
+                        argv.pop()
+                    (root / name).write_bytes(
+                        runner.canonical_bytes(artifact)
+                    )
+                with self.assertRaises(runner.RunnerError):
+                    runner.validate_receipt(
+                        receipt,
+                        artifact_root=root,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                    )
+
+    def test_success_receipt_rejects_duplicate_or_noncanonical_deb_identity(
+        self,
+    ) -> None:
+        for mutation in ("duplicate-package", "noncanonical-filename"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                receipt = success_receipt()
+                write_success_receipt_artifacts(root, receipt)
+                name = "presenter-control.v2.json"
+                control = json.loads((root / name).read_text())
+                identities_value = control["report"]["identities"]
+                if mutation == "duplicate-package":
+                    identities_value[1]["package"] = (
+                        identities_value[0]["package"]
+                    )
+                else:
+                    identity = next(
+                        item
+                        for item in identities_value
+                        if "%3a" in item["filename"]
+                    )
+                    identity["filename"] = identity["filename"].replace(
+                        "%3a", "%3A", 1
+                    )
+                (root / name).write_bytes(
+                    runner.canonical_bytes(control)
+                )
+                with self.assertRaises(runner.RunnerError):
+                    runner.validate_receipt(
+                        receipt,
+                        artifact_root=root,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                    )
 
     def test_llp0150_self_check_evidence_preserves_v1_shapes(self) -> None:
         # @ref LLP 0150#evidence-and-outcomes — the stricter joins consume the
@@ -3978,7 +6242,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 },
             )
             process = json.loads(
-                (root / "self-checks-process.v1.json").read_text()
+                (root / "self-checks-process.v2.json").read_text()
             )
             self.assertEqual(
                 set(process),
@@ -4010,7 +6274,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     ) -> None:
         for missing in (
             "self-checks-report.v1.json",
-            "self-checks-process.v1.json",
+            "self-checks-process.v2.json",
             "reattest-after-self-checks.v1.json",
         ):
             with (
@@ -4069,7 +6333,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 root = Path(directory)
                 receipt = success_receipt()
                 write_success_receipt_artifacts(root, receipt)
-                path = root / "self-checks-process.v1.json"
+                path = root / "self-checks-process.v2.json"
                 process = json.loads(path.read_text())
                 if mutation == "argv":
                     process["argv"][-1] = "--automated"
@@ -4082,7 +6346,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     process["stdout"] = raw.decode()
                     process["stdout_sha256"] = runner.sha256_bytes(raw)
                 else:
-                    process["unit"] = "expose-llp0151-r1-wrong-self-checks"
+                    process["unit"] = "expose-llp0151-r2-wrong-self-checks"
                 path.write_bytes(runner.canonical_bytes(process))
                 with self.assertRaises(runner.RunnerError) as raised:
                     runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
@@ -4107,7 +6371,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 root = Path(directory)
                 receipt = success_receipt()
                 write_success_receipt_artifacts(root, receipt)
-                path = root / "self-checks-process.v1.json"
+                path = root / "self-checks-process.v2.json"
                 process = json.loads(path.read_text())
                 teardown = process["unit_properties"]["teardown"]
                 if mutation == "status":
@@ -4364,6 +6628,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                 value["tree"] = "0" * 40
             elif key == "authority":
                 value = runner.authority_identity("0" * 40)
+            elif key == "build_input_locators":
+                value["exact_root"] = "/forged/exact"
             elif key == "build_toolchain":
                 name = sorted(value["identities"])[0]
                 value["identities"][name]["resolved_path"] = (
@@ -4519,15 +6785,17 @@ class DeveloperRunnerTests(unittest.TestCase):
                 root = Path(directory)
                 value = success_receipt()
                 write_success_receipt_artifacts(root, value)
-                process_path = root / "session-b-process.v1.json"
+                process_path = root / "session-b-process.v2.json"
                 process = json.loads(process_path.read_text(encoding="utf-8"))
                 if mutation == "boundary":
                     process["boundary"]["cgroup_path"] = (
                         "/system.slice/unrelated.service"
                     )
-                    value["offline_boundary"]["session_b"] = process[
-                        "boundary"
-                    ]
+                    value["offline_boundary"]["session_b"] = (
+                        runner.boundary_receipt_v1_projection(
+                            process["boundary"]
+                        )
+                    )
                 else:
                     process["unit_properties"]["ControlGroup"] = (
                         "/system.slice/unrelated.service"
@@ -4555,8 +6823,8 @@ class DeveloperRunnerTests(unittest.TestCase):
             ("extra-nested-field", "OFFLINE_HANDSHAKE_MISMATCH"),
         )
         for session_name, artifact_name in (
-            ("session_a", "session-a-process.v1.json"),
-            ("session_b", "session-b-process.v1.json"),
+            ("session_a", "session-a-process.v2.json"),
+            ("session_b", "session-b-process.v2.json"),
         ):
             for mutation, expected_code in cases:
                 with (
@@ -4618,9 +6886,11 @@ class DeveloperRunnerTests(unittest.TestCase):
                         ]["extra"] = "forged"
                         boundary_changed = True
                     if boundary_changed:
-                        value["offline_boundary"][session_name] = process[
-                            "boundary"
-                        ]
+                        value["offline_boundary"][session_name] = (
+                            runner.boundary_receipt_v1_projection(
+                                process["boundary"]
+                            )
+                        )
                     artifact.write_bytes(runner.canonical_bytes(process))
                     with self.assertRaises(
                         runner.RunnerError
@@ -4654,7 +6924,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
-                "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
+                "SUCCESS_OFFLINE_UNIT_TEARDOWN_JOIN_INVALID",
             )
 
     def test_success_receipt_missing_cleanup_artifacts_are_fatal(
@@ -4766,7 +7036,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             namespace.update(
                 {
                     "mode": 0o777,
-                    "path": "/tmp/expose-llp0151-r1-0123456789abcdef",
+                    "path": "/tmp/expose-llp0151-r2-0123456789abcdef",
                     "uid": 1000,
                 }
             )
@@ -4782,7 +7052,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
-                "SUCCESS_ROOT_CONTROL_CLEANUP_JOIN_INVALID",
+                "TRANSACTION_ROOT_IDENTITY_INVALID",
             )
 
     def test_success_receipt_requires_exact_presenter_unit_set(
@@ -4904,13 +7174,13 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(fabricated)
             )
             process = json.loads(
-                (root / "session-a-process.v1.json").read_text()
+                (root / "session-a-process.v2.json").read_text()
             )
             process["stdout"] = runner.canonical_bytes(fabricated).decode()
             process["stdout_sha256"] = runner.sha256_bytes(
                 runner.canonical_bytes(fabricated)
             )
-            (root / "session-a-process.v1.json").write_bytes(
+            (root / "session-a-process.v2.json").write_bytes(
                 runner.canonical_bytes(process)
             )
             with self.assertRaises(runner.RunnerError):
@@ -5041,7 +7311,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 root / "session-b-initial-checkpoint.v1.json"
             ).write_bytes(runner.canonical_bytes(initial))
             process = json.loads(
-                (root / "session-b-process.v1.json").read_text()
+                (root / "session-b-process.v2.json").read_text()
             )
             updated = json.loads(
                 (
@@ -5057,7 +7327,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             process["stdout_sha256"] = runner.sha256_bytes(
                 fabricated_stdout
             )
-            (root / "session-b-process.v1.json").write_bytes(
+            (root / "session-b-process.v2.json").write_bytes(
                 runner.canonical_bytes(process)
             )
             with self.assertRaises(runner.RunnerError) as raised:
@@ -5174,9 +7444,235 @@ class DeveloperRunnerTests(unittest.TestCase):
                     raised.exception.code, "FAILURE_LOG_JOIN_INVALID"
                 )
 
+    def test_build_failure_roles_require_exact_process_argv_environment_and_transaction(
+        self,
+    ) -> None:
+        cases = (
+            (
+                "BUILD_USER_ACCESS_FAILED",
+                "build-user-access",
+                "build-user-access.raw.v2.json",
+                "access",
+                False,
+            ),
+            (
+                "CARGO_METADATA_FAILED",
+                "integration-build",
+                "cargo-metadata.v2.json",
+                "metadata",
+                False,
+            ),
+            (
+                "CARGO_BUILD_FAILED",
+                "integration-build",
+                "cargo-build.v2.json",
+                "build",
+                False,
+            ),
+            (
+                "SELF_CHECKS_FAILED",
+                "integration-self-checks",
+                "self-checks-process.v2.json",
+                "self-checks",
+                True,
+            ),
+            (
+                "SESSION_A_FAILED",
+                "automated-session",
+                "session-a-process.v2.json",
+                "session-a",
+                True,
+            ),
+        )
+        with tempfile.TemporaryDirectory() as source_directory:
+            source = Path(source_directory)
+            success = success_receipt()
+            write_success_receipt_artifacts(source, success)
+            source_artifacts = {
+                name: json.loads((source / name).read_text())
+                for name in (
+                    "binary.v1.json",
+                    "build-environment.v1.json",
+                    "build-input-locators.v1.json",
+                    "build-user-access.raw.v2.json",
+                    "cargo-build.v2.json",
+                    "cargo-metadata.v2.json",
+                    "controller-identities.v1.json",
+                    "root-control-namespace.v1.json",
+                    "self-checks-process.v2.json",
+                    "session-a-process.v2.json",
+                    "workspace.v1.json",
+                )
+            }
+            for code, phase, artifact_name, role, needs_binary in cases:
+                for mutation in (
+                    "positive",
+                    "argv",
+                    "environment",
+                    "transaction",
+                    "user",
+                ):
+                    with (
+                        self.subTest(
+                            code=code,
+                            mutation=mutation,
+                        ),
+                        tempfile.TemporaryDirectory() as directory,
+                    ):
+                        stderr = f"{role} fixture failure\n".encode()
+                        process = json.loads(
+                            json.dumps(source_artifacts[artifact_name])
+                        )
+                        process.update(
+                            {
+                                "returncode": 42,
+                                "stderr": stderr.decode(),
+                                "stderr_sha256":
+                                    runner.sha256_bytes(stderr),
+                            }
+                        )
+                        if mutation == "argv":
+                            process["argv"].append("--forged")
+                        elif mutation == "environment":
+                            process["boundary"][
+                                "environment_sha256"
+                            ] = "0" * 64
+                        elif mutation == "transaction":
+                            original_unit = process["unit"]
+                            forged_unit = runner.transaction_unit(
+                                "fedcba9876543210", role
+                            )
+                            process = json.loads(
+                                json.dumps(process).replace(
+                                    original_unit, forged_unit
+                                )
+                            )
+                        elif mutation == "user":
+                            process["unit_properties"]["User"] = "root"
+                        receipt, failure = failure_receipt(
+                            runner.RunnerError(
+                                code,
+                                phase,
+                                {"exit": 0},
+                                {
+                                    "exit": 42,
+                                    "stderr_sha256":
+                                        runner.sha256_bytes(stderr),
+                                },
+                            )
+                        )
+                        root = Path(directory).resolve() / "evidence"
+                        evidence = create_evidence(
+                            root, started_record()
+                        )
+                        for context_name in (
+                            "build-environment.v1.json",
+                            "build-input-locators.v1.json",
+                            "controller-identities.v1.json",
+                            "root-control-namespace.v1.json",
+                            "workspace.v1.json",
+                        ):
+                            evidence.write_json(
+                                context_name,
+                                source_artifacts[context_name],
+                            )
+                        if needs_binary:
+                            evidence.write_json(
+                                "binary.v1.json",
+                                source_artifacts["binary.v1.json"],
+                            )
+                        evidence.write_json(artifact_name, process)
+                        evidence.write_json("failure.v1.json", failure)
+                        if mutation == "positive":
+                            evidence.finalize(receipt)
+                            self.assertEqual(
+                                validate_evidence(root), receipt
+                            )
+                        else:
+                            with self.assertRaises(runner.RunnerError):
+                                evidence.finalize(receipt)
+
+    def test_failure_process_cannot_cross_role_or_hide_in_unknown_artifact(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as source_directory:
+            source = Path(source_directory)
+            success = success_receipt()
+            write_success_receipt_artifacts(source, success)
+            metadata = json.loads(
+                (source / "cargo-metadata.v2.json").read_text()
+            )
+            stderr = b"cross-role fixture failure\n"
+            metadata.update(
+                {
+                    "returncode": 42,
+                    "stderr": stderr.decode(),
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                }
+            )
+            for unknown in (False, True):
+                with (
+                    self.subTest(unknown=unknown),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
+                    code = (
+                        "FIXTURE_FAILURE"
+                        if unknown
+                        else "CARGO_BUILD_FAILED"
+                    )
+                    phase = "fixture-phase" if unknown else "integration-build"
+                    receipt, failure = failure_receipt(
+                        runner.RunnerError(
+                            code,
+                            phase,
+                            {"exit": 0},
+                            (
+                                {"pass": False}
+                                if unknown
+                                else {
+                                    "exit": 42,
+                                    "stderr_sha256":
+                                        runner.sha256_bytes(stderr),
+                                }
+                            ),
+                        )
+                    )
+                    root = Path(directory).resolve() / "evidence"
+                    evidence = create_evidence(root, started_record())
+                    for name in (
+                        "build-environment.v1.json",
+                        "controller-identities.v1.json",
+                        "root-control-namespace.v1.json",
+                        "workspace.v1.json",
+                    ):
+                        evidence.write_json(
+                            name,
+                            json.loads((source / name).read_text()),
+                        )
+                    evidence.write_json(
+                        (
+                            "unknown-process.v2.json"
+                            if unknown
+                            else "cargo-metadata.v2.json"
+                        ),
+                        metadata,
+                    )
+                    evidence.write_json("failure.v1.json", failure)
+                    with self.assertRaises(runner.RunnerError):
+                        evidence.finalize(receipt)
+
     def test_self_check_failure_process_join_is_admitted(self) -> None:
         stderr = b"fixture self-check failure\n"
-        unit = "expose-llp0151-r1-abcdefgh-self-checks"
+        unit = runner.transaction_unit(
+            FIXTURE_TRANSACTION, "self-checks"
+        )
+        environment = {
+            "HOME": "/fixture/workspace",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+        }
         receipt, failure = failure_receipt(
             runner.RunnerError(
                 "SELF_CHECKS_FAILED",
@@ -5196,7 +7692,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             "size": 123,
         }
         boundary = offline_boundary_fixture(
-            unit, main_pid=7011, namespace="net:[4026533011]"
+            unit,
+            main_pid=7011,
+            namespace="net:[4026533011]",
+            environment=environment,
         )
         process = {
             "argv": runner.fixed_integration_argv(
@@ -5225,7 +7724,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "controller-identities.v1.json",
                 controller_identities_fixture(),
             )
-            evidence.write_json("self-checks-process.v1.json", process)
+            write_failure_transaction_context(evidence, workspace=True)
+            evidence.write_json("self-checks-process.v2.json", process)
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
@@ -5248,7 +7748,16 @@ class DeveloperRunnerTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 stderr = b"fixture self-check failure\n"
-                unit = "expose-llp0151-r1-abcdefgh-self-checks"
+                unit = runner.transaction_unit(
+                    FIXTURE_TRANSACTION, "self-checks"
+                )
+                environment = {
+                    "HOME": "/fixture/workspace",
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "TZ": "UTC",
+                }
                 receipt, failure = failure_receipt(
                     runner.RunnerError(
                         "SELF_CHECKS_FAILED",
@@ -5272,6 +7781,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     unit,
                     main_pid=7012,
                     namespace="net:[4026533012]",
+                    environment=environment,
                 )
                 process = {
                     "argv": runner.fixed_integration_argv(
@@ -5313,8 +7823,11 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "controller-identities.v1.json",
                     controller_identities_fixture(),
                 )
+                write_failure_transaction_context(
+                    evidence, workspace=True
+                )
                 evidence.write_json(
-                    "self-checks-process.v1.json", process
+                    "self-checks-process.v2.json", process
                 )
                 evidence.write_json("failure.v1.json", failure)
                 with self.assertRaises(runner.RunnerError) as raised:
@@ -5324,13 +7837,13 @@ class DeveloperRunnerTests(unittest.TestCase):
                     {
                         "FAILURE_PROCESS_JOIN_INVALID",
                         "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+                        "SUCCESS_OFFLINE_BOUNDARY_EVIDENCE_INVALID",
                         "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
                     },
                 )
 
     def test_root_presenter_failure_process_join_is_admitted(self) -> None:
         stderr = b"fixture apt install failure\n"
-        unit = "expose-llp0151-r1-abcdefgh-apt-install"
         receipt, failure = failure_receipt(
             runner.RunnerError(
                 "PRESENTER_INSTALL_FAILED",
@@ -5342,46 +7855,36 @@ class DeveloperRunnerTests(unittest.TestCase):
                 },
             )
         )
-        argv = runner.apt_argv(
-            Path("/usr/bin/apt-get"),
-            identities(),
-            Path("/run/debs"),
-            Path("/run/empty/sources.list"),
-            Path("/run/empty/sources.list.d"),
-            Path("/run/empty/apt.conf"),
-            Path("/run/empty/apt.conf.d"),
-            simulate=False,
+        fixtures = presenter_success_artifact_fixtures(success_receipt())
+        process = json.loads(
+            json.dumps(fixtures["apt-install.raw.v2.json"])
         )
-        boundary = offline_boundary_fixture(
-            unit, main_pid=7015, namespace="net:[4026533015]"
+        process.update(
+            {
+                "returncode": 100,
+                "stderr": stderr.decode(),
+                "stderr_sha256": runner.sha256_bytes(stderr),
+                "stdout": "",
+                "stdout_sha256": runner.sha256_bytes(b""),
+            }
         )
-        process = {
-            "argv": argv,
-            "boundary": boundary,
-            "returncode": 100,
-            "stderr": stderr.decode(),
-            "stderr_sha256": runner.sha256_bytes(stderr),
-            "stdout": "",
-            "stdout_sha256": runner.sha256_bytes(b""),
-            "unit": unit,
-            "unit_properties": offline_unit_properties_fixture(
-                unit,
-                boundary,
-                offline_unit_teardown_fixture(unit),
-                user="root",
-            ),
-        }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
             evidence = create_evidence(
                 root, started_record()
+            )
+            write_apt_mutation_failure_context(
+                evidence,
+                fixtures,
+                failure=failure,
+                installation=process,
             )
             evidence.write_json(
                 "controller-identities.v1.json",
                 controller_identities_fixture(),
             )
             evidence.write_json(
-                "apt-install.raw.v1.json", process
+                "apt-install.raw.v2.json", process
             )
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
@@ -5389,11 +7892,201 @@ class DeveloperRunnerTests(unittest.TestCase):
                 validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
 
+    def test_apt_mutation_pre_result_boundary_failure_is_admitted(
+        self,
+    ) -> None:
+        # @ref LLP 0151#routine-successor-transaction-binding — an armed
+        # attempt is the durable discriminator for a boundary failure that
+        # produced no trustworthy APT result.
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "OFFLINE_COMMAND_RESULT_INCOMPLETE",
+                "offline-boundary",
+                {"completion_marker": True},
+                {"completion_marker": False},
+            )
+        )
+        fixtures = presenter_success_artifact_fixtures(
+            success_receipt()
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = create_evidence(root, started_record())
+            write_apt_mutation_failure_context(
+                evidence,
+                fixtures,
+                failure=failure,
+                installation=None,
+                include_recovery=False,
+            )
+            evidence.write_json(
+                "controller-identities.v1.json",
+                controller_identities_fixture(),
+            )
+            evidence.write_json("failure.v1.json", failure)
+            for name in (
+                "apt-install.raw.v2.json",
+                "apt-install.v2.json",
+                "presenter-install-recovery.v1.json",
+            ):
+                self.assertFalse((root / name).exists())
+            evidence.finalize(receipt)
+            self.assertEqual(
+                validate_evidence(
+                    root,
+                    expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                ),
+                receipt,
+            )
+
+    def test_apt_mutation_pre_result_rejects_missing_or_corrupt_attempt(
+        self,
+    ) -> None:
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "OFFLINE_COMMAND_RESULT_INCOMPLETE",
+                "offline-boundary",
+                {"completion_marker": True},
+                {"completion_marker": False},
+            )
+        )
+        fixtures = presenter_success_artifact_fixtures(
+            success_receipt()
+        )
+        corrupt_attempt = json.loads(
+            json.dumps(fixtures["apt-install-attempt.v2.json"])
+        )
+        corrupt_attempt["state"] = "NOT_ARMED"
+        for label, include_attempt, attempt_override, expected_code in (
+            (
+                "missing",
+                False,
+                None,
+                "FAILURE_MUTATION_CLOSURE_INCOMPLETE",
+            ),
+            (
+                "corrupt",
+                True,
+                corrupt_attempt,
+                "FAILURE_APT_INSTALL_ATTEMPT_INVALID",
+            ),
+        ):
+            with (
+                self.subTest(label=label),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                evidence = create_evidence(root, started_record())
+                write_apt_mutation_failure_context(
+                    evidence,
+                    fixtures,
+                    failure=failure,
+                    installation=None,
+                    include_recovery=False,
+                    include_attempt=include_attempt,
+                    attempt_override=attempt_override,
+                )
+                evidence.write_json(
+                    "controller-identities.v1.json",
+                    controller_identities_fixture(),
+                )
+                evidence.write_json("failure.v1.json", failure)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    evidence.finalize(receipt)
+                self.assertEqual(
+                    raised.exception.code, expected_code
+                )
+
+    def test_apt_mutation_zero_result_then_display_failure_is_admitted(
+        self,
+    ) -> None:
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "DISPLAY_SELECTION_INVALID",
+                "display-preflight",
+                {"display": ":N", "rfb_port": "10000..65535"},
+                {"display": "fixture-invalid", "rfb_port": 5900},
+            )
+        )
+        fixtures = presenter_success_artifact_fixtures(
+            success_receipt()
+        )
+        installation = fixtures["apt-install.raw.v2.json"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = create_evidence(root, started_record())
+            write_apt_mutation_failure_context(
+                evidence,
+                fixtures,
+                failure=failure,
+                installation=installation,
+                include_recovery=False,
+            )
+            evidence.write_json(
+                "controller-identities.v1.json",
+                controller_identities_fixture(),
+            )
+            evidence.write_json(
+                "apt-install.raw.v2.json", installation
+            )
+            evidence.write_json(
+                "apt-install.v2.json", installation
+            )
+            evidence.write_json("failure.v1.json", failure)
+            self.assertFalse(
+                (
+                    root / "presenter-install-recovery.v1.json"
+                ).exists()
+            )
+            evidence.finalize(receipt)
+            self.assertEqual(
+                validate_evidence(
+                    root,
+                    expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                ),
+                receipt,
+            )
+
+    def test_apt_mutation_later_failure_rejects_missing_apt_result(
+        self,
+    ) -> None:
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "DISPLAY_SELECTION_INVALID",
+                "display-preflight",
+                {"display": ":N", "rfb_port": "10000..65535"},
+                {"display": "fixture-invalid", "rfb_port": 5900},
+            )
+        )
+        fixtures = presenter_success_artifact_fixtures(
+            success_receipt()
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = create_evidence(root, started_record())
+            write_apt_mutation_failure_context(
+                evidence,
+                fixtures,
+                failure=failure,
+                installation=None,
+                include_recovery=False,
+            )
+            evidence.write_json(
+                "controller-identities.v1.json",
+                controller_identities_fixture(),
+            )
+            evidence.write_json("failure.v1.json", failure)
+            with self.assertRaises(runner.RunnerError) as raised:
+                evidence.finalize(receipt)
+            self.assertEqual(
+                raised.exception.code,
+                "FAILURE_APT_INSTALL_TRI_STATE_INVALID",
+            )
+
     def test_root_presenter_failure_process_rejects_wrong_user_or_role(
         self,
     ) -> None:
         stderr = b"fixture apt install failure\n"
-        unit = "expose-llp0151-r1-abcdefgh-apt-install"
         receipt, failure = failure_receipt(
             runner.RunnerError(
                 "PRESENTER_INSTALL_FAILED",
@@ -5405,28 +8098,26 @@ class DeveloperRunnerTests(unittest.TestCase):
                 },
             )
         )
-        boundary = offline_boundary_fixture(
-            unit, main_pid=7016, namespace="net:[4026533016]"
+        fixtures = presenter_success_artifact_fixtures(success_receipt())
+        process = json.loads(
+            json.dumps(fixtures["apt-install.raw.v2.json"])
         )
-        process = {
-            "argv": ["/usr/bin/apt-get", "--simulate"],
-            "boundary": boundary,
-            "returncode": 100,
-            "stderr": stderr.decode(),
-            "stderr_sha256": runner.sha256_bytes(stderr),
-            "stdout": "",
-            "stdout_sha256": runner.sha256_bytes(b""),
-            "unit": unit,
-            "unit_properties": offline_unit_properties_fixture(
-                unit,
-                boundary,
-                offline_unit_teardown_fixture(unit),
-                user="root",
-            ),
-        }
+        process.update(
+            {
+                "returncode": 100,
+                "stderr": stderr.decode(),
+                "stderr_sha256": runner.sha256_bytes(stderr),
+                "stdout": "",
+                "stdout_sha256": runner.sha256_bytes(b""),
+            }
+        )
+        unit = process["unit"]
+        apt_environment = fixtures[
+            "presenter-environment.v2.json"
+        ]["apt_environment"]
         for artifact_name, user, observed_unit, expected_code in (
             (
-                "apt-install.raw.v1.json",
+                "apt-install.raw.v2.json",
                 runner.BUILD_USER,
                 unit,
                 "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
@@ -5438,9 +8129,11 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "FAILURE_PROCESS_JOIN_INVALID",
             ),
             (
-                "apt-install.raw.v1.json",
+                "apt-install.raw.v2.json",
                 "root",
-                "expose-llp0151-r1-abcdefgh-apt-simulate",
+                runner.transaction_unit(
+                    FIXTURE_TRANSACTION, "apt-simulate"
+                ),
                 "FAILURE_PROCESS_JOIN_INVALID",
             ),
         ):
@@ -5457,6 +8150,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                     observed_unit,
                     main_pid=7017,
                     namespace="net:[4026533017]",
+                    environment=apt_environment,
+                    immutable_protection=True,
                 )
                 mutated["unit"] = observed_unit
                 mutated["boundary"] = observed_boundary
@@ -5466,12 +8161,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                         observed_boundary,
                         offline_unit_teardown_fixture(observed_unit),
                         user=user,
+                        immutable_protection=True,
                     )
                 )
                 root = Path(directory).resolve() / "evidence"
                 evidence = create_evidence(
                     root, started_record()
                 )
+                write_apt_failure_context(evidence, fixtures)
                 evidence.write_json(
                     "controller-identities.v1.json",
                     controller_identities_fixture(),
@@ -5482,12 +8179,250 @@ class DeveloperRunnerTests(unittest.TestCase):
                     evidence.finalize(receipt)
                 self.assertEqual(raised.exception.code, expected_code)
 
+    def test_session_b_interaction_failure_requires_boundary_process(
+        self,
+    ) -> None:
+        stderr = b"session B stopped after operator rejection\n"
+        success, process = session_b_failure_process_fixture(
+            returncode=17,
+            stderr=stderr,
+        )
+        cause = runner.normalize_failure(
+            runner.RunnerError(
+                "OPERATOR_ATTESTATION_REJECTED",
+                "operator-attestation",
+                {"response": "INITIAL " + "d" * 64 + " YES"},
+                {"response": "NO"},
+            )
+        )
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "SESSION_B_INTERACTION_FAILED",
+                "attended-session",
+                {"interaction": "completed"},
+                {
+                    "cause": cause,
+                    "exit": 17,
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                },
+            )
+        )
+        for include_process in (False, True):
+            with (
+                self.subTest(include_process=include_process),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                evidence = create_evidence(root, started_record())
+                write_session_b_failure_context(
+                    evidence,
+                    success,
+                    process if include_process else None,
+                )
+                evidence.write_json("failure.v1.json", failure)
+                if include_process:
+                    evidence.finalize(receipt)
+                    self.assertEqual(
+                        validate_evidence(
+                            root,
+                            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                        ),
+                        receipt,
+                    )
+                else:
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        evidence.finalize(receipt)
+                    self.assertEqual(
+                        raised.exception.code,
+                        "FAILURE_PROCESS_JOIN_INVALID",
+                    )
+
+    def test_session_b_interaction_joins_top_level_not_nested_helper_pair(
+        self,
+    ) -> None:
+        stderr = b"session B stopped after Xauthority rejection\n"
+        success, process = session_b_failure_process_fixture(
+            returncode=23,
+            stderr=stderr,
+        )
+        session_stderr_sha256 = runner.sha256_bytes(stderr)
+        helper_stderr_sha256 = "9" * 64
+        self.assertNotEqual(
+            helper_stderr_sha256, session_stderr_sha256
+        )
+        cause = runner.normalize_failure(
+            runner.RunnerError(
+                "XAUTHORITY_PROOF_INVALID",
+                "x11-preflight",
+                {
+                    "wrong_rejected": True,
+                    "correct_admitted": True,
+                    "exact_schema": True,
+                },
+                {
+                    "proof": {
+                        "correct_authority": {
+                            "exit": 0,
+                            "stdout_sha256": "8" * 64,
+                        },
+                        "format":
+                            "expose-developer-xauthority-proof-v1",
+                        "wrong_authority": {
+                            "exit": 1,
+                            "stderr_sha256": helper_stderr_sha256,
+                        },
+                    }
+                },
+            )
+        )
+        for top_level_stderr, admitted in (
+            (session_stderr_sha256, True),
+            ("a" * 64, False),
+        ):
+            with (
+                self.subTest(
+                    top_level_stderr=top_level_stderr,
+                    admitted=admitted,
+                ),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                receipt, failure = failure_receipt(
+                    runner.RunnerError(
+                        "SESSION_B_INTERACTION_FAILED",
+                        "attended-session",
+                        {"interaction": "completed"},
+                        {
+                            "cause": cause,
+                            "exit": 23,
+                            "stderr_sha256": top_level_stderr,
+                        },
+                    )
+                )
+                root = Path(directory).resolve() / "evidence"
+                evidence = create_evidence(root, started_record())
+                write_session_b_failure_context(
+                    evidence, success, process
+                )
+                evidence.write_json("failure.v1.json", failure)
+                if admitted:
+                    evidence.finalize(receipt)
+                else:
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        evidence.finalize(receipt)
+                    self.assertEqual(
+                        raised.exception.code,
+                        "FAILURE_PROCESS_JOIN_INVALID",
+                    )
+
+    def test_ready_operator_rejection_pre_result_needs_no_session_b_process(
+        self,
+    ) -> None:
+        nonce = "d" * 64
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "OPERATOR_ATTESTATION_REJECTED",
+                "operator-attestation",
+                {"response": f"READY {nonce} YES"},
+                {"response": ""},
+            )
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = create_evidence(root, started_record())
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                validate_evidence(
+                    root,
+                    expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                ),
+                receipt,
+            )
+
+    def test_post_result_session_b_failure_requires_exact_process_context(
+        self,
+    ) -> None:
+        success, process = session_b_failure_process_fixture()
+        nonce = success["session_b"]["report"]["session"]["run_nonce"]
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "SESSION_B_CLOSED_ATTESTATION_REJECTED",
+                "operator-attestation",
+                {"response": f"CLOSED {nonce} YES"},
+                {"response": ""},
+            )
+        )
+        for include_process in (False, True):
+            with (
+                self.subTest(include_process=include_process),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                evidence = create_evidence(root, started_record())
+                write_session_b_failure_context(
+                    evidence,
+                    success,
+                    process if include_process else None,
+                )
+                evidence.write_json("failure.v1.json", failure)
+                if include_process:
+                    evidence.finalize(receipt)
+                else:
+                    with self.assertRaises(
+                        runner.RunnerError
+                    ) as raised:
+                        evidence.finalize(receipt)
+                    self.assertEqual(
+                        raised.exception.code,
+                        "FAILURE_PROCESS_JOIN_INVALID",
+                    )
+
+    def test_session_b_boundary_start_failure_pre_result_needs_no_process(
+        self,
+    ) -> None:
+        unit = runner.transaction_unit(
+            FIXTURE_TRANSACTION, "session-b"
+        )
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "OFFLINE_UNIT_START_FAILED",
+                "offline-boundary",
+                {"unit": unit, "started": True},
+                {"error": "fixture launcher unavailable"},
+            )
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = create_evidence(root, started_record())
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                validate_evidence(
+                    root,
+                    expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                ),
+                receipt,
+            )
+
     def test_partial_session_b_checkpoint_failure_join_is_admitted(
         self,
     ) -> None:
         success = success_receipt()
+        unit = runner.transaction_unit(
+            FIXTURE_TRANSACTION, "session-b"
+        )
+        for role in ("host_process", "worker_process"):
+            success["session_b"]["report"]["session"][role][
+                "transient_unit"
+            ] = unit
+            success["session_b"]["report"]["session"][role][
+                "cgroup_path"
+            ] = f"/system.slice/{unit}.service"
         initial, _ = session_b_checkpoint_fixtures(success)
-        unit = initial["host_process"]["transient_unit"]
         nonce = initial["run_nonce"]
         stderr = b"operator aborted after initial checkpoint\n"
         receipt, failure = failure_receipt(
@@ -5501,8 +8436,22 @@ class DeveloperRunnerTests(unittest.TestCase):
                 },
             )
         )
+        environment = {
+            "DISPLAY": success["x11"]["display"],
+            "HOME": "/fixture/workspace",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+            "XAUTHORITY": (
+                f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/Xauthority"
+            ),
+        }
         boundary = offline_boundary_fixture(
-            unit, main_pid=7013, namespace="net:[4026533013]"
+            unit,
+            main_pid=7013,
+            namespace="net:[4026533013]",
+            environment=environment,
         )
         stdout = runner.canonical_bytes(initial)
         process = {
@@ -5513,8 +8462,21 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "_session-b-child",
                 "--binary",
                 success["binary"]["path"],
+                "--display",
+                success["x11"]["display"],
+                "--home",
+                "/fixture/workspace",
                 "--run-nonce",
                 nonce,
+                "--xdpyinfo",
+                "/usr/bin/xdpyinfo",
+                "--xauthority",
+                f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/Xauthority",
+                "--wrong-xauthority",
+                (
+                    f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                    "wrong-Xauthority"
+                ),
             ],
             "boundary": boundary,
             "returncode": 17,
@@ -5542,7 +8504,18 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "controller-identities.v1.json",
                 controller_identities_fixture(),
             )
-            evidence.write_json("session-b-process.v1.json", process)
+            evidence.write_json(
+                "presenter-tool-identities.v1.json",
+                {
+                    "xdpyinfo": {
+                        "path": "/usr/bin/xdpyinfo",
+                        "sha256": "4" * 64,
+                        "size": 321,
+                    }
+                },
+            )
+            write_failure_transaction_context(evidence, workspace=True)
+            evidence.write_json("session-b-process.v2.json", process)
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
@@ -5564,8 +8537,17 @@ class DeveloperRunnerTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 success = success_receipt()
+                unit = runner.transaction_unit(
+                    FIXTURE_TRANSACTION, "session-b"
+                )
+                for role in ("host_process", "worker_process"):
+                    success["session_b"]["report"]["session"][role][
+                        "transient_unit"
+                    ] = unit
+                    success["session_b"]["report"]["session"][role][
+                        "cgroup_path"
+                    ] = f"/system.slice/{unit}.service"
                 initial, _ = session_b_checkpoint_fixtures(success)
-                unit = initial["host_process"]["transient_unit"]
                 nonce = initial["run_nonce"]
                 stderr = b"operator aborted after initial checkpoint\n"
                 receipt, failure = failure_receipt(
@@ -5580,10 +8562,23 @@ class DeveloperRunnerTests(unittest.TestCase):
                         },
                     )
                 )
+                environment = {
+                    "DISPLAY": success["x11"]["display"],
+                    "HOME": "/fixture/workspace",
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "TZ": "UTC",
+                    "XAUTHORITY": (
+                        f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                        "Xauthority"
+                    ),
+                }
                 boundary = offline_boundary_fixture(
                     unit,
                     main_pid=7014,
                     namespace="net:[4026533014]",
+                    environment=environment,
                 )
                 stdout = runner.canonical_bytes(initial)
                 process = {
@@ -5594,8 +8589,24 @@ class DeveloperRunnerTests(unittest.TestCase):
                         "_session-b-child",
                         "--binary",
                         success["binary"]["path"],
+                        "--display",
+                        success["x11"]["display"],
+                        "--home",
+                        "/fixture/workspace",
                         "--run-nonce",
                         nonce,
+                        "--xdpyinfo",
+                        "/usr/bin/xdpyinfo",
+                        "--xauthority",
+                        (
+                            f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                            "Xauthority"
+                        ),
+                        "--wrong-xauthority",
+                        (
+                            f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                            "wrong-Xauthority"
+                        ),
                     ],
                     "boundary": boundary,
                     "returncode": 17,
@@ -5615,7 +8626,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                 elif mutation == "nonce":
                     initial["run_nonce"] = "e" * 64
                 elif mutation == "argv-nonce":
-                    process["argv"][-1] = "e" * 64
+                    nonce_index = process["argv"].index("--run-nonce")
+                    process["argv"][nonce_index + 1] = "e" * 64
                 elif mutation == "stdout-hash":
                     process["stdout_sha256"] = "0" * 64
                 else:
@@ -5635,7 +8647,20 @@ class DeveloperRunnerTests(unittest.TestCase):
                     controller_identities_fixture(),
                 )
                 evidence.write_json(
-                    "session-b-process.v1.json", process
+                    "presenter-tool-identities.v1.json",
+                    {
+                        "xdpyinfo": {
+                            "path": "/usr/bin/xdpyinfo",
+                            "sha256": "4" * 64,
+                            "size": 321,
+                        }
+                    },
+                )
+                write_failure_transaction_context(
+                    evidence, workspace=True
+                )
+                evidence.write_json(
+                    "session-b-process.v2.json", process
                 )
                 evidence.write_json("failure.v1.json", failure)
                 with self.assertRaises(runner.RunnerError) as raised:
@@ -5900,7 +8925,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit="expose-llp0151-r2-abcdefgh",
             unit_properties={},
         )
         with self.assertRaises(runner.RunnerError) as raised:
@@ -5912,7 +8937,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit="expose-llp0151-r2-abcdefgh",
             unit_properties={},
         )
         retained = runner.presenter_install_recovery_record(
@@ -5931,7 +8956,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0151-r1-abcdefgh-apt-install",
+            unit="expose-llp0151-r2-abcdefgh-apt-install",
             unit_properties={},
         )
         installation_evidence, primary = (
@@ -5947,7 +8972,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
-            unit="expose-llp0151-r1-abcdefgh-dpkg-after",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+            ),
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -5956,7 +8983,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0151-r1-abcdefgh-dpkg-audit",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+            ),
             unit_properties={},
         )
         with tempfile.TemporaryDirectory() as directory:
@@ -5966,7 +8995,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 evidence_path, started_record()
             )
             evidence.write_json(
-                "apt-install.raw.v1.json",
+                "apt-install.raw.v2.json",
                 runner.boundary_result_evidence(installation),
             )
             evidence.write_json(
@@ -5981,10 +9010,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             collected = runner.collect_dpkg_postmutation_evidence(
                 evidence=evidence,
                 unit_executor=executor,
-                transaction="abcdefgh",
-                controller={
-                    "dpkg_query": {"path": "/usr/bin/dpkg-query"},
-                    "dpkg": {"path": "/usr/bin/dpkg"},
+                transaction="0123456789abcdef",
+                controller_paths={
+                    "dpkg_query": Path("/usr/bin/dpkg-query"),
+                    "dpkg": Path("/usr/bin/dpkg"),
                 },
                 package_environment={},
                 workspace=Path("/fixture"),
@@ -6194,7 +9223,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             "capture_presenter_install_validation("
         )
         raw = segment.index(
-            '"apt-install.raw.v1.json"', capture
+            '"apt-install.raw.v2.json"', capture
         )
         delta = segment.index(
             "capture_presenter_path_snapshot(", raw
@@ -6239,7 +9268,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"query failed",
             stdout=b"",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+            ),
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -6248,7 +9279,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+            ),
             unit_properties={},
         )
         sink = mock.Mock()
@@ -6257,10 +9290,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.collect_dpkg_postmutation_evidence(
             evidence=sink,
             unit_executor=executor,
-            transaction="abcdefgh",
-            controller={
-                "dpkg_query": {"path": "/usr/bin/dpkg-query"},
-                "dpkg": {"path": "/usr/bin/dpkg"},
+            transaction="0123456789abcdef",
+            controller_paths={
+                "dpkg_query": Path("/usr/bin/dpkg-query"),
+                "dpkg": Path("/usr/bin/dpkg"),
             },
             package_environment={},
             workspace=Path("/fixture"),
@@ -6269,8 +9302,8 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertFalse(value.poststate_complete)
         self.assertTrue(value.audit_complete)
         names = [call.args[0] for call in sink.write_json.call_args_list]
-        self.assertIn("dpkg-poststate.raw.v1.json", names)
-        self.assertIn("dpkg-audit.raw.v1.json", names)
+        self.assertIn("dpkg-poststate.raw.v2.json", names)
+        self.assertIn("dpkg-audit.raw.v2.json", names)
 
     def test_dpkg_poststate_parse_failure_does_not_suppress_audit(
         self,
@@ -6281,7 +9314,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"not-a-dpkg-record\n",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+            ),
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -6290,7 +9325,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+            ),
             unit_properties={},
         )
         sink = mock.Mock()
@@ -6299,10 +9336,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.collect_dpkg_postmutation_evidence(
             evidence=sink,
             unit_executor=executor,
-            transaction="abcdefgh",
-            controller={
-                "dpkg_query": {"path": "/usr/bin/dpkg-query"},
-                "dpkg": {"path": "/usr/bin/dpkg"},
+            transaction="0123456789abcdef",
+            controller_paths={
+                "dpkg_query": Path("/usr/bin/dpkg-query"),
+                "dpkg": Path("/usr/bin/dpkg"),
             },
             package_environment={},
             workspace=Path("/fixture"),
@@ -6318,7 +9355,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+            ),
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -6327,7 +9366,9 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0151-r1-abcdefgh",
+            unit=(
+                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+            ),
             unit_properties={},
         )
 
@@ -6349,10 +9390,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         collected = runner.collect_dpkg_postmutation_evidence(
             evidence=sink,
             unit_executor=executor,
-            transaction="abcdefgh",
-            controller={
-                "dpkg_query": {"path": "/usr/bin/dpkg-query"},
-                "dpkg": {"path": "/usr/bin/dpkg"},
+            transaction="0123456789abcdef",
+            controller_paths={
+                "dpkg_query": Path("/usr/bin/dpkg-query"),
+                "dpkg": Path("/usr/bin/dpkg"),
             },
             package_environment={},
             workspace=Path("/fixture"),
@@ -6406,7 +9447,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(status, 4)
             self.assertEqual(
                 sorted(item.name for item in evidence_path.iterdir()),
-                ["started.v1.json"],
+                [
+                    "evidence-schema-profile.v2.json",
+                    "started.v1.json",
+                ],
             )
 
     def test_presenter_path_delta_classifies_added_updated_removed(
@@ -6460,13 +9504,13 @@ class DeveloperRunnerTests(unittest.TestCase):
         identity = runner.ProcessIdentity(
             pid=123,
             start_ticks=456,
-            cgroup_path="/system.slice/expose-llp0151-r1-abcdefgh.service",
+            cgroup_path="/system.slice/expose-llp0151-r2-abcdefgh.service",
             executable="/fixture/bin",
             executable_device=1,
             executable_inode=2,
             executable_sha256="a" * 64,
             process_group=789,
-            unit="expose-llp0151-r1-abcdefgh",
+            unit="expose-llp0151-r2-abcdefgh",
         )
         signals: list[tuple[int, int]] = []
         with mock.patch.object(
@@ -6485,7 +9529,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6515,7 +9559,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0151-r1-abcdefgh",
+                unit="expose-llp0151-r2-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -6528,7 +9572,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0151-r1-abcdefgh",
+                "expose-llp0151-r2-abcdefgh",
             ],
             argv,
         )
@@ -6538,7 +9582,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0151-r1-abcdefgh",
+                "expose-llp0151-r2-abcdefgh",
             ]
         )
         kill_index = argv.index(
@@ -6547,14 +9591,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0151-r1-abcdefgh",
+                "expose-llp0151-r2-abcdefgh",
             ]
         )
         graceful_index = argv.index(
             [
                 "/usr/bin/systemctl",
                 "stop",
-                "expose-llp0151-r1-abcdefgh",
+                "expose-llp0151-r2-abcdefgh",
             ]
         )
         self.assertLess(graceful_index, term_index)
@@ -6563,13 +9607,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_accepts_systemd_released_control_group(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6605,13 +9649,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_records_present_empty_expected_cgroup(
         self,
     ) -> None:
-        unit = "expose-llp0151-r1-abcdefgh"
+        unit = "expose-llp0151-r2-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6664,7 +9708,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0151-r1-abcdefgh",
+                unit="expose-llp0151-r2-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -6677,7 +9721,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6687,7 +9731,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -6721,7 +9765,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.stop_presenter_unit(
                     executor,
                     systemctl=Path("/usr/bin/systemctl"),
-                    unit="expose-llp0151-r1-abcdefgh",
+                    unit="expose-llp0151-r2-abcdefgh",
                     cwd=Path("/fixture"),
                 )
         self.assertEqual(
@@ -6734,7 +9778,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0151-r1-abcdefgh",
+                "expose-llp0151-r2-abcdefgh",
             ],
             argv,
         )
@@ -6745,7 +9789,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6755,7 +9799,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -6782,7 +9826,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0151-r1-abcdefgh",
+            unit="expose-llp0151-r2-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -6794,7 +9838,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6804,7 +9848,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -6828,7 +9872,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0151-r1-abcdefgh",
+            unit="expose-llp0151-r2-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -7265,10 +10309,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             "presenter_control.returncode == 0"
         )
         declared_path_gate = source.index(
-            "presenter_declared_paths = presenter_declared_path_union"
+            "presenter_declared_paths = ("
         )
         apt_simulation = source.index(
-            'unit=f"expose-llp0151-r1-{transaction}-apt-simulate"'
+            'unit=transaction_unit(transaction, "apt-simulate")'
         )
         self.assertLess(helper_evidence, control_probe)
         self.assertLess(control_probe, control_gate)
@@ -7304,20 +10348,15 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_apt_policy_rejects_enabled_source(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "sources.list"
-            source.write_text("deb http://example.invalid stable main\n")
-            source_parts = root / "sources.list.d"
-            config = root / "apt.conf"
-            config_parts = root / "apt.conf.d"
-            source_parts.mkdir()
-            config.write_bytes(b"")
-            config_parts.mkdir()
+            policy = apt_policy_paths(root)
+            materialize_apt_policy_fixture(policy)
+            policy.sources.write_text(
+                "deb http://example.invalid stable main\n"
+            )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_apt_policy(
-                    source, source_parts, config, config_parts
-                )
+                runner.validate_apt_policy(policy)
         self.assertEqual(
-            raised.exception.code, "APT_SOURCE_POLICY_ENABLED_OR_WRITABLE"
+            raised.exception.code, "APT_POLICY_FILE_CHANGED"
         )
 
 

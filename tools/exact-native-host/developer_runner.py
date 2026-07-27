@@ -19,9 +19,11 @@ named systemd network boundary and prove their inherited descriptors.
 from __future__ import annotations
 
 import argparse
+import array
 import concurrent.futures
 import ctypes
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -65,7 +67,19 @@ PRESENTER_MANIFEST = Path(
 )
 
 AUTHORITY_FORMAT = "expose-standing-execution-authority-v1"
-EXECUTION_PROFILE = "ubuntu-exact-pixel-retry-after-llp0150-v1"
+EXECUTION_PROFILE = "ubuntu-exact-pixel-retry-after-llp0150-v2"
+EVIDENCE_SCHEMA_PROFILE = {
+    "artifact_schema": "expose-developer-pixel-evidence-v2",
+    "boundary_schema": "expose-offline-boundary-v2",
+    "execution_profile": EXECUTION_PROFILE,
+    "legacy_envelopes": {
+        "failure": "failure.v1.json",
+        "receipt": "receipt.v1.json",
+        "started": "started.v1.json",
+    },
+    "receipt_boundary_projection": "legacy-v1-handshake-fields-only",
+    "status": "VERSIONED_SUCCESSOR",
+}
 GOVERNING_DECISION_BLOB = "dfd35b634e975341a5e66ae1ea7bb15a81914e1c"
 GOVERNING_DECISION_SHA256 = (
     "236071f4149d1f156293ccb3a81f77e609033ce6b046278b052237767133d858"
@@ -307,6 +321,7 @@ IMMUTABLE_UNION_KEYS = (
     "Exact",
     "Expose",
     "authority",
+    "build_input_locators",
     "build_toolchain",
     "cargo_closure",
     "implementation_sources",
@@ -318,6 +333,11 @@ IMMUTABLE_UNION_KEYS = (
 )
 MAX_INPUT_BYTES = 512 * 1024 * 1024
 MAX_OUTPUT_BYTES = 32 * 1024 * 1024
+FS_IOC_GETFLAGS = 0x80086601
+FS_IOC_SETFLAGS = 0x40086602
+FS_IMMUTABLE_FL = 0x00000010
+CAP_LINUX_IMMUTABLE = 9
+CAP_SYS_ADMIN = 21
 MAX_ERROR_BYTES = 16 * 1024
 READ_CHUNK = 1024 * 1024
 
@@ -382,14 +402,52 @@ MAINTAINER_SCRIPT_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 # unqualified Ubuntu helpers. This remains explicitly ambient presenter
 # machinery rather than an admitted V5 execution closure.
 PRESENTER_HELPER_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+APT_LOG_IDENTITIES = {
+    "eipp.log.xz": (0, 0o644),
+    "history.log": (0, 0o644),
+    # Ubuntu's APT intentionally makes the terminal transcript readable by
+    # the fixed system adm group.
+    "term.log": (4, 0o640),
+}
+PINNED_PRESENTER_CONTROLLERS: dict[str, dict[str, Any]] = {
+    # Ubuntu 24.04 expo-build-1000 profile.  APT cache-locator behavior is
+    # version-specific, so these are reviewed profile inputs rather than
+    # ambient executable discoveries.
+    "apt_get": {
+        "path": "/usr/bin/apt-get",
+        "sha256": "eb53b3b66cbb7a90a370e26439e941b7cf146ddd91a5422063c761ce9e59c53b",
+        "size": 51_680,
+        "version": "apt 2.8.3 (amd64)",
+    },
+    "dpkg": {
+        "path": "/usr/bin/dpkg",
+        "sha256": "567180a568ad6af680314fdcb4d963246985e682b28a9e8fafed8b09abbd50af",
+        "size": 318_176,
+        "version": "1.22.6 (amd64)",
+    },
+    "dpkg_deb": {
+        "path": "/usr/bin/dpkg-deb",
+        "sha256": "fc9dde782ca8309b65ab92e61d13318bf463cd1aa71daa8967b87b81b48b63d2",
+        "size": 146_000,
+        "version": "1.22.6 (amd64)",
+    },
+    "dpkg_query": {
+        "path": "/usr/bin/dpkg-query",
+        "sha256": "cc2a19017c37132e4ad46c1fbddea6472262d0a62a0b8585c383706c20005ea1",
+        "size": 137_792,
+        "version": "1.22.6 (amd64)",
+    },
+}
 
 PACKAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]*$")
 PACKAGE_VERSION = re.compile(r"^[!-~]+$")
 PACKAGE_ARCH = re.compile(r"^(?:all|amd64)$")
 DISPLAY_PATTERN = re.compile(r"^:([1-9][0-9]*)$")
 RFB_PORT_PATTERN = re.compile(r"^(?:[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
-UNIT_PATTERN = re.compile(r"^expose-llp0151-r1-[a-z0-9-]{8,78}$")
-TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
+UNIT_PATTERN = re.compile(r"^expose-llp0151-r2-[a-z0-9-]{8,78}$")
+TRANSACTION_PATTERN = re.compile(r"^[0-9a-f]{16}$")
+TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT"
+PREDECESSOR_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
 LEGACY_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0150_TRANSIENT_UNIT"
 MANIFEST_ENTRY = re.compile(
     r"^([0-9a-f]{64}) ([1-9][0-9]*) ([A-Za-z0-9][A-Za-z0-9+.%_~:-]*\.deb)$"
@@ -528,13 +586,13 @@ def load_local_module(
 
 
 acquire = load_local_module(
-    "llp0151_r1_acquire_helpers",
+    "llp0151_r2_acquire_helpers",
     ROOT / "acquire.py",
     ACQUIRE_PROGRAM_SIZE,
     ACQUIRE_PROGRAM_SHA256,
 )
 capture = load_local_module(
-    "llp0151_r1_capture_helpers",
+    "llp0151_r2_capture_helpers",
     ROOT / "capture_toolchain.py",
     CAPTURE_PROGRAM_SIZE,
     CAPTURE_PROGRAM_SHA256,
@@ -655,10 +713,99 @@ def validate_authority_identity(
     return expected
 
 
-def read_regular(path: Path, maximum: int, label: str) -> bytes:
+def _regular_open_flags() -> int:
+    return (
+        os.O_RDONLY
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+
+
+def _regular_identity_tuple(metadata: os.stat_result) -> tuple[int, ...]:
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_mode,
+        metadata.st_nlink,
+        metadata.st_uid,
+        metadata.st_gid,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
+
+
+def _require_regular_locator(
+    path: Path,
+    metadata: os.stat_result,
+    label: str,
+) -> None:
     try:
-        listed = path.lstat()
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        current = path.lstat()
+    except OSError as exc:
+        fail(
+            "INPUT_LOCATOR_CHANGED",
+            "input-verification",
+            {"label": label, "same_regular_inode": True},
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        stat.S_ISREG(current.st_mode)
+        and _regular_identity_tuple(current)
+        == _regular_identity_tuple(metadata),
+        "INPUT_LOCATOR_CHANGED",
+        "input-verification",
+        {"label": label, "same_regular_inode": True},
+        {
+            "path": str(path),
+            "expected_device": metadata.st_dev,
+            "expected_inode": metadata.st_ino,
+            "observed_device": current.st_dev,
+            "observed_inode": current.st_ino,
+        },
+    )
+
+
+def regular_file_metadata(
+    path: Path,
+    label: str,
+) -> os.stat_result:
+    """Open a locator without FIFO blocking and return its fd identity."""
+
+    try:
+        descriptor = os.open(path, _regular_open_flags())
+    except OSError as exc:
+        fail(
+            "INPUT_READ_FAILED",
+            "input-verification",
+            {"label": label, "regular_non_symlink": True},
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        metadata = os.fstat(descriptor)
+        require(
+            stat.S_ISREG(metadata.st_mode),
+            "INPUT_NOT_REGULAR",
+            "input-verification",
+            {"label": label, "regular_non_symlink": True},
+            {"path": str(path), "mode": stat.S_IFMT(metadata.st_mode)},
+        )
+        _require_regular_locator(path, metadata, label)
+        return metadata
+    finally:
+        os.close(descriptor)
+
+
+def read_regular_with_metadata(
+    path: Path,
+    maximum: int,
+    label: str,
+) -> tuple[bytes, os.stat_result]:
+    """Hash/read bytes and metadata from one nonblocking, no-follow fd."""
+
+    try:
+        descriptor = os.open(path, _regular_open_flags())
     except OSError as exc:
         fail(
             "INPUT_READ_FAILED",
@@ -670,14 +817,13 @@ def read_regular(path: Path, maximum: int, label: str) -> bytes:
         before = os.fstat(descriptor)
         require(
             stat.S_ISREG(before.st_mode)
-            and not stat.S_ISLNK(listed.st_mode)
-            and before.st_dev == listed.st_dev
-            and before.st_ino == listed.st_ino,
+            and before.st_nlink > 0,
             "INPUT_NOT_REGULAR",
             "input-verification",
             {"label": label, "regular_non_symlink": True},
-            {"path": str(path), "mode": stat.S_IFMT(listed.st_mode)},
+            {"path": str(path), "mode": stat.S_IFMT(before.st_mode)},
         )
+        _require_regular_locator(path, before, label)
         require(
             before.st_size <= maximum,
             "INPUT_OVERSIZED",
@@ -693,23 +839,10 @@ def read_regular(path: Path, maximum: int, label: str) -> bytes:
             if total > maximum:
                 break
         after = os.fstat(descriptor)
+        _require_regular_locator(path, after, label)
     finally:
         os.close(descriptor)
-    stable = (
-        before.st_dev,
-        before.st_ino,
-        before.st_mode,
-        before.st_size,
-        before.st_mtime_ns,
-        before.st_ctime_ns,
-    ) == (
-        after.st_dev,
-        after.st_ino,
-        after.st_mode,
-        after.st_size,
-        after.st_mtime_ns,
-        after.st_ctime_ns,
-    )
+    stable = _regular_identity_tuple(before) == _regular_identity_tuple(after)
     raw = b"".join(chunks)
     require(
         stable and len(raw) == before.st_size and len(raw) <= maximum,
@@ -718,7 +851,468 @@ def read_regular(path: Path, maximum: int, label: str) -> bytes:
         {"label": label, "stable": True},
         {"path": str(path), "stable": stable, "bytes": len(raw)},
     )
-    return raw
+    # @ref LLP 0151#routine-successor-transaction-binding — evidence for a
+    # package or policy locator must bind the bytes, inode metadata, and final
+    # pathname to one descriptor; a FIFO or replacement cannot suppress or
+    # split the durable record.
+    return raw, after
+
+
+def read_regular(path: Path, maximum: int, label: str) -> bytes:
+    return read_regular_with_metadata(path, maximum, label)[0]
+
+
+def _directory_identity_tuple(metadata: os.stat_result) -> tuple[int, ...]:
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_mode,
+        metadata.st_nlink,
+        metadata.st_uid,
+        metadata.st_gid,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
+
+
+def read_directory_with_metadata(
+    path: Path,
+    label: str,
+) -> tuple[list[str], os.stat_result]:
+    """Read one directory entry set from the same fd as its identity."""
+
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        fail(
+            "INPUT_DIRECTORY_READ_FAILED",
+            "input-verification",
+            {"label": label, "directory_non_symlink": True},
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        before = os.fstat(descriptor)
+        require(
+            stat.S_ISDIR(before.st_mode),
+            "INPUT_NOT_DIRECTORY",
+            "input-verification",
+            {"label": label, "directory_non_symlink": True},
+            {"path": str(path), "mode": stat.S_IFMT(before.st_mode)},
+        )
+        try:
+            listed_before = path.lstat()
+            entries = sorted(os.listdir(descriptor))
+            after = os.fstat(descriptor)
+            listed_after = path.lstat()
+        except OSError as exc:
+            fail(
+                "INPUT_DIRECTORY_CHANGED",
+                "input-verification",
+                {"label": label, "stable_locator_and_entries": True},
+                {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        stable = (
+            _directory_identity_tuple(before)
+            == _directory_identity_tuple(after)
+            == _directory_identity_tuple(listed_before)
+            == _directory_identity_tuple(listed_after)
+            and stat.S_ISDIR(listed_before.st_mode)
+            and stat.S_ISDIR(listed_after.st_mode)
+        )
+        require(
+            stable,
+            "INPUT_DIRECTORY_CHANGED",
+            "input-verification",
+            {"label": label, "stable_locator_and_entries": True},
+            {
+                "path": str(path),
+                "expected_device": before.st_dev,
+                "expected_inode": before.st_ino,
+                "observed_device": listed_after.st_dev,
+                "observed_inode": listed_after.st_ino,
+            },
+        )
+        return entries, after
+    finally:
+        os.close(descriptor)
+
+
+def _fs_flags(descriptor: int, *, set_to: int | None = None) -> int:
+    value = array.array("I", [0])
+    try:
+        fcntl.ioctl(descriptor, FS_IOC_GETFLAGS, value, True)
+        if set_to is not None:
+            value[0] = set_to
+            fcntl.ioctl(descriptor, FS_IOC_SETFLAGS, value, True)
+            value[0] = 0
+            fcntl.ioctl(descriptor, FS_IOC_GETFLAGS, value, True)
+    except OSError as exc:
+        fail(
+            "FILESYSTEM_IMMUTABILITY_UNAVAILABLE",
+            "presenter-immutability",
+            {"fs_ioc_flags": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return int(value[0])
+
+
+def set_filesystem_immutable(
+    path: Path,
+    *,
+    directory: bool,
+    enabled: bool,
+    expected_identity: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Set/read Linux FS_IMMUTABLE on one exact locator and fd identity."""
+
+    flags = _regular_open_flags()
+    if directory:
+        flags |= getattr(os, "O_DIRECTORY", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        fail(
+            "FILESYSTEM_IMMUTABILITY_TARGET_UNAVAILABLE",
+            "presenter-immutability",
+            {"path": str(path), "directory": directory},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        before = os.fstat(descriptor)
+        correct_kind = (
+            stat.S_ISDIR(before.st_mode)
+            if directory
+            else stat.S_ISREG(before.st_mode)
+        )
+        require(
+            correct_kind,
+            "FILESYSTEM_IMMUTABILITY_TARGET_INVALID",
+            "presenter-immutability",
+            {"path": str(path), "directory": directory},
+            {"mode": stat.S_IFMT(before.st_mode)},
+        )
+        current_flags = _fs_flags(descriptor)
+        desired_flags = (
+            current_flags | FS_IMMUTABLE_FL
+            if enabled
+            else current_flags & ~FS_IMMUTABLE_FL
+        )
+        observed_flags = _fs_flags(descriptor, set_to=desired_flags)
+        after = os.fstat(descriptor)
+        listed = path.lstat()
+        observed = {
+            "device": after.st_dev,
+            "flags": observed_flags,
+            "gid": after.st_gid,
+            "immutable": bool(observed_flags & FS_IMMUTABLE_FL),
+            "inode": after.st_ino,
+            "kind": "directory" if directory else "regular",
+            "mode": stat.S_IMODE(after.st_mode),
+            "nlink": after.st_nlink,
+            "path": str(path),
+            "uid": after.st_uid,
+        }
+        expected_projection = (
+            {
+                key: expected_identity.get(key)
+                for key in (
+                    "device",
+                    "gid",
+                    "inode",
+                    "kind",
+                    "mode",
+                    "nlink",
+                    "path",
+                    "uid",
+                )
+            }
+            if expected_identity is not None
+            else None
+        )
+        stable_identity = lambda item: (
+            item.st_dev,
+            item.st_ino,
+            item.st_mode,
+            item.st_nlink,
+            item.st_uid,
+            item.st_gid,
+            item.st_size,
+        )
+        require(
+            stable_identity(before)
+            == stable_identity(after)
+            == stable_identity(listed)
+            and observed["immutable"] is enabled
+            and (
+                expected_projection is None
+                or {
+                    key: observed[key]
+                    for key in expected_projection
+                }
+                == expected_projection
+            ),
+            "FILESYSTEM_IMMUTABILITY_ATTESTATION_FAILED",
+            "presenter-immutability",
+            {
+                "path": str(path),
+                "immutable": enabled,
+                "same_inode": True,
+            },
+            {
+                "identity": observed,
+                "expected_identity": expected_projection,
+            },
+        )
+        return observed
+    finally:
+        os.close(descriptor)
+
+
+def attest_filesystem_immutable(
+    path: Path,
+    *,
+    directory: bool,
+    enabled: bool,
+    expected_metadata: os.stat_result | None = None,
+) -> dict[str, Any]:
+    flags = _regular_open_flags()
+    if directory:
+        flags |= getattr(os, "O_DIRECTORY", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        fail(
+            "FILESYSTEM_IMMUTABILITY_TARGET_UNAVAILABLE",
+            "presenter-immutability",
+            {"path": str(path), "directory": directory},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        metadata = os.fstat(descriptor)
+        listed = path.lstat()
+        fs_flags = _fs_flags(descriptor)
+        expected_kind = stat.S_ISDIR if directory else stat.S_ISREG
+        observed = {
+            "device": metadata.st_dev,
+            "flags": fs_flags,
+            "gid": metadata.st_gid,
+            "immutable": bool(fs_flags & FS_IMMUTABLE_FL),
+            "inode": metadata.st_ino,
+            "kind": "directory" if directory else "regular",
+            "mode": stat.S_IMODE(metadata.st_mode),
+            "nlink": metadata.st_nlink,
+            "path": str(path),
+            "uid": metadata.st_uid,
+        }
+        require(
+            expected_kind(metadata.st_mode)
+            and _regular_identity_tuple(metadata)
+            == _regular_identity_tuple(listed)
+            and (
+                expected_metadata is None
+                or _regular_identity_tuple(metadata)
+                == _regular_identity_tuple(expected_metadata)
+            )
+            and observed["immutable"] is enabled,
+            "FILESYSTEM_IMMUTABILITY_ATTESTATION_FAILED",
+            "presenter-immutability",
+            {
+                "path": str(path),
+                "immutable": enabled,
+                "same_inode": True,
+            },
+            {"identity": observed},
+        )
+        return observed
+    finally:
+        os.close(descriptor)
+
+
+def seal_presenter_paths(
+    targets: Sequence[tuple[Path, bool]],
+    *,
+    label: str,
+) -> dict[str, Any]:
+    records: list[dict[str, Any]] = []
+    try:
+        for path, directory in targets:
+            records.append(
+                set_filesystem_immutable(
+                    path,
+                    directory=directory,
+                    enabled=True,
+                )
+            )
+    except BaseException as seal_error:
+        rollback_failures: list[dict[str, Any]] = []
+        for record in reversed(records):
+            try:
+                set_filesystem_immutable(
+                    Path(record["path"]),
+                    directory=record["kind"] == "directory",
+                    enabled=False,
+                    expected_identity=record,
+                )
+            except BaseException as rollback_error:
+                rollback_failures.append(
+                    {
+                        "path": record.get("path"),
+                        "failure": normalize_failure(rollback_error),
+                    }
+                )
+        if rollback_failures:
+            fail(
+                "PRESENTER_PARTIAL_SEAL_ROLLBACK_FAILED",
+                "presenter-immutability",
+                {"rollback_complete": True},
+                {
+                    "seal_failure": normalize_failure(seal_error),
+                    "rollback_failures": rollback_failures,
+                },
+            )
+        raise
+    identities = [(item["device"], item["inode"]) for item in records]
+    require(
+        len(records) == len(targets)
+        and len(set(identities)) == len(identities),
+        "PRESENTER_SEAL_INODE_UNION_INVALID",
+        "presenter-immutability",
+        {"unique_targets": len(targets)},
+        {"targets": len(targets), "unique_inodes": len(set(identities))},
+    )
+    return {
+        "format": "expose-developer-presenter-immutable-seal-v2",
+        "label": label,
+        "records": records,
+        "status": "SEALED",
+    }
+
+
+def reattest_presenter_seal(
+    seal: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Read back every exact immutable inode in one admitted seal."""
+
+    raw_records = seal.get("records")
+    require(
+        seal.get("format") == "expose-developer-presenter-immutable-seal-v2"
+        and seal.get("status") == "SEALED"
+        and isinstance(seal.get("label"), str)
+        and isinstance(raw_records, list)
+        and bool(raw_records),
+        "PRESENTER_SEAL_INPUT_INVALID",
+        "presenter-immutability",
+        {"sealed_records": True},
+        {"seal": seal},
+    )
+    records: list[dict[str, Any]] = []
+    for expected in raw_records:
+        require(
+            isinstance(expected, dict)
+            and isinstance(expected.get("path"), str)
+            and expected.get("kind") in {"directory", "regular"},
+            "PRESENTER_SEAL_INPUT_INVALID",
+            "presenter-immutability",
+            {"record": "canonical"},
+            {"record": expected},
+        )
+        observed = attest_filesystem_immutable(
+            Path(expected["path"]),
+            directory=expected["kind"] == "directory",
+            enabled=True,
+        )
+        require(
+            observed == expected,
+            "PRESENTER_SEAL_IDENTITY_CHANGED",
+            "presenter-immutability",
+            {"record": expected},
+            {"record": observed},
+        )
+        records.append(observed)
+    # @ref LLP 0151#routine-successor-transaction-binding — immutable flags
+    # are a live admission fact, so each phase re-reads the same inode union.
+    return {
+        "format": seal["format"],
+        "label": seal["label"],
+        "records": records,
+        "status": "SEALED",
+    }
+
+
+def reattest_presenter_seals(
+    seals: Sequence[Mapping[str, Any]],
+    *,
+    phase: str,
+) -> dict[str, Any]:
+    require(
+        len(seals) == 2
+        and [seal.get("label") for seal in seals]
+        == ["presenter-controllers", "presenter-packages-and-policy"],
+        "PRESENTER_SEAL_SET_INVALID",
+        "presenter-immutability",
+        {
+            "labels": [
+                "presenter-controllers",
+                "presenter-packages-and-policy",
+            ]
+        },
+        {"labels": [seal.get("label") for seal in seals]},
+    )
+    return {
+        "format": "expose-developer-presenter-seal-set-v2",
+        "phase": phase,
+        "seals": [reattest_presenter_seal(seal) for seal in seals],
+        "status": "SEALED",
+    }
+
+
+def unseal_presenter_paths(
+    seals: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    records: list[dict[str, Any]] = []
+    for seal in reversed(tuple(seals)):
+        raw_records = seal.get("records")
+        require(
+            seal.get("format")
+            == "expose-developer-presenter-immutable-seal-v2"
+            and seal.get("status") == "SEALED"
+            and isinstance(raw_records, list),
+            "PRESENTER_UNSEAL_INPUT_INVALID",
+            "teardown",
+            {"sealed_records": True},
+            {"seal": seal},
+        )
+        for expected in reversed(raw_records):
+            require(
+                isinstance(expected, dict)
+                and isinstance(expected.get("path"), str)
+                and expected.get("kind") in {"directory", "regular"},
+                "PRESENTER_UNSEAL_INPUT_INVALID",
+                "teardown",
+                {"record": "canonical"},
+                {"record": expected},
+            )
+            records.append(
+                set_filesystem_immutable(
+                    Path(expected["path"]),
+                    directory=expected["kind"] == "directory",
+                    enabled=False,
+                    expected_identity=expected,
+                )
+            )
+    return {
+        "format": "expose-developer-presenter-immutable-unseal-v2",
+        "records": records,
+        "status": "UNSEALED",
+    }
 
 
 def parse_json(raw: bytes, label: str) -> Any:
@@ -1600,6 +2194,23 @@ class PackageIdentity:
 
 
 @dataclass(frozen=True)
+class AptPolicyPaths:
+    archives: Path
+    bootstrap: Path
+    config: Path
+    config_parts: Path
+    dpkg: Path
+    lists: Path
+    log: Path
+    netrc: Path
+    netrc_parts: Path
+    preferences: Path
+    preferences_parts: Path
+    sources: Path
+    source_parts: Path
+
+
+@dataclass(frozen=True)
 class ParsedAptPlan:
     identities: tuple[PackageIdentity, ...]
     not_upgraded: int
@@ -1969,7 +2580,11 @@ def boundary_command_environment(
 ) -> dict[str, str]:
     supplied = [
         key
-        for key in (TRANSIENT_UNIT_ENV, LEGACY_TRANSIENT_UNIT_ENV)
+        for key in (
+            TRANSIENT_UNIT_ENV,
+            PREDECESSOR_TRANSIENT_UNIT_ENV,
+            LEGACY_TRANSIENT_UNIT_ENV,
+        )
         if key in environment
     ]
     require(
@@ -1983,6 +2598,70 @@ def boundary_command_environment(
         },
     )
     return {**dict(environment), TRANSIENT_UNIT_ENV: unit}
+
+
+def transaction_unit(transaction: str, role: str) -> str:
+    require(
+        TRANSACTION_PATTERN.fullmatch(transaction) is not None
+        and re.fullmatch(r"[a-z][a-z0-9-]*", role) is not None,
+        "TRANSACTION_UNIT_INVALID",
+        "offline-boundary",
+        {"transaction": "16-lower-hex", "role": "canonical"},
+        {"transaction": transaction, "role": role},
+    )
+    unit = f"expose-llp0151-r2-{transaction}-{role}"
+    require(
+        UNIT_PATTERN.fullmatch(unit) is not None,
+        "TRANSACTION_UNIT_INVALID",
+        "offline-boundary",
+        {"canonical_unit": True},
+        {"unit": unit},
+    )
+    return unit
+
+
+def transaction_from_root_control(path: str) -> str:
+    match = re.fullmatch(
+        r"/run/expose-llp0151-r2-([0-9a-f]{16})",
+        path,
+    )
+    require(
+        match is not None,
+        "TRANSACTION_ROOT_INVALID",
+        "evidence-validation",
+        {"root": "/run/expose-llp0151-r2-<16-lower-hex>"},
+        {"root": path},
+    )
+    assert match is not None
+    return match.group(1)
+
+
+def validate_root_control_namespace_evidence(value: Any) -> tuple[Path, str]:
+    """Admit the one root-control inode that names an r2 transaction."""
+
+    path = value.get("path") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value) == {"device", "inode", "mode", "path", "uid"}
+        and _positive_integer(value.get("device"))
+        and _positive_integer(value.get("inode"))
+        and value.get("mode") == 0o711
+        and value.get("uid") == 0
+        and isinstance(path, str)
+    )
+    require(
+        valid,
+        "TRANSACTION_ROOT_IDENTITY_INVALID",
+        "evidence-validation",
+        {"root_owned_directory_mode": "0711", "exact_schema": True},
+        {"root": value},
+    )
+    assert isinstance(path, str)
+    # @ref LLP 0151#routine-successor-transaction-binding — the root-control
+    # inode is the sole transaction authority; every transient unit is derived
+    # from its token instead of accepting a merely well-formed unit suffix.
+    transaction = transaction_from_root_control(path)
+    return Path(path), transaction
 
 
 class OfflineUnitExecutor:
@@ -2020,13 +2699,17 @@ class OfflineUnitExecutor:
         user: str,
         control_root: Path,
         timeout: int = 1800,
+        immutable_protection: bool = False,
     ) -> BoundaryCommandResult:
         require(
-            os.geteuid() == 0,
+            os.geteuid() == 0 and type(immutable_protection) is bool,
             "ROOT_ORCHESTRATOR_REQUIRED",
             "offline-boundary",
-            {"effective_uid": 0},
-            {"effective_uid": os.geteuid()},
+            {"effective_uid": 0, "immutable_protection": "boolean"},
+            {
+                "effective_uid": os.geteuid(),
+                "immutable_protection": immutable_protection,
+            },
         )
         account = pwd.getpwnam(user)
         command_environment = boundary_command_environment(environment, unit)
@@ -2063,10 +2746,12 @@ class OfflineUnitExecutor:
             "argv": list(command),
             "cwd": str(cwd),
             "environment": command_environment,
+            "format": "expose-offline-boundary-payload-v2",
+            "immutable_protection": immutable_protection,
             "release_token": release_token,
             "unit": unit,
         }
-        payload_path = control_root / "payload.v1.json"
+        payload_path = control_root / "payload.v2.json"
         write_exclusive(payload_path, canonical_bytes(payload), mode=0o444)
         stdout_path = control_root / "unit.stdout"
         stderr_path = control_root / "unit.stderr"
@@ -2087,6 +2772,7 @@ class OfflineUnitExecutor:
             user=user,
             stdout_path=stdout_path,
             stderr_path=stderr_path,
+            immutable_protection=immutable_protection,
         )
         require(
             "--pipe" not in launch,
@@ -2121,11 +2807,18 @@ class OfflineUnitExecutor:
                 cwd=cwd,
                 control_root=control_root,
                 child_root=child_root,
+                # @ref LLP 0151#routine-successor-transaction-binding —
+                # the live child, not the parent payload alone, binds the
+                # exact APT_CONFIG-bearing environment at admission.
+                environment_sha256=sha256_bytes(
+                    canonical_bytes(command_environment)
+                ),
                 python_identity=python_identity,
                 release_token=release_token,
                 stdout_path=stdout_path,
                 stderr_path=stderr_path,
                 timeout=timeout,
+                immutable_protection=immutable_protection,
             )
         except BaseException as operation_error:
             try:
@@ -2183,13 +2876,15 @@ class OfflineUnitExecutor:
         cwd: Path,
         control_root: Path,
         child_root: Path,
+        environment_sha256: str,
         python_identity: Mapping[str, Any],
         release_token: str,
         stdout_path: Path,
         stderr_path: Path,
         timeout: int,
+        immutable_protection: bool,
     ) -> BoundaryCommandResult:
-        handshake_path = child_root / "boundary-handshake.v1.json"
+        handshake_path = child_root / "boundary-handshake.v2.json"
         ready_path = child_root / "boundary-ready"
         deadline = time.monotonic() + min(timeout, 60)
         while not ready_path.exists():
@@ -2219,7 +2914,11 @@ class OfflineUnitExecutor:
             "boundary handshake",
         )
         show = self.executor.run(
-            systemctl_show_argv(self.systemctl, unit),
+            systemctl_show_argv(
+                self.systemctl,
+                unit,
+                immutable_protection=immutable_protection,
+            ),
             environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
             cwd=cwd,
             timeout=30,
@@ -2234,10 +2933,20 @@ class OfflineUnitExecutor:
                 "stderr": show.stderr[:MAX_ERROR_BYTES].decode("utf-8", "replace"),
             },
         )
-        properties = parse_systemd_properties(show.stdout, user, unit)
+        properties = parse_systemd_properties(
+            show.stdout,
+            user,
+            unit,
+            immutable_protection=immutable_protection,
+        )
         main_pid = int(properties["MainPID"])
         validate_boundary_handshake(
-            handshake, main_pid, unit, python_identity=python_identity
+            handshake,
+            main_pid,
+            unit,
+            python_identity=python_identity,
+            expected_environment_sha256=environment_sha256,
+            immutable_protection=immutable_protection,
         )
         require(
             properties.get("ControlGroup") == handshake.get("cgroup_path"),
@@ -2626,13 +3335,21 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
     control = canonical_root(options.control_root, "boundary control", existing=True)
     child = canonical_root(control / "child", "boundary child output", existing=True)
     payload = parse_json(
-        read_regular(control / "payload.v1.json", MAX_INPUT_BYTES, "boundary payload"),
+        read_regular(control / "payload.v2.json", MAX_INPUT_BYTES, "boundary payload"),
         "boundary payload",
     )
     require(
         isinstance(payload, dict)
         and set(payload)
-        == {"argv", "cwd", "environment", "release_token", "unit"}
+        == {
+            "argv",
+            "cwd",
+            "environment",
+            "format",
+            "immutable_protection",
+            "release_token",
+            "unit",
+        }
         and isinstance(payload["argv"], list)
         and payload["argv"]
         and all(isinstance(item, str) and "\0" not in item for item in payload["argv"])
@@ -2643,6 +3360,8 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
             and "\0" not in key + value
             for key, value in payload["environment"].items()
         )
+        and type(payload["immutable_protection"]) is bool
+        and payload["format"] == "expose-offline-boundary-payload-v2"
         and UNIT_PATTERN.fullmatch(payload["unit"]) is not None
         and re.fullmatch(r"[0-9a-f]{64}", payload["release_token"]) is not None,
         "BOUNDARY_PAYLOAD_INVALID",
@@ -2651,6 +3370,11 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
         {"payload": payload},
     )
     identity = read_process_identity(os.getpid(), payload["unit"])
+    # @ref LLP 0151#routine-successor-transaction-binding — the fresh child
+    # records the exact r2 protection mode rather than inheriting an unbound
+    # package-boundary assertion from a predecessor transaction.
+    # @ref LLP 0147#offline-means-offline — command release follows live child
+    # capability, descriptor, socket, namespace, and cgroup proof.
     ready = {
         "address_families": address_family_probe(),
         "cgroup_path": identity.cgroup_path,
@@ -2658,6 +3382,13 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
         "executable_device": identity.executable_device,
         "executable_inode": identity.executable_inode,
         "executable_sha256": identity.executable_sha256,
+        "environment_sha256": sha256_bytes(
+            canonical_bytes(payload["environment"])
+        ),
+        "format": "expose-offline-boundary-handshake-v2",
+        "immutable_capabilities": immutable_capability_probe(
+            payload["immutable_protection"]
+        ),
         "network_namespace": os.readlink("/proc/self/ns/net"),
         "nonstdio_descriptors": inherited_nonstdio_probe(),
         "pid": identity.pid,
@@ -2666,7 +3397,7 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
         "stdio": inherited_descriptor_probe(),
         "unit": payload["unit"],
     }
-    write_exclusive(child / "boundary-handshake.v1.json", canonical_bytes(ready))
+    write_exclusive(child / "boundary-handshake.v2.json", canonical_bytes(ready))
     # Publish readiness only after the payload is durable; polling the payload
     # pathname itself could race the O_EXCL write before its body is complete.
     write_exclusive(child / "boundary-ready", b"ready\n")
@@ -2719,6 +3450,24 @@ def presenter_helper_environment() -> dict[str, str]:
         "LANG": "C",
         "LC_ALL": "C",
         "PATH": PRESENTER_HELPER_PATH,
+    }
+
+
+def presenter_package_environment() -> dict[str, str]:
+    """Return the fixed root package/maintainer-script environment."""
+
+    return {
+        "DEBIAN_FRONTEND": "noninteractive",
+        "HOME": "/root",
+        "LANG": "C",
+        "LC_ALL": "C",
+        # Debian maintainer scripts resolve their package-owned helpers by
+        # name. This fixed Ubuntu path is ambient developer-control state,
+        # explicitly recorded without upgrading complete-exec claims.
+        # @ref LLP 0147#fixed-inputs — presenter installation is not a V5
+        # execution-closure admission and remains DeveloperPixelProof.
+        "PATH": MAINTAINER_SCRIPT_PATH,
+        "TZ": "UTC",
     }
 
 
@@ -2815,18 +3564,18 @@ def stage_presenter_payload(
         {"effective_uid": os.geteuid(), "path": str(staged_root)},
     )
     expected_names = [item.filename for item in entries]
-    try:
-        scanned = list(os.scandir(source_root))
-    except OSError as exc:
-        fail(
-            "PRESENTER_PAYLOAD_UNAVAILABLE",
-            "presenter-staging",
-            {"source_root": str(source_root), "readable": True},
-            {"error": str(exc)[:MAX_ERROR_BYTES]},
-        )
-    observed_names = sorted(item.name for item in scanned)
+    observed_names, _ = read_directory_with_metadata(
+        source_root, "presenter payload source"
+    )
     nonregular = sorted(
-        item.name for item in scanned if not item.is_file(follow_symlinks=False)
+        name
+        for name in observed_names
+        if not stat.S_ISREG(
+            regular_file_metadata(
+                source_root / name,
+                f"presenter source locator {name}",
+            ).st_mode
+        )
     )
     require(
         observed_names == expected_names and not nonregular,
@@ -2852,17 +3601,81 @@ def stage_presenter_payload(
         )
         destination = staged_root / entry.filename
         write_exclusive(destination, raw, mode=0o444)
-        metadata = destination.stat()
+        staged_raw, metadata = read_regular_with_metadata(
+            destination,
+            entry.size,
+            f"new staged presenter {entry.filename}",
+        )
+        require(
+            stat.S_ISREG(metadata.st_mode)
+            and staged_raw == raw
+            and metadata.st_uid == 0
+            and metadata.st_gid == 0
+            and stat.S_IMODE(metadata.st_mode) == 0o444,
+            "PRESENTER_STAGE_IDENTITY_CHANGED",
+            "presenter-staging",
+            {
+                "regular": True,
+                "uid": 0,
+                "gid": 0,
+                "mode": "0444",
+                "nlink": 1,
+            },
+            {
+                "gid": metadata.st_gid,
+                "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
+                "uid": metadata.st_uid,
+            },
+        )
+        require(
+            metadata.st_nlink == 1,
+            "PRESENTER_STAGE_LINK_UNION_INVALID",
+            "presenter-staging",
+            {"filename": entry.filename, "nlink": 1},
+            {"nlink": metadata.st_nlink},
+        )
         records.append(
             {
                 "device": metadata.st_dev,
                 "filename": entry.filename,
+                "gid": metadata.st_gid,
                 "inode": metadata.st_ino,
+                "mode": stat.S_IMODE(metadata.st_mode),
+                "nlink": metadata.st_nlink,
                 "sha256": entry.sha256,
                 "size": entry.size,
+                "uid": metadata.st_uid,
             }
         )
+    inode_identities = {
+        (item["device"], item["inode"]) for item in records
+    }
+    require(
+        len(inode_identities) == len(records)
+        and len({item["device"] for item in records}) == 1,
+        "PRESENTER_STAGE_INODE_UNION_INVALID",
+        "presenter-staging",
+        {"unique_inodes": len(records), "single_device": True},
+        {
+            "records": len(records),
+            "unique_inodes": len(inode_identities),
+            "devices": sorted({item["device"] for item in records}),
+        },
+    )
     os.chmod(staged_root, 0o555)
+    final_names, root_metadata = read_directory_with_metadata(
+        staged_root, "staged presenter root final"
+    )
+    require(
+        final_names == expected_names
+        and root_metadata.st_uid == 0
+        and root_metadata.st_gid == 0
+        and stat.S_IMODE(root_metadata.st_mode) == 0o555,
+        "PRESENTER_STAGE_ROOT_INVALID",
+        "presenter-staging",
+        {"exact_root_identity": True},
+        {"filenames": final_names, "path": str(staged_root)},
+    )
     parent = os.open(staged_root.parent, directory_flags())
     try:
         os.fsync(parent)
@@ -2870,11 +3683,166 @@ def stage_presenter_payload(
         os.close(parent)
     return {
         "entry_count": len(records),
-        "format": "expose-developer-presenter-staged-v1",
+        "format": "expose-developer-presenter-staged-v2",
         "payload_bytes": sum(item["size"] for item in records),
         "records": records,
         "root": str(staged_root),
+        "root_device": root_metadata.st_dev,
+        "root_gid": root_metadata.st_gid,
+        "root_inode": root_metadata.st_ino,
         "root_mode": "0555",
+        "root_nlink": root_metadata.st_nlink,
+        "root_uid": root_metadata.st_uid,
+    }
+
+
+def stage_pinned_presenter_controllers(
+    controllers: Mapping[str, Mapping[str, Any]],
+    staged_root: Path,
+) -> tuple[dict[str, Path], dict[str, Any]]:
+    """Copy the exact reviewed APT/dpkg tools into the transaction root."""
+
+    require(
+        os.geteuid() == 0
+        and set(controllers) >= set(PINNED_PRESENTER_CONTROLLERS)
+        and not staged_root.exists()
+        and not staged_root.is_symlink()
+        and staged_root.parent.is_dir(),
+        "PRESENTER_CONTROLLER_STAGE_ROOT_INVALID",
+        "controller-admission",
+        {
+            "effective_uid": 0,
+            "controllers": sorted(PINNED_PRESENTER_CONTROLLERS),
+            "new_root": True,
+        },
+        {
+            "effective_uid": os.geteuid(),
+            "controllers": sorted(controllers),
+            "path": str(staged_root),
+        },
+    )
+    staged_root.mkdir(mode=0o700)
+    filenames = {
+        "apt_get": "apt-get",
+        "dpkg": "dpkg",
+        "dpkg_deb": "dpkg-deb",
+        "dpkg_query": "dpkg-query",
+    }
+    paths: dict[str, Path] = {}
+    records: dict[str, Any] = {}
+    for name, filename in sorted(filenames.items()):
+        source_identity = dict(controllers[name])
+        expected_profile = PINNED_PRESENTER_CONTROLLERS[name]
+        expected_source = {
+            key: expected_profile[key] for key in ("path", "sha256", "size")
+        }
+        require(
+            source_identity == expected_source,
+            "PRESENTER_CONTROLLER_IDENTITY_MISMATCH",
+            "controller-admission",
+            {"name": name, **expected_source},
+            {"name": name, **source_identity},
+        )
+        source = Path(source_identity["path"])
+        raw, source_metadata = read_regular_with_metadata(
+            source,
+            int(source_identity["size"]),
+            f"pinned presenter controller {name}",
+        )
+        require(
+            len(raw) == source_identity["size"]
+            and sha256_bytes(raw) == source_identity["sha256"],
+            "PRESENTER_CONTROLLER_IDENTITY_MISMATCH",
+            "controller-admission",
+            {"name": name, **expected_source},
+            {
+                "name": name,
+                "path": str(source),
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+            },
+        )
+        destination = staged_root / filename
+        write_exclusive(destination, raw, mode=0o555)
+        destination_raw, destination_metadata = read_regular_with_metadata(
+            destination,
+            len(raw),
+            f"staged presenter controller {name}",
+        )
+        require(
+            destination_raw == raw
+            and destination_metadata.st_uid == 0
+            and destination_metadata.st_gid == 0
+            and stat.S_IMODE(destination_metadata.st_mode) == 0o555
+            and destination_metadata.st_nlink == 1,
+            "PRESENTER_CONTROLLER_STAGE_IDENTITY_INVALID",
+            "controller-admission",
+            {
+                "name": name,
+                "uid": 0,
+                "gid": 0,
+                "mode": "0555",
+                "nlink": 1,
+            },
+            {
+                "gid": destination_metadata.st_gid,
+                "mode": f"{stat.S_IMODE(destination_metadata.st_mode):04o}",
+                "nlink": destination_metadata.st_nlink,
+                "uid": destination_metadata.st_uid,
+            },
+        )
+        paths[name] = destination
+        records[name] = {
+            "source": {
+                "device": source_metadata.st_dev,
+                "gid": source_metadata.st_gid,
+                "inode": source_metadata.st_ino,
+                "mode": stat.S_IMODE(source_metadata.st_mode),
+                "nlink": source_metadata.st_nlink,
+                **source_identity,
+                "uid": source_metadata.st_uid,
+            },
+            "staged": {
+                "device": destination_metadata.st_dev,
+                "gid": destination_metadata.st_gid,
+                "inode": destination_metadata.st_ino,
+                "mode": stat.S_IMODE(destination_metadata.st_mode),
+                "nlink": destination_metadata.st_nlink,
+                "path": str(destination),
+                "sha256": sha256_bytes(destination_raw),
+                "size": len(destination_raw),
+                "uid": destination_metadata.st_uid,
+            },
+            "version": expected_profile["version"],
+        }
+    os.chmod(staged_root, 0o555)
+    root_names, root_metadata = read_directory_with_metadata(
+        staged_root, "staged presenter controller root"
+    )
+    require(
+        root_names == sorted(filenames.values())
+        and root_metadata.st_uid == 0
+        and root_metadata.st_gid == 0
+        and stat.S_IMODE(root_metadata.st_mode) == 0o555,
+        "PRESENTER_CONTROLLER_STAGE_ROOT_INVALID",
+        "controller-admission",
+        {"exact_root_identity": True},
+        {"filenames": root_names, "path": str(staged_root)},
+    )
+    return paths, {
+        "controllers": records,
+        "format": "expose-developer-presenter-controllers-v2",
+        "root": str(staged_root),
+        "root_identity": {
+            "device": root_metadata.st_dev,
+            "gid": root_metadata.st_gid,
+            "inode": root_metadata.st_ino,
+            "kind": "directory",
+            "mode": stat.S_IMODE(root_metadata.st_mode),
+            "nlink": root_metadata.st_nlink,
+            "path": str(staged_root),
+            "uid": root_metadata.st_uid,
+        },
     }
 
 
@@ -2908,7 +3876,7 @@ def remove_root_control(path: Path, expected: Mapping[str, Any]) -> dict[str, An
     require(
         current == dict(expected)
         and path.parent == Path("/run")
-        and re.fullmatch(r"expose-llp0151-r1-[0-9a-f]{16}", path.name) is not None,
+        and re.fullmatch(r"expose-llp0151-r2-[0-9a-f]{16}", path.name) is not None,
         "ROOT_CONTROL_CLEANUP_TARGET_INVALID",
         "teardown",
         {"identity": dict(expected), "bounded_run_child": True},
@@ -2938,21 +3906,29 @@ def remove_root_control(path: Path, expected: Mapping[str, Any]) -> dict[str, An
 
 
 def reattest_staged_presenter(
-    entries: Sequence[PresenterEntry], staged_root: Path
+    entries: Sequence[PresenterEntry],
+    staged_root: Path,
+    *,
+    expected_nlink: int = 2,
 ) -> dict[str, Any]:
     records: list[dict[str, Any]] = []
+    observed, root_metadata = read_directory_with_metadata(
+        staged_root, "staged presenter root"
+    )
     require(
-        stat.S_IMODE(staged_root.stat().st_mode) == 0o555
-        and staged_root.stat().st_uid == 0,
+        stat.S_ISDIR(root_metadata.st_mode)
+        and stat.S_IMODE(root_metadata.st_mode) == 0o555
+        and root_metadata.st_uid == 0
+        and root_metadata.st_gid == 0,
         "PRESENTER_STAGE_PERMISSIONS_CHANGED",
         "presenter-staging",
-        {"uid": 0, "mode": "0555"},
+        {"directory": True, "uid": 0, "gid": 0, "mode": "0555"},
         {
-            "uid": staged_root.stat().st_uid,
-            "mode": f"{stat.S_IMODE(staged_root.stat().st_mode):04o}",
+            "gid": root_metadata.st_gid,
+            "uid": root_metadata.st_uid,
+            "mode": f"{stat.S_IMODE(root_metadata.st_mode):04o}",
         },
     )
-    observed = sorted(item.name for item in os.scandir(staged_root))
     require(
         observed == [item.filename for item in entries],
         "PRESENTER_STAGE_SET_CHANGED",
@@ -2961,16 +3937,18 @@ def reattest_staged_presenter(
         {"filenames": observed},
     )
     for entry in entries:
-        raw = read_regular(
-            staged_root / entry.filename,
+        path = staged_root / entry.filename
+        raw, metadata = read_regular_with_metadata(
+            path,
             entry.size,
             f"staged presenter {entry.filename}",
         )
-        metadata = (staged_root / entry.filename).stat()
         require(
-            len(raw) == entry.size
+            stat.S_ISREG(metadata.st_mode)
+            and len(raw) == entry.size
             and sha256_bytes(raw) == entry.sha256
             and metadata.st_uid == 0
+            and metadata.st_gid == 0
             and stat.S_IMODE(metadata.st_mode) == 0o444,
             "PRESENTER_STAGE_IDENTITY_CHANGED",
             "presenter-staging",
@@ -2979,30 +3957,545 @@ def reattest_staged_presenter(
                 "sha256": entry.sha256,
                 "size": entry.size,
                 "uid": 0,
+                "gid": 0,
                 "mode": "0444",
+                "nlink": expected_nlink,
             },
             {
+                "gid": metadata.st_gid,
                 "sha256": sha256_bytes(raw),
                 "size": len(raw),
                 "uid": metadata.st_uid,
                 "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
             },
         )
+        require(
+            metadata.st_nlink == expected_nlink,
+            "PRESENTER_STAGE_LINK_UNION_INVALID",
+            "presenter-staging",
+            {"filename": entry.filename, "nlink": expected_nlink},
+            {"nlink": metadata.st_nlink},
+        )
         records.append(
             {
                 "device": metadata.st_dev,
                 "filename": entry.filename,
+                "gid": metadata.st_gid,
                 "inode": metadata.st_ino,
+                "mode": stat.S_IMODE(metadata.st_mode),
+                "nlink": metadata.st_nlink,
                 "sha256": entry.sha256,
                 "size": entry.size,
+                "uid": metadata.st_uid,
             }
         )
+    inode_identities = {
+        (item["device"], item["inode"]) for item in records
+    }
+    require(
+        len(inode_identities) == len(records)
+        and len({item["device"] for item in records}) == 1,
+        "PRESENTER_STAGE_INODE_UNION_INVALID",
+        "presenter-staging",
+        {"unique_inodes": len(records), "single_device": True},
+        {
+            "records": len(records),
+            "unique_inodes": len(inode_identities),
+            "devices": sorted({item["device"] for item in records}),
+        },
+    )
     return {
         "entry_count": len(records),
+        "format": "expose-developer-presenter-staged-v2",
         "payload_bytes": sum(item["size"] for item in records),
         "records": records,
         "root": str(staged_root),
+        "root_device": root_metadata.st_dev,
+        "root_gid": root_metadata.st_gid,
+        "root_inode": root_metadata.st_ino,
+        "root_mode": "0555",
+        "root_nlink": root_metadata.st_nlink,
+        "root_uid": root_metadata.st_uid,
     }
+
+
+def materialize_presenter_apt_cache(
+    entries: Sequence[PresenterEntry],
+    identities: Sequence[PackageIdentity],
+    staged_root: Path,
+    cache_root: Path,
+    dpkg: Path,
+) -> tuple[AptPolicyPaths, dict[str, Any]]:
+    """Create APT's no-download view as hardlinks to the attested stage."""
+
+    require(
+        os.geteuid() == 0
+        and not cache_root.exists()
+        and not cache_root.is_symlink()
+        and cache_root.parent.is_dir(),
+        "APT_CACHE_ROOT_INVALID",
+        "presenter-package-plan",
+        {"effective_uid": 0, "new_root": True},
+        {"effective_uid": os.geteuid(), "path": str(cache_root)},
+    )
+    entry_by_name = {entry.filename: entry for entry in entries}
+    identity_by_name = {identity.filename: identity for identity in identities}
+    require(
+        len(entries) == PRESENTER_ENTRY_COUNT
+        and len(identities) == PRESENTER_ENTRY_COUNT
+        and len(entry_by_name) == PRESENTER_ENTRY_COUNT
+        and len(identity_by_name) == PRESENTER_ENTRY_COUNT
+        and set(entry_by_name) == set(identity_by_name),
+        "APT_CACHE_INPUT_SET_INVALID",
+        "presenter-package-plan",
+        {
+            "entries": PRESENTER_ENTRY_COUNT,
+            "identities": PRESENTER_ENTRY_COUNT,
+            "matching_unique_files": PRESENTER_ENTRY_COUNT,
+        },
+        {
+            "entry_sequence": len(entries),
+            "entries": len(entry_by_name),
+            "identity_sequence": len(identities),
+            "identities": len(identity_by_name),
+        },
+    )
+    for filename, identity in identity_by_name.items():
+        require(
+            apt_cache_filename(identity) == filename,
+            "APT_CACHE_FILENAME_MISMATCH",
+            "presenter-package-plan",
+            {"filename": apt_cache_filename(identity)},
+            {"filename": filename},
+        )
+
+    archives = cache_root / "archives"
+    policy_root = cache_root / "policy"
+    lists = cache_root / "lists"
+    log = cache_root / "log"
+    for path in (cache_root, archives, policy_root, lists, log):
+        path.mkdir(mode=0o700)
+    for path in (
+        policy_root / "apt.conf.d",
+        policy_root / "auth.conf.d",
+        policy_root / "preferences.d",
+        policy_root / "sources.list.d",
+    ):
+        path.mkdir(mode=0o500)
+    (archives / "partial").mkdir(mode=0o700)
+    (lists / "partial").mkdir(mode=0o700)
+    (lists / "auxfiles").mkdir(mode=0o755)
+
+    policy = AptPolicyPaths(
+        archives=archives,
+        bootstrap=policy_root / "bootstrap.conf",
+        config=policy_root / "apt.conf",
+        config_parts=policy_root / "apt.conf.d",
+        dpkg=dpkg,
+        lists=lists,
+        log=log,
+        netrc=policy_root / "auth.conf",
+        netrc_parts=policy_root / "auth.conf.d",
+        preferences=policy_root / "preferences",
+        preferences_parts=policy_root / "preferences.d",
+        sources=policy_root / "sources.list",
+        source_parts=policy_root / "sources.list.d",
+    )
+    for path in (
+        policy.config,
+        policy.netrc,
+        policy.preferences,
+        policy.sources,
+    ):
+        write_exclusive(path, b"", mode=0o400)
+    write_exclusive(
+        policy.bootstrap,
+        apt_policy_bootstrap_bytes(policy),
+        mode=0o400,
+    )
+
+    records: list[dict[str, Any]] = []
+    _, archives_metadata = read_directory_with_metadata(
+        archives, "private APT archive root"
+    )
+    for filename in sorted(entry_by_name):
+        entry = entry_by_name[filename]
+        source = staged_root / filename
+        destination = archives / filename
+        try:
+            os.link(source, destination, follow_symlinks=False)
+        except OSError as exc:
+            fail(
+                "APT_CACHE_LINK_FAILED",
+                "presenter-package-plan",
+                {"filename": filename, "same_inode": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        source_metadata = regular_file_metadata(
+            source, f"staged APT source {filename}"
+        )
+        raw, destination_metadata = read_regular_with_metadata(
+            destination,
+            entry.size,
+            f"private APT cache {filename}",
+        )
+        _require_regular_locator(
+            source,
+            source_metadata,
+            f"staged APT source {filename}",
+        )
+        require(
+            stat.S_ISREG(source_metadata.st_mode)
+            and stat.S_ISREG(destination_metadata.st_mode)
+            and source_metadata.st_dev == destination_metadata.st_dev
+            and source_metadata.st_ino == destination_metadata.st_ino
+            and destination_metadata.st_dev == archives_metadata.st_dev
+            and source_metadata.st_nlink == 2
+            and destination_metadata.st_nlink == 2
+            and source_metadata.st_uid == 0
+            and source_metadata.st_gid == 0
+            and stat.S_IMODE(source_metadata.st_mode) == 0o444
+            and destination_metadata.st_uid == 0
+            and destination_metadata.st_gid == 0
+            and stat.S_IMODE(destination_metadata.st_mode) == 0o444
+            and len(raw) == entry.size
+            and sha256_bytes(raw) == entry.sha256,
+            "APT_CACHE_IDENTITY_MISMATCH",
+            "presenter-package-plan",
+            {
+                "filename": filename,
+                "same_inode": True,
+                "nlink": 2,
+                "sha256": entry.sha256,
+                "size": entry.size,
+            },
+            {
+                "device": destination_metadata.st_dev,
+                "inode": destination_metadata.st_ino,
+                "nlink": destination_metadata.st_nlink,
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+            },
+        )
+        records.append(
+            {
+                "device": destination_metadata.st_dev,
+                "filename": filename,
+                "gid": destination_metadata.st_gid,
+                "inode": destination_metadata.st_ino,
+                "mode": stat.S_IMODE(destination_metadata.st_mode),
+                "nlink": destination_metadata.st_nlink,
+                "sha256": entry.sha256,
+                "size": entry.size,
+                "uid": destination_metadata.st_uid,
+            }
+        )
+    require(
+        len(
+            {(item["device"], item["inode"]) for item in records}
+        )
+        == len(records),
+        "APT_CACHE_INODE_UNION_INVALID",
+        "presenter-package-plan",
+        {"unique_inodes": len(records)},
+        {
+            "records": len(records),
+            "unique_inodes": len(
+                {(item["device"], item["inode"]) for item in records}
+            ),
+        },
+    )
+
+    # @ref LLP 0147#fixed-inputs — APT may consume only a fresh cache whose
+    # package locators are hardlinks to the hash-attested 159-file stage.
+    for path in (
+        archives,
+        policy_root,
+        lists,
+        log,
+        cache_root,
+    ):
+        descriptor = os.open(path, directory_flags())
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    prepared = reattest_presenter_apt_cache(
+        entries,
+        staged_root,
+        archives,
+        installation_started=False,
+        state="prepared",
+    )
+    require(
+        prepared["records"] == records,
+        "APT_CACHE_PREPARED_IDENTITY_CHANGED",
+        "presenter-package-plan",
+        {"same_records": True},
+        {"same_records": False},
+    )
+    return policy, prepared
+
+
+def reattest_presenter_apt_cache(
+    entries: Sequence[PresenterEntry],
+    staged_root: Path,
+    archives: Path,
+    *,
+    installation_started: bool,
+    state: str,
+) -> dict[str, Any]:
+    """Join every private-cache locator back to the staged inode and bytes."""
+
+    require(
+        state
+        in {
+            "prepared",
+            "post-simulation-preinstall",
+            "post-install",
+        }
+        and installation_started == (state == "post-install"),
+        "APT_CACHE_ATTESTATION_STATE_INVALID",
+        "presenter-package-plan",
+        {
+            "states": [
+                "prepared",
+                "post-simulation-preinstall",
+                "post-install",
+            ]
+        },
+        {"installation_started": installation_started, "state": state},
+    )
+    expected_names = sorted(entry.filename for entry in entries)
+    observed_names, archives_metadata = read_directory_with_metadata(
+        archives, "private APT archive root"
+    )
+    archive_identity = {
+        "device": archives_metadata.st_dev,
+        "gid": archives_metadata.st_gid,
+        "inode": archives_metadata.st_ino,
+        "mode": stat.S_IMODE(archives_metadata.st_mode),
+        "path": str(archives),
+        "uid": archives_metadata.st_uid,
+    }
+    require(
+        stat.S_ISDIR(archives_metadata.st_mode)
+        and archives_metadata.st_uid == 0
+        and archives_metadata.st_gid == 0
+        and stat.S_IMODE(archives_metadata.st_mode) == 0o700,
+        "APT_CACHE_ROOT_CHANGED",
+        "presenter-package-plan",
+        {"gid": 0, "root_directory_mode": "0700", "uid": 0},
+        archive_identity,
+    )
+    auxiliary = ["partial"]
+    if installation_started:
+        auxiliary.append("lock")
+    require(
+        observed_names == sorted([*expected_names, *auxiliary]),
+        "APT_CACHE_SET_CHANGED",
+        "presenter-package-plan",
+        {"filenames": sorted([*expected_names, *auxiliary])},
+        {"filenames": observed_names},
+    )
+    partial = archives / "partial"
+    partial_entries, partial_metadata = read_directory_with_metadata(
+        partial, "private APT partial root"
+    )
+    require(
+        stat.S_ISDIR(partial_metadata.st_mode)
+        and partial_metadata.st_uid == 0
+        and partial_metadata.st_gid == 0
+        and partial_metadata.st_dev == archives_metadata.st_dev
+        and stat.S_IMODE(partial_metadata.st_mode) == 0o700
+        and not partial_entries,
+        "APT_CACHE_PARTIAL_CHANGED",
+        "presenter-package-plan",
+        {"empty_directory": True, "gid": 0, "mode": "0700", "uid": 0},
+        {
+            "gid": partial_metadata.st_gid,
+            "mode": f"{stat.S_IMODE(partial_metadata.st_mode):04o}",
+            "path": str(partial),
+            "uid": partial_metadata.st_uid,
+        },
+    )
+    auxiliary_records = [
+        {
+            "device": partial_metadata.st_dev,
+            "entries": [],
+            "gid": partial_metadata.st_gid,
+            "inode": partial_metadata.st_ino,
+            "kind": "directory",
+            "mode": stat.S_IMODE(partial_metadata.st_mode),
+            "name": "partial",
+            "uid": partial_metadata.st_uid,
+        }
+    ]
+    if installation_started:
+        lock_raw, lock_metadata = read_regular_with_metadata(
+            archives / "lock", 0, "private APT lock"
+        )
+        require(
+            stat.S_ISREG(lock_metadata.st_mode)
+            and lock_metadata.st_uid == 0
+            and lock_metadata.st_gid == 0
+            and lock_metadata.st_dev == archives_metadata.st_dev
+            and stat.S_IMODE(lock_metadata.st_mode) == 0o640
+            and lock_metadata.st_nlink == 1
+            and lock_raw == b"",
+            "APT_CACHE_LOCK_INVALID",
+            "presenter-package-plan",
+            {"root_regular_empty": True, "mode": "0640"},
+            {
+                "mode": f"{stat.S_IMODE(lock_metadata.st_mode):04o}",
+                "size": lock_metadata.st_size,
+                "gid": lock_metadata.st_gid,
+                "uid": lock_metadata.st_uid,
+            },
+        )
+        auxiliary_records.append(
+            {
+                "device": lock_metadata.st_dev,
+                "gid": lock_metadata.st_gid,
+                "inode": lock_metadata.st_ino,
+                "kind": "regular",
+                "mode": stat.S_IMODE(lock_metadata.st_mode),
+                "name": "lock",
+                "nlink": lock_metadata.st_nlink,
+                "sha256": sha256_bytes(lock_raw),
+                "size": lock_metadata.st_size,
+                "uid": lock_metadata.st_uid,
+            }
+        )
+    records: list[dict[str, Any]] = []
+    for entry in entries:
+        source = staged_root / entry.filename
+        cached = archives / entry.filename
+        source_metadata = regular_file_metadata(
+            source, f"staged APT source {entry.filename}"
+        )
+        raw, cache_metadata = read_regular_with_metadata(
+            cached,
+            entry.size,
+            f"private APT cache {entry.filename}",
+        )
+        _require_regular_locator(
+            source,
+            source_metadata,
+            f"staged APT source {entry.filename}",
+        )
+        require(
+            stat.S_ISREG(source_metadata.st_mode)
+            and stat.S_ISREG(cache_metadata.st_mode)
+            and source_metadata.st_dev == cache_metadata.st_dev
+            and source_metadata.st_ino == cache_metadata.st_ino
+            and cache_metadata.st_dev == archives_metadata.st_dev
+            and source_metadata.st_nlink == 2
+            and cache_metadata.st_nlink == 2
+            and source_metadata.st_uid == 0
+            and source_metadata.st_gid == 0
+            and stat.S_IMODE(source_metadata.st_mode) == 0o444
+            and cache_metadata.st_uid == 0
+            and cache_metadata.st_gid == 0
+            and stat.S_IMODE(cache_metadata.st_mode) == 0o444
+            and len(raw) == entry.size
+            and sha256_bytes(raw) == entry.sha256,
+            "APT_CACHE_IDENTITY_CHANGED",
+            "presenter-package-plan",
+            {
+                "filename": entry.filename,
+                "same_inode": True,
+                "nlink": 2,
+                "sha256": entry.sha256,
+                "size": entry.size,
+            },
+            {
+                "device": cache_metadata.st_dev,
+                "inode": cache_metadata.st_ino,
+                "nlink": cache_metadata.st_nlink,
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+            },
+        )
+        records.append(
+            {
+                "device": cache_metadata.st_dev,
+                "filename": entry.filename,
+                "gid": cache_metadata.st_gid,
+                "inode": cache_metadata.st_ino,
+                "mode": stat.S_IMODE(cache_metadata.st_mode),
+                "nlink": cache_metadata.st_nlink,
+                "sha256": entry.sha256,
+                "size": entry.size,
+                "uid": cache_metadata.st_uid,
+            }
+        )
+    file_identities = {
+        (item["device"], item["inode"]) for item in records
+    }
+    auxiliary_identities = {
+        (item["device"], item["inode"]) for item in auxiliary_records
+    }
+    require(
+        len(file_identities) == len(records)
+        and len(auxiliary_identities) == len(auxiliary_records)
+        and file_identities.isdisjoint(auxiliary_identities)
+        and (archives_metadata.st_dev, archives_metadata.st_ino)
+        not in file_identities | auxiliary_identities,
+        "APT_CACHE_INODE_UNION_INVALID",
+        "presenter-package-plan",
+        {
+            "unique_package_inodes": len(records),
+            "disjoint_archive_and_auxiliary": True,
+        },
+        {
+            "package_records": len(records),
+            "unique_package_inodes": len(file_identities),
+            "auxiliary_records": len(auxiliary_records),
+            "unique_auxiliary_inodes": len(auxiliary_identities),
+        },
+    )
+    return {
+        "archive_identity": archive_identity,
+        "archives": str(archives),
+        "auxiliary_entries": sorted(auxiliary),
+        "auxiliary_records": sorted(
+            auxiliary_records, key=lambda item: item["name"]
+        ),
+        "entry_count": len(records),
+        "format": "expose-developer-presenter-apt-cache-v1",
+        "payload_bytes": sum(item["size"] for item in records),
+        "records": records,
+        "stage_root": str(staged_root),
+        "state": state,
+    }
+
+
+def presenter_package_seal_targets(
+    entries: Sequence[PresenterEntry],
+    staged_root: Path,
+    policy: AptPolicyPaths,
+) -> list[tuple[Path, bool]]:
+    """Return the exact input inodes and locator directories APT may consume."""
+
+    policy_root = policy.bootstrap.parent
+    cache_root = policy.archives.parent
+    return [
+        *((staged_root / entry.filename, False) for entry in entries),
+        (policy.bootstrap, False),
+        (policy.config, False),
+        (policy.netrc, False),
+        (policy.preferences, False),
+        (policy.sources, False),
+        (policy.config_parts, True),
+        (policy.netrc_parts, True),
+        (policy.preferences_parts, True),
+        (policy.source_parts, True),
+        (policy.lists, True),
+        (policy_root, True),
+        (cache_root, True),
+        (staged_root, True),
+    ]
 
 
 def cargo_metadata_argv(cargo: Path, manifest: Path) -> list[str]:
@@ -3111,14 +4604,119 @@ def cargo_build_argv(cargo: Path, manifest: Path) -> list[str]:
     ]
 
 
+def apt_cache_quote(value: str, bad: str) -> str:
+    """Match APT 2.8's QuoteString for a canonical archive component."""
+
+    require(
+        bool(value)
+        and all(0x21 <= ord(character) <= 0x7E for character in value),
+        "APT_CACHE_COMPONENT_INVALID",
+        "presenter-package-plan",
+        {"printable_ascii": True},
+        {"value": value[:512]},
+    )
+    return "".join(
+        f"%{ord(character):02x}"
+        if character in bad or character == "%"
+        else character
+        for character in value
+    )
+
+
+def apt_cache_filename(identity: PackageIdentity) -> str:
+    """Derive the private-cache locator used by APT 2.8."""
+
+    return (
+        apt_cache_quote(identity.package, "_:")
+        + "_"
+        + apt_cache_quote(identity.version, "_:")
+        + "_"
+        + apt_cache_quote(identity.architecture, "_:.")
+        + ".deb"
+    )
+
+
+def apt_policy_bootstrap_bytes(policy: AptPolicyPaths) -> bytes:
+    """Preload path policy before APT reads any ambient configuration."""
+
+    path_values = {
+        "Dir::Bin::dpkg": str(policy.dpkg),
+        "Dir::Cache::archives": f"{policy.archives}/",
+        "Dir::Etc::main": str(policy.config),
+        "Dir::Etc::parts": f"{policy.config_parts}/",
+        "Dir::Etc::netrc": str(policy.netrc),
+        "Dir::Etc::netrcparts": f"{policy.netrc_parts}/",
+        "Dir::Etc::preferences": str(policy.preferences),
+        "Dir::Etc::preferencesparts": f"{policy.preferences_parts}/",
+        "Dir::Etc::sourcelist": str(policy.sources),
+        "Dir::Etc::sourceparts": f"{policy.source_parts}/",
+        "Dir::Log": f"{policy.log}/",
+        "Dir::State::lists": f"{policy.lists}/",
+    }
+    require(
+        all(
+            value.startswith("/")
+            and all(character not in value for character in ('"', "\n", "\r", "\0"))
+            for value in path_values.values()
+        ),
+        "APT_POLICY_PATH_INVALID",
+        "presenter-package-plan",
+        {"canonical_absolute_paths": True},
+        {"paths": path_values},
+    )
+    assignments = {
+        **path_values,
+        "APT::Keep-Downloaded-Packages": "true",
+        "Dir::Cache::pkgcache": "",
+        "Dir::Cache::srcpkgcache": "",
+    }
+    return "".join(
+        f'{key} "{value}";\n' for key, value in sorted(assignments.items())
+    ).encode("ascii")
+
+
+def apt_policy_options(policy: AptPolicyPaths) -> list[str]:
+    """Repeat startup policy on argv so the durable process record is explicit."""
+
+    return [
+        "-o",
+        f"Dir::Bin::dpkg={policy.dpkg}",
+        "-o",
+        f"Dir::Etc::sourcelist={policy.sources}",
+        "-o",
+        f"Dir::Etc::sourceparts={policy.source_parts}/",
+        "-o",
+        f"Dir::Etc::main={policy.config}",
+        "-o",
+        f"Dir::Etc::parts={policy.config_parts}/",
+        "-o",
+        f"Dir::Etc::preferences={policy.preferences}",
+        "-o",
+        f"Dir::Etc::preferencesparts={policy.preferences_parts}/",
+        "-o",
+        f"Dir::Etc::netrc={policy.netrc}",
+        "-o",
+        f"Dir::Etc::netrcparts={policy.netrc_parts}/",
+        "-o",
+        f"Dir::State::lists={policy.lists}/",
+        "-o",
+        "Dir::Cache::pkgcache=",
+        "-o",
+        "Dir::Cache::srcpkgcache=",
+        "-o",
+        f"Dir::Cache::archives={policy.archives}/",
+        "-o",
+        f"Dir::Log={policy.log}/",
+        "-o",
+        "APT::Keep-Downloaded-Packages=true",
+    ]
+
+
 def apt_argv(
     apt_get: Path,
     identities: Sequence[PackageIdentity],
     deb_root: Path,
-    empty_source_file: Path,
-    empty_source_directory: Path,
-    empty_config_file: Path,
-    empty_config_directory: Path,
+    policy: AptPolicyPaths,
     *,
     simulate: bool,
 ) -> list[str]:
@@ -3138,14 +4736,10 @@ def apt_argv(
         [
             "--no-download",
             "--no-install-recommends",
-            "-o",
-            f"Dir::Etc::sourcelist={empty_source_file}",
-            "-o",
-            f"Dir::Etc::sourceparts={empty_source_directory}",
-            "-o",
-            f"Dir::Etc::main={empty_config_file}",
-            "-o",
-            f"Dir::Etc::parts={empty_config_directory}",
+            # @ref LLP 0151#routine-successor-transaction-binding — the
+            # successor keeps the inherited no-download boundary, but APT's
+            # real path is admitted only through a fresh inode-joined cache.
+            *apt_policy_options(policy),
             "-o",
             "Acquire::Retries=0",
             "-o",
@@ -3164,66 +4758,333 @@ def apt_argv(
     return argv
 
 
-def validate_apt_policy(
-    source_file: Path,
-    source_directory: Path,
-    config_file: Path,
-    config_directory: Path,
+def _apt_policy_directory_identity(
+    path: Path,
+    *,
+    label: str,
+    mode: int,
+    expected_entries: Sequence[str],
 ) -> dict[str, Any]:
-    source_raw = read_regular(
-        source_file, MAX_ERROR_BYTES, "disabled apt source file"
-    )
     try:
-        directory_metadata = source_directory.lstat()
-        config_directory_metadata = config_directory.lstat()
-        entries = list(os.scandir(source_directory))
-        config_entries = list(os.scandir(config_directory))
-    except OSError as exc:
+        entries, metadata = read_directory_with_metadata(path, label)
+    except RunnerError as exc:
         fail(
-            "APT_SOURCE_POLICY_UNAVAILABLE",
+            "APT_POLICY_DIRECTORY_UNAVAILABLE",
             "presenter-package-plan",
-            {"available": True},
-            {"error": str(exc)[:MAX_ERROR_BYTES]},
+            {"label": label, "available": True},
+            {
+                "path": str(path),
+                "failure": normalize_failure(exc),
+            },
         )
+    expected_names = sorted(expected_entries)
     require(
-        source_raw == b""
-        and read_regular(
-            config_file, MAX_ERROR_BYTES, "disabled apt config file"
-        )
-        == b""
-        and stat.S_ISDIR(directory_metadata.st_mode)
-        and stat.S_ISDIR(config_directory_metadata.st_mode)
-        and not source_directory.is_symlink()
-        and not entries
-        and not config_entries
-        and source_file.stat().st_uid == 0
-        and directory_metadata.st_uid == 0
-        and not (stat.S_IMODE(source_file.stat().st_mode) & 0o222)
-        and not (stat.S_IMODE(directory_metadata.st_mode) & 0o222)
-        and config_file.stat().st_uid == 0
-        and config_directory_metadata.st_uid == 0
-        and not (stat.S_IMODE(config_file.stat().st_mode) & 0o222)
-        and not (stat.S_IMODE(config_directory_metadata.st_mode) & 0o222),
-        "APT_SOURCE_POLICY_ENABLED_OR_WRITABLE",
+        stat.S_ISDIR(metadata.st_mode)
+        and metadata.st_uid == 0
+        and metadata.st_gid == 0
+        and stat.S_IMODE(metadata.st_mode) == mode
+        and entries == expected_names,
+        "APT_POLICY_DIRECTORY_CHANGED",
         "presenter-package-plan",
-        {"source_file": "empty-root-readonly", "source_parts": "empty-root-readonly"},
         {
-            "source_bytes": len(source_raw),
-            "source_uid": source_file.stat().st_uid,
-            "source_parts": [item.name for item in entries],
-            "source_parts_uid": directory_metadata.st_uid,
-            "config_parts": [item.name for item in config_entries],
+            "entries": expected_names,
+            "gid": 0,
+            "label": label,
+            "mode": f"{mode:04o}",
+            "uid": 0,
+        },
+        {
+            "entries": entries,
+            "gid": metadata.st_gid,
+            "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
+            "path": str(path),
+            "uid": metadata.st_uid,
         },
     )
     return {
-        "source_file": str(source_file),
-        "source_file_sha256": sha256_bytes(source_raw),
-        "source_parts": str(source_directory),
-        "source_parts_entries": [],
-        "config_file": str(config_file),
-        "config_file_sha256": sha256_file(config_file),
-        "config_parts": str(config_directory),
-        "config_parts_entries": [],
+        "device": metadata.st_dev,
+        "entries": entries,
+        "gid": metadata.st_gid,
+        "inode": metadata.st_ino,
+        "kind": "directory",
+        "mode": stat.S_IMODE(metadata.st_mode),
+        "nlink": metadata.st_nlink,
+        "path": str(path),
+        "uid": metadata.st_uid,
+    }
+
+
+def _apt_policy_file_identity(
+    path: Path,
+    *,
+    label: str,
+    mode: int,
+    expected: bytes,
+) -> dict[str, Any]:
+    raw, metadata = read_regular_with_metadata(
+        path, MAX_ERROR_BYTES, label
+    )
+    require(
+        stat.S_ISREG(metadata.st_mode)
+        and metadata.st_uid == 0
+        and metadata.st_gid == 0
+        and stat.S_IMODE(metadata.st_mode) == mode
+        and metadata.st_nlink == 1
+        and raw == expected,
+        "APT_POLICY_FILE_CHANGED",
+        "presenter-package-plan",
+        {
+            "bytes_sha256": sha256_bytes(expected),
+            "gid": 0,
+            "label": label,
+            "mode": f"{mode:04o}",
+            "nlink": 1,
+            "uid": 0,
+        },
+        {
+            "bytes_sha256": sha256_bytes(raw),
+            "gid": metadata.st_gid,
+            "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
+            "path": str(path),
+            "uid": metadata.st_uid,
+        },
+    )
+    return {
+        "device": metadata.st_dev,
+        "gid": metadata.st_gid,
+        "inode": metadata.st_ino,
+        "kind": "regular",
+        "mode": stat.S_IMODE(metadata.st_mode),
+        "nlink": metadata.st_nlink,
+        "path": str(path),
+        "sha256": sha256_bytes(raw),
+        "size": len(raw),
+        "uid": metadata.st_uid,
+    }
+
+
+def _apt_log_records(
+    log_root: Path, names: Sequence[str]
+) -> list[dict[str, Any]]:
+    require(
+        set(names) <= set(APT_LOG_IDENTITIES),
+        "APT_LOG_SET_CHANGED",
+        "presenter-package-plan",
+        {"allowed": sorted(APT_LOG_IDENTITIES)},
+        {"entries": sorted(names)},
+    )
+    records: list[dict[str, Any]] = []
+    for name in sorted(names):
+        path = log_root / name
+        raw, metadata = read_regular_with_metadata(
+            path, MAX_OUTPUT_BYTES, f"private APT log {name}"
+        )
+        expected_gid, expected_mode = APT_LOG_IDENTITIES[name]
+        require(
+            stat.S_ISREG(metadata.st_mode)
+            and metadata.st_uid == 0
+            and metadata.st_gid == expected_gid
+            and stat.S_IMODE(metadata.st_mode) == expected_mode
+            and metadata.st_nlink == 1,
+            "APT_LOG_IDENTITY_INVALID",
+            "presenter-package-plan",
+            {
+                "gid": expected_gid,
+                "mode": f"{expected_mode:04o}",
+                "nlink": 1,
+                "root_regular": True,
+            },
+            {
+                "gid": metadata.st_gid,
+                "mode": f"{stat.S_IMODE(metadata.st_mode):04o}",
+                "path": str(path),
+                "uid": metadata.st_uid,
+            },
+        )
+        records.append(
+            {
+                "device": metadata.st_dev,
+                "gid": metadata.st_gid,
+                "inode": metadata.st_ino,
+                "mode": stat.S_IMODE(metadata.st_mode),
+                "name": name,
+                "nlink": metadata.st_nlink,
+                "path": str(path),
+                "sha256": sha256_bytes(raw),
+                "size": len(raw),
+                "uid": metadata.st_uid,
+            }
+        )
+    return records
+
+
+def validate_apt_policy(
+    policy: AptPolicyPaths,
+    *,
+    state: str = "prepared",
+) -> dict[str, Any]:
+    """Attest the closed APT startup policy and its private mutable state."""
+
+    require(
+        state
+        in {
+            "prepared",
+            "post-simulation-preinstall",
+            "post-install",
+        },
+        "APT_POLICY_STATE_INVALID",
+        "presenter-package-plan",
+        {
+            "states": [
+                "prepared",
+                "post-simulation-preinstall",
+                "post-install",
+            ]
+        },
+        {"state": state},
+    )
+    cache_root = policy.archives.parent
+    policy_root = policy.bootstrap.parent
+    log_names, initial_log_metadata = read_directory_with_metadata(
+        policy.log, "private APT log"
+    )
+    require(
+        state != "prepared" or not log_names,
+        "APT_LOG_WRITTEN_BEFORE_APT",
+        "presenter-package-plan",
+        {"entries": []},
+        {"entries": log_names, "state": state},
+    )
+    paths = {
+        "bootstrap": _apt_policy_file_identity(
+            policy.bootstrap,
+            label="APT startup policy",
+            mode=0o400,
+            expected=apt_policy_bootstrap_bytes(policy),
+        ),
+        "cache_root": _apt_policy_directory_identity(
+            cache_root,
+            label="private APT root",
+            mode=0o700,
+            expected_entries=["archives", "lists", "log", "policy"],
+        ),
+        "config": _apt_policy_file_identity(
+            policy.config,
+            label="disabled APT config",
+            mode=0o400,
+            expected=b"",
+        ),
+        "config_parts": _apt_policy_directory_identity(
+            policy.config_parts,
+            label="disabled APT config parts",
+            mode=0o500,
+            expected_entries=[],
+        ),
+        "lists": _apt_policy_directory_identity(
+            policy.lists,
+            label="private APT lists",
+            mode=0o700,
+            expected_entries=["auxfiles", "partial"],
+        ),
+        "lists_auxfiles": _apt_policy_directory_identity(
+            policy.lists / "auxfiles",
+            label="private APT list auxfiles",
+            mode=0o755,
+            expected_entries=[],
+        ),
+        "lists_partial": _apt_policy_directory_identity(
+            policy.lists / "partial",
+            label="private APT list partial",
+            mode=0o700,
+            expected_entries=[],
+        ),
+        "log": _apt_policy_directory_identity(
+            policy.log,
+            label="private APT log",
+            mode=0o700,
+            expected_entries=log_names,
+        ),
+        "netrc": _apt_policy_file_identity(
+            policy.netrc,
+            label="disabled APT netrc",
+            mode=0o400,
+            expected=b"",
+        ),
+        "netrc_parts": _apt_policy_directory_identity(
+            policy.netrc_parts,
+            label="disabled APT netrc parts",
+            mode=0o500,
+            expected_entries=[],
+        ),
+        "policy_root": _apt_policy_directory_identity(
+            policy_root,
+            label="APT policy root",
+            mode=0o700,
+            expected_entries=[
+                "apt.conf",
+                "apt.conf.d",
+                "auth.conf",
+                "auth.conf.d",
+                "bootstrap.conf",
+                "preferences",
+                "preferences.d",
+                "sources.list",
+                "sources.list.d",
+            ],
+        ),
+        "preferences": _apt_policy_file_identity(
+            policy.preferences,
+            label="disabled APT preferences",
+            mode=0o400,
+            expected=b"",
+        ),
+        "preferences_parts": _apt_policy_directory_identity(
+            policy.preferences_parts,
+            label="disabled APT preference parts",
+            mode=0o500,
+            expected_entries=[],
+        ),
+        "sources": _apt_policy_file_identity(
+            policy.sources,
+            label="disabled APT sources",
+            mode=0o400,
+            expected=b"",
+        ),
+        "source_parts": _apt_policy_directory_identity(
+            policy.source_parts,
+            label="disabled APT source parts",
+            mode=0o500,
+            expected_entries=[],
+        ),
+    }
+    log_records = _apt_log_records(policy.log, log_names)
+    final_log_names, final_log_metadata = read_directory_with_metadata(
+        policy.log, "private APT log final locator"
+    )
+    require(
+        log_names == final_log_names
+        and _directory_identity_tuple(initial_log_metadata)
+        == _directory_identity_tuple(final_log_metadata)
+        and paths["log"]["device"] == final_log_metadata.st_dev
+        and paths["log"]["inode"] == final_log_metadata.st_ino,
+        "APT_LOG_CHANGED_DURING_ATTESTATION",
+        "presenter-package-plan",
+        {"same_directory_and_entry_set": True},
+        {
+            "initial_entries": log_names,
+            "final_entries": final_log_names,
+        },
+    )
+    # @ref LLP 0151#routine-successor-transaction-binding — durable evidence
+    # names every inode that excludes ambient APT hooks, caches, sources,
+    # credentials, preferences, lists, and logs before cleanup removes /run.
+    return {
+        "apt_config_environment": str(policy.bootstrap),
+        "cache_archives": str(policy.archives),
+        "format": "expose-developer-apt-policy-v2",
+        "logs": log_records,
+        "paths": paths,
+        "state": state,
     }
 
 
@@ -3252,6 +5113,144 @@ def capture_presenter_install_validation(
         return validate_presenter_install_result(result), None
     except RunnerError as error:
         return None, error
+
+
+def _apt_policy_immutable_projection(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    paths = value.get("paths")
+    if not isinstance(paths, dict):
+        return {"invalid": True}
+    projected = {
+        key: item
+        for key, item in paths.items()
+        if key != "log"
+    }
+    log = paths.get("log")
+    if isinstance(log, dict):
+        projected["log"] = {
+            key: item
+            for key, item in log.items()
+            if key != "entries"
+        }
+    return {
+        "apt_config_environment": value.get("apt_config_environment"),
+        "cache_archives": value.get("cache_archives"),
+        "format": value.get("format"),
+        "paths": projected,
+    }
+
+
+def collect_presenter_apt_postmutation_evidence(
+    *,
+    evidence: EvidenceDirectory,
+    entries: Sequence[PresenterEntry],
+    staged_root: Path,
+    prepared_stage: Mapping[str, Any],
+    policy: AptPolicyPaths,
+    prepared_policy: Mapping[str, Any],
+    prepared_cache: Mapping[str, Any],
+    presenter_seals: Sequence[Mapping[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Independently attest stage, cache, and policy after APT may mutate."""
+
+    # @ref LLP 0151#routine-successor-transaction-binding — after the root
+    # package boundary starts, each inherited-input view is collected
+    # independently so one failed collector cannot suppress the others.
+    failures: list[dict[str, Any]] = []
+    final_cache: dict[str, Any] | None = None
+    try:
+        stage = reattest_staged_presenter(entries, staged_root)
+        require(
+            _stage_artifact_without_nlink(stage)
+            == _stage_artifact_without_nlink(prepared_stage),
+            "PRESENTER_STAGE_INODE_CHANGED",
+            "presenter-staging",
+            {"same_stage": True},
+            {"same_stage": False},
+        )
+        evidence.write_json("presenter-stage-postinstall.v2.json", stage)
+    except BaseException as collector_error:
+        failures.append(
+            {
+                "collector": "presenter-stage-postinstall",
+                "failure": normalize_failure(collector_error),
+            }
+        )
+    try:
+        final_cache = reattest_presenter_apt_cache(
+            entries,
+            staged_root,
+            policy.archives,
+            installation_started=True,
+            state="post-install",
+        )
+        require(
+            final_cache["records"] == prepared_cache.get("records")
+            and final_cache["archive_identity"]
+            == prepared_cache.get("archive_identity"),
+            "APT_CACHE_INODE_CHANGED",
+            "presenter-package-plan",
+            {"same_inodes": True, "same_archive_root": True},
+            {
+                "same_inodes": (
+                    final_cache["records"]
+                    == prepared_cache.get("records")
+                ),
+                "same_archive_root": (
+                    final_cache["archive_identity"]
+                    == prepared_cache.get("archive_identity")
+                ),
+            },
+        )
+        evidence.write_json(
+            "presenter-apt-cache-poststate.v1.json", final_cache
+        )
+    except BaseException as collector_error:
+        failures.append(
+            {
+                "collector": "presenter-apt-cache-poststate",
+                "failure": normalize_failure(collector_error),
+            }
+        )
+    try:
+        policy_poststate = validate_apt_policy(
+            policy, state="post-install"
+        )
+        require(
+            _apt_policy_immutable_projection(policy_poststate)
+            == _apt_policy_immutable_projection(prepared_policy),
+            "APT_POLICY_CHANGED",
+            "presenter-package-plan",
+            _apt_policy_immutable_projection(prepared_policy),
+            _apt_policy_immutable_projection(policy_poststate),
+        )
+        evidence.write_json(
+            "apt-policy-poststate.v2.json", policy_poststate
+        )
+    except BaseException as collector_error:
+        failures.append(
+            {
+                "collector": "apt-policy-poststate",
+                "failure": normalize_failure(collector_error),
+            }
+        )
+    try:
+        evidence.write_json(
+            "presenter-immutable-postinstall.v2.json",
+            reattest_presenter_seals(
+                presenter_seals,
+                phase="post-install",
+            ),
+        )
+    except BaseException as collector_error:
+        failures.append(
+            {
+                "collector": "presenter-immutable-postinstall",
+                "failure": normalize_failure(collector_error),
+            }
+        )
+    return failures, final_cache
 
 
 def presenter_install_recovery_record(
@@ -3382,6 +5381,8 @@ def dpkg_query_argv(dpkg_query: Path) -> list[str]:
 
 
 def parse_dpkg_state(raw: bytes) -> tuple[PackageIdentity, ...]:
+    if raw == b"":
+        return ()
     require(
         raw.endswith(b"\n") and b"\r" not in raw and b"\0" not in raw,
         "DPKG_STATE_FRAMING_INVALID",
@@ -3601,15 +5602,16 @@ def capture_presenter_installed_paths(
     }
 
 
-def presenter_declared_path_union(
+def presenter_declared_path_inventory(
     entries: Sequence[PresenterEntry],
     deb_root: Path,
     dpkg_deb: Path,
     executor: CommandExecutor,
-) -> tuple[str, ...]:
-    """Preparse the fixed deb payload into a bounded path audit universe."""
+) -> dict[str, Any]:
+    """Preparse every fixed deb into one reconstructable path universe."""
 
     paths: set[str] = set()
+    package_records: list[dict[str, Any]] = []
     for entry in entries:
         result = executor.run(
             [str(dpkg_deb), "--contents", str(deb_root / entry.filename)],
@@ -3638,6 +5640,7 @@ def presenter_declared_path_union(
                 {"filename": entry.filename, "utf8": True},
                 {"error": str(exc)[:MAX_ERROR_BYTES]},
             )
+        package_paths: set[str] = set()
         for line in lines:
             fields = line.split(maxsplit=5)
             require(
@@ -3660,14 +5663,31 @@ def presenter_declared_path_union(
                 {"canonical_absolute_path": True},
                 {"path": path[:512]},
             )
+            package_paths.add(path)
             paths.add(path)
             require(
-                len(paths) <= 100_000,
+                len(package_paths) <= 100_000 and len(paths) <= 100_000,
                 "PRESENTER_PATH_UNION_OVERSIZED",
                 "presenter-mutation-audit",
                 {"maximum_paths": 100_000},
-                {"paths": len(paths)},
+                {
+                    "filename": entry.filename,
+                    "package_paths": len(package_paths),
+                    "union_paths": len(paths),
+                },
             )
+        canonical_package_paths = sorted(package_paths)
+        package_records.append(
+            {
+                "filename": entry.filename,
+                "path_count": len(canonical_package_paths),
+                "paths": canonical_package_paths,
+                "paths_sha256": sha256_bytes(
+                    canonical_bytes(canonical_package_paths)
+                ),
+                "stdout_sha256": sha256_bytes(result.stdout),
+            }
+        )
     require(
         bool(paths),
         "PRESENTER_CONTENTS_INVALID",
@@ -3675,7 +5695,122 @@ def presenter_declared_path_union(
         {"path_union_nonempty": True},
         {"path_union_nonempty": False},
     )
-    return tuple(sorted(paths))
+    canonical_paths = sorted(paths)
+    # @ref LLP 0151#routine-successor-transaction-binding — the terminal
+    # validator must be able to rebuild the exact pre-mutation audit universe
+    # from each admitted archive, rather than trusting a free-standing union.
+    return {
+        "format": "expose-developer-presenter-path-inventory-v2",
+        "package_count": len(package_records),
+        "packages": package_records,
+        "path_count": len(canonical_paths),
+        "paths": canonical_paths,
+        "paths_sha256": sha256_bytes(canonical_bytes(canonical_paths)),
+    }
+
+
+def presenter_declared_path_union(
+    entries: Sequence[PresenterEntry],
+    deb_root: Path,
+    dpkg_deb: Path,
+    executor: CommandExecutor,
+) -> tuple[str, ...]:
+    """Compatibility helper returning the inventory's canonical union."""
+
+    inventory = presenter_declared_path_inventory(
+        entries, deb_root, dpkg_deb, executor
+    )
+    return tuple(inventory["paths"])
+
+
+def validate_presenter_declared_path_inventory(
+    value: Any,
+    entries: Sequence[PresenterEntry],
+) -> tuple[str, ...]:
+    packages = value.get("packages") if isinstance(value, dict) else None
+    paths = value.get("paths") if isinstance(value, dict) else None
+    expected_names = [entry.filename for entry in entries]
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "format",
+            "package_count",
+            "packages",
+            "path_count",
+            "paths",
+            "paths_sha256",
+        }
+        and value.get("format")
+        == "expose-developer-presenter-path-inventory-v2"
+        and value.get("package_count") == len(entries)
+        and isinstance(packages, list)
+        and len(packages) == len(entries)
+        and isinstance(paths, list)
+        and 0 < len(paths) <= 100_000
+        and paths == sorted(set(paths))
+        and value.get("path_count") == len(paths)
+        and value.get("paths_sha256")
+        == sha256_bytes(canonical_bytes(paths))
+    )
+    reconstructed: set[str] = set()
+    if valid:
+        assert isinstance(packages, list)
+        for expected_name, record in zip(expected_names, packages):
+            record_paths = (
+                record.get("paths") if isinstance(record, dict) else None
+            )
+            if not (
+                isinstance(record, dict)
+                and set(record)
+                == {
+                    "filename",
+                    "path_count",
+                    "paths",
+                    "paths_sha256",
+                    "stdout_sha256",
+                }
+                and record.get("filename") == expected_name
+                and isinstance(record_paths, list)
+                and record_paths == sorted(set(record_paths))
+                and 0 < len(record_paths) <= 100_000
+                and record.get("path_count") == len(record_paths)
+                and record.get("paths_sha256")
+                == sha256_bytes(canonical_bytes(record_paths))
+                and re.fullmatch(
+                    r"[0-9a-f]{64}", str(record.get("stdout_sha256"))
+                )
+                is not None
+                and all(
+                    isinstance(path, str)
+                    and path.startswith("/")
+                    and os.path.normpath(path) == path
+                    and "\n" not in path
+                    and "\r" not in path
+                    and "\0" not in path
+                    for path in record_paths
+                )
+            ):
+                valid = False
+                break
+            reconstructed.update(record_paths)
+    valid = (
+        valid
+        and isinstance(paths, list)
+        and sorted(reconstructed) == paths
+    )
+    require(
+        valid,
+        "PRESENTER_PATH_INVENTORY_INVALID",
+        "presenter-mutation-audit",
+        {
+            "package_count": len(entries),
+            "reconstructable_exact_union": True,
+        },
+        {"inventory": value},
+    )
+    assert isinstance(paths, list)
+    return tuple(paths)
 
 
 def filesystem_path_state(path: Path) -> dict[str, Any]:
@@ -3699,6 +5834,13 @@ def filesystem_path_state(path: Path) -> dict[str, Any]:
         if stat.S_ISLNK(metadata.st_mode)
         else "other"
     )
+    if kind == "regular":
+        raw, stable_metadata = read_regular_with_metadata(
+            path,
+            MAX_INPUT_BYTES,
+            f"presenter path snapshot {path}",
+        )
+        metadata = stable_metadata
     record: dict[str, Any] = {
         "device": metadata.st_dev,
         "exists": True,
@@ -3711,10 +5853,29 @@ def filesystem_path_state(path: Path) -> dict[str, Any]:
     }
     if kind == "regular":
         record.update(
-            {"sha256": sha256_file(path), "size": metadata.st_size}
+            {"sha256": sha256_bytes(raw), "size": len(raw)}
         )
     elif kind == "symlink":
-        record["target"] = os.readlink(path)
+        try:
+            target = os.readlink(path)
+            after = path.lstat()
+        except OSError as exc:
+            fail(
+                "PRESENTER_PATH_SNAPSHOT_FAILED",
+                "presenter-mutation-audit",
+                {"path": str(path), "stable_symlink": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        require(
+            _regular_identity_tuple(metadata)
+            == _regular_identity_tuple(after)
+            and stat.S_ISLNK(after.st_mode),
+            "PRESENTER_PATH_SNAPSHOT_FAILED",
+            "presenter-mutation-audit",
+            {"path": str(path), "stable_symlink": True},
+            {"path": str(path), "stable_symlink": False},
+        )
+        record["target"] = target
     return record
 
 
@@ -3784,6 +5945,205 @@ def presenter_path_delta(
         "claim_scope": "actual added/updated/removed delta over complete package-declared path union",
         "path_count": len(before_records),
     }
+
+
+def _presenter_path_record_valid(
+    value: Any, *, expected_path: str
+) -> bool:
+    if not isinstance(value, dict) or value.get("path") != expected_path:
+        return False
+    if value.get("exists") is False:
+        return set(value) == {"exists", "path"}
+    base = {
+        "device",
+        "exists",
+        "gid",
+        "inode",
+        "kind",
+        "mode",
+        "path",
+        "uid",
+    }
+    kind = value.get("kind")
+    extra = (
+        {"sha256", "size"}
+        if kind == "regular"
+        else {"target"}
+        if kind == "symlink"
+        else set()
+    )
+    return (
+        value.get("exists") is True
+        and kind in {"directory", "other", "regular", "symlink"}
+        and set(value) == base | extra
+        and _positive_integer(value.get("device"))
+        and _positive_integer(value.get("inode"))
+        and type(value.get("gid")) is int
+        and value["gid"] >= 0
+        and type(value.get("uid")) is int
+        and value["uid"] >= 0
+        and type(value.get("mode")) is int
+        and 0 <= value["mode"] <= 0o7777
+        and (
+            kind != "regular"
+            or (
+                type(value.get("size")) is int
+                and 0 <= value["size"] <= MAX_INPUT_BYTES
+                and re.fullmatch(
+                    r"[0-9a-f]{64}", str(value.get("sha256"))
+                )
+                is not None
+            )
+        )
+        and (
+            kind != "symlink"
+            or (
+                isinstance(value.get("target"), str)
+                and "\0" not in value["target"]
+            )
+        )
+    )
+
+
+def validate_presenter_path_snapshot_evidence(
+    value: Any,
+    *,
+    expected_paths: Sequence[str],
+) -> dict[str, Any]:
+    records = value.get("records") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {"claim_scope", "path_count", "records", "snapshot_sha256"}
+        and value.get("claim_scope")
+        == "complete package-declared path union"
+        and isinstance(records, list)
+        and value.get("path_count") == len(expected_paths)
+        and len(records) == len(expected_paths)
+        and [item.get("path") for item in records if isinstance(item, dict)]
+        == list(expected_paths)
+        and all(
+            _presenter_path_record_valid(record, expected_path=path)
+            for path, record in zip(expected_paths, records)
+        )
+        and value.get("snapshot_sha256")
+        == sha256_bytes(canonical_bytes(records))
+    )
+    require(
+        valid,
+        "PRESENTER_PATH_SNAPSHOT_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"exact_declared_path_snapshot": True},
+        {"snapshot": value},
+    )
+    return dict(value)
+
+
+def validate_presenter_path_delta_evidence(
+    value: Any,
+    *,
+    before: Mapping[str, Any],
+    expected_paths: Sequence[str],
+) -> dict[str, Any]:
+    before_records = before.get("records")
+    changes = value.get("changes") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "after_snapshot_sha256",
+            "before_snapshot_sha256",
+            "changed_count",
+            "changes",
+            "claim_scope",
+            "path_count",
+        }
+        and value.get("claim_scope")
+        == (
+            "actual added/updated/removed delta over complete "
+            "package-declared path union"
+        )
+        and value.get("before_snapshot_sha256")
+        == before.get("snapshot_sha256")
+        and value.get("path_count") == len(expected_paths)
+        and isinstance(before_records, list)
+        and isinstance(changes, list)
+        and value.get("changed_count") == len(changes)
+    )
+    before_by_path = (
+        {item["path"]: item for item in before_records}
+        if isinstance(before_records, list)
+        and all(
+            isinstance(item, dict) and isinstance(item.get("path"), str)
+            for item in before_records
+        )
+        else {}
+    )
+    after_by_path = dict(before_by_path)
+    change_paths: list[str] = []
+    if valid:
+        assert isinstance(changes, list)
+        for change in changes:
+            path = change.get("path") if isinstance(change, dict) else None
+            if not (
+                isinstance(change, dict)
+                and set(change) == {"after", "before", "change", "path"}
+                and isinstance(path, str)
+                and path in before_by_path
+                and change.get("before") == before_by_path[path]
+                and _presenter_path_record_valid(
+                    change.get("after"), expected_path=path
+                )
+            ):
+                valid = False
+                break
+            old = change["before"]
+            new = change["after"]
+            expected_change = (
+                "added"
+                if old.get("exists") is False
+                and new.get("exists") is True
+                else "removed"
+                if old.get("exists") is True
+                and new.get("exists") is False
+                else "updated"
+            )
+            if (
+                change.get("change") != expected_change
+                or old == new
+            ):
+                valid = False
+                break
+            change_paths.append(path)
+            after_by_path[path] = new
+    after_records = [
+        after_by_path[path]
+        for path in expected_paths
+        if path in after_by_path
+    ]
+    after_snapshot = {
+        "claim_scope": "complete package-declared path union",
+        "path_count": len(after_records),
+        "records": after_records,
+        "snapshot_sha256": sha256_bytes(canonical_bytes(after_records)),
+    }
+    if valid:
+        valid = (
+            change_paths == sorted(set(change_paths))
+            and set(after_by_path) == set(expected_paths)
+            and value.get("after_snapshot_sha256")
+            == after_snapshot["snapshot_sha256"]
+            and dict(value)
+            == presenter_path_delta(before, after_snapshot)
+        )
+    require(
+        valid,
+        "PRESENTER_PATH_DELTA_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"exact_before_after_delta": True},
+        {"delta": value},
+    )
+    return dict(value)
 
 
 def clean_environment(
@@ -3914,8 +6274,8 @@ def materialize_workspace(
         vendor = cargo_closure / "vendor"
         cargo_config = (
             "[net]\noffline = true\n\n"
-            "[source.crates-io]\nreplace-with = \"llp0151-r1-vendor\"\n\n"
-            "[source.llp0151-r1-vendor]\n"
+            "[source.crates-io]\nreplace-with = \"llp0151-r2-vendor\"\n\n"
+            "[source.llp0151-r2-vendor]\n"
             f'directory = "{acquire.toml_string_fragment(str(vendor))}"\n'
         ).encode("utf-8")
         acquire.write_file_durable(config, cargo_config, mode=0o600)
@@ -4097,18 +6457,24 @@ def systemd_unit_argv(
     user: str,
     stdout_path: Path | None = None,
     stderr_path: Path | None = None,
+    immutable_protection: bool = False,
 ) -> list[str]:
     require(
-        UNIT_PATTERN.fullmatch(unit) is not None,
+        UNIT_PATTERN.fullmatch(unit) is not None
+        and type(immutable_protection) is bool,
         "UNIT_NAME_INVALID",
         "offline-boundary",
-        {"canonical_unit": True},
-        {"unit": unit},
+        {"canonical_unit": True, "immutable_protection": "boolean"},
+        {
+            "immutable_protection": immutable_protection,
+            "unit": unit,
+        },
     )
     argv = [
         str(systemd_run),
         "--quiet",
         "--wait",
+        "--expand-environment=no",
         f"--unit={unit}",
         "--service-type=exec",
         "--property=PrivateNetwork=yes",
@@ -4119,6 +6485,19 @@ def systemd_unit_argv(
         "--property=StandardInput=null",
         f"--property=User={user}",
     ]
+    if immutable_protection:
+        # @ref LLP 0151#routine-successor-transaction-binding — a package
+        # transaction cannot retain capabilities that can replace or unseal
+        # the exact controller/cache inodes admitted for this fresh profile.
+        # @ref LLP 0147#offline-means-offline — release remains conditional
+        # on live systemd readback, not merely the requested launch argv.
+        argv.extend(
+            (
+                "--property=CapabilityBoundingSet="
+                "~CAP_SYS_ADMIN CAP_LINUX_IMMUTABLE",
+                "--property=AmbientCapabilities=",
+            )
+        )
     if stdout_path is not None:
         argv.append(f"--property=StandardOutput=file:{stdout_path}")
     if stderr_path is not None:
@@ -4126,8 +6505,20 @@ def systemd_unit_argv(
     return [*argv, "--", *command]
 
 
-def systemctl_show_argv(systemctl: Path, unit: str) -> list[str]:
-    return [
+def systemctl_show_argv(
+    systemctl: Path,
+    unit: str,
+    *,
+    immutable_protection: bool = False,
+) -> list[str]:
+    require(
+        type(immutable_protection) is bool,
+        "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+        "offline-boundary",
+        {"immutable_protection": "boolean"},
+        {"immutable_protection": immutable_protection},
+    )
+    argv = [
         str(systemctl),
         "show",
         unit,
@@ -4140,6 +6531,14 @@ def systemctl_show_argv(systemctl: Path, unit: str) -> list[str]:
         "--property=RestrictAddressFamilies",
         "--property=User",
     ]
+    if immutable_protection:
+        argv.extend(
+            (
+                "--property=CapabilityBoundingSet",
+                "--property=AmbientCapabilities",
+            )
+        )
+    return argv
 
 
 def inherited_descriptor_probe() -> dict[str, Any]:
@@ -4278,16 +6677,235 @@ def address_family_probe() -> dict[str, Any]:
     return result
 
 
+def immutable_capability_probe(required: bool) -> dict[str, Any]:
+    """Record the live child's kernel capability state before release."""
+
+    require(
+        type(required) is bool,
+        "BOUNDARY_CAPABILITY_STATUS_INVALID",
+        "offline-boundary",
+        {"required": "boolean"},
+        {"required": required},
+    )
+    status_path = Path("/proc/self/status")
+    try:
+        descriptor = os.open(
+            status_path,
+            os.O_RDONLY
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NOFOLLOW", 0),
+        )
+    except OSError as exc:
+        fail(
+            "BOUNDARY_CAPABILITY_STATUS_INVALID",
+            "offline-boundary",
+            {"proc_status_readable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        chunks: list[bytes] = []
+        total = 0
+        while block := os.read(descriptor, READ_CHUNK):
+            total += len(block)
+            require(
+                total <= MAX_ERROR_BYTES,
+                "BOUNDARY_CAPABILITY_STATUS_INVALID",
+                "offline-boundary",
+                {"maximum_bytes": MAX_ERROR_BYTES},
+                {"bytes": total},
+            )
+            chunks.append(block)
+    finally:
+        os.close(descriptor)
+    try:
+        lines = b"".join(chunks).decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        fail(
+            "BOUNDARY_CAPABILITY_STATUS_INVALID",
+            "offline-boundary",
+            {"ascii": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    values: dict[str, int] = {}
+    wanted = {"CapAmb", "CapBnd", "CapEff", "CapPrm", "NoNewPrivs"}
+    for line in lines:
+        key, separator, raw_value = line.partition(":")
+        if key not in wanted:
+            continue
+        require(
+            separator == ":" and key not in values,
+            "BOUNDARY_CAPABILITY_STATUS_INVALID",
+            "offline-boundary",
+            {"unique_status_fields": sorted(wanted)},
+            {"line": line},
+        )
+        value = raw_value.strip()
+        try:
+            values[key] = int(
+                value,
+                10 if key == "NoNewPrivs" else 16,
+            )
+        except ValueError:
+            fail(
+                "BOUNDARY_CAPABILITY_STATUS_INVALID",
+                "offline-boundary",
+                {"capability_sets": "hex", "NoNewPrivs": "decimal"},
+                {"line": line},
+            )
+    forbidden_mask = (1 << CAP_LINUX_IMMUTABLE) | (1 << CAP_SYS_ADMIN)
+    required_sets = ("CapBnd", "CapEff", "CapPrm")
+    absent = all(
+        values.get(name, forbidden_mask) & forbidden_mask == 0
+        for name in required_sets
+    )
+    ambient = values.get("CapAmb")
+    no_new_privs = values.get("NoNewPrivs")
+    require(
+        all(name in values for name in required_sets)
+        and (ambient is None or ambient == 0)
+        and (no_new_privs is None or no_new_privs == 1)
+        and (not required or absent),
+        "BOUNDARY_IMMUTABILITY_CAPABILITIES_PRESENT",
+        "offline-boundary",
+        {
+            "CapAmb": [None, 0],
+            "NoNewPrivs": [None, 1],
+            "required": required,
+            "cap_linux_immutable": False,
+            "cap_sys_admin": False,
+        },
+        {
+            "forbidden_absent": absent,
+            "sets": values,
+        },
+    )
+    evidence = {
+        "forbidden": ["CAP_LINUX_IMMUTABLE", "CAP_SYS_ADMIN"],
+        "forbidden_absent": absent,
+        "no_new_privs": no_new_privs,
+        "required": required,
+        "sets": {
+            key: (
+                None
+                if key not in values
+                else f"{values[key]:016x}"
+            )
+            for key in ("CapAmb", "CapBnd", "CapEff", "CapPrm")
+        },
+        "status": "PASS",
+    }
+    validate_immutable_capability_evidence(evidence, required=required)
+    return evidence
+
+
+def validate_immutable_capability_evidence(
+    value: Any,
+    *,
+    required: bool,
+) -> dict[str, Any]:
+    """Recompute the capability verdict rather than trusting child booleans."""
+
+    sets = value.get("sets") if isinstance(value, dict) else None
+    schema_valid = (
+        type(required) is bool
+        and isinstance(value, dict)
+        and set(value)
+        == {
+            "forbidden",
+            "forbidden_absent",
+            "no_new_privs",
+            "required",
+            "sets",
+            "status",
+        }
+        and value.get("forbidden")
+        == ["CAP_LINUX_IMMUTABLE", "CAP_SYS_ADMIN"]
+        and type(value.get("forbidden_absent")) is bool
+        and value.get("required") is required
+        and value.get("status") == "PASS"
+        and (
+            value.get("no_new_privs") is None
+            or type(value.get("no_new_privs")) is int
+        )
+        and isinstance(sets, dict)
+        and set(sets) == {"CapAmb", "CapBnd", "CapEff", "CapPrm"}
+        and all(
+            isinstance(sets.get(name), str)
+            and re.fullmatch(r"[0-9a-f]{16,64}", sets[name]) is not None
+            for name in ("CapBnd", "CapEff", "CapPrm")
+        )
+        and (
+            sets.get("CapAmb") is None
+            or (
+                isinstance(sets.get("CapAmb"), str)
+                and re.fullmatch(r"[0-9a-f]{16,64}", sets["CapAmb"])
+                is not None
+            )
+        )
+    )
+    parsed: dict[str, int] = {}
+    if schema_valid:
+        assert isinstance(sets, dict)
+        parsed = {
+            name: int(sets[name], 16)
+            for name in ("CapBnd", "CapEff", "CapPrm")
+        }
+        if sets.get("CapAmb") is not None:
+            parsed["CapAmb"] = int(sets["CapAmb"], 16)
+    forbidden_mask = (1 << CAP_LINUX_IMMUTABLE) | (1 << CAP_SYS_ADMIN)
+    absent = bool(parsed) and all(
+        parsed[name] & forbidden_mask == 0
+        for name in ("CapBnd", "CapEff", "CapPrm")
+    )
+    valid = (
+        schema_valid
+        and value.get("forbidden_absent") is absent
+        and (not required or absent)
+        and (
+            "CapAmb" not in parsed
+            or parsed["CapAmb"] == 0
+        )
+        and (
+            value.get("no_new_privs") is None
+            or value.get("no_new_privs") == 1
+        )
+    )
+    require(
+        valid,
+        "OFFLINE_HANDSHAKE_CAPABILITY_MISMATCH",
+        "offline-boundary",
+        {
+            "ambient_zero_if_represented": True,
+            "forbidden_absent": required,
+            "no_new_privs_if_represented": 1,
+            "required": required,
+        },
+        {"capabilities": value},
+    )
+    return value
+
+
 def validate_boundary_handshake(
     handshake: Any,
     main_pid: int,
     unit: str,
     *,
     python_identity: Mapping[str, Any],
+    expected_environment_sha256: str | None = None,
+    immutable_protection: bool = False,
 ) -> dict[str, Any]:
     stdio = handshake.get("stdio") if isinstance(handshake, dict) else None
     families = (
         handshake.get("address_families") if isinstance(handshake, dict) else None
+    )
+    capabilities = (
+        handshake.get("immutable_capabilities")
+        if isinstance(handshake, dict)
+        else None
+    )
+    validate_immutable_capability_evidence(
+        capabilities,
+        required=immutable_protection,
     )
     network_names = ("AF_INET", "AF_INET6", "AF_NETLINK")
     # @ref LLP 0147#offline-means-offline — terminal evidence must reproduce
@@ -4303,6 +6921,9 @@ def validate_boundary_handshake(
             "executable_device",
             "executable_inode",
             "executable_sha256",
+            "environment_sha256",
+            "format",
+            "immutable_capabilities",
             "network_namespace",
             "nonstdio_descriptors",
             "pid",
@@ -4312,11 +6933,22 @@ def validate_boundary_handshake(
             "unit",
         }
         and handshake.get("pid") == main_pid
+        and handshake.get("format")
+        == "expose-offline-boundary-handshake-v2"
         and handshake.get("unit") == unit
         and handshake.get("executable") == python_identity.get("path")
         and handshake.get("executable_sha256") == python_identity.get("sha256")
         and handshake.get("executable_device") == python_identity.get("device")
         and handshake.get("executable_inode") == python_identity.get("inode")
+        and re.fullmatch(
+            r"[0-9a-f]{64}", handshake.get("environment_sha256", "")
+        )
+        is not None
+        and (
+            expected_environment_sha256 is None
+            or handshake.get("environment_sha256")
+            == expected_environment_sha256
+        )
         and _positive_integer(handshake.get("executable_device"))
         and _positive_integer(handshake.get("executable_inode"))
         and isinstance(handshake.get("network_namespace"), str)
@@ -4373,8 +7005,29 @@ def validate_boundary_handshake(
     return handshake
 
 
+def boundary_receipt_v1_projection(
+    handshake: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Preserve the frozen receipt-v1 nested boundary projection."""
+
+    return {
+        key: value
+        for key, value in handshake.items()
+        if key
+        not in {
+            "environment_sha256",
+            "format",
+            "immutable_capabilities",
+        }
+    }
+
+
 def validate_active_systemd_property_map(
-    fields: Any, expected_user: str, expected_unit: str
+    fields: Any,
+    expected_user: str,
+    expected_unit: str,
+    *,
+    immutable_protection: bool = False,
 ) -> dict[str, str]:
     """Validate the exact active-unit readback retained by the runner."""
 
@@ -4384,9 +7037,39 @@ def validate_active_systemd_property_map(
         "ControlGroup": f"/system.slice/{expected_unit}.service",
         "User": expected_user,
     }
+    capability_keys = (
+        {"AmbientCapabilities", "CapabilityBoundingSet"}
+        if immutable_protection
+        else set()
+    )
+    bounding_tokens: list[str] = []
+    if isinstance(fields, dict) and immutable_protection:
+        raw_bounding = fields.get("CapabilityBoundingSet")
+        if isinstance(raw_bounding, str):
+            bounding_tokens = raw_bounding.split()
+    forbidden = {"cap_linux_immutable", "cap_sys_admin"}
+    capability_readback_valid = (
+        not immutable_protection
+        or (
+            isinstance(fields, dict)
+            and fields.get("AmbientCapabilities") == ""
+            and len(bounding_tokens) == len(set(bounding_tokens))
+            and all(
+                re.fullmatch(r"cap_[a-z0-9_]+", token) is not None
+                for token in bounding_tokens
+            )
+            and forbidden.isdisjoint(bounding_tokens)
+        )
+    )
+    # @ref LLP 0151#routine-successor-transaction-binding — package
+    # boundaries join the r2 launch request to systemd's positive live
+    # capability set before the child can execute admitted bytes.
+    # @ref LLP 0147#offline-means-offline — requested properties alone never
+    # satisfy the pre-release systemd admission readback.
     valid = (
-        isinstance(fields, dict)
-        and set(fields) == {*expected, "MainPID"}
+        type(immutable_protection) is bool
+        and isinstance(fields, dict)
+        and set(fields) == {*expected, "MainPID", *capability_keys}
         and all(
             isinstance(key, str) and isinstance(value, str)
             for key, value in fields.items()
@@ -4394,19 +7077,36 @@ def validate_active_systemd_property_map(
         and all(fields.get(key) == value for key, value in expected.items())
         and fields.get("MainPID", "").isdigit()
         and int(fields["MainPID"]) > 1
+        and capability_readback_valid
     )
     require(
         valid,
         "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
         "offline-boundary",
-        {**expected, "MainPID": "integer > 1"},
+        {
+            **expected,
+            "AmbientCapabilities": (
+                "" if immutable_protection else "not requested"
+            ),
+            "CapabilityBoundingSet": (
+                "positive set without cap_linux_immutable or cap_sys_admin"
+                if immutable_protection
+                else "not requested"
+            ),
+            "MainPID": "integer > 1",
+            "immutable_protection": immutable_protection,
+        },
         fields if isinstance(fields, dict) else {"properties": fields},
     )
     return fields
 
 
 def parse_systemd_properties(
-    raw: bytes, expected_user: str, expected_unit: str
+    raw: bytes,
+    expected_user: str,
+    expected_unit: str,
+    *,
+    immutable_protection: bool = False,
 ) -> dict[str, Any]:
     try:
         lines = raw.decode("ascii").splitlines()
@@ -4436,7 +7136,10 @@ def parse_systemd_properties(
         )
         fields[key] = value
     return validate_active_systemd_property_map(
-        fields, expected_user, expected_unit
+        fields,
+        expected_user,
+        expected_unit,
+        immutable_protection=immutable_protection,
     )
 
 
@@ -4898,6 +7601,8 @@ def validate_offline_boundary_evidence(
     expected_argv: Sequence[str],
     expected_unit_user: str,
     expected_returncode: int = 0,
+    expected_environment: Mapping[str, str] | None = None,
+    immutable_protection: bool = False,
 ) -> dict[str, Any]:
     """Reconstruct one complete active-to-terminal offline boundary."""
 
@@ -4918,6 +7623,8 @@ def validate_offline_boundary_evidence(
         if isinstance(properties, dict)
         else None
     )
+    stdout_value = process.get("stdout") if isinstance(process, dict) else None
+    stderr_value = process.get("stderr") if isinstance(process, dict) else None
     active_keys = {
         "ActiveState",
         "ControlGroup",
@@ -4928,6 +7635,10 @@ def validate_offline_boundary_evidence(
         "RestrictAddressFamilies",
         "User",
     }
+    if immutable_protection:
+        active_keys.update(
+            {"AmbientCapabilities", "CapabilityBoundingSet"}
+        )
     valid = (
         isinstance(process, dict)
         and set(process)
@@ -4946,6 +7657,12 @@ def validate_offline_boundary_evidence(
         and process.get("argv") == list(expected_argv)
         and type(process.get("returncode")) is int
         and process.get("returncode") == expected_returncode
+        and isinstance(stdout_value, str)
+        and isinstance(stderr_value, str)
+        and process.get("stdout_sha256")
+        == sha256_bytes(stdout_value.encode("utf-8"))
+        and process.get("stderr_sha256")
+        == sha256_bytes(stderr_value.encode("utf-8"))
         and isinstance(properties, dict)
         and set(properties)
         == {
@@ -5002,7 +7719,10 @@ def validate_offline_boundary_evidence(
         key: properties[key] for key in active_keys
     }
     validate_active_systemd_property_map(
-        active_properties, expected_unit_user, unit
+        active_properties,
+        expected_unit_user,
+        unit,
+        immutable_protection=immutable_protection,
     )
     main_pid = int(active_properties["MainPID"])
     validate_boundary_handshake(
@@ -5010,6 +7730,16 @@ def validate_offline_boundary_evidence(
         main_pid,
         unit,
         python_identity=python_identity,
+        expected_environment_sha256=(
+            sha256_bytes(
+                canonical_bytes(
+                    boundary_command_environment(expected_environment, unit)
+                )
+            )
+            if expected_environment is not None
+            else None
+        ),
+        immutable_protection=immutable_protection,
     )
     teardown = properties["teardown"]
     validate_offline_unit_teardown_record(teardown, unit=unit)
@@ -6717,7 +9447,12 @@ def capture_window_by_id(
     }
 
 
-def operator_confirmation(prompt: str, expected: str) -> dict[str, Any]:
+def operator_confirmation(
+    prompt: str,
+    expected: str,
+    *,
+    failure_code: str = "OPERATOR_ATTESTATION_REJECTED",
+) -> dict[str, Any]:
     print(prompt, flush=True)
     try:
         response = input().strip()
@@ -6725,7 +9460,7 @@ def operator_confirmation(prompt: str, expected: str) -> dict[str, Any]:
         response = ""
     require(
         response == expected,
-        "OPERATOR_ATTESTATION_REJECTED",
+        failure_code,
         "operator-attestation",
         {"response": expected},
         {"response": response},
@@ -7605,12 +10340,393 @@ def read_canonical_receipt_artifact(
     return parsed
 
 
+def validate_recorded_build_context(
+    artifact_root: Path,
+) -> tuple[
+    dict[str, Any],
+    dict[str, Any],
+    dict[str, Any],
+    dict[str, str],
+    dict[str, Any],
+]:
+    """Reconstruct the workspace, toolchain, owner, and clean environment."""
+
+    workspace = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    build_environment = read_canonical_receipt_artifact(
+        artifact_root, "build-environment.v1.json"
+    )
+    paths = workspace.get("paths")
+    owner = build_environment.get("owner")
+    environment = build_environment.get("environment")
+    toolchain = build_environment.get("toolchain")
+    tool_paths = toolchain.get("paths") if isinstance(toolchain, dict) else None
+    tool_roots = toolchain.get("roots") if isinstance(toolchain, dict) else None
+    identities = (
+        toolchain.get("identities") if isinstance(toolchain, dict) else None
+    )
+    expected_toolchain = expected_build_toolchain_static()
+    expected_identity_keys = {
+        "declared_path",
+        "resolved_entry",
+        "sha256",
+        "version_output",
+    }
+    optional_physical_keys = {"resolved_path", "size"}
+    workspace_paths_valid = (
+        isinstance(paths, dict)
+        and set(paths)
+        == {"cargo_home", "manifest", "target", "vendor", "workspace"}
+        and all(
+            isinstance(value, str)
+            and Path(value).is_absolute()
+            and Path(os.path.normpath(value)) == Path(value)
+            for value in paths.values()
+        )
+        and Path(paths["manifest"]).parent == Path(paths["workspace"])
+        and Path(paths["manifest"]).name == "Cargo.toml"
+    )
+    toolchain_valid = (
+        isinstance(toolchain, dict)
+        and set(toolchain) == {"identities", "paths", "roots"}
+        and tool_paths == expected_toolchain["paths"]
+        and tool_roots == expected_toolchain["roots"]
+        and isinstance(identities, dict)
+        and set(identities) == set(expected_toolchain["identities"])
+        and all(
+            isinstance(record, dict)
+            and expected_identity_keys <= set(record)
+            and set(record) <= expected_identity_keys | optional_physical_keys
+            and {
+                key: record.get(key) for key in expected_identity_keys
+            }
+            == expected_toolchain["identities"][name]
+            and (
+                "resolved_path" not in record
+                or (
+                    isinstance(record["resolved_path"], str)
+                    and Path(record["resolved_path"]).is_absolute()
+                    and Path(os.path.normpath(record["resolved_path"]))
+                    == Path(record["resolved_path"])
+                )
+            )
+            and (
+                "size" not in record
+                or (
+                    type(record["size"]) is int
+                    and record["size"] > 0
+                )
+            )
+            for name, record in identities.items()
+        )
+    )
+    owner_valid = (
+        isinstance(owner, dict)
+        and set(owner) == {"gid", "uid", "user"}
+        and owner.get("user") == BUILD_USER
+        and type(owner.get("uid")) is int
+        and type(owner.get("gid")) is int
+        and owner["uid"] >= 0
+        and owner["gid"] >= 0
+    )
+    expected_environment: dict[str, str] | None = None
+    if workspace_paths_valid and toolchain_valid:
+        assert isinstance(paths, dict)
+        assert isinstance(tool_paths, dict)
+        assert isinstance(tool_roots, dict)
+        assert isinstance(identities, dict)
+        recorded_toolchain = BuildToolchain(
+            paths={
+                name: Path(value) for name, value in tool_paths.items()
+            },
+            roots={
+                name: Path(value) for name, value in tool_roots.items()
+            },
+            identities=identities,
+        )
+        expected_environment = clean_environment(
+            Path(paths["cargo_home"]),
+            Path(paths["target"]),
+            Path(paths["workspace"]),
+            recorded_toolchain,
+        )
+    valid = (
+        workspace_paths_valid
+        and toolchain_valid
+        and owner_valid
+        and isinstance(environment, dict)
+        and all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in environment.items()
+        )
+        and environment == expected_environment
+    )
+    require(
+        valid,
+        "RECORDED_BUILD_CONTEXT_INVALID",
+        "evidence-validation",
+        {
+            "clean_environment": True,
+            "fixed_toolchain": expected_toolchain,
+            "workspace_paths": "canonical",
+        },
+        {
+            "environment": environment,
+            "owner": owner,
+            "toolchain": toolchain,
+            "workspace_paths": paths,
+        },
+    )
+    assert isinstance(paths, dict)
+    assert isinstance(owner, dict)
+    assert isinstance(toolchain, dict)
+    assert isinstance(environment, dict)
+    return workspace, paths, owner, environment, toolchain
+
+
+def build_input_locator_evidence(
+    *,
+    expose_root: Path,
+    exact_root: Path,
+    cargo_cas_root: Path,
+    native_cas_root: Path,
+    git: Path,
+    expected_expose_commit: str,
+) -> dict[str, str]:
+    """Record the exact canonical locators passed to the access probe."""
+
+    return {
+        "cargo_cas_root": str(cargo_cas_root),
+        "exact_root": str(exact_root),
+        "expected_expose_commit": expected_expose_commit,
+        "expose_root": str(expose_root),
+        "format": "expose-developer-build-input-locators-v1",
+        "git": str(git),
+        "native_cas_root": str(native_cas_root),
+    }
+
+
+def validate_build_input_locator_value(
+    value: Mapping[str, Any],
+    *,
+    expected_expose_commit: str,
+) -> dict[str, str]:
+    """Validate one exact transaction input-locator record."""
+
+    expected_keys = {
+        "cargo_cas_root",
+        "exact_root",
+        "expected_expose_commit",
+        "expose_root",
+        "format",
+        "git",
+        "native_cas_root",
+    }
+    path_keys = expected_keys - {"expected_expose_commit", "format"}
+    valid = (
+        set(value) == expected_keys
+        and value.get("format")
+        == "expose-developer-build-input-locators-v1"
+        and value.get("expected_expose_commit") == expected_expose_commit
+        and value.get("expose_root") == str(REPOSITORY_ROOT)
+        and all(
+            isinstance(value.get(name), str)
+            and Path(str(value[name])).is_absolute()
+            and Path(os.path.normpath(str(value[name])))
+            == Path(str(value[name]))
+            for name in path_keys
+        )
+    )
+    require(
+        valid,
+        "BUILD_INPUT_LOCATORS_INVALID",
+        "evidence-validation",
+        {
+            "exact_schema": sorted(expected_keys),
+            "expected_expose_commit": expected_expose_commit,
+            "expose_root": str(REPOSITORY_ROOT),
+            "paths": "absolute-normalized",
+        },
+        {"locators": value},
+    )
+    return {name: str(value[name]) for name in sorted(expected_keys)}
+
+
+def validate_build_input_locators(
+    artifact_root: Path,
+    *,
+    expected_expose_commit: str,
+) -> dict[str, str]:
+    """Return the transaction-recorded locators used by the access probe."""
+
+    return validate_build_input_locator_value(
+        read_canonical_receipt_artifact(
+            artifact_root, "build-input-locators.v1.json"
+        ),
+        expected_expose_commit=expected_expose_commit,
+    )
+
+
+def validate_success_build_process_artifacts(
+    artifact_root: Path,
+    controller: Mapping[str, Any],
+    *,
+    expected_expose_commit: str,
+    transaction: str,
+) -> None:
+    """Reconstruct the unprivileged admission probe and exact Cargo build."""
+
+    access = read_canonical_receipt_artifact(
+        artifact_root, "build-user-access.v2.json"
+    )
+    access_raw = read_canonical_receipt_artifact(
+        artifact_root, "build-user-access.raw.v2.json"
+    )
+    build = read_canonical_receipt_artifact(
+        artifact_root, "cargo-build.v2.json"
+    )
+    (
+        _,
+        paths,
+        owner,
+        environment,
+        toolchain,
+    ) = validate_recorded_build_context(
+        artifact_root
+    )
+    locators = validate_build_input_locators(
+        artifact_root,
+        expected_expose_commit=expected_expose_commit,
+    )
+    tool_paths = toolchain["paths"]
+    controller_python = controller.get("python")
+    controller_git = controller.get("git")
+    process = access.get("process")
+    report = access.get("report")
+    access_unit = process.get("unit") if isinstance(process, dict) else None
+    access_argv = process.get("argv") if isinstance(process, dict) else None
+    expected_access_argv = (
+        [
+            controller_python["path"],
+            "-I",
+            str(SCRIPT_PATH),
+            "_build-user-probe",
+            "--expose-root",
+            locators["expose_root"],
+            "--exact-root",
+            locators["exact_root"],
+            "--cargo-cas-root",
+            locators["cargo_cas_root"],
+            "--native-cas-root",
+            locators["native_cas_root"],
+            "--git",
+            locators["git"],
+            "--expected-expose-commit",
+            locators["expected_expose_commit"],
+        ]
+        if isinstance(controller_python, dict)
+        and isinstance(controller_python.get("path"), str)
+        else None
+    )
+    valid_access = (
+        isinstance(process, dict)
+        and access_raw == process
+        and isinstance(report, dict)
+        and isinstance(paths.get("workspace"), str)
+        and isinstance(controller_python, dict)
+        and isinstance(controller_python.get("path"), str)
+        and isinstance(controller_git, dict)
+        and locators["git"] == controller_git.get("path")
+        and isinstance(access_argv, list)
+        and access_argv == expected_access_argv
+        and report
+        == {
+            "effective_gid": owner["gid"],
+            "effective_uid": owner["uid"],
+            "format": "exact-developer-build-user-access-v1",
+            "status": "PASS",
+            "toolchain": toolchain,
+        }
+        and process.get("returncode") == 0
+        and str(process.get("stdout", "")).encode("utf-8")
+        == canonical_bytes(report)
+        and access_unit == transaction_unit(transaction, "access")
+    )
+    require(
+        valid_access,
+        "SUCCESS_BUILD_USER_ACCESS_INVALID",
+        "evidence-validation",
+        {
+            "exact_transaction_role": "access",
+            "input_locator_join": True,
+            "fixed_probe_argv": True,
+            "raw_wrapper_join": True,
+            "report_owner_toolchain_join": True,
+        },
+        {
+            "argv": access_argv,
+            "report": report,
+            "unit": access_unit,
+        },
+    )
+    assert isinstance(process, dict)
+    assert isinstance(access_unit, str)
+    assert isinstance(controller_python, dict)
+    validate_offline_boundary_evidence(
+        process,
+        unit=access_unit,
+        controller_python=controller_python,
+        expected_argv=expected_access_argv,
+        expected_unit_user=BUILD_USER,
+        expected_environment={
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "HOME": paths["workspace"],
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "TZ": "UTC",
+        },
+    )
+
+    build_unit = build.get("unit")
+    valid_build = (
+        isinstance(paths.get("manifest"), str)
+        and isinstance(tool_paths.get("cargo"), str)
+        and isinstance(build_unit, str)
+        and build_unit == transaction_unit(transaction, "build")
+        and build.get("returncode") == 0
+    )
+    require(
+        valid_build,
+        "SUCCESS_CARGO_BUILD_ARTIFACT_INVALID",
+        "evidence-validation",
+        {"exact_transaction_role": "build", "returncode": 0},
+        {"unit": build_unit, "returncode": build.get("returncode")},
+    )
+    assert isinstance(build_unit, str)
+    validate_offline_boundary_evidence(
+        build,
+        unit=build_unit,
+        controller_python=controller_python,
+        expected_argv=cargo_build_argv(
+            Path(str(tool_paths["cargo"])),
+            Path(str(paths["manifest"])),
+        ),
+        expected_unit_user=BUILD_USER,
+        expected_environment=environment,
+    )
+
+
 def validate_success_self_check_artifacts(
     receipt: Mapping[str, Any],
     artifact_root: Path,
     controller_python: Any,
     *,
     expected_expose_commit: str,
+    transaction: str,
 ) -> None:
     """Exact-join the existing v1 self-check evidence at success credit."""
 
@@ -7618,11 +10734,15 @@ def validate_success_self_check_artifacts(
         artifact_root, "self-checks-report.v1.json"
     )
     process = read_canonical_receipt_artifact(
-        artifact_root, "self-checks-process.v1.json"
+        artifact_root, "self-checks-process.v2.json"
     )
     reattestation = read_canonical_receipt_artifact(
         artifact_root, "reattest-after-self-checks.v1.json"
     )
+    workspace = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    workspace_paths = workspace.get("paths")
     admitted_report = validate_self_checks(canonical_bytes(report))
     process_stdout = str(process.get("stdout", "")).encode("utf-8")
     process_stderr = str(process.get("stderr", "")).encode("utf-8")
@@ -7639,9 +10759,11 @@ def validate_success_self_check_artifacts(
         and process_report == report
         and isinstance(unit, str)
         and UNIT_PATTERN.fullmatch(unit) is not None
-        and unit.endswith("-self-checks")
+        and unit == transaction_unit(transaction, "self-checks")
         and isinstance(binary, dict)
         and isinstance(binary.get("path"), str)
+        and isinstance(workspace_paths, dict)
+        and isinstance(workspace_paths.get("workspace"), str)
         and process.get("returncode") == 0
         and process.get("stdout_sha256") == sha256_bytes(process_stdout)
         and process.get("stderr_sha256") == sha256_bytes(process_stderr)
@@ -7667,7 +10789,7 @@ def validate_success_self_check_artifacts(
             "integration_lock": INTEGRATION_LOCK_IDENTITY,
             "ordering_proof_sources": ORDERING_PROOF_IDENTITIES,
             "process_report_join": True,
-            "unit_suffix": "-self-checks",
+            "transaction_role": "self-checks",
         },
         {
             "process_unit": unit,
@@ -7685,17 +10807,26 @@ def validate_success_self_check_artifacts(
             Path(str(binary["path"])), "self-checks"
         ),
         expected_unit_user=BUILD_USER,
+        expected_environment={
+            "HOME": str(workspace_paths["workspace"]),
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+        },
     )
 
 
 def validate_success_cargo_metadata_artifact(
     artifact_root: Path,
     controller_python: Any,
+    *,
+    transaction: str,
 ) -> None:
     """Reconstruct the offline metadata process and its exact feature node."""
 
     process = read_canonical_receipt_artifact(
-        artifact_root, "cargo-metadata.v1.json"
+        artifact_root, "cargo-metadata.v2.json"
     )
     workspace = read_canonical_receipt_artifact(
         artifact_root, "workspace.v1.json"
@@ -7706,6 +10837,7 @@ def validate_success_cargo_metadata_artifact(
     paths = workspace.get("paths")
     toolchain = build_environment.get("toolchain")
     tool_paths = toolchain.get("paths") if isinstance(toolchain, dict) else None
+    environment = build_environment.get("environment")
     unit = process.get("unit")
     stdout = str(process.get("stdout", "")).encode("utf-8")
     stderr = str(process.get("stderr", "")).encode("utf-8")
@@ -7714,9 +10846,10 @@ def validate_success_cargo_metadata_artifact(
         and isinstance(paths.get("manifest"), str)
         and isinstance(tool_paths, dict)
         and isinstance(tool_paths.get("cargo"), str)
+        and isinstance(environment, dict)
         and isinstance(unit, str)
         and UNIT_PATTERN.fullmatch(unit) is not None
-        and unit.endswith("-metadata")
+        and unit == transaction_unit(transaction, "metadata")
         and process.get("returncode") == 0
         and process.get("stdout_sha256") == sha256_bytes(stdout)
         and process.get("stderr_sha256") == sha256_bytes(stderr)
@@ -7741,6 +10874,1668 @@ def validate_success_cargo_metadata_artifact(
             Path(str(paths["manifest"])),
         ),
         expected_unit_user=BUILD_USER,
+        expected_environment=environment,
+    )
+
+
+def validate_presenter_stage_evidence(
+    value: Mapping[str, Any],
+    entries: Sequence[PresenterEntry],
+    *,
+    expected_nlink: int,
+) -> dict[str, Any]:
+    entry_by_name = {entry.filename: entry for entry in entries}
+    records = value.get("records")
+    by_name = (
+        {
+            item.get("filename"): item
+            for item in records
+            if isinstance(item, dict)
+        }
+        if isinstance(records, list)
+        else {}
+    )
+    valid = (
+        set(value)
+        == {
+            "entry_count",
+            "format",
+            "payload_bytes",
+            "records",
+            "root",
+            "root_device",
+            "root_gid",
+            "root_inode",
+            "root_mode",
+            "root_nlink",
+            "root_uid",
+        }
+        and value.get("format")
+        == "expose-developer-presenter-staged-v2"
+        and value.get("entry_count") == PRESENTER_ENTRY_COUNT
+        and value.get("payload_bytes") == PRESENTER_PAYLOAD_BYTES
+        and value.get("root_mode") == "0555"
+        and value.get("root_uid") == 0
+        and value.get("root_gid") == 0
+        and _positive_integer(value.get("root_device"))
+        and _positive_integer(value.get("root_inode"))
+        and _positive_integer(value.get("root_nlink"))
+        and isinstance(records, list)
+        and len(records) == PRESENTER_ENTRY_COUNT
+        and len(by_name) == PRESENTER_ENTRY_COUNT
+        and set(by_name) == set(entry_by_name)
+        and re.fullmatch(
+            r"/run/expose-llp0151-r2-[0-9a-f]{16}/presenter-debs",
+            str(value.get("root")),
+        )
+        is not None
+        and all(
+            set(record)
+            == {
+                "device",
+                "filename",
+                "gid",
+                "inode",
+                "mode",
+                "nlink",
+                "sha256",
+                "size",
+                "uid",
+            }
+            and _positive_integer(record.get("device"))
+            and _positive_integer(record.get("inode"))
+            and record.get("uid") == 0
+            and record.get("gid") == 0
+            and record.get("mode") == 0o444
+            and record.get("nlink") == expected_nlink
+            and record.get("sha256") == entry_by_name[name].sha256
+            and record.get("size") == entry_by_name[name].size
+            for name, record in by_name.items()
+        )
+        and len(
+            {
+                (record.get("device"), record.get("inode"))
+                for record in by_name.values()
+            }
+        )
+        == PRESENTER_ENTRY_COUNT
+        and len({record.get("device") for record in by_name.values()})
+        == 1
+        and {
+            record.get("device") for record in by_name.values()
+        }
+        == {value.get("root_device")}
+    )
+    require(
+        valid,
+        "PRESENTER_STAGE_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"exact_manifest_stage": True},
+        {"stage": value},
+    )
+    return dict(value)
+
+
+def _stage_artifact_without_nlink(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    projected = dict(value)
+    records = value.get("records")
+    projected["records"] = [
+        {
+            key: item
+            for key, item in record.items()
+            if key != "nlink"
+        }
+        for record in records
+        if isinstance(record, dict)
+    ] if isinstance(records, list) else records
+    return projected
+
+
+def validate_presenter_controller_stage_evidence(
+    value: Mapping[str, Any],
+    *,
+    root_control: Path,
+    controller: Mapping[str, Any],
+) -> dict[str, Path]:
+    filenames = {
+        "apt_get": "apt-get",
+        "dpkg": "dpkg",
+        "dpkg_deb": "dpkg-deb",
+        "dpkg_query": "dpkg-query",
+    }
+    records = value.get("controllers")
+    root_identity = value.get("root_identity")
+    valid = (
+        set(value) == {"controllers", "format", "root", "root_identity"}
+        and value.get("format")
+        == "expose-developer-presenter-controllers-v2"
+        and value.get("root") == str(root_control / "controllers")
+        and isinstance(records, dict)
+        and set(records) == set(filenames)
+        and isinstance(root_identity, dict)
+        and set(root_identity)
+        == {
+            "device",
+            "gid",
+            "inode",
+            "kind",
+            "mode",
+            "nlink",
+            "path",
+            "uid",
+        }
+        and root_identity.get("path") == str(root_control / "controllers")
+        and root_identity.get("kind") == "directory"
+        and root_identity.get("uid") == 0
+        and root_identity.get("gid") == 0
+        and root_identity.get("mode") == 0o555
+        and _positive_integer(root_identity.get("device"))
+        and _positive_integer(root_identity.get("inode"))
+        and _positive_integer(root_identity.get("nlink"))
+    )
+    staged_paths: dict[str, Path] = {}
+    staged_identities: list[tuple[int, int]] = []
+    if valid:
+        assert isinstance(records, dict)
+        for name, filename in filenames.items():
+            record = records.get(name)
+            source = record.get("source") if isinstance(record, dict) else None
+            staged = record.get("staged") if isinstance(record, dict) else None
+            expected_profile = PINNED_PRESENTER_CONTROLLERS[name]
+            expected_controller = {
+                key: expected_profile[key]
+                for key in ("path", "sha256", "size")
+            }
+            expected_staged_path = root_control / "controllers" / filename
+            if not (
+                isinstance(record, dict)
+                and set(record) == {"source", "staged", "version"}
+                and record.get("version") == expected_profile["version"]
+                and isinstance(source, dict)
+                and set(source)
+                == {
+                    "device",
+                    "gid",
+                    "inode",
+                    "mode",
+                    "nlink",
+                    "path",
+                    "sha256",
+                    "size",
+                    "uid",
+                }
+                and {
+                    key: source.get(key)
+                    for key in ("path", "sha256", "size")
+                }
+                == expected_controller
+                and controller.get(name) == expected_controller
+                and _positive_integer(source.get("device"))
+                and _positive_integer(source.get("inode"))
+                and _positive_integer(source.get("nlink"))
+                and source.get("uid") == 0
+                and source.get("gid") == 0
+                and source.get("mode") == 0o755
+                and isinstance(staged, dict)
+                and set(staged)
+                == {
+                    "device",
+                    "gid",
+                    "inode",
+                    "mode",
+                    "nlink",
+                    "path",
+                    "sha256",
+                    "size",
+                    "uid",
+                }
+                and staged.get("path") == str(expected_staged_path)
+                and staged.get("sha256") == expected_profile["sha256"]
+                and staged.get("size") == expected_profile["size"]
+                and staged.get("uid") == 0
+                and staged.get("gid") == 0
+                and staged.get("mode") == 0o555
+                and staged.get("nlink") == 1
+                and _positive_integer(staged.get("device"))
+                and _positive_integer(staged.get("inode"))
+            ):
+                valid = False
+                break
+            staged_paths[name] = expected_staged_path
+            staged_identities.append(
+                (int(staged["device"]), int(staged["inode"]))
+            )
+    valid = (
+        valid
+        and len(staged_paths) == len(filenames)
+        and len(set(staged_identities)) == len(staged_identities)
+        and len({device for device, _ in staged_identities}) == 1
+        and {
+            device for device, _ in staged_identities
+        }
+        == {root_identity.get("device")}
+    )
+    require(
+        valid,
+        "PRESENTER_CONTROLLER_STAGE_EVIDENCE_INVALID",
+        "evidence-validation",
+        {
+            "exact_profile_controllers": sorted(filenames),
+            "unique_staged_inodes": True,
+        },
+        {"stage": value, "controller": controller},
+    )
+    return staged_paths
+
+
+def _immutable_identity_projection(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        key: value.get(key)
+        for key in (
+            "device",
+            "gid",
+            "inode",
+            "kind",
+            "mode",
+            "nlink",
+            "path",
+            "uid",
+        )
+    }
+
+
+def validate_presenter_seal_evidence(
+    value: Any,
+    *,
+    label: str,
+    expected_identities: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    records = value.get("records") if isinstance(value, dict) else None
+    by_path = (
+        {
+            item.get("path"): item
+            for item in records
+            if isinstance(item, dict)
+            and isinstance(item.get("path"), str)
+        }
+        if isinstance(records, list)
+        else {}
+    )
+    valid = (
+        isinstance(value, dict)
+        and set(value) == {"format", "label", "records", "status"}
+        and value.get("format")
+        == "expose-developer-presenter-immutable-seal-v2"
+        and value.get("label") == label
+        and value.get("status") == "SEALED"
+        and isinstance(records, list)
+        and len(records) == len(expected_identities)
+        and len(by_path) == len(expected_identities)
+        and set(by_path) == set(expected_identities)
+        and all(
+            set(record)
+            == {
+                "device",
+                "flags",
+                "gid",
+                "immutable",
+                "inode",
+                "kind",
+                "mode",
+                "nlink",
+                "path",
+                "uid",
+            }
+            and record.get("immutable") is True
+            and type(record.get("flags")) is int
+            and bool(record["flags"] & FS_IMMUTABLE_FL)
+            and _immutable_identity_projection(record)
+            == dict(expected_identities[path])
+            for path, record in by_path.items()
+        )
+        and len(
+            {
+                (record.get("device"), record.get("inode"))
+                for record in by_path.values()
+            }
+        )
+        == len(by_path)
+    )
+    require(
+        valid,
+        "PRESENTER_IMMUTABLE_SEAL_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"label": label, "exact_immutable_inode_union": True},
+        {"seal": value},
+    )
+    return dict(value)
+
+
+def validate_presenter_immutable_artifacts(
+    artifact_root: Path,
+    *,
+    controller_stage: Mapping[str, Any],
+    stage_preinstall: Mapping[str, Any],
+    policy_prepared: Mapping[str, Any],
+) -> None:
+    """Join immutable lifetime admission, re-attestation, and teardown."""
+
+    controller_records = controller_stage.get("controllers")
+    controller_root = controller_stage.get("root_identity")
+    stage_records = stage_preinstall.get("records")
+    policy_paths = policy_prepared.get("paths")
+    require(
+        isinstance(controller_records, dict)
+        and isinstance(controller_root, dict)
+        and isinstance(stage_records, list)
+        and isinstance(policy_paths, dict),
+        "PRESENTER_IMMUTABLE_CONTEXT_INVALID",
+        "evidence-validation",
+        {"identity_sources": True},
+        {
+            "controller_records": type(controller_records).__name__,
+            "stage_records": type(stage_records).__name__,
+            "policy_paths": type(policy_paths).__name__,
+        },
+    )
+    assert isinstance(controller_records, dict)
+    assert isinstance(controller_root, dict)
+    assert isinstance(stage_records, list)
+    assert isinstance(policy_paths, dict)
+    controller_expected: dict[str, dict[str, Any]] = {}
+    for record in controller_records.values():
+        staged = record.get("staged") if isinstance(record, dict) else None
+        require(
+            isinstance(staged, dict),
+            "PRESENTER_IMMUTABLE_CONTEXT_INVALID",
+            "evidence-validation",
+            {"staged_controller_identity": True},
+            {"record": record},
+        )
+        assert isinstance(staged, dict)
+        projection = dict(staged)
+        projection.pop("sha256", None)
+        projection.pop("size", None)
+        projection["kind"] = "regular"
+        controller_expected[str(staged["path"])] = projection
+    controller_expected[str(controller_root["path"])] = dict(
+        controller_root
+    )
+
+    stage_root = str(stage_preinstall["root"])
+    package_expected: dict[str, dict[str, Any]] = {}
+    for record in stage_records:
+        require(
+            isinstance(record, dict)
+            and isinstance(record.get("filename"), str),
+            "PRESENTER_IMMUTABLE_CONTEXT_INVALID",
+            "evidence-validation",
+            {"stage_record": True},
+            {"record": record},
+        )
+        assert isinstance(record, dict)
+        path = str(Path(stage_root) / str(record["filename"]))
+        package_expected[path] = {
+            "device": record["device"],
+            "gid": record["gid"],
+            "inode": record["inode"],
+            "kind": "regular",
+            "mode": record["mode"],
+            "nlink": record["nlink"],
+            "path": path,
+            "uid": record["uid"],
+        }
+    package_expected[stage_root] = {
+        "device": stage_preinstall["root_device"],
+        "gid": stage_preinstall["root_gid"],
+        "inode": stage_preinstall["root_inode"],
+        "kind": "directory",
+        "mode": int(str(stage_preinstall["root_mode"]), 8),
+        "nlink": stage_preinstall["root_nlink"],
+        "path": stage_root,
+        "uid": stage_preinstall["root_uid"],
+    }
+    sealed_policy_labels = {
+        "bootstrap",
+        "cache_root",
+        "config",
+        "config_parts",
+        "lists",
+        "netrc",
+        "netrc_parts",
+        "policy_root",
+        "preferences",
+        "preferences_parts",
+        "source_parts",
+        "sources",
+    }
+    require(
+        sealed_policy_labels <= set(policy_paths),
+        "PRESENTER_IMMUTABLE_CONTEXT_INVALID",
+        "evidence-validation",
+        {"sealed_policy_labels": sorted(sealed_policy_labels)},
+        {"policy_labels": sorted(policy_paths)},
+    )
+    for name in sealed_policy_labels:
+        identity = policy_paths[name]
+        require(
+            isinstance(identity, dict)
+            and isinstance(identity.get("path"), str),
+            "PRESENTER_IMMUTABLE_CONTEXT_INVALID",
+            "evidence-validation",
+            {"policy_identity": name},
+            {"identity": identity},
+        )
+        assert isinstance(identity, dict)
+        projection = {
+            key: identity[key]
+            for key in (
+                "device",
+                "gid",
+                "inode",
+                "kind",
+                "mode",
+                "nlink",
+                "path",
+                "uid",
+            )
+        }
+        package_expected[str(identity["path"])] = projection
+
+    controller_seal = validate_presenter_seal_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-controller-seal.v2.json"
+        ),
+        label="presenter-controllers",
+        expected_identities=controller_expected,
+    )
+    package_seal = validate_presenter_seal_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-package-seal.v2.json"
+        ),
+        label="presenter-packages-and-policy",
+        expected_identities=package_expected,
+    )
+    seals = [controller_seal, package_seal]
+    for name, phase in (
+        (
+            "presenter-immutable-preinstall.v2.json",
+            "post-simulation-preinstall",
+        ),
+        ("presenter-immutable-postinstall.v2.json", "post-install"),
+    ):
+        reattested = read_canonical_receipt_artifact(
+            artifact_root, name
+        )
+        require(
+            reattested
+            == {
+                "format": "expose-developer-presenter-seal-set-v2",
+                "phase": phase,
+                "seals": seals,
+                "status": "SEALED",
+            },
+            "PRESENTER_IMMUTABLE_REATTEST_INVALID",
+            "evidence-validation",
+            {"phase": phase, "same_seals": True},
+            {"reattestation": reattested},
+        )
+
+    unseal = read_canonical_receipt_artifact(
+        artifact_root, "presenter-immutable-unseal.v2.json"
+    )
+    unsealed_records = (
+        unseal.get("records") if isinstance(unseal, dict) else None
+    )
+    expected_order = [
+        *reversed(package_seal["records"]),
+        *reversed(controller_seal["records"]),
+    ]
+    valid_unseal = (
+        isinstance(unseal, dict)
+        and set(unseal) == {"format", "records", "status"}
+        and unseal.get("format")
+        == "expose-developer-presenter-immutable-unseal-v2"
+        and unseal.get("status") == "UNSEALED"
+        and isinstance(unsealed_records, list)
+        and len(unsealed_records) == len(expected_order)
+    )
+    if valid_unseal:
+        assert isinstance(unsealed_records, list)
+        for observed, sealed in zip(unsealed_records, expected_order):
+            if not (
+                isinstance(observed, dict)
+                and set(observed) == set(sealed)
+                and _immutable_identity_projection(observed)
+                == _immutable_identity_projection(sealed)
+                and observed.get("immutable") is False
+                and observed.get("flags")
+                == (sealed.get("flags") & ~FS_IMMUTABLE_FL)
+            ):
+                valid_unseal = False
+                break
+    require(
+        valid_unseal,
+        "PRESENTER_IMMUTABLE_UNSEAL_INVALID",
+        "evidence-validation",
+        {"exact_inode_union_unsealed": True},
+        {"unseal": unseal},
+    )
+
+
+def _cache_artifact_without_state(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {key: item for key, item in value.items() if key != "state"}
+
+
+def _apt_cache_immutable_projection(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Project package bytes/inodes, excluding APT's permitted lock file."""
+
+    return {
+        key: value.get(key)
+        for key in (
+            "archive_identity",
+            "archives",
+            "entry_count",
+            "format",
+            "payload_bytes",
+            "records",
+            "stage_root",
+        )
+    }
+
+
+def validate_success_apt_cache_artifact(
+    value: Mapping[str, Any],
+    *,
+    stage: Mapping[str, Any],
+    entries: Sequence[PresenterEntry],
+    archive_path: Path,
+    state: str,
+) -> dict[str, Any]:
+    stage_records = stage.get("records")
+    stage_by_name = (
+        {
+            item.get("filename"): item
+            for item in stage_records
+            if isinstance(item, dict)
+        }
+        if isinstance(stage_records, list)
+        else {}
+    )
+    records = value.get("records")
+    by_name = (
+        {
+            item.get("filename"): item
+            for item in records
+            if isinstance(item, dict)
+        }
+        if isinstance(records, list)
+        else {}
+    )
+    archive_identity = value.get("archive_identity")
+    auxiliary = value.get("auxiliary_records")
+    auxiliary_by_name = (
+        {
+            item.get("name"): item
+            for item in auxiliary
+            if isinstance(item, dict)
+        }
+        if isinstance(auxiliary, list)
+        else {}
+    )
+    expected_auxiliary = (
+        ["lock", "partial"] if state == "post-install" else ["partial"]
+    )
+    partial = auxiliary_by_name.get("partial")
+    lock = auxiliary_by_name.get("lock")
+    entry_by_name = {entry.filename: entry for entry in entries}
+    valid = (
+        set(value)
+        == {
+            "archive_identity",
+            "archives",
+            "auxiliary_entries",
+            "auxiliary_records",
+            "entry_count",
+            "format",
+            "payload_bytes",
+            "records",
+            "stage_root",
+            "state",
+        }
+        and value.get("format")
+        == "expose-developer-presenter-apt-cache-v1"
+        and value.get("state") == state
+        and value.get("entry_count") == PRESENTER_ENTRY_COUNT
+        and value.get("payload_bytes") == PRESENTER_PAYLOAD_BYTES
+        and value.get("stage_root") == stage.get("root")
+        and value.get("archives") == str(archive_path)
+        and isinstance(archive_identity, dict)
+        and set(archive_identity)
+        == {"device", "gid", "inode", "mode", "path", "uid"}
+        and archive_identity.get("path") == str(archive_path)
+        and archive_identity.get("uid") == 0
+        and archive_identity.get("gid") == 0
+        and archive_identity.get("mode") == 0o700
+        and _positive_integer(archive_identity.get("device"))
+        and _positive_integer(archive_identity.get("inode"))
+        and isinstance(records, list)
+        and len(records) == PRESENTER_ENTRY_COUNT
+        and len(by_name) == PRESENTER_ENTRY_COUNT
+        and set(by_name) == set(entry_by_name) == set(stage_by_name)
+        and all(
+            set(record)
+            == {
+                "device",
+                "filename",
+                "gid",
+                "inode",
+                "mode",
+                "nlink",
+                "sha256",
+                "size",
+                "uid",
+            }
+            and record.get("uid") == 0
+            and record.get("gid") == 0
+            and record.get("mode") == 0o444
+            and record.get("nlink") == 2
+            and record.get("device") == archive_identity.get("device")
+            and record.get("device") == stage_by_name[name].get("device")
+            and record.get("inode") == stage_by_name[name].get("inode")
+            and record.get("sha256") == entry_by_name[name].sha256
+            and record.get("size") == entry_by_name[name].size
+            for name, record in by_name.items()
+        )
+        and value.get("auxiliary_entries") == expected_auxiliary
+        and isinstance(auxiliary, list)
+        and len(auxiliary) == len(expected_auxiliary)
+        and set(auxiliary_by_name) == set(expected_auxiliary)
+        and isinstance(partial, dict)
+        and set(partial)
+        == {
+            "device",
+            "entries",
+            "gid",
+            "inode",
+            "kind",
+            "mode",
+            "name",
+            "uid",
+        }
+        and partial.get("kind") == "directory"
+        and partial.get("entries") == []
+        and partial.get("uid") == 0
+        and partial.get("gid") == 0
+        and partial.get("mode") == 0o700
+        and partial.get("device") == archive_identity.get("device")
+        and _positive_integer(partial.get("device"))
+        and _positive_integer(partial.get("inode"))
+        and (
+            state != "post-install"
+            or (
+                isinstance(lock, dict)
+                and set(lock)
+                == {
+                    "device",
+                    "gid",
+                    "inode",
+                    "kind",
+                    "mode",
+                    "name",
+                    "nlink",
+                    "sha256",
+                    "size",
+                    "uid",
+                }
+                and lock.get("kind") == "regular"
+                and lock.get("uid") == 0
+                and lock.get("gid") == 0
+                and lock.get("mode") == 0o640
+                and lock.get("nlink") == 1
+                and lock.get("device") == archive_identity.get("device")
+                and lock.get("size") == 0
+                and lock.get("sha256") == sha256_bytes(b"")
+                and _positive_integer(lock.get("device"))
+                and _positive_integer(lock.get("inode"))
+            )
+        )
+    )
+    require(
+        valid,
+        "SUCCESS_PRESENTER_APT_CACHE_INVALID",
+        "evidence-validation",
+        {
+            "exact_same_inode_cache": PRESENTER_ENTRY_COUNT,
+            "state": state,
+        },
+        {"cache": value},
+    )
+    return dict(value)
+
+
+def validate_success_apt_policy_artifact(
+    value: Mapping[str, Any],
+    *,
+    policy: AptPolicyPaths,
+    state: str,
+) -> dict[str, Any]:
+    cache_root = policy.archives.parent
+    policy_root = policy.bootstrap.parent
+    path_expectations: dict[str, tuple[Path, str, int, Any]] = {
+        "bootstrap": (
+            policy.bootstrap,
+            "regular",
+            0o400,
+            apt_policy_bootstrap_bytes(policy),
+        ),
+        "cache_root": (
+            cache_root,
+            "directory",
+            0o700,
+            ["archives", "lists", "log", "policy"],
+        ),
+        "config": (policy.config, "regular", 0o400, b""),
+        "config_parts": (
+            policy.config_parts,
+            "directory",
+            0o500,
+            [],
+        ),
+        "lists": (
+            policy.lists,
+            "directory",
+            0o700,
+            ["auxfiles", "partial"],
+        ),
+        "lists_auxfiles": (
+            policy.lists / "auxfiles",
+            "directory",
+            0o755,
+            [],
+        ),
+        "lists_partial": (
+            policy.lists / "partial",
+            "directory",
+            0o700,
+            [],
+        ),
+        "log": (policy.log, "directory", 0o700, None),
+        "netrc": (policy.netrc, "regular", 0o400, b""),
+        "netrc_parts": (
+            policy.netrc_parts,
+            "directory",
+            0o500,
+            [],
+        ),
+        "policy_root": (
+            policy_root,
+            "directory",
+            0o700,
+            [
+                "apt.conf",
+                "apt.conf.d",
+                "auth.conf",
+                "auth.conf.d",
+                "bootstrap.conf",
+                "preferences",
+                "preferences.d",
+                "sources.list",
+                "sources.list.d",
+            ],
+        ),
+        "preferences": (
+            policy.preferences,
+            "regular",
+            0o400,
+            b"",
+        ),
+        "preferences_parts": (
+            policy.preferences_parts,
+            "directory",
+            0o500,
+            [],
+        ),
+        "sources": (policy.sources, "regular", 0o400, b""),
+        "source_parts": (
+            policy.source_parts,
+            "directory",
+            0o500,
+            [],
+        ),
+    }
+    paths = value.get("paths")
+    logs = value.get("logs")
+    log_names = (
+        [item.get("name") for item in logs if isinstance(item, dict)]
+        if isinstance(logs, list)
+        else []
+    )
+    valid = (
+        set(value)
+        == {
+            "apt_config_environment",
+            "cache_archives",
+            "format",
+            "logs",
+            "paths",
+            "state",
+        }
+        and value.get("apt_config_environment") == str(policy.bootstrap)
+        and value.get("cache_archives") == str(policy.archives)
+        and value.get("format") == "expose-developer-apt-policy-v2"
+        and value.get("state") == state
+        and isinstance(paths, dict)
+        and set(paths) == set(path_expectations)
+        and isinstance(logs, list)
+        and len(log_names) == len(set(log_names))
+        and set(log_names) <= set(APT_LOG_IDENTITIES)
+        and (state != "prepared" or log_names == [])
+    )
+    if valid:
+        assert isinstance(paths, dict)
+        for label, (expected_path, kind, mode, content) in (
+            path_expectations.items()
+        ):
+            identity = paths.get(label)
+            if not isinstance(identity, dict):
+                valid = False
+                break
+            common = (
+                identity.get("device"),
+                identity.get("inode"),
+                identity.get("uid"),
+                identity.get("gid"),
+                identity.get("mode"),
+                identity.get("path"),
+                identity.get("kind"),
+            )
+            if not (
+                _positive_integer(common[0])
+                and _positive_integer(common[1])
+                and common[2:] == (
+                    0,
+                    0,
+                    mode,
+                    str(expected_path),
+                    kind,
+                )
+            ):
+                valid = False
+                break
+            if kind == "regular":
+                assert isinstance(content, bytes)
+                if not (
+                    set(identity)
+                    == {
+                        "device",
+                        "gid",
+                        "inode",
+                        "kind",
+                        "mode",
+                        "nlink",
+                        "path",
+                        "sha256",
+                        "size",
+                        "uid",
+                    }
+                    and identity.get("size") == len(content)
+                    and identity.get("sha256") == sha256_bytes(content)
+                    and identity.get("nlink") == 1
+                ):
+                    valid = False
+                    break
+            else:
+                expected_entries = (
+                    sorted(log_names) if label == "log" else content
+                )
+                if not (
+                    set(identity)
+                    == {
+                        "device",
+                        "entries",
+                        "gid",
+                        "inode",
+                        "kind",
+                        "mode",
+                        "nlink",
+                        "path",
+                        "uid",
+                    }
+                    and identity.get("entries")
+                    == sorted(expected_entries)
+                    and _positive_integer(identity.get("nlink"))
+                ):
+                    valid = False
+                    break
+    if valid:
+        assert isinstance(paths, dict)
+        path_identities = [
+            (item.get("device"), item.get("inode"))
+            for item in paths.values()
+            if isinstance(item, dict)
+        ]
+        valid = (
+            len(path_identities) == len(path_expectations)
+            and len(set(path_identities)) == len(path_identities)
+            and len({device for device, _ in path_identities}) == 1
+        )
+    if valid:
+        assert isinstance(logs, list)
+        for record in logs:
+            if not isinstance(record, dict):
+                valid = False
+                break
+            name = record.get("name")
+            if not (
+                set(record)
+                == {
+                    "device",
+                    "gid",
+                    "inode",
+                    "mode",
+                    "name",
+                    "nlink",
+                    "path",
+                    "sha256",
+                    "size",
+                    "uid",
+                }
+                and isinstance(name, str)
+                and record.get("path") == str(policy.log / name)
+                and record.get("uid") == 0
+                and name in APT_LOG_IDENTITIES
+                and record.get("gid")
+                == APT_LOG_IDENTITIES[name][0]
+                and record.get("device")
+                == paths["log"].get("device")
+                and type(record.get("mode")) is int
+                and record["mode"] == APT_LOG_IDENTITIES[name][1]
+                and record.get("nlink") == 1
+                and _positive_integer(record.get("device"))
+                and _positive_integer(record.get("inode"))
+                and type(record.get("size")) is int
+                and 0 <= record["size"] <= MAX_OUTPUT_BYTES
+                and re.fullmatch(
+                    r"[0-9a-f]{64}", str(record.get("sha256"))
+                )
+                is not None
+            ):
+                valid = False
+                break
+    require(
+        valid,
+        "SUCCESS_APT_POLICY_INVALID",
+        "evidence-validation",
+        {"closed_private_policy": True, "state": state},
+        {"policy": value},
+    )
+    return dict(value)
+
+
+def validate_success_presenter_install_artifacts(
+    receipt: Mapping[str, Any],
+    artifact_root: Path,
+    controller: Mapping[str, Any],
+    *,
+    root_control: Path,
+    transaction: str,
+) -> None:
+    """Reconstruct the exact staged-inode/private-cache APT transaction."""
+
+    manifest_raw = verify_identity(
+        REPOSITORY_ROOT / PRESENTER_MANIFEST,
+        PRESENTER_MANIFEST_SIZE,
+        PRESENTER_MANIFEST_SHA256,
+        "presenter manifest",
+    )
+    _, entries = parse_presenter_manifest(manifest_raw)
+    entry_by_name = {entry.filename: entry for entry in entries}
+    stage = read_canonical_receipt_artifact(
+        artifact_root, "presenter-stage.v2.json"
+    )
+    stage_preinstall = read_canonical_receipt_artifact(
+        artifact_root, "presenter-stage-preinstall.v2.json"
+    )
+    stage_postinstall = read_canonical_receipt_artifact(
+        artifact_root, "presenter-stage-postinstall.v2.json"
+    )
+    control = read_canonical_receipt_artifact(
+        artifact_root, "presenter-control.v2.json"
+    )
+    control_raw = read_canonical_receipt_artifact(
+        artifact_root, "presenter-control-process.raw.v2.json"
+    )
+    prepared_cache = read_canonical_receipt_artifact(
+        artifact_root, "presenter-apt-cache.v1.json"
+    )
+    preinstall_cache = read_canonical_receipt_artifact(
+        artifact_root, "presenter-apt-cache-preinstall.v1.json"
+    )
+    final_cache = read_canonical_receipt_artifact(
+        artifact_root, "presenter-apt-cache-poststate.v1.json"
+    )
+    policy_evidence = read_canonical_receipt_artifact(
+        artifact_root, "apt-policy.v2.json"
+    )
+    policy_preinstall = read_canonical_receipt_artifact(
+        artifact_root, "apt-policy-preinstall.v2.json"
+    )
+    policy_poststate = read_canonical_receipt_artifact(
+        artifact_root, "apt-policy-poststate.v2.json"
+    )
+    environment_evidence = read_canonical_receipt_artifact(
+        artifact_root, "presenter-environment.v2.json"
+    )
+    simulation_raw = read_canonical_receipt_artifact(
+        artifact_root, "apt-simulation.raw.v2.json"
+    )
+    simulation = read_canonical_receipt_artifact(
+        artifact_root, "apt-simulation.v2.json"
+    )
+    installation_attempt = read_canonical_receipt_artifact(
+        artifact_root, "apt-install-attempt.v2.json"
+    )
+    installation_raw = read_canonical_receipt_artifact(
+        artifact_root, "apt-install.raw.v2.json"
+    )
+    installation = read_canonical_receipt_artifact(
+        artifact_root, "apt-install.v2.json"
+    )
+    dpkg_prestate_raw = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-prestate.raw.v2.json"
+    )
+    dpkg_prestate = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-prestate.v2.json"
+    )
+    dpkg_poststate_raw = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-poststate.raw.v2.json"
+    )
+    dpkg_poststate = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-poststate.v1.json"
+    )
+    dpkg_audit_raw = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-audit.raw.v2.json"
+    )
+    presenter_poststate = read_canonical_receipt_artifact(
+        artifact_root, "presenter-poststate.v2.json"
+    )
+
+    stage = validate_presenter_stage_evidence(
+        stage, entries, expected_nlink=1
+    )
+    stage_preinstall = validate_presenter_stage_evidence(
+        stage_preinstall, entries, expected_nlink=2
+    )
+    stage_postinstall = validate_presenter_stage_evidence(
+        stage_postinstall, entries, expected_nlink=2
+    )
+    stage_root_control = (
+        Path(stage["root"]).parent
+        if isinstance(stage.get("root"), str)
+        else Path("/")
+    )
+    require(
+        stage_root_control == root_control
+        and transaction_from_root_control(str(stage_root_control))
+        == transaction,
+        "SUCCESS_PRESENTER_TRANSACTION_ROOT_INVALID",
+        "evidence-validation",
+        {
+            "root_control": str(root_control),
+            "transaction": transaction,
+        },
+        {
+            "stage_root_control": str(stage_root_control),
+        },
+    )
+    controller_stage = read_canonical_receipt_artifact(
+        artifact_root, "presenter-controllers.v2.json"
+    )
+    staged_controller_paths = (
+        validate_presenter_controller_stage_evidence(
+            controller_stage,
+            root_control=root_control,
+            controller=controller,
+        )
+    )
+    valid_stage = (
+        _stage_artifact_without_nlink(stage_preinstall)
+        == _stage_artifact_without_nlink(stage)
+        and stage_postinstall == stage_preinstall
+    )
+    require(
+        valid_stage,
+        "SUCCESS_PRESENTER_STAGE_INVALID",
+        "evidence-validation",
+        {
+            "exact_manifest_stage": True,
+            "preinstall_and_postinstall_same": True,
+        },
+        {
+            "stage": stage,
+            "preinstall_same_except_nlink": (
+                _stage_artifact_without_nlink(stage_preinstall)
+                == _stage_artifact_without_nlink(stage)
+            ),
+            "postinstall_same": (
+                stage_postinstall == stage_preinstall
+            ),
+        },
+    )
+
+    report = control.get("report") if isinstance(control, dict) else None
+    identity_values = (
+        report.get("identities") if isinstance(report, dict) else None
+    )
+    identities = (
+        tuple(
+            sorted(
+                PackageIdentity(
+                    package=item["package"],
+                    version=item["version"],
+                    architecture=item["architecture"],
+                    filename=item["filename"],
+                )
+                for item in identity_values
+                if isinstance(item, dict)
+                and set(item)
+                == {"architecture", "filename", "package", "version"}
+            )
+        )
+        if isinstance(identity_values, list)
+        else ()
+    )
+    valid_control = (
+        isinstance(report, dict)
+        and set(report)
+        == {
+            "declared_path_inventory",
+            "format",
+            "helper_environment",
+            "identities",
+            "status",
+        }
+        and report.get("format")
+        == "expose-developer-presenter-control-identities-v2"
+        and report.get("status") == "PASS"
+        and report.get("helper_environment")
+        == {
+            "environment": presenter_helper_environment(),
+            "helper_path_class": "ambient Ubuntu developer-control",
+            **NONCREDIT_FIELDS,
+        }
+        and len(identities) == PRESENTER_ENTRY_COUNT
+        and len({item.filename for item in identities})
+        == PRESENTER_ENTRY_COUNT
+        and {item.filename for item in identities} == set(entry_by_name)
+        and len({item.package for item in identities})
+        == PRESENTER_ENTRY_COUNT
+        and all(
+            PACKAGE_NAME.fullmatch(item.package) is not None
+            and PACKAGE_VERSION.fullmatch(item.version) is not None
+            and PACKAGE_ARCH.fullmatch(item.architecture) is not None
+            and apt_cache_filename(item) == item.filename
+            for item in identities
+        )
+    )
+    declared_paths = validate_presenter_declared_path_inventory(
+        report.get("declared_path_inventory")
+        if isinstance(report, dict)
+        else None,
+        entries,
+    )
+    path_inventory = read_canonical_receipt_artifact(
+        artifact_root, "presenter-path-inventory.v2.json"
+    )
+    require(
+        valid_control
+        and path_inventory
+        == report.get("declared_path_inventory")
+        and tuple(path_inventory.get("paths", ())) == declared_paths,
+        "SUCCESS_PRESENTER_CONTROL_INVALID",
+        "evidence-validation",
+        {"exact_unique_control_identities": PRESENTER_ENTRY_COUNT},
+        {"report": report},
+    )
+    workspace = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    workspace_paths = workspace.get("paths")
+    control_process = control.get("process")
+    control_unit = (
+        control_process.get("unit")
+        if isinstance(control_process, dict)
+        else None
+    )
+    control_stdout = (
+        str(control_process.get("stdout", "")).encode("utf-8")
+        if isinstance(control_process, dict)
+        else b""
+    )
+    controller_python = controller.get("python")
+    require(
+        isinstance(control_process, dict)
+        and control_raw == control_process
+        and isinstance(control_unit, str)
+        and UNIT_PATTERN.fullmatch(control_unit) is not None
+        and control_unit.endswith("-deb-control")
+        and control_process.get("returncode") == 0
+        and control_stdout == canonical_bytes(report)
+        and isinstance(workspace_paths, dict)
+        and isinstance(workspace_paths.get("workspace"), str)
+        and isinstance(controller_python, dict)
+        and isinstance(controller_python.get("path"), str)
+        and control_unit
+        == transaction_unit(transaction, "deb-control"),
+        "SUCCESS_PRESENTER_CONTROL_PROCESS_INVALID",
+        "evidence-validation",
+        {"exact_control_boundary": True},
+        {"unit": control_unit},
+    )
+    assert isinstance(control_process, dict)
+    assert isinstance(control_unit, str)
+    assert isinstance(workspace_paths, dict)
+    assert isinstance(controller_python, dict)
+    validate_offline_boundary_evidence(
+        control_process,
+        unit=control_unit,
+        controller_python=controller_python,
+        expected_argv=[
+            str(controller_python["path"]),
+            "-I",
+            str(SCRIPT_PATH),
+            "_presenter-control-probe",
+            "--expose-root",
+            str(REPOSITORY_ROOT),
+            "--staged-root",
+            str(stage["root"]),
+            "--dpkg-deb",
+            str(staged_controller_paths["dpkg_deb"]),
+        ],
+        expected_unit_user=BUILD_USER,
+        expected_environment={
+            "HOME": str(workspace_paths["workspace"]),
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "TZ": "UTC",
+        },
+        immutable_protection=True,
+    )
+
+    archive_identity = prepared_cache.get("archive_identity")
+    archive_path = (
+        Path(archive_identity["path"])
+        if isinstance(archive_identity, dict)
+        and isinstance(archive_identity.get("path"), str)
+        else Path("/")
+    )
+    require(
+        archive_path == root_control / "apt-cache" / "archives",
+        "SUCCESS_PRESENTER_APT_CACHE_PATH_INVALID",
+        "evidence-validation",
+        {"archive_path": str(root_control / "apt-cache" / "archives")},
+        {"archive_path": str(archive_path)},
+    )
+    prepared_cache = validate_success_apt_cache_artifact(
+        prepared_cache,
+        stage=stage,
+        entries=entries,
+        archive_path=archive_path,
+        state="prepared",
+    )
+    preinstall_cache = validate_success_apt_cache_artifact(
+        preinstall_cache,
+        stage=stage,
+        entries=entries,
+        archive_path=archive_path,
+        state="post-simulation-preinstall",
+    )
+    final_cache = validate_success_apt_cache_artifact(
+        final_cache,
+        stage=stage,
+        entries=entries,
+        archive_path=archive_path,
+        state="post-install",
+    )
+    prepared_cache_projection = _cache_artifact_without_state(
+        prepared_cache
+    )
+    require(
+        _cache_artifact_without_state(preinstall_cache)
+        == prepared_cache_projection
+        and final_cache.get("archive_identity")
+        == prepared_cache.get("archive_identity")
+        and final_cache.get("records") == prepared_cache.get("records")
+        and (
+            final_cache.get("auxiliary_records", [None])[-1]
+            == prepared_cache.get("auxiliary_records", [None])[-1]
+        ),
+        "SUCCESS_PRESENTER_APT_CACHE_PHASE_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "prepared_preinstall_identical": True,
+            "postinstall_main_records_identical": True,
+            "partial_identity_identical": True,
+        },
+        {
+            "prepared_preinstall_identical": (
+                _cache_artifact_without_state(preinstall_cache)
+                == prepared_cache_projection
+            ),
+            "postinstall_main_records_identical": (
+                final_cache.get("records")
+                == prepared_cache.get("records")
+            ),
+        },
+    )
+
+    cache_root = root_control / "apt-cache"
+    expected_policy = AptPolicyPaths(
+        archives=cache_root / "archives",
+        bootstrap=cache_root / "policy" / "bootstrap.conf",
+        config=cache_root / "policy" / "apt.conf",
+        config_parts=cache_root / "policy" / "apt.conf.d",
+        dpkg=staged_controller_paths["dpkg"],
+        lists=cache_root / "lists",
+        log=cache_root / "log",
+        netrc=cache_root / "policy" / "auth.conf",
+        netrc_parts=cache_root / "policy" / "auth.conf.d",
+        preferences=cache_root / "policy" / "preferences",
+        preferences_parts=cache_root / "policy" / "preferences.d",
+        sources=cache_root / "policy" / "sources.list",
+        source_parts=cache_root / "policy" / "sources.list.d",
+    )
+    policy_evidence = validate_success_apt_policy_artifact(
+        policy_evidence,
+        policy=expected_policy,
+        state="prepared",
+    )
+    policy_preinstall = validate_success_apt_policy_artifact(
+        policy_preinstall,
+        policy=expected_policy,
+        state="post-simulation-preinstall",
+    )
+    policy_poststate = validate_success_apt_policy_artifact(
+        policy_poststate,
+        policy=expected_policy,
+        state="post-install",
+    )
+    require(
+        _apt_policy_immutable_projection(policy_preinstall)
+        == _apt_policy_immutable_projection(policy_evidence)
+        and _apt_policy_immutable_projection(policy_poststate)
+        == _apt_policy_immutable_projection(policy_evidence)
+        and policy_evidence.get("logs") == []
+        and {
+            item.get("name")
+            for item in policy_preinstall.get("logs", [])
+            if isinstance(item, dict)
+        }
+        <= {
+            item.get("name")
+            for item in policy_poststate.get("logs", [])
+            if isinstance(item, dict)
+        },
+        "SUCCESS_APT_POLICY_PHASE_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "immutable_policy_same_all_phases": True,
+            "preinstall_logs_retained_postinstall": True,
+        },
+        {
+            "prepared_preinstall": (
+                _apt_policy_immutable_projection(policy_preinstall)
+                == _apt_policy_immutable_projection(policy_evidence)
+            ),
+            "prepared_postinstall": (
+                _apt_policy_immutable_projection(policy_poststate)
+                == _apt_policy_immutable_projection(policy_evidence)
+            ),
+            "preinstall_logs": policy_preinstall.get("logs"),
+            "postinstall_logs": policy_poststate.get("logs"),
+        },
+    )
+    validate_presenter_immutable_artifacts(
+        artifact_root,
+        controller_stage=controller_stage,
+        stage_preinstall=stage_preinstall,
+        policy_prepared=policy_evidence,
+    )
+    package_environment = presenter_package_environment()
+    apt_environment = {
+        **package_environment,
+        "APT_CONFIG": str(expected_policy.bootstrap),
+    }
+    require(
+        environment_evidence
+        == {
+            "apt_environment": apt_environment,
+            "complete_exec_set_observed": False,
+            "environment": package_environment,
+            "maintainer_script_path_class": "ambient Ubuntu developer-control",
+        },
+        "SUCCESS_APT_ENVIRONMENT_INVALID",
+        "evidence-validation",
+        {"effective_apt_config": str(expected_policy.bootstrap)},
+        environment_evidence,
+    )
+
+    simulation_unit = simulation_raw.get("unit")
+    install_unit = installation_raw.get("unit")
+    require(
+        isinstance(simulation_unit, str)
+        and isinstance(install_unit, str)
+        and UNIT_PATTERN.fullmatch(simulation_unit) is not None
+        and UNIT_PATTERN.fullmatch(install_unit) is not None
+        and simulation_unit
+        == transaction_unit(transaction, "apt-simulate")
+        and install_unit == transaction_unit(transaction, "apt-install"),
+        "SUCCESS_APT_UNIT_INVALID",
+        "evidence-validation",
+        {"canonical_simulation_and_install_units": True},
+        {"simulation": simulation_unit, "install": install_unit},
+    )
+    assert isinstance(simulation_unit, str)
+    assert isinstance(install_unit, str)
+    expected_simulation_argv = apt_argv(
+        staged_controller_paths["apt_get"],
+        identities,
+        Path(str(stage["root"])),
+        expected_policy,
+        simulate=True,
+    )
+    expected_install_argv = apt_argv(
+        staged_controller_paths["apt_get"],
+        identities,
+        Path(str(stage["root"])),
+        expected_policy,
+        simulate=False,
+    )
+    require(
+        installation_attempt
+        == {
+            "argv": expected_install_argv,
+            "environment_sha256": sha256_bytes(
+                canonical_bytes(
+                    boundary_command_environment(
+                        apt_environment, install_unit
+                    )
+                )
+            ),
+            "format": "expose-developer-apt-install-attempt-v2",
+            "state": "ARMED_PRE_EXECUTE",
+            "unit": install_unit,
+        },
+        "SUCCESS_APT_INSTALL_ATTEMPT_INVALID",
+        "evidence-validation",
+        {"exact_pre_execute_attempt": True},
+        {"attempt": installation_attempt},
+    )
+    validate_offline_boundary_evidence(
+        simulation_raw,
+        unit=simulation_unit,
+        controller_python=controller_python,
+        expected_argv=expected_simulation_argv,
+        expected_unit_user="root",
+        expected_environment=apt_environment,
+        immutable_protection=True,
+    )
+    validate_offline_boundary_evidence(
+        installation_raw,
+        unit=install_unit,
+        controller_python=controller_python,
+        expected_argv=expected_install_argv,
+        expected_unit_user="root",
+        expected_environment=apt_environment,
+        immutable_protection=True,
+    )
+    simulation_stdout = str(simulation_raw.get("stdout", "")).encode("utf-8")
+    parsed_plan = parse_apt_plan(simulation_stdout, identities)
+    require(
+        simulation.get("process") == simulation_raw
+        and simulation.get("planned_count") == PRESENTER_ENTRY_COUNT
+        and simulation.get("not_upgraded") == parsed_plan.not_upgraded
+        and installation == installation_raw,
+        "SUCCESS_APT_PROCESS_JOIN_INVALID",
+        "evidence-validation",
+        {"simulation_install_process_join": True},
+        {"simulation": simulation, "installation": installation},
+    )
+    pre_unit = dpkg_prestate_raw.get("unit")
+    post_unit = dpkg_poststate_raw.get("unit")
+    audit_unit = dpkg_audit_raw.get("unit")
+    require(
+        isinstance(pre_unit, str)
+        and pre_unit == transaction_unit(transaction, "dpkg-before")
+        and UNIT_PATTERN.fullmatch(pre_unit) is not None
+        and isinstance(post_unit, str)
+        and post_unit == transaction_unit(transaction, "dpkg-after")
+        and UNIT_PATTERN.fullmatch(post_unit) is not None
+        and isinstance(audit_unit, str)
+        and audit_unit == transaction_unit(transaction, "dpkg-audit")
+        and UNIT_PATTERN.fullmatch(audit_unit) is not None,
+        "SUCCESS_DPKG_PROCESS_ROLE_INVALID",
+        "evidence-validation",
+        {"canonical_dpkg_roles": True},
+        {
+            "audit": audit_unit,
+            "poststate": post_unit,
+            "prestate": pre_unit,
+        },
+    )
+    assert isinstance(pre_unit, str)
+    assert isinstance(post_unit, str)
+    assert isinstance(audit_unit, str)
+    for process, unit, expected_argv in (
+        (
+            dpkg_prestate_raw,
+            pre_unit,
+            dpkg_query_argv(staged_controller_paths["dpkg_query"]),
+        ),
+        (
+            dpkg_poststate_raw,
+            post_unit,
+            dpkg_query_argv(staged_controller_paths["dpkg_query"]),
+        ),
+        (
+            dpkg_audit_raw,
+            audit_unit,
+            [str(staged_controller_paths["dpkg"]), "--audit"],
+        ),
+    ):
+        validate_offline_boundary_evidence(
+            process,
+            unit=unit,
+            controller_python=controller_python,
+            expected_argv=expected_argv,
+            expected_unit_user="root",
+            expected_environment=package_environment,
+            immutable_protection=True,
+        )
+    before_state = parse_dpkg_state(
+        str(dpkg_prestate_raw.get("stdout", "")).encode("utf-8")
+    )
+    after_state = parse_dpkg_state(
+        str(dpkg_poststate_raw.get("stdout", "")).encode("utf-8")
+    )
+    expected_installed = [
+        {
+            "architecture": item.architecture,
+            "package": item.package,
+            "version": item.version,
+        }
+        for item in after_state
+    ]
+    exact_poststate = require_presenter_poststate(
+        before_state,
+        after_state,
+        identities,
+    )
+    require(
+        dpkg_prestate
+        == {
+            "installed_count": len(before_state),
+            "process": dpkg_prestate_raw,
+        }
+        and dpkg_poststate
+        == {
+            "installed": expected_installed,
+            "installed_count": len(after_state),
+        }
+        and dpkg_audit_raw.get("returncode") == 0
+        and dpkg_audit_raw.get("stdout") == ""
+        and presenter_poststate.get("dpkg_audit") == dpkg_audit_raw
+        and presenter_poststate.get("dpkg_poststate")
+        == dpkg_poststate_raw
+        and exact_poststate.get("installed_count")
+        == PRESENTER_ENTRY_COUNT,
+        "SUCCESS_DPKG_ARTIFACT_JOIN_INVALID",
+        "evidence-validation",
+        {"prestate_poststate_audit_join": True},
+        {
+            "audit_join": (
+                presenter_poststate.get("dpkg_audit")
+                == dpkg_audit_raw
+            ),
+            "poststate_join": (
+                presenter_poststate.get("dpkg_poststate")
+                == dpkg_poststate_raw
+            ),
+        },
+    )
+    expected_receipt_presenter = receipt.get("presenter")
+    require(
+        isinstance(expected_receipt_presenter, dict)
+        and expected_receipt_presenter.get("poststate")
+        == exact_poststate
+        and expected_receipt_presenter.get("installed_count")
+        == PRESENTER_ENTRY_COUNT
+        and expected_receipt_presenter.get("stage")
+        == stage_postinstall
+        and presenter_poststate
+        == {
+            **expected_receipt_presenter,
+            "dpkg_audit": dpkg_audit_raw,
+            "dpkg_poststate": dpkg_poststate_raw,
+        },
+        "SUCCESS_PRESENTER_POSTSTATE_JOIN_INVALID",
+        "evidence-validation",
+        {
+            "after_equals_before_union_exact_presenter": True,
+            "receipt_stage_poststate_join": True,
+        },
+        {"poststate": presenter_poststate},
     )
 
 
@@ -7768,14 +12563,50 @@ def validate_session_b_receipt_artifacts(
         if isinstance(controller, dict)
         else None
     )
+    root_control_identity_artifact = read_canonical_receipt_artifact(
+        artifact_root, "root-control-namespace.v1.json"
+    )
+    root_control, transaction = validate_root_control_namespace_evidence(
+        root_control_identity_artifact
+    )
+    workspace_success = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    workspace_success_paths = workspace_success.get("paths")
+    require(
+        isinstance(workspace_success_paths, dict)
+        and isinstance(workspace_success_paths.get("workspace"), str),
+        "SUCCESS_WORKSPACE_PATH_INVALID",
+        "evidence-validation",
+        {"workspace_path": True},
+        {"workspace": workspace_success_paths},
+    )
+    assert isinstance(workspace_success_paths, dict)
+    workspace_home = str(workspace_success_paths["workspace"])
+    validate_success_build_process_artifacts(
+        artifact_root,
+        controller,
+        expected_expose_commit=expected_expose_commit,
+        transaction=transaction,
+    )
     validate_success_cargo_metadata_artifact(
-        artifact_root, controller_python
+        artifact_root,
+        controller_python,
+        transaction=transaction,
     )
     validate_success_self_check_artifacts(
         receipt,
         artifact_root,
         controller_python,
         expected_expose_commit=expected_expose_commit,
+        transaction=transaction,
+    )
+    validate_success_presenter_install_artifacts(
+        receipt,
+        artifact_root,
+        controller,
+        root_control=root_control,
+        transaction=transaction,
     )
     require(
         binary_artifact == binary,
@@ -7801,7 +12632,9 @@ def validate_session_b_receipt_artifacts(
         and isinstance(session_a_host, dict)
         and isinstance(session_a_host.get("transient_unit"), str)
         and UNIT_PATTERN.fullmatch(session_a_host["transient_unit"])
-        is not None,
+        is not None
+        and session_a_host["transient_unit"]
+        == transaction_unit(transaction, "session-a"),
         "SUCCESS_SESSION_A_REPORT_ARTIFACT_INVALID",
         "evidence-validation",
         {"report_hash_unit_join": True},
@@ -7826,7 +12659,7 @@ def validate_session_b_receipt_artifacts(
         {"session": session_a_session},
     )
     session_a_process = read_canonical_receipt_artifact(
-        artifact_root, "session-a-process.v1.json"
+        artifact_root, "session-a-process.v2.json"
     )
     session_a_stdout = str(session_a_process.get("stdout", ""))
     session_a_stderr = str(session_a_process.get("stderr", ""))
@@ -7838,7 +12671,9 @@ def validate_session_b_receipt_artifacts(
     require(
         session_a_process.get("returncode") == 0
         and session_a_process.get("unit") == session_a_unit
-        and session_a_process.get("boundary")
+        and boundary_receipt_v1_projection(
+            session_a_process.get("boundary", {})
+        )
         == receipt["offline_boundary"].get("session_a")
         and parse_json(
             session_a_stdout.encode("utf-8"),
@@ -7864,6 +12699,13 @@ def validate_session_b_receipt_artifacts(
             Path(binary["path"]), "automated"
         ),
         expected_unit_user=BUILD_USER,
+        expected_environment={
+            "HOME": workspace_home,
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+        },
     )
     terminal = read_canonical_receipt_artifact(
         artifact_root, "session-b-terminal.v1.json"
@@ -7885,7 +12727,9 @@ def validate_session_b_receipt_artifacts(
         isinstance(host_process, dict)
         and isinstance(host_process.get("transient_unit"), str)
         and UNIT_PATTERN.fullmatch(host_process["transient_unit"])
-        is not None,
+        is not None
+        and host_process["transient_unit"]
+        == transaction_unit(transaction, "session-b"),
         "SUCCESS_SESSION_B_UNIT_INVALID",
         "evidence-validation",
         {"terminal_unit": "canonical"},
@@ -7986,13 +12830,24 @@ def validate_session_b_receipt_artifacts(
             {"label": label, "capture": capture},
         )
 
+    tools = read_canonical_receipt_artifact(
+        artifact_root, "presenter-tool-identities.v1.json"
+    )
     process = read_canonical_receipt_artifact(
-        artifact_root, "session-b-process.v1.json"
+        artifact_root, "session-b-process.v2.json"
     )
     process_lines = parse_live_json_lines(
         str(process.get("stdout", "")).encode("utf-8"),
         "receipt Session B process stdout",
     )
+    xauthority_proof = read_canonical_receipt_artifact(
+        artifact_root, "xauthority-proof.v1.json"
+    )
+    authority_lines = [
+        item
+        for item in process_lines
+        if item.get("format") == "expose-developer-xauthority-proof-v1"
+    ]
     terminal_lines = [
         item for item in process_lines if item.get("format") == FORMAT_RECEIPT
     ]
@@ -8018,11 +12873,16 @@ def validate_session_b_receipt_artifacts(
     require(
         process.get("returncode") == 0
         and process.get("unit") == unit
-        and process.get("boundary")
+        and boundary_receipt_v1_projection(
+            process.get("boundary", {})
+        )
         == receipt["offline_boundary"].get("session_b")
         and terminal_lines == [terminal]
         and initial_lines == [initial]
         and updated_lines == [updated]
+        and authority_lines == [xauthority_proof]
+        and validate_xauthority_proof(xauthority_proof)
+        == xauthority_proof
         and isinstance(process_teardown, dict)
         and process_teardown.get("status") == "PASS"
         and process.get("stdout_sha256")
@@ -8039,19 +12899,56 @@ def validate_session_b_receipt_artifacts(
             "updated_count": len(updated_lines),
         },
     )
+    require(
+        isinstance(controller_python, dict)
+        and isinstance(controller_python.get("path"), str)
+        and isinstance(tools.get("xdpyinfo"), dict)
+        and isinstance(tools["xdpyinfo"].get("path"), str),
+        "SUCCESS_SESSION_B_CONTROLLER_CONTEXT_INVALID",
+        "evidence-validation",
+        {"python_and_xdpyinfo": True},
+        {
+            "controller_python": controller_python,
+            "xdpyinfo": tools.get("xdpyinfo"),
+        },
+    )
+    assert isinstance(controller_python, dict)
     validate_offline_boundary_evidence(
         process,
         unit=unit,
         controller_python=controller_python,
-        expected_argv=fixed_integration_argv(
-            Path(binary["path"]), "window", run_nonce=nonce
-        ),
+        expected_argv=[
+            str(controller_python["path"]),
+            "-I",
+            str(SCRIPT_PATH),
+            "_session-b-child",
+            "--binary",
+            str(binary["path"]),
+            "--display",
+            str(receipt["x11"]["display"]),
+            "--home",
+            workspace_home,
+            "--run-nonce",
+            str(nonce),
+            "--xdpyinfo",
+            str(tools["xdpyinfo"]["path"]),
+            "--xauthority",
+            str(root_control / "Xauthority"),
+            "--wrong-xauthority",
+            str(root_control / "wrong-Xauthority"),
+        ],
         expected_unit_user=BUILD_USER,
+        expected_environment={
+            "DISPLAY": str(receipt["x11"]["display"]),
+            "HOME": workspace_home,
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PATH": "",
+            "TZ": "UTC",
+            "XAUTHORITY": str(root_control / "Xauthority"),
+        },
     )
 
-    tools = read_canonical_receipt_artifact(
-        artifact_root, "presenter-tool-identities.v1.json"
-    )
     tool_reattest = read_canonical_receipt_artifact(
         artifact_root, "presenter-tool-reattest.v1.json"
     )
@@ -8069,9 +12966,6 @@ def validate_session_b_receipt_artifacts(
     )
     mutable_cleanup = read_canonical_receipt_artifact(
         artifact_root, "mutable-root-cleanup.v1.json"
-    )
-    root_control_identity_artifact = read_canonical_receipt_artifact(
-        artifact_root, "root-control-namespace.v1.json"
     )
     root_control_cleanup = read_canonical_receipt_artifact(
         artifact_root, "root-control-cleanup.v1.json"
@@ -8137,6 +13031,17 @@ def validate_session_b_receipt_artifacts(
     ]
     xvnc_unit = xvnc.get("unit") if isinstance(xvnc, dict) else None
     xfce_unit = xfce.get("unit") if isinstance(xfce, dict) else None
+    require(
+        xvnc_unit == transaction_unit(transaction, "xvnc")
+        and xfce_unit == transaction_unit(transaction, "xfce"),
+        "SUCCESS_PRESENTER_TRANSACTION_UNIT_INVALID",
+        "evidence-validation",
+        {
+            "xvnc": transaction_unit(transaction, "xvnc"),
+            "xfce": transaction_unit(transaction, "xfce"),
+        },
+        {"xvnc": xvnc_unit, "xfce": xfce_unit},
+    )
     expected_presenter_units = {xvnc_unit, xfce_unit}
     presenter_teardown_by_unit = (
         {
@@ -8342,7 +13247,7 @@ def validate_session_b_receipt_artifacts(
         and root_control_identity_artifact.get("uid") == 0
         and isinstance(root_control_path, str)
         and re.fullmatch(
-            r"/run/expose-llp0151-r1-[0-9a-f]{16}",
+            r"/run/expose-llp0151-r2-[0-9a-f]{16}",
             root_control_path,
         )
         is not None
@@ -8941,6 +13846,19 @@ def validate_immutable_union_record(
     cargo_closure = (
         value.get("cargo_closure") if isinstance(value, dict) else None
     )
+    input_locators = (
+        value.get("build_input_locators")
+        if isinstance(value, dict)
+        else None
+    )
+    validated_input_locators = (
+        validate_build_input_locator_value(
+            input_locators,
+            expected_expose_commit=expected_expose_commit,
+        )
+        if isinstance(input_locators, dict)
+        else None
+    )
     toolchain_valid = (
         isinstance(toolchain, dict)
         and set(toolchain) == {"identities", "paths", "roots"}
@@ -9005,6 +13923,7 @@ def validate_immutable_union_record(
         and expose.get("tree") == expected_expose_tree
         and value.get("authority")
         == authority_identity(expected_expose_commit)
+        and validated_input_locators == input_locators
         and toolchain_valid
         and cargo_valid
         and value.get("implementation_sources")
@@ -9037,6 +13956,7 @@ def validate_immutable_union_record(
                 "commit": expected_expose_commit,
                 "tree": expected_expose_tree,
             },
+            "build_input_locators": "closed transaction record",
             "native": expected_native_binding(),
             "presenter_entries": PRESENTER_ENTRY_COUNT,
             "target_selection": expected_target_selection(),
@@ -9046,6 +13966,7 @@ def validate_immutable_union_record(
             "Exact": exact,
             "Expose": expose,
             "build_toolchain_schema": toolchain_valid,
+            "build_input_locators": input_locators,
             "cargo_closure_schema": cargo_valid,
             "native": (
                 value.get("native") if isinstance(value, dict) else None
@@ -9069,6 +13990,7 @@ def validate_immutable_union_record(
 def validate_started_execution_binding(
     value: Any,
     *,
+    expected_build_input_locators: Mapping[str, str],
     expected_expose_commit: str,
     expected_expose_tree: str,
     expected_implementation_sources: Mapping[str, Any],
@@ -9085,6 +14007,10 @@ def validate_started_execution_binding(
     preflight_expose = (
         preflight.get("Expose") if isinstance(preflight, dict) else None
     )
+    validated_expected_locators = validate_build_input_locator_value(
+        expected_build_input_locators,
+        expected_expose_commit=expected_expose_commit,
+    )
     require(
         isinstance(preflight, dict)
         and isinstance(preflight_expose, dict)
@@ -9092,13 +14018,16 @@ def validate_started_execution_binding(
         and preflight.get("authority")
         == authority_identity(expected_expose_commit)
         and preflight.get("implementation_sources")
-        == dict(expected_implementation_sources),
+        == dict(expected_implementation_sources)
+        and preflight.get("build_input_locators")
+        == validated_expected_locators,
         "EVIDENCE_AUTHORITY_JOIN_INVALID",
         phase,
         {
             "preflight": {
                 "Expose": {"commit": expected_expose_commit},
                 "authority": authority_identity(expected_expose_commit),
+                "build_input_locators": validated_expected_locators,
                 "implementation_sources": dict(
                     expected_implementation_sources
                 ),
@@ -9120,11 +14049,15 @@ class EvidenceDirectory:
     def __init__(
         self,
         path: Path,
+        expected_build_input_locators: Mapping[str, str],
         expected_expose_commit: str,
         expected_expose_tree: str,
         expected_implementation_sources: Mapping[str, Any],
     ) -> None:
         self.path = path
+        self.expected_build_input_locators = json.loads(
+            json.dumps(expected_build_input_locators)
+        )
         self.expected_expose_commit = expected_expose_commit
         self.expected_expose_tree = expected_expose_tree
         self.expected_implementation_sources = json.loads(
@@ -9138,12 +14071,14 @@ class EvidenceDirectory:
         path: Path,
         started: Mapping[str, Any],
         *,
+        expected_build_input_locators: Mapping[str, str],
         expected_expose_commit: str,
         expected_expose_tree: str,
         expected_implementation_sources: Mapping[str, Any],
     ) -> "EvidenceDirectory":
         validate_started_execution_binding(
             started,
+            expected_build_input_locators=expected_build_input_locators,
             expected_expose_commit=expected_expose_commit,
             expected_expose_tree=expected_expose_tree,
             expected_implementation_sources=expected_implementation_sources,
@@ -9165,11 +14100,19 @@ class EvidenceDirectory:
         path.mkdir(mode=0o700)
         evidence = cls(
             path,
+            expected_build_input_locators,
             expected_expose_commit,
             expected_expose_tree,
             expected_implementation_sources,
         )
         evidence.write_json("started.v1.json", started)
+        # @ref LLP 0151#routine-successor-transaction-binding — every packet
+        # declares its mixed legacy-v1/successor-v2 schema before any optional
+        # phase artifact can be written.
+        evidence.write_json(
+            "evidence-schema-profile.v2.json",
+            EVIDENCE_SCHEMA_PROFILE,
+        )
         return evidence
 
     def verify(self) -> None:
@@ -9215,6 +14158,9 @@ class EvidenceDirectory:
             read_canonical_receipt_artifact(
                 self.path, "started.v1.json"
             ),
+            expected_build_input_locators=(
+                self.expected_build_input_locators
+            ),
             expected_expose_commit=self.expected_expose_commit,
             expected_expose_tree=self.expected_expose_tree,
             expected_implementation_sources=(
@@ -9248,6 +14194,9 @@ class EvidenceDirectory:
         write_exclusive(self.path / "SHA256SUMS", "".join(records).encode("ascii"))
         finalized = validate_evidence_directory(
             self.path,
+            expected_build_input_locators=(
+                self.expected_build_input_locators
+            ),
             expected_expose_commit=self.expected_expose_commit,
             expected_expose_tree=self.expected_expose_tree,
             expected_implementation_sources=(
@@ -9301,23 +14250,647 @@ def _boundary_process_from_artifact(value: Any) -> Mapping[str, Any] | None:
 
 
 FAILURE_PROCESS_ARTIFACT_ROLES = {
-    "apt-install.raw.v1.json": ("-apt-install", "root"),
-    "apt-install.v1.json": ("-apt-install", "root"),
-    "apt-simulation.raw.v1.json": ("-apt-simulate", "root"),
-    "apt-simulation.v1.json": ("-apt-simulate", "root"),
-    "build-user-access.v1.json": ("-access", BUILD_USER),
-    "cargo-build.v1.json": ("-build", BUILD_USER),
-    "cargo-metadata.v1.json": ("-metadata", BUILD_USER),
-    "dpkg-audit.raw.v1.json": ("-dpkg-audit", "root"),
-    "dpkg-poststate.raw.v1.json": ("-dpkg-after", "root"),
-    "dpkg-prestate.raw.v1.json": ("-dpkg-before", "root"),
-    "dpkg-prestate.v1.json": ("-dpkg-before", "root"),
-    "presenter-control-process.raw.v1.json": ("-deb-control", "root"),
-    "presenter-control.v1.json": ("-deb-control", "root"),
-    "self-checks-process.v1.json": ("-self-checks", BUILD_USER),
-    "session-a-process.v1.json": ("-session-a", BUILD_USER),
-    "session-b-process.v1.json": ("-session-b", BUILD_USER),
+    "apt-install.raw.v2.json": ("apt-install", "root", True),
+    "apt-install.v2.json": ("apt-install", "root", True),
+    "apt-simulation.raw.v2.json": ("apt-simulate", "root", True),
+    "apt-simulation.v2.json": ("apt-simulate", "root", True),
+    "build-user-access.raw.v2.json": ("access", BUILD_USER, False),
+    "build-user-access.v2.json": ("access", BUILD_USER, False),
+    "cargo-build.v2.json": ("build", BUILD_USER, False),
+    "cargo-metadata.v2.json": ("metadata", BUILD_USER, False),
+    "dpkg-audit.raw.v2.json": ("dpkg-audit", "root", True),
+    "dpkg-poststate.raw.v2.json": ("dpkg-after", "root", True),
+    "dpkg-prestate.raw.v2.json": ("dpkg-before", "root", True),
+    "dpkg-prestate.v2.json": ("dpkg-before", "root", True),
+    "presenter-control-process.raw.v2.json": (
+        "deb-control",
+        BUILD_USER,
+        True,
+    ),
+    "presenter-control.v2.json": ("deb-control", BUILD_USER, True),
+    "self-checks-process.v2.json": ("self-checks", BUILD_USER, False),
+    "session-a-process.v2.json": ("session-a", BUILD_USER, False),
+    "session-b-process.v2.json": ("session-b", BUILD_USER, False),
 }
+
+# Direct process outcomes have one closed code/phase-to-artifact route.  Codes
+# raised while parsing a successful process are included so a coherent blocker
+# cannot substitute a different role whose exit/hash happens to match.
+# @ref LLP 0151#routine-successor-transaction-binding — failure evidence has
+# the same exact transaction authority requirements as the success boundary.
+FAILURE_PRIMARY_PROCESS_ROUTES = {
+    ("BUILD_USER_ACCESS_FAILED", "build-user-access"):
+        "build-user-access.raw.v2.json",
+    ("BUILD_USER_ACCESS_REPORT_INVALID", "build-user-access"):
+        "build-user-access.raw.v2.json",
+    ("CARGO_BUILD_FAILED", "integration-build"):
+        "cargo-build.v2.json",
+    ("CARGO_METADATA_FAILED", "integration-build"):
+        "cargo-metadata.v2.json",
+    ("CARGO_METADATA_FEATURE_AUTHORITY_INVALID", "integration-metadata"):
+        "cargo-metadata.v2.json",
+    ("CARGO_METADATA_JSON_INVALID", "integration-metadata"):
+        "cargo-metadata.v2.json",
+    ("DPKG_PRESTATE_FAILED", "presenter-package-state"):
+        "dpkg-prestate.raw.v2.json",
+    ("DPKG_PRESTATE_REPORT_INVALID", "presenter-package-state"):
+        "dpkg-prestate.raw.v2.json",
+    ("PRESENTER_CONTROL_PROBE_FAILED", "presenter-control-verification"):
+        "presenter-control-process.raw.v2.json",
+    ("PRESENTER_CONTROL_REPORT_INVALID", "presenter-control-verification"):
+        "presenter-control-process.raw.v2.json",
+    (
+        "PRESENTER_CONTROL_PATH_INVENTORY_INVALID",
+        "presenter-control-verification",
+    ): "presenter-control-process.raw.v2.json",
+    ("PRESENTER_INSTALL_FAILED", "presenter-install"):
+        "apt-install.raw.v2.json",
+    ("PRESENTER_SIMULATION_FAILED", "presenter-package-plan"):
+        "apt-simulation.raw.v2.json",
+    ("PRESENTER_SIMULATION_REPORT_INVALID", "presenter-package-plan"):
+        "apt-simulation.raw.v2.json",
+    ("SELF_CHECKS_FAILED", "integration-self-checks"):
+        "self-checks-process.v2.json",
+    ("SELF_CHECK_REPORT_INVALID", "integration-self-checks"):
+        "self-checks-process.v2.json",
+    ("SESSION_A_FAILED", "automated-session"):
+        "session-a-process.v2.json",
+    ("SESSION_A_REPORT_INVALID", "automated-session"):
+        "session-a-process.v2.json",
+    ("SESSION_B_FAILED", "attended-session"):
+        "session-b-process.v2.json",
+    ("SESSION_B_INTERACTION_FAILED", "attended-session"):
+        "session-b-process.v2.json",
+    ("SESSION_B_REPORT_INVALID", "attended-session"):
+        "session-b-process.v2.json",
+}
+
+# These errors occur only after a Session B result has been durably written,
+# but their nested observations may describe a helper command rather than the
+# Session B process exit. Require the exact role as causal context without
+# falsely joining an unrelated nested exit pair.
+# @ref LLP 0151#routine-successor-transaction-binding — post-result blockers
+# retain their producer role even when the immediate failing observation is a
+# window, Xauthority, teardown, or presenter-tool check.
+FAILURE_REQUIRED_PROCESS_CONTEXT_ROUTES = {
+    ("DISPLAY_SOCKET_SURVIVED", "teardown"):
+        "session-b-process.v2.json",
+    ("PRESENTER_LISTENER_SURVIVED", "teardown"):
+        "session-b-process.v2.json",
+    ("PRESENTER_TOOL_IDENTITY_CHANGED", "input-verification"):
+        "session-b-process.v2.json",
+    ("SESSION_B_CHECKPOINT_JOIN_INVALID", "attended-session"):
+        "session-b-process.v2.json",
+    ("SESSION_B_CLOSED_ATTESTATION_REJECTED", "operator-attestation"):
+        "session-b-process.v2.json",
+    ("SESSION_UNIT_TEARDOWN_INVALID", "teardown"):
+        "session-b-process.v2.json",
+    ("TEARDOWN_UNIT_SET_INVALID", "teardown"):
+        "session-b-process.v2.json",
+    ("VNC_LISTENER_SURVIVED", "teardown"):
+        "session-b-process.v2.json",
+    ("X11_WINDOW_SURVIVED", "teardown"):
+        "session-b-process.v2.json",
+    ("XAUTHORITY_PROOF_CHANGED", "x11-preflight"):
+        "session-b-process.v2.json",
+    ("XAUTHORITY_PROOF_INVALID", "x11-preflight"):
+        "session-b-process.v2.json",
+}
+
+
+MUTATION_ONLY_FAILURE_ARTIFACTS = {
+    "apt-install-attempt.v2.json",
+    "apt-install.raw.v2.json",
+    "apt-install.v2.json",
+    "apt-policy-poststate.v2.json",
+    "dpkg-audit.raw.v2.json",
+    "dpkg-poststate.raw.v2.json",
+    "dpkg-poststate.v1.json",
+    "presenter-apt-cache-poststate.v1.json",
+    "presenter-dirty-host-state.v1.json",
+    "presenter-install-recovery.v1.json",
+    "presenter-path-delta.v1.json",
+    "presenter-stage-postinstall.v2.json",
+    "presenter-immutable-postinstall.v2.json",
+    "reattest-after-presenter-mutation.v1.json",
+}
+
+APT_INSTALL_PRE_RESULT_FAILURE_CODES = {
+    "BOUNDARY_CAPABILITY_STATUS_INVALID",
+    "BOUNDARY_CONTROL_REUSED",
+    "BOUNDARY_ENVIRONMENT_RESERVED_KEY",
+    "BOUNDARY_IMMUTABILITY_CAPABILITIES_PRESENT",
+    "CGROUP_ROOT_INVALID",
+    "CGROUP_SNAPSHOT_REQUEST_INVALID",
+    "CGROUP_SNAPSHOT_UNREADABLE",
+    "CGROUP_SNAPSHOT_UNSTABLE",
+    "CGROUP_SUBTREE_OVERSIZED",
+    "INPUT_READ_FAILED",
+    "JSON_DUPLICATE_KEY",
+    "JSON_INVALID",
+    "JSON_NONCANONICAL",
+    "JSON_NONFINITE",
+    "OFFLINE_BOUNDARY_CGROUP_MISMATCH",
+    "OFFLINE_BOUNDARY_PIPE_FORBIDDEN",
+    "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+    "OFFLINE_COMMAND_RESULT_INCOMPLETE",
+    "OFFLINE_COMMAND_RESULT_MISMATCH",
+    "OFFLINE_COMMAND_TIMEOUT",
+    "OFFLINE_HANDSHAKE_CAPABILITY_MISMATCH",
+    "OFFLINE_HANDSHAKE_MISMATCH",
+    "OFFLINE_NAMESPACE_NOT_PRIVATE",
+    "OFFLINE_OUTPUT_SINK_UNAVAILABLE",
+    "OFFLINE_OUTPUT_SINK_UNSAFE",
+    "OFFLINE_UNIT_CGROUP_ENUMERATION_FAILED",
+    "OFFLINE_UNIT_CGROUP_INVALID",
+    "OFFLINE_UNIT_CGROUP_NOT_EMPTY",
+    "OFFLINE_UNIT_EARLY_EXIT",
+    "OFFLINE_UNIT_NOT_EMPTY",
+    "OFFLINE_UNIT_NOT_UNLOADED",
+    "OFFLINE_UNIT_OPERATION_UNEXPECTED",
+    "OFFLINE_UNIT_READBACK_FAILED",
+    "OFFLINE_UNIT_READY_TIMEOUT",
+    "OFFLINE_UNIT_REQUIRED_FALLBACK_TEARDOWN",
+    "OFFLINE_UNIT_RESET_FAILED",
+    "OFFLINE_UNIT_START_FAILED",
+    "OFFLINE_UNIT_TEARDOWN_FAILED",
+    "OFFLINE_UNIT_TEARDOWN_READBACK_FAILED",
+    "OFFLINE_UNIT_TEARDOWN_READBACK_INVALID",
+    "ROOT_ORCHESTRATOR_REQUIRED",
+    "UNIT_PROPERTIES_DUPLICATE",
+    "UNIT_PROPERTIES_INVALID",
+}
+
+
+def validate_mutation_failure_closure(
+    *,
+    artifact_root: Path,
+    names: set[str],
+    failure: Mapping[str, Any],
+    controller: Mapping[str, Any],
+    root_control: Path,
+    transaction: str,
+    apt_context: Mapping[str, Any],
+) -> None:
+    """Require a complete, reconstructable post-APT blocker packet."""
+
+    required = {
+        "apt-install-attempt.v2.json",
+        "apt-policy-poststate.v2.json",
+        "apt-policy-preinstall.v2.json",
+        "apt-policy.v2.json",
+        "apt-simulation.raw.v2.json",
+        "apt-simulation.v2.json",
+        "controller-identities.v1.json",
+        "dpkg-audit.raw.v2.json",
+        "dpkg-poststate.raw.v2.json",
+        "dpkg-poststate.v1.json",
+        "dpkg-prestate.raw.v2.json",
+        "dpkg-prestate.v2.json",
+        "mutable-root-cleanup.v1.json",
+        "presenter-apt-cache-poststate.v1.json",
+        "presenter-apt-cache-preinstall.v1.json",
+        "presenter-apt-cache.v1.json",
+        "presenter-controller-seal.v2.json",
+        "presenter-controllers.v2.json",
+        "presenter-control-process.raw.v2.json",
+        "presenter-control.v2.json",
+        "presenter-dirty-host-state.v1.json",
+        "presenter-environment.v2.json",
+        "presenter-helper-environment.v1.json",
+        "presenter-immutable-postinstall.v2.json",
+        "presenter-immutable-preinstall.v2.json",
+        "presenter-immutable-unseal.v2.json",
+        "presenter-package-seal.v2.json",
+        "presenter-path-delta.v1.json",
+        "presenter-path-inventory.v2.json",
+        "presenter-path-prestate.v1.json",
+        "presenter-stage-postinstall.v2.json",
+        "presenter-stage-preinstall.v2.json",
+        "presenter-stage.v2.json",
+        "reattest-after-presenter-mutation.v1.json",
+        "root-control-cleanup.v1.json",
+        "root-control-namespace.v1.json",
+        "workspace.v1.json",
+    }
+    require(
+        required <= names,
+        "FAILURE_MUTATION_CLOSURE_INCOMPLETE",
+        "evidence-validation",
+        {"required_artifacts": sorted(required)},
+        {"missing": sorted(required - names)},
+    )
+
+    entries = apt_context.get("entries")
+    identities = apt_context.get("identities")
+    policy = apt_context.get("policy")
+    prepared_stage = apt_context.get("prepared_stage")
+    prepared_cache = apt_context.get("prepared_cache")
+    prepared_policy = apt_context.get("prepared_policy")
+    controller_stage = apt_context.get("controller_stage")
+    staged_controller_paths = apt_context.get("staged_controller_paths")
+    require(
+        isinstance(entries, tuple)
+        and isinstance(identities, tuple)
+        and isinstance(policy, AptPolicyPaths)
+        and isinstance(prepared_stage, dict)
+        and isinstance(prepared_cache, dict)
+        and isinstance(prepared_policy, dict)
+        and isinstance(controller_stage, dict)
+        and isinstance(staged_controller_paths, dict),
+        "FAILURE_MUTATION_CONTEXT_INVALID",
+        "evidence-validation",
+        {"complete_context": True},
+        {"context_keys": sorted(apt_context)},
+    )
+    assert isinstance(entries, tuple)
+    assert isinstance(identities, tuple)
+    assert isinstance(policy, AptPolicyPaths)
+    assert isinstance(prepared_stage, dict)
+    assert isinstance(prepared_cache, dict)
+    assert isinstance(prepared_policy, dict)
+    assert isinstance(controller_stage, dict)
+    assert isinstance(staged_controller_paths, dict)
+
+    pre_stage = validate_presenter_stage_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-stage-preinstall.v2.json"
+        ),
+        entries,
+        expected_nlink=2,
+    )
+    post_stage = validate_presenter_stage_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-stage-postinstall.v2.json"
+        ),
+        entries,
+        expected_nlink=2,
+    )
+    pre_cache = validate_success_apt_cache_artifact(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-apt-cache-preinstall.v1.json"
+        ),
+        stage=prepared_stage,
+        entries=entries,
+        archive_path=policy.archives,
+        state="post-simulation-preinstall",
+    )
+    post_cache = validate_success_apt_cache_artifact(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-apt-cache-poststate.v1.json"
+        ),
+        stage=prepared_stage,
+        entries=entries,
+        archive_path=policy.archives,
+        state="post-install",
+    )
+    pre_policy = validate_success_apt_policy_artifact(
+        read_canonical_receipt_artifact(
+            artifact_root, "apt-policy-preinstall.v2.json"
+        ),
+        policy=policy,
+        state="post-simulation-preinstall",
+    )
+    post_policy = validate_success_apt_policy_artifact(
+        read_canonical_receipt_artifact(
+            artifact_root, "apt-policy-poststate.v2.json"
+        ),
+        policy=policy,
+        state="post-install",
+    )
+    require(
+        _stage_artifact_without_nlink(pre_stage)
+        == _stage_artifact_without_nlink(prepared_stage)
+        and post_stage == pre_stage
+        and _cache_artifact_without_state(pre_cache)
+        == _cache_artifact_without_state(prepared_cache)
+        # @ref LLP 0151#routine-successor-transaction-binding — APT may add
+        # its empty lock after an attempted install; the payload inode/hash
+        # union, not that bounded auxiliary entry, is the immutable join.
+        and _apt_cache_immutable_projection(post_cache)
+        == _apt_cache_immutable_projection(prepared_cache)
+        and _apt_policy_immutable_projection(pre_policy)
+        == _apt_policy_immutable_projection(prepared_policy)
+        and _apt_policy_immutable_projection(post_policy)
+        == _apt_policy_immutable_projection(prepared_policy),
+        "FAILURE_MUTATION_INPUT_REATTEST_INVALID",
+        "evidence-validation",
+        {"stage_cache_policy_unchanged": True},
+        {"stage_cache_policy_unchanged": False},
+    )
+    validate_presenter_immutable_artifacts(
+        artifact_root,
+        controller_stage=controller_stage,
+        stage_preinstall=pre_stage,
+        policy_prepared=prepared_policy,
+    )
+
+    helper_environment = read_canonical_receipt_artifact(
+        artifact_root, "presenter-helper-environment.v1.json"
+    )
+    require(
+        helper_environment
+        == {
+            "environment": presenter_helper_environment(),
+            "format":
+                "expose-developer-presenter-helper-environment-v1",
+            "helper_path_class": "ambient Ubuntu developer-control",
+            **NONCREDIT_FIELDS,
+        },
+        "FAILURE_PRESENTER_HELPER_ENVIRONMENT_INVALID",
+        "evidence-validation",
+        {"exact_helper_environment": True},
+        {"helper_environment": helper_environment},
+    )
+
+    control = read_canonical_receipt_artifact(
+        artifact_root, "presenter-control.v2.json"
+    )
+    control_raw = read_canonical_receipt_artifact(
+        artifact_root, "presenter-control-process.raw.v2.json"
+    )
+    require(
+        control.get("process") == control_raw,
+        "FAILURE_PRESENTER_CONTROL_PROCESS_JOIN_INVALID",
+        "evidence-validation",
+        {"raw_wrapper_equal": True},
+        {"raw_wrapper_equal": False},
+    )
+
+    simulation_raw = read_canonical_receipt_artifact(
+        artifact_root, "apt-simulation.raw.v2.json"
+    )
+    simulation = read_canonical_receipt_artifact(
+        artifact_root, "apt-simulation.v2.json"
+    )
+    simulation_plan = parse_apt_plan(
+        str(simulation_raw.get("stdout", "")).encode("utf-8"),
+        identities,
+    )
+    require(
+        simulation_raw.get("returncode") == 0
+        and simulation
+        == {
+            "not_upgraded": simulation_plan.not_upgraded,
+            "planned_count": len(simulation_plan.identities),
+            "process": simulation_raw,
+        },
+        "FAILURE_APT_SIMULATION_JOIN_INVALID",
+        "evidence-validation",
+        {"raw_plan_wrapper_join": True},
+        {"simulation": simulation},
+    )
+
+    dpkg_pre_raw = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-prestate.raw.v2.json"
+    )
+    dpkg_pre = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-prestate.v2.json"
+    )
+    before_state = parse_dpkg_state(
+        str(dpkg_pre_raw.get("stdout", "")).encode("utf-8")
+    )
+    require(
+        dpkg_pre_raw.get("returncode") == 0
+        and dpkg_pre
+        == {
+            "installed_count": len(before_state),
+            "process": dpkg_pre_raw,
+        },
+        "FAILURE_DPKG_PRESTATE_JOIN_INVALID",
+        "evidence-validation",
+        {"raw_parsed_wrapper_join": True},
+        {"prestate": dpkg_pre},
+    )
+    dpkg_post_raw = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-poststate.raw.v2.json"
+    )
+    dpkg_post = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-poststate.v1.json"
+    )
+    after_state = parse_dpkg_state(
+        str(dpkg_post_raw.get("stdout", "")).encode("utf-8")
+    )
+    expected_installed = [
+        {
+            "architecture": item.architecture,
+            "package": item.package,
+            "version": item.version,
+        }
+        for item in after_state
+    ]
+    dpkg_audit = read_canonical_receipt_artifact(
+        artifact_root, "dpkg-audit.raw.v2.json"
+    )
+    require(
+        dpkg_post_raw.get("returncode") == 0
+        and dpkg_post
+        == {
+            "installed": expected_installed,
+            "installed_count": len(after_state),
+        }
+        and dpkg_audit.get("returncode") == 0
+        and dpkg_audit.get("stdout") == "",
+        "FAILURE_DPKG_POSTMUTATION_JOIN_INVALID",
+        "evidence-validation",
+        {"poststate_parsed": True, "audit_clean": True},
+        {"poststate": dpkg_post, "audit": dpkg_audit},
+    )
+
+    inventory = read_canonical_receipt_artifact(
+        artifact_root, "presenter-path-inventory.v2.json"
+    )
+    declared_paths = tuple(inventory.get("paths", ()))
+    pre_snapshot = validate_presenter_path_snapshot_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-path-prestate.v1.json"
+        ),
+        expected_paths=declared_paths,
+    )
+    validate_presenter_path_delta_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-path-delta.v1.json"
+        ),
+        before=pre_snapshot,
+        expected_paths=declared_paths,
+    )
+
+    apt_raw_name = "apt-install.raw.v2.json"
+    apt_valid_name = "apt-install.v2.json"
+    recovery_name = "presenter-install-recovery.v1.json"
+    apt_attempt = read_canonical_receipt_artifact(
+        artifact_root, "apt-install-attempt.v2.json"
+    )
+    apt_unit = transaction_unit(transaction, "apt-install")
+    apt_command = apt_argv(
+        staged_controller_paths["apt_get"],
+        identities,
+        Path(str(prepared_stage["root"])),
+        policy,
+        simulate=False,
+    )
+    apt_environment = apt_context.get("apt_environment")
+    require(
+        isinstance(apt_environment, dict)
+        and apt_attempt
+        == {
+            "argv": apt_command,
+            "environment_sha256": sha256_bytes(
+                canonical_bytes(
+                    boundary_command_environment(
+                        apt_environment, apt_unit
+                    )
+                )
+            ),
+            "format": "expose-developer-apt-install-attempt-v2",
+            "state": "ARMED_PRE_EXECUTE",
+            "unit": apt_unit,
+        },
+        "FAILURE_APT_INSTALL_ATTEMPT_INVALID",
+        "evidence-validation",
+        {"exact_pre_execute_attempt": True},
+        {"attempt": apt_attempt},
+    )
+    if apt_raw_name not in names:
+        tri_state_valid = (
+            apt_valid_name not in names
+            and recovery_name not in names
+            and failure.get("code") in APT_INSTALL_PRE_RESULT_FAILURE_CODES
+        )
+    else:
+        apt_raw = read_canonical_receipt_artifact(
+            artifact_root, apt_raw_name
+        )
+        apt_exit = apt_raw.get("returncode")
+        if apt_exit == 0:
+            tri_state_valid = (
+                apt_valid_name in names
+                and recovery_name not in names
+                and read_canonical_receipt_artifact(
+                    artifact_root, apt_valid_name
+                )
+                == apt_raw
+            )
+        else:
+            recovery = (
+                read_canonical_receipt_artifact(
+                    artifact_root, recovery_name
+                )
+                if recovery_name in names
+                else None
+            )
+            tri_state_valid = (
+                type(apt_exit) is int
+                and apt_exit != 0
+                and apt_valid_name not in names
+                and recovery
+                == {
+                    "dirty_host_possible": True,
+                    "disposition": (
+                        "stop transaction; inspect retained dpkg poststate "
+                        "and audit before any manual recovery"
+                    ),
+                    "dpkg_audit_available": True,
+                    "dpkg_audit_exit": 0,
+                    "dpkg_audit_stdout_sha256": sha256_bytes(b""),
+                    "installation_exit": apt_exit,
+                    "poststate_installed_count": len(after_state),
+                    "prestate_installed_count": len(before_state),
+                }
+            )
+    require(
+        tri_state_valid,
+        "FAILURE_APT_INSTALL_TRI_STATE_INVALID",
+        "evidence-validation",
+        {
+            "states": [
+                "no-result",
+                "nonzero-result-with-recovery",
+                "zero-result-with-identical-validation",
+            ]
+        },
+        {
+            "apt_raw": apt_raw_name in names,
+            "apt_validated": apt_valid_name in names,
+            "recovery": recovery_name in names,
+        },
+    )
+
+    dirty = read_canonical_receipt_artifact(
+        artifact_root, "presenter-dirty-host-state.v1.json"
+    )
+    require(
+        dirty
+        == {
+            "changed_path_evidence_complete": True,
+            "collection_failures": [],
+            "dirty_host_possible": True,
+            "dpkg_audit_complete": True,
+            "dpkg_poststate_complete": True,
+            "disposition": (
+                "presenter packages may remain installed or partially "
+                "configured; preserve host for bounded recovery"
+            ),
+            "original_failure": dict(failure),
+            "v5_immutable_union_reattested": True,
+        },
+        "FAILURE_DIRTY_HOST_STATE_INVALID",
+        "evidence-validation",
+        {"complete_collectors_and_primary_join": True},
+        {"dirty": dirty},
+    )
+
+    root_identity = read_canonical_receipt_artifact(
+        artifact_root, "root-control-namespace.v1.json"
+    )
+    root_cleanup = read_canonical_receipt_artifact(
+        artifact_root, "root-control-cleanup.v1.json"
+    )
+    require(
+        root_identity.get("path") == str(root_control)
+        and transaction_from_root_control(str(root_control)) == transaction
+        and root_cleanup
+        == {
+            "identity": root_identity,
+            "path": str(root_control),
+            "removed": True,
+        },
+        "FAILURE_ROOT_CONTROL_CLEANUP_INVALID",
+        "evidence-validation",
+        {"creation_identity_removed": True},
+        {"cleanup": root_cleanup},
+    )
+    workspace = read_canonical_receipt_artifact(
+        artifact_root, "workspace.v1.json"
+    )
+    workspace_identities = workspace.get("identities")
+    mutable_cleanup = read_canonical_receipt_artifact(
+        artifact_root, "mutable-root-cleanup.v1.json"
+    )
+    cleanup_roots = mutable_cleanup.get("roots")
+    require(
+        isinstance(workspace_identities, list)
+        and isinstance(cleanup_roots, list)
+        and mutable_cleanup.get("status") == "PASS"
+        and set(mutable_cleanup) == {"roots", "status"}
+        and len(cleanup_roots) == len(workspace_identities)
+        and all(
+            isinstance(item, dict)
+            and set(item) == {"identity", "removed"}
+            and item.get("removed") is True
+            for item in cleanup_roots
+        )
+        and sorted(
+            canonical_bytes(item["identity"]) for item in cleanup_roots
+        )
+        == sorted(
+            canonical_bytes(item) for item in workspace_identities
+        ),
+        "FAILURE_MUTABLE_ROOT_CLEANUP_INVALID",
+        "evidence-validation",
+        {"workspace_identities_removed_exactly_once": True},
+        {"cleanup": mutable_cleanup},
+    )
 
 
 def validate_failure_artifact_joins(
@@ -9371,7 +14944,7 @@ def validate_failure_artifact_joins(
     )
 
     process_pairs = set(_failure_exit_stderr_pairs(failure["observed"]))
-    matched_processes: list[tuple[str, Mapping[str, Any]]] = []
+    process_artifacts: dict[str, Mapping[str, Any]] = {}
     for name in sorted(names):
         if not name.endswith(".json") or name in {
             "failure.v1.json",
@@ -9383,32 +14956,636 @@ def validate_failure_artifact_joins(
         process = _boundary_process_from_artifact(value)
         if process is None:
             continue
-        pair = (
+        # @ref LLP 0151#routine-successor-transaction-binding — no ad-hoc
+        # JSON envelope may smuggle a process around the closed role table.
+        require(
+            name in FAILURE_PROCESS_ARTIFACT_ROLES,
+            "FAILURE_PROCESS_JOIN_INVALID",
+            "evidence-validation",
+            {"closed_process_artifact": sorted(FAILURE_PROCESS_ARTIFACT_ROLES)},
+            {"artifact": name},
+        )
+        process_artifacts[name] = process
+    primary_name = FAILURE_PRIMARY_PROCESS_ROUTES.get(
+        (str(failure.get("code")), str(failure.get("phase")))
+    )
+    required_context_name = (
+        FAILURE_REQUIRED_PROCESS_CONTEXT_ROUTES.get(
+            (str(failure.get("code")), str(failure.get("phase")))
+        )
+    )
+    if required_context_name is not None:
+        require(
+            required_context_name in process_artifacts,
+            "FAILURE_PROCESS_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "code": failure.get("code"),
+                "phase": failure.get("phase"),
+                "required_process_context": required_context_name,
+            },
+            {"process_artifacts": sorted(process_artifacts)},
+        )
+    if primary_name is not None:
+        primary_process = process_artifacts.get(primary_name)
+        observed = failure.get("observed")
+        observed_exit = (
+            observed.get("exit") if isinstance(observed, dict) else None
+        )
+        observed_stderr = (
+            observed.get("stderr_sha256")
+            if isinstance(observed, dict)
+            else None
+        )
+        primary_valid = (
+            primary_process is not None
+            and (
+                type(observed_exit) is not int
+                or primary_process.get("returncode") == observed_exit
+            )
+            and (
+                not isinstance(observed_stderr, str)
+                or primary_process.get("stderr_sha256")
+                == observed_stderr
+            )
+        )
+        require(
+            primary_valid,
+            "FAILURE_PROCESS_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "code": failure.get("code"),
+                "phase": failure.get("phase"),
+                "primary_artifact": primary_name,
+                "primary_exit_stderr_join": True,
+            },
+            {
+                "artifact_present": primary_process is not None,
+                "observed_exit": observed_exit,
+                "observed_stderr_sha256": observed_stderr,
+                "process_exit": (
+                    primary_process.get("returncode")
+                    if primary_process is not None
+                    else None
+                ),
+                "process_stderr_sha256": (
+                    primary_process.get("stderr_sha256")
+                    if primary_process is not None
+                    else None
+                ),
+            },
+        )
+    elif (
+        required_context_name is None
+        and process_pairs
+        and process_artifacts
+    ):
+        fail(
+            "FAILURE_PROCESS_ROUTE_MISSING",
+            "evidence-validation",
+            {
+                "explicit_code_phase_route": True,
+                "code": failure.get("code"),
+                "phase": failure.get("phase"),
+            },
+            {
+                "process_artifacts": sorted(process_artifacts),
+                "exit_stderr_pairs": sorted(process_pairs),
+            },
+        )
+    matched_processes = [
+        (name, process)
+        for name, process in sorted(process_artifacts.items())
+        if (
             process.get("returncode"),
             process.get("stderr_sha256"),
         )
-        if pair in process_pairs:
-            matched_processes.append((name, process))
+        in process_pairs
+    ]
     require(
-        not process_pairs or bool(matched_processes),
+        primary_name is None
+        or not process_pairs
+        or any(name == primary_name for name, _ in matched_processes),
         "FAILURE_PROCESS_JOIN_INVALID",
         "evidence-validation",
-        {"exit_stderr_pairs": sorted(process_pairs), "matching_process": True},
+        {
+            "exit_stderr_pairs": sorted(process_pairs),
+            "primary_matching_process": primary_name,
+        },
         {"matching_artifacts": [name for name, _ in matched_processes]},
     )
-    if matched_processes:
+    processes_to_validate = sorted(process_artifacts.items())
+    controller: Mapping[str, Any] | None = None
+    root_control: Path | None = None
+    transaction: str | None = None
+    apt_context: dict[str, Any] | None = None
+    control_context: dict[str, Any] | None = None
+    if processes_to_validate:
         require(
-            "controller-identities.v1.json" in names,
+            {
+                "controller-identities.v1.json",
+                "root-control-namespace.v1.json",
+            }
+            <= names,
             "FAILURE_PROCESS_JOIN_INVALID",
             "evidence-validation",
-            {"controller_identity_present": True},
-            {"controller_identity_present": False},
+            {
+                "controller_identity_present": True,
+                "transaction_root_present": True,
+            },
+            {"artifacts": sorted(names)},
         )
         controller = read_canonical_receipt_artifact(
             artifact_root, "controller-identities.v1.json"
         )
         controller_python = controller.get("python")
-        for name, process in matched_processes:
+        root_control, transaction = validate_root_control_namespace_evidence(
+            read_canonical_receipt_artifact(
+                artifact_root, "root-control-namespace.v1.json"
+            )
+        )
+        control_process_present = any(
+            name.startswith("presenter-control")
+            for name, _ in processes_to_validate
+        )
+        if control_process_present:
+            control_required = {
+                "presenter-controllers.v2.json",
+                "presenter-stage.v2.json",
+                "workspace.v1.json",
+            }
+            require(
+                control_required <= names,
+                "FAILURE_CONTROL_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {"required_artifacts": sorted(control_required)},
+                {"missing": sorted(control_required - names)},
+            )
+            control_manifest_raw = verify_identity(
+                REPOSITORY_ROOT / PRESENTER_MANIFEST,
+                PRESENTER_MANIFEST_SIZE,
+                PRESENTER_MANIFEST_SHA256,
+                "presenter manifest",
+            )
+            _, control_entries = parse_presenter_manifest(
+                control_manifest_raw
+            )
+            control_stage = validate_presenter_stage_evidence(
+                read_canonical_receipt_artifact(
+                    artifact_root, "presenter-stage.v2.json"
+                ),
+                control_entries,
+                expected_nlink=1,
+            )
+            require(
+                Path(str(control_stage["root"])).parent == root_control,
+                "FAILURE_CONTROL_TRANSACTION_ROOT_INVALID",
+                "evidence-validation",
+                {"root_control": str(root_control)},
+                {"stage_root": control_stage.get("root")},
+            )
+            control_stage_evidence = read_canonical_receipt_artifact(
+                artifact_root, "presenter-controllers.v2.json"
+            )
+            control_paths = validate_presenter_controller_stage_evidence(
+                control_stage_evidence,
+                root_control=root_control,
+                controller=controller,
+            )
+            control_workspace = read_canonical_receipt_artifact(
+                artifact_root, "workspace.v1.json"
+            ).get("paths")
+            require(
+                isinstance(control_workspace, dict)
+                and isinstance(control_workspace.get("workspace"), str),
+                "FAILURE_CONTROL_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {"workspace_path": True},
+                {"workspace": control_workspace},
+            )
+            control_context = {
+                "controller_paths": control_paths,
+                "stage_root": Path(str(control_stage["root"])),
+                "workspace": Path(str(control_workspace["workspace"])),
+            }
+        package_process_present = any(
+            name.startswith(("apt-", "dpkg-"))
+            for name, _ in processes_to_validate
+        )
+        if package_process_present:
+            # @ref LLP 0151#routine-successor-transaction-binding — a blocker
+            # cannot self-authorize from apt's recorded argv: reconstruct the
+            # manifest, inode cache, startup policy, and child environment.
+            required = {
+                "apt-policy.v2.json",
+                "presenter-apt-cache.v1.json",
+                "presenter-control.v2.json",
+                "presenter-controllers.v2.json",
+                "presenter-environment.v2.json",
+                "presenter-path-inventory.v2.json",
+                "presenter-stage.v2.json",
+                "workspace.v1.json",
+            }
+            require(
+                required <= names,
+                "FAILURE_APT_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {"required_artifacts": sorted(required)},
+                {"missing": sorted(required - names)},
+            )
+            manifest_raw = verify_identity(
+                REPOSITORY_ROOT / PRESENTER_MANIFEST,
+                PRESENTER_MANIFEST_SIZE,
+                PRESENTER_MANIFEST_SHA256,
+                "presenter manifest",
+            )
+            _, entries = parse_presenter_manifest(manifest_raw)
+            stage = validate_presenter_stage_evidence(
+                read_canonical_receipt_artifact(
+                    artifact_root, "presenter-stage.v2.json"
+                ),
+                entries,
+                expected_nlink=1,
+            )
+            stage_root_control = Path(str(stage["root"])).parent
+            require(
+                stage_root_control == root_control,
+                "FAILURE_APT_TRANSACTION_ROOT_INVALID",
+                "evidence-validation",
+                {"root_control": str(root_control)},
+                {"stage_root_control": str(stage_root_control)},
+            )
+            cache_root = root_control / "apt-cache"
+            controller_stage = read_canonical_receipt_artifact(
+                artifact_root, "presenter-controllers.v2.json"
+            )
+            staged_controller_paths = (
+                validate_presenter_controller_stage_evidence(
+                    controller_stage,
+                    root_control=root_control,
+                    controller=controller,
+                )
+            )
+            policy = AptPolicyPaths(
+                archives=cache_root / "archives",
+                bootstrap=cache_root / "policy" / "bootstrap.conf",
+                config=cache_root / "policy" / "apt.conf",
+                config_parts=cache_root / "policy" / "apt.conf.d",
+                dpkg=staged_controller_paths["dpkg"],
+                lists=cache_root / "lists",
+                log=cache_root / "log",
+                netrc=cache_root / "policy" / "auth.conf",
+                netrc_parts=cache_root / "policy" / "auth.conf.d",
+                preferences=cache_root / "policy" / "preferences",
+                preferences_parts=cache_root / "policy" / "preferences.d",
+                sources=cache_root / "policy" / "sources.list",
+                source_parts=cache_root / "policy" / "sources.list.d",
+            )
+            prepared_cache = validate_success_apt_cache_artifact(
+                read_canonical_receipt_artifact(
+                    artifact_root, "presenter-apt-cache.v1.json"
+                ),
+                stage=stage,
+                entries=entries,
+                archive_path=policy.archives,
+                state="prepared",
+            )
+            prepared_policy = validate_success_apt_policy_artifact(
+                read_canonical_receipt_artifact(
+                    artifact_root, "apt-policy.v2.json"
+                ),
+                policy=policy,
+                state="prepared",
+            )
+            control = read_canonical_receipt_artifact(
+                artifact_root, "presenter-control.v2.json"
+            )
+            report = control.get("report")
+            raw_identities = (
+                report.get("identities")
+                if isinstance(report, dict)
+                else None
+            )
+            identities = (
+                tuple(
+                    sorted(
+                        PackageIdentity(
+                            package=item["package"],
+                            version=item["version"],
+                            architecture=item["architecture"],
+                            filename=item["filename"],
+                        )
+                        for item in raw_identities
+                        if isinstance(item, dict)
+                        and set(item)
+                        == {
+                            "architecture",
+                            "filename",
+                            "package",
+                            "version",
+                        }
+                    )
+                )
+                if isinstance(raw_identities, list)
+                else ()
+            )
+            entry_names = {entry.filename for entry in entries}
+            require(
+                isinstance(report, dict)
+                and set(report)
+                == {
+                    "declared_path_inventory",
+                    "format",
+                    "helper_environment",
+                    "identities",
+                    "status",
+                }
+                and report.get("format")
+                == "expose-developer-presenter-control-identities-v2"
+                and report.get("status") == "PASS"
+                and report.get("helper_environment")
+                == {
+                    "environment": presenter_helper_environment(),
+                    "helper_path_class":
+                        "ambient Ubuntu developer-control",
+                    **NONCREDIT_FIELDS,
+                }
+                and len(identities) == PRESENTER_ENTRY_COUNT
+                and {item.filename for item in identities} == entry_names
+                and len({item.package for item in identities})
+                == PRESENTER_ENTRY_COUNT
+                and all(
+                    apt_cache_filename(item) == item.filename
+                    for item in identities
+                ),
+                "FAILURE_APT_CONTROL_INVALID",
+                "evidence-validation",
+                {"fixed_control_identities": PRESENTER_ENTRY_COUNT},
+                {"identities": len(identities)},
+            )
+            declared_paths = validate_presenter_declared_path_inventory(
+                report.get("declared_path_inventory")
+                if isinstance(report, dict)
+                else None,
+                entries,
+            )
+            require(
+                read_canonical_receipt_artifact(
+                    artifact_root, "presenter-path-inventory.v2.json"
+                )
+                == report.get("declared_path_inventory")
+                and tuple(
+                    report["declared_path_inventory"].get("paths", ())
+                )
+                == declared_paths,
+                "FAILURE_APT_CONTROL_INVALID",
+                "evidence-validation",
+                {"declared_path_inventory_join": True},
+                {"declared_path_inventory_join": False},
+            )
+            package_environment = presenter_package_environment()
+            apt_environment = {
+                **package_environment,
+                "APT_CONFIG": str(policy.bootstrap),
+            }
+            environment_evidence = read_canonical_receipt_artifact(
+                artifact_root, "presenter-environment.v2.json"
+            )
+            workspace_evidence = read_canonical_receipt_artifact(
+                artifact_root, "workspace.v1.json"
+            )
+            workspace_paths = workspace_evidence.get("paths")
+            require(
+                environment_evidence
+                == {
+                    "apt_environment": apt_environment,
+                    "complete_exec_set_observed": False,
+                    "environment": package_environment,
+                    "maintainer_script_path_class":
+                        "ambient Ubuntu developer-control",
+                }
+                and isinstance(workspace_paths, dict)
+                and isinstance(workspace_paths.get("workspace"), str),
+                "FAILURE_APT_ENVIRONMENT_INVALID",
+                "evidence-validation",
+                {"apt_environment": apt_environment},
+                {"environment": environment_evidence},
+            )
+            install_present = any(
+                name.startswith("apt-install")
+                for name, _ in processes_to_validate
+            )
+            if install_present:
+                pre_required = {
+                    "apt-policy-preinstall.v2.json",
+                    "presenter-apt-cache-preinstall.v1.json",
+                    "presenter-stage-preinstall.v2.json",
+                }
+                require(
+                    pre_required <= names,
+                    "FAILURE_APT_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"required_artifacts": sorted(pre_required)},
+                    {"missing": sorted(pre_required - names)},
+                )
+                pre_stage = validate_presenter_stage_evidence(
+                    read_canonical_receipt_artifact(
+                        artifact_root,
+                        "presenter-stage-preinstall.v2.json",
+                    ),
+                    entries,
+                    expected_nlink=2,
+                )
+                pre_cache = validate_success_apt_cache_artifact(
+                    read_canonical_receipt_artifact(
+                        artifact_root,
+                        "presenter-apt-cache-preinstall.v1.json",
+                    ),
+                    stage=stage,
+                    entries=entries,
+                    archive_path=policy.archives,
+                    state="post-simulation-preinstall",
+                )
+                pre_policy = validate_success_apt_policy_artifact(
+                    read_canonical_receipt_artifact(
+                        artifact_root, "apt-policy-preinstall.v2.json"
+                    ),
+                    policy=policy,
+                    state="post-simulation-preinstall",
+                )
+                require(
+                    _stage_artifact_without_nlink(pre_stage)
+                    == _stage_artifact_without_nlink(stage)
+                    and _cache_artifact_without_state(pre_cache)
+                    == _cache_artifact_without_state(prepared_cache)
+                    and _apt_policy_immutable_projection(pre_policy)
+                    == _apt_policy_immutable_projection(prepared_policy),
+                    "FAILURE_APT_PREINSTALL_JOIN_INVALID",
+                    "evidence-validation",
+                    {"unchanged_preinstall_inputs": True},
+                    {"unchanged_preinstall_inputs": False},
+                )
+                if "presenter-stage-postinstall.v2.json" in names:
+                    post_stage = validate_presenter_stage_evidence(
+                        read_canonical_receipt_artifact(
+                            artifact_root,
+                            "presenter-stage-postinstall.v2.json",
+                        ),
+                        entries,
+                        expected_nlink=2,
+                    )
+                    require(
+                        post_stage == pre_stage,
+                        "FAILURE_APT_POSTINSTALL_JOIN_INVALID",
+                        "evidence-validation",
+                        {"stage_unchanged": True},
+                        {"stage_unchanged": False},
+                    )
+                if "presenter-apt-cache-poststate.v1.json" in names:
+                    post_cache = validate_success_apt_cache_artifact(
+                        read_canonical_receipt_artifact(
+                            artifact_root,
+                            "presenter-apt-cache-poststate.v1.json",
+                        ),
+                        stage=stage,
+                        entries=entries,
+                        archive_path=policy.archives,
+                        state="post-install",
+                    )
+                    require(
+                        post_cache.get("archive_identity")
+                        == prepared_cache.get("archive_identity")
+                        and post_cache.get("records")
+                        == prepared_cache.get("records"),
+                        "FAILURE_APT_POSTINSTALL_JOIN_INVALID",
+                        "evidence-validation",
+                        {"cache_unchanged": True},
+                        {"cache_unchanged": False},
+                    )
+                if "apt-policy-poststate.v2.json" in names:
+                    post_policy = validate_success_apt_policy_artifact(
+                        read_canonical_receipt_artifact(
+                            artifact_root,
+                            "apt-policy-poststate.v2.json",
+                        ),
+                        policy=policy,
+                        state="post-install",
+                    )
+                    require(
+                        _apt_policy_immutable_projection(post_policy)
+                        == _apt_policy_immutable_projection(
+                            prepared_policy
+                        ),
+                        "FAILURE_APT_POSTINSTALL_JOIN_INVALID",
+                        "evidence-validation",
+                        {"policy_unchanged": True},
+                        {"policy_unchanged": False},
+                    )
+            apt_context = {
+                "controller_stage": controller_stage,
+                "entries": entries,
+                "apt_environment": apt_environment,
+                "identities": identities,
+                "package_environment": package_environment,
+                "policy": policy,
+                "prepared_cache": prepared_cache,
+                "prepared_policy": prepared_policy,
+                "prepared_stage": stage,
+                "stage_root": Path(str(stage["root"])),
+                "staged_controller_paths": staged_controller_paths,
+                "workspace": Path(str(workspace_paths["workspace"])),
+            }
+            control_context = {
+                "controller_paths": staged_controller_paths,
+                "stage_root": Path(str(stage["root"])),
+                "workspace": Path(str(workspace_paths["workspace"])),
+            }
+        build_role_artifacts = {
+            "build-user-access.raw.v2.json",
+            "build-user-access.v2.json",
+            "cargo-build.v2.json",
+            "cargo-metadata.v2.json",
+            "self-checks-process.v2.json",
+            "session-a-process.v2.json",
+            "session-b-process.v2.json",
+        }
+        build_paths: dict[str, Any] | None = None
+        build_owner: dict[str, Any] | None = None
+        build_environment: dict[str, str] | None = None
+        build_toolchain: dict[str, Any] | None = None
+        build_input_locators: dict[str, str] | None = None
+        if set(process_artifacts) & build_role_artifacts:
+            require(
+                {"build-environment.v1.json", "workspace.v1.json"} <= names,
+                "FAILURE_BUILD_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {
+                    "required_artifacts": [
+                        "build-environment.v1.json",
+                        "workspace.v1.json",
+                    ]
+                },
+                {
+                    "missing": sorted(
+                        {
+                            "build-environment.v1.json",
+                            "workspace.v1.json",
+                        }
+                        - names
+                    )
+                },
+            )
+            (
+                _,
+                build_paths,
+                build_owner,
+                build_environment,
+                build_toolchain,
+            ) = validate_recorded_build_context(artifact_root)
+        if set(process_artifacts) & {
+            "build-user-access.raw.v2.json",
+            "build-user-access.v2.json",
+        }:
+            require(
+                "build-input-locators.v1.json" in names,
+                "FAILURE_BUILD_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {"build-input-locators.v1.json": True},
+                {"build-input-locators.v1.json": False},
+            )
+            build_input_locators = validate_build_input_locators(
+                artifact_root,
+                expected_expose_commit=expected_expose_commit,
+            )
+        binary_context: dict[str, Any] | None = None
+        if set(process_artifacts) & {
+            "self-checks-process.v2.json",
+            "session-a-process.v2.json",
+            "session-b-process.v2.json",
+        }:
+            require(
+                "binary.v1.json" in names,
+                "FAILURE_BINARY_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {"binary.v1.json": True},
+                {"binary.v1.json": False},
+            )
+            binary_context = read_canonical_receipt_artifact(
+                artifact_root, "binary.v1.json"
+            )
+        presenter_tools_context: dict[str, Any] | None = None
+        if "session-b-process.v2.json" in process_artifacts:
+            require(
+                "presenter-tool-identities.v1.json" in names,
+                "FAILURE_SESSION_B_CONTEXT_INCOMPLETE",
+                "evidence-validation",
+                {"presenter-tool-identities.v1.json": True},
+                {"presenter-tool-identities.v1.json": False},
+            )
+            presenter_tools_context = read_canonical_receipt_artifact(
+                artifact_root, "presenter-tool-identities.v1.json"
+            )
+        for name, process in processes_to_validate:
             unit = process.get("unit")
             argv = process.get("argv")
             returncode = process.get("returncode")
@@ -9430,12 +15607,12 @@ def validate_failure_artifact_joins(
             assert isinstance(argv, list)
             assert isinstance(returncode, int)
             role = FAILURE_PROCESS_ARTIFACT_ROLES.get(name)
-            # @ref LLP 0147#evidence-packet — v1 process artifacts do not
-            # carry an independent expected-user assertion. Their closed
-            # artifact role binds both unit suffix and user; unknown roles
-            # cannot self-authorize from their systemd readback.
+            # @ref LLP 0151#routine-successor-transaction-binding — blocker
+            # process roles derive from one root token and a closed role table;
+            # a canonical-looking suffix from another transaction is fatal.
             require(
-                role is not None and unit.endswith(role[0]),
+                role is not None
+                and unit == transaction_unit(transaction, role[0]),
                 "FAILURE_PROCESS_JOIN_INVALID",
                 "evidence-validation",
                 {
@@ -9448,20 +15625,422 @@ def validate_failure_artifact_joins(
                 },
             )
             assert role is not None
+            expected_argv: list[str] | None = None
+            expected_environment: Mapping[str, str] | None = None
+            if name.startswith("build-user-access"):
+                require(
+                    isinstance(build_paths, dict)
+                    and isinstance(build_owner, dict)
+                    and isinstance(build_toolchain, dict)
+                    and isinstance(build_input_locators, dict)
+                    and isinstance(controller_python, dict)
+                    and isinstance(controller_python.get("path"), str),
+                    "FAILURE_BUILD_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"access_context": True},
+                    {"access_context": False},
+                )
+                assert isinstance(build_paths, dict)
+                assert isinstance(build_owner, dict)
+                assert isinstance(build_toolchain, dict)
+                assert isinstance(build_input_locators, dict)
+                assert isinstance(controller_python, dict)
+                controller_git = (
+                    controller.get("git")
+                    if isinstance(controller, Mapping)
+                    else None
+                )
+                require(
+                    isinstance(controller_git, dict)
+                    and build_input_locators["git"]
+                    == controller_git.get("path"),
+                    "FAILURE_BUILD_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"git_locator_controller_join": True},
+                    {
+                        "git_locator": build_input_locators["git"],
+                        "git_controller": controller_git,
+                    },
+                )
+                expected_argv = [
+                    str(controller_python["path"]),
+                    "-I",
+                    str(SCRIPT_PATH),
+                    "_build-user-probe",
+                    "--expose-root",
+                    build_input_locators["expose_root"],
+                    "--exact-root",
+                    build_input_locators["exact_root"],
+                    "--cargo-cas-root",
+                    build_input_locators["cargo_cas_root"],
+                    "--native-cas-root",
+                    build_input_locators["native_cas_root"],
+                    "--git",
+                    build_input_locators["git"],
+                    "--expected-expose-commit",
+                    build_input_locators["expected_expose_commit"],
+                ]
+                expected_environment = {
+                    "GIT_CONFIG_GLOBAL": "/dev/null",
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                    "HOME": str(build_paths["workspace"]),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "TZ": "UTC",
+                }
+                if name == "build-user-access.v2.json":
+                    wrapper = read_canonical_receipt_artifact(
+                        artifact_root, name
+                    )
+                    report = wrapper.get("report")
+                    require(
+                        wrapper.get("process") == process
+                        and report
+                        == {
+                            "effective_gid": build_owner["gid"],
+                            "effective_uid": build_owner["uid"],
+                            "format":
+                                "exact-developer-build-user-access-v1",
+                            "status": "PASS",
+                            "toolchain": build_toolchain,
+                        }
+                        and process.get("returncode") == 0
+                        and str(process.get("stdout", "")).encode("utf-8")
+                        == canonical_bytes(report),
+                        "FAILURE_BUILD_USER_ACCESS_WRAPPER_INVALID",
+                        "evidence-validation",
+                        {"raw_report_owner_toolchain_join": True},
+                        {"wrapper": wrapper},
+                    )
+            elif name == "cargo-metadata.v2.json":
+                require(
+                    isinstance(build_paths, dict)
+                    and isinstance(build_environment, dict)
+                    and isinstance(build_toolchain, dict)
+                    and isinstance(build_toolchain.get("paths"), dict),
+                    "FAILURE_BUILD_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"metadata_context": True},
+                    {"metadata_context": False},
+                )
+                expected_argv = cargo_metadata_argv(
+                    Path(str(build_toolchain["paths"]["cargo"])),
+                    Path(str(build_paths["manifest"])),
+                )
+                expected_environment = build_environment
+            elif name == "cargo-build.v2.json":
+                require(
+                    isinstance(build_paths, dict)
+                    and isinstance(build_environment, dict)
+                    and isinstance(build_toolchain, dict)
+                    and isinstance(build_toolchain.get("paths"), dict),
+                    "FAILURE_BUILD_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"build_context": True},
+                    {"build_context": False},
+                )
+                expected_argv = cargo_build_argv(
+                    Path(str(build_toolchain["paths"]["cargo"])),
+                    Path(str(build_paths["manifest"])),
+                )
+                expected_environment = build_environment
+            elif name == "self-checks-process.v2.json":
+                require(
+                    isinstance(build_paths, dict)
+                    and isinstance(binary_context, dict)
+                    and isinstance(binary_context.get("path"), str),
+                    "FAILURE_BINARY_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"self_check_context": True},
+                    {"self_check_context": False},
+                )
+                expected_argv = fixed_integration_argv(
+                    Path(str(binary_context["path"])), "self-checks"
+                )
+                expected_environment = {
+                    "HOME": str(build_paths["workspace"]),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "TZ": "UTC",
+                }
+            elif name == "session-a-process.v2.json":
+                require(
+                    isinstance(build_paths, dict)
+                    and isinstance(binary_context, dict)
+                    and isinstance(binary_context.get("path"), str),
+                    "FAILURE_BINARY_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"session_a_context": True},
+                    {"session_a_context": False},
+                )
+                expected_argv = fixed_integration_argv(
+                    Path(str(binary_context["path"])), "automated"
+                )
+                expected_environment = {
+                    "HOME": str(build_paths["workspace"]),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "TZ": "UTC",
+                }
+            elif name == "session-b-process.v2.json":
+                require(
+                    isinstance(build_paths, dict)
+                    and isinstance(binary_context, dict)
+                    and isinstance(binary_context.get("path"), str)
+                    and isinstance(presenter_tools_context, dict)
+                    and isinstance(
+                        presenter_tools_context.get("xdpyinfo"), dict
+                    )
+                    and isinstance(
+                        presenter_tools_context["xdpyinfo"].get("path"), str
+                    )
+                    and isinstance(controller_python, dict)
+                    and isinstance(controller_python.get("path"), str)
+                    and isinstance(root_control, Path),
+                    "FAILURE_SESSION_B_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"session_b_context": True},
+                    {"session_b_context": False},
+                )
+                session_b_shape = (
+                    len(argv) == 18
+                    and argv[:4]
+                    == [
+                        str(controller_python["path"]),
+                        "-I",
+                        str(SCRIPT_PATH),
+                        "_session-b-child",
+                    ]
+                    and argv[4::2]
+                    == [
+                        "--binary",
+                        "--display",
+                        "--home",
+                        "--run-nonce",
+                        "--xdpyinfo",
+                        "--xauthority",
+                        "--wrong-xauthority",
+                    ]
+                )
+                display = argv[7] if session_b_shape else None
+                nonce = argv[11] if session_b_shape else None
+                expected_argv = (
+                    [
+                        str(controller_python["path"]),
+                        "-I",
+                        str(SCRIPT_PATH),
+                        "_session-b-child",
+                        "--binary",
+                        str(binary_context["path"]),
+                        "--display",
+                        str(display),
+                        "--home",
+                        str(build_paths["workspace"]),
+                        "--run-nonce",
+                        str(nonce),
+                        "--xdpyinfo",
+                        str(presenter_tools_context["xdpyinfo"]["path"]),
+                        "--xauthority",
+                        str(root_control / "Xauthority"),
+                        "--wrong-xauthority",
+                        str(root_control / "wrong-Xauthority"),
+                    ]
+                    if session_b_shape
+                    else []
+                )
+                require(
+                    session_b_shape
+                    and isinstance(display, str)
+                    and DISPLAY_PATTERN.fullmatch(display) is not None
+                    and isinstance(nonce, str)
+                    and re.fullmatch(r"[0-9a-f]{64}", nonce) is not None
+                    and argv == expected_argv,
+                    "FAILURE_PROCESS_JOIN_INVALID",
+                    "evidence-validation",
+                    {"artifact": name, "fixed_session_b_child": True},
+                    {"argv": argv},
+                )
+                expected_environment = {
+                    "DISPLAY": str(display),
+                    "HOME": str(build_paths["workspace"]),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "TZ": "UTC",
+                    "XAUTHORITY": str(root_control / "Xauthority"),
+                }
+            elif name.startswith("apt-"):
+                require(
+                    apt_context is not None
+                    and isinstance(
+                        apt_context.get("staged_controller_paths"), dict
+                    ),
+                    "FAILURE_APT_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"apt_context": True},
+                    {"apt_context": apt_context is not None},
+                )
+                assert apt_context is not None
+                expected_argv = apt_argv(
+                    apt_context["staged_controller_paths"]["apt_get"],
+                    apt_context["identities"],
+                    apt_context["stage_root"],
+                    apt_context["policy"],
+                    simulate=name.startswith("apt-simulation"),
+                )
+                expected_environment = apt_context["apt_environment"]
+            elif name.startswith("dpkg-prestate"):
+                require(
+                    apt_context is not None,
+                    "FAILURE_APT_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"apt_context": True},
+                    {"apt_context": False},
+                )
+                assert apt_context is not None
+                expected_argv = dpkg_query_argv(
+                    apt_context["staged_controller_paths"]["dpkg_query"]
+                )
+                expected_environment = apt_context["package_environment"]
+            elif name.startswith("dpkg-poststate"):
+                require(
+                    apt_context is not None,
+                    "FAILURE_APT_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"apt_context": True},
+                    {"apt_context": False},
+                )
+                assert apt_context is not None
+                expected_argv = dpkg_query_argv(
+                    apt_context["staged_controller_paths"]["dpkg_query"]
+                )
+                expected_environment = apt_context["package_environment"]
+            elif name.startswith("dpkg-audit"):
+                require(
+                    apt_context is not None,
+                    "FAILURE_APT_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"apt_context": True},
+                    {"apt_context": False},
+                )
+                assert apt_context is not None
+                expected_argv = [
+                    str(apt_context["staged_controller_paths"]["dpkg"]),
+                    "--audit",
+                ]
+                expected_environment = apt_context["package_environment"]
+            elif name.startswith("presenter-control"):
+                require(
+                    control_context is not None
+                    and isinstance(controller_python, dict)
+                    and isinstance(controller_python.get("path"), str),
+                    "FAILURE_APT_CONTEXT_INCOMPLETE",
+                    "evidence-validation",
+                    {"control_context": True, "controller_python": True},
+                    {"control_context": control_context is not None},
+                )
+                assert control_context is not None
+                assert isinstance(controller_python, dict)
+                expected_argv = [
+                    str(controller_python["path"]),
+                    "-I",
+                    str(SCRIPT_PATH),
+                    "_presenter-control-probe",
+                    "--expose-root",
+                    str(REPOSITORY_ROOT),
+                    "--staged-root",
+                    str(control_context["stage_root"]),
+                    "--dpkg-deb",
+                    str(
+                        control_context["controller_paths"]["dpkg_deb"]
+                    ),
+                ]
+                expected_environment = {
+                    "HOME": str(control_context["workspace"]),
+                    "LANG": "C",
+                    "LC_ALL": "C",
+                    "PATH": "",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "TZ": "UTC",
+                }
+            require(
+                expected_argv is not None
+                and expected_environment is not None,
+                "FAILURE_PROCESS_JOIN_INVALID",
+                "evidence-validation",
+                {"artifact": name, "exact_argv_environment_route": True},
+                {
+                    "artifact": name,
+                    "argv_route": expected_argv is not None,
+                    "environment_route": expected_environment is not None,
+                },
+            )
+            assert expected_argv is not None
+            assert expected_environment is not None
             validate_offline_boundary_evidence(
                 process,
                 unit=unit,
                 controller_python=controller_python,
-                expected_argv=argv,
+                expected_argv=expected_argv,
                 expected_returncode=returncode,
                 expected_unit_user=role[1],
+                expected_environment=expected_environment,
+                immutable_protection=role[2],
             )
-    if blocker.get("code") == "SELF_CHECKS_FAILED":
-        self_check_matches = [
-            process
-            for name, process in matched_processes
-            if name == "self-checks-process.v1.json"
-        ]
+    mutation_armed = "presenter-path-prestate.v1.json" in names
+    if mutation_armed:
+        require(
+            isinstance(controller, Mapping)
+            and isinstance(root_control, Path)
+            and isinstance(transaction, str)
+            and isinstance(apt_context, dict),
+            "FAILURE_MUTATION_CONTEXT_INVALID",
+            "evidence-validation",
+            {"process_and_package_context": True},
+            {
+                "controller": controller is not None,
+                "root_control": root_control is not None,
+                "transaction": transaction,
+                "apt_context": apt_context is not None,
+            },
+        )
+        assert controller is not None
+        assert root_control is not None
+        assert transaction is not None
+        assert apt_context is not None
+        validate_mutation_failure_closure(
+            artifact_root=artifact_root,
+            names=names,
+            failure=failure,
+            controller=controller,
+            root_control=root_control,
+            transaction=transaction,
+            apt_context=apt_context,
+        )
+    else:
+        unexpected_mutation = sorted(
+            MUTATION_ONLY_FAILURE_ARTIFACTS & names
+        )
+        require(
+            not unexpected_mutation,
+            "FAILURE_MUTATION_PRESTATE_MISSING",
+            "evidence-validation",
+            {"mutation_only_artifacts": []},
+            {"mutation_only_artifacts": unexpected_mutation},
+        )
+    if blocker.get("code") in {
+        "SELF_CHECKS_FAILED",
+        "SELF_CHECK_REPORT_INVALID",
+    }:
+        self_check_matches = (
+            [process_artifacts["self-checks-process.v2.json"]]
+            if "self-checks-process.v2.json" in process_artifacts
+            else []
+        )
         require(
             len(self_check_matches) == 1
             and "binary.v1.json" in names
@@ -9471,7 +16050,7 @@ def validate_failure_artifact_joins(
             "FAILURE_PROCESS_JOIN_INVALID",
             "evidence-validation",
             {
-                "artifact": "self-checks-process.v1.json",
+                "artifact": "self-checks-process.v2.json",
                 "binary_and_controller": True,
                 "completed_report_or_post_success_reattest": False,
             },
@@ -9487,7 +16066,9 @@ def validate_failure_artifact_joins(
         self_check_unit = self_check_process.get("unit")
         require(
             isinstance(self_check_unit, str)
-            and self_check_unit.endswith("-self-checks")
+            and isinstance(transaction, str)
+            and self_check_unit
+            == transaction_unit(transaction, "self-checks")
             and self_check_process.get("argv")
             == fixed_integration_argv(
                 Path(str(binary.get("path"))), "self-checks"
@@ -9498,7 +16079,7 @@ def validate_failure_artifact_joins(
                 "argv": fixed_integration_argv(
                     Path(str(binary.get("path"))), "self-checks"
                 ),
-                "unit_suffix": "-self-checks",
+                "transaction_role": "self-checks",
             },
             {
                 "argv": self_check_process.get("argv"),
@@ -9514,7 +16095,7 @@ def validate_failure_artifact_joins(
     if not present_checkpoints:
         return
     require(
-        "session-b-process.v1.json" in names
+        "session-b-process.v2.json" in names
         and "binary.v1.json" in names
         and "controller-identities.v1.json" in names,
         "PARTIAL_CHECKPOINT_JOIN_INVALID",
@@ -9527,7 +16108,7 @@ def validate_failure_artifact_joins(
     )
     binary = read_canonical_receipt_artifact(artifact_root, "binary.v1.json")
     process_value = read_canonical_receipt_artifact(
-        artifact_root, "session-b-process.v1.json"
+        artifact_root, "session-b-process.v2.json"
     )
     controller = read_canonical_receipt_artifact(
         artifact_root, "controller-identities.v1.json"
@@ -9656,6 +16237,7 @@ def validate_failure_artifact_joins(
 def validate_evidence_directory(
     path: Path,
     *,
+    expected_build_input_locators: Mapping[str, str],
     expected_expose_commit: str,
     expected_expose_tree: str,
     expected_implementation_sources: Mapping[str, Any],
@@ -9677,6 +16259,16 @@ def validate_evidence_directory(
         read_regular(path / "started.v1.json", MAX_INPUT_BYTES, "started record"),
         "started record",
     )
+    schema_profile = read_canonical_receipt_artifact(
+        path, "evidence-schema-profile.v2.json"
+    )
+    require(
+        schema_profile == EVIDENCE_SCHEMA_PROFILE,
+        "EVIDENCE_SCHEMA_PROFILE_INVALID",
+        "evidence-validation",
+        EVIDENCE_SCHEMA_PROFILE,
+        schema_profile,
+    )
     require(
         isinstance(started, dict)
         and started.get("format") == FORMAT_STARTED
@@ -9690,12 +16282,45 @@ def validate_evidence_directory(
     )
     validate_started_execution_binding(
         started,
+        expected_build_input_locators=expected_build_input_locators,
         expected_expose_commit=expected_expose_commit,
         expected_expose_tree=expected_expose_tree,
         expected_implementation_sources=expected_implementation_sources,
         phase="evidence-validation",
     )
     started_preflight = started.get("preflight")
+    locator_path = path / "build-input-locators.v1.json"
+    if locator_path.exists() or locator_path.is_symlink():
+        recorded_locators = validate_build_input_locators(
+            path,
+            expected_expose_commit=expected_expose_commit,
+        )
+        started_locators = (
+            started_preflight.get("build_input_locators")
+            if isinstance(started_preflight, dict)
+            else None
+        )
+        # @ref LLP 0151#routine-successor-transaction-binding — access argv
+        # locators are start-boundary inputs, not values authorized by the
+        # process artifact that later repeats them.
+        require(
+            recorded_locators == started_locators
+            and recorded_locators
+            == dict(expected_build_input_locators),
+            "BUILD_INPUT_LOCATOR_START_JOIN_INVALID",
+            "evidence-validation",
+            {
+                "artifact_equals_started_preflight": True,
+                "artifact_equals_external_expectation": True,
+            },
+            {
+                "artifact": recorded_locators,
+                "external_expectation": dict(
+                    expected_build_input_locators
+                ),
+                "started_preflight": started_locators,
+            },
+        )
     started_preflight_authority = (
         started_preflight.get("authority")
         if isinstance(started_preflight, dict)
@@ -9994,10 +16619,14 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
     }
     admit_nonoverlap(roots)
     reject_injection_environment(os.environ)
+    git_identity = admit_controller_executable(
+        options.git, "Git controller"
+    )
+    git_path = Path(str(git_identity["path"]))
     expose, exact = admit_sources(
         roots["Expose"],
         roots["Exact"],
-        options.git,
+        git_path,
         options.expected_expose_commit,
     )
     authority = verify_authority(
@@ -10034,6 +16663,14 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
         "Exact": {"commit": exact.commit, "tree": exact.tree},
         "Expose": {"commit": expose.commit, "tree": expose.tree},
         "authority": authority,
+        "build_input_locators": build_input_locator_evidence(
+            expose_root=roots["Expose"],
+            exact_root=roots["Exact"],
+            cargo_cas_root=roots["Cargo CAS"],
+            native_cas_root=roots["native CAS"],
+            git=git_path,
+            expected_expose_commit=options.expected_expose_commit,
+        ),
         "build_toolchain": immutable_build_toolchain_identity(
             build_toolchain
         ),
@@ -10058,10 +16695,14 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
     native_cas = canonical_root(
         options.native_cas_root, "native CAS", existing=True
     )
+    git_identity = admit_controller_executable(
+        options.git, "Git controller"
+    )
+    git_path = Path(str(git_identity["path"]))
     expose, exact = admit_sources(
         expose_root,
         exact_root,
-        options.git,
+        git_path,
         options.expected_expose_commit,
     )
     authority = verify_authority(
@@ -10093,6 +16734,14 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
         "Exact": {"commit": exact.commit, "tree": exact.tree},
         "Expose": {"commit": expose.commit, "tree": expose.tree},
         "authority": authority,
+        "build_input_locators": build_input_locator_evidence(
+            expose_root=expose_root,
+            exact_root=exact_root,
+            cargo_cas_root=cargo_cas,
+            native_cas_root=native_cas,
+            git=git_path,
+            expected_expose_commit=options.expected_expose_commit,
+        ),
         "build_toolchain": immutable_build_toolchain_identity(toolchain),
         "cargo_closure": cargo_closure_identity(),
         "implementation_sources": implementation_identities(expose),
@@ -10117,9 +16766,27 @@ def execute_validate(options: argparse.Namespace) -> int:
         options.git,
         options.expected_expose_commit,
     )
+    git_identity = admit_controller_executable(
+        options.git, "Git controller"
+    )
+    expected_build_input_locators = build_input_locator_evidence(
+        expose_root=expose.root,
+        exact_root=canonical_root(
+            options.exact_root, "Exact", existing=True
+        ),
+        cargo_cas_root=canonical_root(
+            options.cargo_cas_root, "Cargo CAS", existing=True
+        ),
+        native_cas_root=canonical_root(
+            options.native_cas_root, "native CAS", existing=True
+        ),
+        git=Path(str(git_identity["path"])),
+        expected_expose_commit=options.expected_expose_commit,
+    )
     expected_implementations = implementation_identities(expose)
     receipt = validate_evidence_directory(
         options.evidence,
+        expected_build_input_locators=expected_build_input_locators,
         expected_expose_commit=options.expected_expose_commit,
         expected_expose_tree=expose.tree,
         expected_implementation_sources=expected_implementations,
@@ -10192,8 +16859,15 @@ def execute_presenter_control_probe(options: argparse.Namespace) -> int:
         options.dpkg_deb,
         CommandExecutor(),
     )
+    declared_path_inventory = presenter_declared_path_inventory(
+        entries,
+        options.staged_root,
+        options.dpkg_deb,
+        CommandExecutor(),
+    )
     value = {
-        "format": "expose-developer-presenter-control-identities-v1",
+        "declared_path_inventory": declared_path_inventory,
+        "format": "expose-developer-presenter-control-identities-v2",
         "helper_environment": {
             "environment": presenter_helper_environment(),
             "helper_path_class": "ambient Ubuntu developer-control",
@@ -10693,6 +17367,25 @@ def admit_controller_executable(path: Path, label: str) -> dict[str, Any]:
     }
 
 
+def admit_pinned_presenter_controller(
+    path: Path,
+    name: str,
+) -> dict[str, Any]:
+    expected_profile = PINNED_PRESENTER_CONTROLLERS[name]
+    expected = {
+        key: expected_profile[key] for key in ("path", "sha256", "size")
+    }
+    observed = admit_controller_executable(path, name.replace("_", "-"))
+    require(
+        observed == expected,
+        "PRESENTER_CONTROLLER_IDENTITY_MISMATCH",
+        "controller-admission",
+        {"name": name, **expected},
+        {"name": name, **observed},
+    )
+    return observed
+
+
 def reattest_tool_identities(
     identities: Mapping[str, Mapping[str, Any]]
 ) -> dict[str, Any]:
@@ -10742,6 +17435,7 @@ def finalize_transaction_failure(
     error: BaseException,
     expected_expose_commit: str,
     finalization_permitted: bool = True,
+    cleanup_failures: Sequence[Mapping[str, Any]] = (),
 ) -> tuple[int, dict[str, Any]]:
     """Durably record every failure after transaction mutation begins."""
 
@@ -10784,6 +17478,9 @@ def finalize_transaction_failure(
         **NONCREDIT_FIELDS,
         "outcome_claimed": False,
         "transaction_finalized": False,
+        "cleanup_failures": [
+            dict(item) for item in cleanup_failures
+        ],
         "primary_sink_error": (
             repr(sink_error)[:MAX_ERROR_BYTES]
             if sink_error is not None
@@ -10824,6 +17521,7 @@ def finalize_execute_run_failure(
         error=error,
         expected_expose_commit=expected_expose_commit,
         finalization_permitted=not cleanup_failures,
+        cleanup_failures=cleanup_failures,
     )
 
 
@@ -10842,7 +17540,7 @@ def collect_dpkg_postmutation_evidence(
     evidence: EvidenceDirectory,
     unit_executor: OfflineUnitExecutor,
     transaction: str,
-    controller: Mapping[str, Mapping[str, Any]],
+    controller_paths: Mapping[str, Path],
     package_environment: Mapping[str, str],
     workspace: Path,
 ) -> DpkgPostMutationCollection:
@@ -10854,14 +17552,15 @@ def collect_dpkg_postmutation_evidence(
     poststate_complete = False
     try:
         poststate_result = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-dpkg-after",
+            unit=transaction_unit(transaction, "dpkg-after"),
             command=dpkg_query_argv(
-                Path(controller["dpkg_query"]["path"])
+                controller_paths["dpkg_query"]
             ),
             environment=package_environment,
             cwd=workspace,
             user="root",
             control_root=workspace / "boundary-dpkg-after",
+            immutable_protection=True,
         )
     except BaseException as collector_error:
         failures.append(
@@ -10875,7 +17574,7 @@ def collect_dpkg_postmutation_evidence(
         parsed_written = False
         try:
             evidence.write_json(
-                "dpkg-poststate.raw.v1.json",
+                "dpkg-poststate.raw.v2.json",
                 boundary_result_evidence(poststate_result),
             )
             raw_written = True
@@ -10929,12 +17628,13 @@ def collect_dpkg_postmutation_evidence(
     audit_complete = False
     try:
         audit_result = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-dpkg-audit",
-            command=[str(Path(controller["dpkg"]["path"])), "--audit"],
+            unit=transaction_unit(transaction, "dpkg-audit"),
+            command=[str(controller_paths["dpkg"]), "--audit"],
             environment=package_environment,
             cwd=workspace,
             user="root",
             control_root=workspace / "boundary-dpkg-audit",
+            immutable_protection=True,
         )
     except BaseException as collector_error:
         failures.append(
@@ -10947,7 +17647,7 @@ def collect_dpkg_postmutation_evidence(
         raw_written = False
         try:
             evidence.write_json(
-                "dpkg-audit.raw.v1.json",
+                "dpkg-audit.raw.v2.json",
                 boundary_result_evidence(audit_result),
             )
             raw_written = True
@@ -11097,9 +17797,16 @@ def execute_run(options: argparse.Namespace) -> int:
     post_mutation_reattest_recorded = False
     dpkg_collection_attempted = False
     dpkg_collection: DpkgPostMutationCollection | None = None
+    apt_postmutation_collection_attempted = False
     post_mutation_secondary_failures: list[dict[str, Any]] = []
     mutation_failure_evidence_recorded = False
     recorded_mutation_evidence_failures: list[dict[str, Any]] = []
+    presenter_controller_paths: dict[str, Path] = {}
+    presenter_seals: list[dict[str, Any]] = []
+    presenter_seals_created = 0
+    presenter_seal_artifacts_recorded = 0
+    presenter_unseal_completed = False
+    presenter_unseal_recorded = False
     try:
         presenter_source = canonical_root(
             options.presenter_deb_root,
@@ -11122,6 +17829,9 @@ def execute_run(options: argparse.Namespace) -> int:
         evidence = EvidenceDirectory.create(
             options.evidence,
             started,
+            expected_build_input_locators=preflight[
+                "build_input_locators"
+            ],
             expected_expose_commit=options.expected_expose_commit,
             expected_expose_tree=preflight["Expose"]["tree"],
             expected_implementation_sources=preflight[
@@ -11129,11 +17839,20 @@ def execute_run(options: argparse.Namespace) -> int:
             ],
         )
         controller = {
-            "apt_get": admit_controller_executable(options.apt_get, "apt-get"),
-            "dpkg": admit_controller_executable(options.dpkg, "dpkg"),
-            "dpkg_deb": admit_controller_executable(options.dpkg_deb, "dpkg-deb"),
-            "dpkg_query": admit_controller_executable(
-                options.dpkg_query, "dpkg-query"
+            "apt_get": admit_pinned_presenter_controller(
+                options.apt_get, "apt_get"
+            ),
+            "dpkg": admit_pinned_presenter_controller(
+                options.dpkg, "dpkg"
+            ),
+            "dpkg_deb": admit_pinned_presenter_controller(
+                options.dpkg_deb, "dpkg_deb"
+            ),
+            "dpkg_query": admit_pinned_presenter_controller(
+                options.dpkg_query, "dpkg_query"
+            ),
+            "git": admit_controller_executable(
+                options.git, "Git controller"
             ),
             "python": admit_controller_executable(options.python, "Python controller"),
             "systemctl": admit_controller_executable(
@@ -11144,6 +17863,20 @@ def execute_run(options: argparse.Namespace) -> int:
             ),
         }
         evidence.write_json("controller-identities.v1.json", controller)
+        # @ref LLP 0151#routine-successor-transaction-binding — capture the
+        # admitted transaction locators before the access process returns so
+        # neither success nor blocker validation learns argv from that process.
+        build_input_locators = build_input_locator_evidence(
+            expose_root=options.expose_root,
+            exact_root=options.exact_root,
+            cargo_cas_root=options.cargo_cas_root,
+            native_cas_root=options.native_cas_root,
+            git=Path(str(controller["git"]["path"])),
+            expected_expose_commit=options.expected_expose_commit,
+        )
+        evidence.write_json(
+            "build-input-locators.v1.json", build_input_locators
+        )
         evidence.write_json(
             "presenter-helper-environment.v1.json",
             {
@@ -11204,7 +17937,7 @@ def execute_run(options: argparse.Namespace) -> int:
             python=Path(controller["python"]["path"]),
         )
         transaction = os.urandom(8).hex()
-        root_control = Path("/run") / f"expose-llp0151-r1-{transaction}"
+        root_control = Path("/run") / f"expose-llp0151-r2-{transaction}"
         require(
             not root_control.exists() and not root_control.is_symlink(),
             "ROOT_CONTROL_NAMESPACE_REUSED",
@@ -11217,25 +17950,53 @@ def execute_run(options: argparse.Namespace) -> int:
         evidence.write_json(
             "root-control-namespace.v1.json", root_control_before
         )
+        (
+            presenter_controller_paths,
+            presenter_controller_stage,
+        ) = stage_pinned_presenter_controllers(
+            controller,
+            root_control / "controllers",
+        )
+        evidence.write_json(
+            "presenter-controllers.v2.json",
+            presenter_controller_stage,
+        )
+        controller_seal = seal_presenter_paths(
+            [
+                *(
+                    (presenter_controller_paths[name], False)
+                    for name in sorted(presenter_controller_paths)
+                ),
+                (root_control / "controllers", True),
+            ],
+            label="presenter-controllers",
+        )
+        presenter_seals.append(controller_seal)
+        presenter_seals_created += 1
+        evidence.write_json(
+            "presenter-controller-seal.v2.json",
+            controller_seal,
+        )
+        presenter_seal_artifacts_recorded += 1
         access_probe = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-access",
+            unit=transaction_unit(transaction, "access"),
             command=[
                 str(Path(controller["python"]["path"])),
                 "-I",
                 str(SCRIPT_PATH),
                 "_build-user-probe",
                 "--expose-root",
-                str(options.expose_root),
+                build_input_locators["expose_root"],
                 "--exact-root",
-                str(options.exact_root),
+                build_input_locators["exact_root"],
                 "--cargo-cas-root",
-                str(options.cargo_cas_root),
+                build_input_locators["cargo_cas_root"],
                 "--native-cas-root",
-                str(options.native_cas_root),
+                build_input_locators["native_cas_root"],
                 "--git",
-                str(options.git),
+                build_input_locators["git"],
                 "--expected-expose-commit",
-                options.expected_expose_commit,
+                build_input_locators["expected_expose_commit"],
             ],
             environment={
                 "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -11251,6 +18012,13 @@ def execute_run(options: argparse.Namespace) -> int:
             user=BUILD_USER,
             control_root=options.workspace / "boundary-access",
         )
+        # @ref LLP 0151#routine-successor-transaction-binding — retain the
+        # returned boundary result before its exit or report can fail, so the
+        # causal access role cannot be substituted during blocker validation.
+        evidence.write_json(
+            "build-user-access.raw.v2.json",
+            boundary_result_evidence(access_probe),
+        )
         require(
             access_probe.returncode == 0,
             "BUILD_USER_ACCESS_FAILED",
@@ -11261,7 +18029,17 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(access_probe.stderr),
             },
         )
-        access_report = parse_json(access_probe.stdout, "build-user access report")
+        try:
+            access_report = parse_json(
+                access_probe.stdout, "build-user access report"
+            )
+        except RunnerError as report_error:
+            fail(
+                "BUILD_USER_ACCESS_REPORT_INVALID",
+                "build-user-access",
+                {"canonical_access_report": True},
+                {"cause": normalize_failure(report_error)},
+            )
         require(
             isinstance(access_report, dict)
             and access_report.get("format")
@@ -11275,14 +18053,14 @@ def execute_run(options: argparse.Namespace) -> int:
             {"report": access_report},
         )
         evidence.write_json(
-            "build-user-access.v1.json",
+            "build-user-access.v2.json",
             {
                 "process": boundary_result_evidence(access_probe),
                 "report": access_report,
             },
         )
         metadata = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-metadata",
+            unit=transaction_unit(transaction, "metadata"),
             command=cargo_metadata_argv(
                 toolchain.paths["cargo"], workspace["manifest"]
             ),
@@ -11292,7 +18070,7 @@ def execute_run(options: argparse.Namespace) -> int:
             control_root=options.workspace / "boundary-metadata",
         )
         evidence.write_json(
-            "cargo-metadata.v1.json", boundary_result_evidence(metadata)
+            "cargo-metadata.v2.json", boundary_result_evidence(metadata)
         )
         require(
             metadata.returncode == 0,
@@ -11309,7 +18087,7 @@ def execute_run(options: argparse.Namespace) -> int:
         # authorize the build.
         validate_cargo_metadata_features(metadata.stdout)
         build = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-build",
+            unit=transaction_unit(transaction, "build"),
             command=cargo_build_argv(
                 toolchain.paths["cargo"], workspace["manifest"]
             ),
@@ -11318,7 +18096,7 @@ def execute_run(options: argparse.Namespace) -> int:
             user=BUILD_USER,
             control_root=options.workspace / "boundary-build",
         )
-        evidence.write_json("cargo-build.v1.json", boundary_result_evidence(build))
+        evidence.write_json("cargo-build.v2.json", boundary_result_evidence(build))
         require(
             build.returncode == 0,
             "CARGO_BUILD_FAILED",
@@ -11355,7 +18133,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "reattest-after-build.v1.json", reattest_immutable_union(options)
         )
         self_checks = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-self-checks",
+            unit=transaction_unit(transaction, "self-checks"),
             command=fixed_integration_argv(binary, "self-checks"),
             environment={
                 "HOME": str(options.workspace),
@@ -11369,7 +18147,7 @@ def execute_run(options: argparse.Namespace) -> int:
             control_root=options.workspace / "boundary-self-checks",
         )
         evidence.write_json(
-            "self-checks-process.v1.json",
+            "self-checks-process.v2.json",
             boundary_result_evidence(self_checks),
         )
         require(
@@ -11382,16 +18160,24 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(self_checks.stderr),
             },
         )
+        try:
+            self_check_report = validate_self_checks(self_checks.stdout)
+        except RunnerError as report_error:
+            fail(
+                "SELF_CHECK_REPORT_INVALID",
+                "integration-self-checks",
+                {"fixed_self_check_report": True},
+                {"cause": normalize_failure(report_error)},
+            )
         evidence.write_json(
-            "self-checks-report.v1.json",
-            validate_self_checks(self_checks.stdout),
+            "self-checks-report.v1.json", self_check_report
         )
         evidence.write_json(
             "reattest-after-self-checks.v1.json",
             reattest_immutable_union(options),
         )
         session_a = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-session-a",
+            unit=transaction_unit(transaction, "session-a"),
             command=fixed_integration_argv(binary, "automated"),
             environment={
                 "HOME": str(options.workspace),
@@ -11405,7 +18191,7 @@ def execute_run(options: argparse.Namespace) -> int:
             control_root=options.workspace / "boundary-session-a",
         )
         evidence.write_json(
-            "session-a-process.v1.json", boundary_result_evidence(session_a)
+            "session-a-process.v2.json", boundary_result_evidence(session_a)
         )
         require(
             session_a.returncode == 0,
@@ -11417,11 +18203,19 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(session_a.stderr),
             },
         )
-        session_a_report = validate_session_a(
-            session_a.stdout,
-            binary_identity,
-            session_a.unit,
-        )
+        try:
+            session_a_report = validate_session_a(
+                session_a.stdout,
+                binary_identity,
+                session_a.unit,
+            )
+        except RunnerError as report_error:
+            fail(
+                "SESSION_A_REPORT_INVALID",
+                "automated-session",
+                {"fixed_session_a_report": True},
+                {"cause": normalize_failure(report_error)},
+            )
         session_a_process_observations = tuple(
             {
                 "role": role,
@@ -11450,9 +18244,9 @@ def execute_run(options: argparse.Namespace) -> int:
             presenter_source,
             staged_presenter_root,
         )
-        evidence.write_json("presenter-stage.v1.json", staged_presenter)
+        evidence.write_json("presenter-stage.v2.json", staged_presenter)
         presenter_control = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-deb-control",
+            unit=transaction_unit(transaction, "deb-control"),
             command=[
                 str(Path(controller["python"]["path"])),
                 "-I",
@@ -11463,7 +18257,7 @@ def execute_run(options: argparse.Namespace) -> int:
                 "--staged-root",
                 str(staged_presenter_root),
                 "--dpkg-deb",
-                str(Path(controller["dpkg_deb"]["path"])),
+                str(presenter_controller_paths["dpkg_deb"]),
             ],
             environment={
                 "HOME": str(options.workspace),
@@ -11474,11 +18268,12 @@ def execute_run(options: argparse.Namespace) -> int:
                 "TZ": "UTC",
             },
             cwd=options.workspace,
-            user="root",
+            user=BUILD_USER,
             control_root=options.workspace / "boundary-deb-control",
+            immutable_protection=True,
         )
         evidence.write_json(
-            "presenter-control-process.raw.v1.json",
+            "presenter-control-process.raw.v2.json",
             boundary_result_evidence(presenter_control),
         )
         require(
@@ -11491,13 +18286,29 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(presenter_control.stderr),
             },
         )
-        control_report = parse_json(
-            presenter_control.stdout, "presenter control report"
-        )
+        try:
+            control_report = parse_json(
+                presenter_control.stdout, "presenter control report"
+            )
+        except RunnerError as report_error:
+            fail(
+                "PRESENTER_CONTROL_REPORT_INVALID",
+                "presenter-control-verification",
+                {"canonical_control_report": True},
+                {"cause": normalize_failure(report_error)},
+            )
         require(
             isinstance(control_report, dict)
+            and set(control_report)
+            == {
+                "declared_path_inventory",
+                "format",
+                "helper_environment",
+                "identities",
+                "status",
+            }
             and control_report.get("format")
-            == "expose-developer-presenter-control-identities-v1"
+            == "expose-developer-presenter-control-identities-v2"
             and control_report.get("status") == "PASS"
             and control_report.get("helper_environment")
             == {
@@ -11527,44 +18338,92 @@ def execute_run(options: argparse.Namespace) -> int:
                 for item in control_report["identities"]
             )
         )
+        try:
+            presenter_declared_paths = (
+                validate_presenter_declared_path_inventory(
+                    control_report.get("declared_path_inventory"),
+                    presenter_entries,
+                )
+            )
+        except RunnerError as inventory_error:
+            fail(
+                "PRESENTER_CONTROL_PATH_INVENTORY_INVALID",
+                "presenter-control-verification",
+                {"fixed_declared_path_inventory": True},
+                {"cause": normalize_failure(inventory_error)},
+            )
         evidence.write_json(
-            "presenter-control.v1.json",
+            "presenter-path-inventory.v2.json",
+            control_report["declared_path_inventory"],
+        )
+        evidence.write_json(
+            "presenter-control.v2.json",
             {
                 "process": boundary_result_evidence(presenter_control),
                 "report": control_report,
             },
         )
-        package_environment = {
-            "DEBIAN_FRONTEND": "noninteractive",
-            "HOME": "/root",
-            "LANG": "C",
-            "LC_ALL": "C",
-            # Debian maintainer scripts resolve their package-owned helpers by
-            # name. This fixed Ubuntu path is ambient developer-control state,
-            # explicitly recorded without upgrading complete-exec claims.
-            # @ref LLP 0147#fixed-inputs — presenter installation is not a V5
-            # execution-closure admission and remains DeveloperPixelProof.
-            "PATH": MAINTAINER_SCRIPT_PATH,
-            "TZ": "UTC",
+        package_environment = presenter_package_environment()
+        apt_policy, presenter_apt_cache = materialize_presenter_apt_cache(
+            presenter_entries,
+            presenter_identities,
+            staged_presenter_root,
+            root_control / "apt-cache",
+            presenter_controller_paths["dpkg"],
+        )
+        evidence.write_json(
+            "presenter-apt-cache.v1.json", presenter_apt_cache
+        )
+        apt_policy_evidence = validate_apt_policy(
+            apt_policy, state="prepared"
+        )
+        evidence.write_json("apt-policy.v2.json", apt_policy_evidence)
+        package_seal = seal_presenter_paths(
+            presenter_package_seal_targets(
+                presenter_entries,
+                staged_presenter_root,
+                apt_policy,
+            ),
+            label="presenter-packages-and-policy",
+        )
+        presenter_seals.append(package_seal)
+        presenter_seals_created += 1
+        evidence.write_json(
+            "presenter-package-seal.v2.json",
+            package_seal,
+        )
+        presenter_seal_artifacts_recorded += 1
+        apt_environment = {
+            **package_environment,
+            # APT reads APT_CONFIG before its parts/main configuration.  The
+            # equivalent argv overrides arrive too late to exclude ambient
+            # hooks, preferences, and caches.
+            # @ref LLP 0151#routine-successor-transaction-binding — inherited
+            # presenter inputs are re-bound through this fresh policy.
+            "APT_CONFIG": str(apt_policy.bootstrap),
         }
         evidence.write_json(
-            "presenter-environment.v1.json",
+            "presenter-environment.v2.json",
             {
                 "complete_exec_set_observed": False,
                 "environment": package_environment,
+                "apt_environment": apt_environment,
                 "maintainer_script_path_class": "ambient Ubuntu developer-control",
             },
         )
         dpkg_before = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-dpkg-before",
-            command=dpkg_query_argv(Path(controller["dpkg_query"]["path"])),
+            unit=transaction_unit(transaction, "dpkg-before"),
+            command=dpkg_query_argv(
+                presenter_controller_paths["dpkg_query"]
+            ),
             environment=package_environment,
             cwd=options.workspace,
             user="root",
             control_root=options.workspace / "boundary-dpkg-before",
+            immutable_protection=True,
         )
         evidence.write_json(
-            "dpkg-prestate.raw.v1.json",
+            "dpkg-prestate.raw.v2.json",
             boundary_result_evidence(dpkg_before),
         )
         require(
@@ -11574,9 +18433,17 @@ def execute_run(options: argparse.Namespace) -> int:
             {"exit": 0},
             {"exit": dpkg_before.returncode},
         )
-        before_state = parse_dpkg_state(dpkg_before.stdout)
+        try:
+            before_state = parse_dpkg_state(dpkg_before.stdout)
+        except RunnerError as state_error:
+            fail(
+                "DPKG_PRESTATE_REPORT_INVALID",
+                "presenter-package-state",
+                {"canonical_dpkg_prestate": True},
+                {"cause": normalize_failure(state_error)},
+            )
         evidence.write_json(
-            "dpkg-prestate.v1.json",
+            "dpkg-prestate.v2.json",
             {
                 "installed_count": len(before_state),
                 "process": boundary_result_evidence(dpkg_before),
@@ -11585,49 +18452,23 @@ def execute_run(options: argparse.Namespace) -> int:
         # @ref LLP 0147#fixed-inputs — whole-payload path preparation must
         # finish before even the non-mutating apt simulation. A missing
         # dpkg-deb helper or malformed archive therefore cannot reach apt.
-        presenter_declared_paths = presenter_declared_path_union(
-            presenter_entries,
-            staged_presenter_root,
-            Path(controller["dpkg_deb"]["path"]),
-            presenter_executor,
-        )
-        apt_policy = root_control / "apt-policy"
-        apt_policy.mkdir(mode=0o700)
-        empty_sources = apt_policy / "sources.list"
-        empty_parts = apt_policy / "sources.list.d"
-        empty_config = apt_policy / "apt.conf"
-        empty_config_parts = apt_policy / "apt.conf.d"
-        write_exclusive(empty_sources, b"", mode=0o444)
-        write_exclusive(empty_config, b"", mode=0o444)
-        empty_parts.mkdir(mode=0o555)
-        empty_config_parts.mkdir(mode=0o555)
-        os.chmod(apt_policy, 0o555)
-        apt_policy_evidence = validate_apt_policy(
-            empty_sources,
-            empty_parts,
-            empty_config,
-            empty_config_parts,
-        )
-        evidence.write_json("apt-policy.v1.json", apt_policy_evidence)
         simulation = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-apt-simulate",
+            unit=transaction_unit(transaction, "apt-simulate"),
             command=apt_argv(
-                Path(controller["apt_get"]["path"]),
+                presenter_controller_paths["apt_get"],
                 presenter_identities,
                 staged_presenter_root,
-                empty_sources,
-                empty_parts,
-                empty_config,
-                empty_config_parts,
+                apt_policy,
                 simulate=True,
             ),
-            environment=package_environment,
+            environment=apt_environment,
             cwd=options.workspace,
             user="root",
             control_root=options.workspace / "boundary-apt-simulate",
+            immutable_protection=True,
         )
         evidence.write_json(
-            "apt-simulation.raw.v1.json",
+            "apt-simulation.raw.v2.json",
             boundary_result_evidence(simulation),
         )
         require(
@@ -11640,24 +18481,91 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(simulation.stderr),
             },
         )
-        parsed_plan = parse_apt_plan(simulation.stdout, presenter_identities)
+        try:
+            parsed_plan = parse_apt_plan(
+                simulation.stdout, presenter_identities
+            )
+        except RunnerError as plan_error:
+            fail(
+                "PRESENTER_SIMULATION_REPORT_INVALID",
+                "presenter-package-plan",
+                {"exact_simulation_plan": True},
+                {"cause": normalize_failure(plan_error)},
+            )
         evidence.write_json(
-            "apt-simulation.v1.json",
+            "apt-simulation.v2.json",
             {
                 "not_upgraded": parsed_plan.not_upgraded,
                 "planned_count": len(parsed_plan.identities),
                 "process": boundary_result_evidence(simulation),
             },
         )
+        presenter_stage_before_install = reattest_staged_presenter(
+            presenter_entries, staged_presenter_root
+        )
         require(
-            reattest_staged_presenter(
-                presenter_entries, staged_presenter_root
-            )["records"]
-            == staged_presenter["records"],
+            _stage_artifact_without_nlink(presenter_stage_before_install)
+            == _stage_artifact_without_nlink(staged_presenter),
             "PRESENTER_STAGE_INODE_CHANGED",
             "presenter-staging",
-            {"same_inodes": True},
-            {"same_inodes": False},
+            {"same_stage": True},
+            {"same_stage": False},
+        )
+        evidence.write_json(
+            "presenter-stage-preinstall.v2.json",
+            presenter_stage_before_install,
+        )
+        presenter_apt_cache_before_install = reattest_presenter_apt_cache(
+            presenter_entries,
+            staged_presenter_root,
+            apt_policy.archives,
+            installation_started=False,
+            state="post-simulation-preinstall",
+        )
+        require(
+            presenter_apt_cache_before_install["records"]
+            == presenter_apt_cache["records"]
+            and presenter_apt_cache_before_install["archive_identity"]
+            == presenter_apt_cache["archive_identity"],
+            "APT_CACHE_INODE_CHANGED",
+            "presenter-package-plan",
+            {"same_inodes": True, "same_archive_root": True},
+            {
+                "same_inodes": (
+                    presenter_apt_cache_before_install["records"]
+                    == presenter_apt_cache["records"]
+                ),
+                "same_archive_root": (
+                    presenter_apt_cache_before_install["archive_identity"]
+                    == presenter_apt_cache["archive_identity"]
+                ),
+            },
+        )
+        evidence.write_json(
+            "presenter-apt-cache-preinstall.v1.json",
+            presenter_apt_cache_before_install,
+        )
+        apt_policy_before_install = validate_apt_policy(
+            apt_policy, state="post-simulation-preinstall"
+        )
+        require(
+            _apt_policy_immutable_projection(apt_policy_before_install)
+            == _apt_policy_immutable_projection(apt_policy_evidence),
+            "APT_POLICY_CHANGED",
+            "presenter-package-plan",
+            _apt_policy_immutable_projection(apt_policy_evidence),
+            _apt_policy_immutable_projection(apt_policy_before_install),
+        )
+        evidence.write_json(
+            "apt-policy-preinstall.v2.json",
+            apt_policy_before_install,
+        )
+        evidence.write_json(
+            "presenter-immutable-preinstall.v2.json",
+            reattest_presenter_seals(
+                presenter_seals,
+                phase="post-simulation-preinstall",
+            ),
         )
         require(
             root_control_identity(root_control) == root_control_before,
@@ -11673,27 +18581,46 @@ def execute_run(options: argparse.Namespace) -> int:
             "presenter-path-prestate.v1.json",
             presenter_path_prestate,
         )
+        installation_unit = transaction_unit(transaction, "apt-install")
+        installation_command = apt_argv(
+            presenter_controller_paths["apt_get"],
+            presenter_identities,
+            staged_presenter_root,
+            apt_policy,
+            simulate=False,
+        )
+        # @ref LLP 0151#routine-successor-transaction-binding — this exact
+        # marker distinguishes a boundary failure before a result exists from
+        # a fabricated post-mutation packet that simply omits APT's result.
+        evidence.write_json(
+            "apt-install-attempt.v2.json",
+            {
+                "argv": installation_command,
+                "environment_sha256": sha256_bytes(
+                    canonical_bytes(
+                        boundary_command_environment(
+                            apt_environment, installation_unit
+                        )
+                    )
+                ),
+                "format": "expose-developer-apt-install-attempt-v2",
+                "state": "ARMED_PRE_EXECUTE",
+                "unit": installation_unit,
+            },
+        )
         # @ref LLP 0147#fixed-inputs — from this assignment onward
         # apt/maintainer code may have mutated the host, so every exit must run
         # the independent delta and immutable-input evidence epilogue.
         apt_mutation_started = True
         installation = unit_executor.execute(
-            unit=f"expose-llp0151-r1-{transaction}-apt-install",
-            command=apt_argv(
-                Path(controller["apt_get"]["path"]),
-                presenter_identities,
-                staged_presenter_root,
-                empty_sources,
-                empty_parts,
-                empty_config,
-                empty_config_parts,
-                simulate=False,
-            ),
-            environment=package_environment,
+            unit=installation_unit,
+            command=installation_command,
+            environment=apt_environment,
             cwd=options.workspace,
             user="root",
             control_root=options.workspace / "boundary-apt-install",
             timeout=3600,
+            immutable_protection=True,
         )
         # @ref LLP 0147#fixed-inputs — apt/maintainer failure is the
         # primary transaction cause.  Capture it before independently running
@@ -11702,20 +18629,37 @@ def execute_run(options: argparse.Namespace) -> int:
         installation_evidence, installation_failure = (
             capture_presenter_install_validation(installation)
         )
+        (
+            apt_postmutation_failures,
+            _,
+        ) = collect_presenter_apt_postmutation_evidence(
+            evidence=evidence,
+            entries=presenter_entries,
+            staged_root=staged_presenter_root,
+            prepared_stage=staged_presenter,
+            policy=apt_policy,
+            prepared_policy=apt_policy_evidence,
+            prepared_cache=presenter_apt_cache,
+            presenter_seals=presenter_seals,
+        )
+        apt_postmutation_collection_attempted = True
+        post_mutation_secondary_failures.extend(
+            apt_postmutation_failures
+        )
         try:
             evidence.write_json(
-                "apt-install.raw.v1.json",
+                "apt-install.raw.v2.json",
                 boundary_result_evidence(installation),
             )
         except BaseException as collector_error:
-            if installation_failure is None:
-                raise
             post_mutation_secondary_failures.append(
                 {
                     "collector": "apt-install-raw-evidence",
                     "failure": normalize_failure(collector_error),
                 }
             )
+            if installation_failure is None:
+                raise
         assert presenter_path_prestate is not None
         try:
             presenter_path_after = capture_presenter_path_snapshot(
@@ -11753,7 +18697,7 @@ def execute_run(options: argparse.Namespace) -> int:
                 evidence=evidence,
                 unit_executor=unit_executor,
                 transaction=transaction,
-                controller=controller,
+                controller_paths=presenter_controller_paths,
                 package_environment=package_environment,
                 workspace=options.workspace,
             )
@@ -11852,7 +18796,8 @@ def execute_run(options: argparse.Namespace) -> int:
             root_control_identity(root_control),
         )
         require(
-            staged_after["records"] == staged_presenter["records"],
+            _stage_artifact_without_nlink(staged_after)
+            == _stage_artifact_without_nlink(staged_presenter),
             "PRESENTER_STAGE_INODE_CHANGED",
             "presenter-staging",
             {"same_inodes": True},
@@ -11860,7 +18805,7 @@ def execute_run(options: argparse.Namespace) -> int:
         )
         assert installation_evidence is not None
         evidence.write_json(
-            "apt-install.v1.json",
+            "apt-install.v2.json",
             installation_evidence,
         )
         poststate = require_presenter_poststate(
@@ -11889,7 +18834,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "stage": staged_after,
         }
         evidence.write_json(
-            "presenter-poststate.v1.json",
+            "presenter-poststate.v2.json",
             {
                 **presenter_evidence,
                 "dpkg_audit": boundary_result_evidence(dpkg_audit),
@@ -12047,7 +18992,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "xauthority_mode": stat.S_IMODE(xauthority.stat().st_mode),
             "xauthority_size": xauthority.stat().st_size,
         }
-        xvnc_unit = f"expose-llp0151-r1-{transaction}-xvnc"
+        xvnc_unit = transaction_unit(transaction, "xvnc")
         live_presenter_units.append(xvnc_unit)
         xvnc_record = start_presenter_unit(
             presenter_executor,
@@ -12133,7 +19078,7 @@ def execute_run(options: argparse.Namespace) -> int:
             {"sockets": listener_evidence["x11_unix_sockets"]},
         )
         evidence.write_json("vnc-listener.v1.json", listener_evidence)
-        xfce_unit = f"expose-llp0151-r1-{transaction}-xfce"
+        xfce_unit = transaction_unit(transaction, "xfce")
         live_presenter_units.append(xfce_unit)
         xfce_record = start_presenter_unit(
             presenter_executor,
@@ -12242,7 +19187,7 @@ def execute_run(options: argparse.Namespace) -> int:
         input_evidence["xi2"] = xi2_inventory
         evidence.write_json("input-inventory.v1.json", input_evidence)
         title = f"Expose · Exact Developer Pixel Proof · {run_nonce}"
-        session_b_unit = f"expose-llp0151-r1-{transaction}-session-b"
+        session_b_unit = transaction_unit(transaction, "session-b")
         session_b_control = options.workspace / "boundary-session-b"
         session_b_command = [
             controller["python"]["path"],
@@ -12462,7 +19407,7 @@ def execute_run(options: argparse.Namespace) -> int:
                 flush=True,
             )
             session_b = session_future.result(timeout=600)
-        except BaseException:
+        except BaseException as interaction_error:
             presenter_executor.run(
                 [controller["systemctl"]["path"], "stop", session_b_unit],
                 environment={"LANG": "C", "LC_ALL": "C", "PATH": ""},
@@ -12475,14 +19420,30 @@ def execute_run(options: argparse.Namespace) -> int:
             # terminal validation can bind the partial bytes fail-closed.
             failed_session_b = session_future.result(timeout=600)
             evidence.write_json(
-                "session-b-process.v1.json",
+                "session-b-process.v2.json",
                 boundary_result_evidence(failed_session_b),
             )
-            raise
+            # @ref LLP 0151#routine-successor-transaction-binding — once an
+            # interaction failure has yielded a stopped boundary result, use
+            # one unambiguous causal role. The nested cause may itself contain
+            # tool exit pairs (for example the wrong-Xauthority proof), which
+            # are not the Session B process outcome.
+            fail(
+                "SESSION_B_INTERACTION_FAILED",
+                "attended-session",
+                {"interaction": "completed"},
+                {
+                    "cause": normalize_failure(interaction_error),
+                    "exit": failed_session_b.returncode,
+                    "stderr_sha256": sha256_bytes(
+                        failed_session_b.stderr
+                    ),
+                },
+            )
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
         evidence.write_json(
-            "session-b-process.v1.json", boundary_result_evidence(session_b)
+            "session-b-process.v2.json", boundary_result_evidence(session_b)
         )
         require(
             session_b.returncode == 0,
@@ -12494,7 +19455,17 @@ def execute_run(options: argparse.Namespace) -> int:
                 "stderr_sha256": sha256_bytes(session_b.stderr),
             },
         )
-        live_lines = parse_live_json_lines(session_b.stdout, "Session B")
+        try:
+            live_lines = parse_live_json_lines(
+                session_b.stdout, "Session B"
+            )
+        except RunnerError as report_error:
+            fail(
+                "SESSION_B_REPORT_INVALID",
+                "attended-session",
+                {"one_canonical_terminal_report": True},
+                {"cause": normalize_failure(report_error)},
+            )
         reports = [
             value for value in live_lines if value.get("format") == FORMAT_RECEIPT
         ]
@@ -12505,12 +19476,20 @@ def execute_run(options: argparse.Namespace) -> int:
             {"terminal_reports": 1},
             {"terminal_reports": len(reports)},
         )
-        session_b_report = validate_session_b(
-            canonical_bytes(reports[0]),
-            binary_identity,
-            session_b_unit,
-            run_nonce,
-        )
+        try:
+            session_b_report = validate_session_b(
+                canonical_bytes(reports[0]),
+                binary_identity,
+                session_b_unit,
+                run_nonce,
+            )
+        except RunnerError as report_error:
+            fail(
+                "SESSION_B_REPORT_INVALID",
+                "attended-session",
+                {"fixed_session_b_report": True},
+                {"cause": normalize_failure(report_error)},
+            )
         evidence.write_json(
             "session-b-terminal.v1.json", session_b_report
         )
@@ -12538,6 +19517,7 @@ def execute_run(options: argparse.Namespace) -> int:
                 f"entering CLOSED {run_nonce} YES"
             ),
             f"CLOSED {run_nonce} YES",
+            failure_code="SESSION_B_CLOSED_ATTESTATION_REJECTED",
         )
         authority_proofs = [
             value
@@ -12753,6 +19733,14 @@ def execute_run(options: argparse.Namespace) -> int:
             reattest_immutable_union(options),
         )
         assert root_control is not None and root_control_before is not None
+        presenter_unseal = unseal_presenter_paths(presenter_seals)
+        presenter_unseal_completed = True
+        presenter_seals.clear()
+        evidence.write_json(
+            "presenter-immutable-unseal.v2.json",
+            presenter_unseal,
+        )
+        presenter_unseal_recorded = True
         root_cleanup = remove_root_control(
             root_control, root_control_before
         )
@@ -12785,8 +19773,12 @@ def execute_run(options: argparse.Namespace) -> int:
                     "status": "PASS",
                 },
                 "offline_boundary": {
-                    "session_a": session_a.boundary,
-                    "session_b": session_b.boundary,
+                    "session_a": boundary_receipt_v1_projection(
+                        session_a.boundary
+                    ),
+                    "session_b": boundary_receipt_v1_projection(
+                        session_b.boundary
+                    ),
                     "verified": True,
                 },
                 "operator_attestation": operator_evidence,
@@ -12837,13 +19829,31 @@ def execute_run(options: argparse.Namespace) -> int:
         if apt_mutation_started:
             assert evidence is not None
             assert presenter_path_prestate is not None
+            if not apt_postmutation_collection_attempted:
+                (
+                    apt_postmutation_failures,
+                    _,
+                ) = collect_presenter_apt_postmutation_evidence(
+                    evidence=evidence,
+                    entries=presenter_entries,
+                    staged_root=staged_presenter_root,
+                    prepared_stage=staged_presenter,
+                    policy=apt_policy,
+                    prepared_policy=apt_policy_evidence,
+                    prepared_cache=presenter_apt_cache,
+                    presenter_seals=presenter_seals,
+                )
+                apt_postmutation_collection_attempted = True
+                post_mutation_secondary_failures.extend(
+                    apt_postmutation_failures
+                )
             if not dpkg_collection_attempted:
                 try:
                     dpkg_collection = collect_dpkg_postmutation_evidence(
                         evidence=evidence,
                         unit_executor=unit_executor,
                         transaction=transaction,
-                        controller=controller,
+                        controller_paths=presenter_controller_paths,
                         package_environment=package_environment,
                         workspace=options.workspace,
                     )
@@ -12907,6 +19917,46 @@ def execute_run(options: argparse.Namespace) -> int:
                         "unit": unit,
                     }
                 )
+        if presenter_seals:
+            try:
+                presenter_unseal = unseal_presenter_paths(
+                    presenter_seals
+                )
+                presenter_unseal_completed = True
+                presenter_seals.clear()
+                if evidence is not None:
+                    evidence.write_json(
+                        "presenter-immutable-unseal.v2.json",
+                        presenter_unseal,
+                    )
+                    presenter_unseal_recorded = True
+            except BaseException as cleanup_error:
+                cleanup_failures.append(
+                    {
+                        "error": repr(cleanup_error)[:MAX_ERROR_BYTES],
+                        "presenter_unseal_required": True,
+                    }
+                )
+        if (
+            presenter_seals_created != presenter_seal_artifacts_recorded
+            or (
+                presenter_seals_created > 0
+                and (
+                    not presenter_unseal_completed
+                    or not presenter_unseal_recorded
+                )
+            )
+        ):
+            cleanup_failures.append(
+                {
+                    "presenter_immutable_evidence_complete": False,
+                    "seal_artifacts_recorded":
+                        presenter_seal_artifacts_recorded,
+                    "seals_created": presenter_seals_created,
+                    "unseal_completed": presenter_unseal_completed,
+                    "unseal_recorded": presenter_unseal_recorded,
+                }
+            )
         root_cleanup: dict[str, Any] | None = None
         if (
             root_control is not None
@@ -12917,6 +19967,11 @@ def execute_run(options: argparse.Namespace) -> int:
                 root_cleanup = remove_root_control(
                     root_control, root_control_before
                 )
+                if evidence is not None:
+                    evidence.write_json(
+                        "root-control-cleanup.v1.json",
+                        root_cleanup,
+                    )
             except BaseException as cleanup_error:
                 cleanup_failures.append(
                     {
@@ -12982,16 +20037,10 @@ def execute_run(options: argparse.Namespace) -> int:
                     "transport_close_required": True,
                 }
             )
-        if cleanup_failures and isinstance(exc, RunnerError):
-            exc.observed = {
-                "failure": exc.observed,
-                "presenter_cleanup_failures": cleanup_failures,
-            }
-        elif root_cleanup is not None and isinstance(exc, RunnerError):
-            exc.observed = {
-                "failure": exc.observed,
-                "root_control_cleanup": root_cleanup,
-            }
+        # @ref LLP 0151#routine-successor-transaction-binding — the primary
+        # failure is immutable once post-mutation collection starts. Cleanup
+        # evidence is independent; rewriting ``exc.observed`` here would break
+        # its exact join to presenter-dirty-host-state.v1.json.
         # @ref LLP 0147#timebox-and-outcomes — an admitted transport start or presenter
         # process without joined teardown proof leaves only an explicitly
         # unfinalized emergency record.  It must not mint a blocker receipt,
@@ -13095,6 +20144,9 @@ def parser() -> argparse.ArgumentParser:
     validate = commands.add_parser("validate")
     validate.add_argument("--evidence", type=Path, required=True)
     validate.add_argument("--expose-root", type=Path, required=True)
+    validate.add_argument("--exact-root", type=Path, required=True)
+    validate.add_argument("--cargo-cas-root", type=Path, required=True)
+    validate.add_argument("--native-cas-root", type=Path, required=True)
     validate.add_argument("--git", type=Path, required=True)
     validate.add_argument("--expected-expose-commit", required=True)
     validate.set_defaults(handler=execute_validate)
