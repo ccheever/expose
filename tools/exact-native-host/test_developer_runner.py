@@ -287,7 +287,11 @@ def offline_boundary_fixture(
 
 
 def offline_unit_properties_fixture(
-    unit: str, boundary: dict, teardown: dict
+    unit: str,
+    boundary: dict,
+    teardown: dict,
+    *,
+    user: str = runner.BUILD_USER,
 ) -> dict:
     return {
         "ActiveState": "active",
@@ -297,7 +301,7 @@ def offline_unit_properties_fixture(
         "PrivateNetwork": "yes",
         "PrivateTmp": "no",
         "RestrictAddressFamilies": "AF_UNIX",
-        "User": runner.BUILD_USER,
+        "User": user,
         "boundary_python_identity": {
             "device": boundary["executable_device"],
             "inode": boundary["executable_inode"],
@@ -1785,6 +1789,11 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertIn("Dir::Etc::main=/run/empty/apt.conf", argv)
         self.assertIn("Dir::Etc::parts=/run/empty/apt.conf.d", argv)
         self.assertEqual(argv.count("Acquire::Retries=0"), 1)
+        self.assertEqual(argv.count("APT::Sandbox::User=root"), 1)
+        self.assertLess(
+            argv.index("APT::Sandbox::User=root"), argv.index("install")
+        )
+        self.assertNotIn("APT::Sandbox::User=_apt", argv)
         self.assertEqual(argv[-159:], [f"/run/debs/{item.filename}" for item in values])
 
     def test_apt_install_argv_is_noninteractive_shape_without_simulate(self) -> None:
@@ -2244,6 +2253,65 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(
             raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"
         )
+
+    def test_offline_boundary_evidence_uses_explicit_expected_unit_user(
+        self,
+    ) -> None:
+        unit = "expose-llp0150-abcdefgh-apt-simulate"
+        argv = ["/usr/bin/apt-get", "--simulate"]
+        boundary = offline_boundary_fixture(
+            unit, main_pid=7009, namespace="net:[4026533009]"
+        )
+        process = {
+            "argv": argv,
+            "boundary": boundary,
+            "returncode": 0,
+            "stderr": "",
+            "stderr_sha256": runner.sha256_bytes(b""),
+            "stdout": "",
+            "stdout_sha256": runner.sha256_bytes(b""),
+            "unit": unit,
+            "unit_properties": offline_unit_properties_fixture(
+                unit,
+                boundary,
+                offline_unit_teardown_fixture(unit),
+                user="root",
+            ),
+        }
+        self.assertEqual(
+            runner.validate_offline_boundary_evidence(
+                process,
+                unit=unit,
+                controller_python=controller_identities_fixture()["python"],
+                expected_argv=argv,
+                expected_unit_user="root",
+            ),
+            process,
+        )
+        for expected_user, observed_user in (
+            ("root", runner.BUILD_USER),
+            (runner.BUILD_USER, "root"),
+        ):
+            with self.subTest(
+                expected_user=expected_user,
+                observed_user=observed_user,
+            ):
+                mutated = json.loads(json.dumps(process))
+                mutated["unit_properties"]["User"] = observed_user
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_offline_boundary_evidence(
+                        mutated,
+                        unit=unit,
+                        controller_python=controller_identities_fixture()[
+                            "python"
+                        ],
+                        expected_argv=argv,
+                        expected_unit_user=expected_user,
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+                )
 
     def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
         unit = "expose-llp0150-abcdefgh"
@@ -4659,6 +4727,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             "stderr-hash",
             "stderr-bytes",
             "teardown",
+            "unit-user",
         ):
             with (
                 self.subTest(mutation=mutation),
@@ -4717,8 +4786,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                     changed = b"different failure\n"
                     process["stderr"] = changed.decode()
                     process["stderr_sha256"] = runner.sha256_bytes(changed)
-                else:
+                elif mutation == "teardown":
                     process["unit_properties"]["teardown"]["status"] = "FAIL"
+                else:
+                    process["unit_properties"]["User"] = "root"
                 root = Path(directory).resolve() / "evidence"
                 evidence = runner.EvidenceDirectory.create(
                     root, started_record()
@@ -4739,9 +4810,165 @@ class DeveloperRunnerTests(unittest.TestCase):
                     raised.exception.code,
                     {
                         "FAILURE_PROCESS_JOIN_INVALID",
+                        "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
                         "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
                     },
                 )
+
+    def test_root_presenter_failure_process_join_is_admitted(self) -> None:
+        stderr = b"fixture apt install failure\n"
+        unit = "expose-llp0150-abcdefgh-apt-install"
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "PRESENTER_INSTALL_FAILED",
+                "presenter-install",
+                {"exit": 0, "maintainer_scripts": "completed"},
+                {
+                    "exit": 100,
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                },
+            )
+        )
+        argv = runner.apt_argv(
+            Path("/usr/bin/apt-get"),
+            identities(),
+            Path("/run/debs"),
+            Path("/run/empty/sources.list"),
+            Path("/run/empty/sources.list.d"),
+            Path("/run/empty/apt.conf"),
+            Path("/run/empty/apt.conf.d"),
+            simulate=False,
+        )
+        boundary = offline_boundary_fixture(
+            unit, main_pid=7015, namespace="net:[4026533015]"
+        )
+        process = {
+            "argv": argv,
+            "boundary": boundary,
+            "returncode": 100,
+            "stderr": stderr.decode(),
+            "stderr_sha256": runner.sha256_bytes(stderr),
+            "stdout": "",
+            "stdout_sha256": runner.sha256_bytes(b""),
+            "unit": unit,
+            "unit_properties": offline_unit_properties_fixture(
+                unit,
+                boundary,
+                offline_unit_teardown_fixture(unit),
+                user="root",
+            ),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            evidence = runner.EvidenceDirectory.create(
+                root, started_record()
+            )
+            evidence.write_json(
+                "controller-identities.v1.json",
+                controller_identities_fixture(),
+            )
+            evidence.write_json(
+                "apt-install.raw.v1.json", process
+            )
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            self.assertEqual(
+                runner.validate_evidence_directory(root), receipt
+            )
+
+    def test_root_presenter_failure_process_rejects_wrong_user_or_role(
+        self,
+    ) -> None:
+        stderr = b"fixture apt install failure\n"
+        unit = "expose-llp0150-abcdefgh-apt-install"
+        receipt, failure = failure_receipt(
+            runner.RunnerError(
+                "PRESENTER_INSTALL_FAILED",
+                "presenter-install",
+                {"exit": 0, "maintainer_scripts": "completed"},
+                {
+                    "exit": 100,
+                    "stderr_sha256": runner.sha256_bytes(stderr),
+                },
+            )
+        )
+        boundary = offline_boundary_fixture(
+            unit, main_pid=7016, namespace="net:[4026533016]"
+        )
+        process = {
+            "argv": ["/usr/bin/apt-get", "--simulate"],
+            "boundary": boundary,
+            "returncode": 100,
+            "stderr": stderr.decode(),
+            "stderr_sha256": runner.sha256_bytes(stderr),
+            "stdout": "",
+            "stdout_sha256": runner.sha256_bytes(b""),
+            "unit": unit,
+            "unit_properties": offline_unit_properties_fixture(
+                unit,
+                boundary,
+                offline_unit_teardown_fixture(unit),
+                user="root",
+            ),
+        }
+        for artifact_name, user, observed_unit, expected_code in (
+            (
+                "apt-install.raw.v1.json",
+                runner.BUILD_USER,
+                unit,
+                "OFFLINE_BOUNDARY_PROPERTY_MISMATCH",
+            ),
+            (
+                "unknown-process.v1.json",
+                "root",
+                unit,
+                "FAILURE_PROCESS_JOIN_INVALID",
+            ),
+            (
+                "apt-install.raw.v1.json",
+                "root",
+                "expose-llp0150-abcdefgh-apt-simulate",
+                "FAILURE_PROCESS_JOIN_INVALID",
+            ),
+        ):
+            with (
+                self.subTest(
+                    artifact_name=artifact_name,
+                    user=user,
+                    observed_unit=observed_unit,
+                ),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                mutated = json.loads(json.dumps(process))
+                observed_boundary = offline_boundary_fixture(
+                    observed_unit,
+                    main_pid=7017,
+                    namespace="net:[4026533017]",
+                )
+                mutated["unit"] = observed_unit
+                mutated["boundary"] = observed_boundary
+                mutated["unit_properties"] = (
+                    offline_unit_properties_fixture(
+                        observed_unit,
+                        observed_boundary,
+                        offline_unit_teardown_fixture(observed_unit),
+                        user=user,
+                    )
+                )
+                root = Path(directory).resolve() / "evidence"
+                evidence = runner.EvidenceDirectory.create(
+                    root, started_record()
+                )
+                evidence.write_json(
+                    "controller-identities.v1.json",
+                    controller_identities_fixture(),
+                )
+                evidence.write_json(artifact_name, mutated)
+                evidence.write_json("failure.v1.json", failure)
+                evidence.finalize(receipt)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    runner.validate_evidence_directory(root)
+                self.assertEqual(raised.exception.code, expected_code)
 
     def test_partial_session_b_checkpoint_failure_join_is_admitted(
         self,

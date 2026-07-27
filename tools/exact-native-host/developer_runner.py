@@ -2823,6 +2823,11 @@ def apt_argv(
             "-o",
             "APT::Get::AllowUnauthenticated=false",
             "-o",
+            # @ref LLP 0147#fixed-inputs — root apt stays inside the
+            # NoNewPrivileges offline unit; it must not attempt an _apt uid
+            # transition that systemd has deliberately made unavailable.
+            "APT::Sandbox::User=root",
+            "-o",
             "Dpkg::Use-Pty=0",
             "install",
         ]
@@ -4563,6 +4568,7 @@ def validate_offline_boundary_evidence(
     unit: str,
     controller_python: Any,
     expected_argv: Sequence[str],
+    expected_unit_user: str,
     expected_returncode: int = 0,
 ) -> dict[str, Any]:
     """Reconstruct one complete active-to-terminal offline boundary."""
@@ -4668,7 +4674,7 @@ def validate_offline_boundary_evidence(
         key: properties[key] for key in active_keys
     }
     validate_active_systemd_property_map(
-        active_properties, BUILD_USER, unit
+        active_properties, expected_unit_user, unit
     )
     main_pid = int(active_properties["MainPID"])
     validate_boundary_handshake(
@@ -7343,6 +7349,7 @@ def validate_success_self_check_artifacts(
         expected_argv=fixed_integration_argv(
             Path(str(binary["path"])), "self-checks"
         ),
+        expected_unit_user=BUILD_USER,
     )
 
 
@@ -7398,6 +7405,7 @@ def validate_success_cargo_metadata_artifact(
             Path(str(tool_paths["cargo"])),
             Path(str(paths["manifest"])),
         ),
+        expected_unit_user=BUILD_USER,
     )
 
 
@@ -7514,6 +7522,7 @@ def validate_session_b_receipt_artifacts(
         expected_argv=fixed_integration_argv(
             Path(binary["path"]), "automated"
         ),
+        expected_unit_user=BUILD_USER,
     )
     terminal = read_canonical_receipt_artifact(
         artifact_root, "session-b-terminal.v1.json"
@@ -7695,6 +7704,7 @@ def validate_session_b_receipt_artifacts(
         expected_argv=fixed_integration_argv(
             Path(binary["path"]), "window", run_nonce=nonce
         ),
+        expected_unit_user=BUILD_USER,
     )
 
     tools = read_canonical_receipt_artifact(
@@ -8521,6 +8531,26 @@ def _boundary_process_from_artifact(value: Any) -> Mapping[str, Any] | None:
     return None
 
 
+FAILURE_PROCESS_ARTIFACT_ROLES = {
+    "apt-install.raw.v1.json": ("-apt-install", "root"),
+    "apt-install.v1.json": ("-apt-install", "root"),
+    "apt-simulation.raw.v1.json": ("-apt-simulate", "root"),
+    "apt-simulation.v1.json": ("-apt-simulate", "root"),
+    "build-user-access.v1.json": ("-access", BUILD_USER),
+    "cargo-build.v1.json": ("-build", BUILD_USER),
+    "cargo-metadata.v1.json": ("-metadata", BUILD_USER),
+    "dpkg-audit.raw.v1.json": ("-dpkg-audit", "root"),
+    "dpkg-poststate.raw.v1.json": ("-dpkg-after", "root"),
+    "dpkg-prestate.raw.v1.json": ("-dpkg-before", "root"),
+    "dpkg-prestate.v1.json": ("-dpkg-before", "root"),
+    "presenter-control-process.raw.v1.json": ("-deb-control", "root"),
+    "presenter-control.v1.json": ("-deb-control", "root"),
+    "self-checks-process.v1.json": ("-self-checks", BUILD_USER),
+    "session-a-process.v1.json": ("-session-a", BUILD_USER),
+    "session-b-process.v1.json": ("-session-b", BUILD_USER),
+}
+
+
 def validate_failure_artifact_joins(
     receipt: Mapping[str, Any],
     started: Mapping[str, Any],
@@ -8628,12 +8658,32 @@ def validate_failure_artifact_joins(
             assert isinstance(unit, str)
             assert isinstance(argv, list)
             assert isinstance(returncode, int)
+            role = FAILURE_PROCESS_ARTIFACT_ROLES.get(name)
+            # @ref LLP 0147#evidence-packet — v1 process artifacts do not
+            # carry an independent expected-user assertion. Their closed
+            # artifact role binds both unit suffix and user; unknown roles
+            # cannot self-authorize from their systemd readback.
+            require(
+                role is not None and unit.endswith(role[0]),
+                "FAILURE_PROCESS_JOIN_INVALID",
+                "evidence-validation",
+                {
+                    "artifact": name,
+                    "closed_process_role": True,
+                },
+                {
+                    "artifact": name,
+                    "unit": unit,
+                },
+            )
+            assert role is not None
             validate_offline_boundary_evidence(
                 process,
                 unit=unit,
                 controller_python=controller_python,
                 expected_argv=argv,
                 expected_returncode=returncode,
+                expected_unit_user=role[1],
             )
     if blocker.get("code") == "SELF_CHECKS_FAILED":
         self_check_matches = [
@@ -8807,6 +8857,7 @@ def validate_failure_artifact_joins(
         controller_python=controller_python,
         expected_argv=argv,
         expected_returncode=process_returncode,
+        expected_unit_user=BUILD_USER,
     )
     sidecar_name = "session-b-checkpoint-authority.v1.json"
     if sidecar_name in names:
