@@ -171,23 +171,25 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   window, and hit testing, so execution failed closed before transfer. The
   packet above records zero remote/process/package/device activity and the
   closed 1.51-person-hour ledger.
-- **Next Exact action:** LLP 0149's slot is closed. A separately reviewed
-  Ready-only successor should reorder operations 12–14 to Rust
-  `contract-native`'s `testId`, `accessibilityLabel`, `accessibilityRole`
-  order, correct the reconnect negative, reject the old TypeScript order and
-  other permutations, pin the five ordering-authority blobs, and add
-  host/static parity against the real pinned Rust producer so a hand-authored
-  fixture cannot validate only its own matcher. The operation count,
-  topology, styles, two-operation Interactive frame, caller viewport,
-  authority, inputs, offline boundary, presenter policy, evidence schema, and
-  non-credit fields remain fixed. It needs fresh reviewed Plan bytes and owner
-  authority before another Ubuntu transaction. The credited path remains the
-  separate LLP 0143 experiment:
+- **Current LLP 0150 Exact gate:** the corrected Rust-order transaction passed
+  all 33 self-checks and fresh Session A, including real `Count: 0` to
+  authenticated `Count: 1` and clean teardown. The exact 159-package presenter
+  simulation passed, but installation failed before mutation because `apt`
+  could not enter UID 42 under the NNP unit. Its receipt finalizer then exposed
+  a separate hardcoded-unit-user defect. The integrity-valid emergency packet
+  is
+  `docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04/`; package
+  pre/poststate, all 17,354 declared paths, `dpkg --audit`, processes, units,
+  display, and port are clean. No presenter or attended pixels began.
+- **Next Exact action:** under Active LLP 0151's standing delegation, add the
+  fixed local-package `APT::Sandbox::User=root` setting and closed
+  artifact-role unit-user validation, expand host fixtures, obtain independent
+  implementation review, and run one fresh Ubuntu transaction. This routine
+  host work does not require Charlie to approve new hashes. The credited path
+  remains the separate LLP 0143 experiment:
   design and review a bootstrap-covering deny-by-default/read-exec-observing
   launcher, capture its executable/runtime bytes and capability bindings in
-  both native closures, reacquire the changed lock/manifests, and obtain fresh
-  exact-byte approval. LLP 0147/0148 unused hours and the standing
-  `expo-build-*` machine grant do not authorize either retry. Exact's public
+  both native closures, and reacquire the changed lock/manifests. Exact's public
   `ExternalRootSession`/action-receipt seam remains the required application
   boundary; Expose must not copy its private authenticated wire protocol.
 - **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in
@@ -211,6 +213,9 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   negative-test/audit framework, runtime identity hardening, and independent
   sink candidate complete; exact-build acquisition, Gate A-0, necessity audit,
   sink provisioning, and bench qualification remain; hard cutoff 2026-08-05.
+- Immediate product outcome (LLP 0151): Exact/Expose pixels on the physical
+  Nothing Phone through Expose-controlled Linux userspace and DRM/KMS, with no
+  Android userspace in the credited pixel path. Telephony is deferred.
 - CI + `./dev check` (Workstream D): first mandatory gate on `main`.
 
 ## Evidence and recovery

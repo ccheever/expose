@@ -5,8 +5,8 @@
 **Systems:** OS, Graphics, Runtime, Security, Distribution, Communication, Networking, Input, Performance
 **Author:** Charlie Cheever
 **Date:** 2026-04-08
-**Revised:** 2026-07-25
-**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0141, LLP 0142, LLP 0143, LLP 0144
+**Revised:** 2026-07-26
+**Related:** LLP 0002, LLP 0003, LLP 0004, LLP 0005, LLP 0006, LLP 0007, LLP 0009, LLP 0011, LLP 0012, LLP 0013, LLP 0015, LLP 0017, LLP 0018, LLP 0019, LLP 0020, LLP 0021, LLP 0026, LLP 0027, LLP 0028, LLP 0029, LLP 0030, LLP 0031, LLP 0032, LLP 0033, LLP 0034, LLP 0039, LLP 0040, LLP 0042, LLP 0043, LLP 0050, LLP 0051, LLP 0052, LLP 0056, LLP 0057, LLP 0061, LLP 0069, LLP 0071, LLP 0073, LLP 0076, LLP 0077, LLP 0080, LLP 0083, LLP 0087, LLP 0089, LLP 0090, LLP 0091, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0101, LLP 0102, LLP 0103, LLP 0104, LLP 0141, LLP 0142, LLP 0143, LLP 0144, LLP 0151
 
 > **Authority note (2026-07-21, LLP 0137/0138 acceptance):** LLP 0137
 > (Accepted) revises the "mainline Linux, no Android kernel fork" working
@@ -46,6 +46,16 @@
 > integration-input approval, implementation, and required host evidence
 > remain.
 
+> **Owner execution and product-direction amendment (2026-07-26, LLP
+> 0151):** Agents have standing authority for routine Expose and Exact
+> implementation, review, commits, pushes, evidence, and `expo-build-*` work.
+> Machine identities remain fail-closed provenance, but Charlie is not a human
+> hash verifier and does not need to approve exact-byte tokens for routine
+> continuation. The immediate product outcome is Exact/Expose-driven pixels on
+> the physical Nothing Phone through an Expose-controlled Linux userspace and
+> Linux DRM/KMS, with no Android userspace in the credited pixel path.
+> Telephony is deferred until after that milestone.
+
 ## Summary
 
 Running log of Expose's current architectural direction. This document captures three different things in one place: settled decisions, current working directions that downstream planning is assuming, and cross-cutting open questions that still need resolution.
@@ -71,6 +81,16 @@ Unless an entry explicitly says `Accepted`, treat it as the current working dire
 
 Current working direction from LLP 0091 and LLP 0104. The schedule-driving goal is one credible reference phone on the primary device, not simultaneous closure of every attractive platform idea in the repo. The spine is the work needed to clear daily-driver viability plus honest supportability; other programs are real, but non-blocking until the first phone is credible.
 
+### Immediate milestone: Linux-driven Exact pixels on Nothing Phone
+
+**Active in LLP 0151.** Before broader daily-driver completeness, the
+schedule-driving outcome is visible Exact/Expose content on the physical
+Nothing Phone through an Expose-controlled Linux userspace and Linux DRM/KMS.
+Android applications, SurfaceFlinger, Android Hardware Composer userspace, and
+other Android userspace compositors are outside the credited path. Governed
+GKI and stock-KMI kernel substrates remain permitted only under LLP 0137 and
+LLP 0142. Ubuntu presenter evidence is preparation, not phone credit.
+
 ### Primary language: Rust
 
 **Accepted in LLP 0005.** Rust for all core OS components, with a thin C ABI layer at system boundaries for interop with C, C++, Swift, Zig.
@@ -89,8 +109,12 @@ motion. None of those placement or promotion rules is Active yet. The first
 renderer-host evidence has not been credited yet. Exact commit
 `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` now exposes the public canonical
 streaming host-session/action API and is pinned by Accepted LLP 0143. Its
-authorized acquisition/handoff, separate exact-byte integration-input
-approval, implementation, and required host evidence remain.
+LLPs 0143 and 0147–0150 preserve the reviewed host-vertical provenance and
+`DeveloperPixelProof` sequence. Their recorded byte identities remain
+evidence, but LLP 0151 removes any prospective requirement for Charlie to
+approve machine identities before routine work continues. None of that host
+evidence accepts Draft LLP 0144's broader shell architecture or earns
+physical-phone pixel credit.
 
 ### Graphics: Vulkan + Skia (start), Vello (track)
 
@@ -281,6 +305,10 @@ See LLP 0011 for full research.
 See LLP 0013 for full research.
 
 ### Telephony: ModemManager + Shannon reverse engineering
+
+**Deferred relative to the current pixel milestone.** Voice calls, SMS, and
+cellular data remain important later phone-viability work, but they do not gate
+the LLP 0151 goal of Linux-driven Exact/Expose pixels on the Nothing Phone.
 
 **Nothing Phone (Qualcomm): ModemManager.** The Qualcomm modem speaks QMI over QRTR (mainlined in Linux). ModemManager + libqmi is proven for voice calls, SMS, and cellular data on Snapdragon hardware. This is the Phase 3 telephony target.
 

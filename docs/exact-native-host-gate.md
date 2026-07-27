@@ -1239,11 +1239,10 @@ charged. Concurrent implementation and review worker time is additive.
 Drafting and Plan review before acceptance are outside the ceiling. Never
 rewrite a charged row; append a correction row when needed.
 
-**Execution state:** `FROZEN_IMPLEMENTATION_READY`; the exact three-file
-candidate passed the mandatory independent read-only review. Implementation
-commit, push, and readback are next. No transfer, remote build or mutation, or
-execution transaction has begun. A supplemental local cached build inside the
-read-only review remains non-authoritative.
+**Execution state:** `TERMINAL_OUTCOME_2_REPRODUCIBLE_BLOCKER`; Session A
+passed, but the root offline presenter installation failed before changing
+package state, and the failure receipt finalizer exposed a second validator
+defect. The accepted slot is closed.
 
 ### LLP 0150 append-only person-hour ledger
 
@@ -1255,6 +1254,8 @@ read-only review remains non-authoritative.
 | 2026-07-26T22:58:13Z | 2026-07-26T23:18:50Z | Codex runner implementer | LLP 0150 authority/namespace plumbing, eight-object and integration-lock admission, live metadata feature gate, and exact success/failure/partial evidence joins | 0.35 | 0.95 | 5.05 | frozen runner blob `3483a2714177437f9edeefde088935f632ab27e5` |
 | 2026-07-26T23:24:42Z | 2026-07-26T23:41:13Z | Independent Codex frozen reviewer | Complete 4,006-line diff, Exact producer/source chain, metadata, evidence-shape, watchdog, teardown, and target-independent check audit | 0.28 | 1.23 | 4.77 | unqualified `READY`; LLP 0150 implementation review artifact |
 | 2026-07-26T22:52:30Z | 2026-07-26T23:41:13Z | Codex root | Status-only authority commit/readback, implementation supervision, independent frozen identity/diff/source audit, 185 runner fixtures, 26 acquisition fixtures, formatting, LLP checks, and complete repository gate | 0.82 | 2.05 | 3.95 | three frozen blobs unchanged; `./dev check` 38 passed / 5 declared skips / 0 failed; no remote access or mutation |
+| 2026-07-26T23:41:13Z | 2026-07-27T00:09:19Z | Codex root | Frozen implementation commit/push/readback, strict-key host and immutable-input admission, one-bundle handoff, canonical offline execution, post-failure host audit, evidence return, root-cause diagnosis, and terminal packet authoring | 0.47 | 2.52 | 3.48 | implementation commit `972058c`; Session A PASS; emergency packet `20260727T000021Z-ubuntu-24.04`; no package-path change, presenter, attended prompt, or device action |
+| 2026-07-26T23:44:00Z | 2026-07-27T00:09:19Z | Codex execution/presenter auditor | Read-only immutable-root and command reconstruction, package prestate, retained failure, apt sandbox, offline-boundary validator, and exact successor-delta audit; full conservative envelope charged because exact child start was not retained | 0.42 | 2.94 | 3.06 | `APT::Sandbox::User=root` and explicit artifact-role unit-user validation identified; no edit or mutation |
 
 ### LLP 0150 frozen implementation checkpoint — READY
 
@@ -1284,3 +1285,54 @@ complete repository gate pass. `./dev check` reports 38 passed, five declared
 platform/bench skips, and zero failures. No Ubuntu target result, transfer,
 remote mutation, presenter install, attended observation, or device action is
 claimed at this checkpoint.
+
+### LLP 0150 terminal disposition — Reproducible blocker
+
+LLP 0150 reached terminal Outcome 2 at the offline presenter-install boundary.
+
+- **Transaction:** the single fresh remote root is
+  `/home/ccheever/expose-build/llp0150/20260726T235403Z`; the runner began at
+  `2026-07-26T23:58:26.868228Z` and wrote its emergency terminal record at
+  `2026-07-27T00:00:21.954698Z`.
+- **Satisfied boundaries:** strict-key handoff, exact Expose/Exact source
+  admission, the complete V5/presenter immutable union, offline Cargo metadata
+  and build, the ordered 33-name self-check corpus, actual pinned Rust
+  producer parity, and fresh Session A all passed. Session A admitted
+  `Count: 0`, routed the Expose pointer action, admitted authenticated causally
+  newer `Count: 1`, verified renderer parity, and tore down cleanly.
+- **Earliest operational blocker:** the exact 159-package simulation passed.
+  Real local-package installation then exited 100 with
+  `seteuid 42 failed ... Operation not permitted` before changing package
+  state. `apt` attempted to enter its `_apt` sandbox user inside the
+  `NoNewPrivileges=yes` transient unit.
+- **Independent finalizer defect:** after recording the primary failure and
+  recovery artifacts, terminal validation raised
+  `OFFLINE_BOUNDARY_PROPERTY_MISMATCH` because
+  `validate_offline_boundary_evidence()` hardcoded `User=ccheever` even for
+  root package-manager units. The emergency sink therefore records
+  `transaction_finalized=false` and `outcome_claimed=false`; no retroactive
+  canonical receipt is manufactured.
+- **Host state and teardown:** prestate and poststate both contain 815
+  installed packages. The complete 17,354-path presenter union has zero
+  changes and identical before/after hashes; `dpkg --audit` is clean. The
+  workspace, Cargo home, target, root control, units, cgroups, and related
+  processes are gone. Display `:43` and port 59043 are absent.
+- **Evidence:** the checked-in integrity-valid emergency packet is
+  `docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04/`. Its
+  `SHA256SUMS` verifies every returned artifact and README. It is deliberately
+  not described as a runner-finalized `EVIDENCE_VALID` packet.
+- **Claim scope:** no Xfce/TigerVNC presenter, Session B, tunnel, capture,
+  attended prompt, human-readable pixel observation, native presentation
+  pointer, phone, `adb`, `fastboot`, boot, flash, or LLP 0143 credit occurred.
+- **One bounded next experiment:** explicitly set
+  `APT::Sandbox::User=root` for both fixed local-package simulation and
+  install while retaining the network namespace, address-family, no-download,
+  empty-source, NNP, exact-package, poststate, and audit gates. Make expected
+  unit user a mandatory validator input and use a closed artifact-role mapping
+  for generic failures. Run the expanded host fixtures and independent review,
+  then use one fresh host transaction.
+
+This result consumes LLP 0150's slot at 2.94 additive person-hours. Its unused
+3.06 hours do not carry forward. Prospective LLP 0151 permits the bounded
+host-only successor work without making Charlie approve new machine hashes;
+it does not weaken evidence, offline, package, or physical-device boundaries.

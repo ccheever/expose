@@ -1,0 +1,1 @@
+{"dirty_host_possible":true,"disposition":"stop transaction; inspect retained dpkg poststate and audit before any manual recovery","dpkg_audit_available":true,"dpkg_audit_exit":0,"dpkg_audit_stdout_sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","installation_exit":100,"poststate_installed_count":815,"prestate_installed_count":815}

@@ -5,7 +5,8 @@
 **Systems:** LLP
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-01
-**Related:** LLP 0000, LLP 0004
+**Revised:** 2026-07-26
+**Related:** LLP 0000, LLP 0004, LLP 0151
 
 ## Summary
 
@@ -86,7 +87,34 @@ Address feedback from all reviewers. The author decides which feedback to incorp
 
 ### 5. Accept
 
-The author updates the status to `Accepted`. Currently Charlie is the sole maintainer and accepts all RFCs. As contributors grow, acceptance authority may be delegated.
+The author decides whether to accept the design based on its meaning,
+trade-offs, and material risk boundaries. Currently Charlie is the sole
+maintainer and accepts all RFCs unless he explicitly delegates acceptance
+authority.
+
+Acceptance may be expressed in ordinary language. An agent must not infer
+acceptance or accept or reject an LLP on the author's behalf. After the author
+has made the decision explicitly, an agent may perform the mechanical status
+edit and record the decision.
+
+## Acceptance is semantic; execution authority is separate
+
+Acceptance is not a digest challenge. Git blob IDs, hashes, byte counts,
+lockfiles, and other exact-byte identities are machine provenance. They should
+be recorded and verified where useful, but the author does not need to inspect
+or repeat them to accept a design. If bytes change, reviewers determine the
+semantic consequence and present that consequence to the author when a new
+human decision is actually required.
+
+LLP status is also not a universal execution permission system. Routine,
+reversible work may proceed under the project's standing execution delegation
+without inventing an Accepted Plan for every tranche. A governing safety or
+operations LLP may still require explicit acceptance before a named
+high-consequence action, but it should state the semantic choice or risk being
+accepted rather than ask the author to authenticate machine identities.
+
+LLP 0151 defines the standing rule for Expose and Exact, including the
+prospective treatment of older exact-byte approval clauses.
 
 ## Review artifacts
 

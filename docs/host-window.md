@@ -156,4 +156,23 @@ expected `accessibilityLabel`. The runner tore down cleanly and finalized
 `docs/exact-developer-pixel-runs/20260726T202050Z-ubuntu-24.04/`. No
 presenter package, Xfce/TigerVNC display, Session B, tunnel, attended prompt,
 native-pointer observation, or pixel claim began. A new window attempt
-requires a separately reviewed Ready-only successor and fresh owner authority.
+requires a separately reviewed Ready-only successor.
+
+Accepted LLP 0150 corrected that property order and passed all 33 self-checks
+plus fresh real Session A: `Count: 0`, Expose pointer dispatch, authenticated
+`Count: 1`, renderer parity, and clean teardown. The exact presenter simulation
+then passed, but the real offline install stopped before mutation when `apt`
+could not enter UID 42 under the NNP unit. Failure finalization independently
+exposed a validator that assumed every offline unit used `ccheever`, including
+the deliberately root package-manager unit. The integrity-valid emergency
+packet is
+`docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04/`. Package
+state and all declared paths are unchanged, `dpkg --audit` is clean, and no
+presenter, Session B, tunnel, attended prompt, or pixel observation began.
+
+Active LLP 0151 now governs the bounded host correction and removes any
+prospective requirement that Charlie approve machine hashes for routine
+continuation. It does not convert Ubuntu host evidence into phone credit. The
+schedule-driving physical result remains Exact/Expose pixels through
+Expose-controlled Linux DRM/KMS on the Nothing Phone, without Android
+userspace producing or compositing the credited pixels.
