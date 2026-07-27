@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed developer-only orchestration for LLP 0150.
+"""Fail-closed developer-only orchestration for the LLP 0151 retry profile.
 
 This runner deliberately produces ``DeveloperPixelProof`` only.  It reuses
 the owner-approved V5 inputs, but it never imports the LLP 0143 credited
@@ -44,26 +44,65 @@ from typing import Any, Callable, Iterable, Mapping, MutableSequence, Sequence
 SCRIPT_PATH = Path(__file__).absolute()
 ROOT = SCRIPT_PATH.parent.resolve()
 REPOSITORY_ROOT = ROOT.parents[1]
-PLAN = Path("llp/0150-exact-rust-property-order-ready-retry.plan.md")
-ACCEPTANCE_RECORD = Path("llp/acceptance-records/2026-07-26-llp-0150-acceptance.md")
+GOVERNING_DECISION = Path(
+    "llp/0151-standing-execution-authority-and-linux-driven-nothing-phone-pixels.decision.md"
+)
+LLP0150_PLAN = Path("llp/0150-exact-rust-property-order-ready-retry.plan.md")
+LLP0150_ACCEPTANCE_RECORD = Path("llp/acceptance-records/2026-07-26-llp-0150-acceptance.md")
+LLP0150_TERMINAL_PACKET_ROOT = Path(
+    "docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04"
+)
+LLP0150_TERMINAL_EMERGENCY = (
+    LLP0150_TERMINAL_PACKET_ROOT / "evidence.emergency-failure.v1.json"
+)
+LLP0150_TERMINAL_PACKET_MANIFEST = (
+    LLP0150_TERMINAL_PACKET_ROOT / "SHA256SUMS"
+)
+LLP0150_APPEND_ONLY_LEDGER = Path("docs/exact-native-host-gate.md")
 PRESENTER_MANIFEST = Path(
     "tools/exact-native-host/developer-presenter/"
     "expo-build-1000-ubuntu-24.04-debs.v1.txt"
 )
 
-PLAN_BLOB = "1e593d9a8d0f5528f5de3812a3f8fe84457a1609"
-PLAN_SHA256 = "fc7a0d97b9639f01f1d7d8e517d672c9508bbd4c9699e8a2e722def525e21670"
-PLAN_SIZE = 28_809
-PREACCEPTANCE_PLAN_BLOB = "c3fbcb6ac25c26d9c27e2988f1fb631d337349f2"
-PREACCEPTANCE_PLAN_SHA256 = (
+AUTHORITY_FORMAT = "expose-standing-execution-authority-v1"
+EXECUTION_PROFILE = "ubuntu-exact-pixel-retry-after-llp0150-v1"
+GOVERNING_DECISION_BLOB = "dfd35b634e975341a5e66ae1ea7bb15a81914e1c"
+GOVERNING_DECISION_SHA256 = (
+    "236071f4149d1f156293ccb3a81f77e609033ce6b046278b052237767133d858"
+)
+GOVERNING_DECISION_SIZE = 10_685
+LLP0150_PLAN_BLOB = "1e593d9a8d0f5528f5de3812a3f8fe84457a1609"
+LLP0150_PLAN_SHA256 = "fc7a0d97b9639f01f1d7d8e517d672c9508bbd4c9699e8a2e722def525e21670"
+LLP0150_PLAN_SIZE = 28_809
+LLP0150_PREACCEPTANCE_PLAN_BLOB = "c3fbcb6ac25c26d9c27e2988f1fb631d337349f2"
+LLP0150_PREACCEPTANCE_PLAN_SHA256 = (
     "eaab4194081a0694c443b53a7c474387d58f6dba00a1b8cadc76070efe1197f1"
 )
-PREACCEPTANCE_PLAN_SIZE = 28_806
-ACCEPTANCE_RECORD_BLOB = "ebec101d4e51e39921827dba6760719ebb4b3724"
-ACCEPTANCE_RECORD_SHA256 = (
+LLP0150_PREACCEPTANCE_PLAN_SIZE = 28_806
+LLP0150_ACCEPTANCE_RECORD_BLOB = "ebec101d4e51e39921827dba6760719ebb4b3724"
+LLP0150_ACCEPTANCE_RECORD_SHA256 = (
     "e1e8b831ccac170eee20c4a5aa90b251a9626244b9cbbf43978f190ea8017195"
 )
-ACCEPTANCE_RECORD_SIZE = 13_307
+LLP0150_ACCEPTANCE_RECORD_SIZE = 13_307
+LLP0150_TERMINAL_EMERGENCY_BLOB = (
+    "a7841c0545ecee95e8cad5049f3399966f27357e"
+)
+LLP0150_TERMINAL_EMERGENCY_SHA256 = (
+    "6d825941276d00baec1f06631939668137122fe688099f56afc4676a619481fb"
+)
+LLP0150_TERMINAL_EMERGENCY_SIZE = 894
+LLP0150_TERMINAL_PACKET_MANIFEST_BLOB = (
+    "42b68c5c28fc7bbfa9b9616f458f4cd3f3422418"
+)
+LLP0150_TERMINAL_PACKET_MANIFEST_SHA256 = (
+    "a8068a14ac311da4c06d12ca15513f6e194a7856d5408861cfe3fe06d7783e0c"
+)
+LLP0150_TERMINAL_PACKET_MANIFEST_SIZE = 3_698
+LLP0150_APPEND_ONLY_LEDGER_BLOB = "c2f4a2d4559455642942c9aea57f978192317393"
+LLP0150_APPEND_ONLY_LEDGER_SHA256 = (
+    "8d0a63be02980b87b203aab6dee1c5d243f2be4e76f6822b00cb6c232ebdc0b0"
+)
+LLP0150_APPEND_ONLY_LEDGER_SIZE = 115_445
 LLP0147_PLAN_BLOB = "bbe40282b7ef232c333d42a88e35d55a2dd59505"
 LLP0147_PLAN_SHA256 = (
     "09392e0a9a486a8d1190169af9d50092fe5631786523bf48aa58f99b80916d04"
@@ -99,11 +138,11 @@ V5_ACCEPTANCE_SHA256 = (
     "a205686f9f9dce7bded8fab5d6469e5809888e2a76003fc800e39e78708f5b2d"
 )
 V5_ACCEPTANCE_SIZE = 12_116
-ACCEPTANCE_RECORD_REQUIRED_MARKERS = (
-    PREACCEPTANCE_PLAN_BLOB,
-    PREACCEPTANCE_PLAN_SHA256,
-    PLAN_BLOB,
-    PLAN_SHA256,
+LLP0150_ACCEPTANCE_RECORD_REQUIRED_MARKERS = (
+    LLP0150_PREACCEPTANCE_PLAN_BLOB,
+    LLP0150_PREACCEPTANCE_PLAN_SHA256,
+    LLP0150_PLAN_BLOB,
+    LLP0150_PLAN_SHA256,
     LLP0147_PLAN_BLOB,
     LLP0147_ACCEPTANCE_RECORD_BLOB,
     LLP0149_PLAN_BLOB,
@@ -116,6 +155,11 @@ ACCEPTANCE_RECORD_REQUIRED_MARKERS = (
 )
 
 INPUT_ROOT = Path("tools/exact-native-host")
+IMPLEMENTATION_SOURCE_PATHS = {
+    "acquire": INPUT_ROOT / "acquire.py",
+    "capture_toolchain": INPUT_ROOT / "capture_toolchain.py",
+    "developer_runner": INPUT_ROOT / "developer_runner.py",
+}
 ACQUIRE_PROGRAM_SIZE = 126_179
 ACQUIRE_PROGRAM_SHA256 = (
     "508c6125672cbbcdebb36c1dd7837d3acfe34a3e2c23ca3134bdddd1ef5297b6"
@@ -185,6 +229,8 @@ CARGO_CLOSURE_SHA256 = (
 TARGET_SELECTION_IDENTITY = (
     "869f429aa914ed94348480b7bec05a457312df9cbceb162741f61065c4a3c700"
 )
+TARGET_SELECTION_DECLARED_NON_BUILD_COUNT = 794
+TARGET_SELECTION_SELECTED_COUNT = 305
 ORDERING_PROOF_IDENTITIES = {
     "packages/exact-native-ui/src/counter.rs": {
         "git_blob": "c526c12a8795641e0075824eab6b5f7faa921245",
@@ -256,6 +302,19 @@ SUCCESS_REATTESTATION_ARTIFACTS = (
     "reattest-after-self-checks.v1.json",
     "reattest-after-session-a.v1.json",
     "reattest-after-session-b.v1.json",
+)
+IMMUTABLE_UNION_KEYS = (
+    "Exact",
+    "Expose",
+    "authority",
+    "build_toolchain",
+    "cargo_closure",
+    "implementation_sources",
+    "integration_lock",
+    "native",
+    "ordering_proof_sources",
+    "presenter_entries",
+    "target_selection",
 )
 MAX_INPUT_BYTES = 512 * 1024 * 1024
 MAX_OUTPUT_BYTES = 32 * 1024 * 1024
@@ -329,7 +388,9 @@ PACKAGE_VERSION = re.compile(r"^[!-~]+$")
 PACKAGE_ARCH = re.compile(r"^(?:all|amd64)$")
 DISPLAY_PATTERN = re.compile(r"^:([1-9][0-9]*)$")
 RFB_PORT_PATTERN = re.compile(r"^(?:[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
-UNIT_PATTERN = re.compile(r"^expose-llp0150-[a-z0-9-]{8,80}$")
+UNIT_PATTERN = re.compile(r"^expose-llp0151-r1-[a-z0-9-]{8,78}$")
+TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
+LEGACY_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0150_TRANSIENT_UNIT"
 MANIFEST_ENTRY = re.compile(
     r"^([0-9a-f]{64}) ([1-9][0-9]*) ([A-Za-z0-9][A-Za-z0-9+.%_~:-]*\.deb)$"
 )
@@ -467,13 +528,13 @@ def load_local_module(
 
 
 acquire = load_local_module(
-    "llp0150_acquire_helpers",
+    "llp0151_r1_acquire_helpers",
     ROOT / "acquire.py",
     ACQUIRE_PROGRAM_SIZE,
     ACQUIRE_PROGRAM_SHA256,
 )
 capture = load_local_module(
-    "llp0150_capture_helpers",
+    "llp0151_r1_capture_helpers",
     ROOT / "capture_toolchain.py",
     CAPTURE_PROGRAM_SIZE,
     CAPTURE_PROGRAM_SHA256,
@@ -515,34 +576,78 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def authority_identity() -> dict[str, dict[str, str]]:
-    """Return a fresh exact LLP 0150 authority object for evidence joins."""
+def authority_identity(expose_commit: str) -> dict[str, Any]:
+    """Return the exact standing-authority profile for one Expose source."""
 
+    require(
+        re.fullmatch(r"[0-9a-f]{40}", expose_commit) is not None,
+        "LLP0151_SOURCE_COMMIT_INVALID",
+        "authority-identity",
+        {"Expose": {"commit": "lowercase Git object ID"}},
+        {"Expose": {"commit": expose_commit}},
+    )
+    # @ref LLP 0151#routine-successor-transaction-binding — LLP 0150's
+    # consumed execution slot is historical input, never operative authority.
     return {
-        "acceptance_record": {
-            "git_blob": ACCEPTANCE_RECORD_BLOB,
-            "sha256": ACCEPTANCE_RECORD_SHA256,
+        "format": AUTHORITY_FORMAT,
+        "governing_decision": {
+            "git_blob": GOVERNING_DECISION_BLOB,
+            "path": GOVERNING_DECISION.as_posix(),
+            "sha256": GOVERNING_DECISION_SHA256,
+            "size": GOVERNING_DECISION_SIZE,
         },
-        "accepted_plan": {
-            "git_blob": PLAN_BLOB,
-            "sha256": PLAN_SHA256,
+        "historical_baseline": {
+            "execution_slot_consumed": True,
+            "historical_input_only": True,
+            "llp_0150": {
+                "acceptance_record": {
+                    "git_blob": LLP0150_ACCEPTANCE_RECORD_BLOB,
+                    "path": LLP0150_ACCEPTANCE_RECORD.as_posix(),
+                    "sha256": LLP0150_ACCEPTANCE_RECORD_SHA256,
+                    "size": LLP0150_ACCEPTANCE_RECORD_SIZE,
+                },
+                "accepted_plan": {
+                    "git_blob": LLP0150_PLAN_BLOB,
+                    "path": LLP0150_PLAN.as_posix(),
+                    "sha256": LLP0150_PLAN_SHA256,
+                    "size": LLP0150_PLAN_SIZE,
+                },
+                "append_only_ledger": {
+                    "git_blob": LLP0150_APPEND_ONLY_LEDGER_BLOB,
+                    "origin_path": LLP0150_APPEND_ONLY_LEDGER.as_posix(),
+                    "sha256": LLP0150_APPEND_ONLY_LEDGER_SHA256,
+                    "size": LLP0150_APPEND_ONLY_LEDGER_SIZE,
+                },
+                "terminal_emergency_artifact": {
+                    "git_blob": LLP0150_TERMINAL_EMERGENCY_BLOB,
+                    "path": LLP0150_TERMINAL_EMERGENCY.as_posix(),
+                    "sha256": LLP0150_TERMINAL_EMERGENCY_SHA256,
+                    "size": LLP0150_TERMINAL_EMERGENCY_SIZE,
+                },
+                "terminal_packet_manifest": {
+                    "git_blob": LLP0150_TERMINAL_PACKET_MANIFEST_BLOB,
+                    "path": LLP0150_TERMINAL_PACKET_MANIFEST.as_posix(),
+                    "sha256": LLP0150_TERMINAL_PACKET_MANIFEST_SHA256,
+                    "size": LLP0150_TERMINAL_PACKET_MANIFEST_SIZE,
+                },
+            },
+            "terminal_outcome": "Reproducible blocker",
         },
-        "preacceptance_plan": {
-            "git_blob": PREACCEPTANCE_PLAN_BLOB,
-            "sha256": PREACCEPTANCE_PLAN_SHA256,
-        },
+        "profile": EXECUTION_PROFILE,
+        "source": {"Expose": {"commit": expose_commit}},
     }
 
 
 def validate_authority_identity(
-    value: Any, *, phase: str
-) -> dict[str, dict[str, str]]:
-    # @ref LLP 0150#normative-baseline-and-allowed-delta — every successor
-    # record exact-binds the reviewed Draft, status-only Plan, and owner record.
-    expected = authority_identity()
+    value: Any, *, expected_expose_commit: str, phase: str
+) -> dict[str, Any]:
+    # @ref LLP 0151#routine-successor-transaction-binding — the Decision,
+    # reviewed profile, consumed predecessor, and actual source form one
+    # closed authority object at every evidence boundary.
+    expected = authority_identity(expected_expose_commit)
     require(
         value == expected,
-        "LLP0150_AUTHORITY_IDENTITY_INVALID",
+        "LLP0151_AUTHORITY_IDENTITY_INVALID",
         phase,
         expected,
         {"authority": value},
@@ -762,26 +867,73 @@ def verify_git_blob(
     return raw
 
 
-def verify_authority(repository: Any) -> dict[str, Any]:
-    plan = verify_git_blob(
-        repository, PLAN_BLOB, PLAN_SIZE, PLAN_SHA256, "Accepted LLP 0150"
+def verify_committed_path_identity(
+    repository: Any,
+    path: Path,
+    *,
+    blob: str,
+    size: int,
+    sha256: str,
+    label: str,
+) -> bytes:
+    """Bind one reviewed blob to the exact committed worktree path."""
+
+    committed = verify_git_blob(repository, blob, size, sha256, label)
+    worktree = verify_identity(
+        repository.root / path,
+        size,
+        sha256,
+        f"{label} worktree path",
     )
-    current_plan = verify_identity(
-        repository.root / PLAN,
-        PLAN_SIZE,
-        PLAN_SHA256,
-        "operative Accepted LLP 0150",
+    observed_blob = repository.blob_id(path.as_posix())
+    require(
+        worktree == committed and observed_blob == blob,
+        "AUTHORITY_PATH_BINDING_MISMATCH",
+        "authority-verification",
+        {"git_blob": blob, "path": path.as_posix(), "sha256": sha256},
+        {
+            "git_blob": observed_blob,
+            "path": path.as_posix(),
+            "sha256": sha256_bytes(worktree),
+        },
+    )
+    return worktree
+
+
+def verify_authority(
+    repository: Any, *, expected_expose_commit: str
+) -> dict[str, Any]:
+    require(
+        repository.commit == expected_expose_commit,
+        "LLP0151_SOURCE_COMMIT_MISMATCH",
+        "authority-verification",
+        {"Expose": {"commit": expected_expose_commit}},
+        {"Expose": {"commit": repository.commit}},
+    )
+    decision = verify_committed_path_identity(
+        repository,
+        GOVERNING_DECISION,
+        blob=GOVERNING_DECISION_BLOB,
+        size=GOVERNING_DECISION_SIZE,
+        sha256=GOVERNING_DECISION_SHA256,
+        label="operative Active LLP 0151 Decision",
     )
     require(
-        current_plan == plan
-        and repository.blob_id(PLAN.as_posix()) == PLAN_BLOB,
-        "ACCEPTED_PLAN_PATH_BINDING_MISMATCH",
+        b"**Status:** Active" in decision
+        and b"## Routine successor transaction binding" in decision
+        and b"Standing authority does not reopen" in decision,
+        "GOVERNING_DECISION_MARKERS_MISSING",
         "authority-verification",
-        {"git_blob": PLAN_BLOB, "worktree_sha256": PLAN_SHA256},
-        {
-            "git_blob": repository.blob_id(PLAN.as_posix()),
-            "worktree_sha256": sha256_bytes(current_plan),
-        },
+        {"status": "Active", "routine_successor_binding": True},
+        {"markers": False},
+    )
+    plan = verify_committed_path_identity(
+        repository,
+        LLP0150_PLAN,
+        blob=LLP0150_PLAN_BLOB,
+        size=LLP0150_PLAN_SIZE,
+        sha256=LLP0150_PLAN_SHA256,
+        label="historical consumed Accepted LLP 0150",
     )
     require(
         b"**Status:** Accepted" in plan
@@ -794,9 +946,9 @@ def verify_authority(repository: Any) -> dict[str, Any]:
     )
     verify_git_blob(
         repository,
-        PREACCEPTANCE_PLAN_BLOB,
-        PREACCEPTANCE_PLAN_SIZE,
-        PREACCEPTANCE_PLAN_SHA256,
+        LLP0150_PREACCEPTANCE_PLAN_BLOB,
+        LLP0150_PREACCEPTANCE_PLAN_SIZE,
+        LLP0150_PREACCEPTANCE_PLAN_SHA256,
         "pre-acceptance LLP 0150",
     )
     verify_git_blob(
@@ -850,23 +1002,18 @@ def verify_authority(repository: Any) -> dict[str, Any]:
         V5_ACCEPTANCE_SHA256,
         "LLP 0143 V5 acceptance input",
     )
-    current_record = verify_identity(
-        repository.root / ACCEPTANCE_RECORD,
-        ACCEPTANCE_RECORD_SIZE,
-        ACCEPTANCE_RECORD_SHA256,
-        "LLP 0150 acceptance record",
-    )
-    require(
-        repository.blob_id(ACCEPTANCE_RECORD.as_posix()) == ACCEPTANCE_RECORD_BLOB,
-        "ACCEPTANCE_RECORD_BLOB_MISMATCH",
-        "authority-verification",
-        {"git_blob": ACCEPTANCE_RECORD_BLOB},
-        {"git_blob": repository.blob_id(ACCEPTANCE_RECORD.as_posix())},
+    current_record = verify_committed_path_identity(
+        repository,
+        LLP0150_ACCEPTANCE_RECORD,
+        blob=LLP0150_ACCEPTANCE_RECORD_BLOB,
+        size=LLP0150_ACCEPTANCE_RECORD_SIZE,
+        sha256=LLP0150_ACCEPTANCE_RECORD_SHA256,
+        label="historical LLP 0150 acceptance record",
     )
     text = current_record.decode("utf-8")
     missing = [
         marker
-        for marker in ACCEPTANCE_RECORD_REQUIRED_MARKERS
+        for marker in LLP0150_ACCEPTANCE_RECORD_REQUIRED_MARKERS
         if marker not in text
     ]
     require(
@@ -876,7 +1023,78 @@ def verify_authority(repository: Any) -> dict[str, Any]:
         {"missing": []},
         {"missing": missing},
     )
-    return authority_identity()
+    terminal_emergency = verify_committed_path_identity(
+        repository,
+        LLP0150_TERMINAL_EMERGENCY,
+        blob=LLP0150_TERMINAL_EMERGENCY_BLOB,
+        size=LLP0150_TERMINAL_EMERGENCY_SIZE,
+        sha256=LLP0150_TERMINAL_EMERGENCY_SHA256,
+        label="historical LLP 0150 terminal emergency artifact",
+    )
+    emergency_value = parse_json(
+        terminal_emergency, "historical LLP 0150 terminal emergency artifact"
+    )
+    require(
+        isinstance(emergency_value, dict)
+        and emergency_value.get("format")
+        == "exact-developer-pixel-proof-emergency-failure-v1"
+        and emergency_value.get("evidence_class") == EVIDENCE_CLASS
+        and emergency_value.get("outcome_claimed") is False
+        and emergency_value.get("transaction_finalized") is False,
+        "HISTORICAL_TERMINAL_EMERGENCY_INVALID",
+        "authority-verification",
+        {
+            "format": "exact-developer-pixel-proof-emergency-failure-v1",
+            "outcome_claimed": False,
+            "transaction_finalized": False,
+        },
+        {"artifact": emergency_value},
+    )
+    terminal_manifest = verify_committed_path_identity(
+        repository,
+        LLP0150_TERMINAL_PACKET_MANIFEST,
+        blob=LLP0150_TERMINAL_PACKET_MANIFEST_BLOB,
+        size=LLP0150_TERMINAL_PACKET_MANIFEST_SIZE,
+        sha256=LLP0150_TERMINAL_PACKET_MANIFEST_SHA256,
+        label="historical LLP 0150 terminal packet manifest",
+    )
+    emergency_manifest_line = (
+        f"{LLP0150_TERMINAL_EMERGENCY_SHA256}  "
+        "evidence.emergency-failure.v1.json\n"
+    ).encode("ascii")
+    require(
+        terminal_manifest.count(emergency_manifest_line) == 1,
+        "HISTORICAL_TERMINAL_PACKET_BINDING_INVALID",
+        "authority-verification",
+        {"emergency_manifest_line": emergency_manifest_line.decode().rstrip()},
+        {"matching_lines": terminal_manifest.count(emergency_manifest_line)},
+    )
+    # The gate guide is a living successor ledger. Verify the terminal LLP
+    # 0150 blob itself rather than falsely requiring its old bytes at HEAD.
+    historical_ledger = verify_git_blob(
+        repository,
+        LLP0150_APPEND_ONLY_LEDGER_BLOB,
+        LLP0150_APPEND_ONLY_LEDGER_SIZE,
+        LLP0150_APPEND_ONLY_LEDGER_SHA256,
+        "historical LLP 0150 append-only ledger",
+    )
+    require(
+        b"### LLP 0150 append-only person-hour ledger" in historical_ledger
+        and b"| 0.42 | 2.94 | 3.06 |" in historical_ledger
+        and b"### LLP 0150 terminal disposition \xe2\x80\x94 Reproducible blocker"
+        in historical_ledger
+        and b"consumes LLP 0150's slot at 2.94 additive person-hours"
+        in historical_ledger,
+        "HISTORICAL_LLP0150_LEDGER_INVALID",
+        "authority-verification",
+        {
+            "append_only_ledger": True,
+            "charged_additive_person_hours": "2.94",
+            "terminal_outcome": "Reproducible blocker",
+        },
+        {"markers": False},
+    )
+    return authority_identity(expected_expose_commit)
 
 
 def admit_sources(
@@ -923,6 +1141,37 @@ def admit_sources(
             {"error": str(exc)[:MAX_ERROR_BYTES]},
         )
     return expose, exact
+
+
+def admit_validation_expose_source(
+    expose_root: Path,
+    git: Path,
+    expected_expose_commit: str,
+) -> Any:
+    """Read-only admission for independent returned-evidence validation."""
+
+    root = canonical_root(expose_root, "Expose", existing=True)
+    try:
+        git = acquire.canonical_existing_file(
+            git, "Git executable", executable=True
+        )
+        expose = acquire.GitRepository(git, root, "Expose")
+        expose.admit(expected_commit=expected_expose_commit)
+    except RunnerError:
+        raise
+    except Exception as exc:
+        fail(
+            "SOURCE_ADMISSION_FAILED",
+            "source-admission",
+            {
+                "Expose": {
+                    "commit": expected_expose_commit,
+                    "pristine": True,
+                }
+            },
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return expose
 
 
 def verify_ordering_proof_sources(exact: Any) -> dict[str, dict[str, Any]]:
@@ -1220,22 +1469,99 @@ def verify_native_closure(
     return selected[0]
 
 
-def implementation_identities() -> dict[str, dict[str, Any]]:
-    """Record every Python implementation that decides this transaction."""
+def expected_implementation_identities(
+    repository: Any, *, expected_expose_commit: str
+) -> dict[str, dict[str, Any]]:
+    """Derive portable controller identities from admitted commit objects."""
 
+    require(
+        repository.commit == expected_expose_commit,
+        "LLP0151_SOURCE_COMMIT_MISMATCH",
+        "source-admission",
+        {"Expose": {"commit": expected_expose_commit}},
+        {"Expose": {"commit": repository.commit}},
+    )
+    result: dict[str, dict[str, Any]] = {}
+    for name, relative_path in IMPLEMENTATION_SOURCE_PATHS.items():
+        relative = relative_path.as_posix()
+        blob = repository.blob_id(relative)
+        try:
+            committed = repository.command(
+                "cat-file", "blob", blob, maximum=MAX_INPUT_BYTES
+            )
+        except Exception as exc:
+            fail(
+                "IMPLEMENTATION_SOURCE_BINDING_MISMATCH",
+                "source-admission",
+                {"name": name, "committed_at_admitted_source": True},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        require(
+            acquire.git_blob_sha1(committed) == blob,
+            "IMPLEMENTATION_SOURCE_BINDING_MISMATCH",
+            "source-admission",
+            {"name": name, "git_blob": blob},
+            {
+                "name": name,
+                "committed_git_blob": acquire.git_blob_sha1(committed),
+            },
+        )
+        result[name] = {
+            "git_blob": blob,
+            "path": relative,
+            "sha256": sha256_bytes(committed),
+            "size": len(committed),
+        }
+    return result
+
+
+def implementation_identities(repository: Any) -> dict[str, dict[str, Any]]:
+    """Bind live deciding Python bytes to portable admitted identities."""
+
+    # @ref LLP 0151#routine-successor-transaction-binding — source authority
+    # covers the runner only when the executing inode is the admitted path and
+    # its bytes are the blob reachable from the source commit actually run.
     paths = {
-        "acquire": ROOT / "acquire.py",
-        "capture_toolchain": ROOT / "capture_toolchain.py",
-        "developer_runner": SCRIPT_PATH,
+        name: repository.root / relative
+        for name, relative in IMPLEMENTATION_SOURCE_PATHS.items()
     }
+    admitted_runner = paths["developer_runner"]
+    require(
+        SCRIPT_PATH == admitted_runner
+        and SCRIPT_PATH.resolve(strict=True) == admitted_runner.resolve(strict=True)
+        and not SCRIPT_PATH.is_symlink(),
+        "IMPLEMENTATION_SOURCE_PATH_MISMATCH",
+        "source-admission",
+        {"executing_path": str(admitted_runner), "symlink": False},
+        {
+            "executing_path": str(SCRIPT_PATH),
+            "resolved": str(SCRIPT_PATH.resolve(strict=True)),
+        },
+    )
+    expected = expected_implementation_identities(
+        repository, expected_expose_commit=repository.commit
+    )
     result: dict[str, dict[str, Any]] = {}
     for name, path in paths.items():
         raw = read_regular(path, MAX_INPUT_BYTES, f"{name} implementation")
-        result[name] = {
-            "path": str(path),
-            "sha256": sha256_bytes(raw),
-            "size": len(raw),
-        }
+        observed_blob = acquire.git_blob_sha1(raw)
+        require(
+            observed_blob == expected[name]["git_blob"]
+            and sha256_bytes(raw) == expected[name]["sha256"]
+            and len(raw) == expected[name]["size"],
+            "IMPLEMENTATION_SOURCE_BINDING_MISMATCH",
+            "source-admission",
+            {
+                "name": name,
+                "path": expected[name]["path"],
+                "live_bytes_equal_committed_blob": True,
+            },
+            {
+                "live_git_blob": observed_blob,
+                "path": expected[name]["path"],
+            },
+        )
+        result[name] = dict(expected[name])
     require(
         result["acquire"]["sha256"] == ACQUIRE_PROGRAM_SHA256
         and result["acquire"]["size"] == ACQUIRE_PROGRAM_SIZE
@@ -1641,20 +1967,22 @@ class BoundaryCommandResult:
 def boundary_command_environment(
     environment: Mapping[str, str], unit: str
 ) -> dict[str, str]:
-    key = "EXPOSE_LLP0150_TRANSIENT_UNIT"
+    supplied = [
+        key
+        for key in (TRANSIENT_UNIT_ENV, LEGACY_TRANSIENT_UNIT_ENV)
+        if key in environment
+    ]
     require(
-        key not in environment and UNIT_PATTERN.fullmatch(unit) is not None,
+        not supplied and UNIT_PATTERN.fullmatch(unit) is not None,
         "BOUNDARY_ENVIRONMENT_RESERVED_KEY",
         "offline-boundary",
         {"caller_supplied_reserved_names": [], "unit": "canonical"},
         {
-            "caller_supplied_reserved_names": (
-                [key] if key in environment else []
-            ),
+            "caller_supplied_reserved_names": supplied,
             "unit": unit,
         },
     )
-    return {**dict(environment), key: unit}
+    return {**dict(environment), TRANSIENT_UNIT_ENV: unit}
 
 
 class OfflineUnitExecutor:
@@ -2580,7 +2908,7 @@ def remove_root_control(path: Path, expected: Mapping[str, Any]) -> dict[str, An
     require(
         current == dict(expected)
         and path.parent == Path("/run")
-        and re.fullmatch(r"expose-llp0150-[0-9a-f]{16}", path.name) is not None,
+        and re.fullmatch(r"expose-llp0151-r1-[0-9a-f]{16}", path.name) is not None,
         "ROOT_CONTROL_CLEANUP_TARGET_INVALID",
         "teardown",
         {"identity": dict(expected), "bounded_run_child": True},
@@ -3586,8 +3914,8 @@ def materialize_workspace(
         vendor = cargo_closure / "vendor"
         cargo_config = (
             "[net]\noffline = true\n\n"
-            "[source.crates-io]\nreplace-with = \"llp0150-vendor\"\n\n"
-            "[source.llp0150-vendor]\n"
+            "[source.crates-io]\nreplace-with = \"llp0151-r1-vendor\"\n\n"
+            "[source.llp0151-r1-vendor]\n"
             f'directory = "{acquire.toml_string_fragment(str(vendor))}"\n'
         ).encode("utf-8")
         acquire.write_file_durable(config, cargo_config, mode=0o600)
@@ -5484,13 +5812,14 @@ def checkpoint_authority_record(
     initial: Mapping[str, Any],
     updated: Mapping[str, Any],
     *,
+    expected_expose_commit: str,
     run_nonce: str,
     unit: str,
 ) -> dict[str, Any]:
     """Bind unchanged producer checkpoints to this successor transaction."""
 
     return {
-        "authority": authority_identity(),
+        "authority": authority_identity(expected_expose_commit),
         "format": FORMAT_CHECKPOINT_AUTHORITY,
         "initial_checkpoint_sha256": sha256_bytes(canonical_bytes(initial)),
         "run_nonce": run_nonce,
@@ -5504,16 +5833,18 @@ def validate_checkpoint_authority_record(
     initial: Mapping[str, Any],
     updated: Mapping[str, Any],
     *,
+    expected_expose_commit: str,
     run_nonce: str,
     unit: str,
     terminal_authority: Any,
 ) -> dict[str, Any]:
-    # @ref LLP 0150#normative-baseline-and-allowed-delta — retain the raw
-    # producer checkpoint schema while exact-binding both bytes to successor
-    # authority, nonce, unit, and terminal evidence.
+    # @ref LLP 0151#routine-successor-transaction-binding — retain the raw
+    # producer checkpoint schema while exact-binding both bytes to profile,
+    # source commit, nonce, unit, and terminal evidence.
     expected = checkpoint_authority_record(
         initial,
         updated,
+        expected_expose_commit=expected_expose_commit,
         run_nonce=run_nonce,
         unit=unit,
     )
@@ -7278,6 +7609,8 @@ def validate_success_self_check_artifacts(
     receipt: Mapping[str, Any],
     artifact_root: Path,
     controller_python: Any,
+    *,
+    expected_expose_commit: str,
 ) -> None:
     """Exact-join the existing v1 self-check evidence at success credit."""
 
@@ -7296,7 +7629,7 @@ def validate_success_self_check_artifacts(
     process_report = validate_self_checks(process_stdout)
     unit = process.get("unit")
     binary = receipt.get("binary")
-    expected_authority = authority_identity()
+    expected_authority = authority_identity(expected_expose_commit)
     expected_exact = {
         "commit": acquire.EXACT_COMMIT,
         "tree": acquire.EXACT_TREE,
@@ -7314,6 +7647,8 @@ def validate_success_self_check_artifacts(
         and process.get("stderr_sha256") == sha256_bytes(process_stderr)
         and reattestation.get("authority") == expected_authority
         and reattestation.get("authority") == receipt.get("authority")
+        and isinstance(reattestation.get("Expose"), dict)
+        and reattestation["Expose"].get("commit") == expected_expose_commit
         and reattestation.get("Exact") == expected_exact
         and reattestation.get("integration_lock") == INTEGRATION_LOCK_IDENTITY
         and reattestation.get("ordering_proof_sources")
@@ -7410,7 +7745,10 @@ def validate_success_cargo_metadata_artifact(
 
 
 def validate_session_b_receipt_artifacts(
-    receipt: Mapping[str, Any], artifact_root: Path
+    receipt: Mapping[str, Any],
+    artifact_root: Path,
+    *,
+    expected_expose_commit: str,
 ) -> None:
     """Revalidate Session B from its terminal, live, and presenter artifacts."""
 
@@ -7434,7 +7772,10 @@ def validate_session_b_receipt_artifacts(
         artifact_root, controller_python
     )
     validate_success_self_check_artifacts(
-        receipt, artifact_root, controller_python
+        receipt,
+        artifact_root,
+        controller_python,
+        expected_expose_commit=expected_expose_commit,
     )
     require(
         binary_artifact == binary,
@@ -7610,6 +7951,7 @@ def validate_session_b_receipt_artifacts(
         checkpoint_authority,
         initial,
         updated,
+        expected_expose_commit=expected_expose_commit,
         run_nonce=nonce,
         unit=unit,
         terminal_authority=receipt.get("authority"),
@@ -8000,7 +8342,7 @@ def validate_session_b_receipt_artifacts(
         and root_control_identity_artifact.get("uid") == 0
         and isinstance(root_control_path, str)
         and re.fullmatch(
-            r"/run/expose-llp0150-[0-9a-f]{16}",
+            r"/run/expose-llp0151-r1-[0-9a-f]{16}",
             root_control_path,
         )
         is not None
@@ -8116,7 +8458,10 @@ def validate_session_b_receipt_artifacts(
 
 
 def validate_receipt(
-    value: Any, *, artifact_root: Path | None = None
+    value: Any,
+    *,
+    artifact_root: Path | None = None,
+    expected_expose_commit: str,
 ) -> dict[str, Any]:
     require(
         isinstance(value, dict),
@@ -8144,7 +8489,9 @@ def validate_receipt(
         },
     )
     validate_authority_identity(
-        value.get("authority"), phase="evidence-validation"
+        value.get("authority"),
+        expected_expose_commit=expected_expose_commit,
+        phase="evidence-validation",
     )
     require(
         value.get("observation_name") in {OBSERVATION_NAME, "not applicable"},
@@ -8318,7 +8665,11 @@ def validate_receipt(
                 },
             )
             artifact_values[name] = parsed
-        validate_session_b_receipt_artifacts(value, artifact_root)
+        validate_session_b_receipt_artifacts(
+            value,
+            artifact_root,
+            expected_expose_commit=expected_expose_commit,
+        )
     elif outcome == "Reproducible blocker":
         blocker = value.get("blocker")
         require(
@@ -8370,9 +8721,11 @@ def validate_receipt(
     return value
 
 
-def base_receipt(outcome: str) -> dict[str, Any]:
+def base_receipt(
+    outcome: str, *, expected_expose_commit: str
+) -> dict[str, Any]:
     return {
-        "authority": authority_identity(),
+        "authority": authority_identity(expected_expose_commit),
         "evidence_class": EVIDENCE_CLASS,
         "format": FORMAT_RECEIPT,
         **NONCREDIT_FIELDS,
@@ -8408,13 +8761,394 @@ def write_exclusive(path: Path, raw: bytes, mode: int = 0o600) -> None:
         os.close(parent)
 
 
+def expected_target_selection() -> dict[str, Any]:
+    """Return the complete reviewed Cargo target projection."""
+
+    return {
+        **acquire.fixed_target_selection(),
+        "declared_non_build_target_count": (
+            TARGET_SELECTION_DECLARED_NON_BUILD_COUNT
+        ),
+        "identity_sha256": TARGET_SELECTION_IDENTITY,
+        "selected_target_count": TARGET_SELECTION_SELECTED_COUNT,
+    }
+
+
+def expected_native_binding() -> dict[str, Any]:
+    """Return the exact Ubuntu native closure binding from the V5 input."""
+
+    host_manifest = (
+        "native-toolchains/"
+        f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    host_size, host_sha256 = INPUT_FILE_IDENTITIES[host_manifest]
+    return {
+        "closure": {
+            "byte_size": 2_513_608,
+            "format": "exact-native-toolchain-closure-v1",
+            "sha256": NATIVE_CLOSURE_SHA256,
+            "storage_pointer": (
+                "cas://native-toolchain/sha256/"
+                f"{NATIVE_CLOSURE_SHA256}"
+            ),
+        },
+        "host_id": UBUNTU_HOST_ID,
+        "host_manifest_sha256": host_sha256,
+        "host_manifest_size": host_size,
+        "target_triple": UBUNTU_TARGET,
+    }
+
+
+def cargo_closure_identity() -> dict[str, str]:
+    """Return identity bytes, excluding the environment-specific CAS locator."""
+
+    return {"sha256": CARGO_CLOSURE_SHA256}
+
+
+def expected_build_toolchain_static() -> dict[str, Any]:
+    """Return static build-tool identities from the pinned host manifest."""
+
+    relative = (
+        "native-toolchains/"
+        f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    raw = verify_identity(
+        REPOSITORY_ROOT / INPUT_ROOT / relative,
+        *INPUT_FILE_IDENTITIES[relative],
+        "Ubuntu native host manifest",
+    )
+    host = parse_json(raw, "Ubuntu native host manifest")
+    records = host.get("tools") if isinstance(host, dict) else None
+    roots = host.get("roots") if isinstance(host, dict) else None
+    require(
+        isinstance(records, list)
+        and isinstance(roots, dict)
+        and all(
+            isinstance(record, dict)
+            and isinstance(record.get("name"), str)
+            for record in records
+        ),
+        "BUILD_TOOLCHAIN_MANIFEST_INVALID",
+        "evidence-validation",
+        {"tools": "records", "roots": "mapping"},
+        {"host_manifest": host},
+    )
+    assert isinstance(records, list)
+    assert isinstance(roots, dict)
+    return {
+        "identities": {
+            record["name"]: {
+                "declared_path": record.get("declared_path"),
+                "resolved_entry": record.get("resolved_entry"),
+                "sha256": record.get("sha256"),
+                "version_output": record.get("version_output"),
+            }
+            for record in records
+        },
+        "paths": {
+            record["name"]: record.get("declared_path")
+            for record in records
+        },
+        "roots": roots,
+    }
+
+
+def immutable_build_toolchain_identity(
+    toolchain: BuildToolchain,
+) -> dict[str, Any]:
+    """Project physical admission onto its independently pinned identity."""
+
+    # @ref LLP 0151#routine-successor-transaction-binding — dynamic resolved
+    # locators and file sizes remain physical observations in build-environment
+    # evidence; the immutable union contains only independently reconstructable
+    # identity fields so coherent packet rewrites cannot self-authorize.
+    evidence = toolchain.evidence()
+    observed = {
+        "identities": {
+            name: {
+                key: record.get(key)
+                for key in (
+                    "declared_path",
+                    "resolved_entry",
+                    "sha256",
+                    "version_output",
+                )
+            }
+            for name, record in evidence["identities"].items()
+        },
+        "paths": evidence["paths"],
+        "roots": evidence["roots"],
+    }
+    expected = expected_build_toolchain_static()
+    require(
+        observed == expected,
+        "BUILD_TOOLCHAIN_IMMUTABLE_IDENTITY_MISMATCH",
+        "native-toolchain-verification",
+        expected,
+        observed,
+    )
+    return expected
+
+
+def validate_immutable_union_record(
+    value: Any,
+    *,
+    expected_expose_commit: str,
+    expected_expose_tree: str,
+    expected_implementation_sources: Mapping[str, Any],
+    phase: str,
+    reattestation: bool,
+) -> Mapping[str, Any]:
+    """Validate one complete immutable-union record before exact joins."""
+
+    expected_keys = set(IMMUTABLE_UNION_KEYS)
+    if reattestation:
+        expected_keys.add("reattested_at")
+    exact = value.get("Exact") if isinstance(value, dict) else None
+    expose = value.get("Expose") if isinstance(value, dict) else None
+    toolchain = (
+        value.get("build_toolchain") if isinstance(value, dict) else None
+    )
+    identities = (
+        toolchain.get("identities")
+        if isinstance(toolchain, dict)
+        else None
+    )
+    paths = toolchain.get("paths") if isinstance(toolchain, dict) else None
+    roots = toolchain.get("roots") if isinstance(toolchain, dict) else None
+    expected_toolchain = expected_build_toolchain_static()
+    required_tools = {
+        "archiver",
+        "c_compiler",
+        "cargo",
+        "cxx_compiler",
+        "linker",
+        "pkg_config",
+        "ranlib",
+        "rustc",
+    }
+    required_roots = {
+        "gcc_crt",
+        "gcc_libexec",
+        "llvm_18",
+        "pkgconf",
+        "pkgconfig_share",
+        "python_link_target",
+        "rust_1_93_1",
+        "sysroot_include",
+        "sysroot_lib",
+    }
+    cargo_closure = (
+        value.get("cargo_closure") if isinstance(value, dict) else None
+    )
+    toolchain_valid = (
+        isinstance(toolchain, dict)
+        and set(toolchain) == {"identities", "paths", "roots"}
+        and isinstance(identities, dict)
+        and isinstance(paths, dict)
+        and isinstance(roots, dict)
+        and set(identities) == required_tools
+        and set(paths) == required_tools
+        and set(roots) == required_roots
+        and paths == expected_toolchain["paths"]
+        and roots == expected_toolchain["roots"]
+        and all(
+            isinstance(paths[name], str)
+            and Path(paths[name]).is_absolute()
+            and Path(os.path.normpath(paths[name])) == Path(paths[name])
+            and isinstance(identities[name], dict)
+            and set(identities[name])
+            == {
+                "declared_path",
+                "resolved_entry",
+                "sha256",
+                "version_output",
+            }
+            and identities[name].get("declared_path") == paths[name]
+            and {
+                key: identities[name].get(key)
+                for key in (
+                    "declared_path",
+                    "resolved_entry",
+                    "sha256",
+                    "version_output",
+                )
+            }
+            == expected_toolchain["identities"][name]
+            and isinstance(identities[name].get("resolved_entry"), str)
+            and re.fullmatch(
+                r"[0-9a-f]{64}", identities[name].get("sha256", "")
+            )
+            is not None
+            and isinstance(identities[name].get("version_output"), str)
+            for name in required_tools
+        )
+        and all(
+            isinstance(roots[name], str)
+            and Path(roots[name]).is_absolute()
+            and Path(os.path.normpath(roots[name])) == Path(roots[name])
+            for name in required_roots
+        )
+    )
+    cargo_valid = cargo_closure == cargo_closure_identity()
+    # @ref LLP 0151#routine-successor-transaction-binding — absence on both
+    # sides is not an immutable join.  Every field must first pass its closed
+    # schema and static identities, then later compare exactly at boundaries.
+    valid = (
+        isinstance(value, dict)
+        and set(value) == expected_keys
+        and exact
+        == {"commit": acquire.EXACT_COMMIT, "tree": acquire.EXACT_TREE}
+        and isinstance(expose, dict)
+        and set(expose) == {"commit", "tree"}
+        and expose.get("commit") == expected_expose_commit
+        and expose.get("tree") == expected_expose_tree
+        and value.get("authority")
+        == authority_identity(expected_expose_commit)
+        and toolchain_valid
+        and cargo_valid
+        and value.get("implementation_sources")
+        == dict(expected_implementation_sources)
+        and value.get("integration_lock") == INTEGRATION_LOCK_IDENTITY
+        and value.get("native") == expected_native_binding()
+        and value.get("ordering_proof_sources")
+        == ORDERING_PROOF_IDENTITIES
+        and value.get("presenter_entries") == PRESENTER_ENTRY_COUNT
+        and value.get("target_selection") == expected_target_selection()
+        and (
+            not reattestation
+            or (
+                isinstance(value.get("reattested_at"), str)
+                and bool(value["reattested_at"])
+            )
+        )
+    )
+    require(
+        valid,
+        "IMMUTABLE_UNION_SCHEMA_INVALID",
+        phase,
+        {
+            "keys": sorted(expected_keys),
+            "Exact": {
+                "commit": acquire.EXACT_COMMIT,
+                "tree": acquire.EXACT_TREE,
+            },
+            "Expose": {
+                "commit": expected_expose_commit,
+                "tree": expected_expose_tree,
+            },
+            "native": expected_native_binding(),
+            "presenter_entries": PRESENTER_ENTRY_COUNT,
+            "target_selection": expected_target_selection(),
+        },
+        {
+            "keys": sorted(value) if isinstance(value, dict) else None,
+            "Exact": exact,
+            "Expose": expose,
+            "build_toolchain_schema": toolchain_valid,
+            "cargo_closure_schema": cargo_valid,
+            "native": (
+                value.get("native") if isinstance(value, dict) else None
+            ),
+            "presenter_entries": (
+                value.get("presenter_entries")
+                if isinstance(value, dict)
+                else None
+            ),
+            "target_selection": (
+                value.get("target_selection")
+                if isinstance(value, dict)
+                else None
+            ),
+        },
+    )
+    assert isinstance(value, dict)
+    return value
+
+
+def validate_started_execution_binding(
+    value: Any,
+    *,
+    expected_expose_commit: str,
+    expected_expose_tree: str,
+    expected_implementation_sources: Mapping[str, Any],
+    phase: str,
+) -> None:
+    """Join start evidence to caller-supplied admitted source identities."""
+
+    validate_authority_identity(
+        value.get("authority") if isinstance(value, dict) else None,
+        expected_expose_commit=expected_expose_commit,
+        phase=phase,
+    )
+    preflight = value.get("preflight") if isinstance(value, dict) else None
+    preflight_expose = (
+        preflight.get("Expose") if isinstance(preflight, dict) else None
+    )
+    require(
+        isinstance(preflight, dict)
+        and isinstance(preflight_expose, dict)
+        and preflight_expose.get("commit") == expected_expose_commit
+        and preflight.get("authority")
+        == authority_identity(expected_expose_commit)
+        and preflight.get("implementation_sources")
+        == dict(expected_implementation_sources),
+        "EVIDENCE_AUTHORITY_JOIN_INVALID",
+        phase,
+        {
+            "preflight": {
+                "Expose": {"commit": expected_expose_commit},
+                "authority": authority_identity(expected_expose_commit),
+                "implementation_sources": dict(
+                    expected_implementation_sources
+                ),
+            }
+        },
+        {"preflight": preflight},
+    )
+    validate_immutable_union_record(
+        preflight,
+        expected_expose_commit=expected_expose_commit,
+        expected_expose_tree=expected_expose_tree,
+        expected_implementation_sources=expected_implementation_sources,
+        phase=phase,
+        reattestation=False,
+    )
+
+
 class EvidenceDirectory:
-    def __init__(self, path: Path) -> None:
+    def __init__(
+        self,
+        path: Path,
+        expected_expose_commit: str,
+        expected_expose_tree: str,
+        expected_implementation_sources: Mapping[str, Any],
+    ) -> None:
         self.path = path
+        self.expected_expose_commit = expected_expose_commit
+        self.expected_expose_tree = expected_expose_tree
+        self.expected_implementation_sources = json.loads(
+            json.dumps(expected_implementation_sources)
+        )
         self.metadata = path.lstat()
 
     @classmethod
-    def create(cls, path: Path, started: Mapping[str, Any]) -> "EvidenceDirectory":
+    def create(
+        cls,
+        path: Path,
+        started: Mapping[str, Any],
+        *,
+        expected_expose_commit: str,
+        expected_expose_tree: str,
+        expected_implementation_sources: Mapping[str, Any],
+    ) -> "EvidenceDirectory":
+        validate_started_execution_binding(
+            started,
+            expected_expose_commit=expected_expose_commit,
+            expected_expose_tree=expected_expose_tree,
+            expected_implementation_sources=expected_implementation_sources,
+            phase="evidence-start",
+        )
         require(
             path.is_absolute()
             and Path(os.path.normpath(str(path))) == path
@@ -8429,7 +9163,12 @@ class EvidenceDirectory:
             {"path": str(path)},
         )
         path.mkdir(mode=0o700)
-        evidence = cls(path)
+        evidence = cls(
+            path,
+            expected_expose_commit,
+            expected_expose_tree,
+            expected_implementation_sources,
+        )
         evidence.write_json("started.v1.json", started)
         return evidence
 
@@ -8472,7 +9211,22 @@ class EvidenceDirectory:
         self.verify()
 
     def finalize(self, receipt: Mapping[str, Any]) -> None:
-        validated = validate_receipt(dict(receipt), artifact_root=self.path)
+        validate_started_execution_binding(
+            read_canonical_receipt_artifact(
+                self.path, "started.v1.json"
+            ),
+            expected_expose_commit=self.expected_expose_commit,
+            expected_expose_tree=self.expected_expose_tree,
+            expected_implementation_sources=(
+                self.expected_implementation_sources
+            ),
+            phase="evidence-finalization",
+        )
+        validated = validate_receipt(
+            dict(receipt),
+            artifact_root=self.path,
+            expected_expose_commit=self.expected_expose_commit,
+        )
         self.write_json("receipt.v1.json", validated)
         self.write_json(
             "run-complete",
@@ -8492,6 +9246,21 @@ class EvidenceDirectory:
             )
             records.append(f"{sha256_file(Path(entry.path))}  {entry.name}\n")
         write_exclusive(self.path / "SHA256SUMS", "".join(records).encode("ascii"))
+        finalized = validate_evidence_directory(
+            self.path,
+            expected_expose_commit=self.expected_expose_commit,
+            expected_expose_tree=self.expected_expose_tree,
+            expected_implementation_sources=(
+                self.expected_implementation_sources
+            ),
+        )
+        require(
+            finalized == validated,
+            "EVIDENCE_FINALIZATION_RECEIPT_MISMATCH",
+            "evidence-finalization",
+            {"receipt": validated},
+            {"receipt": finalized},
+        )
 
 
 def _failure_exit_stderr_pairs(value: Any) -> list[tuple[int, str]]:
@@ -8556,6 +9325,8 @@ def validate_failure_artifact_joins(
     started: Mapping[str, Any],
     artifact_root: Path,
     artifact_names: Iterable[str],
+    *,
+    expected_expose_commit: str,
 ) -> None:
     """Bind a v1 blocker and any partial checkpoints without schema drift."""
 
@@ -8581,7 +9352,7 @@ def validate_failure_artifact_joins(
         key: blocker.get(key)
         for key in ("code", "expected", "observed", "phase")
     }
-    expected_authority = authority_identity()
+    expected_authority = authority_identity(expected_expose_commit)
     require(
         failure == expected_failure
         and started.get("authority") == expected_authority
@@ -8875,13 +9646,20 @@ def validate_failure_artifact_joins(
             sidecar,
             checkpoints[0],
             checkpoints[1],
+            expected_expose_commit=expected_expose_commit,
             run_nonce=nonce,
             unit=unit,
             terminal_authority=receipt.get("authority"),
         )
 
 
-def validate_evidence_directory(path: Path) -> dict[str, Any]:
+def validate_evidence_directory(
+    path: Path,
+    *,
+    expected_expose_commit: str,
+    expected_expose_tree: str,
+    expected_implementation_sources: Mapping[str, Any],
+) -> dict[str, Any]:
     require(
         path.is_dir() and not path.is_symlink(),
         "EVIDENCE_DIRECTORY_INVALID",
@@ -8891,7 +9669,9 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
     )
     receipt_raw = read_regular(path / "receipt.v1.json", MAX_INPUT_BYTES, "receipt")
     receipt = validate_receipt(
-        parse_json(receipt_raw, "receipt"), artifact_root=path
+        parse_json(receipt_raw, "receipt"),
+        artifact_root=path,
+        expected_expose_commit=expected_expose_commit,
     )
     started = parse_json(
         read_regular(path / "started.v1.json", MAX_INPUT_BYTES, "started record"),
@@ -8908,49 +9688,75 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
         {"format": FORMAT_STARTED, "noncredit": True},
         {"started": started},
     )
+    validate_started_execution_binding(
+        started,
+        expected_expose_commit=expected_expose_commit,
+        expected_expose_tree=expected_expose_tree,
+        expected_implementation_sources=expected_implementation_sources,
+        phase="evidence-validation",
+    )
     started_preflight = started.get("preflight")
     started_preflight_authority = (
         started_preflight.get("authority")
         if isinstance(started_preflight, dict)
         else None
     )
-    expected_authority = authority_identity()
+    started_preflight_expose = (
+        started_preflight.get("Expose")
+        if isinstance(started_preflight, dict)
+        else None
+    )
+    expected_authority = authority_identity(expected_expose_commit)
     require(
         started.get("authority") == expected_authority
         and receipt.get("authority") == expected_authority
-        and (
-            started_preflight is None
-            or started_preflight_authority == expected_authority
-        ),
+        and isinstance(started_preflight_expose, dict)
+        and started_preflight_expose.get("commit") == expected_expose_commit
+        and started_preflight_authority == expected_authority
+        and started_preflight.get("implementation_sources")
+        == dict(expected_implementation_sources),
         "EVIDENCE_AUTHORITY_JOIN_INVALID",
         "evidence-validation",
         {
             "started": expected_authority,
             "terminal": expected_authority,
-            "preflight_if_present": expected_authority,
+            "preflight": {
+                "Expose": {"commit": expected_expose_commit},
+                "authority": expected_authority,
+                "implementation_sources": dict(
+                    expected_implementation_sources
+                ),
+            },
         },
         {
             "started": started.get("authority"),
             "terminal": receipt.get("authority"),
             "preflight": started_preflight_authority,
+            "preflight_expose": started_preflight_expose,
+            "preflight_implementation_sources": (
+                started_preflight.get("implementation_sources")
+                if isinstance(started_preflight, dict)
+                else None
+            ),
         },
     )
     if receipt["outcome"] == "Developer pixel round trip":
         post_self_checks = read_canonical_receipt_artifact(
             path, "reattest-after-self-checks.v1.json"
         )
-        immutable_keys = (
-            "Exact",
-            "Expose",
-            "authority",
-            "integration_lock",
-            "ordering_proof_sources",
+        validate_immutable_union_record(
+            post_self_checks,
+            expected_expose_commit=expected_expose_commit,
+            expected_expose_tree=expected_expose_tree,
+            expected_implementation_sources=expected_implementation_sources,
+            phase="evidence-validation",
+            reattestation=True,
         )
+        assert isinstance(started_preflight, dict)
         require(
-            isinstance(started_preflight, dict)
-            and all(
-                started_preflight.get(key) == post_self_checks.get(key)
-                for key in immutable_keys
+            all(
+                started_preflight[key] == post_self_checks[key]
+                for key in IMMUTABLE_UNION_KEYS
             )
             and started_preflight.get("integration_lock")
             == INTEGRATION_LOCK_IDENTITY
@@ -8959,7 +9765,7 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
             "SUCCESS_SELF_CHECK_REATTESTATION_JOIN_INVALID",
             "evidence-validation",
             {
-                "immutable_keys": list(immutable_keys),
+                "immutable_keys": list(IMMUTABLE_UNION_KEYS),
                 "integration_lock": INTEGRATION_LOCK_IDENTITY,
                 "ordering_proof_sources": ORDERING_PROOF_IDENTITIES,
             },
@@ -8967,14 +9773,14 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
                 "started_preflight": (
                     {
                         key: started_preflight.get(key)
-                        for key in immutable_keys
+                        for key in IMMUTABLE_UNION_KEYS
                     }
                     if isinstance(started_preflight, dict)
                     else None
                 ),
                 "post_self_checks": {
                     key: post_self_checks.get(key)
-                    for key in immutable_keys
+                    for key in IMMUTABLE_UNION_KEYS
                 },
             },
         )
@@ -9072,31 +9878,68 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
             {"artifacts": list(SUCCESS_REATTESTATION_ARTIFACTS)},
             {"artifacts": reattestation_names},
         )
+    started_implementation_sources = dict(expected_implementation_sources)
+    require(
+        bool(started_implementation_sources),
+        "IMPLEMENTATION_SOURCE_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"started_implementation_sources": "nonempty object"},
+        {"started_implementation_sources": started_implementation_sources},
+    )
     for name in reattestation_names:
         reattestation = read_canonical_receipt_artifact(path, name)
+        validate_immutable_union_record(
+            reattestation,
+            expected_expose_commit=expected_expose_commit,
+            expected_expose_tree=expected_expose_tree,
+            expected_implementation_sources=expected_implementation_sources,
+            phase="evidence-validation",
+            reattestation=True,
+        )
+        assert isinstance(started_preflight, dict)
         require(
             reattestation.get("authority") == expected_authority
             and reattestation.get("authority") == receipt.get("authority")
+            and isinstance(reattestation.get("Expose"), dict)
+            and reattestation["Expose"].get("commit")
+            == expected_expose_commit
             and reattestation.get("integration_lock")
             == INTEGRATION_LOCK_IDENTITY
             and reattestation.get("ordering_proof_sources")
-            == ORDERING_PROOF_IDENTITIES,
+            == ORDERING_PROOF_IDENTITIES
+            and reattestation.get("implementation_sources")
+            == started_implementation_sources
+            and all(
+                reattestation[key] == started_preflight[key]
+                for key in IMMUTABLE_UNION_KEYS
+            ),
             "REATTESTATION_AUTHORITY_JOIN_INVALID",
             "evidence-validation",
             {
                 "artifact": name,
                 "authority": expected_authority,
+                "Expose": {"commit": expected_expose_commit},
                 "integration_lock": INTEGRATION_LOCK_IDENTITY,
+                "implementation_sources": started_implementation_sources,
                 "ordering_proof_sources": ORDERING_PROOF_IDENTITIES,
                 "terminal_join": True,
+                "immutable_union_keys": list(IMMUTABLE_UNION_KEYS),
             },
             {
                 "artifact": name,
                 "authority": reattestation.get("authority"),
+                "Expose": reattestation.get("Expose"),
                 "integration_lock": reattestation.get("integration_lock"),
+                "implementation_sources": reattestation.get(
+                    "implementation_sources"
+                ),
                 "ordering_proof_sources": reattestation.get(
                     "ordering_proof_sources"
                 ),
+                "immutable_union": {
+                    key: reattestation.get(key)
+                    for key in IMMUTABLE_UNION_KEYS
+                },
             },
         )
     if receipt["outcome"] == "Reproducible blocker":
@@ -9105,6 +9948,7 @@ def validate_evidence_directory(path: Path) -> dict[str, Any]:
             started,
             path,
             observed,
+            expected_expose_commit=expected_expose_commit,
         )
     return receipt
 
@@ -9156,11 +10000,13 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
         options.git,
         options.expected_expose_commit,
     )
-    authority = verify_authority(expose)
+    authority = verify_authority(
+        expose, expected_expose_commit=options.expected_expose_commit
+    )
     ordering_proof_sources = verify_ordering_proof_sources(exact)
     input_lock, graph, integration_lock = load_fixed_inputs(expose)
     verify_dependency_manifests(input_lock, expose, exact)
-    cargo_closure = verify_cargo_closure(input_lock, roots["Cargo CAS"])
+    verify_cargo_closure(input_lock, roots["Cargo CAS"])
     native = verify_native_closure(
         input_lock,
         expose.root,
@@ -9188,9 +10034,11 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
         "Exact": {"commit": exact.commit, "tree": exact.tree},
         "Expose": {"commit": expose.commit, "tree": expose.tree},
         "authority": authority,
-        "build_toolchain": build_toolchain.evidence(),
-        "cargo_closure": str(cargo_closure),
-        "implementation_sources": implementation_identities(),
+        "build_toolchain": immutable_build_toolchain_identity(
+            build_toolchain
+        ),
+        "cargo_closure": cargo_closure_identity(),
+        "implementation_sources": implementation_identities(expose),
         "integration_lock": integration_lock,
         "native": native,
         "ordering_proof_sources": ordering_proof_sources,
@@ -9216,11 +10064,13 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
         options.git,
         options.expected_expose_commit,
     )
-    authority = verify_authority(expose)
+    authority = verify_authority(
+        expose, expected_expose_commit=options.expected_expose_commit
+    )
     ordering_proof_sources = verify_ordering_proof_sources(exact)
-    input_lock, _, integration_lock = load_fixed_inputs(expose)
+    input_lock, graph, integration_lock = load_fixed_inputs(expose)
     verify_dependency_manifests(input_lock, expose, exact)
-    cargo_closure = verify_cargo_closure(input_lock, cargo_cas)
+    verify_cargo_closure(input_lock, cargo_cas)
     native = verify_native_closure(
         input_lock, expose.root, native_cas, physical=True
     )
@@ -9243,13 +10093,14 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
         "Exact": {"commit": exact.commit, "tree": exact.tree},
         "Expose": {"commit": expose.commit, "tree": expose.tree},
         "authority": authority,
-        "build_toolchain": toolchain.evidence(),
-        "cargo_closure": str(cargo_closure),
-        "implementation_sources": implementation_identities(),
+        "build_toolchain": immutable_build_toolchain_identity(toolchain),
+        "cargo_closure": cargo_closure_identity(),
+        "implementation_sources": implementation_identities(expose),
         "integration_lock": integration_lock,
         "native": native,
         "ordering_proof_sources": ordering_proof_sources,
         "presenter_entries": len(presenter),
+        "target_selection": graph["target_selection"],
         "reattested_at": utc_now(),
     }
 
@@ -9257,6 +10108,28 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
 def execute_preflight(options: argparse.Namespace) -> int:
     value = static_preflight(options, physical_native=False)
     print(canonical_bytes({"status": "PREFLIGHT_PASS", **value}).decode(), end="")
+    return 0
+
+
+def execute_validate(options: argparse.Namespace) -> int:
+    expose = admit_validation_expose_source(
+        options.expose_root,
+        options.git,
+        options.expected_expose_commit,
+    )
+    expected_implementations = implementation_identities(expose)
+    receipt = validate_evidence_directory(
+        options.evidence,
+        expected_expose_commit=options.expected_expose_commit,
+        expected_expose_tree=expose.tree,
+        expected_implementation_sources=expected_implementations,
+    )
+    print(
+        canonical_bytes(
+            {"receipt": receipt, "status": "EVIDENCE_VALID"}
+        ).decode(),
+        end="",
+    )
     return 0
 
 
@@ -9286,7 +10159,9 @@ def execute_build_user_probe(options: argparse.Namespace) -> int:
         options.git,
         options.expected_expose_commit,
     )
-    verify_authority(expose)
+    verify_authority(
+        expose, expected_expose_commit=options.expected_expose_commit
+    )
     input_lock, _, _ = load_fixed_inputs(expose)
     verify_dependency_manifests(input_lock, expose, exact)
     verify_cargo_closure(input_lock, cargo_cas)
@@ -9865,12 +10740,16 @@ def finalize_transaction_failure(
     evidence: EvidenceDirectory | None,
     evidence_path: Path,
     error: BaseException,
+    expected_expose_commit: str,
     finalization_permitted: bool = True,
 ) -> tuple[int, dict[str, Any]]:
     """Durably record every failure after transaction mutation begins."""
 
     failure = normalize_failure(error)
-    receipt = base_receipt("Reproducible blocker")
+    receipt = base_receipt(
+        "Reproducible blocker",
+        expected_expose_commit=expected_expose_commit,
+    )
     receipt["blocker"] = {
         **failure,
         "next_experiment": (
@@ -9891,12 +10770,14 @@ def finalize_transaction_failure(
                 started,
                 evidence.path,
                 (entry.name for entry in os.scandir(evidence.path)),
+                expected_expose_commit=expected_expose_commit,
             )
             evidence.finalize(receipt)
             return 3, receipt
         except BaseException as exc:
             sink_error = exc
     emergency = {
+        "authority": authority_identity(expected_expose_commit),
         "evidence_class": EVIDENCE_CLASS,
         "failure": failure,
         "format": "exact-developer-pixel-proof-emergency-failure-v1",
@@ -9932,6 +10813,7 @@ def finalize_execute_run_failure(
     evidence: EvidenceDirectory | None,
     evidence_path: Path,
     error: BaseException,
+    expected_expose_commit: str,
     cleanup_failures: Sequence[Mapping[str, Any]],
 ) -> tuple[int, dict[str, Any]]:
     """Apply execute_run's teardown-proof gate to its only failure finalizer."""
@@ -9940,6 +10822,7 @@ def finalize_execute_run_failure(
         evidence=evidence,
         evidence_path=evidence_path,
         error=error,
+        expected_expose_commit=expected_expose_commit,
         finalization_permitted=not cleanup_failures,
     )
 
@@ -9971,7 +10854,7 @@ def collect_dpkg_postmutation_evidence(
     poststate_complete = False
     try:
         poststate_result = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-dpkg-after",
+            unit=f"expose-llp0151-r1-{transaction}-dpkg-after",
             command=dpkg_query_argv(
                 Path(controller["dpkg_query"]["path"])
             ),
@@ -10046,7 +10929,7 @@ def collect_dpkg_postmutation_evidence(
     audit_complete = False
     try:
         audit_result = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-dpkg-audit",
+            unit=f"expose-llp0151-r1-{transaction}-dpkg-audit",
             command=[str(Path(controller["dpkg"]["path"])), "--audit"],
             environment=package_environment,
             cwd=workspace,
@@ -10190,7 +11073,7 @@ def execute_run(options: argparse.Namespace) -> int:
             {"available": False},
         )
     started = {
-        "authority": authority_identity(),
+        "authority": authority_identity(options.expected_expose_commit),
         "evidence_class": EVIDENCE_CLASS,
         "format": FORMAT_STARTED,
         **NONCREDIT_FIELDS,
@@ -10236,7 +11119,15 @@ def execute_run(options: argparse.Namespace) -> int:
                 "workspace": options.workspace,
             }
         )
-        evidence = EvidenceDirectory.create(options.evidence, started)
+        evidence = EvidenceDirectory.create(
+            options.evidence,
+            started,
+            expected_expose_commit=options.expected_expose_commit,
+            expected_expose_tree=preflight["Expose"]["tree"],
+            expected_implementation_sources=preflight[
+                "implementation_sources"
+            ],
+        )
         controller = {
             "apt_get": admit_controller_executable(options.apt_get, "apt-get"),
             "dpkg": admit_controller_executable(options.dpkg, "dpkg"),
@@ -10262,7 +11153,12 @@ def execute_run(options: argparse.Namespace) -> int:
                 **NONCREDIT_FIELDS,
             },
         )
-        cargo_closure = Path(preflight["cargo_closure"])
+        cargo_closure = (
+            options.cargo_cas_root
+            / "cargo"
+            / "sha256"
+            / CARGO_CLOSURE_SHA256
+        )
         workspace, mutable_identities = materialize_workspace(
             options.expose_root,
             options.exact_root,
@@ -10308,7 +11204,7 @@ def execute_run(options: argparse.Namespace) -> int:
             python=Path(controller["python"]["path"]),
         )
         transaction = os.urandom(8).hex()
-        root_control = Path("/run") / f"expose-llp0150-{transaction}"
+        root_control = Path("/run") / f"expose-llp0151-r1-{transaction}"
         require(
             not root_control.exists() and not root_control.is_symlink(),
             "ROOT_CONTROL_NAMESPACE_REUSED",
@@ -10322,7 +11218,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "root-control-namespace.v1.json", root_control_before
         )
         access_probe = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-access",
+            unit=f"expose-llp0151-r1-{transaction}-access",
             command=[
                 str(Path(controller["python"]["path"])),
                 "-I",
@@ -10386,7 +11282,7 @@ def execute_run(options: argparse.Namespace) -> int:
             },
         )
         metadata = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-metadata",
+            unit=f"expose-llp0151-r1-{transaction}-metadata",
             command=cargo_metadata_argv(
                 toolchain.paths["cargo"], workspace["manifest"]
             ),
@@ -10413,7 +11309,7 @@ def execute_run(options: argparse.Namespace) -> int:
         # authorize the build.
         validate_cargo_metadata_features(metadata.stdout)
         build = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-build",
+            unit=f"expose-llp0151-r1-{transaction}-build",
             command=cargo_build_argv(
                 toolchain.paths["cargo"], workspace["manifest"]
             ),
@@ -10459,7 +11355,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "reattest-after-build.v1.json", reattest_immutable_union(options)
         )
         self_checks = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-self-checks",
+            unit=f"expose-llp0151-r1-{transaction}-self-checks",
             command=fixed_integration_argv(binary, "self-checks"),
             environment={
                 "HOME": str(options.workspace),
@@ -10495,7 +11391,7 @@ def execute_run(options: argparse.Namespace) -> int:
             reattest_immutable_union(options),
         )
         session_a = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-session-a",
+            unit=f"expose-llp0151-r1-{transaction}-session-a",
             command=fixed_integration_argv(binary, "automated"),
             environment={
                 "HOME": str(options.workspace),
@@ -10556,7 +11452,7 @@ def execute_run(options: argparse.Namespace) -> int:
         )
         evidence.write_json("presenter-stage.v1.json", staged_presenter)
         presenter_control = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-deb-control",
+            unit=f"expose-llp0151-r1-{transaction}-deb-control",
             command=[
                 str(Path(controller["python"]["path"])),
                 "-I",
@@ -10660,7 +11556,7 @@ def execute_run(options: argparse.Namespace) -> int:
             },
         )
         dpkg_before = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-dpkg-before",
+            unit=f"expose-llp0151-r1-{transaction}-dpkg-before",
             command=dpkg_query_argv(Path(controller["dpkg_query"]["path"])),
             environment=package_environment,
             cwd=options.workspace,
@@ -10714,7 +11610,7 @@ def execute_run(options: argparse.Namespace) -> int:
         )
         evidence.write_json("apt-policy.v1.json", apt_policy_evidence)
         simulation = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-apt-simulate",
+            unit=f"expose-llp0151-r1-{transaction}-apt-simulate",
             command=apt_argv(
                 Path(controller["apt_get"]["path"]),
                 presenter_identities,
@@ -10782,7 +11678,7 @@ def execute_run(options: argparse.Namespace) -> int:
         # the independent delta and immutable-input evidence epilogue.
         apt_mutation_started = True
         installation = unit_executor.execute(
-            unit=f"expose-llp0150-{transaction}-apt-install",
+            unit=f"expose-llp0151-r1-{transaction}-apt-install",
             command=apt_argv(
                 Path(controller["apt_get"]["path"]),
                 presenter_identities,
@@ -11151,7 +12047,7 @@ def execute_run(options: argparse.Namespace) -> int:
             "xauthority_mode": stat.S_IMODE(xauthority.stat().st_mode),
             "xauthority_size": xauthority.stat().st_size,
         }
-        xvnc_unit = f"expose-llp0150-{transaction}-xvnc"
+        xvnc_unit = f"expose-llp0151-r1-{transaction}-xvnc"
         live_presenter_units.append(xvnc_unit)
         xvnc_record = start_presenter_unit(
             presenter_executor,
@@ -11237,7 +12133,7 @@ def execute_run(options: argparse.Namespace) -> int:
             {"sockets": listener_evidence["x11_unix_sockets"]},
         )
         evidence.write_json("vnc-listener.v1.json", listener_evidence)
-        xfce_unit = f"expose-llp0150-{transaction}-xfce"
+        xfce_unit = f"expose-llp0151-r1-{transaction}-xfce"
         live_presenter_units.append(xfce_unit)
         xfce_record = start_presenter_unit(
             presenter_executor,
@@ -11346,7 +12242,7 @@ def execute_run(options: argparse.Namespace) -> int:
         input_evidence["xi2"] = xi2_inventory
         evidence.write_json("input-inventory.v1.json", input_evidence)
         title = f"Expose · Exact Developer Pixel Proof · {run_nonce}"
-        session_b_unit = f"expose-llp0150-{transaction}-session-b"
+        session_b_unit = f"expose-llp0151-r1-{transaction}-session-b"
         session_b_control = options.workspace / "boundary-session-b"
         session_b_command = [
             controller["python"]["path"],
@@ -11628,6 +12524,7 @@ def execute_run(options: argparse.Namespace) -> int:
             checkpoint_authority_record(
                 initial_checkpoint,
                 update_checkpoint,
+                expected_expose_commit=options.expected_expose_commit,
                 run_nonce=run_nonce,
                 unit=session_b_unit,
             ),
@@ -11870,11 +12767,16 @@ def execute_run(options: argparse.Namespace) -> int:
         )
         teardown_evidence["mutable_roots_removed"] = True
         evidence.write_json("teardown.v1.json", teardown_evidence)
-        receipt = base_receipt("Developer pixel round trip")
+        receipt = base_receipt(
+            "Developer pixel round trip",
+            expected_expose_commit=options.expected_expose_commit,
+        )
         receipt.update(
             {
                 "artifacts": {"sha256sums_finalized": True},
-                "authority": authority_identity(),
+                "authority": authority_identity(
+                    options.expected_expose_commit
+                ),
                 "binary": binary_identity,
                 "input_inventory": input_evidence,
                 "external_transport": {
@@ -12098,6 +13000,7 @@ def execute_run(options: argparse.Namespace) -> int:
             evidence=evidence,
             evidence_path=options.evidence,
             error=exc,
+            expected_expose_commit=options.expected_expose_commit,
             cleanup_failures=cleanup_failures,
         )
         stream = sys.stdout if status == 3 else sys.stderr
@@ -12191,20 +13094,10 @@ def parser() -> argparse.ArgumentParser:
 
     validate = commands.add_parser("validate")
     validate.add_argument("--evidence", type=Path, required=True)
-    validate.set_defaults(
-        handler=lambda options: (
-            print(
-                canonical_bytes(
-                    {
-                        "receipt": validate_evidence_directory(options.evidence),
-                        "status": "EVIDENCE_VALID",
-                    }
-                ).decode(),
-                end="",
-            )
-            or 0
-        )
-    )
+    validate.add_argument("--expose-root", type=Path, required=True)
+    validate.add_argument("--git", type=Path, required=True)
+    validate.add_argument("--expected-expose-commit", required=True)
+    validate.set_defaults(handler=execute_validate)
     return root
 
 

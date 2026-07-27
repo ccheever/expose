@@ -41,9 +41,10 @@ type Result<T> = std::result::Result<T, String>;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
-// @ref LLP 0150#normative-baseline-and-allowed-delta — the successor uses a
-// fresh process/unit namespace while preserving the inherited viewport.
-const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0150_TRANSIENT_UNIT";
+// @ref LLP 0151#routine-successor-transaction-binding — the routine retry
+// has a fresh process/unit namespace distinct from its consumed predecessor.
+const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT";
+const LEGACY_TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0150_TRANSIENT_UNIT";
 const COUNTER_PROTOCOL_SCHEMA: &str =
     "pkg:m2/protocol-frame#sha256:46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217";
 // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
@@ -3007,20 +3008,30 @@ const fn normalize_color(value: exact_kernel::Color) -> Color {
     Color::rgba(value.r, value.g, value.b, value.a)
 }
 
+fn canonical_transient_unit(value: &str) -> bool {
+    let Some(suffix) = value.strip_prefix("expose-llp0151-r1-") else {
+        return false;
+    };
+    (8..=78).contains(&suffix.len())
+        && suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
 fn process_identity(pid: u32) -> Result<ProcessIdentity> {
     // @ref LLP 0147#evidence-packet — identity is sampled while each process
     // is live and joins PID/start time, mapped inode/hash, process group, and
     // the exact transient-unit cgroup.
+    // @ref LLP 0151#routine-successor-transaction-binding — an inherited
+    // LLP 0150 environment claim cannot coexist with or authorize this run.
+    if env::var_os(LEGACY_TRANSIENT_UNIT_ENV).is_some() {
+        return Err(format!(
+            "{LEGACY_TRANSIENT_UNIT_ENV} is forbidden for process identity"
+        ));
+    }
     let transient_unit = env::var(TRANSIENT_UNIT_ENV)
         .map_err(|_| format!("{TRANSIENT_UNIT_ENV} is required for process identity"))?;
-    // @ref LLP 0150#normative-baseline-and-allowed-delta — predecessor unit
-    // authority is inadmissible even when all process evidence otherwise joins.
-    if !transient_unit.starts_with("expose-llp0150-")
-        || transient_unit.len() > 96
-        || !transient_unit
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-    {
+    if !canonical_transient_unit(&transient_unit) {
         return Err("transient-unit identity is not canonical".into());
     }
     let stat_path = PathBuf::from(format!("/proc/{pid}/stat"));
@@ -3170,5 +3181,28 @@ fn canonical_json(value: &Value) -> Result<String> {
                 .collect::<Result<Vec<_>>>()?;
             Ok(format!("{{{}}}", members.join(",")))
         }
+    }
+}
+
+#[cfg(test)]
+mod namespace_tests {
+    use super::canonical_transient_unit;
+
+    #[test]
+    fn admits_only_the_llp0151_r1_unit_grammar() {
+        assert!(canonical_transient_unit("expose-llp0151-r1-abcdefgh"));
+        assert!(canonical_transient_unit(&format!(
+            "expose-llp0151-r1-{}",
+            "a".repeat(78)
+        )));
+        assert!(!canonical_transient_unit("expose-llp0150-abcdefgh"));
+        assert!(!canonical_transient_unit("expose-llp0151-r2-abcdefgh"));
+        assert!(!canonical_transient_unit("expose-llp0151-r1-"));
+        assert!(!canonical_transient_unit("expose-llp0151-r1-abcdefg"));
+        assert!(!canonical_transient_unit(&format!(
+            "expose-llp0151-r1-{}",
+            "a".repeat(79)
+        )));
+        assert!(!canonical_transient_unit("expose-llp0151-r1-ABCDefgh"));
     }
 }

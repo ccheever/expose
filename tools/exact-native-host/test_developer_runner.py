@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host-only fixtures for the LLP 0150 developer runner."""
+"""Host-only fixtures for the LLP 0151 routine-successor runner."""
 
 from __future__ import annotations
 
@@ -20,12 +20,54 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location(
-    "llp0150_developer_runner", ROOT / "developer_runner.py"
+    "llp0151_r1_developer_runner", ROOT / "developer_runner.py"
 )
 assert SPEC is not None and SPEC.loader is not None
 runner = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = runner
 SPEC.loader.exec_module(runner)
+
+FIXTURE_EXPOSE_COMMIT = "b" * 40
+FIXTURE_EXPOSE_TREE = "c" * 40
+FIXTURE_IMPLEMENTATION_SOURCES = {}
+for _name, _relative in runner.IMPLEMENTATION_SOURCE_PATHS.items():
+    _raw = (runner.REPOSITORY_ROOT / _relative).read_bytes()
+    FIXTURE_IMPLEMENTATION_SOURCES[_name] = {
+        "git_blob": runner.acquire.git_blob_sha1(_raw),
+        "path": _relative.as_posix(),
+        "sha256": runner.sha256_bytes(_raw),
+        "size": len(_raw),
+    }
+
+
+def immutable_union_fixture() -> dict:
+    static_toolchain = runner.expected_build_toolchain_static()
+    return {
+        "Exact": {
+            "commit": runner.acquire.EXACT_COMMIT,
+            "tree": runner.acquire.EXACT_TREE,
+        },
+        "Expose": {
+            "commit": FIXTURE_EXPOSE_COMMIT,
+            "tree": FIXTURE_EXPOSE_TREE,
+        },
+        "authority": runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
+        "build_toolchain": {
+            "identities": {
+                name: static_toolchain["identities"][name]
+                for name in sorted(static_toolchain["paths"])
+            },
+            "paths": static_toolchain["paths"],
+            "roots": static_toolchain["roots"],
+        },
+        "cargo_closure": runner.cargo_closure_identity(),
+        "implementation_sources": FIXTURE_IMPLEMENTATION_SOURCES,
+        "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
+        "native": runner.expected_native_binding(),
+        "ordering_proof_sources": runner.ORDERING_PROOF_IDENTITIES,
+        "presenter_entries": runner.PRESENTER_ENTRY_COUNT,
+        "target_selection": runner.expected_target_selection(),
+    }
 
 
 def identities(count: int = runner.PRESENTER_ENTRY_COUNT) -> tuple:
@@ -113,7 +155,10 @@ def write_fake_presenter_helper(path: Path) -> None:
 
 
 def blocker_receipt() -> dict:
-    value = runner.base_receipt("Reproducible blocker")
+    value = runner.base_receipt(
+        "Reproducible blocker",
+        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+    )
     value["blocker"] = {
         "code": "FIXTURE_BLOCKER",
         "expected": {"pass": True},
@@ -127,7 +172,10 @@ def blocker_receipt() -> dict:
 
 def failure_receipt(error: runner.RunnerError) -> tuple[dict, dict]:
     failure = runner.normalize_failure(error)
-    value = runner.base_receipt("Reproducible blocker")
+    value = runner.base_receipt(
+        "Reproducible blocker",
+        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+    )
     value["blocker"] = {
         **failure,
         "next_experiment": (
@@ -149,6 +197,31 @@ def rewrite_evidence_sums(root: Path) -> None:
             for name in names
         ),
         encoding="ascii",
+    )
+
+
+def create_evidence(
+    path: Path, started: dict | None = None
+) -> runner.EvidenceDirectory:
+    return runner.EvidenceDirectory.create(
+        path,
+        started_record() if started is None else started,
+        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+        expected_expose_tree=FIXTURE_EXPOSE_TREE,
+        expected_implementation_sources=FIXTURE_IMPLEMENTATION_SOURCES,
+    )
+
+
+def validate_evidence(
+    path: Path,
+    *,
+    expected_expose_commit: str = FIXTURE_EXPOSE_COMMIT,
+) -> dict:
+    return runner.validate_evidence_directory(
+        path,
+        expected_expose_commit=expected_expose_commit,
+        expected_expose_tree=FIXTURE_EXPOSE_TREE,
+        expected_implementation_sources=FIXTURE_IMPLEMENTATION_SOURCES,
     )
 
 
@@ -337,8 +410,8 @@ def success_receipt() -> dict:
     session_a_boundary = offline_boundary_fixture(
         session_a_unit, main_pid=7001, namespace="net:[4026533001]"
     )
-    xvnc_unit = "expose-llp0150-abcdefgh-xvnc"
-    xfce_unit = "expose-llp0150-abcdefgh-xfce"
+    xvnc_unit = "expose-llp0151-r1-abcdefgh-xvnc"
+    xfce_unit = "expose-llp0151-r1-abcdefgh-xfce"
     xvnc_teardown = presenter_unit_teardown_fixture(xvnc_unit)
     xfce_teardown = presenter_unit_teardown_fixture(xfce_unit)
     process_teardowns = []
@@ -361,11 +434,11 @@ def success_receipt() -> dict:
     process_teardowns[0]["pid_reused_with_start_ticks"] = (
         process_teardowns[0]["recorded_start_ticks"] + 1000
     )
-    value = runner.base_receipt("Developer pixel round trip")
+    value = runner.base_receipt("Developer pixel round trip", expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
     value.update(
         {
             "artifacts": {"sha256sums_finalized": True},
-            "authority": runner.authority_identity(),
+            "authority": runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
             "binary": binary,
             "external_transport": {
                 "close": transport_close_fixture(transport_start_fixture()),
@@ -531,7 +604,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
     ]
     self_check_report = self_check_fixture()
     self_check_stdout = runner.canonical_bytes(self_check_report)
-    self_check_unit = "expose-llp0150-abcdefgh-self-checks"
+    self_check_unit = "expose-llp0151-r1-abcdefgh-self-checks"
     self_check_teardown = offline_unit_teardown_fixture(self_check_unit)
     self_check_boundary = offline_boundary_fixture(
         self_check_unit,
@@ -541,7 +614,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
     metadata_stdout = (
         json.dumps(cargo_metadata_fixture(), separators=(",", ":")) + "\n"
     ).encode()
-    metadata_unit = "expose-llp0150-abcdefgh-metadata"
+    metadata_unit = "expose-llp0151-r1-abcdefgh-metadata"
     metadata_teardown = offline_unit_teardown_fixture(metadata_unit)
     metadata_boundary = offline_boundary_fixture(
         metadata_unit,
@@ -594,6 +667,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             runner.checkpoint_authority_record(
                 initial,
                 updated,
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 run_nonce=report["session"]["run_nonce"],
                 unit=unit,
             ),
@@ -834,7 +908,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "device": 12,
             "inode": 23,
             "mode": 0o711,
-            "path": "/run/expose-llp0150-0123456789abcdef",
+            "path": "/run/expose-llp0151-r1-0123456789abcdef",
             "uid": 0,
         },
         "root-control-cleanup.v1.json": {
@@ -842,36 +916,17 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 "device": 12,
                 "inode": 23,
                 "mode": 0o711,
-                "path": "/run/expose-llp0150-0123456789abcdef",
+                "path": "/run/expose-llp0151-r1-0123456789abcdef",
                 "uid": 0,
             },
-            "path": "/run/expose-llp0150-0123456789abcdef",
+            "path": "/run/expose-llp0151-r1-0123456789abcdef",
             "removed": True,
         },
         **{
-            name: (
-                {
-                    "Exact": {
-                        "commit": runner.acquire.EXACT_COMMIT,
-                        "tree": runner.acquire.EXACT_TREE,
-                    },
-                    "Expose": {
-                        "commit": "b" * 40,
-                        "tree": "c" * 40,
-                    },
-                    "authority": runner.authority_identity(),
-                    "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
-                    "ordering_proof_sources":
-                        runner.ORDERING_PROOF_IDENTITIES,
-                }
-                if name == "reattest-after-self-checks.v1.json"
-                else {
-                    "authority": runner.authority_identity(),
-                    "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
-                    "ordering_proof_sources":
-                        runner.ORDERING_PROOF_IDENTITIES,
-                }
-            )
+            name: {
+                **immutable_union_fixture(),
+                "reattested_at": "2026-07-26T00:00:01.000000Z",
+            }
             for name in runner.SUCCESS_REATTESTATION_ARTIFACTS
         },
     }
@@ -883,30 +938,17 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
 
 def started_record() -> dict:
     return {
-        "authority": runner.authority_identity(),
+        "authority": runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
         "evidence_class": runner.EVIDENCE_CLASS,
         "format": runner.FORMAT_STARTED,
         **runner.NONCREDIT_FIELDS,
+        "preflight": immutable_union_fixture(),
         "started_at": "2026-07-26T00:00:00.000000Z",
     }
 
 
 def success_started_record() -> dict:
-    value = started_record()
-    value["preflight"] = {
-        "Exact": {
-            "commit": runner.acquire.EXACT_COMMIT,
-            "tree": runner.acquire.EXACT_TREE,
-        },
-        "Expose": {
-            "commit": "b" * 40,
-            "tree": "c" * 40,
-        },
-        "authority": runner.authority_identity(),
-        "integration_lock": runner.INTEGRATION_LOCK_IDENTITY,
-        "ordering_proof_sources": runner.ORDERING_PROOF_IDENTITIES,
-    }
-    return value
+    return started_record()
 
 
 def llp0147_authority_fixture() -> dict:
@@ -978,6 +1020,44 @@ def llp0149_authority_fixture() -> dict:
             ),
         },
     }
+
+
+def llp0150_consumed_authority_fixture() -> dict:
+    """Return LLP 0150's old accepted-Plan authority shape."""
+
+    return {
+        "acceptance_record": {
+            "git_blob": runner.LLP0150_ACCEPTANCE_RECORD_BLOB,
+            "sha256": runner.LLP0150_ACCEPTANCE_RECORD_SHA256,
+        },
+        "accepted_plan": {
+            "git_blob": runner.LLP0150_PLAN_BLOB,
+            "sha256": runner.LLP0150_PLAN_SHA256,
+        },
+        "preacceptance_plan": {
+            "git_blob": runner.LLP0150_PREACCEPTANCE_PLAN_BLOB,
+            "sha256": runner.LLP0150_PREACCEPTANCE_PLAN_SHA256,
+        },
+    }
+
+
+def implementation_repository_fixture() -> tuple[mock.Mock, dict[str, bytes]]:
+    raw_by_blob: dict[str, bytes] = {}
+    path_blobs: dict[str, str] = {}
+    for relative_path in runner.IMPLEMENTATION_SOURCE_PATHS.values():
+        relative = relative_path.as_posix()
+        raw = (runner.REPOSITORY_ROOT / relative_path).read_bytes()
+        blob = runner.acquire.git_blob_sha1(raw)
+        raw_by_blob[blob] = raw
+        path_blobs[relative] = blob
+    repository = mock.Mock()
+    repository.commit = FIXTURE_EXPOSE_COMMIT
+    repository.root = runner.REPOSITORY_ROOT
+    repository.blob_id.side_effect = path_blobs.__getitem__
+    repository.command.side_effect = (
+        lambda operation, kind, blob, maximum: raw_by_blob[blob]
+    )
+    return repository, raw_by_blob
 
 
 def self_check_fixture() -> dict:
@@ -1143,7 +1223,7 @@ def transport_close_fixture(start: dict) -> dict:
 
 
 def session_a_fixture() -> tuple[dict, dict, str]:
-    unit = "expose-llp0150-abcdefgh"
+    unit = "expose-llp0151-r1-abcdefgh"
     binary = {
         "device": 11,
         "inode": 22,
@@ -1352,49 +1432,124 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual((len(raw), runner.sha256_bytes(raw)), (size, digest))
 
     def test_actual_acceptance_record_identity_and_markers_are_exact(self) -> None:
-        record = ROOT.parents[1] / runner.ACCEPTANCE_RECORD
+        record = ROOT.parents[1] / runner.LLP0150_ACCEPTANCE_RECORD
         raw = record.read_bytes()
-        self.assertEqual(len(raw), runner.ACCEPTANCE_RECORD_SIZE)
+        self.assertEqual(len(raw), runner.LLP0150_ACCEPTANCE_RECORD_SIZE)
         self.assertEqual(
-            runner.sha256_bytes(raw), runner.ACCEPTANCE_RECORD_SHA256
+            runner.sha256_bytes(raw), runner.LLP0150_ACCEPTANCE_RECORD_SHA256
         )
         self.assertEqual(
             runner.acquire.git_blob_sha1(raw),
-            runner.ACCEPTANCE_RECORD_BLOB,
+            runner.LLP0150_ACCEPTANCE_RECORD_BLOB,
         )
         text = raw.decode("utf-8")
         self.assertEqual(
             [
                 marker
-                for marker in runner.ACCEPTANCE_RECORD_REQUIRED_MARKERS
+                for marker in runner.LLP0150_ACCEPTANCE_RECORD_REQUIRED_MARKERS
                 if marker not in text
             ],
             [],
         )
 
-    def test_actual_accepted_plan_identity_is_exact(self) -> None:
-        plan = ROOT.parents[1] / runner.PLAN
-        raw = plan.read_bytes()
-        self.assertEqual(len(raw), runner.PLAN_SIZE)
-        self.assertEqual(runner.sha256_bytes(raw), runner.PLAN_SHA256)
-        self.assertEqual(runner.acquire.git_blob_sha1(raw), runner.PLAN_BLOB)
+    def test_operating_decision_and_historical_baseline_are_exact(self) -> None:
+        decision = ROOT.parents[1] / runner.GOVERNING_DECISION
+        decision_raw = decision.read_bytes()
+        self.assertEqual(len(decision_raw), runner.GOVERNING_DECISION_SIZE)
         self.assertEqual(
-            runner.authority_identity(),
+            runner.sha256_bytes(decision_raw),
+            runner.GOVERNING_DECISION_SHA256,
+        )
+        self.assertEqual(
+            runner.acquire.git_blob_sha1(decision_raw),
+            runner.GOVERNING_DECISION_BLOB,
+        )
+        plan = ROOT.parents[1] / runner.LLP0150_PLAN
+        raw = plan.read_bytes()
+        self.assertEqual(len(raw), runner.LLP0150_PLAN_SIZE)
+        self.assertEqual(runner.sha256_bytes(raw), runner.LLP0150_PLAN_SHA256)
+        self.assertEqual(runner.acquire.git_blob_sha1(raw), runner.LLP0150_PLAN_BLOB)
+        authority = runner.authority_identity(FIXTURE_EXPOSE_COMMIT)
+        self.assertEqual(authority["format"], runner.AUTHORITY_FORMAT)
+        self.assertEqual(authority["profile"], runner.EXECUTION_PROFILE)
+        self.assertEqual(
+            authority["source"],
+            {"Expose": {"commit": FIXTURE_EXPOSE_COMMIT}},
+        )
+        self.assertEqual(
+            authority["governing_decision"],
             {
-                "acceptance_record": {
-                    "git_blob": runner.ACCEPTANCE_RECORD_BLOB,
-                    "sha256": runner.ACCEPTANCE_RECORD_SHA256,
-                },
-                "accepted_plan": {
-                    "git_blob": runner.PLAN_BLOB,
-                    "sha256": runner.PLAN_SHA256,
-                },
-                "preacceptance_plan": {
-                    "git_blob": runner.PREACCEPTANCE_PLAN_BLOB,
-                    "sha256": runner.PREACCEPTANCE_PLAN_SHA256,
-                },
+                "git_blob": runner.GOVERNING_DECISION_BLOB,
+                "path": runner.GOVERNING_DECISION.as_posix(),
+                "sha256": runner.GOVERNING_DECISION_SHA256,
+                "size": runner.GOVERNING_DECISION_SIZE,
             },
         )
+        historical = authority["historical_baseline"]
+        self.assertTrue(historical["historical_input_only"])
+        self.assertTrue(historical["execution_slot_consumed"])
+        self.assertEqual(
+            historical["terminal_outcome"], "Reproducible blocker"
+        )
+        self.assertEqual(
+            historical["llp_0150"]["accepted_plan"]["git_blob"],
+            runner.LLP0150_PLAN_BLOB,
+        )
+        self.assertEqual(
+            historical["llp_0150"]["append_only_ledger"]["git_blob"],
+            runner.LLP0150_APPEND_ONLY_LEDGER_BLOB,
+        )
+        self.assertNotIn("accepted_plan", authority)
+        self.assertNotIn("acceptance_record", authority)
+
+    def test_historical_llp0150_ledger_blob_is_exact_and_fail_closed(
+        self,
+    ) -> None:
+        raw = subprocess.check_output(
+            [
+                "git",
+                "cat-file",
+                "blob",
+                runner.LLP0150_APPEND_ONLY_LEDGER_BLOB,
+            ],
+            cwd=runner.REPOSITORY_ROOT,
+        )
+        self.assertEqual(
+            (
+                len(raw),
+                runner.acquire.git_blob_sha1(raw),
+                runner.sha256_bytes(raw),
+            ),
+            (
+                runner.LLP0150_APPEND_ONLY_LEDGER_SIZE,
+                runner.LLP0150_APPEND_ONLY_LEDGER_BLOB,
+                runner.LLP0150_APPEND_ONLY_LEDGER_SHA256,
+            ),
+        )
+        self.assertIn(
+            b"### LLP 0150 append-only person-hour ledger", raw
+        )
+        repository = mock.Mock()
+        repository.command.return_value = raw + b"mutation"
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.verify_git_blob(
+                repository,
+                runner.LLP0150_APPEND_ONLY_LEDGER_BLOB,
+                runner.LLP0150_APPEND_ONLY_LEDGER_SIZE,
+                runner.LLP0150_APPEND_ONLY_LEDGER_SHA256,
+                "historical LLP 0150 append-only ledger",
+            )
+        self.assertEqual(raised.exception.code, "AUTHORITY_BLOB_MISMATCH")
+        repository.command.side_effect = OSError("missing fixture blob")
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.verify_git_blob(
+                repository,
+                runner.LLP0150_APPEND_ONLY_LEDGER_BLOB,
+                runner.LLP0150_APPEND_ONLY_LEDGER_SIZE,
+                runner.LLP0150_APPEND_ONLY_LEDGER_SHA256,
+                "historical LLP 0150 append-only ledger",
+            )
+        self.assertEqual(raised.exception.code, "AUTHORITY_BLOB_MISSING")
 
     def test_ordering_proof_identity_union_is_exact(self) -> None:
         # @ref LLP 0150#why-the-rust-property-order-is-exact — all eight
@@ -1564,35 +1719,122 @@ class DeveloperRunnerTests(unittest.TestCase):
                     raised.exception.code, "INPUT_IDENTITY_MISMATCH"
                 )
 
-    def test_successor_namespace_accepts_only_llp0150(self) -> None:
+    def test_successor_namespace_accepts_only_llp0151_r1(self) -> None:
         self.assertIsNotNone(
-            runner.UNIT_PATTERN.fullmatch("expose-llp0150-abcdefgh")
+            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r1-abcdefgh")
         )
-        self.assertIsNone(
-            runner.UNIT_PATTERN.fullmatch("expose-llp0149-abcdefgh")
+        self.assertIsNotNone(
+            runner.UNIT_PATTERN.fullmatch(
+                f"expose-llp0151-r1-{'a' * 78}"
+            )
         )
+        for rejected in (
+            "expose-llp0150-abcdefgh",
+            "expose-llp0151-r2-abcdefgh",
+            "expose-llp0151-r1-",
+            "expose-llp0151-r1-abcdefg",
+            f"expose-llp0151-r1-{'a' * 79}",
+            "expose-llp0151-r1-ABCDefgh",
+        ):
+            with self.subTest(rejected=rejected):
+                self.assertIsNone(runner.UNIT_PATTERN.fullmatch(rejected))
+
+    def test_successor_helper_and_cargo_aliases_are_profile_specific(self) -> None:
+        self.assertEqual(runner.acquire.__name__, "llp0151_r1_acquire_helpers")
+        self.assertEqual(
+            runner.capture.__name__, "llp0151_r1_capture_helpers"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory).resolve()
+            cargo_closure = parent / "cargo-cas"
+            workspace = parent / "workspace"
+            cargo_home = parent / "cargo-home"
+            target = parent / "target"
+            runner.materialize_workspace(
+                runner.REPOSITORY_ROOT,
+                parent / "exact",
+                cargo_closure,
+                workspace,
+                cargo_home,
+                target,
+                os.getuid(),
+                os.getgid(),
+            )
+            self.assertEqual(
+                (cargo_home / "config.toml").read_text(encoding="utf-8"),
+                (
+                    "[net]\noffline = true\n\n"
+                    "[source.crates-io]\n"
+                    'replace-with = "llp0151-r1-vendor"\n\n'
+                    "[source.llp0151-r1-vendor]\n"
+                    f'directory = "{cargo_closure}/vendor"\n'
+                ),
+            )
 
     def test_receipt_rejects_old_or_wrong_successor_authority(self) -> None:
-        wrong_successor = runner.authority_identity()
-        wrong_successor["accepted_plan"]["git_blob"] = "0" * 40
-        for authority in (
-            llp0147_authority_fixture(),
-            llp0148_authority_fixture(),
-            llp0149_authority_fixture(),
-            wrong_successor,
-        ):
-            with self.subTest(authority=authority["accepted_plan"]["git_blob"]):
+        mutations: list[tuple[str, dict]] = [
+            ("llp0147", llp0147_authority_fixture()),
+            ("llp0148", llp0148_authority_fixture()),
+            ("llp0149", llp0149_authority_fixture()),
+            ("llp0150-consumed", llp0150_consumed_authority_fixture()),
+        ]
+        mutation_paths = (
+            ("format", lambda value: value.__setitem__("format", "old")),
+            ("profile", lambda value: value.__setitem__("profile", "wrong")),
+            (
+                "decision",
+                lambda value: value["governing_decision"].__setitem__(
+                    "git_blob", "0" * 40
+                ),
+            ),
+            (
+                "source",
+                lambda value: value["source"]["Expose"].__setitem__(
+                    "commit", "0" * 40
+                ),
+            ),
+            (
+                "historical-terminal",
+                lambda value: value["historical_baseline"].__setitem__(
+                    "terminal_outcome", "Developer pixel round trip"
+                ),
+            ),
+            (
+                "historical-emergency",
+                lambda value: value["historical_baseline"]["llp_0150"][
+                    "terminal_emergency_artifact"
+                ].__setitem__("git_blob", "0" * 40),
+            ),
+            (
+                "historical-ledger",
+                lambda value: value["historical_baseline"]["llp_0150"][
+                    "append_only_ledger"
+                ].__setitem__("git_blob", "0" * 40),
+            ),
+        )
+        for name, mutate in mutation_paths:
+            authority = json.loads(
+                json.dumps(runner.authority_identity(FIXTURE_EXPOSE_COMMIT))
+            )
+            mutate(authority)
+            mutations.append((name, authority))
+        for name, authority in mutations:
+            with self.subTest(authority=name):
                 value = blocker_receipt()
                 value["authority"] = authority
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(value)
+                    runner.validate_receipt(
+                        value,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                    )
                 self.assertEqual(
                     raised.exception.code,
-                    "LLP0150_AUTHORITY_IDENTITY_INVALID",
+                    "LLP0151_AUTHORITY_IDENTITY_INVALID",
                 )
 
     def test_implementation_identities_include_runner_and_pinned_verifiers(self) -> None:
-        value = runner.implementation_identities()
+        repository, _ = implementation_repository_fixture()
+        value = runner.implementation_identities(repository)
         self.assertEqual(
             set(value), {"acquire", "capture_toolchain", "developer_runner"}
         )
@@ -1606,6 +1848,39 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(
             value["developer_runner"]["sha256"],
             runner.sha256_file(ROOT / "developer_runner.py"),
+        )
+        self.assertEqual(
+            value["developer_runner"]["git_blob"],
+            runner.acquire.git_blob_sha1(
+                (ROOT / "developer_runner.py").read_bytes()
+            ),
+        )
+
+    def test_implementation_identity_rejects_external_or_modified_runner(
+        self,
+    ) -> None:
+        repository, raw_by_blob = implementation_repository_fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            external = Path(directory) / "developer_runner.py"
+            external.write_bytes((ROOT / "developer_runner.py").read_bytes())
+            with (
+                mock.patch.object(runner, "SCRIPT_PATH", external),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.implementation_identities(repository)
+        self.assertEqual(
+            raised.exception.code, "IMPLEMENTATION_SOURCE_PATH_MISMATCH"
+        )
+
+        repository, raw_by_blob = implementation_repository_fixture()
+        runner_blob = repository.blob_id(
+            "tools/exact-native-host/developer_runner.py"
+        )
+        raw_by_blob[runner_blob] += b"modified committed runner"
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.implementation_identities(repository)
+        self.assertEqual(
+            raised.exception.code, "IMPLEMENTATION_SOURCE_BINDING_MISMATCH"
         )
 
     def test_fixed_known_host_files_match_reviewed_identities(self) -> None:
@@ -2173,7 +2448,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_systemd_boundary_has_required_properties_and_user(self) -> None:
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
-            "expose-llp0150-abcdefgh",
+            "expose-llp0151-r1-abcdefgh",
             ["/bin/true"],
             user="ccheever",
             stdout_path=Path("/run/proof/stdout"),
@@ -2201,23 +2476,31 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "UNIT_NAME_INVALID")
 
     def test_boundary_environment_injects_exact_unit_and_rejects_override(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         value = runner.boundary_command_environment({"PATH": ""}, unit)
-        self.assertEqual(value["EXPOSE_LLP0150_TRANSIENT_UNIT"], unit)
-        with self.assertRaises(runner.RunnerError) as raised:
-            runner.boundary_command_environment(
-                {"EXPOSE_LLP0150_TRANSIENT_UNIT": "other"},
-                unit,
+        self.assertEqual(value[runner.TRANSIENT_UNIT_ENV], unit)
+        self.assertNotIn(runner.LEGACY_TRANSIENT_UNIT_ENV, value)
+        for reserved in (
+            runner.TRANSIENT_UNIT_ENV,
+            runner.LEGACY_TRANSIENT_UNIT_ENV,
+        ):
+            with (
+                self.subTest(reserved=reserved),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.boundary_command_environment(
+                    {reserved: "other"},
+                    unit,
+                )
+            self.assertEqual(
+                raised.exception.code, "BOUNDARY_ENVIRONMENT_RESERVED_KEY"
             )
-        self.assertEqual(
-            raised.exception.code, "BOUNDARY_ENVIRONMENT_RESERVED_KEY"
-        )
 
     def test_unit_property_readback_positive(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -2226,10 +2509,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(value["MainPID"], "123")
 
     def test_unit_property_readback_rejects_network_widening(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=no\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -2248,7 +2531,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         with self.assertRaises(runner.RunnerError) as raised:
             runner.parse_systemd_properties(
-                raw, "ccheever", "expose-llp0150-abcdefgh"
+                raw, "ccheever", "expose-llp0151-r1-abcdefgh"
             )
         self.assertEqual(
             raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"
@@ -2257,7 +2540,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_boundary_evidence_uses_explicit_expected_unit_user(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh-apt-simulate"
+        unit = "expose-llp0151-r1-abcdefgh-apt-simulate"
         argv = ["/usr/bin/apt-get", "--simulate"]
         boundary = offline_boundary_fixture(
             unit, main_pid=7009, namespace="net:[4026533009]"
@@ -2314,7 +2597,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 )
 
     def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         python_identity = {
             "device": 1,
             "inode": 2,
@@ -2373,7 +2656,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "OFFLINE_HANDSHAKE_MISMATCH")
 
     def test_offline_teardown_accepts_systemd_released_control_group(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -2415,7 +2698,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_accepts_nonzero_stop_only_after_release(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"Unit is not loaded.\n"
         )
@@ -2459,7 +2742,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_nonterminal_nonzero_stop_uses_fallback(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"stop failed\n"
         )
@@ -2522,7 +2805,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -2560,7 +2843,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_resets_loaded_unit_and_reads_release_back(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2621,7 +2904,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_reset_failure_is_fatal(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2656,7 +2939,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_must_read_back_unloaded(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -2686,7 +2969,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_rejects_wrong_nonempty_control_group(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         wrong = subprocess.CompletedProcess(
             (),
@@ -2715,7 +2998,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_offline_teardown_rejects_missing_control_group_field(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         missing = subprocess.CompletedProcess(
             (),
@@ -2743,7 +3026,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_teardown_validators_bind_released_group_to_expected_path(self) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         offline = offline_unit_teardown_fixture(unit)
         self.assertEqual(
             runner.validate_offline_unit_teardown_record(
@@ -2924,7 +3207,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0150-abcdefgh",
+                        unit="expose-llp0151-r1-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -2938,7 +3221,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 raised.exception.observed["unit_teardown"]["status"], "PASS"
             )
             cleanup.assert_called_once_with(
-                process, "expose-llp0150-abcdefgh", Path(directory)
+                process, "expose-llp0151-r1-abcdefgh", Path(directory)
             )
 
     def test_started_unit_cleanup_failure_preserves_both_errors(self) -> None:
@@ -2968,7 +3251,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0150-abcdefgh",
+                        unit="expose-llp0151-r1-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -3237,6 +3520,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         record = runner.checkpoint_authority_record(
             initial,
             updated,
+            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
             run_nonce=nonce,
             unit=unit,
         )
@@ -3245,18 +3529,22 @@ class DeveloperRunnerTests(unittest.TestCase):
                 record,
                 initial,
                 updated,
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 run_nonce=nonce,
                 unit=unit,
-                terminal_authority=runner.authority_identity(),
+                terminal_authority=runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
             ),
             record,
         )
-        wrong_successor = runner.authority_identity()
-        wrong_successor["acceptance_record"]["git_blob"] = "0" * 40
+        wrong_successor = runner.authority_identity(FIXTURE_EXPOSE_COMMIT)
+        wrong_successor["governing_decision"]["git_blob"] = "0" * 40
+        wrong_source = runner.authority_identity(FIXTURE_EXPOSE_COMMIT)
+        wrong_source["source"]["Expose"]["commit"] = "0" * 40
         for mutation in (
             {**record, "authority": llp0147_authority_fixture()},
             {**record, "authority": llp0148_authority_fixture()},
             {**record, "authority": wrong_successor},
+            {**record, "authority": wrong_source},
             {**record, "initial_checkpoint_sha256": "0" * 64},
             {**record, "updated_checkpoint_sha256": "0" * 64},
         ):
@@ -3266,9 +3554,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                         mutation,
                         initial,
                         updated,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                         run_nonce=nonce,
                         unit=unit,
-                        terminal_authority=runner.authority_identity(),
+                        terminal_authority=runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
                     )
                 self.assertEqual(
                     raised.exception.code,
@@ -3558,7 +3847,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
             evidence_path = parent / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 evidence_path, started_record()
             )
             status, record = runner.finalize_execute_run_failure(
@@ -3570,6 +3859,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     {"joined_close": True},
                     {"joined_close": False},
                 ),
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 cleanup_failures=[
                     {"transport_close_required": True}
                 ],
@@ -3596,13 +3886,14 @@ class DeveloperRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
             evidence_path = parent / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 evidence_path, started_record()
             )
             status, _ = runner.finalize_execute_run_failure(
                 evidence=evidence,
                 evidence_path=evidence_path,
                 error=raised.exception,
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 cleanup_failures=[
                     {"transport_attempt_unjoined": True}
                 ],
@@ -3617,10 +3908,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertFalse((evidence_path / "SHA256SUMS").exists())
 
     def test_credit_receipt_format_is_rejected(self) -> None:
-        value = runner.base_receipt("Reproducible blocker")
+        value = runner.base_receipt("Reproducible blocker", expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
         value["foreign_format"] = "exact-native-host-credit-receipt-v1"
         with self.assertRaises(runner.RunnerError) as raised:
-            runner.validate_receipt(value)
+            runner.validate_receipt(value, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
         self.assertEqual(raised.exception.code, "CREDIT_LABEL_REJECTED")
 
     def test_complete_success_receipt_is_admitted(self) -> None:
@@ -3629,7 +3920,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             value = success_receipt()
             write_success_receipt_artifacts(root, value)
             self.assertEqual(
-                runner.validate_receipt(value, artifact_root=root), value
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), value
             )
 
     def test_llp0150_self_check_evidence_preserves_v1_shapes(self) -> None:
@@ -3711,13 +4002,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                         ).read_text()
                     )
                 ),
-                {
-                    "Exact",
-                    "Expose",
-                    "authority",
-                    "integration_lock",
-                    "ordering_proof_sources",
-                },
+                set(runner.IMMUTABLE_UNION_KEYS) | {"reattested_at"},
             )
 
     def test_success_receipt_requires_every_self_check_join_artifact(
@@ -3737,7 +4022,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 write_success_receipt_artifacts(root, receipt)
                 (root / missing).unlink()
                 with self.assertRaises(runner.RunnerError):
-                    runner.validate_receipt(receipt, artifact_root=root)
+                    runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
 
     def test_success_receipt_rejects_self_check_report_mutation(self) -> None:
         for mutation in ("check-order", "status", "noncredit"):
@@ -3758,7 +4043,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     report["pinned_real_producer_host_credit"] = True
                 path.write_bytes(runner.canonical_bytes(report))
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(receipt, artifact_root=root)
+                    runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertIn(
                     raised.exception.code,
                     {
@@ -3797,10 +4082,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                     process["stdout"] = raw.decode()
                     process["stdout_sha256"] = runner.sha256_bytes(raw)
                 else:
-                    process["unit"] = "expose-llp0150-wrong-self-checks"
+                    process["unit"] = "expose-llp0151-r1-wrong-self-checks"
                 path.write_bytes(runner.canonical_bytes(process))
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(receipt, artifact_root=root)
+                    runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertIn(
                     raised.exception.code,
                     {
@@ -3833,7 +4118,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     teardown["properties"]["CGroupMembers"] = {".": [7003]}
                 path.write_bytes(runner.canonical_bytes(process))
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(receipt, artifact_root=root)
+                    runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertIn(
                     raised.exception.code,
                     {
@@ -3846,8 +4131,8 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_success_receipt_rejects_post_self_check_authority_drift(
         self,
     ) -> None:
-        wrong_successor = runner.authority_identity()
-        wrong_successor["accepted_plan"]["git_blob"] = "0" * 40
+        wrong_successor = runner.authority_identity(FIXTURE_EXPOSE_COMMIT)
+        wrong_successor["governing_decision"]["git_blob"] = "0" * 40
         for authority in (
             llp0149_authority_fixture(),
             wrong_successor,
@@ -3865,7 +4150,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     runner.canonical_bytes({"authority": authority})
                 )
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(receipt, artifact_root=root)
+                    runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertEqual(
                     raised.exception.code,
                     "SUCCESS_SELF_CHECK_ARTIFACT_INVALID",
@@ -3877,26 +4162,26 @@ class DeveloperRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
             receipt = success_receipt()
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 root, success_started_record()
             )
             write_success_receipt_artifacts(root, receipt)
             evidence.finalize(receipt)
             self.assertEqual(
-                runner.validate_evidence_directory(root), receipt
+                validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
 
     def test_success_evidence_rejects_preflight_reattest_disagreement(
         self,
     ) -> None:
-        for mutation in ("exact", "lock", "pin"):
+        for mutation in ("exact", "implementation", "lock", "pin"):
             with (
                 self.subTest(mutation=mutation),
                 tempfile.TemporaryDirectory() as directory,
             ):
                 root = Path(directory).resolve() / "evidence"
                 receipt = success_receipt()
-                evidence = runner.EvidenceDirectory.create(
+                evidence = create_evidence(
                     root, success_started_record()
                 )
                 write_success_receipt_artifacts(root, receipt)
@@ -3905,6 +4190,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                 started = json.loads(started_path.read_text())
                 if mutation == "exact":
                     started["preflight"]["Exact"]["commit"] = "0" * 40
+                elif mutation == "implementation":
+                    started["preflight"]["implementation_sources"][
+                        "developer_runner"
+                    ]["git_blob"] = "0" * 40
                 elif mutation == "lock":
                     started["preflight"]["integration_lock"][
                         "sha256"
@@ -3923,11 +4212,216 @@ class DeveloperRunnerTests(unittest.TestCase):
                 started_path.write_bytes(runner.canonical_bytes(started))
                 rewrite_evidence_sums(root)
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_evidence_directory(root)
+                    validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertEqual(
                     raised.exception.code,
-                    "SUCCESS_SELF_CHECK_REATTESTATION_JOIN_INVALID",
+                    (
+                        "EVIDENCE_AUTHORITY_JOIN_INVALID"
+                        if mutation == "implementation"
+                        else "IMMUTABLE_UNION_SCHEMA_INVALID"
+                    ),
                 )
+
+    def test_success_evidence_exact_joins_source_on_preflight_and_reattest(
+        self,
+    ) -> None:
+        for mutation in ("preflight-source", "reattest-source"):
+            with (
+                self.subTest(mutation=mutation),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                receipt = success_receipt()
+                evidence = create_evidence(
+                    root, success_started_record()
+                )
+                write_success_receipt_artifacts(root, receipt)
+                evidence.finalize(receipt)
+                if mutation == "preflight-source":
+                    path = root / "started.v1.json"
+                    value = json.loads(path.read_text())
+                    value["preflight"]["Expose"]["commit"] = "0" * 40
+                    path.write_bytes(runner.canonical_bytes(value))
+                    expected_code = "EVIDENCE_AUTHORITY_JOIN_INVALID"
+                else:
+                    path = root / "reattest-after-build.v1.json"
+                    value = json.loads(path.read_text())
+                    value["Expose"]["commit"] = "0" * 40
+                    path.write_bytes(runner.canonical_bytes(value))
+                    expected_code = "IMMUTABLE_UNION_SCHEMA_INVALID"
+                rewrite_evidence_sums(root)
+                with self.assertRaises(runner.RunnerError) as raised:
+                    validate_evidence(
+                        root,
+                        expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                    )
+                self.assertEqual(raised.exception.code, expected_code)
+
+    def test_success_evidence_rejects_coherent_implementation_forgery(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            receipt = success_receipt()
+            evidence = create_evidence(root, success_started_record())
+            write_success_receipt_artifacts(root, receipt)
+            evidence.finalize(receipt)
+            forged = {
+                name: {
+                    "git_blob": str(index) * 40,
+                    "path": f"forged/{name}.py",
+                    "sha256": str(index) * 64,
+                    "size": index,
+                }
+                for index, name in enumerate(
+                    sorted(FIXTURE_IMPLEMENTATION_SOURCES), start=1
+                )
+            }
+            started_path = root / "started.v1.json"
+            started = json.loads(started_path.read_text())
+            started["preflight"]["implementation_sources"] = forged
+            started_path.write_bytes(runner.canonical_bytes(started))
+            for name in runner.SUCCESS_REATTESTATION_ARTIFACTS:
+                path = root / name
+                value = json.loads(path.read_text())
+                value["implementation_sources"] = forged
+                path.write_bytes(runner.canonical_bytes(value))
+            rewrite_evidence_sums(root)
+            with self.assertRaises(runner.RunnerError) as raised:
+                validate_evidence(root)
+            self.assertEqual(
+                raised.exception.code, "EVIDENCE_AUTHORITY_JOIN_INVALID"
+            )
+
+    def test_blocker_evidence_rejects_forged_implementation_sources(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "evidence"
+            receipt, failure = failure_receipt(
+                runner.RunnerError(
+                    "FIXTURE_BLOCKER",
+                    "fixture",
+                    {"admitted": True},
+                    {"admitted": False},
+                )
+            )
+            evidence = create_evidence(root)
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
+            started_path = root / "started.v1.json"
+            started = json.loads(started_path.read_text())
+            started["preflight"]["implementation_sources"] = {
+                "forged_runner": {
+                    "git_blob": "0" * 40,
+                    "path": "forged/runner.py",
+                    "sha256": "0" * 64,
+                    "size": 1,
+                }
+            }
+            started_path.write_bytes(runner.canonical_bytes(started))
+            rewrite_evidence_sums(root)
+            with self.assertRaises(runner.RunnerError) as raised:
+                validate_evidence(root)
+            self.assertEqual(
+                raised.exception.code, "EVIDENCE_AUTHORITY_JOIN_INVALID"
+            )
+
+    def test_success_evidence_rejects_coherent_immutable_union_deletion(
+        self,
+    ) -> None:
+        for key in runner.IMMUTABLE_UNION_KEYS:
+            with (
+                self.subTest(key=key),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                receipt = success_receipt()
+                evidence = create_evidence(root, success_started_record())
+                write_success_receipt_artifacts(root, receipt)
+                evidence.finalize(receipt)
+                started_path = root / "started.v1.json"
+                started = json.loads(started_path.read_text())
+                del started["preflight"][key]
+                started_path.write_bytes(runner.canonical_bytes(started))
+                for name in runner.SUCCESS_REATTESTATION_ARTIFACTS:
+                    path = root / name
+                    value = json.loads(path.read_text())
+                    del value[key]
+                    path.write_bytes(runner.canonical_bytes(value))
+                rewrite_evidence_sums(root)
+                with self.assertRaises(runner.RunnerError):
+                    validate_evidence(root)
+
+    def test_success_evidence_rejects_coherent_immutable_union_drift(
+        self,
+    ) -> None:
+        def drift(key: str, original: object) -> object:
+            value = json.loads(json.dumps(original))
+            if key == "Exact":
+                value["commit"] = "0" * 40
+            elif key == "Expose":
+                value["tree"] = "0" * 40
+            elif key == "authority":
+                value = runner.authority_identity("0" * 40)
+            elif key == "build_toolchain":
+                name = sorted(value["identities"])[0]
+                value["identities"][name]["resolved_path"] = (
+                    "/forged/tool"
+                )
+                value["identities"][name]["size"] = 1
+            elif key == "cargo_closure":
+                value["path"] = (
+                    "/forged/cargo/sha256/"
+                    f"{runner.CARGO_CLOSURE_SHA256}"
+                )
+            elif key == "implementation_sources":
+                value = {
+                    "forged": {
+                        "git_blob": "0" * 40,
+                        "path": "forged/runner.py",
+                        "sha256": "0" * 64,
+                        "size": 1,
+                    }
+                }
+            elif key == "integration_lock":
+                value["sha256"] = "0" * 64
+            elif key == "native":
+                value["closure"]["sha256"] = "0" * 64
+            elif key == "ordering_proof_sources":
+                path = sorted(value)[0]
+                value[path]["sha256"] = "0" * 64
+            elif key == "presenter_entries":
+                value = runner.PRESENTER_ENTRY_COUNT - 1
+            elif key == "target_selection":
+                value["identity_sha256"] = "0" * 64
+            else:
+                self.fail(f"unhandled immutable key: {key}")
+            return value
+
+        for key in runner.IMMUTABLE_UNION_KEYS:
+            with (
+                self.subTest(key=key),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory).resolve() / "evidence"
+                receipt = success_receipt()
+                evidence = create_evidence(root, success_started_record())
+                write_success_receipt_artifacts(root, receipt)
+                evidence.finalize(receipt)
+                started_path = root / "started.v1.json"
+                started = json.loads(started_path.read_text())
+                forged = drift(key, started["preflight"][key])
+                started["preflight"][key] = forged
+                started_path.write_bytes(runner.canonical_bytes(started))
+                for name in runner.SUCCESS_REATTESTATION_ARTIFACTS:
+                    path = root / name
+                    value = json.loads(path.read_text())
+                    value[key] = forged
+                    path.write_bytes(runner.canonical_bytes(value))
+                rewrite_evidence_sums(root)
+                with self.assertRaises(runner.RunnerError):
+                    validate_evidence(root)
 
     def test_success_receipt_missing_worker_teardown_is_fatal(
         self,
@@ -3945,7 +4439,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ]
             write_success_receipt_artifacts(root, value)
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_SESSION_PROCESS_TEARDOWN_INVALID",
@@ -3975,7 +4469,9 @@ class DeveloperRunnerTests(unittest.TestCase):
                         runner.RunnerError
                     ) as raised:
                         runner.validate_receipt(
-                            value, artifact_root=root
+                            value,
+                            artifact_root=root,
+                            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                         )
                     self.assertEqual(
                         raised.exception.code,
@@ -4002,7 +4498,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 proof["fields"]["MainPID"] = "777"
             write_success_receipt_artifacts(root, value)
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
@@ -4038,7 +4534,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     )
                 process_path.write_bytes(runner.canonical_bytes(process))
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(value, artifact_root=root)
+                    runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertEqual(
                     raised.exception.code,
                     expected_code,
@@ -4130,7 +4626,9 @@ class DeveloperRunnerTests(unittest.TestCase):
                         runner.RunnerError
                     ) as raised:
                         runner.validate_receipt(
-                            value, artifact_root=root
+                            value,
+                            artifact_root=root,
+                            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                         )
                     self.assertEqual(
                         raised.exception.code, expected_code
@@ -4153,7 +4651,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             wrapper["teardown"] = {"status": "PASS"}
             write_success_receipt_artifacts(root, value)
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_OFFLINE_UNIT_TEARDOWN_INVALID",
@@ -4176,7 +4674,9 @@ class DeveloperRunnerTests(unittest.TestCase):
                         runner.RunnerError
                     ) as raised:
                         runner.validate_receipt(
-                            value, artifact_root=root
+                            value,
+                            artifact_root=root,
+                            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                         )
                     self.assertEqual(
                         raised.exception.code, "INPUT_READ_FAILED"
@@ -4213,7 +4713,9 @@ class DeveloperRunnerTests(unittest.TestCase):
                         runner.RunnerError
                     ) as raised:
                         runner.validate_receipt(
-                            value, artifact_root=root
+                            value,
+                            artifact_root=root,
+                            expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                         )
                     self.assertEqual(
                         raised.exception.code, expected_code
@@ -4246,7 +4748,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ]
             cleanup_path.write_bytes(runner.canonical_bytes(cleanup))
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_MUTABLE_ROOT_CLEANUP_JOIN_INVALID",
@@ -4264,7 +4766,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             namespace.update(
                 {
                     "mode": 0o777,
-                    "path": "/tmp/expose-llp0150-0123456789abcdef",
+                    "path": "/tmp/expose-llp0151-r1-0123456789abcdef",
                     "uid": 1000,
                 }
             )
@@ -4277,7 +4779,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             cleanup["path"] = namespace["path"]
             cleanup_path.write_bytes(runner.canonical_bytes(cleanup))
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_ROOT_CONTROL_CLEANUP_JOIN_INVALID",
@@ -4302,7 +4804,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ]
             write_success_receipt_artifacts(root, value)
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_TEARDOWN_UNIT_SET_INVALID",
@@ -4316,7 +4818,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "process_pid"
             ] += 1
             with self.assertRaises(runner.RunnerError):
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
 
     def test_success_receipt_missing_transport_artifact_is_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -4326,7 +4828,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(value["external_transport"]["start"])
             )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(raised.exception.code, "INPUT_READ_FAILED")
 
     def test_success_receipt_transport_artifact_tamper_is_fatal(self) -> None:
@@ -4342,7 +4844,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(start)
             )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_TRANSPORT_ARTIFACT_INVALID",
@@ -4353,7 +4855,11 @@ class DeveloperRunnerTests(unittest.TestCase):
         value["external_transport"]["start"]["nonce"] = "e" * 64
         value["external_transport"]["close"]["nonce"] = "e" * 64
         with self.assertRaises(runner.RunnerError) as raised:
-            runner.validate_receipt(value, artifact_root=Path("/unused"))
+            runner.validate_receipt(
+                value,
+                artifact_root=Path("/unused"),
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+            )
         self.assertEqual(
             raised.exception.code,
             "SUCCESS_TRANSPORT_SESSION_JOIN_INVALID",
@@ -4372,7 +4878,11 @@ class DeveloperRunnerTests(unittest.TestCase):
             for item in start["sanitized_argv"]
         ]
         with self.assertRaises(runner.RunnerError) as raised:
-            runner.validate_receipt(value, artifact_root=Path("/unused"))
+            runner.validate_receipt(
+                value,
+                artifact_root=Path("/unused"),
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+            )
         self.assertEqual(
             raised.exception.code,
             "SUCCESS_TRANSPORT_SESSION_JOIN_INVALID",
@@ -4404,7 +4914,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(process)
             )
             with self.assertRaises(runner.RunnerError):
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
 
     def test_success_receipt_rejects_internally_consistent_shallow_session_b(
         self,
@@ -4425,7 +4935,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(fabricated)
             )
             with self.assertRaises(runner.RunnerError):
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
 
     def test_success_receipt_rejects_fabricated_xvnc_identity(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -4451,7 +4961,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(reattest)
             )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
@@ -4474,7 +4984,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 else:
                     xfce["argv"] = ["/tmp/not-startxfce4"]
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(value, artifact_root=root)
+                    runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertEqual(
                     raised.exception.code,
                     "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
@@ -4499,7 +5009,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 else:
                     process["executable_sha256"] = "0" * 64
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_receipt(value, artifact_root=root)
+                    runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertEqual(
                     raised.exception.code,
                     "SUCCESS_PRESENTER_ARTIFACT_JOIN_INVALID",
@@ -4551,7 +5061,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.canonical_bytes(process)
             )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "CHECKPOINT_AUTHORITY_BINDING_INVALID",
@@ -4580,7 +5090,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             }
             write_success_receipt_artifacts(root, value)
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_receipt(value, artifact_root=root)
+                runner.validate_receipt(value, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(
                 raised.exception.code,
                 "SUCCESS_PRESENTER_UNIT_TEARDOWN_INVALID",
@@ -4589,17 +5099,21 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_empty_success_receipt_is_fatal(self) -> None:
         with self.assertRaises(runner.RunnerError) as raised:
             runner.validate_receipt(
-                runner.base_receipt("Developer pixel round trip")
+                runner.base_receipt(
+                    "Developer pixel round trip",
+                    expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
+                ),
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
             )
         self.assertEqual(
             raised.exception.code, "SUCCESS_RECEIPT_INCOMPLETE"
         )
 
     def test_true_credit_field_is_rejected(self) -> None:
-        value = runner.base_receipt("Reproducible blocker")
+        value = runner.base_receipt("Reproducible blocker", expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
         value["llp_0143_credited_admission"] = True
         with self.assertRaises(runner.RunnerError) as raised:
-            runner.validate_receipt(value)
+            runner.validate_receipt(value, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
         self.assertEqual(raised.exception.code, "RECEIPT_NONCREDIT_BARRIER_INVALID")
 
     def test_failure_log_v1_exact_join_is_admitted(self) -> None:
@@ -4617,13 +5131,13 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertNotIn("authority", failure)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 root, started_record()
             )
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
-                runner.validate_evidence_directory(root), receipt
+                validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
 
     def test_failure_log_v1_rejects_every_terminal_join_mutation(
@@ -4643,7 +5157,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     )
                 )
                 root = Path(directory).resolve() / "evidence"
-                evidence = runner.EvidenceDirectory.create(
+                evidence = create_evidence(
                     root, started_record()
                 )
                 evidence.write_json("failure.v1.json", failure)
@@ -4655,14 +5169,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                 )
                 rewrite_evidence_sums(root)
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_evidence_directory(root)
+                    validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
                 self.assertEqual(
                     raised.exception.code, "FAILURE_LOG_JOIN_INVALID"
                 )
 
     def test_self_check_failure_process_join_is_admitted(self) -> None:
         stderr = b"fixture self-check failure\n"
-        unit = "expose-llp0150-abcdefgh-self-checks"
+        unit = "expose-llp0151-r1-abcdefgh-self-checks"
         receipt, failure = failure_receipt(
             runner.RunnerError(
                 "SELF_CHECKS_FAILED",
@@ -4703,7 +5217,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 root, started_record()
             )
             evidence.write_json("binary.v1.json", binary)
@@ -4715,7 +5229,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
-                runner.validate_evidence_directory(root), receipt
+                validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
 
     def test_self_check_failure_process_rejects_exit_stderr_argv_or_teardown(
@@ -4734,7 +5248,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 stderr = b"fixture self-check failure\n"
-                unit = "expose-llp0150-abcdefgh-self-checks"
+                unit = "expose-llp0151-r1-abcdefgh-self-checks"
                 receipt, failure = failure_receipt(
                     runner.RunnerError(
                         "SELF_CHECKS_FAILED",
@@ -4791,7 +5305,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 else:
                     process["unit_properties"]["User"] = "root"
                 root = Path(directory).resolve() / "evidence"
-                evidence = runner.EvidenceDirectory.create(
+                evidence = create_evidence(
                     root, started_record()
                 )
                 evidence.write_json("binary.v1.json", binary)
@@ -4803,9 +5317,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "self-checks-process.v1.json", process
                 )
                 evidence.write_json("failure.v1.json", failure)
-                evidence.finalize(receipt)
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_evidence_directory(root)
+                    evidence.finalize(receipt)
                 self.assertIn(
                     raised.exception.code,
                     {
@@ -4817,7 +5330,7 @@ class DeveloperRunnerTests(unittest.TestCase):
 
     def test_root_presenter_failure_process_join_is_admitted(self) -> None:
         stderr = b"fixture apt install failure\n"
-        unit = "expose-llp0150-abcdefgh-apt-install"
+        unit = "expose-llp0151-r1-abcdefgh-apt-install"
         receipt, failure = failure_receipt(
             runner.RunnerError(
                 "PRESENTER_INSTALL_FAILED",
@@ -4860,7 +5373,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 root, started_record()
             )
             evidence.write_json(
@@ -4873,14 +5386,14 @@ class DeveloperRunnerTests(unittest.TestCase):
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
-                runner.validate_evidence_directory(root), receipt
+                validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
 
     def test_root_presenter_failure_process_rejects_wrong_user_or_role(
         self,
     ) -> None:
         stderr = b"fixture apt install failure\n"
-        unit = "expose-llp0150-abcdefgh-apt-install"
+        unit = "expose-llp0151-r1-abcdefgh-apt-install"
         receipt, failure = failure_receipt(
             runner.RunnerError(
                 "PRESENTER_INSTALL_FAILED",
@@ -4927,7 +5440,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             (
                 "apt-install.raw.v1.json",
                 "root",
-                "expose-llp0150-abcdefgh-apt-simulate",
+                "expose-llp0151-r1-abcdefgh-apt-simulate",
                 "FAILURE_PROCESS_JOIN_INVALID",
             ),
         ):
@@ -4956,7 +5469,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     )
                 )
                 root = Path(directory).resolve() / "evidence"
-                evidence = runner.EvidenceDirectory.create(
+                evidence = create_evidence(
                     root, started_record()
                 )
                 evidence.write_json(
@@ -4965,9 +5478,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                 )
                 evidence.write_json(artifact_name, mutated)
                 evidence.write_json("failure.v1.json", failure)
-                evidence.finalize(receipt)
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_evidence_directory(root)
+                    evidence.finalize(receipt)
                 self.assertEqual(raised.exception.code, expected_code)
 
     def test_partial_session_b_checkpoint_failure_join_is_admitted(
@@ -5019,7 +5531,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 root, started_record()
             )
             evidence.write_json(
@@ -5034,7 +5546,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
-                runner.validate_evidence_directory(root), receipt
+                validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
 
     def test_partial_session_b_checkpoint_rejects_noncredit_or_join_drift(
@@ -5111,7 +5623,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                         "status"
                     ] = "FAIL"
                 root = Path(directory).resolve() / "evidence"
-                evidence = runner.EvidenceDirectory.create(
+                evidence = create_evidence(
                     root, started_record()
                 )
                 evidence.write_json(
@@ -5126,9 +5638,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "session-b-process.v1.json", process
                 )
                 evidence.write_json("failure.v1.json", failure)
-                evidence.finalize(receipt)
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_evidence_directory(root)
+                    evidence.finalize(receipt)
                 self.assertIn(
                     raised.exception.code,
                     {
@@ -5142,7 +5653,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_evidence_finalization_and_hash_validation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 parent / "evidence",
                 started_record(),
             )
@@ -5158,18 +5669,19 @@ class DeveloperRunnerTests(unittest.TestCase):
             evidence.write_json("failure.v1.json", failure)
             evidence.finalize(receipt)
             self.assertEqual(
-                runner.validate_evidence_directory(parent / "evidence"), receipt
+                validate_evidence(parent / "evidence", expected_expose_commit=FIXTURE_EXPOSE_COMMIT), receipt
             )
             sums = (parent / "evidence" / "SHA256SUMS").read_text()
             self.assertNotIn("SHA256SUMS", sums)
             self.assertIn("run-complete", sums)
 
-    def test_evidence_rejects_started_vs_terminal_authority_disagreement(
+    def test_evidence_start_rejects_consumed_predecessor_authority(
         self,
     ) -> None:
         for authority in (
             llp0147_authority_fixture(),
             llp0148_authority_fixture(),
+            llp0150_consumed_authority_fixture(),
         ):
             with (
                 self.subTest(authority=authority["accepted_plan"]["git_blob"]),
@@ -5178,13 +5690,11 @@ class DeveloperRunnerTests(unittest.TestCase):
                 root = Path(directory).resolve() / "evidence"
                 started = started_record()
                 started["authority"] = authority
-                evidence = runner.EvidenceDirectory.create(root, started)
-                evidence.write_json("fixture.log", {"fixture": True})
-                evidence.finalize(blocker_receipt())
                 with self.assertRaises(runner.RunnerError) as raised:
-                    runner.validate_evidence_directory(root)
+                    create_evidence(root, started)
                 self.assertEqual(
-                    raised.exception.code, "EVIDENCE_AUTHORITY_JOIN_INVALID"
+                    raised.exception.code,
+                    "LLP0151_AUTHORITY_IDENTITY_INVALID",
                 )
 
     def test_evidence_rejects_started_preflight_authority_disagreement(
@@ -5193,14 +5703,11 @@ class DeveloperRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
             started = started_record()
-            started["preflight"] = {
-                "authority": llp0147_authority_fixture()
-            }
-            evidence = runner.EvidenceDirectory.create(root, started)
-            evidence.write_json("fixture.log", {"fixture": True})
-            evidence.finalize(blocker_receipt())
+            started["preflight"]["authority"] = (
+                runner.authority_identity("0" * 40)
+            )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_evidence_directory(root)
+                create_evidence(root, started)
             self.assertEqual(
                 raised.exception.code, "EVIDENCE_AUTHORITY_JOIN_INVALID"
             )
@@ -5208,56 +5715,91 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_evidence_rejects_reattestation_authority_disagreement(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
-            evidence = runner.EvidenceDirectory.create(root, started_record())
+            evidence = create_evidence(root, started_record())
+            receipt, failure = failure_receipt(
+                runner.RunnerError(
+                    "FIXTURE_BLOCKER",
+                    "fixture",
+                    {"pass": True},
+                    {"pass": False},
+                )
+            )
             evidence.write_json("fixture.log", {"fixture": True})
             evidence.write_json(
                 "reattest-after-build.v1.json",
                 {"authority": llp0147_authority_fixture()},
             )
-            evidence.finalize(blocker_receipt())
+            evidence.write_json("failure.v1.json", failure)
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_evidence_directory(root)
+                evidence.finalize(receipt)
             self.assertEqual(
                 raised.exception.code,
-                "REATTESTATION_AUTHORITY_JOIN_INVALID",
+                "IMMUTABLE_UNION_SCHEMA_INVALID",
             )
 
     def test_evidence_hash_tamper_is_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 parent / "evidence", started_record()
             )
+            receipt, failure = failure_receipt(
+                runner.RunnerError(
+                    "FIXTURE_BLOCKER",
+                    "fixture",
+                    {"pass": True},
+                    {"pass": False},
+                )
+            )
             evidence.write_json("fixture.log", {"fixture": True})
-            evidence.finalize(blocker_receipt())
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
             (parent / "evidence" / "started.v1.json").write_bytes(
                 runner.canonical_bytes(
                     {**started_record(), "started_at": "2026-07-26T00:00:01Z"}
                 )
             )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_evidence_directory(parent / "evidence")
+                validate_evidence(parent / "evidence", expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(raised.exception.code, "EVIDENCE_HASH_MISMATCH")
 
     def test_evidence_extra_directory_is_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 parent / "evidence", started_record()
             )
+            receipt, failure = failure_receipt(
+                runner.RunnerError(
+                    "FIXTURE_BLOCKER",
+                    "fixture",
+                    {"pass": True},
+                    {"pass": False},
+                )
+            )
             evidence.write_json("fixture.log", {"fixture": True})
-            evidence.finalize(blocker_receipt())
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
             (parent / "evidence" / "unexpected").mkdir()
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_evidence_directory(parent / "evidence")
+                validate_evidence(parent / "evidence", expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(raised.exception.code, "EVIDENCE_NONREGULAR_ENTRY")
 
     def test_evidence_missing_run_complete_is_fatal_even_with_rehashed_sums(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "evidence"
-            evidence = runner.EvidenceDirectory.create(root, started_record())
+            evidence = create_evidence(root, started_record())
+            receipt, failure = failure_receipt(
+                runner.RunnerError(
+                    "FIXTURE_BLOCKER",
+                    "fixture",
+                    {"pass": True},
+                    {"pass": False},
+                )
+            )
             evidence.write_json("fixture.log", {"fixture": True})
-            evidence.finalize(blocker_receipt())
+            evidence.write_json("failure.v1.json", failure)
+            evidence.finalize(receipt)
             (root / "run-complete").unlink()
             names = sorted(
                 item.name for item in root.iterdir() if item.name != "SHA256SUMS"
@@ -5267,7 +5809,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 encoding="ascii",
             )
             with self.assertRaises(runner.RunnerError) as raised:
-                runner.validate_evidence_directory(root)
+                validate_evidence(root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
             self.assertEqual(raised.exception.code, "INPUT_READ_FAILED")
 
     def test_transaction_failure_uses_emergency_sink_when_primary_absent(self) -> None:
@@ -5277,6 +5819,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 evidence=None,
                 evidence_path=evidence_path,
                 error=OSError("fixture mkdir failure"),
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
             )
             self.assertEqual(status, 4)
             emergency = (
@@ -5286,6 +5829,16 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertTrue(emergency.is_file())
             self.assertFalse(record["outcome_claimed"])
             self.assertEqual(
+                record["authority"],
+                runner.authority_identity(FIXTURE_EXPOSE_COMMIT),
+            )
+            recorded = json.loads(emergency.read_text())
+            self.assertEqual(recorded["authority"], record["authority"])
+            self.assertEqual(
+                recorded["authority"]["source"]["Expose"]["commit"],
+                FIXTURE_EXPOSE_COMMIT,
+            )
+            self.assertEqual(
                 record["failure"]["code"], "UNEXPECTED_TRANSACTION_FAILURE"
             )
 
@@ -5293,7 +5846,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             evidence_path = root / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 evidence_path, started_record()
             )
             with mock.patch.object(
@@ -5308,6 +5861,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                         {"pass": True},
                         {"pass": False},
                     ),
+                    expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 )
             self.assertEqual(status, 4)
             self.assertIn("fsync failure", record["primary_sink_error"])
@@ -5346,7 +5900,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         with self.assertRaises(runner.RunnerError) as raised:
@@ -5358,7 +5912,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         retained = runner.presenter_install_recovery_record(
@@ -5377,7 +5931,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0150-abcdefgh-apt-install",
+            unit="expose-llp0151-r1-abcdefgh-apt-install",
             unit_properties={},
         )
         installation_evidence, primary = (
@@ -5393,7 +5947,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
-            unit="expose-llp0150-abcdefgh-dpkg-after",
+            unit="expose-llp0151-r1-abcdefgh-dpkg-after",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -5402,13 +5956,13 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0150-abcdefgh-dpkg-audit",
+            unit="expose-llp0151-r1-abcdefgh-dpkg-audit",
             unit_properties={},
         )
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
             evidence_path = parent / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 evidence_path, started_record()
             )
             evidence.write_json(
@@ -5484,6 +6038,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 evidence=evidence,
                 evidence_path=evidence_path,
                 error=primary,
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 cleanup_failures=failures,
             )
             self.assertEqual(status, 4)
@@ -5684,7 +6239,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"query failed",
             stdout=b"",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -5693,7 +6248,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         sink = mock.Mock()
@@ -5726,7 +6281,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"not-a-dpkg-record\n",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -5735,7 +6290,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         sink = mock.Mock()
@@ -5763,7 +6318,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
         audit = runner.BoundaryCommandResult(
@@ -5772,7 +6327,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=1,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             unit_properties={},
         )
 
@@ -5831,7 +6386,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
             evidence_path = parent / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 evidence_path, started_record()
             )
             status, _ = runner.finalize_execute_run_failure(
@@ -5843,6 +6398,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     {},
                     {},
                 ),
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 cleanup_failures=[
                     {"collector": "dpkg-audit-command"}
                 ],
@@ -5904,13 +6460,13 @@ class DeveloperRunnerTests(unittest.TestCase):
         identity = runner.ProcessIdentity(
             pid=123,
             start_ticks=456,
-            cgroup_path="/system.slice/expose-llp0150-abcdefgh.service",
+            cgroup_path="/system.slice/expose-llp0151-r1-abcdefgh.service",
             executable="/fixture/bin",
             executable_device=1,
             executable_inode=2,
             executable_sha256="a" * 64,
             process_group=789,
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
         )
         signals: list[tuple[int, int]] = []
         with mock.patch.object(
@@ -5929,7 +6485,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -5959,7 +6515,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0150-abcdefgh",
+                unit="expose-llp0151-r1-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -5972,7 +6528,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0150-abcdefgh",
+                "expose-llp0151-r1-abcdefgh",
             ],
             argv,
         )
@@ -5982,7 +6538,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0150-abcdefgh",
+                "expose-llp0151-r1-abcdefgh",
             ]
         )
         kill_index = argv.index(
@@ -5991,14 +6547,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0150-abcdefgh",
+                "expose-llp0151-r1-abcdefgh",
             ]
         )
         graceful_index = argv.index(
             [
                 "/usr/bin/systemctl",
                 "stop",
-                "expose-llp0150-abcdefgh",
+                "expose-llp0151-r1-abcdefgh",
             ]
         )
         self.assertLess(graceful_index, term_index)
@@ -6007,13 +6563,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_accepts_systemd_released_control_group(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6049,13 +6605,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_records_present_empty_expected_cgroup(
         self,
     ) -> None:
-        unit = "expose-llp0150-abcdefgh"
+        unit = "expose-llp0151-r1-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6108,7 +6664,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0150-abcdefgh",
+                unit="expose-llp0151-r1-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -6121,7 +6677,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6131,7 +6687,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -6165,7 +6721,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.stop_presenter_unit(
                     executor,
                     systemctl=Path("/usr/bin/systemctl"),
-                    unit="expose-llp0150-abcdefgh",
+                    unit="expose-llp0151-r1-abcdefgh",
                     cwd=Path("/fixture"),
                 )
         self.assertEqual(
@@ -6178,7 +6734,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0150-abcdefgh",
+                "expose-llp0151-r1-abcdefgh",
             ],
             argv,
         )
@@ -6189,7 +6745,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6199,7 +6755,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -6226,7 +6782,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -6238,7 +6794,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -6248,7 +6804,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0150-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r1-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -6272,7 +6828,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0150-abcdefgh",
+            unit="expose-llp0151-r1-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -6450,13 +7006,14 @@ class DeveloperRunnerTests(unittest.TestCase):
             )
             self.assertTrue(roots[0].is_dir())
             evidence_path = parent / "evidence"
-            evidence = runner.EvidenceDirectory.create(
+            evidence = create_evidence(
                 evidence_path, started_record()
             )
             status, _ = runner.finalize_execute_run_failure(
                 evidence=evidence,
                 evidence_path=evidence_path,
                 error=raised.exception,
+                expected_expose_commit=FIXTURE_EXPOSE_COMMIT,
                 cleanup_failures=[
                     {"mutable_root_cleanup_unproven": True}
                 ],
@@ -6711,7 +7268,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             "presenter_declared_paths = presenter_declared_path_union"
         )
         apt_simulation = source.index(
-            'unit=f"expose-llp0150-{transaction}-apt-simulate"'
+            'unit=f"expose-llp0151-r1-{transaction}-apt-simulate"'
         )
         self.assertLess(helper_evidence, control_probe)
         self.assertLess(control_probe, control_gate)
