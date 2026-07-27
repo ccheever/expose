@@ -301,3 +301,91 @@ weakened.
   `58a312021014095fea83e269cdbafdb6a4d43279ab16160b5e159455dcd9b079`
 - Local runner suite: 228 passed, 2 expected platform skips
 - Final verdict: **READY**
+
+---
+
+## 2026-07-27 R4 presenter-superset frozen review
+
+This dated section records a fresh review actually received after R3 stopped
+at the intentionally strict exact-V5 post-install equality gate. It preserves
+R3 as historical evidence and does not weaken or reinterpret that failure.
+
+### Provenance
+
+- **Family:** Codex (OpenAI)
+- **Provider/runtime:** Fresh read-only Codex collaboration reviewer; exact
+  model identifier and reasoning setting were not exposed to the orchestrator
+- **Date:** 2026-07-27
+- **Scope:** LLP 0151's R4 presenter-superset contract; complete raw presenter
+  tar prevalidation; canonical source-pinned authorities; exact-V5 prestate;
+  admitted payload and generated-cache union; pathname, metadata, inode,
+  extended-attribute, mount, recapture, and strong-scan joins; failure
+  evidence; terminal validation ordering; and Python/Rust R4 namespace
+  isolation
+- **Method:** Complete frozen four-file audit, exact identity recheck before
+  and after review, adversarial-fixture inspection, focused host tests, Rust
+  formatting, diff hygiene, and corroboration against the complete local
+  host/static gates
+- **Remote/device/provider activity:** None
+- **Edits:** None
+- **Final verdict:** **READY**
+
+### Frozen identities
+
+| File | Git blob | SHA-256 | Bytes |
+| --- | --- | --- | ---: |
+| `llp/0151-standing-execution-authority-and-linux-driven-nothing-phone-pixels.decision.md` | `dd5918d8dc0cb7ef0ab64fd7a75c7cb0a97f8b66` | `e8c25f34438e746d12f8c10d3ae0122bc4b7786d23e0467de4d2ed6c3f9f68e5` | 14,586 |
+| `tools/exact-native-host/developer_runner.py` | `788fcb09a7f4d3ab98c9861449e05aba8318f748` | `cf9818ec177022808cd88f8bd989aaec626250aaf24fa8e285922cfa32e52f91` | 943,637 |
+| `tools/exact-native-host/src/main.rs` | `68413436be8b6866fe4014c79af61349c0e7cc85` | `9a94eb9a6c940c119f2d3db4267e948d5690481cc97a7c71316142aaea312339` | 123,272 |
+| `tools/exact-native-host/test_developer_runner.py` | `97ab7c9128eb48cc27cbd04a6d6fc426d0e29d60` | `3ce7d06d3c9ef64d27207bf20fd55e8cdcb16bdbcf33001720865524b37079fa` | 467,583 |
+
+The complete binary four-file diff SHA-256 was
+`e5b2a85a1d7e5d5da310211d56c05e784ee265952fdf7709a5cc3fcf7eac6ffb`.
+The implementation-only binary three-file diff SHA-256 was
+`bd97bf1c00bdabf4613c4fa1c7e68ee39cf64fa58ddd5481bc285957a3685d9a`.
+
+### Assessment and checks
+
+No blocker, high, medium, low, or advisory finding remained. The reviewer
+confirmed:
+
+- bounded raw tar prevalidation precedes `tarfile`, and the same anonymous
+  spool file descriptor is subsequently parsed and hashed with all stream,
+  parse, framing, count, and descriptor identities joined;
+- independent exact pins bind the complete control report, payload authority,
+  declared-path authority, and generated-control authority;
+- the immediately pre-APT exact-V5 capture and post-install presenter
+  superset join exact object bytes or targets, modes, ownership, link counts,
+  extended attributes, device/inode identities, mount topology, closure
+  recapture, and two identical strong scans;
+- each of the three generated caches is bound to its reviewed control,
+  generator, exact inputs, output identity, and strong-scan inode;
+- the terminal superset validator completes before any transaction-admitted
+  post-mutation display setup or Session B launch;
+- failure evidence distinguishes an incomplete post-mutation union from an
+  exact-V5 re-attestation and fails closed if collection itself fails;
+- Python and Rust use the same R4 namespace while rejecting inherited R3, R2,
+  R1, and LLP 0150 claims; and
+- the adversarial corpus covers tar ambiguity and lifecycle failures,
+  canonical-authority rewrites, metadata and identity contradictions, mount
+  anomalies, scan drift, and namespace isolation.
+
+Checks:
+
+- direct runner suite: 246 passed, 2 expected platform skips;
+- complete Exact-native host discovery: 337 passed, 2 expected platform
+  skips;
+- `./dev check`: 38 passed, 5 declared platform/bench skips, 0 failed;
+- Python compilation: passed;
+- Rust formatting: passed; and
+- Git diff hygiene: passed.
+
+Exact-V5 restoration and physical re-attestation on `expo-build-1000` remain
+execution preconditions. The attended Session B observation remains a later
+human checkpoint.
+
+### Verbatim final verdict
+
+> READY — no blocker, high, medium, or low findings.
+>
+> These bytes are safe to commit, push, and hash-attested transfer.

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import copy
 import errno
 import importlib.util
 import io
@@ -11,8 +12,10 @@ import json
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,12 +25,31 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location(
-    "llp0151_r3_developer_runner", ROOT / "developer_runner.py"
+    "llp0151_r4_developer_runner", ROOT / "developer_runner.py"
 )
 assert SPEC is not None and SPEC.loader is not None
 runner = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = runner
 SPEC.loader.exec_module(runner)
+
+REAL_VALIDATE_SUCCESS_NATIVE_PRESENTER_ARTIFACTS = (
+    runner.validate_success_native_presenter_artifacts
+)
+REAL_VALIDATE_PRESENTER_CONTROL_REPORT_AUTHORITY = (
+    runner.validate_presenter_control_report_authority
+)
+REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY = (
+    runner.validate_presenter_native_payload_authority
+)
+REAL_VALIDATE_REVIEWED_GENERATED_CONTROL_MEMBERS = (
+    runner.validate_reviewed_generated_control_members
+)
+REAL_VALIDATE_PRESENTER_DECLARED_PATH_INVENTORY = (
+    runner.validate_presenter_declared_path_inventory
+)
+REAL_VALIDATE_NATIVE_STRONG_SCAN_RECORD = (
+    runner.validate_native_strong_scan_record
+)
 
 FIXTURE_EXPOSE_COMMIT = "b" * 40
 FIXTURE_EXPOSE_TREE = "c" * 40
@@ -244,6 +266,156 @@ def single_presenter_entry(root: Path) -> runner.PresenterEntry:
         sha256=runner.sha256_bytes(raw),
         size=len(raw),
     )
+
+
+def canonicalize_gnu_extension_modes(raw: bytes) -> bytes:
+    """Match the fixed Debian archives' root-owned GNU extension headers."""
+
+    value = bytearray(raw)
+    with tarfile.open(
+        fileobj=io.BytesIO(raw),
+        mode="r:",
+        encoding="utf-8",
+        errors="strict",
+    ) as archive:
+        members = archive.getmembers()
+    for member in members:
+        cursor = member.offset
+        logical_header = member.offset_data - 512
+        while cursor < logical_header:
+            self_size = int(
+                value[cursor + 124 : cursor + 136].strip(b"\0 "), 8
+            )
+            value[cursor + 100 : cursor + 108] = b"0000644\0"
+            rewrite_tar_header_checksum(value, cursor)
+            cursor += 512 + ((self_size + 511) // 512) * 512
+        assert cursor == logical_header
+    return bytes(value)
+
+
+def canonical_gnu_long_name_tar(
+    *,
+    archive_format: int = tarfile.GNU_FORMAT,
+) -> tuple[bytes, str]:
+    """Build one canonical root-owned archive with a GNU long-name record."""
+
+    long_path = "./opt/exact/" + ("long-component-" * 9) + "payload.so"
+    output = io.BytesIO()
+    with tarfile.open(
+        fileobj=output,
+        mode="w",
+        format=archive_format,
+        encoding="utf-8",
+        errors="strict",
+    ) as archive:
+        for name in ("./", "./opt/", "./opt/exact/"):
+            directory = tarfile.TarInfo(name)
+            directory.type = tarfile.DIRTYPE
+            directory.mode = 0o755
+            directory.uid = 0
+            directory.gid = 0
+            directory.uname = "root"
+            directory.gname = "root"
+            archive.addfile(directory)
+        payload = b"exact native fixture\n"
+        regular = tarfile.TarInfo(long_path)
+        regular.mode = 0o644
+        regular.uid = 0
+        regular.gid = 0
+        regular.uname = "root"
+        regular.gname = "root"
+        regular.size = len(payload)
+        archive.addfile(regular, io.BytesIO(payload))
+    assert len(long_path.encode("utf-8")) > 100
+    return canonicalize_gnu_extension_modes(output.getvalue()), long_path
+
+
+def canonical_gnu_long_name_and_link_tar() -> tuple[bytes, str, str]:
+    components = [
+        f"{index:02d}-" + ("n" * 225)
+        for index in range(16)
+    ]
+    long_path = "./opt/exact/" + "/".join(components)
+    long_target = "t" * 4_000
+    output = io.BytesIO()
+    with tarfile.open(
+        fileobj=output,
+        mode="w",
+        format=tarfile.GNU_FORMAT,
+        encoding="utf-8",
+        errors="strict",
+    ) as archive:
+        for name in ("./", "./opt/", "./opt/exact/"):
+            directory = tarfile.TarInfo(name)
+            directory.type = tarfile.DIRTYPE
+            directory.mode = 0o755
+            directory.uid = 0
+            directory.gid = 0
+            directory.uname = "root"
+            directory.gname = "root"
+            archive.addfile(directory)
+        parent = "./opt/exact"
+        for component in components[:-1]:
+            parent += f"/{component}"
+            directory = tarfile.TarInfo(parent + "/")
+            directory.type = tarfile.DIRTYPE
+            directory.mode = 0o755
+            directory.uid = 0
+            directory.gid = 0
+            directory.uname = "root"
+            directory.gname = "root"
+            archive.addfile(directory)
+        symlink = tarfile.TarInfo(long_path)
+        symlink.type = tarfile.SYMTYPE
+        symlink.mode = 0o777
+        symlink.uid = 0
+        symlink.gid = 0
+        symlink.uname = "root"
+        symlink.gname = "root"
+        symlink.linkname = long_target
+        archive.addfile(symlink)
+    assert 100 < len(long_path.encode("utf-8")) <= 4_096
+    assert len(long_target.encode("utf-8")) == 4_000
+    return (
+        canonicalize_gnu_extension_modes(output.getvalue()),
+        long_path,
+        long_target,
+    )
+
+
+def gnu_long_name_member(raw: bytes) -> tarfile.TarInfo:
+    with tarfile.open(
+        fileobj=io.BytesIO(raw),
+        mode="r:",
+        encoding="utf-8",
+        errors="strict",
+    ) as archive:
+        members = archive.getmembers()
+    return next(
+        member
+        for member in members
+        if member.isreg() and len(member.name.encode("utf-8")) > 100
+    )
+
+
+def gnu_extension_layout(
+    raw: bytes, member: tarfile.TarInfo
+) -> tuple[int, int, int]:
+    extension_offset = member.offset
+    size_raw = raw[extension_offset + 124 : extension_offset + 136]
+    extension_size = int(size_raw.strip(b"\0 "), 8)
+    extension_span = 512 + ((extension_size + 511) // 512) * 512
+    logical_header_offset = extension_offset + extension_span
+    assert member.offset_data == logical_header_offset + 512
+    return extension_offset, extension_span, logical_header_offset
+
+
+def rewrite_tar_header_checksum(raw: bytearray, offset: int) -> None:
+    header = bytearray(raw[offset : offset + 512])
+    header[148:156] = b"        "
+    checksum = sum(header)
+    header[148:156] = f"{checksum:06o}\0 ".encode("ascii")
+    raw[offset : offset + 512] = header
 
 
 def write_fake_dpkg_deb(path: Path) -> None:
@@ -606,8 +778,23 @@ def offline_process_fixture(
 def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
     entries = fixed_presenter_entries()
     identities = fixed_presenter_identities(entries)
+    gio_rule = next(
+        rule
+        for rule in runner.GENERATED_NATIVE_OUTPUT_RULES
+        if rule["role"] == "gio-modules-cache"
+    )
+    preexisting_identity = runner.PackageIdentity(
+        package=gio_rule["owner"]["package"],
+        version=gio_rule["owner"]["version"],
+        architecture=gio_rule["owner"]["architecture"],
+        filename="",
+    )
+    before_identities = (preexisting_identity,)
+    after_identities = tuple(
+        sorted((*before_identities, *identities))
+    )
     root_control = Path(
-        "/var/lib/expose-llp0151-r3-0123456789abcdef"
+        "/var/lib/expose-llp0151-r4-0123456789abcdef"
     )
     stage_root = root_control / "presenter-debs"
     stage_records = [
@@ -653,7 +840,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         "TZ": "UTC",
     }
     declared_paths = [
-        f"/fixture/presenter/{index:03d}"
+        f"/fixture/presenter-payload/{index:03d}"
         for index in range(len(entries))
     ]
     declared_path_inventory = {
@@ -679,9 +866,132 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
             runner.canonical_bytes(declared_paths)
         ),
     }
+    native_roots = runner.expected_build_toolchain_static()["roots"]
+    native_packages = []
+    for index, entry in enumerate(entries):
+        archive_paths = [f"/fixture/presenter-payload/{index:03d}"]
+        native_packages.append(
+            {
+                "archive_path_count": len(archive_paths),
+                "archive_paths": archive_paths,
+                "archive_paths_sha256": runner.sha256_bytes(
+                    runner.canonical_bytes(archive_paths)
+                ),
+                "entries": [],
+                "entries_sha256": runner.sha256_bytes(
+                    runner.canonical_bytes([])
+                ),
+                "entry_count": 0,
+                "filename": entry.filename,
+                "member_count": len(archive_paths) + 1,
+                "regular_bytes": 0,
+                "tar_sha256": runner.sha256_bytes(
+                    f"fixture payload tar {entry.filename}\n".encode()
+                ),
+                "tar_size": 2048,
+            }
+        )
+    native_archive_paths = sorted(
+        {
+            path
+            for package in native_packages
+            for path in package["archive_paths"]
+        }
+    )
+    native_payload_authority = {
+        "aggregate": {
+            "member_count": sum(
+                package["member_count"] for package in native_packages
+            ),
+            "regular_bytes": sum(
+                package["regular_bytes"] for package in native_packages
+            ),
+            "tar_bytes": sum(
+                package["tar_size"] for package in native_packages
+            ),
+        },
+        "archive_path_count": len(native_archive_paths),
+        "archive_paths": native_archive_paths,
+        "archive_paths_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(native_archive_paths)
+        ),
+        "entry_count": 0,
+        "entries": [],
+        "entries_sha256": runner.sha256_bytes(
+            runner.canonical_bytes([])
+        ),
+        "format": "expose-presenter-native-payload-authority-v1",
+        "package_count": len(native_packages),
+        "packages": native_packages,
+        "roots": native_roots,
+    }
+    generated_control_records = []
+    for rule in runner.GENERATED_NATIVE_OUTPUT_RULES:
+        filename = rule["owner"].get("filename")
+        if not isinstance(filename, str):
+            continue
+        members = sorted(
+            (
+                {
+                    "mode": control["mode"],
+                    "name": Path(control["path"]).suffix.removeprefix("."),
+                    "sha256": control["sha256"],
+                    "size": control["size"],
+                }
+                for control in rule["control_files"]
+            ),
+            key=lambda item: item["name"],
+        )
+        generated_control_records.append(
+            {
+                "filename": filename,
+                "members": members,
+                "role": rule["role"],
+                "tar_sha256": runner.sha256_bytes(
+                    f"fixture control tar {filename}\n".encode()
+                ),
+                "tar_size": 1024,
+            }
+        )
+    generated_control_members = {
+        "format": "expose-reviewed-generated-control-members-v1",
+        "record_count": len(generated_control_records),
+        "records": generated_control_records,
+        "records_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(generated_control_records)
+        ),
+    }
+    preexisting_records = [
+        {
+            "exists": True,
+            "gid": 0,
+            "kind": "regular",
+            "mode": source["mode"],
+            "nlink": 1,
+            "path": source["path"],
+            "sha256": source["sha256"],
+            "size": source["size"],
+            "uid": 0,
+        }
+        for source in (
+            *gio_rule["control_files"],
+            gio_rule["generator"],
+        )
+    ]
+    generated_preexisting_authority = {
+        "format":
+            "expose-generated-output-preexisting-authority-v1",
+        "package": dict(gio_rule["owner"]),
+        "records": preexisting_records,
+        "records_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(preexisting_records)
+        ),
+        "status": "PASS",
+    }
     control_report = {
         "declared_path_inventory": declared_path_inventory,
-        "format": "expose-developer-presenter-control-identities-v2",
+        "format": "expose-developer-presenter-control-identities-v3",
+        "generated_control_members": generated_control_members,
         "helper_environment": {
             "environment": runner.presenter_helper_environment(),
             "helper_path_class": "ambient Ubuntu developer-control",
@@ -696,10 +1006,11 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
             }
             for identity in identities
         ],
+        "native_payload_authority": native_payload_authority,
         "status": "PASS",
     }
     control_unit = (
-        "expose-llp0151-r3-0123456789abcdef-deb-control"
+        "expose-llp0151-r4-0123456789abcdef-deb-control"
     )
     controller = controller_identities_fixture()
     controller_root = root_control / "controllers"
@@ -998,7 +1309,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
     }
     simulation_stdout = apt_output(identities)
     simulation_unit = (
-        "expose-llp0151-r3-0123456789abcdef-apt-simulate"
+        "expose-llp0151-r4-0123456789abcdef-apt-simulate"
     )
     simulation_process = offline_process_fixture(
         runner.apt_argv(
@@ -1017,7 +1328,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         immutable_protection=True,
     )
     installation_unit = (
-        "expose-llp0151-r3-0123456789abcdef-apt-install"
+        "expose-llp0151-r4-0123456789abcdef-apt-install"
     )
     installation_process = offline_process_fixture(
         runner.apt_argv(
@@ -1035,7 +1346,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         immutable_protection=True,
     )
     dpkg_before_unit = (
-        "expose-llp0151-r3-0123456789abcdef-dpkg-before"
+        "expose-llp0151-r4-0123456789abcdef-dpkg-before"
     )
     dpkg_before = offline_process_fixture(
         runner.dpkg_query_argv(
@@ -1045,16 +1356,21 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         environment=package_environment,
         main_pid=7008,
         namespace="net:[4026533008]",
+        stdout=(
+            f"{preexisting_identity.package}\t"
+            f"{preexisting_identity.version}\t"
+            f"{preexisting_identity.architecture}\tii \n"
+        ).encode(),
         user="root",
         immutable_protection=True,
     )
     dpkg_after_stdout = "".join(
         f"{identity.package}\t{identity.version}\t"
         f"{identity.architecture}\tii \n"
-        for identity in identities
+        for identity in after_identities
     ).encode()
     dpkg_after_unit = (
-        "expose-llp0151-r3-0123456789abcdef-dpkg-after"
+        "expose-llp0151-r4-0123456789abcdef-dpkg-after"
     )
     dpkg_after = offline_process_fixture(
         runner.dpkg_query_argv(
@@ -1069,7 +1385,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         immutable_protection=True,
     )
     dpkg_audit_unit = (
-        "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
+        "expose-llp0151-r4-0123456789abcdef-dpkg-audit"
     )
     dpkg_audit = offline_process_fixture(
         [str(staged_controller_paths["dpkg"]), "--audit"],
@@ -1203,7 +1519,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         "status": "UNSEALED",
     }
     poststate = runner.require_presenter_poststate(
-        (), identities, identities
+        before_identities, after_identities, identities
     )
     receipt_presenter = {
         "disposition": "installed packages remain installed",
@@ -1256,13 +1572,13 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
                     "package": identity.package,
                     "version": identity.version,
                 }
-                for identity in identities
+                for identity in after_identities
             ],
-            "installed_count": runner.PRESENTER_ENTRY_COUNT,
+            "installed_count": len(after_identities),
         },
         "dpkg-prestate.raw.v2.json": dpkg_before,
         "dpkg-prestate.v2.json": {
-            "installed_count": 0,
+            "installed_count": len(before_identities),
             "process": dpkg_before,
         },
         "presenter-apt-cache-poststate.v1.json":
@@ -1278,6 +1594,14 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
             "report": control_report,
         },
         "presenter-control-process.raw.v2.json": control_process,
+        "presenter-generated-control-authority.v1.json":
+            generated_control_members,
+        "presenter-generated-preexisting-authority.v1.json":
+            generated_preexisting_authority,
+        "presenter-generated-output-policy.v1.json":
+            runner.generated_native_output_policy(),
+        "presenter-native-payload-authority.v1.json":
+            native_payload_authority,
         "presenter-environment.v2.json": {
             "apt_environment": apt_environment,
             "complete_exec_set_observed": False,
@@ -1300,6 +1624,637 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
     }
 
 
+def synthetic_native_mount_topology(
+    roots: dict[str, str],
+) -> dict:
+    records = [
+        {
+            "filesystem": "ext4",
+            "major_minor": "8:1",
+            "mount_id": index,
+            "mount_point": "/",
+            "mount_root": "/",
+            "parent_id": 1,
+            "root": name,
+            "source": "/dev/root",
+        }
+        for index, name in enumerate(sorted(roots), 1)
+    ]
+    return {
+        "format": "expose-native-mount-topology-v1",
+        "records": records,
+        "records_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(records)
+        ),
+        "root_count": len(records),
+        "status": "PASS",
+    }
+
+
+def synthetic_native_strong_baseline() -> list[dict]:
+    """Build the smallest closure accepted by the pinned Ubuntu spec."""
+
+    spec_path = (
+        ROOT
+        / "native-toolchain-specs"
+        / f"{runner.UBUNTU_HOST_ID}.v1.json"
+    )
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    roots = runner.expected_build_toolchain_static()["roots"]
+    records: dict[tuple[str, str], dict] = {}
+
+    def add(
+        root: str,
+        path: str,
+        entry_type: str,
+        **extra: object,
+    ) -> None:
+        key = (root, path)
+        existing = records.get(key)
+        if existing is not None:
+            if existing["type"] != entry_type:
+                raise AssertionError(
+                    f"synthetic native type conflict at {root}:{path}"
+                )
+            return
+        record = {
+            "device": os.makedev(8, 1),
+            "gid": 0,
+            "inode": 1_000 + len(records),
+            "mode": (
+                0o755
+                if entry_type == "directory"
+                else 0o777
+                if entry_type == "symlink"
+                else 0o644
+            ),
+            "nlink": 2 if entry_type == "directory" else 1,
+            "path": path,
+            "root": root,
+            "type": entry_type,
+            "uid": 0,
+            "xattrs": [],
+            **extra,
+        }
+        records[key] = record
+
+    def add_parents(root: str, path: str) -> None:
+        parent = Path(path).parent
+        parents = []
+        while parent.as_posix() != ".":
+            parents.append(parent.as_posix())
+            parent = parent.parent
+        for value in reversed(parents):
+            add(root, value, "directory")
+
+    for root in roots:
+        add(root, ".", "directory")
+    directory_destinations = {
+        "llvm_18:lib/clang/18/include",
+        "sysroot_include:llvm-18/llvm",
+        "sysroot_include:llvm-c-18/llvm-c",
+    }
+    for allowed in spec["allowed_cross_root_symlinks"]:
+        source_root, source_path = allowed["source"].split(":", 1)
+        destination_root, destination_path = allowed[
+            "destination"
+        ].split(":", 1)
+        add_parents(source_root, source_path)
+        add_parents(destination_root, destination_path)
+        if allowed["destination"] in directory_destinations:
+            add(destination_root, destination_path, "directory")
+        else:
+            payload = allowed["destination"].encode("utf-8")
+            add(
+                destination_root,
+                destination_path,
+                "regular",
+                sha256=runner.sha256_bytes(payload),
+                size=len(payload),
+            )
+        add(
+            source_root,
+            source_path,
+            "symlink",
+            target=allowed["target"],
+        )
+    return [records[key] for key in sorted(records)]
+
+
+def synthetic_native_closure_record(closure: dict) -> dict:
+    raw = runner.canonical_bytes(closure)
+    digest = runner.sha256_bytes(raw)
+    return {
+        "byte_size": len(raw),
+        "format": "exact-native-toolchain-closure-v1",
+        "sha256": digest,
+        "storage_pointer": f"cas://native-toolchain/sha256/{digest}",
+    }
+
+
+def synthetic_regular_state(
+    expected: dict,
+    *,
+    device: int,
+    inode: int,
+) -> dict:
+    return {
+        "device": device,
+        "exists": True,
+        "gid": 0,
+        "inode": inode,
+        "kind": "regular",
+        "mode": expected["mode"],
+        "nlink": 1,
+        "path": expected["path"],
+        "sha256": expected["sha256"],
+        "size": expected["size"],
+        "uid": 0,
+    }
+
+
+def patch_native_payload_authority_binding(value: dict) -> object:
+    raw = runner.canonical_bytes(value)
+    return mock.patch.multiple(
+        runner,
+        PRESENTER_NATIVE_PAYLOAD_AUTHORITY_SIZE=len(raw),
+        PRESENTER_NATIVE_PAYLOAD_AUTHORITY_SHA256=runner.sha256_bytes(raw),
+    )
+
+
+def patch_generated_control_authority_binding(value: dict) -> object:
+    raw = runner.canonical_bytes(value)
+    return mock.patch.multiple(
+        runner,
+        PRESENTER_GENERATED_CONTROL_AUTHORITY_SIZE=len(raw),
+        PRESENTER_GENERATED_CONTROL_AUTHORITY_SHA256=runner.sha256_bytes(raw),
+    )
+
+
+def patch_declared_path_authority_binding(value: dict) -> object:
+    raw = runner.canonical_bytes(value)
+    return mock.patch.multiple(
+        runner,
+        PRESENTER_DECLARED_PATH_AUTHORITY_SIZE=len(raw),
+        PRESENTER_DECLARED_PATH_AUTHORITY_SHA256=runner.sha256_bytes(raw),
+    )
+
+
+def patch_control_report_authority_binding(value: dict) -> object:
+    raw = runner.canonical_bytes(value)
+    return mock.patch.multiple(
+        runner,
+        PRESENTER_CONTROL_REPORT_V3_SIZE=len(raw),
+        PRESENTER_CONTROL_REPORT_V3_SHA256=runner.sha256_bytes(raw),
+    )
+
+
+def validate_synthetic_control_report_authority(
+    value: object,
+    *,
+    phase: str,
+) -> dict:
+    binding = value if isinstance(value, dict) else {}
+    with patch_control_report_authority_binding(binding):
+        return REAL_VALIDATE_PRESENTER_CONTROL_REPORT_AUTHORITY(
+            value, phase=phase
+        )
+
+
+def validate_synthetic_payload_authority(
+    value: object,
+    entries: object,
+) -> dict:
+    binding = value if isinstance(value, dict) else {}
+    with patch_native_payload_authority_binding(binding):
+        return REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY(
+            value, entries
+        )
+
+
+def validate_synthetic_generated_controls(
+    value: object,
+    entries: object,
+) -> dict:
+    binding = value if isinstance(value, dict) else {}
+    with patch_generated_control_authority_binding(binding):
+        return REAL_VALIDATE_REVIEWED_GENERATED_CONTROL_MEMBERS(
+            value, entries
+        )
+
+
+def validate_synthetic_declared_path_inventory(
+    value: object,
+    entries: object,
+) -> tuple[str, ...]:
+    binding = value if isinstance(value, dict) else {}
+    with patch_declared_path_authority_binding(binding):
+        return REAL_VALIDATE_PRESENTER_DECLARED_PATH_INVENTORY(
+            value, entries
+        )
+
+
+def validate_legacy_mutation_strong_baseline(
+    value: object,
+    *,
+    expected_phase: str,
+) -> dict:
+    """Keep the real validator live under a fixture-local closure identity."""
+
+    closure = value.get("closure") if isinstance(value, dict) else None
+    binding = {
+        **runner.expected_native_binding(),
+        "closure": closure,
+    }
+    with mock.patch.object(
+        runner, "expected_native_binding", return_value=binding
+    ):
+        return REAL_VALIDATE_NATIVE_STRONG_SCAN_RECORD(
+            value, expected_phase=expected_phase
+        )
+
+
+def synthetic_native_superset_fixture() -> dict:
+    """Produce a complete small companion using the production builders."""
+
+    roots = runner.expected_build_toolchain_static()["roots"]
+    native_root_name = "sysroot_lib"
+    native_root = Path(roots[native_root_name])
+    payload_path = str(native_root / "fixture-presenter.so")
+    output_path = str(native_root / "fixture-presenter.cache")
+    filename = "fixture-native_1.0_amd64.deb"
+    presenter_entry = runner.PresenterEntry(
+        filename=filename,
+        sha256="c" * 64,
+        size=123,
+    )
+    presenter_identity = runner.PackageIdentity(
+        package="fixture-native",
+        version="1.0",
+        architecture="amd64",
+        filename=filename,
+    )
+
+    baseline_entries = synthetic_native_strong_baseline()
+    expected_closure = runner._native_closure_from_strong_entries(
+        baseline_entries
+    )
+    expected_closure_record = synthetic_native_closure_record(
+        expected_closure
+    )
+    expected_binding = {
+        **runner.expected_native_binding(),
+        "closure": expected_closure_record,
+    }
+
+    payload_entry = {
+        "mode": 0o644,
+        "path": "fixture-presenter.so",
+        "root": native_root_name,
+        "sha256": "a" * 64,
+        "size": 7,
+        "type": "regular",
+    }
+    package_entry = {
+        "entry": payload_entry,
+        "path": payload_path,
+        "payload_gid": 0,
+        "payload_uid": 0,
+    }
+    union_entry = {
+        **package_entry,
+        "owners": [filename],
+    }
+    package_entries = [package_entry]
+    package = {
+        "archive_path_count": 1,
+        "archive_paths": [payload_path],
+        "archive_paths_sha256": runner.sha256_bytes(
+            runner.canonical_bytes([payload_path])
+        ),
+        "entries": package_entries,
+        "entries_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(package_entries)
+        ),
+        "entry_count": 1,
+        "filename": filename,
+        "member_count": 2,
+        "regular_bytes": payload_entry["size"],
+        "tar_sha256": "d" * 64,
+        "tar_size": 2048,
+    }
+    payload_authority = {
+        "aggregate": {
+            "member_count": 2,
+            "regular_bytes": payload_entry["size"],
+            "tar_bytes": 2048,
+        },
+        "archive_path_count": 1,
+        "archive_paths": [payload_path],
+        "archive_paths_sha256": runner.sha256_bytes(
+            runner.canonical_bytes([payload_path])
+        ),
+        "entries": [union_entry],
+        "entries_sha256": runner.sha256_bytes(
+            runner.canonical_bytes([union_entry])
+        ),
+        "entry_count": 1,
+        "format": "expose-presenter-native-payload-authority-v1",
+        "package_count": 1,
+        "packages": [package],
+        "roots": roots,
+    }
+    input_record = {
+        "mode": payload_entry["mode"],
+        "path": payload_path,
+        "reviewed_owners": [filename],
+        "sha256": payload_entry["sha256"],
+        "size": payload_entry["size"],
+        "type": "regular",
+    }
+    generator = {
+        "mode": 0o755,
+        "path": "/usr/bin/fixture-presenter-generator",
+        "sha256": "e" * 64,
+        "size": 11,
+    }
+    output = {
+        "mode": 0o644,
+        "path": output_path,
+        "sha256": "b" * 64,
+        "size": 9,
+    }
+    rule = {
+        "control_files": [],
+        "generator": generator,
+        "input_set": {
+            "count": 1,
+            "directory": str(native_root),
+            "paths": [payload_path],
+            "sha256": runner.sha256_bytes(
+                runner.canonical_bytes([input_record])
+            ),
+        },
+        "output": output,
+        "owner": {
+            "architecture": presenter_identity.architecture,
+            "filename": filename,
+            "package": presenter_identity.package,
+            "version": presenter_identity.version,
+        },
+        "role": "fixture-presenter-cache",
+    }
+    generated_record = {
+        "control_files": [],
+        "generator": synthetic_regular_state(
+            generator, device=20, inode=2_001
+        ),
+        "input_directory_entries": [
+            "fixture-presenter.cache",
+            "fixture-presenter.so",
+        ],
+        "input_records": [input_record],
+        "input_records_sha256": rule["input_set"]["sha256"],
+        "legacy_path_state": None,
+        "output": synthetic_regular_state(
+            output, device=os.makedev(8, 1), inode=9_002
+        ),
+        "role": rule["role"],
+    }
+    generated_attestation = {
+        "format": "expose-generated-native-output-attestation-v1",
+        "records": [generated_record],
+        "records_sha256": runner.sha256_bytes(
+            runner.canonical_bytes([generated_record])
+        ),
+        "rule_count": 1,
+        "status": "PASS",
+    }
+
+    payload_strong = {
+        "device": os.makedev(8, 1),
+        "gid": 0,
+        "inode": 9_001,
+        "mode": payload_entry["mode"],
+        "nlink": 1,
+        "path": payload_entry["path"],
+        "root": payload_entry["root"],
+        "sha256": payload_entry["sha256"],
+        "size": payload_entry["size"],
+        "type": "regular",
+        "uid": 0,
+        "xattrs": [],
+    }
+    output_strong = {
+        "device": os.makedev(8, 1),
+        "gid": 0,
+        "inode": 9_002,
+        "mode": output["mode"],
+        "nlink": 1,
+        "path": "fixture-presenter.cache",
+        "root": native_root_name,
+        "sha256": output["sha256"],
+        "size": output["size"],
+        "type": "regular",
+        "uid": 0,
+        "xattrs": [],
+    }
+    observed_entries = sorted(
+        [*baseline_entries, output_strong, payload_strong],
+        key=lambda item: (item["root"], item["path"]),
+    )
+    observed_closure = runner._native_closure_from_strong_entries(
+        observed_entries
+    )
+    observed_closure_record = synthetic_native_closure_record(
+        observed_closure
+    )
+    mount_topology = synthetic_native_mount_topology(roots)
+    audit_paths = tuple(sorted((output_path, payload_path)))
+    prestate_records = [
+        {"exists": False, "path": path} for path in audit_paths
+    ]
+    prestate = {
+        "claim_scope": (
+            "complete package-declared plus reviewed-generated-output "
+            "path union"
+        ),
+        "path_count": len(prestate_records),
+        "records": prestate_records,
+        "snapshot_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(prestate_records)
+        ),
+    }
+    strong_by_path = {
+        output_path: output_strong,
+        payload_path: payload_strong,
+    }
+    after_records = [
+        {
+            "device": strong_by_path[path]["device"],
+            "exists": True,
+            "gid": strong_by_path[path]["gid"],
+            "inode": strong_by_path[path]["inode"],
+            "kind": "regular",
+            "mode": strong_by_path[path]["mode"],
+            "nlink": strong_by_path[path]["nlink"],
+            "path": path,
+            "sha256": strong_by_path[path]["sha256"],
+            "size": strong_by_path[path]["size"],
+            "uid": strong_by_path[path]["uid"],
+        }
+        for path in audit_paths
+    ]
+    after = {
+        "claim_scope": prestate["claim_scope"],
+        "path_count": len(after_records),
+        "records": after_records,
+        "snapshot_sha256": runner.sha256_bytes(
+            runner.canonical_bytes(after_records)
+        ),
+    }
+    delta = runner.presenter_path_delta(prestate, after)
+    host_path = (
+        ROOT
+        / "native-toolchains"
+        / f"{runner.UBUNTU_HOST_ID}.v1.json"
+    )
+    expected_host = runner.parse_json(
+        host_path.read_bytes(), "synthetic Ubuntu host fixture"
+    )
+    expected_host = {
+        **expected_host,
+        "closure": expected_closure_record,
+    }
+    observed_host = {
+        **expected_host,
+        "closure": observed_closure_record,
+    }
+    immutable_union = {
+        "native": expected_binding,
+        "reattested_at": "2026-07-27T00:00:00.000000Z",
+    }
+    with (
+        mock.patch.object(
+            runner, "GENERATED_NATIVE_OUTPUT_RULES", (rule,)
+        ),
+        mock.patch.object(
+            runner,
+            "expected_native_binding",
+            return_value=expected_binding,
+        ),
+        mock.patch.object(
+            runner,
+            "validate_presenter_native_payload_authority",
+            REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY,
+        ),
+        patch_native_payload_authority_binding(payload_authority),
+    ):
+        companion = runner.native_presenter_superset_attestation(
+            expected_host=expected_host,
+            expected_closure=expected_closure,
+            observed_host=observed_host,
+            observed_closure=observed_closure,
+            archive_declared_paths=(payload_path,),
+            audit_paths=audit_paths,
+            path_prestate=prestate,
+            path_delta=delta,
+            presenter_entries=(presenter_entry,),
+            presenter_identities=(presenter_identity,),
+            payload_authority=payload_authority,
+            generated_attestation=generated_attestation,
+            baseline_strong_entries=baseline_entries,
+            baseline_mount_topology=mount_topology,
+            observed_strong_entries=observed_entries,
+            observed_second_strong_entries=observed_entries,
+            observed_mount_topology=mount_topology,
+            reattested_at=immutable_union["reattested_at"],
+        )
+    companion["immutable_union_sha256"] = runner.sha256_bytes(
+        runner.canonical_bytes(immutable_union)
+    )
+    baseline_record = runner.native_strong_scan_record(
+        baseline_entries,
+        closure_record=expected_closure_record,
+        mount_topology=mount_topology,
+        phase="pre-presenter",
+    )
+    return {
+        "archive_declared_paths": (payload_path,),
+        "audit_paths": audit_paths,
+        "baseline_entries": baseline_entries,
+        "baseline_record": baseline_record,
+        "companion": companion,
+        "delta": delta,
+        "expected_binding": expected_binding,
+        "expected_closure": expected_closure,
+        "expected_host": expected_host,
+        "generated_attestation": generated_attestation,
+        "immutable_union": immutable_union,
+        "mount_topology": mount_topology,
+        "observed_closure": observed_closure,
+        "observed_entries": observed_entries,
+        "observed_host": observed_host,
+        "payload_authority": payload_authority,
+        "prestate": prestate,
+        "presenter_entries": (presenter_entry,),
+        "presenter_identities": (presenter_identity,),
+        "rules": (rule,),
+    }
+
+
+def validate_synthetic_native_superset(value: dict, fixture: dict) -> dict:
+    with (
+        mock.patch.object(
+            runner,
+            "GENERATED_NATIVE_OUTPUT_RULES",
+            fixture["rules"],
+        ),
+        mock.patch.object(
+            runner,
+            "expected_native_binding",
+            return_value=fixture["expected_binding"],
+        ),
+        mock.patch.object(
+            runner,
+            "validate_presenter_native_payload_authority",
+            REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY,
+        ),
+        patch_native_payload_authority_binding(
+            fixture["payload_authority"]
+        ),
+    ):
+        return runner.validate_native_presenter_superset_evidence(
+            value,
+            immutable_union=fixture["immutable_union"],
+            baseline_record=fixture["baseline_record"],
+            archive_declared_paths=fixture[
+                "archive_declared_paths"
+            ],
+            audit_paths=fixture["audit_paths"],
+            path_prestate=fixture["prestate"],
+            path_delta=fixture["delta"],
+            presenter_entries=fixture["presenter_entries"],
+            presenter_identities=fixture["presenter_identities"],
+            payload_authority=fixture["payload_authority"],
+            generated_attestation=fixture[
+                "generated_attestation"
+            ],
+        )
+
+
+_LEGACY_MUTATION_BASELINE_CACHE: dict | None = None
+
+
+def legacy_mutation_baseline_fixture() -> dict:
+    global _LEGACY_MUTATION_BASELINE_CACHE
+    if _LEGACY_MUTATION_BASELINE_CACHE is None:
+        _LEGACY_MUTATION_BASELINE_CACHE = copy.deepcopy(
+            synthetic_native_superset_fixture()["baseline_record"]
+        )
+    return copy.deepcopy(_LEGACY_MUTATION_BASELINE_CACHE)
+
+
 APT_FAILURE_CONTEXT_ARTIFACTS = (
     "apt-policy-preinstall.v2.json",
     "apt-policy.v2.json",
@@ -1308,6 +2263,9 @@ APT_FAILURE_CONTEXT_ARTIFACTS = (
     "presenter-control.v2.json",
     "presenter-controllers.v2.json",
     "presenter-environment.v2.json",
+    "presenter-generated-control-authority.v1.json",
+    "presenter-generated-output-policy.v1.json",
+    "presenter-native-payload-authority.v1.json",
     "presenter-path-inventory.v2.json",
     "presenter-stage-preinstall.v2.json",
     "presenter-stage.v2.json",
@@ -1320,7 +2278,7 @@ def failure_root_control_fixture() -> dict:
         "inode": 23,
         "mode": 0o711,
         "path": (
-            f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}"
+            f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}"
         ),
         "uid": 0,
     }
@@ -1516,6 +2474,7 @@ APT_MUTATION_FAILURE_CONTEXT_ARTIFACTS = (
     "presenter-apt-cache-poststate.v1.json",
     "presenter-controller-seal.v2.json",
     "presenter-control-process.raw.v2.json",
+    "presenter-generated-preexisting-authority.v1.json",
     "presenter-immutable-postinstall.v2.json",
     "presenter-immutable-preinstall.v2.json",
     "presenter-immutable-unseal.v2.json",
@@ -1551,11 +2510,21 @@ def write_apt_mutation_failure_context(
     declared_paths = fixtures[
         "presenter-path-inventory.v2.json"
     ]["paths"]
+    generated_paths = [
+        rule["output"]["path"]
+        for rule in fixtures[
+            "presenter-generated-output-policy.v1.json"
+        ]["rules"]
+    ]
+    audit_paths = sorted(set(declared_paths) | set(generated_paths))
     prestate_records = [
-        {"exists": False, "path": path} for path in declared_paths
+        {"exists": False, "path": path} for path in audit_paths
     ]
     prestate = {
-        "claim_scope": "complete package-declared path union",
+        "claim_scope": (
+            "complete package-declared plus reviewed-generated-output "
+            "path union"
+        ),
         "path_count": len(prestate_records),
         "records": prestate_records,
         "snapshot_sha256": runner.sha256_bytes(
@@ -1568,6 +2537,10 @@ def write_apt_mutation_failure_context(
     evidence.write_json(
         "presenter-path-delta.v1.json",
         runner.presenter_path_delta(prestate, prestate),
+    )
+    evidence.write_json(
+        "native-prepresenter-baseline.v1.json",
+        legacy_mutation_baseline_fixture(),
     )
     evidence.write_json(
         "presenter-helper-environment.v1.json",
@@ -1603,13 +2576,6 @@ def write_apt_mutation_failure_context(
             },
         )
     evidence.write_json(
-        "reattest-after-presenter-mutation.v1.json",
-        {
-            **immutable_union_fixture(),
-            "reattested_at": "2026-07-26T00:00:01.000000Z",
-        },
-    )
-    evidence.write_json(
         "presenter-dirty-host-state.v1.json",
         {
             "changed_path_evidence_complete": True,
@@ -1622,7 +2588,8 @@ def write_apt_mutation_failure_context(
                 "configured; preserve host for bounded recovery"
             ),
             "original_failure": failure,
-            "v5_immutable_union_reattested": True,
+            "post_presenter_union_reattested": False,
+            "v5_immutable_union_reattested": False,
         },
     )
     workspace = failure_workspace_fixture()
@@ -1736,6 +2703,13 @@ def success_receipt() -> dict:
                 "status": "PASS",
             },
             "input_inventory": {"claim_scope": "fixture"},
+            "native_input_disposition": {
+                "exact_v5_physical_last_phase": "session-a",
+                "new_native_build_inputs_admitted": False,
+                "post_presenter_state": (
+                    "unchanged-v5-plus-attributed-presenter-state"
+                ),
+            },
             "offline_boundary": {
                 "session_a": runner.boundary_receipt_v1_projection(
                     session_a_boundary
@@ -2277,7 +3251,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "device": 12,
             "inode": 23,
             "mode": 0o711,
-            "path": "/var/lib/expose-llp0151-r3-0123456789abcdef",
+            "path": "/var/lib/expose-llp0151-r4-0123456789abcdef",
             "uid": 0,
         },
         "root-control-cleanup.v1.json": {
@@ -2285,10 +3259,10 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 "device": 12,
                 "inode": 23,
                 "mode": 0o711,
-                "path": "/var/lib/expose-llp0151-r3-0123456789abcdef",
+                "path": "/var/lib/expose-llp0151-r4-0123456789abcdef",
                 "uid": 0,
             },
-            "path": "/var/lib/expose-llp0151-r3-0123456789abcdef",
+            "path": "/var/lib/expose-llp0151-r4-0123456789abcdef",
             "removed": True,
         },
         **{
@@ -2592,7 +3566,7 @@ def transport_close_fixture(start: dict) -> dict:
 
 
 def session_a_fixture() -> tuple[dict, dict, str]:
-    unit = "expose-llp0151-r3-abcdefgh"
+    unit = "expose-llp0151-r4-abcdefgh"
     binary = {
         "device": 11,
         "inode": 22,
@@ -2778,6 +3752,61 @@ def session_b_fixture() -> tuple[dict, dict, str, str]:
 
 
 class DeveloperRunnerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # The receipt corpus predates R4's large native-superset packet and
+        # pinned real presenter authorities. Keep their structural validators
+        # live under fixture-local pins; focused tests below exercise the real
+        # reviewed-byte pins and full native packet directly.
+        patchers = (
+            mock.patch.object(
+                runner,
+                "validate_success_native_presenter_artifacts",
+                return_value=None,
+            ),
+            mock.patch.object(
+                runner,
+                "validate_presenter_control_report_authority",
+                side_effect=validate_synthetic_control_report_authority,
+            ),
+            mock.patch.object(
+                runner,
+                "validate_presenter_native_payload_authority",
+                side_effect=validate_synthetic_payload_authority,
+            ),
+            mock.patch.object(
+                runner,
+                "validate_reviewed_generated_control_members",
+                side_effect=validate_synthetic_generated_controls,
+            ),
+            mock.patch.object(
+                runner,
+                "validate_presenter_declared_path_inventory",
+                side_effect=validate_synthetic_declared_path_inventory,
+            ),
+        )
+        for patcher in patchers:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        legacy_mutation_tests = {
+            "test_apt_mutation_later_failure_rejects_missing_apt_result",
+            "test_apt_mutation_pre_result_boundary_failure_is_admitted",
+            "test_apt_mutation_pre_result_rejects_missing_or_corrupt_attempt",
+            "test_apt_mutation_zero_result_then_display_failure_is_admitted",
+            "test_root_presenter_failure_process_join_is_admitted",
+        }
+        if self._testMethodName in legacy_mutation_tests:
+            # The reviewed 2.5 MiB V5 closure is intentionally not copied into
+            # this unit fixture. These downstream failure-join tests run the
+            # complete baseline validator against a shape-valid synthetic
+            # closure under a test-local closure identity.
+            baseline_patcher = mock.patch.object(
+                runner,
+                "validate_native_strong_scan_record",
+                side_effect=validate_legacy_mutation_strong_baseline,
+            )
+            baseline_patcher.start()
+            self.addCleanup(baseline_patcher.stop)
+
     def test_v5_verifier_and_capture_spec_identities_are_exact(self) -> None:
         fixed = {
             "acquire.py": (
@@ -3088,28 +4117,29 @@ class DeveloperRunnerTests(unittest.TestCase):
                     raised.exception.code, "INPUT_IDENTITY_MISMATCH"
                 )
 
-    def test_successor_namespace_accepts_only_llp0151_r3(self) -> None:
+    def test_successor_namespace_accepts_only_llp0151_r4(self) -> None:
         self.assertIsNotNone(
-            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r3-abcdefgh")
+            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r4-abcdefgh")
         )
         self.assertIsNotNone(
             runner.UNIT_PATTERN.fullmatch(
-                f"expose-llp0151-r3-{'a' * 78}"
+                f"expose-llp0151-r4-{'a' * 78}"
             )
         )
         for rejected in (
             "expose-llp0150-abcdefgh",
             "expose-llp0151-r1-abcdefgh",
             "expose-llp0151-r2-abcdefgh",
-            "expose-llp0151-r3-",
-            "expose-llp0151-r3-abcdefg",
-            f"expose-llp0151-r3-{'a' * 79}",
-            "expose-llp0151-r3-ABCDefgh",
+            "expose-llp0151-r3-abcdefgh",
+            "expose-llp0151-r4-",
+            "expose-llp0151-r4-abcdefg",
+            f"expose-llp0151-r4-{'a' * 79}",
+            "expose-llp0151-r4-ABCDefgh",
         ):
             with self.subTest(rejected=rejected):
                 self.assertIsNone(runner.UNIT_PATTERN.fullmatch(rejected))
 
-    def test_root_control_parser_accepts_only_fixed_r3_parent(self) -> None:
+    def test_root_control_parser_accepts_only_fixed_r4_parent(self) -> None:
         admitted = (
             f"/var/lib/{runner.ROOT_CONTROL_PREFIX}"
             f"{FIXTURE_TRANSACTION}"
@@ -3120,7 +4150,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         for rejected in (
             admitted.replace("/var/lib/", "/run/"),
-            admitted.replace("llp0151-r3", "llp0151-r2"),
+            admitted.replace("llp0151-r4", "llp0151-r2"),
             admitted.replace("/var/lib/", "/var/tmp/"),
             f"{admitted}/child",
         ):
@@ -3170,9 +4200,9 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_successor_helper_and_cargo_aliases_are_profile_specific(self) -> None:
-        self.assertEqual(runner.acquire.__name__, "llp0151_r3_acquire_helpers")
+        self.assertEqual(runner.acquire.__name__, "llp0151_r4_acquire_helpers")
         self.assertEqual(
-            runner.capture.__name__, "llp0151_r3_capture_helpers"
+            runner.capture.__name__, "llp0151_r4_capture_helpers"
         )
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
@@ -3195,8 +4225,8 @@ class DeveloperRunnerTests(unittest.TestCase):
                 (
                     "[net]\noffline = true\n\n"
                     "[source.crates-io]\n"
-                    'replace-with = "llp0151-r3-vendor"\n\n'
-                    "[source.llp0151-r3-vendor]\n"
+                    'replace-with = "llp0151-r4-vendor"\n\n'
+                    "[source.llp0151-r4-vendor]\n"
                     f'directory = "{cargo_closure}/vendor"\n'
                 ),
             )
@@ -3219,6 +4249,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.EARLIER_TRANSIENT_UNIT_ENV,
             ),
             (
+                "INITIAL_TRANSIENT_UNIT_ENV",
+                runner.INITIAL_TRANSIENT_UNIT_ENV,
+            ),
+            (
                 "LEGACY_TRANSIENT_UNIT_ENV",
                 runner.LEGACY_TRANSIENT_UNIT_ENV,
             ),
@@ -3229,7 +4263,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 self.assertEqual(rust.count(declaration), 1)
         self.assertEqual(
             rust.count(
-                'value.strip_prefix("expose-llp0151-r3-")'
+                'value.strip_prefix("expose-llp0151-r4-")'
             ),
             1,
         )
@@ -3239,6 +4273,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         for name in (
             "PREDECESSOR_TRANSIENT_UNIT_ENV",
             "EARLIER_TRANSIENT_UNIT_ENV",
+            "INITIAL_TRANSIENT_UNIT_ENV",
             "LEGACY_TRANSIENT_UNIT_ENV",
         ):
             with self.subTest(forbidden=name):
@@ -3493,6 +4528,415 @@ class DeveloperRunnerTests(unittest.TestCase):
         with self.assertRaises(runner.RunnerError) as raised:
             runner.parse_presenter_manifest(mutated)
         self.assertEqual(raised.exception.code, "PRESENTER_HEADER_MISMATCH")
+
+    def test_r4_payload_tar_accepts_canonical_gnu_long_name(self) -> None:
+        # @ref LLP 0151#routine-successor-transaction-binding — GNU long
+        # records are admitted only when their raw bytes bind the logical name.
+        raw, long_name = canonical_gnu_long_name_tar()
+        value = runner.presenter_native_payload_entries_from_tar(
+            io.BytesIO(raw),
+            filename="fixture_1.0_amd64.deb",
+            roots={"fixture": "/opt/exact"},
+        )
+        absolute_name = "/" + long_name.removeprefix("./")
+        self.assertIn(absolute_name, value["archive_paths"])
+        record = next(
+            item for item in value["entries"]
+            if item["path"] == absolute_name
+        )
+        self.assertEqual(record["entry"]["root"], "fixture")
+        self.assertEqual(
+            record["entry"]["path"],
+            absolute_name.removeprefix("/opt/exact/"),
+        )
+        self.assertEqual(record["entry"]["type"], "regular")
+
+    def test_r4_payload_tar_rejects_pax_long_name(self) -> None:
+        raw, _ = canonical_gnu_long_name_tar(
+            archive_format=tarfile.PAX_FORMAT
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.presenter_native_payload_entries_from_tar(
+                io.BytesIO(raw),
+                filename="fixture_1.0_amd64.deb",
+                roots={"fixture": "/opt/exact"},
+            )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_PAYLOAD_MEMBER_INVALID"
+        )
+
+    def test_r4_payload_tar_rejects_malformed_or_duplicate_gnu_record(
+        self,
+    ) -> None:
+        raw, _ = canonical_gnu_long_name_tar()
+        member = gnu_long_name_member(raw)
+        offset, span, logical_offset = gnu_extension_layout(raw, member)
+
+        malformed = bytearray(raw)
+        malformed[offset + 156 : offset + 157] = b"P"
+        rewrite_tar_header_checksum(malformed, offset)
+
+        duplicate = (
+            raw[:logical_offset]
+            + raw[offset:logical_offset]
+            + raw[logical_offset:]
+        )
+        duplicate_member = copy.copy(member)
+        duplicate_member.offset_data += span
+
+        for label, candidate, candidate_member in (
+            ("malformed", bytes(malformed), member),
+            ("duplicate", duplicate, duplicate_member),
+        ):
+            with (
+                self.subTest(case=label),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner._validate_tar_member_extension_chain(
+                    io.BytesIO(candidate),
+                    candidate_member,
+                    filename="fixture_1.0_amd64.deb",
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            )
+
+    def test_r4_payload_tar_rejects_truncated_long_name_payload(
+        self,
+    ) -> None:
+        raw, _ = canonical_gnu_long_name_tar()
+        member = gnu_long_name_member(raw)
+        offset, span, logical_offset = gnu_extension_layout(raw, member)
+        payload_span = span - 512
+        truncated = (
+            raw[: offset + 512]
+            + raw[logical_offset:]
+        )
+        truncated_member = copy.copy(member)
+        truncated_member.offset_data -= payload_span
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner._validate_tar_member_extension_chain(
+                io.BytesIO(truncated),
+                truncated_member,
+                filename="fixture_1.0_amd64.deb",
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        )
+
+    def test_r4_payload_tar_rejects_mismatched_long_name_value(self) -> None:
+        raw, _ = canonical_gnu_long_name_tar()
+        member = gnu_long_name_member(raw)
+        offset, _, _ = gnu_extension_layout(raw, member)
+        mismatched = bytearray(raw)
+        mismatched[offset + 512] = ord("/")
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner._validate_tar_member_extension_chain(
+                io.BytesIO(mismatched),
+                member,
+                filename="fixture_1.0_amd64.deb",
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        )
+
+    def test_r4_payload_tar_rejects_bad_extension_checksum(self) -> None:
+        raw, _ = canonical_gnu_long_name_tar()
+        member = gnu_long_name_member(raw)
+        offset, _, _ = gnu_extension_layout(raw, member)
+        bad_checksum = bytearray(raw)
+        bad_checksum[offset] ^= 1
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner._validate_tar_member_extension_chain(
+                io.BytesIO(bad_checksum),
+                member,
+                filename="fixture_1.0_amd64.deb",
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        )
+
+    def test_r4_raw_tar_preparse_accepts_maximum_gnu_name_and_link(
+        self,
+    ) -> None:
+        raw, long_name, long_target = (
+            canonical_gnu_long_name_and_link_tar()
+        )
+        preparse = runner.prevalidate_raw_presenter_tar(
+            io.BytesIO(raw), filename="fixture_1.0_amd64.deb"
+        )
+        parsed = runner.presenter_native_payload_entries_from_tar(
+            io.BytesIO(raw),
+            filename="fixture_1.0_amd64.deb",
+            roots={"fixture": "/opt/exact"},
+        )
+        self.assertEqual(
+            preparse["logical_member_count"], parsed["member_count"]
+        )
+        self.assertEqual(
+            preparse["archive_end_offset"],
+            parsed["archive_end_offset"],
+        )
+        absolute_name = "/" + long_name.removeprefix("./")
+        record = next(
+            item for item in parsed["entries"]
+            if item["path"] == absolute_name
+        )
+        self.assertEqual(record["entry"]["target"], long_target)
+
+    def test_r4_raw_tar_preparse_rejects_before_tarfile_normalization(
+        self,
+    ) -> None:
+        raw, _ = canonical_gnu_long_name_tar()
+        member = gnu_long_name_member(raw)
+        extension_offset, extension_span, logical_offset = (
+            gnu_extension_layout(raw, member)
+        )
+        extension = raw[
+            extension_offset : extension_offset + extension_span
+        ]
+
+        deep_chain = (
+            raw[:extension_offset]
+            + (extension * 1_100)
+            + raw[logical_offset:]
+        )
+
+        oversized = bytearray(raw)
+        oversized[
+            extension_offset + 124 : extension_offset + 136
+        ] = f"{4_098:011o}\0".encode("ascii")
+        rewrite_tar_header_checksum(oversized, extension_offset)
+
+        hidden_k = bytearray(raw)
+        hidden_k[extension_offset + 156 : extension_offset + 157] = b"K"
+        rewrite_tar_header_checksum(hidden_k, extension_offset)
+
+        redundant_l = bytearray(raw)
+        exact_hundred = member.name.encode("utf-8")[:100]
+        redundant_l[
+            extension_offset + 124 : extension_offset + 136
+        ] = f"{101:011o}\0".encode("ascii")
+        payload_offset = extension_offset + 512
+        redundant_l[payload_offset : payload_offset + 512] = b"\0" * 512
+        redundant_l[
+            payload_offset : payload_offset + 101
+        ] = exact_hundred + b"\0"
+        rewrite_tar_header_checksum(redundant_l, extension_offset)
+
+        with tarfile.open(
+            fileobj=io.BytesIO(raw),
+            mode="r:",
+            encoding="utf-8",
+            errors="strict",
+        ) as archive:
+            opt_directory = next(
+                item for item in archive if item.name.rstrip("/") == "./opt"
+            )
+        multi_slash = bytearray(raw)
+        multi_name = b"./opt////"
+        multi_slash[
+            opt_directory.offset : opt_directory.offset + 100
+        ] = multi_name + b"\0" * (100 - len(multi_name))
+        rewrite_tar_header_checksum(multi_slash, opt_directory.offset)
+
+        v7_directory_alias = bytearray(raw)
+        v7_directory_alias[
+            opt_directory.offset + 156 : opt_directory.offset + 157
+        ] = b"\0"
+        rewrite_tar_header_checksum(
+            v7_directory_alias, opt_directory.offset
+        )
+
+        base256_uid = bytearray(raw)
+        base256_uid[108:116] = b"\x80" + (b"\0" * 7)
+        rewrite_tar_header_checksum(base256_uid, 0)
+
+        long_link_raw, _, _ = canonical_gnu_long_name_and_link_tar()
+        with tarfile.open(
+            fileobj=io.BytesIO(long_link_raw),
+            mode="r:",
+            encoding="utf-8",
+            errors="strict",
+        ) as archive:
+            symlink = next(item for item in archive if item.issym())
+        wrong_link_prefix = bytearray(long_link_raw)
+        logical_header = symlink.offset_data - 512
+        wrong_link_prefix[
+            logical_header + 157 : logical_header + 257
+        ] = b"x" * 100
+        rewrite_tar_header_checksum(wrong_link_prefix, logical_header)
+
+        pax_raw, _ = canonical_gnu_long_name_tar(
+            archive_format=tarfile.PAX_FORMAT
+        )
+        for label, candidate in (
+            ("deep-gnu-chain", deep_chain),
+            ("oversized-gnu-record", bytes(oversized)),
+            ("hidden-k-on-regular", bytes(hidden_k)),
+            ("redundant-long-name", bytes(redundant_l)),
+            ("multi-slash-directory", bytes(multi_slash)),
+            ("v7-regular-directory-alias", bytes(v7_directory_alias)),
+            ("base256-uid", bytes(base256_uid)),
+            ("wrong-long-link-prefix", bytes(wrong_link_prefix)),
+            ("pax-before-tarfile", pax_raw),
+        ):
+            with (
+                self.subTest(case=label),
+                self.assertRaises(runner.RunnerError),
+            ):
+                runner.prevalidate_raw_presenter_tar(
+                    io.BytesIO(candidate),
+                    filename="fixture_1.0_amd64.deb",
+                )
+
+    def test_r4_payload_tar_helper_timeout_is_structured(self) -> None:
+        raw, _ = canonical_gnu_long_name_tar()
+        real_timer = runner.threading.Timer
+
+        def accelerated_timer(
+            _interval: float,
+            function: object,
+            args: object = None,
+            kwargs: object = None,
+        ) -> object:
+            return real_timer(
+                0.5,
+                function,
+                args=() if args is None else args,
+                kwargs={} if kwargs is None else kwargs,
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tar_path = root / "fixture.tar"
+            tar_path.write_bytes(raw)
+            producer = (
+                "import pathlib,sys,time;"
+                "sys.stdout.buffer.write(pathlib.Path(sys.argv[1]).read_bytes());"
+                "sys.stdout.buffer.flush();"
+                "time.sleep(30)"
+            )
+            with (
+                mock.patch.object(
+                    runner.threading,
+                    "Timer",
+                    side_effect=accelerated_timer,
+                ),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.read_presenter_payload_tar(
+                    argv=[
+                        sys.executable,
+                        "-I",
+                        "-c",
+                        producer,
+                        str(tar_path),
+                    ],
+                    cwd=root,
+                    filename="fixture_1.0_amd64.deb",
+                    roots={"fixture": "/opt/exact"},
+                )
+        self.assertEqual(
+            raised.exception.code, "PRESENTER_PAYLOAD_TAR_READ_FAILED"
+        )
+        self.assertIs(raised.exception.observed.get("timed_out"), True)
+
+    def test_r4_presenter_authority_pins_reject_coherent_rewrites(
+        self,
+    ) -> None:
+        # @ref LLP 0151#routine-successor-transaction-binding — internal
+        # hashes make records reconstructable; the reviewed canonical-byte pin
+        # separately prevents a coherent rewrite from becoming authority.
+        artifacts = presenter_success_artifact_fixtures(success_receipt())
+        entries = fixed_presenter_entries()
+        report = artifacts["presenter-control.v2.json"]["report"]
+        payload = artifacts[
+            "presenter-native-payload-authority.v1.json"
+        ]
+        controls = artifacts[
+            "presenter-generated-control-authority.v1.json"
+        ]
+        inventory = artifacts["presenter-path-inventory.v2.json"]
+
+        with patch_control_report_authority_binding(report):
+            self.assertEqual(
+                REAL_VALIDATE_PRESENTER_CONTROL_REPORT_AUTHORITY(
+                    report, phase="fixture"
+                ),
+                report,
+            )
+            changed = copy.deepcopy(report)
+            changed["status"] = "COHERENT_REWRITE"
+            with self.assertRaises(runner.RunnerError) as raised:
+                REAL_VALIDATE_PRESENTER_CONTROL_REPORT_AUTHORITY(
+                    changed, phase="fixture"
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "PRESENTER_CONTROL_REPORT_AUTHORITY_INVALID",
+            )
+
+        with patch_native_payload_authority_binding(payload):
+            self.assertEqual(
+                REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY(
+                    payload, entries
+                ),
+                payload,
+            )
+            changed = copy.deepcopy(payload)
+            changed["packages"][0]["tar_sha256"] = "f" * 64
+            with self.assertRaises(runner.RunnerError) as raised:
+                REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY(
+                    changed, entries
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "PRESENTER_NATIVE_PAYLOAD_AUTHORITY_INVALID",
+            )
+
+        with patch_generated_control_authority_binding(controls):
+            self.assertEqual(
+                REAL_VALIDATE_REVIEWED_GENERATED_CONTROL_MEMBERS(
+                    controls, entries
+                ),
+                controls,
+            )
+            changed = copy.deepcopy(controls)
+            changed["records"][0]["tar_sha256"] = "f" * 64
+            changed["records_sha256"] = runner.sha256_bytes(
+                runner.canonical_bytes(changed["records"])
+            )
+            with self.assertRaises(runner.RunnerError) as raised:
+                REAL_VALIDATE_REVIEWED_GENERATED_CONTROL_MEMBERS(
+                    changed, entries
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "GENERATED_OUTPUT_CONTROL_AUTHORITY_INVALID",
+            )
+
+        with patch_declared_path_authority_binding(inventory):
+            self.assertEqual(
+                REAL_VALIDATE_PRESENTER_DECLARED_PATH_INVENTORY(
+                    inventory, entries
+                ),
+                tuple(inventory["paths"]),
+            )
+            changed = copy.deepcopy(inventory)
+            changed["packages"][0]["stdout_sha256"] = "e" * 64
+            with self.assertRaises(runner.RunnerError) as raised:
+                REAL_VALIDATE_PRESENTER_DECLARED_PATH_INVENTORY(
+                    changed, entries
+                )
+            self.assertEqual(
+                raised.exception.code,
+                "PRESENTER_PATH_INVENTORY_INVALID",
+            )
 
     def test_deb_control_preserves_epoch_from_control_not_filename(self) -> None:
         value = runner.parse_deb_control(
@@ -4343,7 +5787,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_systemd_boundary_has_required_properties_and_user(self) -> None:
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
-            "expose-llp0151-r3-abcdefgh",
+            "expose-llp0151-r4-abcdefgh",
             ["/bin/true"],
             user="ccheever",
             stdout_path=Path("/run/proof/stdout"),
@@ -4368,7 +5812,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertNotIn("--pipe", argv)
 
     def test_systemd_boundary_removes_immutable_override_capabilities(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh-apt-install"
+        unit = "expose-llp0151-r4-abcdefgh-apt-install"
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
             unit,
@@ -4401,16 +5845,18 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "UNIT_NAME_INVALID")
 
     def test_boundary_environment_injects_exact_unit_and_rejects_override(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         value = runner.boundary_command_environment({"PATH": ""}, unit)
         self.assertEqual(value[runner.TRANSIENT_UNIT_ENV], unit)
         self.assertNotIn(runner.PREDECESSOR_TRANSIENT_UNIT_ENV, value)
         self.assertNotIn(runner.EARLIER_TRANSIENT_UNIT_ENV, value)
+        self.assertNotIn(runner.INITIAL_TRANSIENT_UNIT_ENV, value)
         self.assertNotIn(runner.LEGACY_TRANSIENT_UNIT_ENV, value)
         for reserved in (
             runner.TRANSIENT_UNIT_ENV,
             runner.PREDECESSOR_TRANSIENT_UNIT_ENV,
             runner.EARLIER_TRANSIENT_UNIT_ENV,
+            runner.INITIAL_TRANSIENT_UNIT_ENV,
             runner.LEGACY_TRANSIENT_UNIT_ENV,
         ):
             with (
@@ -4426,10 +5872,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             )
 
     def test_unit_property_readback_positive(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -4438,10 +5884,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(value["MainPID"], "123")
 
     def test_unit_property_readback_rejects_network_widening(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=no\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -4460,7 +5906,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         with self.assertRaises(runner.RunnerError) as raised:
             runner.parse_systemd_properties(
-                raw, "ccheever", "expose-llp0151-r3-abcdefgh"
+                raw, "ccheever", "expose-llp0151-r4-abcdefgh"
             )
         self.assertEqual(
             raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"
@@ -4469,13 +5915,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_immutable_property_readback_requires_positive_capability_set(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh-apt-install"
+        unit = "expose-llp0151-r4-abcdefgh-apt-install"
         raw = (
             b"ActiveState=active\n"
             b"AmbientCapabilities=\n"
             b"CapabilityBoundingSet=cap_chown cap_dac_override cap_setuid\n"
             b"ControlGroup=/system.slice/"
-            b"expose-llp0151-r3-abcdefgh-apt-install.service\n"
+            b"expose-llp0151-r4-abcdefgh-apt-install.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=root\n"
@@ -4527,7 +5973,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_boundary_evidence_uses_explicit_expected_unit_user(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh-apt-simulate"
+        unit = "expose-llp0151-r4-abcdefgh-apt-simulate"
         argv = ["/usr/bin/apt-get", "--simulate"]
         boundary = offline_boundary_fixture(
             unit, main_pid=7009, namespace="net:[4026533009]"
@@ -4586,7 +6032,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_boundary_evidence_reconstructs_immutable_protection(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh-apt-install"
+        unit = "expose-llp0151-r4-abcdefgh-apt-install"
         argv = ["/usr/bin/apt-get", "--no-download"]
         environment = {"APT_CONFIG": "/run/policy.conf", "PATH": ""}
         process = offline_process_fixture(
@@ -4650,7 +6096,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 )
 
     def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         python_identity = {
             "device": 1,
             "inode": 2,
@@ -4713,7 +6159,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "OFFLINE_HANDSHAKE_MISMATCH")
 
     def test_boundary_handshake_binds_immutable_capability_mode(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh-apt-install"
+        unit = "expose-llp0151-r4-abcdefgh-apt-install"
         python_identity = {
             "device": 41,
             "inode": 17_123,
@@ -4778,7 +6224,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             )
 
     def test_unprotected_handshake_records_exact_false_mode(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh-build"
+        unit = "expose-llp0151-r4-abcdefgh-build"
         handshake = offline_boundary_fixture(
             unit,
             main_pid=7124,
@@ -4815,7 +6261,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_accepts_systemd_released_control_group(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -4857,7 +6303,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_accepts_nonzero_stop_only_after_release(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"Unit is not loaded.\n"
         )
@@ -4901,7 +6347,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_nonterminal_nonzero_stop_uses_fallback(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"stop failed\n"
         )
@@ -4964,7 +6410,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -5002,7 +6448,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_resets_loaded_unit_and_reads_release_back(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -5063,7 +6509,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_reset_failure_is_fatal(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -5098,7 +6544,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_must_read_back_unloaded(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -5128,7 +6574,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_rejects_wrong_nonempty_control_group(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         wrong = subprocess.CompletedProcess(
             (),
@@ -5157,7 +6603,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_offline_teardown_rejects_missing_control_group_field(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         missing = subprocess.CompletedProcess(
             (),
@@ -5185,7 +6631,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_teardown_validators_bind_released_group_to_expected_path(self) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         offline = offline_unit_teardown_fixture(unit)
         self.assertEqual(
             runner.validate_offline_unit_teardown_record(
@@ -5366,7 +6812,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0151-r3-abcdefgh",
+                        unit="expose-llp0151-r4-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -5380,7 +6826,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 raised.exception.observed["unit_teardown"]["status"], "PASS"
             )
             cleanup.assert_called_once_with(
-                process, "expose-llp0151-r3-abcdefgh", Path(directory)
+                process, "expose-llp0151-r4-abcdefgh", Path(directory)
             )
 
     def test_executor_propagates_immutable_protection_to_child_and_readback(
@@ -5388,7 +6834,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            unit = "expose-llp0151-r3-abcdefgh-apt-install"
+            unit = "expose-llp0151-r4-abcdefgh-apt-install"
             process = mock.Mock()
             account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
             completed = runner.BoundaryCommandResult(
@@ -5481,7 +6927,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0151-r3-abcdefgh",
+                        unit="expose-llp0151-r4-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -6425,8 +7871,9 @@ class DeveloperRunnerTests(unittest.TestCase):
 
     def test_llp0150_self_check_evidence_preserves_v1_shapes(self) -> None:
         # @ref LLP 0150#evidence-and-outcomes — the stricter joins consume the
-        # existing receipt, report, process, and re-attestation artifacts; they
-        # do not add a receipt field or invent a v2 format.
+        # existing report, process, and re-attestation formats. LLP 0151 adds
+        # an explicit non-credit native-input disposition to the v1 receipt
+        # without inventing a v2 evidence format.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             receipt = success_receipt()
@@ -6445,6 +7892,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "format",
                     "input_inventory",
                     "llp_0143_credited_admission",
+                    "native_input_disposition",
                     "observation_name",
                     "operator_attestation",
                     "offline_boundary",
@@ -6582,7 +8030,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     process["stdout"] = raw.decode()
                     process["stdout_sha256"] = runner.sha256_bytes(raw)
                 else:
-                    process["unit"] = "expose-llp0151-r3-wrong-self-checks"
+                    process["unit"] = "expose-llp0151-r4-wrong-self-checks"
                 path.write_bytes(runner.canonical_bytes(process))
                 with self.assertRaises(runner.RunnerError) as raised:
                     runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
@@ -7272,7 +8720,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             namespace.update(
                 {
                     "mode": 0o777,
-                    "path": "/tmp/expose-llp0151-r3-0123456789abcdef",
+                    "path": "/tmp/expose-llp0151-r4-0123456789abcdef",
                     "uid": 1000,
                 }
             )
@@ -8680,7 +10128,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             "PATH": "",
             "TZ": "UTC",
             "XAUTHORITY": (
-                f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/Xauthority"
+                f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}/Xauthority"
             ),
         }
         boundary = offline_boundary_fixture(
@@ -8707,10 +10155,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "--xdpyinfo",
                 "/usr/bin/xdpyinfo",
                 "--xauthority",
-                f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/Xauthority",
+                f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}/Xauthority",
                 "--wrong-xauthority",
                 (
-                    f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
+                    f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}/"
                     "wrong-Xauthority"
                 ),
             ],
@@ -8806,7 +10254,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "PATH": "",
                     "TZ": "UTC",
                     "XAUTHORITY": (
-                        f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
+                        f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}/"
                         "Xauthority"
                     ),
                 }
@@ -8835,12 +10283,12 @@ class DeveloperRunnerTests(unittest.TestCase):
                         "/usr/bin/xdpyinfo",
                         "--xauthority",
                         (
-                            f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
+                            f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}/"
                             "Xauthority"
                         ),
                         "--wrong-xauthority",
                         (
-                            f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
+                            f"/var/lib/expose-llp0151-r4-{FIXTURE_TRANSACTION}/"
                             "wrong-Xauthority"
                         ),
                     ],
@@ -9161,7 +10609,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0151-r3-abcdefgh",
+            unit="expose-llp0151-r4-abcdefgh",
             unit_properties={},
         )
         with self.assertRaises(runner.RunnerError) as raised:
@@ -9173,7 +10621,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0151-r3-abcdefgh",
+            unit="expose-llp0151-r4-abcdefgh",
             unit_properties={},
         )
         retained = runner.presenter_install_recovery_record(
@@ -9192,7 +10640,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0151-r3-abcdefgh-apt-install",
+            unit="expose-llp0151-r4-abcdefgh-apt-install",
             unit_properties={},
         )
         installation_evidence, primary = (
@@ -9209,7 +10657,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9220,7 +10668,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"half-configured fixture\n",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9320,7 +10768,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 self.assertFalse((evidence_path / name).exists())
 
-    def test_all_post_mutation_failure_classes_attempt_delta_and_v5(
+    def test_all_post_mutation_failure_classes_capture_delta_without_false_v5(
         self,
     ) -> None:
         before = {
@@ -9338,6 +10786,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "inode": 2,
                     "kind": "regular",
                     "mode": 0o644,
+                    "nlink": 1,
                     "path": "/fixture",
                     "sha256": "c" * 64,
                     "size": 1,
@@ -9371,11 +10820,6 @@ class DeveloperRunnerTests(unittest.TestCase):
                         "capture_presenter_path_snapshot",
                         return_value=after,
                     ),
-                    mock.patch.object(
-                        runner,
-                        "reattest_immutable_union",
-                        return_value={"status": "PASS"},
-                    ),
                 ):
                     delta, reattest, failures = (
                         runner.collect_presenter_mutation_failure_evidence(
@@ -9389,21 +10833,26 @@ class DeveloperRunnerTests(unittest.TestCase):
                         )
                     )
                 self.assertTrue(delta)
-                self.assertTrue(reattest)
+                self.assertFalse(reattest)
                 self.assertEqual(failures, [])
                 self.assertEqual(
                     set(sink.values),
                     {
                         "presenter-dirty-host-state.v1.json",
                         "presenter-path-delta.v1.json",
-                        "reattest-after-presenter-mutation.v1.json",
                     },
                 )
+                dirty = sink.values[
+                    "presenter-dirty-host-state.v1.json"
+                ]
                 self.assertEqual(
-                    sink.values[
-                        "presenter-dirty-host-state.v1.json"
-                    ]["original_failure"]["code"],
-                    code,
+                    dirty["original_failure"]["code"], code
+                )
+                self.assertFalse(
+                    dirty["post_presenter_union_reattested"]
+                )
+                self.assertFalse(
+                    dirty["v5_immutable_union_reattested"]
                 )
 
     def test_execute_run_apt_raise_orders_mandatory_collectors_before_finalize(
@@ -9464,11 +10913,8 @@ class DeveloperRunnerTests(unittest.TestCase):
         delta = segment.index(
             "capture_presenter_path_snapshot(", raw
         )
-        reattest = segment.index(
-            '"reattest-after-presenter-mutation.v1.json"', delta
-        )
         dpkg = segment.index(
-            "collect_dpkg_postmutation_evidence(", reattest
+            "collect_dpkg_postmutation_evidence(", delta
         )
         failure = segment.index(
             "if installation_failure is not None:", dpkg
@@ -9487,15 +10933,19 @@ class DeveloperRunnerTests(unittest.TestCase):
             '"POST_MUTATION_DPKG_COLLECTOR_INCOMPLETE"',
             primary_raise,
         )
+        reattest = segment.index(
+            '"reattest-after-presenter-mutation.v1.json"',
+            collector_primary,
+        )
         self.assertLess(capture, raw)
         self.assertLess(raw, delta)
-        self.assertLess(delta, reattest)
-        self.assertLess(reattest, dpkg)
+        self.assertLess(delta, dpkg)
         self.assertLess(dpkg, failure)
         self.assertLess(failure, recovery)
         self.assertLess(recovery, dirty_state)
         self.assertLess(dirty_state, primary_raise)
         self.assertLess(primary_raise, collector_primary)
+        self.assertLess(collector_primary, reattest)
 
     def test_dpkg_poststate_failure_does_not_suppress_audit(self) -> None:
         poststate = runner.BoundaryCommandResult(
@@ -9505,7 +10955,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"query failed",
             stdout=b"",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9516,7 +10966,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9551,7 +11001,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"not-a-dpkg-record\n",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9562,7 +11012,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9592,7 +11042,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9603,7 +11053,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"half-configured fixture\n",
             unit=(
-                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r4-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9694,21 +11144,33 @@ class DeveloperRunnerTests(unittest.TestCase):
     ) -> None:
         before_records = [
             {"exists": False, "path": "/added"},
-            {"exists": True, "path": "/removed", "kind": "regular"},
+            {
+                "exists": True,
+                "path": "/removed",
+                "kind": "regular",
+                "nlink": 1,
+            },
             {
                 "exists": True,
                 "path": "/updated",
                 "kind": "regular",
+                "nlink": 1,
                 "sha256": "a" * 64,
             },
         ]
         after_records = [
-            {"exists": True, "path": "/added", "kind": "regular"},
+            {
+                "exists": True,
+                "path": "/added",
+                "kind": "regular",
+                "nlink": 1,
+            },
             {"exists": False, "path": "/removed"},
             {
                 "exists": True,
                 "path": "/updated",
                 "kind": "regular",
+                "nlink": 1,
                 "sha256": "b" * 64,
             },
         ]
@@ -9729,6 +11191,402 @@ class DeveloperRunnerTests(unittest.TestCase):
             ["added", "removed", "updated"],
         )
 
+    def test_r4_payload_archive_paths_reconstruct_exact_listing_union(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        payload = fixture["payload_authority"]
+        with patch_native_payload_authority_binding(payload):
+            self.assertEqual(
+                REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY(
+                    payload, fixture["presenter_entries"]
+                ),
+                payload,
+            )
+        self.assertEqual(
+            payload["archive_paths"],
+            list(fixture["archive_declared_paths"]),
+        )
+        self.assertEqual(
+            payload["packages"][0]["member_count"],
+            payload["packages"][0]["archive_path_count"] + 1,
+        )
+        self.assertEqual(
+            validate_synthetic_native_superset(
+                fixture["companion"], fixture
+            ),
+            fixture["companion"],
+        )
+
+    def test_r4_payload_archive_paths_reject_missing_extra_and_listing_drift(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        base = fixture["payload_authority"]
+        original = base["archive_paths"][0]
+        cases = []
+        for paths in ([], [original, "/usr/share/fixture-extra"]):
+            value = copy.deepcopy(base)
+            value["archive_paths"] = paths
+            value["archive_path_count"] = len(paths)
+            value["archive_paths_sha256"] = runner.sha256_bytes(
+                runner.canonical_bytes(paths)
+            )
+            cases.append(("union", value))
+        package_drift = copy.deepcopy(base)
+        package = package_drift["packages"][0]
+        package_paths = ["/usr/share/fixture-wrong-listing"]
+        package["archive_paths"] = package_paths
+        package["archive_path_count"] = len(package_paths)
+        package["archive_paths_sha256"] = runner.sha256_bytes(
+            runner.canonical_bytes(package_paths)
+        )
+        package["member_count"] = len(package_paths) + 1
+        cases.append(("package-listing", package_drift))
+        with patch_native_payload_authority_binding(base):
+            for label, value in cases:
+                with (
+                    self.subTest(label=label),
+                    self.assertRaises(runner.RunnerError) as raised,
+                ):
+                    REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY(
+                        value, fixture["presenter_entries"]
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    "PRESENTER_NATIVE_PAYLOAD_AUTHORITY_INVALID",
+                )
+
+        wrong_listing = copy.deepcopy(fixture)
+        wrong_listing["archive_declared_paths"] = (
+            "/usr/share/fixture-not-in-tar",
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            validate_synthetic_native_superset(
+                wrong_listing["companion"], wrong_listing
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "NATIVE_SUPERSET_AUDIT_UNIVERSE_INVALID",
+        )
+
+    def test_r4_native_superset_reconstructs_prestate_delta_and_strong_join(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        validate_synthetic_native_superset(
+            fixture["companion"], fixture
+        )
+
+        missing_prestate = copy.deepcopy(fixture)
+        prestate = missing_prestate["prestate"]
+        prestate["records"] = prestate["records"][:-1]
+        prestate["path_count"] = len(prestate["records"])
+        prestate["snapshot_sha256"] = runner.sha256_bytes(
+            runner.canonical_bytes(prestate["records"])
+        )
+        with self.assertRaises(runner.RunnerError):
+            validate_synthetic_native_superset(
+                missing_prestate["companion"], missing_prestate
+            )
+
+        missing_delta = copy.deepcopy(fixture)
+        delta = missing_delta["delta"]
+        delta["changes"] = delta["changes"][:-1]
+        delta["changed_count"] = len(delta["changes"])
+        with self.assertRaises(runner.RunnerError):
+            validate_synthetic_native_superset(
+                missing_delta["companion"], missing_delta
+            )
+
+        baseline_drift = copy.deepcopy(fixture)
+        baseline_record = baseline_drift["baseline_record"]
+        baseline_record["entries"][0]["inode"] += 100_000
+        baseline_record["entries_sha256"] = runner.sha256_bytes(
+            runner.canonical_bytes(baseline_record["entries"])
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            validate_synthetic_native_superset(
+                baseline_drift["companion"], baseline_drift
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "NATIVE_PRESENTER_BASELINE_METADATA_CHANGED",
+        )
+
+    def test_r4_native_superset_rejects_added_metadata_contradictions(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        baseline_inode = next(
+            entry["inode"]
+            for entry in fixture["baseline_entries"]
+            if entry["type"] == "directory"
+        )
+
+        def mutate(
+            value: dict, field: str, replacement: object
+        ) -> None:
+            strong = value["strong_scan"]
+            record = next(
+                entry
+                for entry in strong["observed_entries"]
+                if entry["path"] == "fixture-presenter.cache"
+            )
+            record[field] = replacement
+            digest = runner.sha256_bytes(
+                runner.canonical_bytes(strong["observed_entries"])
+            )
+            strong["first_entries_sha256"] = digest
+            strong["observed_entries_sha256"] = digest
+            strong["second_entries_sha256"] = digest
+
+        for field, replacement in (
+            ("uid", 1),
+            ("gid", 1),
+            ("nlink", 2),
+            (
+                "xattrs",
+                [{"name": "user.bad", "sha256": "f" * 64, "size": 1}],
+            ),
+            ("inode", baseline_inode),
+        ):
+            with self.subTest(field=field):
+                value = copy.deepcopy(fixture["companion"])
+                mutate(value, field, replacement)
+                with self.assertRaises(runner.RunnerError):
+                    validate_synthetic_native_superset(value, fixture)
+
+    def test_r4_native_mount_topology_rejects_malformed_and_stacked(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        roots = runner.expected_build_toolchain_static()["roots"]
+        self.assertEqual(
+            runner.validate_native_mount_topology(
+                fixture["mount_topology"], roots=roots
+            ),
+            fixture["mount_topology"],
+        )
+        malformed = copy.deepcopy(fixture["mount_topology"])
+        malformed["records"][0]["major_minor"] = "not-a-device"
+        malformed["records_sha256"] = runner.sha256_bytes(
+            runner.canonical_bytes(malformed["records"])
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            runner.validate_native_mount_topology(
+                malformed, roots=roots
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "NATIVE_MOUNT_TOPOLOGY_EVIDENCE_INVALID",
+        )
+
+        metadata = mock.Mock(
+            st_ctime_ns=1,
+            st_dev=1,
+            st_gid=0,
+            st_ino=2,
+            st_mode=stat.S_IFREG | 0o444,
+            st_mtime_ns=1,
+            st_nlink=1,
+            st_size=0,
+            st_uid=0,
+        )
+
+        def parse_mountinfo(raw: bytes) -> dict:
+            with (
+                mock.patch.object(runner.os, "open", return_value=9),
+                mock.patch.object(
+                    runner.os, "read", side_effect=[raw, b""]
+                ),
+                mock.patch.object(
+                    runner.os, "fstat", return_value=metadata
+                ),
+                mock.patch.object(runner.os, "close"),
+            ):
+                return runner.native_mount_topology(
+                    {"fixture": "/usr"}
+                )
+
+        with self.assertRaises(runner.RunnerError) as raised:
+            parse_mountinfo(b"malformed mountinfo\n")
+        self.assertEqual(
+            raised.exception.code, "NATIVE_MOUNTINFO_INVALID"
+        )
+        stacked = (
+            b"1 1 8:1 / / rw - ext4 /dev/a rw\n"
+            b"2 1 8:2 / / rw - ext4 /dev/b rw\n"
+        )
+        with self.assertRaises(runner.RunnerError) as raised:
+            parse_mountinfo(stacked)
+        self.assertEqual(
+            raised.exception.code, "NATIVE_STACKED_MOUNT_FORBIDDEN"
+        )
+
+    def test_r4_native_superset_rejects_first_second_scan_drift(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        second = copy.deepcopy(fixture["observed_entries"])
+        second[-1]["uid"] = 1
+        with (
+            mock.patch.object(
+                runner,
+                "GENERATED_NATIVE_OUTPUT_RULES",
+                fixture["rules"],
+            ),
+            mock.patch.object(
+                runner,
+                "expected_native_binding",
+                return_value=fixture["expected_binding"],
+            ),
+            self.assertRaises(runner.RunnerError) as raised,
+        ):
+            runner.native_presenter_superset_attestation(
+                expected_host=fixture["expected_host"],
+                expected_closure=fixture["expected_closure"],
+                observed_host=fixture["observed_host"],
+                observed_closure=fixture["observed_closure"],
+                archive_declared_paths=fixture[
+                    "archive_declared_paths"
+                ],
+                audit_paths=fixture["audit_paths"],
+                path_prestate=fixture["prestate"],
+                path_delta=fixture["delta"],
+                presenter_entries=fixture["presenter_entries"],
+                presenter_identities=fixture[
+                    "presenter_identities"
+                ],
+                payload_authority=fixture["payload_authority"],
+                generated_attestation=fixture[
+                    "generated_attestation"
+                ],
+                baseline_strong_entries=fixture[
+                    "baseline_entries"
+                ],
+                baseline_mount_topology=fixture[
+                    "mount_topology"
+                ],
+                observed_strong_entries=fixture[
+                    "observed_entries"
+                ],
+                observed_second_strong_entries=second,
+                observed_mount_topology=fixture[
+                    "mount_topology"
+                ],
+                reattested_at=fixture["immutable_union"][
+                    "reattested_at"
+                ],
+            )
+        self.assertEqual(
+            raised.exception.code,
+            "NATIVE_PRESENTER_DOUBLE_SCAN_MISMATCH",
+        )
+
+    def test_r4_generated_output_device_inode_joins_strong_evidence(
+        self,
+    ) -> None:
+        fixture = synthetic_native_superset_fixture()
+        with (
+            mock.patch.object(
+                runner,
+                "GENERATED_NATIVE_OUTPUT_RULES",
+                fixture["rules"],
+            ),
+            mock.patch.object(
+                runner,
+                "expected_native_binding",
+                return_value=fixture["expected_binding"],
+            ),
+            mock.patch.object(
+                runner,
+                "validate_presenter_native_payload_authority",
+                REAL_VALIDATE_PRESENTER_NATIVE_PAYLOAD_AUTHORITY,
+            ),
+            patch_native_payload_authority_binding(
+                fixture["payload_authority"]
+            ),
+        ):
+            self.assertEqual(
+                runner.validate_generated_native_output_attestation(
+                    fixture["generated_attestation"],
+                    fixture["payload_authority"],
+                    fixture["presenter_entries"],
+                    fixture["presenter_identities"],
+                ),
+                fixture["generated_attestation"],
+            )
+
+        for field in ("device", "inode"):
+            with self.subTest(field=field):
+                changed = copy.deepcopy(fixture)
+                output = changed["generated_attestation"]["records"][0][
+                    "output"
+                ]
+                output[field] += 100_000
+                changed["generated_attestation"][
+                    "records_sha256"
+                ] = runner.sha256_bytes(
+                    runner.canonical_bytes(
+                        changed["generated_attestation"]["records"]
+                    )
+                )
+                changed["companion"]["presenter"][
+                    "generated_attestation_sha256"
+                ] = runner.sha256_bytes(
+                    runner.canonical_bytes(
+                        changed["generated_attestation"]
+                    )
+                )
+                with self.assertRaises(runner.RunnerError):
+                    validate_synthetic_native_superset(
+                        changed["companion"], changed
+                    )
+
+    def test_r4_delta_device_inode_joins_strong_evidence(self) -> None:
+        fixture = synthetic_native_superset_fixture()
+        for field in ("device", "inode"):
+            with self.subTest(field=field):
+                changed = copy.deepcopy(fixture)
+                change = next(
+                    item
+                    for item in changed["delta"]["changes"]
+                    if item["path"].endswith(
+                        "fixture-presenter.cache"
+                    )
+                )
+                change["after"][field] += 100_000
+                after_by_path = {
+                    item["path"]: copy.deepcopy(item)
+                    for item in changed["prestate"]["records"]
+                }
+                for item in changed["delta"]["changes"]:
+                    after_by_path[item["path"]] = copy.deepcopy(
+                        item["after"]
+                    )
+                after_records = [
+                    after_by_path[path]
+                    for path in changed["audit_paths"]
+                ]
+                changed["delta"][
+                    "after_snapshot_sha256"
+                ] = runner.sha256_bytes(
+                    runner.canonical_bytes(after_records)
+                )
+                changed["companion"]["presenter"][
+                    "after_snapshot_sha256"
+                ] = changed["delta"]["after_snapshot_sha256"]
+                changed["companion"]["presenter"][
+                    "delta_sha256"
+                ] = runner.sha256_bytes(
+                    runner.canonical_bytes(changed["delta"])
+                )
+                with self.assertRaises(runner.RunnerError):
+                    validate_synthetic_native_superset(
+                        changed["companion"], changed
+                    )
+
     def test_maintainer_environment_path_is_fixed_not_empty(self) -> None:
         self.assertEqual(
             runner.MAINTAINER_SCRIPT_PATH,
@@ -9740,13 +11598,13 @@ class DeveloperRunnerTests(unittest.TestCase):
         identity = runner.ProcessIdentity(
             pid=123,
             start_ticks=456,
-            cgroup_path="/system.slice/expose-llp0151-r3-abcdefgh.service",
+            cgroup_path="/system.slice/expose-llp0151-r4-abcdefgh.service",
             executable="/fixture/bin",
             executable_device=1,
             executable_inode=2,
             executable_sha256="a" * 64,
             process_group=789,
-            unit="expose-llp0151-r3-abcdefgh",
+            unit="expose-llp0151-r4-abcdefgh",
         )
         signals: list[tuple[int, int]] = []
         with mock.patch.object(
@@ -9765,7 +11623,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9795,7 +11653,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0151-r3-abcdefgh",
+                unit="expose-llp0151-r4-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -9808,7 +11666,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0151-r3-abcdefgh",
+                "expose-llp0151-r4-abcdefgh",
             ],
             argv,
         )
@@ -9818,7 +11676,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0151-r3-abcdefgh",
+                "expose-llp0151-r4-abcdefgh",
             ]
         )
         kill_index = argv.index(
@@ -9827,14 +11685,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0151-r3-abcdefgh",
+                "expose-llp0151-r4-abcdefgh",
             ]
         )
         graceful_index = argv.index(
             [
                 "/usr/bin/systemctl",
                 "stop",
-                "expose-llp0151-r3-abcdefgh",
+                "expose-llp0151-r4-abcdefgh",
             ]
         )
         self.assertLess(graceful_index, term_index)
@@ -9843,13 +11701,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_accepts_systemd_released_control_group(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9885,13 +11743,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_records_present_empty_expected_cgroup(
         self,
     ) -> None:
-        unit = "expose-llp0151-r3-abcdefgh"
+        unit = "expose-llp0151-r4-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9944,7 +11802,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0151-r3-abcdefgh",
+                unit="expose-llp0151-r4-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -9957,7 +11815,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9967,7 +11825,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -10001,7 +11859,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.stop_presenter_unit(
                     executor,
                     systemctl=Path("/usr/bin/systemctl"),
-                    unit="expose-llp0151-r3-abcdefgh",
+                    unit="expose-llp0151-r4-abcdefgh",
                     cwd=Path("/fixture"),
                 )
         self.assertEqual(
@@ -10014,7 +11872,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0151-r3-abcdefgh",
+                "expose-llp0151-r4-abcdefgh",
             ],
             argv,
         )
@@ -10025,7 +11883,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -10035,7 +11893,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -10062,7 +11920,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0151-r3-abcdefgh",
+            unit="expose-llp0151-r4-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -10074,7 +11932,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -10084,7 +11942,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r4-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -10108,7 +11966,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0151-r3-abcdefgh",
+            unit="expose-llp0151-r4-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")

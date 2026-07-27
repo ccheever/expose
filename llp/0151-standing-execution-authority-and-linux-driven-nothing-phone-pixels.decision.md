@@ -5,6 +5,7 @@
 **Systems:** Governance, Execution, Product, Exact Native, Graphics, Nothing Phone
 **Author:** Charlie Cheever / Codex
 **Date:** 2026-07-26
+**Revised:** 2026-07-27
 **Related:** LLP 0001, LLP 0016, LLP 0126, LLP 0137, LLP 0141, LLP 0142, LLP 0143, LLP 0147, LLP 0148, LLP 0149, LLP 0150
 
 ## Summary
@@ -150,6 +151,73 @@ A named machine-reviewed execution profile is a versioned identifier for a
 bounded implementation, command/evidence contract, and claim limit that
 reviewers have frozen together. It is provenance for one class of routine
 transactions, not an LLP lifecycle status or an agent-created acceptance.
+
+## Ubuntu R4 presenter-superset successor
+
+The current routine successor profile is
+`ubuntu-exact-pixel-v5-presenter-superset-v4`. It exists to produce one
+Ubuntu `DeveloperPixelProof` run before the next physical-device tranche. It
+does not reopen LLP 0150, consume a second LLP 0150 slot, claim LLP 0143
+admission, or earn on-device credit.
+
+The failed R3 root
+`/home/ccheever/expose-build/llp0151-r3/20260727T095012Z` is historical
+evidence. R3 correctly stopped because installing the fixed presenter package
+set expanded paths inside the broad native closure roots. Its evidence showed
+an exact 389-path addition and no changed or removed V5 path; that observation
+does not retroactively authorize the additions.
+
+R4 replaces that inadequate equality test with this fail-closed transaction:
+
+1. physically capture the exact V5 native closure, including file bytes,
+   symlink targets, modes, UID/GID, link counts, Linux extended attributes,
+   device/inode identities, and the mount topology for every root;
+2. before package mutation, parse the complete filesystem tar stream from
+   each of the fixed 159 presenter packages, including explicitly decoded and
+   bounded GNU long-name/link records, and reconstruct both the complete
+   17,354-path archive union and the 391-entry native-root authority;
+3. bind that reconstruction to the twice-reproduced canonical control report
+   and its source-pinned payload, declared-path, and maintainer-control
+   identities in the runner;
+4. admit a preexisting overlap only when it is an exact V5 directory; require
+   every absent-before payload object to appear with the reviewed type,
+   bytes/target, mode, root ownership, fresh unique inode, single link where
+   applicable, and no extended attributes;
+5. admit only the three reviewed maintainer-generated caches in addition to
+   package payload objects, after binding their control scripts, generators,
+   exact input sets, and output identities;
+6. prove the pathname snapshot, package delta, generated-output attestation,
+   strong scan, closure recapture, and mount device identities describe the
+   same objects, then repeat the full strong scan and require byte-for-byte
+   equality; and
+7. run the terminal evidence validator on that companion before every
+   transaction-admitted post-mutation display session can begin. The earlier
+   automated Session A remains on exact, physically re-attested V5 and does
+   not consume the presenter superset.
+
+The three generated caches were independently reproduced on
+`expo-build-1000` without altering the live native tree. GDK Pixbuf and GIO
+were regenerated into temporary paths. GTK's exact `--update-cache` command
+was run against temporary backing files in a private mount namespace. All
+three results matched the installed outputs byte-for-byte:
+
+| Output | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `gdk-pixbuf-2.0/2.10.0/loaders.cache` | 2,582 | `d7ee1d2443317c87d76fb3f0c7452d22c52cb76434a978b336060ad1cbb67432` |
+| `gio/modules/giomodule.cache` | 39 | `58a30f87703d65521c086359252484420f879eb5c18991bc17e994097d32f6fb` |
+| `gtk-3.0/3.0.0/immodules.cache` | 2,091 | `b7a3ad5b167d3c7f87c38fd3c94941a58b87fd36c507c1e61610d25fb543acb7` |
+
+The canonical control authority was also reproduced twice from the same
+fixed 159 `.deb` files with identical full bytes. The digests and byte counts
+are machine provenance recorded in the implementation; they do not require a
+new owner utterance under this Decision.
+
+R4 may execute only after the dedicated machine is restored to and physically
+proves the exact V5 baseline. Package removal and trigger draining used for
+that restoration must be scoped to the fixed presenter package transaction
+and followed by exact dpkg-state and full native-closure comparison. If exact
+V5 cannot be restored, agents use a fresh isolated machine or stop; they do
+not weaken the baseline.
 
 ## Immediate product outcome
 

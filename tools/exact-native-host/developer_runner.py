@@ -25,6 +25,7 @@ import ctypes
 import errno
 import fcntl
 import hashlib
+import io
 import json
 import os
 import pwd
@@ -35,11 +36,14 @@ import socket
 import stat
 import subprocess
 import sys
+import tarfile
+import tempfile
+import threading
 import time
 import types
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Mapping, MutableSequence, Sequence
 
 
@@ -67,7 +71,7 @@ PRESENTER_MANIFEST = Path(
 )
 
 AUTHORITY_FORMAT = "expose-standing-execution-authority-v1"
-EXECUTION_PROFILE = "ubuntu-exact-pixel-retry-after-llp0150-v3"
+EXECUTION_PROFILE = "ubuntu-exact-pixel-v5-presenter-superset-v4"
 EVIDENCE_SCHEMA_PROFILE = {
     "artifact_schema": "expose-developer-pixel-evidence-v2",
     "boundary_schema": "expose-offline-boundary-v2",
@@ -80,11 +84,11 @@ EVIDENCE_SCHEMA_PROFILE = {
     "receipt_boundary_projection": "legacy-v1-handshake-fields-only",
     "status": "VERSIONED_SUCCESSOR",
 }
-GOVERNING_DECISION_BLOB = "dfd35b634e975341a5e66ae1ea7bb15a81914e1c"
+GOVERNING_DECISION_BLOB = "dd5918d8dc0cb7ef0ab64fd7a75c7cb0a97f8b66"
 GOVERNING_DECISION_SHA256 = (
-    "236071f4149d1f156293ccb3a81f77e609033ce6b046278b052237767133d858"
+    "e8c25f34438e746d12f8c10d3ae0122bc4b7786d23e0467de4d2ed6c3f9f68e5"
 )
-GOVERNING_DECISION_SIZE = 10_685
+GOVERNING_DECISION_SIZE = 14_586
 LLP0150_PLAN_BLOB = "1e593d9a8d0f5528f5de3812a3f8fe84457a1609"
 LLP0150_PLAN_SHA256 = "fc7a0d97b9639f01f1d7d8e517d672c9508bbd4c9699e8a2e722def525e21670"
 LLP0150_PLAN_SIZE = 28_809
@@ -231,6 +235,232 @@ PRESENTER_MANIFEST_SIZE = 17_883
 PRESENTER_ENTRY_COUNT = 159
 PRESENTER_PAYLOAD_BYTES = 89_450_494
 PRESENTER_FORMAT = "expose-developer-presenter-deb-closure-v1"
+# @ref LLP 0151#ubuntu-r4-presenter-superset-successor — these canonical
+# authorities were independently reproduced twice from the fixed 159-deb set
+# before mutation. Structural self-consistency alone cannot admit a coherent
+# rewrite of the package path/payload/control universe.
+PRESENTER_CONTROL_REPORT_V3_SIZE = 4_558_461
+PRESENTER_CONTROL_REPORT_V3_SHA256 = (
+    "e9f707f308a80c968a28b64abc2677147b3da2b3884bccb11b860f9af8b2463e"
+)
+PRESENTER_NATIVE_PAYLOAD_AUTHORITY_SIZE = 2_398_426
+PRESENTER_NATIVE_PAYLOAD_AUTHORITY_SHA256 = (
+    "fb6ffa371b1bcbb2b667858bb29584598b084bf9704ae386df93fbc248e4fdeb"
+)
+PRESENTER_GENERATED_CONTROL_AUTHORITY_SIZE = 1_053
+PRESENTER_GENERATED_CONTROL_AUTHORITY_SHA256 = (
+    "4272ea5fd8eb53fff572ded583a8b73510d9ea5f1546d35b26716bc34cc06a15"
+)
+PRESENTER_DECLARED_PATH_AUTHORITY_SIZE = 2_137_501
+PRESENTER_DECLARED_PATH_AUTHORITY_SHA256 = (
+    "acbcb31f39f5d76c8c746dc1022a99e623e8aaba5f891dab41d45db3215a6d19"
+)
+GENERATED_NATIVE_OUTPUT_RULES = (
+    {
+        "control_files": (
+            {
+                "mode": 0o755,
+                "path": (
+                    "/var/lib/dpkg/info/"
+                    "libgdk-pixbuf-2.0-0:amd64.postinst"
+                ),
+                "sha256": (
+                    "3fcf1465fb9acc0bd2e04ad5ada30ef21fd30647401125b8110f00065daa399c"
+                ),
+                "size": 1_079,
+            },
+            {
+                "mode": 0o644,
+                "path": (
+                    "/var/lib/dpkg/info/"
+                    "libgdk-pixbuf-2.0-0:amd64.triggers"
+                ),
+                "sha256": (
+                    "b10fc7a20701b6d5d8c2654549491887ea1cb04d0d7d48cbe6eeacc128ba963c"
+                ),
+                "size": 204,
+            },
+        ),
+        "generator": {
+            "mode": 0o755,
+            "path": (
+                "/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/"
+                "gdk-pixbuf-query-loaders"
+            ),
+            "sha256": (
+                "ba11ad551ee5b33a8c7bddb8a19fec4d4b54c76537360679efc69b3390608971"
+            ),
+            "size": 14_656,
+        },
+        "input_set": {
+            "count": 11,
+            "directory": (
+                "/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/"
+                "2.10.0/loaders"
+            ),
+            "legacy_directory": "/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders",
+            "sha256": (
+                "4abdee9263c9e3f6714bfeac22e2cb631af1e294e280ebfb6d15a5bdac55ef74"
+            ),
+        },
+        "output": {
+            "mode": 0o644,
+            "path": (
+                "/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/"
+                "2.10.0/loaders.cache"
+            ),
+            "sha256": (
+                "d7ee1d2443317c87d76fb3f0c7452d22c52cb76434a978b336060ad1cbb67432"
+            ),
+            "size": 2_582,
+        },
+        "owner": {
+            "architecture": "amd64",
+            "filename": (
+                "libgdk-pixbuf-2.0-0_"
+                "2.42.10+dfsg-3ubuntu3.3_amd64.deb"
+            ),
+            "package": "libgdk-pixbuf-2.0-0",
+            "version": "2.42.10+dfsg-3ubuntu3.3",
+        },
+        "role": "gdk-pixbuf-loaders-cache",
+    },
+    {
+        "control_files": (
+            {
+                "mode": 0o755,
+                "path": (
+                    "/var/lib/dpkg/info/"
+                    "libglib2.0-0t64:amd64.postinst"
+                ),
+                "sha256": (
+                    "70a55b455c9ce54a969b31f7754cdcb09d2ce7c9ddc149b1b6ac51b631d3fe73"
+                ),
+                "size": 1_088,
+            },
+            {
+                "mode": 0o644,
+                "path": (
+                    "/var/lib/dpkg/info/"
+                    "libglib2.0-0t64:amd64.triggers"
+                ),
+                "sha256": (
+                    "274d9375bb2f8eacac4e7d2aae3934fa6ce87d3081ec7fa1c6098a51b4913990"
+                ),
+                "size": 173,
+            },
+        ),
+        "generator": {
+            "mode": 0o755,
+            "path": (
+                "/usr/lib/x86_64-linux-gnu/glib-2.0/"
+                "gio-querymodules"
+            ),
+            "sha256": (
+                "3c33fd53724ceaf6dbe213e149ba6e1bfc19054b2a3d646947d996d876864592"
+            ),
+            "size": 18_744,
+        },
+        "input_set": {
+            "count": 1,
+            "directory": "/usr/lib/x86_64-linux-gnu/gio/modules",
+            "paths": (
+                "/usr/lib/x86_64-linux-gnu/gio/modules/"
+                "libdconfsettings.so",
+            ),
+            "sha256": (
+                "10fa604e138071406a01fcd49db05819dc88b905dc5f5d9946984d0887be6c29"
+            ),
+        },
+        "output": {
+            "mode": 0o644,
+            "path": (
+                "/usr/lib/x86_64-linux-gnu/gio/modules/"
+                "giomodule.cache"
+            ),
+            "sha256": (
+                "58a30f87703d65521c086359252484420f879eb5c18991bc17e994097d32f6fb"
+            ),
+            "size": 39,
+        },
+        "owner": {
+            "architecture": "amd64",
+            "package": "libglib2.0-0t64",
+            "version": "2.80.0-6ubuntu3.8",
+        },
+        "reviewed_input_owner_filename": (
+            "dconf-gsettings-backend_0.40.0-4ubuntu0.1_amd64.deb"
+        ),
+        "role": "gio-modules-cache",
+    },
+    {
+        "control_files": (
+            {
+                "mode": 0o755,
+                "path": (
+                    "/var/lib/dpkg/info/"
+                    "libgtk-3-0t64:amd64.postinst"
+                ),
+                "sha256": (
+                    "1fdb6efcc83add444246b5edc098bc1083e8c627e2fee4dffe23f0f8e6be21e4"
+                ),
+                "size": 475,
+            },
+            {
+                "mode": 0o644,
+                "path": (
+                    "/var/lib/dpkg/info/"
+                    "libgtk-3-0t64:amd64.triggers"
+                ),
+                "sha256": (
+                    "6a1ea56d65af0d4b85a9ba7741604af0069b1cf50ee16ea39582cfa7a8f644aa"
+                ),
+                "size": 142,
+            },
+        ),
+        "generator": {
+            "mode": 0o755,
+            "path": (
+                "/usr/lib/x86_64-linux-gnu/libgtk-3-0t64/"
+                "gtk-query-immodules-3.0"
+            ),
+            "sha256": (
+                "399e468aae8e855f78166a423247add2f463b1c7d88d1598c7e344d2230c9417"
+            ),
+            "size": 22_840,
+        },
+        "input_set": {
+            "count": 13,
+            "directory": (
+                "/usr/lib/x86_64-linux-gnu/gtk-3.0/"
+                "3.0.0/immodules"
+            ),
+            "sha256": (
+                "0e9925c51430bc0f4103372367060cba487d0e39843b9f62458000c1d17c9c5e"
+            ),
+        },
+        "output": {
+            "mode": 0o644,
+            "path": (
+                "/usr/lib/x86_64-linux-gnu/gtk-3.0/"
+                "3.0.0/immodules.cache"
+            ),
+            "sha256": (
+                "b7a3ad5b167d3c7f87c38fd3c94941a58b87fd36c507c1e61610d25fb543acb7"
+            ),
+            "size": 2_091,
+        },
+        "owner": {
+            "architecture": "amd64",
+            "filename": (
+                "libgtk-3-0t64_3.24.41-4ubuntu1.3_amd64.deb"
+            ),
+            "package": "libgtk-3-0t64",
+            "version": "3.24.41-4ubuntu1.3",
+        },
+        "role": "gtk-immodules-cache",
+    },
+)
 UBUNTU_HOST_ID = "expo-build-1000-x86_64-unknown-linux-gnu"
 UBUNTU_TARGET = "x86_64-unknown-linux-gnu"
 BUILD_USER = "ccheever"
@@ -316,6 +546,20 @@ SUCCESS_REATTESTATION_ARTIFACTS = (
     "reattest-after-self-checks.v1.json",
     "reattest-after-session-a.v1.json",
     "reattest-after-session-b.v1.json",
+)
+SUCCESS_NATIVE_SUPERSET_ARTIFACT_PAIRS = (
+    (
+        "native-postpresenter-superset-after-mutation.v1.json",
+        "reattest-after-presenter-mutation.v1.json",
+    ),
+    (
+        "native-postpresenter-superset-after-presenter.v1.json",
+        "reattest-after-presenter.v1.json",
+    ),
+    (
+        "native-postpresenter-superset-after-session-b.v1.json",
+        "reattest-after-session-b.v1.json",
+    ),
 )
 IMMUTABLE_UNION_KEYS = (
     "Exact",
@@ -444,14 +688,15 @@ PACKAGE_VERSION = re.compile(r"^[!-~]+$")
 PACKAGE_ARCH = re.compile(r"^(?:all|amd64)$")
 DISPLAY_PATTERN = re.compile(r"^:([1-9][0-9]*)$")
 RFB_PORT_PATTERN = re.compile(r"^(?:[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
-UNIT_PATTERN = re.compile(r"^expose-llp0151-r3-[a-z0-9-]{8,78}$")
+UNIT_PATTERN = re.compile(r"^expose-llp0151-r4-[a-z0-9-]{8,78}$")
 TRANSACTION_PATTERN = re.compile(r"^[0-9a-f]{16}$")
-TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R3_TRANSIENT_UNIT"
-PREDECESSOR_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT"
-EARLIER_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
+TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R4_TRANSIENT_UNIT"
+PREDECESSOR_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R3_TRANSIENT_UNIT"
+EARLIER_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT"
+INITIAL_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
 LEGACY_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0150_TRANSIENT_UNIT"
 ROOT_CONTROL_PARENT = Path("/var/lib")
-ROOT_CONTROL_PREFIX = "expose-llp0151-r3-"
+ROOT_CONTROL_PREFIX = "expose-llp0151-r4-"
 ROOT_CONTROL_PATH_PATTERN = re.compile(
     re.escape(str(ROOT_CONTROL_PARENT / ROOT_CONTROL_PREFIX))
     + r"([0-9a-f]{16})"
@@ -600,13 +845,13 @@ def load_local_module(
 
 
 acquire = load_local_module(
-    "llp0151_r3_acquire_helpers",
+    "llp0151_r4_acquire_helpers",
     ROOT / "acquire.py",
     ACQUIRE_PROGRAM_SIZE,
     ACQUIRE_PROGRAM_SHA256,
 )
 capture = load_local_module(
-    "llp0151_r3_capture_helpers",
+    "llp0151_r4_capture_helpers",
     ROOT / "capture_toolchain.py",
     CAPTURE_PROGRAM_SIZE,
     CAPTURE_PROGRAM_SHA256,
@@ -2077,6 +2322,2884 @@ def verify_native_closure(
     return selected[0]
 
 
+def _native_closure_reference(entry: Mapping[str, Any]) -> str:
+    return f"{entry['root']}:{entry['path']}"
+
+
+def _native_closure_absolute_path(
+    entry: Mapping[str, Any], roots: Mapping[str, Any]
+) -> str:
+    root = roots.get(entry.get("root"))
+    require(
+        isinstance(root, str)
+        and Path(root).is_absolute()
+        and isinstance(entry.get("path"), str),
+        "NATIVE_PRESENTER_ENTRY_INVALID",
+        "native-closure-verification",
+        {"absolute_root_and_logical_path": True},
+        {"entry": entry},
+    )
+    relative = str(entry["path"])
+    path = Path(root) if relative == "." else Path(root) / relative
+    return str(path)
+
+
+def _presenter_record_as_native_entry(
+    record: Mapping[str, Any],
+    *,
+    root: str,
+    relative: str,
+) -> dict[str, Any]:
+    common = {
+        "mode": record.get("mode"),
+        "path": relative,
+        "root": root,
+    }
+    kind = record.get("kind")
+    if kind == "directory":
+        return {**common, "type": "directory"}
+    if kind == "regular":
+        return {
+            **common,
+            "sha256": record.get("sha256"),
+            "size": record.get("size"),
+            "type": "regular",
+        }
+    if kind == "symlink":
+        return {
+            **common,
+            "target": record.get("target"),
+            "type": "symlink",
+        }
+    fail(
+        "NATIVE_PRESENTER_ADDITION_TYPE_INVALID",
+        "native-closure-verification",
+        {"kind": ["directory", "regular", "symlink"]},
+        {"kind": kind, "path": record.get("path")},
+    )
+
+
+def _native_root_reference_for_path(
+    path: str, roots: Mapping[str, Any]
+) -> tuple[str, str] | None:
+    candidate = Path(path)
+    matches: list[tuple[str, str]] = []
+    for name, raw_root in roots.items():
+        if not isinstance(name, str) or not isinstance(raw_root, str):
+            continue
+        root = Path(raw_root)
+        if candidate == root:
+            matches.append((name, "."))
+        elif root in candidate.parents:
+            matches.append((name, candidate.relative_to(root).as_posix()))
+    require(
+        len(matches) <= 1,
+        "NATIVE_PRESENTER_ROOT_OVERLAP",
+        "native-closure-verification",
+        {"matching_roots": "zero_or_one"},
+        {"path": path, "matches": matches},
+    )
+    return matches[0] if matches else None
+
+
+def _native_host_without_closure(value: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: item for key, item in value.items() if key != "closure"}
+
+
+def _fd_stability_identity(metadata: os.stat_result) -> tuple[int, ...]:
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_mode,
+        metadata.st_uid,
+        metadata.st_gid,
+        metadata.st_nlink,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
+
+
+def _decode_mountinfo_path(value: str) -> str:
+    try:
+        return re.sub(
+            r"\\([0-7]{3})",
+            lambda match: chr(int(match.group(1), 8)),
+            value,
+        )
+    except (ValueError, OverflowError) as exc:
+        fail(
+            "NATIVE_MOUNTINFO_INVALID",
+            "native-closure-verification",
+            {"octal_escapes": "valid"},
+            {"error": str(exc)[:MAX_ERROR_BYTES], "value": value[:512]},
+        )
+
+
+def native_mount_topology(
+    roots: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Bind every captured root to one stable mount and reject nested mounts."""
+
+    try:
+        descriptor = os.open(
+            "/proc/self/mountinfo",
+            os.O_RDONLY
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0),
+        )
+        try:
+            before = os.fstat(descriptor)
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                chunk = os.read(
+                    descriptor,
+                    min(READ_CHUNK, MAX_OUTPUT_BYTES + 1 - total),
+                )
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+                if total > MAX_OUTPUT_BYTES:
+                    break
+            after = os.fstat(descriptor)
+        finally:
+            os.close(descriptor)
+        require(
+            stat.S_ISREG(before.st_mode)
+            and _fd_stability_identity(before)
+            == _fd_stability_identity(after)
+            and total <= MAX_OUTPUT_BYTES,
+            "NATIVE_MOUNTINFO_UNREADABLE",
+            "native-closure-verification",
+            {"stable_bounded_regular": True},
+            {"bytes": total},
+        )
+        raw = b"".join(chunks)
+        text = raw.decode("utf-8")
+    except (OSError, UnicodeError, RunnerError) as exc:
+        fail(
+            "NATIVE_MOUNTINFO_UNREADABLE",
+            "native-closure-verification",
+            {"proc_self_mountinfo": "readable UTF-8"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    mounts: list[dict[str, Any]] = []
+    for line in text.splitlines():
+        left, separator, right = line.partition(" - ")
+        left_fields = left.split()
+        right_fields = right.split()
+        require(
+            separator == " - "
+            and len(left_fields) >= 6
+            and len(right_fields) >= 3
+            and left_fields[0].isdigit()
+            and left_fields[1].isdigit()
+            and re.fullmatch(r"[0-9]+:[0-9]+", left_fields[2])
+            is not None,
+            "NATIVE_MOUNTINFO_INVALID",
+            "native-closure-verification",
+            {"canonical_mountinfo_line": True},
+            {"line": line[:512]},
+        )
+        mount_point = _decode_mountinfo_path(left_fields[4])
+        mount_root = _decode_mountinfo_path(left_fields[3])
+        filesystem = right_fields[0]
+        source = _decode_mountinfo_path(right_fields[1])
+        require(
+            Path(mount_point).is_absolute()
+            and os.path.normpath(mount_point) == mount_point,
+            "NATIVE_MOUNTINFO_INVALID",
+            "native-closure-verification",
+            {"canonical_absolute_mount_point": True},
+            {"mount_point": mount_point},
+        )
+        require(
+            Path(mount_root).is_absolute()
+            and os.path.normpath(mount_root) == mount_root
+            and all(
+                isinstance(field, str)
+                and 0 < len(field) <= 4_096
+                and "\0" not in field
+                for field in (
+                    filesystem,
+                    mount_point,
+                    mount_root,
+                    source,
+                )
+            ),
+            "NATIVE_MOUNTINFO_INVALID",
+            "native-closure-verification",
+            {
+                "bounded_nul_free_fields": True,
+                "canonical_absolute_mount_root": True,
+            },
+            {
+                "filesystem": filesystem[:512],
+                "mount_root": mount_root[:512],
+                "source": source[:512],
+            },
+        )
+        mounts.append(
+            {
+                "filesystem": filesystem,
+                "major_minor": left_fields[2],
+                "mount_id": int(left_fields[0]),
+                "mount_point": mount_point,
+                "mount_root": mount_root,
+                "parent_id": int(left_fields[1]),
+                "source": source,
+            }
+        )
+    records: list[dict[str, Any]] = []
+    nested: list[dict[str, str]] = []
+    for root_name, raw_root in sorted(roots.items()):
+        require(
+            isinstance(root_name, str)
+            and isinstance(raw_root, str)
+            and Path(raw_root).is_absolute(),
+            "NATIVE_MOUNTINFO_ROOT_INVALID",
+            "native-closure-verification",
+            {"absolute_roots": True},
+            {"root": root_name, "path": raw_root},
+        )
+        root = Path(raw_root)
+        containing = [
+            mount
+            for mount in mounts
+            if (
+                root == Path(mount["mount_point"])
+                or Path(mount["mount_point"]) in root.parents
+            )
+        ]
+        require(
+            bool(containing),
+            "NATIVE_MOUNTINFO_ROOT_UNMAPPED",
+            "native-closure-verification",
+            {"root": root_name, "containing_mount": True},
+            {"path": raw_root},
+        )
+        deepest_length = max(
+            len(Path(mount["mount_point"]).parts)
+            for mount in containing
+        )
+        deepest = [
+            mount
+            for mount in containing
+            if len(Path(mount["mount_point"]).parts)
+            == deepest_length
+        ]
+        require(
+            len(deepest) == 1,
+            "NATIVE_STACKED_MOUNT_FORBIDDEN",
+            "native-closure-verification",
+            {"root": root_name, "deepest_mount_count": 1},
+            {
+                "path": raw_root,
+                "mounts": deepest,
+                "deepest_mount_count": len(deepest),
+            },
+        )
+        selected = deepest[0]
+        records.append({"root": root_name, **selected})
+        nested.extend(
+            {
+                "mount_point": mount["mount_point"],
+                "root": root_name,
+            }
+            for mount in mounts
+            if root in Path(mount["mount_point"]).parents
+        )
+    require(
+        not nested,
+        "NATIVE_NESTED_MOUNT_FORBIDDEN",
+        "native-closure-verification",
+        {"nested_mounts": []},
+        {"nested_mounts": nested[:32], "count": len(nested)},
+    )
+    return {
+        "format": "expose-native-mount-topology-v1",
+        "records": records,
+        "records_sha256": sha256_bytes(canonical_bytes(records)),
+        "root_count": len(records),
+        "status": "PASS",
+    }
+
+
+def validate_native_mount_topology(
+    value: Any,
+    *,
+    roots: Mapping[str, Any],
+) -> dict[str, Any]:
+    records = value.get("records") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "format",
+            "records",
+            "records_sha256",
+            "root_count",
+            "status",
+        }
+        and value.get("format") == "expose-native-mount-topology-v1"
+        and value.get("status") == "PASS"
+        and isinstance(records, list)
+        and value.get("root_count") == len(roots)
+        and len(records) == len(roots)
+        and all(isinstance(record, dict) for record in records)
+        and [record.get("root") for record in records]
+        == sorted(roots)
+        and all(
+            set(record)
+            == {
+                "filesystem",
+                "major_minor",
+                "mount_id",
+                "mount_point",
+                "mount_root",
+                "parent_id",
+                "root",
+                "source",
+            }
+            and _positive_integer(record.get("mount_id"))
+            and _positive_integer(record.get("parent_id"))
+            and isinstance(record.get("filesystem"), str)
+            and bool(record["filesystem"])
+            and len(record["filesystem"]) <= 4_096
+            and "\0" not in record["filesystem"]
+            and isinstance(record.get("major_minor"), str)
+            and re.fullmatch(r"[0-9]+:[0-9]+", record["major_minor"])
+            is not None
+            and isinstance(record.get("mount_point"), str)
+            and len(record["mount_point"]) <= 4_096
+            and "\0" not in record["mount_point"]
+            and Path(record["mount_point"]).is_absolute()
+            and os.path.normpath(record["mount_point"])
+            == record["mount_point"]
+            and isinstance(record.get("mount_root"), str)
+            and 0 < len(record["mount_root"]) <= 4_096
+            and "\0" not in record["mount_root"]
+            and Path(record["mount_root"]).is_absolute()
+            and os.path.normpath(record["mount_root"])
+            == record["mount_root"]
+            and isinstance(record.get("source"), str)
+            and 0 < len(record["source"]) <= 4_096
+            and "\0" not in record["source"]
+            and (
+                Path(roots[record["root"]])
+                == Path(record["mount_point"])
+                or Path(record["mount_point"])
+                in Path(roots[record["root"]]).parents
+            )
+            for record in records
+        )
+        and value.get("records_sha256")
+        == sha256_bytes(canonical_bytes(records))
+    )
+    require(
+        valid,
+        "NATIVE_MOUNT_TOPOLOGY_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"exact_root_mount_topology": True},
+        {"value": value},
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
+def require_strong_devices_match_mount_topology(
+    entries: Sequence[Mapping[str, Any]],
+    mount_topology: Mapping[str, Any],
+    *,
+    phase: str,
+) -> None:
+    records = mount_topology.get("records")
+    devices: dict[str, int] = {}
+    if isinstance(records, list):
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            major_minor = record.get("major_minor")
+            root = record.get("root")
+            if not isinstance(major_minor, str) or not isinstance(root, str):
+                continue
+            try:
+                major_text, minor_text = major_minor.split(":", 1)
+                devices[root] = os.makedev(
+                    int(major_text), int(minor_text)
+                )
+            except (AttributeError, OSError, ValueError):
+                devices.clear()
+                break
+    mismatches = [
+        {
+            "device": entry.get("device"),
+            "expected_device": devices.get(str(entry.get("root"))),
+            "path": (
+                f"{entry.get('root')}:{entry.get('path')}"
+            ),
+        }
+        for entry in entries
+        if (
+            not isinstance(entry, Mapping)
+            or entry.get("root") not in devices
+            or entry.get("device") != devices.get(str(entry.get("root")))
+        )
+    ]
+    require(
+        len(devices) == len(mount_topology.get("records", []))
+        and not mismatches,
+        "NATIVE_STRONG_SCAN_DEVICE_MOUNT_MISMATCH",
+        phase,
+        {"entry_device": "exact mount major:minor device"},
+        {"mismatches": mismatches[:32]},
+    )
+
+
+def _read_xattrs(
+    *,
+    descriptor: int | None,
+    path: str | None,
+    label: str,
+) -> list[dict[str, Any]]:
+    """Read an exact bounded Linux xattr projection without dereferencing links."""
+
+    require(
+        sys.platform.startswith("linux")
+        and ((descriptor is None) != (path is None)),
+        "NATIVE_XATTR_API_UNAVAILABLE",
+        "native-closure-verification",
+        {"linux_xattr_api": True, "one_locator": True},
+        {"platform": sys.platform, "label": label},
+    )
+    libc = ctypes.CDLL(None, use_errno=True)
+    list_function = (
+        libc.flistxattr if descriptor is not None else libc.llistxattr
+    )
+    get_function = (
+        libc.fgetxattr if descriptor is not None else libc.lgetxattr
+    )
+    locator: Any = descriptor if descriptor is not None else os.fsencode(path)
+
+    def call_list(buffer: Any, size: int) -> int:
+        result = list_function(locator, buffer, size)
+        if result < 0:
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error))
+        return int(result)
+
+    try:
+        names_size = call_list(None, 0)
+        require(
+            0 <= names_size <= 64 * 1024,
+            "NATIVE_XATTR_SET_OVERSIZED",
+            "native-closure-verification",
+            {"maximum_name_bytes": 64 * 1024},
+            {"bytes": names_size, "label": label},
+        )
+        if names_size == 0:
+            return []
+        names_buffer = ctypes.create_string_buffer(names_size)
+        observed_names_size = call_list(names_buffer, names_size)
+        require(
+            observed_names_size == names_size,
+            "NATIVE_XATTR_SET_RACED",
+            "native-closure-verification",
+            {"stable_name_bytes": names_size},
+            {"bytes": observed_names_size, "label": label},
+        )
+        raw_names = names_buffer.raw[:names_size]
+        name_bytes = raw_names.rstrip(b"\0").split(b"\0")
+        require(
+            b"\0".join(name_bytes) + b"\0" == raw_names
+            and len(name_bytes) == len(set(name_bytes))
+            and all(name_bytes),
+            "NATIVE_XATTR_SET_INVALID",
+            "native-closure-verification",
+            {"unique_names": True},
+            {"label": label},
+        )
+        name_bytes.sort()
+        records: list[dict[str, Any]] = []
+        total_value_bytes = 0
+        for raw_name in name_bytes:
+            try:
+                name = raw_name.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                fail(
+                    "NATIVE_XATTR_NAME_INVALID",
+                    "native-closure-verification",
+                    {"utf8_name": True},
+                    {"error": str(exc)[:MAX_ERROR_BYTES], "label": label},
+                )
+            name_argument = ctypes.c_char_p(raw_name)
+            value_size = get_function(
+                locator, name_argument, None, 0
+            )
+            if value_size < 0:
+                error = ctypes.get_errno()
+                raise OSError(error, os.strerror(error))
+            total_value_bytes += int(value_size)
+            require(
+                0 <= value_size <= MAX_INPUT_BYTES
+                and total_value_bytes <= MAX_INPUT_BYTES,
+                "NATIVE_XATTR_VALUE_OVERSIZED",
+                "native-closure-verification",
+                {"maximum_total_bytes": MAX_INPUT_BYTES},
+                {
+                    "label": label,
+                    "name": name,
+                    "size": value_size,
+                    "total": total_value_bytes,
+                },
+            )
+            value_buffer = ctypes.create_string_buffer(max(1, value_size))
+            observed_value_size = get_function(
+                locator,
+                name_argument,
+                value_buffer,
+                value_size,
+            )
+            if observed_value_size < 0:
+                error = ctypes.get_errno()
+                raise OSError(error, os.strerror(error))
+            require(
+                observed_value_size == value_size,
+                "NATIVE_XATTR_SET_RACED",
+                "native-closure-verification",
+                {"stable_value_bytes": value_size},
+                {
+                    "bytes": observed_value_size,
+                    "label": label,
+                    "name": name,
+                },
+            )
+            raw_value = value_buffer.raw[:value_size]
+            records.append(
+                {
+                    "name": name,
+                    "sha256": sha256_bytes(raw_value),
+                    "size": len(raw_value),
+                }
+            )
+        return records
+    except RunnerError:
+        raise
+    except (AttributeError, OSError) as exc:
+        fail(
+            "NATIVE_XATTR_READ_FAILED",
+            "native-closure-verification",
+            {"xattrs_readable": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES], "label": label},
+        )
+
+
+def _strong_native_entry(
+    *,
+    descriptor: int | None,
+    metadata: os.stat_result,
+    path: str,
+    root: str,
+    symlink_target: str | None = None,
+    xattrs: Sequence[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    common = {
+        "device": metadata.st_dev,
+        "gid": metadata.st_gid,
+        "inode": metadata.st_ino,
+        "mode": stat.S_IMODE(metadata.st_mode),
+        "nlink": metadata.st_nlink,
+        "path": path,
+        "root": root,
+        "uid": metadata.st_uid,
+        "xattrs": [dict(record) for record in xattrs],
+    }
+    if stat.S_ISDIR(metadata.st_mode):
+        return {**common, "type": "directory"}
+    if stat.S_ISREG(metadata.st_mode):
+        require(
+            descriptor is not None
+            and 0 <= metadata.st_size <= MAX_INPUT_BYTES,
+            "NATIVE_STRONG_SCAN_FILE_OVERSIZED",
+            "native-closure-verification",
+            {"maximum": MAX_INPUT_BYTES},
+            {"path": f"{root}:{path}", "size": metadata.st_size},
+        )
+        digest = hashlib.sha256()
+        size = 0
+        while True:
+            chunk = os.read(descriptor, READ_CHUNK)
+            if not chunk:
+                break
+            size += len(chunk)
+            require(
+                size <= MAX_INPUT_BYTES,
+                "NATIVE_STRONG_SCAN_FILE_OVERSIZED",
+                "native-closure-verification",
+                {"maximum": MAX_INPUT_BYTES},
+                {"path": f"{root}:{path}", "size": size},
+            )
+            digest.update(chunk)
+        return {
+            **common,
+            "sha256": digest.hexdigest(),
+            "size": size,
+            "type": "regular",
+        }
+    if stat.S_ISLNK(metadata.st_mode):
+        require(
+            isinstance(symlink_target, str),
+            "NATIVE_STRONG_SCAN_SYMLINK_INVALID",
+            "native-closure-verification",
+            {"target": "string"},
+            {"path": f"{root}:{path}"},
+        )
+        return {**common, "target": symlink_target, "type": "symlink"}
+    fail(
+        "NATIVE_STRONG_SCAN_SPECIAL_FILE",
+        "native-closure-verification",
+        {"types": ["directory", "regular", "symlink"]},
+        {
+            "mode": stat.S_IFMT(metadata.st_mode),
+            "path": f"{root}:{path}",
+        },
+    )
+
+
+def strong_scan_native_roots(
+    roots: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Scan every root through stable, no-follow descriptors."""
+
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — a pathname-only
+    # rescan cannot prove that the bytes hashed are still the admitted inode.
+    # Keep directory and file descriptors open, reject mount/device changes
+    # and hardlinks, and require same-fd identity before and after each read.
+    mount_topology_before = native_mount_topology(roots)
+    records: list[dict[str, Any]] = []
+    seen_inodes: dict[tuple[int, int], str] = {}
+
+    def admit_inode(metadata: os.stat_result, label: str) -> None:
+        inode_key = (metadata.st_dev, metadata.st_ino)
+        require(
+            inode_key not in seen_inodes,
+            "NATIVE_STRONG_SCAN_HARDLINK_FORBIDDEN",
+            "native-closure-verification",
+            {"all_entry_inodes": "unique"},
+            {
+                "path": label,
+                "prior_path": seen_inodes.get(inode_key),
+            },
+        )
+        seen_inodes[inode_key] = label
+
+    def visit_directory(
+        descriptor: int,
+        *,
+        root_name: str,
+        relative: str,
+        root_device: int,
+    ) -> None:
+        before = os.fstat(descriptor)
+        require(
+            stat.S_ISDIR(before.st_mode) and before.st_dev == root_device,
+            "NATIVE_STRONG_SCAN_MOUNT_OR_TYPE_CHANGED",
+            "native-closure-verification",
+            {"same_root_device": True, "type": "directory"},
+            {
+                "device": before.st_dev,
+                "path": f"{root_name}:{relative}",
+                "root_device": root_device,
+            },
+        )
+        admit_inode(before, f"{root_name}:{relative}")
+        records.append(
+            _strong_native_entry(
+                descriptor=descriptor,
+                metadata=before,
+                path=relative,
+                root=root_name,
+                xattrs=_read_xattrs(
+                    descriptor=descriptor,
+                    path=None,
+                    label=f"{root_name}:{relative}",
+                ),
+            )
+        )
+        try:
+            with os.scandir(descriptor) as iterator:
+                names = sorted(
+                    (entry.name for entry in iterator),
+                    key=os.fsencode,
+                )
+        except OSError as exc:
+            fail(
+                "NATIVE_STRONG_SCAN_READ_FAILED",
+                "native-closure-verification",
+                {"directory_readable": True},
+                {
+                    "error": str(exc)[:MAX_ERROR_BYTES],
+                    "path": f"{root_name}:{relative}",
+                },
+            )
+        for name in names:
+            child_relative = (
+                name if relative == "." else f"{relative}/{name}"
+            )
+            try:
+                capture.validate_logical_path(
+                    child_relative, "native strong-scan path"
+                )
+                first = os.stat(
+                    name, dir_fd=descriptor, follow_symlinks=False
+                )
+            except Exception as exc:
+                fail(
+                    "NATIVE_STRONG_SCAN_READ_FAILED",
+                    "native-closure-verification",
+                    {"entry_readable": True},
+                    {
+                        "error": str(exc)[:MAX_ERROR_BYTES],
+                        "path": f"{root_name}:{child_relative}",
+                    },
+                )
+            require(
+                first.st_dev == root_device,
+                "NATIVE_STRONG_SCAN_MOUNT_OR_TYPE_CHANGED",
+                "native-closure-verification",
+                {"same_root_device": True},
+                {
+                    "device": first.st_dev,
+                    "path": f"{root_name}:{child_relative}",
+                    "root_device": root_device,
+                },
+            )
+            if stat.S_ISDIR(first.st_mode):
+                flags = (
+                    os.O_RDONLY
+                    | getattr(os, "O_CLOEXEC", 0)
+                    | getattr(os, "O_DIRECTORY", 0)
+                    | getattr(os, "O_NOFOLLOW", 0)
+                    | getattr(os, "O_NONBLOCK", 0)
+                )
+                try:
+                    child_descriptor = os.open(
+                        name, flags, dir_fd=descriptor
+                    )
+                except OSError as exc:
+                    fail(
+                        "NATIVE_STRONG_SCAN_READ_FAILED",
+                        "native-closure-verification",
+                        {"directory_openable": True},
+                        {
+                            "error": str(exc)[:MAX_ERROR_BYTES],
+                            "path": f"{root_name}:{child_relative}",
+                        },
+                    )
+                try:
+                    opened = os.fstat(child_descriptor)
+                    require(
+                        _fd_stability_identity(first)
+                        == _fd_stability_identity(opened),
+                        "NATIVE_STRONG_SCAN_ENTRY_RACED",
+                        "native-closure-verification",
+                        {"lstat_open_identity": "exact"},
+                        {"path": f"{root_name}:{child_relative}"},
+                    )
+                    visit_directory(
+                        child_descriptor,
+                        root_name=root_name,
+                        relative=child_relative,
+                        root_device=root_device,
+                    )
+                finally:
+                    os.close(child_descriptor)
+            elif stat.S_ISREG(first.st_mode):
+                flags = (
+                    os.O_RDONLY
+                    | getattr(os, "O_CLOEXEC", 0)
+                    | getattr(os, "O_NOFOLLOW", 0)
+                    | getattr(os, "O_NONBLOCK", 0)
+                )
+                try:
+                    child_descriptor = os.open(
+                        name, flags, dir_fd=descriptor
+                    )
+                except OSError as exc:
+                    fail(
+                        "NATIVE_STRONG_SCAN_READ_FAILED",
+                        "native-closure-verification",
+                        {"regular_openable": True},
+                        {
+                            "error": str(exc)[:MAX_ERROR_BYTES],
+                            "path": f"{root_name}:{child_relative}",
+                        },
+                    )
+                try:
+                    opened = os.fstat(child_descriptor)
+                    require(
+                        _fd_stability_identity(first)
+                        == _fd_stability_identity(opened),
+                        "NATIVE_STRONG_SCAN_ENTRY_RACED",
+                        "native-closure-verification",
+                        {"lstat_open_identity": "exact"},
+                        {"path": f"{root_name}:{child_relative}"},
+                    )
+                    record = _strong_native_entry(
+                        descriptor=child_descriptor,
+                        metadata=opened,
+                        path=child_relative,
+                        root=root_name,
+                        xattrs=_read_xattrs(
+                            descriptor=child_descriptor,
+                            path=None,
+                            label=f"{root_name}:{child_relative}",
+                        ),
+                    )
+                    final = os.fstat(child_descriptor)
+                    require(
+                        _fd_stability_identity(opened)
+                        == _fd_stability_identity(final)
+                        and record["size"] == final.st_size,
+                        "NATIVE_STRONG_SCAN_ENTRY_RACED",
+                        "native-closure-verification",
+                        {"same_fd_pre_post_identity": "exact"},
+                        {"path": f"{root_name}:{child_relative}"},
+                    )
+                finally:
+                    os.close(child_descriptor)
+                require(
+                    first.st_nlink == 1,
+                    "NATIVE_STRONG_SCAN_HARDLINK_FORBIDDEN",
+                    "native-closure-verification",
+                    {"regular_nlink": 1},
+                    {
+                        "nlink": first.st_nlink,
+                        "path": f"{root_name}:{child_relative}",
+                    },
+                )
+                admit_inode(first, f"{root_name}:{child_relative}")
+                records.append(record)
+            elif stat.S_ISLNK(first.st_mode):
+                try:
+                    target = os.readlink(name, dir_fd=descriptor)
+                    symlink_xattrs = _read_xattrs(
+                        descriptor=None,
+                        path=f"/proc/self/fd/{descriptor}/{name}",
+                        label=f"{root_name}:{child_relative}",
+                    )
+                    final = os.stat(
+                        name, dir_fd=descriptor, follow_symlinks=False
+                    )
+                except OSError as exc:
+                    fail(
+                        "NATIVE_STRONG_SCAN_READ_FAILED",
+                        "native-closure-verification",
+                        {"stable_symlink": True},
+                        {
+                            "error": str(exc)[:MAX_ERROR_BYTES],
+                            "path": f"{root_name}:{child_relative}",
+                        },
+                    )
+                require(
+                    _fd_stability_identity(first)
+                    == _fd_stability_identity(final)
+                    and first.st_nlink == 1,
+                    "NATIVE_STRONG_SCAN_ENTRY_RACED",
+                    "native-closure-verification",
+                    {"stable_symlink": True, "nlink": 1},
+                    {
+                        "nlink": first.st_nlink,
+                        "path": f"{root_name}:{child_relative}",
+                    },
+                )
+                admit_inode(first, f"{root_name}:{child_relative}")
+                records.append(
+                    _strong_native_entry(
+                        descriptor=None,
+                        metadata=first,
+                        path=child_relative,
+                        root=root_name,
+                        symlink_target=target,
+                        xattrs=symlink_xattrs,
+                    )
+                )
+            else:
+                _strong_native_entry(
+                    descriptor=None,
+                    metadata=first,
+                    path=child_relative,
+                    root=root_name,
+                )
+            require(
+                len(records) <= 100_000,
+                "NATIVE_STRONG_SCAN_OVERSIZED",
+                "native-closure-verification",
+                {"maximum_entries": 100_000},
+                {"entries": len(records)},
+            )
+        after = os.fstat(descriptor)
+        require(
+            _fd_stability_identity(before)
+            == _fd_stability_identity(after),
+            "NATIVE_STRONG_SCAN_DIRECTORY_RACED",
+            "native-closure-verification",
+            {"same_fd_pre_post_identity": "exact"},
+            {"path": f"{root_name}:{relative}"},
+        )
+
+    for root_name, raw_root in sorted(roots.items()):
+        require(
+            isinstance(root_name, str)
+            and isinstance(raw_root, str)
+            and Path(raw_root).is_absolute(),
+            "NATIVE_STRONG_SCAN_ROOT_INVALID",
+            "native-closure-verification",
+            {"absolute_roots": True},
+            {"root": root_name, "path": raw_root},
+        )
+        root_path = Path(raw_root)
+        try:
+            first = root_path.lstat()
+        except OSError as exc:
+            fail(
+                "NATIVE_STRONG_SCAN_READ_FAILED",
+                "native-closure-verification",
+                {"root_readable": True},
+                {
+                    "error": str(exc)[:MAX_ERROR_BYTES],
+                    "root": root_name,
+                },
+            )
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
+        if stat.S_ISDIR(first.st_mode):
+            flags |= getattr(os, "O_DIRECTORY", 0)
+        try:
+            descriptor = os.open(root_path, flags)
+        except OSError as exc:
+            fail(
+                "NATIVE_STRONG_SCAN_READ_FAILED",
+                "native-closure-verification",
+                {"root_openable": True},
+                {
+                    "error": str(exc)[:MAX_ERROR_BYTES],
+                    "root": root_name,
+                },
+            )
+        try:
+            opened = os.fstat(descriptor)
+            require(
+                _fd_stability_identity(first)
+                == _fd_stability_identity(opened)
+                and (
+                    stat.S_ISDIR(opened.st_mode)
+                    or stat.S_ISREG(opened.st_mode)
+                ),
+                "NATIVE_STRONG_SCAN_ENTRY_RACED",
+                "native-closure-verification",
+                {"root_lstat_open_identity": "exact"},
+                {"root": root_name},
+            )
+            if stat.S_ISDIR(opened.st_mode):
+                visit_directory(
+                    descriptor,
+                    root_name=root_name,
+                    relative=".",
+                    root_device=opened.st_dev,
+                )
+            else:
+                record = _strong_native_entry(
+                    descriptor=descriptor,
+                    metadata=opened,
+                    path=".",
+                    root=root_name,
+                    xattrs=_read_xattrs(
+                        descriptor=descriptor,
+                        path=None,
+                        label=f"{root_name}:.",
+                    ),
+                )
+                final = os.fstat(descriptor)
+                require(
+                    _fd_stability_identity(opened)
+                    == _fd_stability_identity(final)
+                    and opened.st_nlink == 1,
+                    "NATIVE_STRONG_SCAN_ENTRY_RACED",
+                    "native-closure-verification",
+                    {"same_fd_pre_post_identity": "exact", "nlink": 1},
+                    {"root": root_name},
+                )
+                admit_inode(opened, f"{root_name}:.")
+                records.append(record)
+            try:
+                final_locator = root_path.lstat()
+                final_descriptor = os.fstat(descriptor)
+            except OSError as exc:
+                fail(
+                    "NATIVE_STRONG_SCAN_ROOT_LOCATOR_RACED",
+                    "native-closure-verification",
+                    {"root_locator_identity": "stable"},
+                    {
+                        "error": str(exc)[:MAX_ERROR_BYTES],
+                        "root": root_name,
+                    },
+                )
+            require(
+                _fd_stability_identity(final_locator)
+                == _fd_stability_identity(final_descriptor),
+                "NATIVE_STRONG_SCAN_ROOT_LOCATOR_RACED",
+                "native-closure-verification",
+                {"root_locator_identity": "same_open_inode"},
+                {"root": root_name},
+            )
+        finally:
+            os.close(descriptor)
+    records.sort(key=lambda item: (item["root"], item["path"]))
+    mount_topology_after = native_mount_topology(roots)
+    require(
+        mount_topology_after == mount_topology_before,
+        "NATIVE_MOUNT_TOPOLOGY_CHANGED_DURING_SCAN",
+        "native-closure-verification",
+        mount_topology_before,
+        mount_topology_after,
+    )
+    return records
+
+
+def _strong_native_closure_projection(
+    record: Mapping[str, Any],
+) -> dict[str, Any]:
+    fields = {"mode", "path", "root", "type"}
+    if record.get("type") == "regular":
+        fields |= {"sha256", "size"}
+    elif record.get("type") == "symlink":
+        fields.add("target")
+    return {key: record[key] for key in fields}
+
+
+def validate_strong_native_scan_against_closure(
+    records: Sequence[Mapping[str, Any]],
+    closure: Mapping[str, Any],
+    *,
+    phase: str,
+) -> None:
+    expected_entries, _ = capture.validate_closure_manifest(
+        closure, require_physical_roots=False
+    )
+    references = [
+        _native_closure_reference(record) for record in records
+    ]
+    require(
+        references == sorted(set(references))
+        and len(records) == len(expected_entries),
+        "NATIVE_STRONG_SCAN_REFERENCE_SET_INVALID",
+        phase,
+        {
+            "canonical_unique_references": True,
+            "entry_count": len(expected_entries),
+        },
+        {
+            "entry_count": len(records),
+            "unique_reference_count": len(set(references)),
+        },
+    )
+    observed_entries = {
+        _native_closure_reference(record):
+        _strong_native_closure_projection(record)
+        for record in records
+    }
+    require(
+        observed_entries == expected_entries,
+        "NATIVE_STRONG_SCAN_CLOSURE_MISMATCH",
+        phase,
+        {
+            "entry_count": len(expected_entries),
+            "exact_closure_projection": True,
+        },
+        {
+            "entry_count": len(observed_entries),
+            "missing": sorted(
+                set(expected_entries) - set(observed_entries)
+            )[:32],
+            "extra": sorted(
+                set(observed_entries) - set(expected_entries)
+            )[:32],
+            "changed": sorted(
+                reference
+                for reference in set(expected_entries)
+                & set(observed_entries)
+                if expected_entries[reference]
+                != observed_entries[reference]
+            )[:32],
+        },
+    )
+
+
+def native_strong_scan_record(
+    records: Sequence[Mapping[str, Any]],
+    *,
+    closure_record: Mapping[str, Any],
+    mount_topology: Mapping[str, Any],
+    phase: str,
+) -> dict[str, Any]:
+    return {
+        "closure": dict(closure_record),
+        "entry_count": len(records),
+        "entries": [dict(record) for record in records],
+        "entries_sha256": sha256_bytes(canonical_bytes(records)),
+        "format": "expose-native-strong-scan-v1",
+        "mount_topology": dict(mount_topology),
+        "phase": phase,
+        "status": "PASS",
+    }
+
+
+def require_strong_native_baseline_preserved(
+    baseline: Sequence[Mapping[str, Any]],
+    observed: Sequence[Mapping[str, Any]],
+) -> None:
+    baseline_references = [
+        _native_closure_reference(record) for record in baseline
+    ]
+    observed_references = [
+        _native_closure_reference(record) for record in observed
+    ]
+    require(
+        baseline_references == sorted(set(baseline_references))
+        and observed_references == sorted(set(observed_references)),
+        "NATIVE_PRESENTER_STRONG_REFERENCE_SET_INVALID",
+        "native-closure-verification",
+        {"canonical_unique_references": True},
+        {
+            "baseline_count": len(baseline_references),
+            "baseline_unique": len(set(baseline_references)),
+            "observed_count": len(observed_references),
+            "observed_unique": len(set(observed_references)),
+        },
+    )
+    baseline_by_reference = {
+        _native_closure_reference(record): record for record in baseline
+    }
+    observed_by_reference = {
+        _native_closure_reference(record): record for record in observed
+    }
+    changed: list[str] = []
+    for reference, expected in baseline_by_reference.items():
+        actual = observed_by_reference.get(reference)
+        if actual is None:
+            changed.append(reference)
+            continue
+        if expected.get("type") == "directory":
+            fields = {
+                "device",
+                "gid",
+                "inode",
+                "mode",
+                "path",
+                "root",
+                "type",
+                "uid",
+                "xattrs",
+            }
+            same = all(
+                expected.get(field) == actual.get(field)
+                for field in fields
+            )
+        else:
+            same = expected == actual
+        if not same:
+            changed.append(reference)
+    require(
+        not changed,
+        "NATIVE_PRESENTER_BASELINE_METADATA_CHANGED",
+        "native-closure-verification",
+        {"changed_or_removed_baseline_metadata": []},
+        {"count": len(changed), "sample": sorted(changed)[:32]},
+    )
+
+
+def native_presenter_superset_attestation(
+    *,
+    expected_host: Mapping[str, Any],
+    expected_closure: Mapping[str, Any],
+    observed_host: Mapping[str, Any],
+    observed_closure: Mapping[str, Any],
+    archive_declared_paths: Sequence[str],
+    audit_paths: Sequence[str],
+    path_prestate: Mapping[str, Any],
+    path_delta: Mapping[str, Any],
+    presenter_entries: Sequence[PresenterEntry],
+    presenter_identities: Sequence[PackageIdentity],
+    payload_authority: Mapping[str, Any],
+    generated_attestation: Mapping[str, Any],
+    baseline_strong_entries: Sequence[Mapping[str, Any]],
+    baseline_mount_topology: Mapping[str, Any],
+    observed_strong_entries: Sequence[Mapping[str, Any]],
+    observed_second_strong_entries: Sequence[Mapping[str, Any]],
+    observed_mount_topology: Mapping[str, Any],
+    reattested_at: str,
+) -> dict[str, Any]:
+    """Prove exact V5 plus payload-derived or generated presenter entries."""
+
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — package install
+    # may add reviewed presenter files beneath broad V5 roots, but it cannot
+    # replace, remove, or silently widen any native build input.
+    try:
+        expected_entries, _ = capture.validate_closure_manifest(
+            expected_closure, require_physical_roots=False
+        )
+        observed_entries, _ = capture.validate_closure_manifest(
+            observed_closure, require_physical_roots=False
+        )
+    except Exception as exc:
+        fail(
+            "NATIVE_PRESENTER_CLOSURE_INVALID",
+            "native-closure-verification",
+            {"expected_and_observed_closures": "valid"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    require(
+        _native_host_without_closure(observed_host)
+        == _native_host_without_closure(expected_host),
+        "NATIVE_PRESENTER_HOST_IDENTITY_CHANGED",
+        "native-closure-verification",
+        {"host_identity_except_closure": "exact"},
+        {
+            "expected_sha256": sha256_bytes(
+                canonical_bytes(_native_host_without_closure(expected_host))
+            ),
+            "observed_sha256": sha256_bytes(
+                canonical_bytes(_native_host_without_closure(observed_host))
+            ),
+        },
+    )
+    baseline_changes = sorted(
+        reference
+        for reference, expected in expected_entries.items()
+        if observed_entries.get(reference) != expected
+    )
+    require(
+        not baseline_changes,
+        "NATIVE_PRESENTER_BASELINE_CHANGED",
+        "native-closure-verification",
+        {"changed_or_removed_baseline_entries": []},
+        {
+            "changed_or_removed_count": len(baseline_changes),
+            "sample": baseline_changes[:32],
+        },
+    )
+    validate_strong_native_scan_against_closure(
+        baseline_strong_entries,
+        expected_closure,
+        phase="native-closure-verification",
+    )
+    validate_strong_native_scan_against_closure(
+        observed_strong_entries,
+        observed_closure,
+        phase="native-closure-verification",
+    )
+    require(
+        list(observed_strong_entries)
+        == list(observed_second_strong_entries),
+        "NATIVE_PRESENTER_DOUBLE_SCAN_MISMATCH",
+        "native-closure-verification",
+        {"two_complete_scans": "exact"},
+        {
+            "first_sha256": sha256_bytes(
+                canonical_bytes(observed_strong_entries)
+            ),
+            "second_sha256": sha256_bytes(
+                canonical_bytes(observed_second_strong_entries)
+            ),
+        },
+    )
+    require_strong_native_baseline_preserved(
+        baseline_strong_entries, observed_strong_entries
+    )
+    validated_baseline_mounts = validate_native_mount_topology(
+        baseline_mount_topology,
+        roots=expected_closure["roots"],
+    )
+    validated_observed_mounts = validate_native_mount_topology(
+        observed_mount_topology,
+        roots=expected_closure["roots"],
+    )
+    require(
+        validated_observed_mounts == validated_baseline_mounts,
+        "NATIVE_PRESENTER_MOUNT_TOPOLOGY_CHANGED",
+        "native-closure-verification",
+        validated_baseline_mounts,
+        validated_observed_mounts,
+    )
+    payload = validate_presenter_native_payload_authority(
+        payload_authority, presenter_entries
+    )
+    generated_paths = sorted(
+        rule["output"]["path"]
+        for rule in GENERATED_NATIVE_OUTPUT_RULES
+    )
+    expected_audit_paths = sorted(
+        set(archive_declared_paths) | set(generated_paths)
+    )
+    require(
+        list(archive_declared_paths) == payload["archive_paths"]
+        and list(audit_paths) == expected_audit_paths
+        and all(
+            record["path"] in archive_declared_paths
+            for record in payload["entries"]
+        ),
+        "NATIVE_PRESENTER_AUDIT_UNIVERSE_INVALID",
+        "native-closure-verification",
+        {
+            "audit_path_count": len(expected_audit_paths),
+            "audit_paths_sha256": sha256_bytes(
+                canonical_bytes(expected_audit_paths)
+            ),
+            "payload_paths_archive_declared": True,
+        },
+        {
+            "audit_path_count": len(audit_paths),
+            "expected_path_count": len(expected_audit_paths),
+        },
+    )
+    validated_prestate = validate_presenter_path_snapshot_evidence(
+        path_prestate, expected_paths=audit_paths
+    )
+    validated_delta = validate_presenter_path_delta_evidence(
+        path_delta,
+        before=validated_prestate,
+        expected_paths=audit_paths,
+    )
+    authority_by_path: dict[str, dict[str, Any]] = {
+        record["path"]: {
+            "authority": "reviewed-deb-payload",
+            "entry": record["entry"],
+            "owners": record["owners"],
+        }
+        for record in payload["entries"]
+    }
+    for rule in GENERATED_NATIVE_OUTPUT_RULES:
+        output = rule["output"]
+        root_reference = _native_root_reference_for_path(
+            output["path"], expected_closure["roots"]
+        )
+        require(
+            root_reference is not None
+            and output["path"] not in authority_by_path,
+            "GENERATED_NATIVE_OUTPUT_POLICY_INVALID",
+            "native-closure-verification",
+            {"generated_path": output["path"], "unique_native_root": True},
+            {"root_reference": root_reference},
+        )
+        assert root_reference is not None
+        root, relative = root_reference
+        authority_by_path[output["path"]] = {
+            "authority": "reviewed-generated-output",
+            "entry": {
+                "mode": output["mode"],
+                "path": relative,
+                "root": root,
+                "sha256": output["sha256"],
+                "size": output["size"],
+                "type": "regular",
+            },
+            "owners": [rule["role"]],
+        }
+    validate_generated_native_output_attestation(
+        generated_attestation,
+        payload,
+        presenter_entries,
+        presenter_identities,
+    )
+
+    prestate_by_path = {
+        record["path"]: record
+        for record in validated_prestate["records"]
+    }
+    required_additions_by_path: dict[str, dict[str, Any]] = {}
+    for path, authority in authority_by_path.items():
+        before = prestate_by_path.get(path)
+        require(
+            isinstance(before, dict),
+            "NATIVE_PRESENTER_AUTHORITY_PRESTATE_MISSING",
+            "native-closure-verification",
+            {"path": path, "prestate": True},
+            {"prestate": before},
+        )
+        root_reference = _native_root_reference_for_path(
+            path, expected_closure["roots"]
+        )
+        require(
+            root_reference is not None,
+            "NATIVE_PRESENTER_AUTHORITY_ROOT_INVALID",
+            "native-closure-verification",
+            {"path": path, "native_root": True},
+            {"root_reference": root_reference},
+        )
+        assert root_reference is not None
+        root, relative = root_reference
+        reference = f"{root}:{relative}"
+        if before.get("exists") is False:
+            required_additions_by_path[path] = {
+                **authority,
+                "reference": reference,
+            }
+            continue
+        # Preexisting payload overlap is admitted only for an exact directory
+        # already in V5. A preexisting file or symlink could otherwise satisfy
+        # a package recipe without proving that the reviewed artifact arrived.
+        require(
+            authority["authority"] == "reviewed-deb-payload"
+            and authority["entry"]["type"] == "directory"
+            and expected_entries.get(reference) == authority["entry"],
+            "NATIVE_PRESENTER_PREEXISTING_ARTIFACT_FORBIDDEN",
+            "native-closure-verification",
+            {
+                "path": path,
+                "preexisting_overlap": "exact_v5_directory_only",
+            },
+            {
+                "authority": authority,
+                "before": before,
+                "v5_entry": expected_entries.get(reference),
+            },
+        )
+
+    additions_by_path: dict[str, dict[str, Any]] = {}
+    forbidden_native_changes: list[str] = []
+    for change in validated_delta["changes"]:
+        path = change["path"]
+        reference = _native_root_reference_for_path(
+            path, expected_closure["roots"]
+        )
+        if reference is None:
+            continue
+        if change["change"] != "added":
+            forbidden_native_changes.append(path)
+            continue
+        authority = authority_by_path.get(path)
+        require(
+            authority is not None,
+            "NATIVE_PRESENTER_ADDITION_UNATTRIBUTED",
+            "native-closure-verification",
+            {"path": path, "payload_or_generated_authority": True},
+            {"authority": None},
+        )
+        root, relative = reference
+        after = change["after"]
+        live_entry = _presenter_record_as_native_entry(
+            after, root=root, relative=relative
+        )
+        require(
+            after.get("uid") == 0
+            and after.get("gid") == 0
+            and (
+                after.get("kind") == "directory"
+                or after.get("nlink") == 1
+            )
+            and live_entry == authority["entry"],
+            "NATIVE_PRESENTER_ADDITION_IDENTITY_MISMATCH",
+            "native-closure-verification",
+            {
+                "entry": authority["entry"],
+                "gid": 0,
+                "nlink": (
+                    "directory_or_one"
+                ),
+                "uid": 0,
+            },
+            {"after": after, "entry": live_entry},
+        )
+        additions_by_path[path] = {
+            **authority,
+            "reference": f"{root}:{relative}",
+        }
+    require(
+        not forbidden_native_changes,
+        "NATIVE_PRESENTER_BASELINE_PATH_MUTATED",
+        "native-closure-verification",
+        {"updated_or_removed_native_paths": []},
+        {
+            "count": len(forbidden_native_changes),
+            "sample": sorted(forbidden_native_changes)[:32],
+        },
+    )
+    require(
+        set(additions_by_path) == set(required_additions_by_path),
+        "NATIVE_PRESENTER_REQUIRED_ADDITION_MISSING",
+        "native-closure-verification",
+        {"required_paths": sorted(required_additions_by_path)},
+        {
+            "missing": sorted(
+                set(required_additions_by_path) - set(additions_by_path)
+            )[:32],
+            "unexpected": sorted(
+                set(additions_by_path) - set(required_additions_by_path)
+            )[:32],
+        },
+    )
+
+    observed_additions = {
+        reference: dict(entry)
+        for reference, entry in observed_entries.items()
+        if reference not in expected_entries
+    }
+    expected_addition_references = {
+        value["reference"]
+        for value in required_additions_by_path.values()
+    }
+    require(
+        set(observed_additions) == expected_addition_references,
+        "NATIVE_PRESENTER_ADDITION_SET_MISMATCH",
+        "native-closure-verification",
+        {
+            "package_declared_native_additions": sorted(
+                expected_addition_references
+            )
+        },
+        {
+            "missing": sorted(
+                expected_addition_references - set(observed_additions)
+            )[:32],
+            "unattributed": sorted(
+                set(observed_additions) - expected_addition_references
+            )[:32],
+            "missing_count": len(
+                expected_addition_references - set(observed_additions)
+            ),
+            "unattributed_count": len(
+                set(observed_additions) - expected_addition_references
+            ),
+        },
+    )
+    identity_mismatches = sorted(
+        path
+        for path, expected in required_additions_by_path.items()
+        if observed_additions.get(str(expected["reference"]))
+        != expected["entry"]
+    )
+    require(
+        not identity_mismatches,
+        "NATIVE_PRESENTER_ADDITION_IDENTITY_MISMATCH",
+        "native-closure-verification",
+        {"exact_presenter_path_identities": True},
+        {
+            "mismatch_count": len(identity_mismatches),
+            "sample": identity_mismatches[:32],
+        },
+    )
+    observed_strong_by_reference = {
+        _native_closure_reference(record): record
+        for record in observed_strong_entries
+    }
+    unsafe_added_metadata = sorted(
+        path
+        for path, authority in required_additions_by_path.items()
+        if (
+            observed_strong_by_reference.get(authority["reference"], {}).get(
+                "uid"
+            )
+            != 0
+            or observed_strong_by_reference.get(
+                authority["reference"], {}
+            ).get("gid")
+            != 0
+            or (
+                authority["entry"]["type"] != "directory"
+                and observed_strong_by_reference.get(
+                    authority["reference"], {}
+                ).get("nlink")
+                != 1
+            )
+            or observed_strong_by_reference.get(
+                authority["reference"], {}
+            ).get("xattrs")
+            != []
+        )
+    )
+    require(
+        not unsafe_added_metadata,
+        "NATIVE_PRESENTER_ADDITION_METADATA_UNSAFE",
+        "native-closure-verification",
+        {
+            "added_uid_gid": 0,
+            "added_xattrs": [],
+            "regular_symlink_nlink": 1,
+        },
+        {
+            "count": len(unsafe_added_metadata),
+            "sample": unsafe_added_metadata[:32],
+        },
+    )
+
+    expected_closure_raw = canonical_bytes(expected_closure)
+    observed_closure_raw = canonical_bytes(observed_closure)
+    expected_closure_record = expected_host.get("closure")
+    observed_closure_record = observed_host.get("closure")
+    require(
+        isinstance(expected_closure_record, dict)
+        and expected_closure_record.get("sha256")
+        == sha256_bytes(expected_closure_raw)
+        and expected_closure_record.get("byte_size")
+        == len(expected_closure_raw)
+        and isinstance(observed_closure_record, dict)
+        and observed_closure_record.get("sha256")
+        == sha256_bytes(observed_closure_raw)
+        and observed_closure_record.get("byte_size")
+        == len(observed_closure_raw),
+        "NATIVE_PRESENTER_CLOSURE_BINDING_INVALID",
+        "native-closure-verification",
+        {"host_manifest_closure_binding": "exact"},
+        {
+            "expected": expected_closure_record,
+            "observed": observed_closure_record,
+        },
+    )
+    added_entries = [
+        {
+            "absolute_path": _native_closure_absolute_path(
+                entry, observed_closure["roots"]
+            ),
+            "authority": additions_by_path[
+                # The exact path set was already required to equal the
+                # independently derived absent-before authority set.
+                _native_closure_absolute_path(
+                    entry, observed_closure["roots"]
+                )
+            ]["authority"],
+            "entry": entry,
+            "owners": additions_by_path[
+                _native_closure_absolute_path(
+                    entry, observed_closure["roots"]
+                )
+            ]["owners"],
+        }
+        for _, entry in sorted(observed_additions.items())
+    ]
+    return {
+        "added_entries": added_entries,
+        "added_entry_count": len(added_entries),
+        "approved_closure": dict(expected_closure_record),
+        "baseline_entry_count": len(expected_entries),
+        "format": "expose-native-presenter-superset-v1",
+        "host_static_sha256": sha256_bytes(
+            canonical_bytes(_native_host_without_closure(expected_host))
+        ),
+        "observed_closure": dict(observed_closure_record),
+        "observed_entry_count": len(observed_entries),
+        "observed_host_sha256": sha256_bytes(
+            canonical_bytes(observed_host)
+        ),
+        "policy": (
+            "exact V5 baseline plus prederived reviewed payload entries "
+            "and three exact generated outputs; no baseline replacement, "
+            "removal, hardlink, foreign owner, or unattributed addition"
+        ),
+        "presenter": {
+            "after_snapshot_sha256": validated_delta[
+                "after_snapshot_sha256"
+            ],
+            "before_snapshot_sha256": validated_delta[
+                "before_snapshot_sha256"
+            ],
+            "archive_declared_path_count": len(archive_declared_paths),
+            "audit_path_count": len(audit_paths),
+            "delta_sha256": sha256_bytes(canonical_bytes(validated_delta)),
+            "generated_attestation_sha256": sha256_bytes(
+                canonical_bytes(generated_attestation)
+            ),
+            "payload_authority_sha256": sha256_bytes(
+                canonical_bytes(payload)
+            ),
+        },
+        "strong_scan": {
+            "baseline_entry_count": len(baseline_strong_entries),
+            "baseline_entries_sha256": sha256_bytes(
+                canonical_bytes(baseline_strong_entries)
+            ),
+            "baseline_mount_topology": validated_baseline_mounts,
+            "first_entries_sha256": sha256_bytes(
+                canonical_bytes(observed_strong_entries)
+            ),
+            "observed_entries": [
+                dict(record) for record in observed_strong_entries
+            ],
+            "observed_entry_count": len(observed_strong_entries),
+            "observed_entries_sha256": sha256_bytes(
+                canonical_bytes(observed_strong_entries)
+            ),
+            "observed_mount_topology": validated_observed_mounts,
+            "second_entries_sha256": sha256_bytes(
+                canonical_bytes(observed_second_strong_entries)
+            ),
+        },
+        "reattested_at": reattested_at,
+        "status": "PASS",
+    }
+
+
+def native_presenter_superset_stable_projection(
+    value: Mapping[str, Any],
+) -> dict[str, Any]:
+    return {
+        key: item
+        for key, item in value.items()
+        if key not in {"immutable_union_sha256", "reattested_at"}
+    }
+
+
+def verify_native_closure_after_presenter(
+    input_lock: Mapping[str, Any],
+    expose_root: Path,
+    native_cas: Path,
+    *,
+    archive_declared_paths: Sequence[str],
+    audit_paths: Sequence[str],
+    path_prestate: Mapping[str, Any],
+    path_delta: Mapping[str, Any],
+    presenter_entries: Sequence[PresenterEntry],
+    presenter_identities: Sequence[PackageIdentity],
+    payload_authority: Mapping[str, Any],
+    generated_attestation: Mapping[str, Any],
+    baseline_strong_scan: Mapping[str, Any],
+    scratch_parent: Path,
+    reattested_at: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Physically recapture V5 roots and admit only presenter-attributed adds."""
+
+    native = verify_native_closure(
+        input_lock, expose_root, native_cas, physical=False
+    )
+    spec = (
+        expose_root
+        / INPUT_ROOT
+        / "native-toolchain-specs"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    host_path = (
+        expose_root
+        / INPUT_ROOT
+        / "native-toolchains"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    verify_identity(
+        spec,
+        UBUNTU_CAPTURE_SPEC_SIZE,
+        UBUNTU_CAPTURE_SPEC_SHA256,
+        "Ubuntu native capture specification",
+    )
+    host_relative = (
+        f"native-toolchains/{UBUNTU_HOST_ID}.v1.json"
+    )
+    verify_identity(
+        host_path,
+        *INPUT_FILE_IDENTITIES[host_relative],
+        "Ubuntu native host manifest",
+    )
+    try:
+        expected_host, _, expected_closure, _ = (
+            capture.validate_capture_artifacts(
+                spec,
+                host_path,
+                native_cas,
+                require_physical_roots=True,
+            )
+        )
+    except Exception as exc:
+        fail(
+            "NATIVE_PRESENTER_BASELINE_INVALID",
+            "native-closure-verification",
+            {"pinned_capture": "valid"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    validated_prestate = validate_presenter_path_snapshot_evidence(
+        path_prestate, expected_paths=audit_paths
+    )
+    validated_delta = validate_presenter_path_delta_evidence(
+        path_delta,
+        before=validated_prestate,
+        expected_paths=audit_paths,
+    )
+    baseline_entries = baseline_strong_scan.get("entries")
+    baseline_mount_topology = baseline_strong_scan.get(
+        "mount_topology"
+    )
+    require(
+        isinstance(baseline_entries, list)
+        and baseline_strong_scan.get("format")
+        == "expose-native-strong-scan-v1"
+        and baseline_strong_scan.get("phase") == "pre-presenter"
+        and baseline_strong_scan.get("status") == "PASS"
+        and baseline_strong_scan.get("entry_count")
+        == len(baseline_entries)
+        and baseline_strong_scan.get("entries_sha256")
+        == sha256_bytes(canonical_bytes(baseline_entries))
+        and isinstance(baseline_mount_topology, dict)
+        and validate_native_mount_topology(
+            baseline_mount_topology,
+            roots=expected_closure["roots"],
+        )
+        == baseline_mount_topology
+        and baseline_strong_scan.get("closure")
+        == expected_host.get("closure"),
+        "NATIVE_STRONG_BASELINE_INVALID",
+        "native-closure-verification",
+        {"pre_presenter_strong_scan": "valid"},
+        {
+            "format": baseline_strong_scan.get("format"),
+            "phase": baseline_strong_scan.get("phase"),
+        },
+    )
+    before_capture = capture_presenter_path_snapshot(audit_paths)
+    require(
+        presenter_path_delta(validated_prestate, before_capture)
+        == validated_delta,
+        "PRESENTER_PATH_CHANGED_BEFORE_NATIVE_ATTESTATION",
+        "native-closure-verification",
+        {"presenter_delta": "stable"},
+        {
+            "expected_delta_sha256": sha256_bytes(
+                canonical_bytes(validated_delta)
+            ),
+            "observed_delta_sha256": sha256_bytes(
+                canonical_bytes(
+                    presenter_path_delta(
+                        validated_prestate, before_capture
+                    )
+                )
+            ),
+        },
+    )
+    scratch_parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    mount_before_first_scan = native_mount_topology(
+        expected_closure["roots"]
+    )
+    first_strong_scan = strong_scan_native_roots(
+        expected_closure["roots"]
+    )
+    mount_after_first_scan = native_mount_topology(
+        expected_closure["roots"]
+    )
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="native-presenter-verify-",
+            dir=scratch_parent,
+        ) as temporary:
+            temporary_root = Path(temporary)
+            observed_host_path = temporary_root / "host.v1.json"
+            observed_cas = temporary_root / "cas"
+            capture.capture(spec, observed_host_path, observed_cas)
+            observed_host, _, observed_closure, _ = (
+                capture.validate_capture_artifacts(
+                    spec,
+                    observed_host_path,
+                    observed_cas,
+                    require_physical_roots=True,
+                )
+            )
+    except RunnerError:
+        raise
+    except Exception as exc:
+        fail(
+            "NATIVE_PRESENTER_RECAPTURE_FAILED",
+            "native-closure-verification",
+            {"physical_recapture": "PASS"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    mount_before_second_scan = native_mount_topology(
+        expected_closure["roots"]
+    )
+    second_strong_scan = strong_scan_native_roots(
+        expected_closure["roots"]
+    )
+    observed_mount_topology = native_mount_topology(
+        expected_closure["roots"]
+    )
+    require(
+        first_strong_scan == second_strong_scan
+        and mount_before_first_scan
+        == mount_after_first_scan
+        == mount_before_second_scan
+        == observed_mount_topology,
+        "NATIVE_PRESENTER_DOUBLE_SCAN_MISMATCH",
+        "native-closure-verification",
+        {
+            "two_complete_scans": "exact",
+            "mount_topology_all_boundaries": "exact",
+        },
+        {
+            "first_sha256": sha256_bytes(
+                canonical_bytes(first_strong_scan)
+            ),
+            "second_sha256": sha256_bytes(
+                canonical_bytes(second_strong_scan)
+            ),
+            "mount_before_first_sha256": sha256_bytes(
+                canonical_bytes(mount_before_first_scan)
+            ),
+            "mount_after_first_sha256": sha256_bytes(
+                canonical_bytes(mount_after_first_scan)
+            ),
+            "mount_before_second_sha256": sha256_bytes(
+                canonical_bytes(mount_before_second_scan)
+            ),
+            "mount_after_second_sha256": sha256_bytes(
+                canonical_bytes(observed_mount_topology)
+            ),
+        },
+    )
+    after_capture = capture_presenter_path_snapshot(audit_paths)
+    require(
+        before_capture == after_capture
+        and presenter_path_delta(validated_prestate, after_capture)
+        == validated_delta,
+        "PRESENTER_PATH_CHANGED_DURING_NATIVE_ATTESTATION",
+        "native-closure-verification",
+        {"presenter_snapshot": "stable"},
+        {
+            "before_sha256": before_capture.get("snapshot_sha256"),
+            "after_sha256": after_capture.get("snapshot_sha256"),
+        },
+    )
+    return native, native_presenter_superset_attestation(
+        expected_host=expected_host,
+        expected_closure=expected_closure,
+        observed_host=observed_host,
+        observed_closure=observed_closure,
+        archive_declared_paths=archive_declared_paths,
+        audit_paths=audit_paths,
+        path_prestate=validated_prestate,
+        path_delta=validated_delta,
+        presenter_entries=presenter_entries,
+        presenter_identities=presenter_identities,
+        payload_authority=payload_authority,
+        generated_attestation=generated_attestation,
+        baseline_strong_entries=baseline_entries,
+        baseline_mount_topology=baseline_mount_topology,
+        observed_strong_entries=first_strong_scan,
+        observed_second_strong_entries=second_strong_scan,
+        observed_mount_topology=observed_mount_topology,
+        reattested_at=reattested_at,
+    )
+
+
+def capture_native_strong_baseline(
+    expose_root: Path,
+    native_cas: Path,
+) -> dict[str, Any]:
+    """Retain transaction-local inode/owner/link identity for exact V5."""
+
+    spec = (
+        expose_root
+        / INPUT_ROOT
+        / "native-toolchain-specs"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    host_path = (
+        expose_root
+        / INPUT_ROOT
+        / "native-toolchains"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    verify_identity(
+        spec,
+        UBUNTU_CAPTURE_SPEC_SIZE,
+        UBUNTU_CAPTURE_SPEC_SHA256,
+        "Ubuntu native capture specification",
+    )
+    host_relative = f"native-toolchains/{UBUNTU_HOST_ID}.v1.json"
+    verify_identity(
+        host_path,
+        *INPUT_FILE_IDENTITIES[host_relative],
+        "Ubuntu native host manifest",
+    )
+    try:
+        host, _, closure, _ = capture.validate_capture_artifacts(
+            spec,
+            host_path,
+            native_cas,
+            require_physical_roots=True,
+        )
+    except Exception as exc:
+        fail(
+            "NATIVE_STRONG_BASELINE_INVALID",
+            "native-closure-verification",
+            {"pinned_capture": "valid"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    mount_before_first = native_mount_topology(closure["roots"])
+    first = strong_scan_native_roots(closure["roots"])
+    mount_after_first = native_mount_topology(closure["roots"])
+    mount_before_second = native_mount_topology(closure["roots"])
+    second = strong_scan_native_roots(closure["roots"])
+    mount_topology = native_mount_topology(closure["roots"])
+    require(
+        first == second
+        and mount_before_first
+        == mount_after_first
+        == mount_before_second
+        == mount_topology,
+        "NATIVE_STRONG_BASELINE_DOUBLE_SCAN_MISMATCH",
+        "native-closure-verification",
+        {
+            "two_complete_scans": "exact",
+            "mount_topology_all_boundaries": "exact",
+        },
+        {
+            "first_sha256": sha256_bytes(canonical_bytes(first)),
+            "second_sha256": sha256_bytes(canonical_bytes(second)),
+            "mount_before_first_sha256": sha256_bytes(
+                canonical_bytes(mount_before_first)
+            ),
+            "mount_after_first_sha256": sha256_bytes(
+                canonical_bytes(mount_after_first)
+            ),
+            "mount_before_second_sha256": sha256_bytes(
+                canonical_bytes(mount_before_second)
+            ),
+            "mount_after_second_sha256": sha256_bytes(
+                canonical_bytes(mount_topology)
+            ),
+        },
+    )
+    validate_strong_native_scan_against_closure(
+        first, closure, phase="native-closure-verification"
+    )
+    return native_strong_scan_record(
+        first,
+        closure_record=host["closure"],
+        mount_topology=mount_topology,
+        phase="pre-presenter",
+    )
+
+
+def _native_closure_from_strong_entries(
+    entries: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    spec_path = (
+        REPOSITORY_ROOT
+        / INPUT_ROOT
+        / "native-toolchain-specs"
+        / f"{UBUNTU_HOST_ID}.v1.json"
+    )
+    verify_identity(
+        spec_path,
+        UBUNTU_CAPTURE_SPEC_SIZE,
+        UBUNTU_CAPTURE_SPEC_SHA256,
+        "Ubuntu native capture specification",
+    )
+    try:
+        spec = capture.parse_spec(spec_path)
+        roots = {
+            name: str(path)
+            for name, path in capture.declared_roots(
+                spec, require_physical_roots=False
+            )
+        }
+    except Exception as exc:
+        fail(
+            "NATIVE_STRONG_SCAN_SPEC_INVALID",
+            "evidence-validation",
+            {"pinned_capture_spec": "valid"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    closure = {
+        "allowed_cross_root_symlinks":
+            spec["allowed_cross_root_symlinks"],
+        "deployment_target": spec["deployment_target"],
+        "entries": [
+            _strong_native_closure_projection(entry)
+            for entry in entries
+        ],
+        "format": "exact-native-toolchain-closure-v1",
+        "host_id": spec["host_id"],
+        "roots": roots,
+        "target_triple": spec["target_triple"],
+    }
+    try:
+        capture.validate_closure_manifest(
+            closure, require_physical_roots=False
+        )
+    except Exception as exc:
+        fail(
+            "NATIVE_STRONG_SCAN_CLOSURE_INVALID",
+            "evidence-validation",
+            {"reconstructed_closure": "valid"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    return closure
+
+
+def _strong_native_entry_valid(
+    value: Any,
+    *,
+    roots: Mapping[str, Any],
+) -> bool:
+    if not isinstance(value, dict):
+        return False
+    entry_type = value.get("type")
+    fields = {
+        "device",
+        "gid",
+        "inode",
+        "mode",
+        "nlink",
+        "path",
+        "root",
+        "type",
+        "uid",
+        "xattrs",
+    }
+    if entry_type == "regular":
+        fields |= {"sha256", "size"}
+    elif entry_type == "symlink":
+        fields.add("target")
+    elif entry_type != "directory":
+        return False
+    if (
+        set(value) != fields
+        or not isinstance(value.get("root"), str)
+        or value["root"] not in roots
+        or not isinstance(value.get("path"), str)
+        or type(value.get("mode")) is not int
+        or not (0 <= value["mode"] <= 0o7777)
+        or not _positive_integer(value.get("device"))
+        or not _positive_integer(value.get("inode"))
+        or type(value.get("uid")) is not int
+        or value["uid"] < 0
+        or type(value.get("gid")) is not int
+        or value["gid"] < 0
+        or not _positive_integer(value.get("nlink"))
+        or not isinstance(value.get("xattrs"), list)
+    ):
+        return False
+    xattrs = value["xattrs"]
+    if not all(
+        isinstance(record, dict)
+        and set(record) == {"name", "sha256", "size"}
+        and isinstance(record.get("name"), str)
+        and bool(record["name"])
+        and "\0" not in record["name"]
+        and re.fullmatch(
+            r"[0-9a-f]{64}", str(record.get("sha256"))
+        )
+        is not None
+        and type(record.get("size")) is int
+        and 0 <= record["size"] <= MAX_INPUT_BYTES
+        for record in xattrs
+    ):
+        return False
+    xattr_names = [record["name"] for record in xattrs]
+    if xattr_names != sorted(set(xattr_names)):
+        return False
+    try:
+        capture.validate_logical_path(
+            value["path"],
+            "native strong-scan evidence path",
+            allow_dot=True,
+        )
+    except Exception:
+        return False
+    if entry_type == "regular":
+        return (
+            value["nlink"] == 1
+            and type(value.get("size")) is int
+            and 0 <= value["size"] <= MAX_INPUT_BYTES
+            and re.fullmatch(
+                r"[0-9a-f]{64}", str(value.get("sha256"))
+            )
+            is not None
+        )
+    if entry_type == "symlink":
+        return (
+            value["nlink"] == 1
+            and isinstance(value.get("target"), str)
+            and bool(value["target"])
+            and "\0" not in value["target"]
+        )
+    return True
+
+
+def _presenter_path_state_matches_strong(
+    value: Any,
+    strong_entry: Any,
+    *,
+    roots: Mapping[str, Any],
+) -> bool:
+    """Join the pathname snapshot to the exact inode hashed by strong scan."""
+
+    if not isinstance(value, dict) or not isinstance(strong_entry, dict):
+        return False
+    path = value.get("path")
+    if not isinstance(path, str) or value.get("exists") is not True:
+        return False
+    root_reference = _native_root_reference_for_path(path, roots)
+    if root_reference != (
+        strong_entry.get("root"),
+        strong_entry.get("path"),
+    ):
+        return False
+    kind = value.get("kind")
+    if not isinstance(kind, str):
+        return False
+    expected_type = {
+        "directory": "directory",
+        "regular": "regular",
+        "symlink": "symlink",
+    }.get(kind)
+    if expected_type is None or strong_entry.get("type") != expected_type:
+        return False
+    if any(
+        value.get(field) != strong_entry.get(field)
+        for field in ("device", "gid", "inode", "mode", "uid")
+    ):
+        return False
+    if expected_type != "directory" and value.get(
+        "nlink"
+    ) != strong_entry.get("nlink"):
+        return False
+    if expected_type == "regular":
+        return all(
+            value.get(field) == strong_entry.get(field)
+            for field in ("sha256", "size")
+        )
+    if expected_type == "symlink":
+        return value.get("target") == strong_entry.get("target")
+    return True
+
+
+def require_generated_native_states_match_strong_scan(
+    generated_attestation: Mapping[str, Any],
+    strong_entries: Sequence[Mapping[str, Any]],
+    *,
+    roots: Mapping[str, Any],
+    phase: str,
+) -> None:
+    """Join every generated-attestation state inside a native root."""
+
+    strong_by_reference = {
+        _native_closure_reference(entry): entry
+        for entry in strong_entries
+    }
+    mismatches: list[dict[str, Any]] = []
+    records = generated_attestation.get("records")
+    if not isinstance(records, list):
+        records = []
+    for record in records:
+        if not isinstance(record, Mapping):
+            continue
+        states = [
+            record.get("generator"),
+            record.get("output"),
+            *(
+                record.get("control_files")
+                if isinstance(record.get("control_files"), list)
+                else []
+            ),
+        ]
+        for state in states:
+            path = (
+                state.get("path")
+                if isinstance(state, Mapping)
+                else None
+            )
+            if not isinstance(path, str):
+                continue
+            root_reference = _native_root_reference_for_path(path, roots)
+            if root_reference is None:
+                # Control scripts live under /var/lib/dpkg/info. Their exact
+                # reviewed bytes are checked, but they are not native closure
+                # inode claims and therefore have no strong-scan counterpart.
+                continue
+            reference = f"{root_reference[0]}:{root_reference[1]}"
+            strong_entry = strong_by_reference.get(reference)
+            if not _presenter_path_state_matches_strong(
+                state, strong_entry, roots=roots
+            ):
+                mismatches.append(
+                    {
+                        "path": path,
+                        "reference": reference,
+                        "role": record.get("role"),
+                    }
+                )
+    require(
+        bool(records) and not mismatches,
+        "GENERATED_NATIVE_STATE_STRONG_JOIN_INVALID",
+        phase,
+        {"native_generator_and_output_inodes": "exact strong-scan match"},
+        {"mismatches": mismatches[:32]},
+    )
+
+
+def validate_native_strong_entries(
+    value: Any,
+    *,
+    phase: str,
+) -> list[dict[str, Any]]:
+    roots = expected_build_toolchain_static()["roots"]
+    valid = (
+        isinstance(value, list)
+        and 0 < len(value) <= 100_000
+        and all(
+            _strong_native_entry_valid(entry, roots=roots)
+            for entry in value
+        )
+    )
+    references: list[tuple[str, str]] = []
+    inode_identities: list[tuple[int, int]] = []
+    if valid:
+        assert isinstance(value, list)
+        references = [
+            (entry["root"], entry["path"]) for entry in value
+        ]
+        inode_identities = [
+            (entry["device"], entry["inode"]) for entry in value
+        ]
+        valid = (
+            references == sorted(set(references))
+            and len(inode_identities) == len(set(inode_identities))
+        )
+    require(
+        valid,
+        "NATIVE_STRONG_SCAN_EVIDENCE_INVALID",
+        phase,
+        {"canonical_stable_entries": True},
+        {
+            "entry_count": len(value) if isinstance(value, list) else None,
+        },
+    )
+    assert isinstance(value, list)
+    return [dict(entry) for entry in value]
+
+
+def validate_native_strong_scan_record(
+    value: Any,
+    *,
+    expected_phase: str,
+) -> dict[str, Any]:
+    entries = value.get("entries") if isinstance(value, dict) else None
+    validated_entries = validate_native_strong_entries(
+        entries, phase="evidence-validation"
+    )
+    closure = _native_closure_from_strong_entries(validated_entries)
+    closure_raw = canonical_bytes(closure)
+    expected_closure = expected_native_binding()["closure"]
+    mount_topology = validate_native_mount_topology(
+        value.get("mount_topology") if isinstance(value, dict) else None,
+        roots=closure["roots"],
+    )
+    require_strong_devices_match_mount_topology(
+        validated_entries,
+        mount_topology,
+        phase="evidence-validation",
+    )
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "closure",
+            "entry_count",
+            "entries",
+            "entries_sha256",
+            "format",
+            "mount_topology",
+            "phase",
+            "status",
+        }
+        and value.get("format") == "expose-native-strong-scan-v1"
+        and value.get("phase") == expected_phase
+        and value.get("status") == "PASS"
+        and value.get("entry_count") == len(validated_entries)
+        and value.get("entries_sha256")
+        == sha256_bytes(canonical_bytes(validated_entries))
+        and value.get("mount_topology") == mount_topology
+        and value.get("closure") == expected_closure
+        and len(closure_raw) == expected_closure["byte_size"]
+        and sha256_bytes(closure_raw) == expected_closure["sha256"]
+    )
+    require(
+        valid,
+        "NATIVE_STRONG_BASELINE_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"exact_v5_strong_baseline": True},
+        {"value": value},
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
+def validate_native_presenter_superset_evidence(
+    value: Any,
+    *,
+    immutable_union: Mapping[str, Any],
+    baseline_record: Mapping[str, Any],
+    archive_declared_paths: Sequence[str],
+    audit_paths: Sequence[str],
+    path_prestate: Mapping[str, Any],
+    path_delta: Mapping[str, Any],
+    presenter_entries: Sequence[PresenterEntry],
+    presenter_identities: Sequence[PackageIdentity],
+    payload_authority: Mapping[str, Any],
+    generated_attestation: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Reconstruct and validate one physical post-presenter companion."""
+
+    require(
+        isinstance(immutable_union, dict),
+        "NATIVE_PRESENTER_SUPERSET_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"immutable_union": "object"},
+        {"type": type(immutable_union).__name__},
+    )
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — legacy immutable
+    # union records still name exact V5. This separate companion proves the
+    # physical host is unchanged V5 plus only archive-derived payload objects
+    # and the three reviewed generated outputs.
+    baseline = validate_native_strong_scan_record(
+        baseline_record, expected_phase="pre-presenter"
+    )
+    baseline_entries = baseline["entries"]
+    baseline_mount_topology = baseline["mount_topology"]
+    payload = validate_presenter_native_payload_authority(
+        payload_authority, presenter_entries
+    )
+    generated = validate_generated_native_output_attestation(
+        generated_attestation,
+        payload,
+        presenter_entries,
+        presenter_identities,
+    )
+    validated_prestate = validate_presenter_path_snapshot_evidence(
+        path_prestate, expected_paths=audit_paths
+    )
+    validated_delta = validate_presenter_path_delta_evidence(
+        path_delta,
+        before=validated_prestate,
+        expected_paths=audit_paths,
+    )
+    generated_paths = sorted(
+        rule["output"]["path"]
+        for rule in GENERATED_NATIVE_OUTPUT_RULES
+    )
+    require(
+        list(archive_declared_paths) == payload["archive_paths"]
+        and list(audit_paths)
+        == sorted(set(archive_declared_paths) | set(generated_paths)),
+        "NATIVE_SUPERSET_AUDIT_UNIVERSE_INVALID",
+        "evidence-validation",
+        {
+            "archive_paths": payload["archive_paths"],
+            "generated_paths": generated_paths,
+        },
+        {
+            "archive_paths": list(archive_declared_paths),
+            "audit_paths": list(audit_paths),
+        },
+    )
+    strong = value.get("strong_scan") if isinstance(value, dict) else None
+    observed_raw = (
+        strong.get("observed_entries")
+        if isinstance(strong, dict)
+        else None
+    )
+    observed_entries = validate_native_strong_entries(
+        observed_raw, phase="evidence-validation"
+    )
+    require_strong_native_baseline_preserved(
+        baseline_entries, observed_entries
+    )
+    expected_closure = _native_closure_from_strong_entries(
+        baseline_entries
+    )
+    observed_closure = _native_closure_from_strong_entries(
+        observed_entries
+    )
+    observed_mount_topology = validate_native_mount_topology(
+        (
+            strong.get("observed_mount_topology")
+            if isinstance(strong, dict)
+            else None
+        ),
+        roots=observed_closure["roots"],
+    )
+    require(
+        observed_mount_topology == baseline_mount_topology,
+        "NATIVE_SUPERSET_MOUNT_TOPOLOGY_CHANGED",
+        "evidence-validation",
+        baseline_mount_topology,
+        observed_mount_topology,
+    )
+    require_strong_devices_match_mount_topology(
+        observed_entries,
+        observed_mount_topology,
+        phase="evidence-validation",
+    )
+    expected_entries, _ = capture.validate_closure_manifest(
+        expected_closure, require_physical_roots=False
+    )
+    observed_entries_by_reference, _ = capture.validate_closure_manifest(
+        observed_closure, require_physical_roots=False
+    )
+    observed_additions = {
+        reference: entry
+        for reference, entry in observed_entries_by_reference.items()
+        if reference not in expected_entries
+    }
+    payload_authority_by_path = {
+        record["path"]: {
+            "authority": "reviewed-deb-payload",
+            "entry": record["entry"],
+            "owners": record["owners"],
+        }
+        for record in payload["entries"]
+    }
+    for rule in GENERATED_NATIVE_OUTPUT_RULES:
+        output = rule["output"]
+        root_reference = _native_root_reference_for_path(
+            output["path"], expected_closure["roots"]
+        )
+        require(
+            root_reference is not None
+            and output["path"] not in payload_authority_by_path,
+            "NATIVE_SUPERSET_GENERATED_POLICY_INVALID",
+            "evidence-validation",
+            {"unique_generated_output": output["path"]},
+            {"root_reference": root_reference},
+        )
+        assert root_reference is not None
+        root, relative = root_reference
+        payload_authority_by_path[output["path"]] = {
+            "authority": "reviewed-generated-output",
+            "entry": {
+                "mode": output["mode"],
+                "path": relative,
+                "root": root,
+                "sha256": output["sha256"],
+                "size": output["size"],
+                "type": "regular",
+            },
+            "owners": [rule["role"]],
+        }
+    baseline_by_reference = {
+        _native_closure_reference(entry): entry
+        for entry in baseline_entries
+    }
+    prestate_by_path = {
+        record["path"]: record
+        for record in validated_prestate["records"]
+    }
+    delta_by_path = {
+        record["path"]: record for record in validated_delta["changes"]
+    }
+    generated_output_by_path = {
+        record["output"]["path"]: record["output"]
+        for record in generated["records"]
+    }
+    required_addition_references: set[str] = set()
+    for path, authority in payload_authority_by_path.items():
+        before = prestate_by_path.get(path)
+        root_reference = _native_root_reference_for_path(
+            path, observed_closure["roots"]
+        )
+        require(
+            isinstance(before, dict)
+            and root_reference is not None,
+            "NATIVE_SUPERSET_AUTHORITY_PRESTATE_INVALID",
+            "evidence-validation",
+            {"path": path, "prestate_and_root": True},
+            {"prestate": before, "root_reference": root_reference},
+        )
+        assert root_reference is not None
+        reference = f"{root_reference[0]}:{root_reference[1]}"
+        if before.get("exists") is False:
+            required_addition_references.add(reference)
+            continue
+        require(
+            authority["authority"] == "reviewed-deb-payload"
+            and authority["entry"]["type"] == "directory"
+            and baseline_by_reference.get(reference)
+            is not None
+            and _presenter_path_state_matches_strong(
+                before,
+                baseline_by_reference.get(reference),
+                roots=expected_closure["roots"],
+            )
+            and _strong_native_closure_projection(
+                baseline_by_reference[reference]
+            )
+            == authority["entry"],
+            "NATIVE_SUPERSET_PREEXISTING_ARTIFACT_FORBIDDEN",
+            "evidence-validation",
+            {"preexisting_overlap": "exact_v5_directory_only"},
+            {"path": path, "authority": authority, "before": before},
+        )
+    require(
+        set(observed_additions) == required_addition_references,
+        "NATIVE_SUPERSET_REQUIRED_ADDITION_SET_INVALID",
+        "evidence-validation",
+        {"references": sorted(required_addition_references)},
+        {
+            "missing": sorted(
+                required_addition_references - set(observed_additions)
+            ),
+            "unexpected": sorted(
+                set(observed_additions) - required_addition_references
+            ),
+        },
+    )
+    expected_added_entries: list[dict[str, Any]] = []
+    observed_strong_by_reference = {
+        _native_closure_reference(entry): entry
+        for entry in observed_entries
+    }
+    require_generated_native_states_match_strong_scan(
+        generated,
+        observed_entries,
+        roots=observed_closure["roots"],
+        phase="evidence-validation",
+    )
+    baseline_inode_set = {
+        (entry["device"], entry["inode"]) for entry in baseline_entries
+    }
+    for reference, entry in sorted(observed_additions.items()):
+        absolute = _native_closure_absolute_path(
+            entry, observed_closure["roots"]
+        )
+        authority = payload_authority_by_path.get(absolute)
+        require(
+            authority is not None and authority["entry"] == entry,
+            "NATIVE_SUPERSET_ADDITION_AUTHORITY_INVALID",
+            "evidence-validation",
+            {"path": absolute, "reviewed_identity": entry},
+            {"authority": authority},
+        )
+        strong_entry = observed_strong_by_reference.get(reference)
+        delta_change = delta_by_path.get(absolute)
+        require(
+            isinstance(strong_entry, dict)
+            and isinstance(delta_change, dict)
+            and delta_change.get("change") == "added"
+            and _presenter_path_state_matches_strong(
+                delta_change.get("after"),
+                strong_entry,
+                roots=observed_closure["roots"],
+            )
+            and strong_entry.get("uid") == 0
+            and strong_entry.get("gid") == 0
+            and strong_entry.get("xattrs") == []
+            and (
+                strong_entry.get("type") == "directory"
+                or strong_entry.get("nlink") == 1
+            )
+            and (
+                strong_entry.get("device"),
+                strong_entry.get("inode"),
+            )
+            not in baseline_inode_set,
+            "NATIVE_SUPERSET_ADDITION_METADATA_INVALID",
+            "evidence-validation",
+            {
+                "uid": 0,
+                "gid": 0,
+                "xattrs": [],
+                "new_inode": True,
+            },
+            {"entry": strong_entry},
+        )
+        if authority["authority"] == "reviewed-generated-output":
+            require(
+                _presenter_path_state_matches_strong(
+                    generated_output_by_path.get(absolute),
+                    strong_entry,
+                    roots=observed_closure["roots"],
+                ),
+                "NATIVE_SUPERSET_GENERATED_INODE_JOIN_INVALID",
+                "evidence-validation",
+                {
+                    "generated_output": absolute,
+                    "strong_inode_identity": "exact",
+                },
+                {
+                    "attestation": generated_output_by_path.get(absolute),
+                    "strong_entry": strong_entry,
+                },
+            )
+        expected_added_entries.append(
+            {
+                "absolute_path": absolute,
+                "authority": authority["authority"],
+                "entry": entry,
+                "owners": authority["owners"],
+            }
+        )
+    native_delta_additions = {
+        change["path"]
+        for change in validated_delta["changes"]
+        if _native_root_reference_for_path(
+            change["path"], expected_closure["roots"]
+        )
+        is not None
+        and change["change"] == "added"
+    }
+    forbidden_native_delta = [
+        change["path"]
+        for change in validated_delta["changes"]
+        if _native_root_reference_for_path(
+            change["path"], expected_closure["roots"]
+        )
+        is not None
+        and change["change"] != "added"
+    ]
+    expected_added_paths = {
+        record["absolute_path"] for record in expected_added_entries
+    }
+    require(
+        not forbidden_native_delta
+        and native_delta_additions == expected_added_paths,
+        "NATIVE_SUPERSET_DELTA_JOIN_INVALID",
+        "evidence-validation",
+        {"native_delta": sorted(expected_added_paths)},
+        {
+            "additions": sorted(native_delta_additions),
+            "forbidden": sorted(forbidden_native_delta),
+        },
+    )
+    expected_closure_raw = canonical_bytes(expected_closure)
+    observed_closure_raw = canonical_bytes(observed_closure)
+    approved_closure = expected_native_binding()["closure"]
+    observed_closure_record = {
+        "byte_size": len(observed_closure_raw),
+        "format": "exact-native-toolchain-closure-v1",
+        "sha256": sha256_bytes(observed_closure_raw),
+        "storage_pointer": (
+            "cas://native-toolchain/sha256/"
+            f"{sha256_bytes(observed_closure_raw)}"
+        ),
+    }
+    host_relative = (
+        f"native-toolchains/{UBUNTU_HOST_ID}.v1.json"
+    )
+    host_path = REPOSITORY_ROOT / INPUT_ROOT / host_relative
+    host_raw = verify_identity(
+        host_path,
+        *INPUT_FILE_IDENTITIES[host_relative],
+        "Ubuntu native host manifest",
+    )
+    expected_host = parse_json(
+        host_raw, "Ubuntu native host manifest"
+    )
+    observed_host = {
+        **expected_host,
+        "closure": observed_closure_record,
+    }
+    immutable_raw = canonical_bytes(immutable_union)
+    expected_policy = (
+        "exact V5 baseline plus prederived reviewed payload entries "
+        "and three exact generated outputs; no baseline replacement, "
+        "removal, hardlink, foreign owner, or unattributed addition"
+    )
+    expected_presenter = {
+        "after_snapshot_sha256":
+            validated_delta["after_snapshot_sha256"],
+        "before_snapshot_sha256":
+            validated_delta["before_snapshot_sha256"],
+        "archive_declared_path_count": len(archive_declared_paths),
+        "audit_path_count": len(audit_paths),
+        "delta_sha256": sha256_bytes(canonical_bytes(validated_delta)),
+        "generated_attestation_sha256": sha256_bytes(
+            canonical_bytes(generated)
+        ),
+        "payload_authority_sha256": sha256_bytes(
+            canonical_bytes(payload)
+        ),
+    }
+    expected_strong = {
+        "baseline_entry_count": len(baseline_entries),
+        "baseline_entries_sha256": sha256_bytes(
+            canonical_bytes(baseline_entries)
+        ),
+        "baseline_mount_topology": baseline_mount_topology,
+        "first_entries_sha256": sha256_bytes(
+            canonical_bytes(observed_entries)
+        ),
+        "observed_entries": observed_entries,
+        "observed_entry_count": len(observed_entries),
+        "observed_entries_sha256": sha256_bytes(
+            canonical_bytes(observed_entries)
+        ),
+        "observed_mount_topology": observed_mount_topology,
+        "second_entries_sha256": sha256_bytes(
+            canonical_bytes(observed_entries)
+        ),
+    }
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "added_entries",
+            "added_entry_count",
+            "approved_closure",
+            "baseline_entry_count",
+            "format",
+            "host_static_sha256",
+            "immutable_union_sha256",
+            "observed_closure",
+            "observed_entry_count",
+            "observed_host_sha256",
+            "policy",
+            "presenter",
+            "reattested_at",
+            "status",
+            "strong_scan",
+        }
+        and value.get("format")
+        == "expose-native-presenter-superset-v1"
+        and value.get("status") == "PASS"
+        and value.get("approved_closure") == approved_closure
+        and value.get("baseline_entry_count") == len(expected_entries)
+        and value.get("added_entries") == expected_added_entries
+        and value.get("added_entry_count") == len(expected_added_entries)
+        and value.get("observed_entry_count")
+        == len(observed_entries_by_reference)
+        and value.get("observed_closure") == observed_closure_record
+        and value.get("host_static_sha256")
+        == sha256_bytes(
+            canonical_bytes(_native_host_without_closure(expected_host))
+        )
+        and value.get("observed_host_sha256")
+        == sha256_bytes(canonical_bytes(observed_host))
+        and value.get("policy") == expected_policy
+        and value.get("presenter") == expected_presenter
+        and value.get("strong_scan") == expected_strong
+        and value.get("immutable_union_sha256")
+        == sha256_bytes(immutable_raw)
+        and value.get("reattested_at")
+        == immutable_union.get("reattested_at")
+        and immutable_union.get("native") == expected_native_binding()
+        and len(expected_closure_raw) == approved_closure["byte_size"]
+        and sha256_bytes(expected_closure_raw)
+        == approved_closure["sha256"]
+    )
+    require(
+        valid,
+        "NATIVE_PRESENTER_SUPERSET_EVIDENCE_INVALID",
+        "evidence-validation",
+        {"reconstructable_exact_post_presenter_superset": True},
+        {"value": value},
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
 def expected_implementation_identities(
     repository: Any, *, expected_expose_commit: str
 ) -> dict[str, dict[str, Any]]:
@@ -2598,6 +5721,7 @@ def boundary_command_environment(
             TRANSIENT_UNIT_ENV,
             PREDECESSOR_TRANSIENT_UNIT_ENV,
             EARLIER_TRANSIENT_UNIT_ENV,
+            INITIAL_TRANSIENT_UNIT_ENV,
             LEGACY_TRANSIENT_UNIT_ENV,
         )
         if key in environment
@@ -2624,7 +5748,7 @@ def transaction_unit(transaction: str, role: str) -> str:
         {"transaction": "16-lower-hex", "role": "canonical"},
         {"transaction": transaction, "role": role},
     )
-    unit = f"expose-llp0151-r3-{transaction}-{role}"
+    unit = f"expose-llp0151-r4-{transaction}-{role}"
     require(
         UNIT_PATTERN.fullmatch(unit) is not None,
         "TRANSACTION_UNIT_INVALID",
@@ -2654,7 +5778,7 @@ def transaction_from_root_control(path: str) -> str:
 
 
 def validate_root_control_namespace_evidence(value: Any) -> tuple[Path, str]:
-    """Admit the one root-control inode that names an r3 transaction."""
+    """Admit the one root-control inode that names an R4 transaction."""
 
     path = value.get("path") if isinstance(value, dict) else None
     valid = (
@@ -3388,7 +6512,7 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
     )
     identity = read_process_identity(os.getpid(), payload["unit"])
     # @ref LLP 0151#routine-successor-transaction-binding — the fresh child
-    # records the exact r3 protection mode rather than inheriting an unbound
+    # records the exact R4 protection mode rather than inheriting an unbound
     # package-boundary assertion from a predecessor transaction.
     # @ref LLP 0147#offline-means-offline — command release follows live child
     # capability, descriptor, socket, namespace, and cgroup proof.
@@ -3894,7 +7018,7 @@ def root_control_parent_identity(
     )
     # @ref LLP 0151#routine-successor-transaction-binding — the R2 failure
     # proved that root ownership and immutable inodes are insufficient when
-    # their backing mount is noexec. R3 admits one fixed root-owned parent and
+    # their backing mount is noexec. R4 admits one fixed root-owned parent and
     # reads back executable-filesystem state before creating any controller.
     require(
         valid,
@@ -5684,6 +8808,2657 @@ def capture_presenter_installed_paths(
     }
 
 
+def _deb_member_absolute_path(
+    name: str,
+    *,
+    directory: bool,
+    label: str,
+) -> str | None:
+    require(
+        isinstance(name, str)
+        and "\0" not in name
+        and "\n" not in name
+        and "\r" not in name,
+        "PRESENTER_PAYLOAD_MEMBER_INVALID",
+        "presenter-control-verification",
+        {"member_name": "safe"},
+        {"label": label, "name": name[:512] if isinstance(name, str) else None},
+    )
+    try:
+        encoded = name.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        fail(
+            "PRESENTER_PAYLOAD_MEMBER_INVALID",
+            "presenter-control-verification",
+            {"member_name": "utf8"},
+            {"error": str(exc)[:MAX_ERROR_BYTES], "label": label},
+        )
+    require(
+        len(encoded) <= 4096
+        and "\\" not in name
+        and all(
+            ord(character) >= 0x20 and ord(character) != 0x7F
+            for character in name
+        ),
+        "PRESENTER_PAYLOAD_MEMBER_INVALID",
+        "presenter-control-verification",
+        {"member_name": "bounded_printable_posix"},
+        {"label": label, "name": name[:512]},
+    )
+    if name in {".", "./"}:
+        return None
+    require(
+        name.startswith("./"),
+        "PRESENTER_PAYLOAD_MEMBER_INVALID",
+        "presenter-control-verification",
+        {"member_name": "./<canonical-relative-path>"},
+        {"label": label, "name": name[:512]},
+    )
+    relative = name[2:]
+    if directory and relative.endswith("/"):
+        relative = relative[:-1]
+    parts = relative.split("/")
+    require(
+        bool(parts)
+        and all(
+            part not in {"", ".", ".."}
+            and len(part.encode("utf-8")) <= 255
+            for part in parts
+        )
+        and PurePosixPath(relative).as_posix() == relative,
+        "PRESENTER_PAYLOAD_MEMBER_INVALID",
+        "presenter-control-verification",
+        {"canonical_absolute_path": True},
+        {"label": label, "path": name[:512]},
+    )
+    return "/" + relative
+
+
+def _tar_header_text(
+    block: bytes,
+    start: int,
+    end: int,
+    *,
+    label: str,
+) -> str:
+    raw = block[start:end]
+    if b"\0" in raw:
+        value, padding = raw.split(b"\0", 1)
+        require(
+            padding == b"\0" * len(padding),
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {"canonical_tar_text_field": True},
+            {"label": label},
+        )
+    else:
+        value = raw
+    try:
+        return value.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        fail(
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {"tar_text_field": "utf8"},
+            {"error": str(exc)[:MAX_ERROR_BYTES], "label": label},
+        )
+
+
+def _tar_header_octal(
+    block: bytes,
+    start: int,
+    end: int,
+    *,
+    label: str,
+) -> int:
+    raw = block[start:end]
+    require(
+        bool(raw)
+        and raw[0] & 0x80 == 0,
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {"tar_numeric_encoding": "bounded octal"},
+        {"label": label},
+    )
+    digits = raw.strip(b"\0 ")
+    require(
+        bool(digits)
+        and all(character in b"01234567" for character in digits),
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {"tar_numeric_encoding": "bounded octal"},
+        {"label": label},
+    )
+    return int(digits, 8)
+
+
+def _validate_tar_header_checksum(block: bytes, *, label: str) -> None:
+    require(
+        len(block) == 512,
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {"tar_header_bytes": 512},
+        {"bytes": len(block), "label": label},
+    )
+    expected = _tar_header_octal(
+        block, 148, 156, label=f"{label} checksum"
+    )
+    observed = sum(block[:148]) + (8 * ord(" ")) + sum(block[156:])
+    require(
+        expected == observed,
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {"tar_header_checksum": expected},
+        {"label": label, "tar_header_checksum": observed},
+    )
+
+
+def prevalidate_raw_presenter_tar(
+    fileobj: Any,
+    *,
+    filename: str,
+) -> dict[str, int]:
+    """Reject ambiguous raw tar framing before ``tarfile`` interprets it."""
+
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — TarInfo
+    # normalizes GNU extensions, path spelling, and numeric encodings. Walk
+    # the same bounded backing fd first so recursive/oversized extensions and
+    # aliases fail before the library can allocate or normalize them.
+    try:
+        fileobj.seek(0)
+    except (AttributeError, OSError) as exc:
+        fail(
+            "PRESENTER_PAYLOAD_TAR_INVALID",
+            "presenter-control-verification",
+            {"raw_preparse_seek": "success"},
+            {"error": str(exc)[:MAX_ERROR_BYTES], "filename": filename},
+        )
+
+    def read_exact(size: int, label: str) -> bytes:
+        raw = bytearray()
+        while len(raw) < size:
+            try:
+                chunk = fileobj.read(size - len(raw))
+            except OSError as exc:
+                fail(
+                    "PRESENTER_PAYLOAD_TAR_INVALID",
+                    "presenter-control-verification",
+                    {"raw_preparse_read": label},
+                    {
+                        "error": str(exc)[:MAX_ERROR_BYTES],
+                        "filename": filename,
+                    },
+                )
+            require(
+                bool(chunk),
+                "PRESENTER_PAYLOAD_TAR_INVALID",
+                "presenter-control-verification",
+                {"raw_preparse_bytes": size},
+                {
+                    "filename": filename,
+                    "label": label,
+                    "read": len(raw),
+                },
+            )
+            raw.extend(chunk)
+        return bytes(raw)
+
+    pending_name: str | None = None
+    pending_link: str | None = None
+    logical_members = 0
+    root_seen = False
+    while True:
+        try:
+            header_offset = fileobj.tell()
+        except (AttributeError, OSError) as exc:
+            fail(
+                "PRESENTER_PAYLOAD_TAR_INVALID",
+                "presenter-control-verification",
+                {"raw_preparse_tell": "success"},
+                {"error": str(exc)[:MAX_ERROR_BYTES], "filename": filename},
+            )
+        header = read_exact(512, "tar header")
+        if header == b"\0" * 512:
+            require(
+                pending_name is None
+                and pending_link is None
+                and root_seen
+                and logical_members > 1,
+                "PRESENTER_PAYLOAD_TAR_INVALID",
+                "presenter-control-verification",
+                {"complete_logical_member_before_eoa": True},
+                {
+                    "filename": filename,
+                    "logical_members": logical_members,
+                    "pending_link": pending_link is not None,
+                    "pending_name": pending_name is not None,
+                },
+            )
+            second = read_exact(512, "second end-of-archive block")
+            require(
+                second == b"\0" * 512,
+                "PRESENTER_PAYLOAD_TAR_TRAILER_INVALID",
+                "presenter-control-verification",
+                {"two_zero_eoa_blocks": True},
+                {"filename": filename},
+            )
+            try:
+                remainder = fileobj.read((64 * 1024) - 1024 + 1)
+                extra = fileobj.read(1)
+            except OSError as exc:
+                fail(
+                    "PRESENTER_PAYLOAD_TAR_INVALID",
+                    "presenter-control-verification",
+                    {"raw_preparse_trailer_read": "success"},
+                    {
+                        "error": str(exc)[:MAX_ERROR_BYTES],
+                        "filename": filename,
+                    },
+                )
+            padding_size = 1024 + len(remainder) + len(extra)
+            require(
+                not extra
+                and padding_size <= 64 * 1024
+                and remainder == b"\0" * len(remainder)
+                and (header_offset + padding_size) % 512 == 0,
+                "PRESENTER_PAYLOAD_TAR_TRAILER_INVALID",
+                "presenter-control-verification",
+                {
+                    "framing": 512,
+                    "nul_padding_bytes": "1024..65536",
+                },
+                {
+                    "filename": filename,
+                    "padding_bytes": padding_size,
+                },
+            )
+            return {
+                "archive_end_offset": header_offset,
+                "logical_member_count": logical_members,
+                "tar_size": header_offset + padding_size,
+            }
+
+        label = f"{filename} raw header at {header_offset}"
+        _validate_tar_header_checksum(header, label=label)
+        typeflag = header[156:157]
+        name = _tar_header_text(header, 0, 100, label=f"{label} name")
+        prefix = _tar_header_text(
+            header, 345, 500, label=f"{label} prefix"
+        )
+        linkname = _tar_header_text(
+            header, 157, 257, label=f"{label} link"
+        )
+        uname = _tar_header_text(
+            header, 265, 297, label=f"{label} uname"
+        )
+        gname = _tar_header_text(
+            header, 297, 329, label=f"{label} gname"
+        )
+        mode = _tar_header_octal(
+            header, 100, 108, label=f"{label} mode"
+        )
+        uid = _tar_header_octal(
+            header, 108, 116, label=f"{label} uid"
+        )
+        gid = _tar_header_octal(
+            header, 116, 124, label=f"{label} gid"
+        )
+        size = _tar_header_octal(
+            header, 124, 136, label=f"{label} size"
+        )
+        _tar_header_octal(
+            header, 136, 148, label=f"{label} mtime"
+        )
+        require(
+            header[257:265] in {b"ustar\x0000", b"ustar  \x00"}
+            and typeflag
+            in {b"\0", b"0", b"1", b"2", b"5", b"K", b"L"}
+            and 0 <= mode <= 0o7777
+            and 0 <= uid <= 0o7777777
+            and 0 <= gid <= 0o7777777
+            and 0 <= size <= MAX_INPUT_BYTES
+            and uname in {"", "root"}
+            and gname in {"", "root"},
+            "PRESENTER_PAYLOAD_MEMBER_INVALID",
+            "presenter-control-verification",
+            {
+                "canonical_ustar_header": True,
+                "types": ["regular", "directory", "symlink", "hardlink",
+                          "GNU-long-name", "GNU-long-link"],
+            },
+            {
+                "filename": filename,
+                "magic_version": header[257:265].hex(),
+                "type": typeflag.decode("ascii", "replace"),
+            },
+        )
+        padded_size = ((size + 511) // 512) * 512
+
+        if typeflag in {b"K", b"L"}:
+            require(
+                name == "././@LongLink"
+                and not prefix
+                and not linkname
+                and mode == 0o644
+                and uid == 0
+                and gid == 0
+                and 1 < size <= 4_097
+                and (
+                    (typeflag == b"L" and pending_name is None)
+                    or (typeflag == b"K" and pending_link is None)
+                )
+                and int(pending_name is not None)
+                + int(pending_link is not None)
+                < 2,
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {
+                    "extension": "at most one bounded GNU K and L record",
+                    "mode": 0o644,
+                    "owner": "root",
+                },
+                {
+                    "filename": filename,
+                    "size": size,
+                    "type": typeflag.decode("ascii", "replace"),
+                },
+            )
+            padded_payload = read_exact(
+                padded_size, "GNU extension payload"
+            )
+            payload = padded_payload[:size]
+            require(
+                payload.endswith(b"\0")
+                and b"\0" not in payload[:-1]
+                and padded_payload[size:]
+                == b"\0" * (padded_size - size),
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"GNU_extension_payload": "canonical nul-terminated UTF-8"},
+                {"filename": filename},
+            )
+            try:
+                decoded = payload[:-1].decode("utf-8")
+            except UnicodeDecodeError as exc:
+                fail(
+                    "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                    "presenter-control-verification",
+                    {"GNU_extension_payload": "utf8"},
+                    {
+                        "error": str(exc)[:MAX_ERROR_BYTES],
+                        "filename": filename,
+                    },
+                )
+            if typeflag == b"L":
+                require(
+                    _deb_member_absolute_path(
+                        decoded,
+                        directory=decoded.endswith("/"),
+                        label=f"{filename} GNU long name",
+                    )
+                    is not None,
+                    "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                    "presenter-control-verification",
+                    {"GNU_long_name": "canonical non-root member"},
+                    {"filename": filename, "name": decoded[:512]},
+                )
+                pending_name = decoded
+            else:
+                require(
+                    bool(decoded)
+                    and len(decoded.encode("utf-8")) <= 4_096
+                    and "\0" not in decoded
+                    and "\n" not in decoded
+                    and "\r" not in decoded,
+                    "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                    "presenter-control-verification",
+                    {"GNU_long_link": "safe nonempty target"},
+                    {"filename": filename},
+                )
+                pending_link = decoded
+            continue
+
+        logical_members += 1
+        require(
+            logical_members <= 20_000,
+            "PRESENTER_PAYLOAD_TAR_OVERSIZED",
+            "presenter-control-verification",
+            {"maximum_members": 20_000},
+            {"filename": filename, "members": logical_members},
+        )
+        encoded_header_path = f"{prefix}/{name}" if prefix else name
+        resolved_name = (
+            pending_name
+            if pending_name is not None
+            else encoded_header_path
+        )
+        directory = typeflag == b"5"
+        if pending_name is not None:
+            require(
+                not prefix
+                and len(name.encode("utf-8")) == 100
+                and len(pending_name.encode("utf-8")) > 100
+                and pending_name.encode("utf-8").startswith(
+                    name.encode("utf-8")
+                ),
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"GNU_long_name": "necessary exact 100-byte header prefix"},
+                {"filename": filename, "name": pending_name[:512]},
+            )
+        path = _deb_member_absolute_path(
+            resolved_name,
+            directory=directory,
+            label=f"{filename} raw logical member",
+        )
+        if path is None:
+            require(
+                not root_seen
+                and resolved_name == "./"
+                and typeflag == b"5"
+                and size == 0
+                and pending_name is None
+                and pending_link is None,
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {"raw_root_member": "exact ./ directory"},
+                {
+                    "filename": filename,
+                    "name": resolved_name,
+                    "type": typeflag.decode("ascii", "replace"),
+                },
+            )
+            root_seen = True
+        else:
+            require(
+                root_seen
+                and (
+                    (directory and resolved_name.endswith("/"))
+                    or (
+                        not directory
+                        and not resolved_name.endswith("/")
+                    )
+                ),
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {
+                    "directory_spelling": "one trailing slash",
+                    "root_before_payload": True,
+                },
+                {
+                    "filename": filename,
+                    "name": resolved_name,
+                    "path": path,
+                },
+            )
+
+        if typeflag in {b"\0", b"0"}:
+            require(
+                not linkname and pending_link is None,
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {"regular_link_field": ""},
+                {"filename": filename, "path": path},
+            )
+        elif typeflag == b"5":
+            require(
+                size == 0 and not linkname and pending_link is None,
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {"directory_size": 0, "directory_link_field": ""},
+                {"filename": filename, "path": path, "size": size},
+            )
+        elif typeflag == b"2":
+            resolved_link = (
+                pending_link if pending_link is not None else linkname
+            )
+            if pending_link is not None:
+                require(
+                    len(linkname.encode("utf-8")) == 100
+                    and len(pending_link.encode("utf-8")) > 100
+                    and pending_link.encode("utf-8").startswith(
+                        linkname.encode("utf-8")
+                    ),
+                    "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                    "presenter-control-verification",
+                    {"GNU_long_link": "necessary exact 100-byte prefix"},
+                    {"filename": filename, "path": path},
+                )
+            require(
+                size == 0
+                and bool(resolved_link)
+                and len(resolved_link.encode("utf-8")) <= 4_096
+                and "\0" not in resolved_link
+                and "\n" not in resolved_link
+                and "\r" not in resolved_link,
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {"symlink": "zero-size safe target"},
+                {"filename": filename, "path": path},
+            )
+        else:
+            require(
+                typeflag == b"1" and pending_link is None and bool(linkname),
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"GNU_K": "symlink_only"},
+                {"filename": filename, "path": path},
+            )
+
+        pending_name = None
+        pending_link = None
+        try:
+            fileobj.seek(size, os.SEEK_CUR)
+        except (AttributeError, OSError) as exc:
+            fail(
+                "PRESENTER_PAYLOAD_TAR_INVALID",
+                "presenter-control-verification",
+                {"member_data_seek": size},
+                {
+                    "error": str(exc)[:MAX_ERROR_BYTES],
+                    "filename": filename,
+                },
+            )
+        padding = read_exact(padded_size - size, "member padding")
+        require(
+            padding == b"\0" * len(padding),
+            "PRESENTER_PAYLOAD_MEMBER_INVALID",
+            "presenter-control-verification",
+            {"member_padding": "zero"},
+            {"filename": filename, "path": path},
+        )
+
+
+def _tar_raw_range(fileobj: Any, start: int, end: int) -> bytes:
+    raw_range = getattr(fileobj, "raw_range", None)
+    if callable(raw_range):
+        return raw_range(start, end)
+    getbuffer = getattr(fileobj, "getbuffer", None)
+    if callable(getbuffer):
+        buffer = getbuffer()
+        require(
+            0 <= start <= end <= len(buffer),
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {"raw_tar_header_range": "available"},
+            {"end": end, "size": len(buffer), "start": start},
+        )
+        return bytes(buffer[start:end])
+    fail(
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {"raw_tar_header_range": "available"},
+        {"file_object": type(fileobj).__name__},
+    )
+
+
+def _validate_tar_member_extension_chain(
+    fileobj: Any,
+    member: tarfile.TarInfo,
+    *,
+    filename: str,
+) -> None:
+    """Admit only an explicitly decoded GNU long-name/link extension chain."""
+
+    def names_equivalent(left: str, right: str) -> bool:
+        if left in {".", "./"} and right in {".", "./"}:
+            return True
+        if member.isdir():
+            return left.rstrip("/") == right.rstrip("/")
+        return left == right
+
+    raw = _tar_raw_range(fileobj, member.offset, member.offset_data)
+    require(
+        len(raw) >= 512
+        and len(raw) % 512 == 0
+        and len(raw) <= 10_752,
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {
+            "extension_chain": "zero, one, or two bounded GNU long records"
+        },
+        {
+            "bytes": len(raw),
+            "filename": filename,
+            "member": member.name,
+        },
+    )
+    actual_header = raw[-512:]
+    _validate_tar_header_checksum(
+        actual_header, label=f"{filename} logical member"
+    )
+    cursor = 0
+    long_name: str | None = None
+    long_link: str | None = None
+    while cursor < len(raw) - 512:
+        header = raw[cursor : cursor + 512]
+        _validate_tar_header_checksum(
+            header, label=f"{filename} GNU extension"
+        )
+        extension_type = header[156:157]
+        extension_name = _tar_header_text(
+            header, 0, 100, label=f"{filename} GNU extension name"
+        )
+        extension_size = _tar_header_octal(
+            header, 124, 136, label=f"{filename} GNU extension size"
+        )
+        require(
+            extension_type in {b"K", b"L"}
+            and extension_name == "././@LongLink"
+            and 1 < extension_size <= 4_097
+            and _tar_header_octal(
+                header, 108, 116, label=f"{filename} GNU extension uid"
+            )
+            == 0
+            and _tar_header_octal(
+                header, 116, 124, label=f"{filename} GNU extension gid"
+            )
+            == 0,
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {
+                "extension": "root-owned bounded GNU LongLink",
+                "types": ["K", "L"],
+            },
+            {
+                "filename": filename,
+                "name": extension_name,
+                "size": extension_size,
+                "type": extension_type.decode("ascii", "replace"),
+            },
+        )
+        padded_size = ((extension_size + 511) // 512) * 512
+        payload_start = cursor + 512
+        payload_end = payload_start + padded_size
+        require(
+            payload_end <= len(raw) - 512,
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {"extension_payload": "complete_before_logical_header"},
+            {"filename": filename, "member": member.name},
+        )
+        padded_payload = raw[payload_start:payload_end]
+        payload = padded_payload[:extension_size]
+        require(
+            payload.endswith(b"\0")
+            and b"\0" not in payload[:-1]
+            and padded_payload[extension_size:]
+            == b"\0" * (padded_size - extension_size),
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {"extension_payload": "single nul-terminated canonical value"},
+            {"filename": filename, "member": member.name},
+        )
+        try:
+            decoded = payload[:-1].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            fail(
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"extension_payload": "utf8"},
+                {"error": str(exc)[:MAX_ERROR_BYTES], "filename": filename},
+            )
+        if extension_type == b"L":
+            require(
+                long_name is None,
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"GNU_long_name_records": "zero_or_one"},
+                {"filename": filename, "member": member.name},
+            )
+            long_name = decoded
+        else:
+            require(
+                long_link is None,
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"GNU_long_link_records": "zero_or_one"},
+                {"filename": filename, "member": member.name},
+            )
+            long_link = decoded
+        cursor = payload_end
+    require(
+        cursor == len(raw) - 512
+        and (
+            long_name is None
+            or (
+                len(long_name.encode("utf-8")) > 100
+                and names_equivalent(long_name, member.name)
+            )
+        )
+        and (
+            long_link is None
+            or (
+                member.issym()
+                and len(long_link.encode("utf-8")) > 100
+                and long_link == member.linkname
+            )
+        ),
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {"extension_values": "exact_logical_member_name_and_link"},
+        {
+            "filename": filename,
+            "long_link": long_link,
+            "long_name": long_name,
+            "member": member.name,
+        },
+    )
+    header_name = _tar_header_text(
+        actual_header, 0, 100, label=f"{filename} logical header name"
+    )
+    header_prefix = _tar_header_text(
+        actual_header, 345, 500, label=f"{filename} logical header prefix"
+    )
+    header_link = _tar_header_text(
+        actual_header, 157, 257, label=f"{filename} logical header link"
+    )
+    encoded_header_path = (
+        f"{header_prefix}/{header_name}" if header_prefix else header_name
+    )
+    require(
+        actual_header[156:157] == member.type
+        and (
+            (
+                long_name is None
+                and names_equivalent(encoded_header_path, member.name)
+            )
+            or (
+                long_name is not None
+                and not header_prefix
+                and len(header_name.encode("utf-8")) == 100
+                and member.name.encode("utf-8").startswith(
+                    header_name.encode("utf-8")
+                )
+            )
+        )
+        and (
+            (long_link is None and header_link == member.linkname)
+            or (
+                long_link is not None
+                and member.issym()
+                and len(header_link.encode("utf-8")) == 100
+                and member.linkname.encode("utf-8").startswith(
+                    header_link.encode("utf-8")
+                )
+            )
+        ),
+        "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+        "presenter-control-verification",
+        {
+            "logical_header_name_and_link":
+                "exact or exact 100-byte GNU prefix",
+            "logical_header_type": repr(member.type),
+        },
+        {
+            "filename": filename,
+            "header_link": header_link,
+            "header_name": encoded_header_path,
+            "link": member.linkname,
+            "member": member.name,
+        },
+    )
+
+
+def presenter_native_payload_entries_from_tar(
+    fileobj: Any,
+    *,
+    filename: str,
+    roots: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Read authoritative native-root identities from one data tar stream."""
+
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — the live
+    # post-install tree cannot authorize itself. Parse the complete reviewed
+    # archive stream before APT starts and retain the exact bytes/mode/target
+    # identity that a later native-root addition must match.
+    records: dict[str, dict[str, Any]] = {}
+    all_paths: set[str] = set()
+    declared_directories: set[str] = set()
+    member_count = 0
+    regular_bytes = 0
+    root_seen = False
+    expected_header_offset = 0
+    try:
+        archive = tarfile.open(
+            fileobj=fileobj,
+            mode="r|",
+            encoding="utf-8",
+            errors="strict",
+        )
+    except (OSError, tarfile.TarError) as exc:
+        fail(
+            "PRESENTER_PAYLOAD_TAR_INVALID",
+            "presenter-control-verification",
+            {"filename": filename, "tar": "readable"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    try:
+        for member in archive:
+            member_count += 1
+            require(
+                member_count <= 20_000,
+                "PRESENTER_PAYLOAD_TAR_OVERSIZED",
+                "presenter-control-verification",
+                {"maximum_members": 20_000},
+                    {"filename": filename, "members": member_count},
+                )
+            require(
+                not archive.pax_headers
+                and not member.pax_headers,
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {"pax_headers": []},
+                {
+                    "filename": filename,
+                    "global_pax_headers": dict(archive.pax_headers),
+                    "member": member.name,
+                    "member_pax_headers": dict(member.pax_headers),
+                },
+            )
+            require(
+                member.offset == expected_header_offset,
+                "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+                "presenter-control-verification",
+                {"contiguous_logical_or_explicit_GNU_headers": True},
+                {
+                    "filename": filename,
+                    "member": member.name,
+                    "offset": member.offset,
+                    "offset_data": member.offset_data,
+                    "expected_offset": expected_header_offset,
+                },
+            )
+            _validate_tar_member_extension_chain(
+                fileobj, member, filename=filename
+            )
+            expected_header_offset = (
+                member.offset_data
+                + ((member.size + 511) // 512) * 512
+            )
+            path = _deb_member_absolute_path(
+                member.name,
+                directory=member.isdir(),
+                label=f"{filename} data member",
+            )
+            if path is None:
+                require(
+                    not root_seen
+                    and member.isdir()
+                    and member.size == 0
+                    and member.mode == 0o755
+                    and member.uid == 0
+                    and member.gid == 0
+                    and member.uname in {"", "root"}
+                    and member.gname in {"", "root"},
+                    "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"first_root_entry": "directory"},
+                    {
+                        "filename": filename,
+                        "member": member.name,
+                        "root_seen": root_seen,
+                    },
+                )
+                root_seen = True
+                declared_directories.add("/")
+                continue
+            require(
+                root_seen
+                and path not in all_paths
+                and str(PurePosixPath(path).parent) in declared_directories
+                and type(member.mode) is int
+                and 0 <= member.mode <= 0o7777
+                and type(member.size) is int
+                and member.size >= 0
+                and type(member.uid) is int
+                and member.uid >= 0
+                and type(member.gid) is int
+                and member.gid == 0
+                and member.uid == 0
+                and member.uname in {"", "root"}
+                and member.gname in {"", "root"},
+                "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                "presenter-control-verification",
+                {
+                    "parent_before_child": True,
+                    "unique": True,
+                    "valid_mode_and_numeric_owner": True,
+                },
+                {
+                    "filename": filename,
+                    "path": path,
+                    "parent": str(PurePosixPath(path).parent),
+                },
+            )
+            all_paths.add(path)
+            if member.isdir():
+                require(
+                    member.size == 0,
+                    "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"directory_size": 0},
+                    {"filename": filename, "path": path, "size": member.size},
+                )
+                declared_directories.add(path)
+            elif member.isreg():
+                require(
+                    member.type in {tarfile.REGTYPE, tarfile.AREGTYPE}
+                    and not getattr(member, "sparse", None),
+                    "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"regular_encoding": "nonsparse REGTYPE or AREGTYPE"},
+                    {"filename": filename, "path": path},
+                )
+                require(
+                    member.size <= MAX_INPUT_BYTES,
+                    "PRESENTER_PAYLOAD_TAR_OVERSIZED",
+                    "presenter-control-verification",
+                    {"maximum_regular_member_bytes": MAX_INPUT_BYTES},
+                    {
+                        "filename": filename,
+                        "path": path,
+                        "size": member.size,
+                    },
+                )
+                regular_bytes += member.size
+                require(
+                    regular_bytes <= MAX_INPUT_BYTES,
+                    "PRESENTER_PAYLOAD_TAR_OVERSIZED",
+                    "presenter-control-verification",
+                    {"maximum_regular_bytes": MAX_INPUT_BYTES},
+                    {
+                        "filename": filename,
+                        "regular_bytes": regular_bytes,
+                    },
+                )
+            elif member.issym():
+                require(
+                    isinstance(member.linkname, str),
+                    "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"symlink_target": "string"},
+                    {"filename": filename, "path": path},
+                )
+                try:
+                    encoded_target = member.linkname.encode("utf-8")
+                except UnicodeEncodeError as exc:
+                    fail(
+                        "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                        "presenter-control-verification",
+                        {"symlink_target": "utf8"},
+                        {
+                            "filename": filename,
+                            "path": path,
+                            "error": str(exc)[:MAX_ERROR_BYTES],
+                        },
+                    )
+                require(
+                    member.size == 0
+                    and isinstance(member.linkname, str)
+                    and bool(member.linkname)
+                    and len(encoded_target) <= 4096
+                    and "\0" not in member.linkname
+                    and "\n" not in member.linkname
+                    and "\r" not in member.linkname,
+                    "PRESENTER_PAYLOAD_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"symlink": "zero-size safe target"},
+                    {"filename": filename, "path": path},
+                )
+            elif member.islnk():
+                fail(
+                    "PRESENTER_NATIVE_PAYLOAD_HARDLINK_FORBIDDEN",
+                    "presenter-control-verification",
+                    {"payload_hardlinks": []},
+                    {
+                        "filename": filename,
+                        "path": path,
+                        "target": member.linkname,
+                    },
+                )
+            else:
+                fail(
+                    "PRESENTER_NATIVE_PAYLOAD_SPECIAL_FILE",
+                    "presenter-control-verification",
+                    {"types": ["directory", "regular", "symlink"]},
+                    {
+                        "filename": filename,
+                        "path": path,
+                        "tar_type": repr(member.type),
+                    },
+                )
+            root_reference = _native_root_reference_for_path(path, roots)
+            if root_reference is None:
+                continue
+            require(
+                path not in records
+                and member.uid == 0
+                and member.gid == 0
+                and member.uname in {"", "root"}
+                and member.gname in {"", "root"},
+                "PRESENTER_NATIVE_PAYLOAD_ENTRY_INVALID",
+                "presenter-control-verification",
+                {
+                    "filename": filename,
+                    "path": path,
+                    "unique": True,
+                    "uid": 0,
+                    "gid": 0,
+                },
+                {
+                    "duplicate": path in records,
+                    "gid": member.gid,
+                    "uid": member.uid,
+                },
+            )
+            root, relative = root_reference
+            common = {
+                "mode": member.mode,
+                "path": relative,
+                "root": root,
+            }
+            if member.isdir():
+                entry = {**common, "type": "directory"}
+            elif member.isreg():
+                extracted = archive.extractfile(member)
+                require(
+                    extracted is not None
+                    and 0 <= member.size <= MAX_INPUT_BYTES,
+                    "PRESENTER_NATIVE_PAYLOAD_ENTRY_INVALID",
+                    "presenter-control-verification",
+                    {"filename": filename, "regular_readable": True},
+                    {"path": path, "size": member.size},
+                )
+                digest = hashlib.sha256()
+                observed_size = 0
+                assert extracted is not None
+                with extracted:
+                    while True:
+                        chunk = extracted.read(READ_CHUNK)
+                        if not chunk:
+                            break
+                        observed_size += len(chunk)
+                        require(
+                            observed_size <= MAX_INPUT_BYTES,
+                            "PRESENTER_NATIVE_PAYLOAD_ENTRY_INVALID",
+                            "presenter-control-verification",
+                            {"maximum": MAX_INPUT_BYTES},
+                            {"path": path, "size": observed_size},
+                        )
+                        digest.update(chunk)
+                require(
+                    observed_size == member.size,
+                    "PRESENTER_NATIVE_PAYLOAD_ENTRY_INVALID",
+                    "presenter-control-verification",
+                    {"declared_and_read_size": member.size},
+                    {"path": path, "read_size": observed_size},
+                )
+                entry = {
+                    **common,
+                    "sha256": digest.hexdigest(),
+                    "size": observed_size,
+                    "type": "regular",
+                }
+            elif member.issym():
+                require(
+                    isinstance(member.linkname, str)
+                    and member.linkname
+                    and "\0" not in member.linkname,
+                    "PRESENTER_NATIVE_PAYLOAD_ENTRY_INVALID",
+                    "presenter-control-verification",
+                    {"symlink_target": "safe_nonempty"},
+                    {"path": path, "target": member.linkname},
+                )
+                entry = {
+                    **common,
+                    "target": member.linkname,
+                    "type": "symlink",
+                }
+            records[path] = {
+                "entry": entry,
+                "payload_gid": member.gid,
+                "payload_uid": member.uid,
+                "path": path,
+            }
+            require(
+                len(records) <= 100_000,
+                "PRESENTER_PATH_UNION_OVERSIZED",
+                "presenter-control-verification",
+                {"maximum_paths": 100_000},
+                {"filename": filename, "paths": len(records)},
+            )
+    except RunnerError:
+        raise
+    except (
+        OSError,
+        RecursionError,
+        UnicodeError,
+        ValueError,
+        tarfile.TarError,
+    ) as exc:
+        fail(
+            "PRESENTER_PAYLOAD_TAR_INVALID",
+            "presenter-control-verification",
+            {"filename": filename, "tar": "complete"},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    finally:
+        archive_end_offset = archive.offset
+        archive.close()
+    require(
+        root_seen and member_count > 1,
+        "PRESENTER_PAYLOAD_TAR_INVALID",
+        "presenter-control-verification",
+        {"root_entry_and_payload": True},
+        {"filename": filename, "members": member_count},
+    )
+    return {
+        "archive_paths": sorted(all_paths),
+        "archive_paths_sha256": sha256_bytes(
+            canonical_bytes(sorted(all_paths))
+        ),
+        "entries": [records[path] for path in sorted(records)],
+        "archive_end_offset": archive_end_offset,
+        "member_count": member_count,
+        "regular_bytes": regular_bytes,
+    }
+
+
+class BoundedHashingReader:
+    def __init__(self, raw: Any, maximum: int) -> None:
+        self.raw = raw
+        self.maximum = maximum
+        self.count = 0
+        self.digest = hashlib.sha256()
+        self.tail = bytearray()
+        self.history = bytearray()
+        self.history_start = 0
+
+    def read(self, size: int = -1) -> bytes:
+        remaining = self.maximum - self.count
+        request = (
+            remaining + 1
+            if size is None or size < 0
+            else min(size, remaining + 1)
+        )
+        chunk = self.raw.read(request)
+        if not chunk:
+            return b""
+        self.count += len(chunk)
+        require(
+            self.count <= self.maximum,
+            "PRESENTER_PAYLOAD_TAR_OVERSIZED",
+            "presenter-control-verification",
+            {"maximum_tar_bytes": self.maximum},
+            {"bytes": self.count},
+        )
+        self.digest.update(chunk)
+        self.tail.extend(chunk)
+        if len(self.tail) > 64 * 1024:
+            del self.tail[: len(self.tail) - 64 * 1024]
+        self.history.extend(chunk)
+        if len(self.history) > 256 * 1024:
+            removed = len(self.history) - 256 * 1024
+            del self.history[:removed]
+            self.history_start += removed
+        return chunk
+
+    def raw_range(self, start: int, end: int) -> bytes:
+        require(
+            self.history_start <= start <= end <= self.count,
+            "PRESENTER_PAYLOAD_MEMBER_EXTENSION_FORBIDDEN",
+            "presenter-control-verification",
+            {"raw_tar_header_range": "retained"},
+            {
+                "available_end": self.count,
+                "available_start": self.history_start,
+                "end": end,
+                "start": start,
+            },
+        )
+        relative_start = start - self.history_start
+        relative_end = end - self.history_start
+        return bytes(self.history[relative_start:relative_end])
+
+
+def read_presenter_payload_tar(
+    *,
+    argv: Sequence[str],
+    cwd: Path,
+    filename: str,
+    roots: Mapping[str, Any],
+) -> tuple[dict[str, Any], int, str]:
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — the payload
+    # authority transaction is bounded as a whole: stdout, stderr, runtime,
+    # process lifetime, tar framing, and terminal padding all fail closed.
+    try:
+        process = subprocess.Popen(
+            list(argv),
+            cwd=str(cwd),
+            env=presenter_helper_environment(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            close_fds=True,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        fail(
+            "PRESENTER_PAYLOAD_TAR_READ_FAILED",
+            "presenter-control-verification",
+            {"filename": filename, "started": True},
+            {"error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    assert process.stdout is not None
+    assert process.stderr is not None
+    stderr = bytearray()
+    stderr_oversized = threading.Event()
+    stderr_failure: list[str] = []
+
+    def drain_stderr() -> None:
+        try:
+            while True:
+                chunk = process.stderr.read(64 * 1024)
+                if not chunk:
+                    return
+                if len(stderr) < MAX_ERROR_BYTES + 1:
+                    stderr.extend(
+                        chunk[: MAX_ERROR_BYTES + 1 - len(stderr)]
+                    )
+                if len(stderr) > MAX_ERROR_BYTES:
+                    stderr_oversized.set()
+        except BaseException as exc:
+            stderr_failure.append(repr(exc)[:MAX_ERROR_BYTES])
+
+    stderr_thread = threading.Thread(
+        target=drain_stderr,
+        name="presenter-payload-stderr",
+        daemon=True,
+    )
+    stderr_thread.start()
+    timed_out = threading.Event()
+
+    def terminate_timeout() -> None:
+        timed_out.set()
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    timer = threading.Timer(60, terminate_timeout)
+    timer.daemon = True
+    timer.start()
+    source_reader = BoundedHashingReader(
+        process.stdout, MAX_INPUT_BYTES
+    )
+    returncode: int | None = None
+    try:
+        with tempfile.TemporaryFile(
+            mode="w+b", prefix="expose-presenter-payload-"
+        ) as backing:
+            while True:
+                chunk = source_reader.read(READ_CHUNK)
+                if not chunk:
+                    break
+                remaining = memoryview(chunk)
+                while remaining:
+                    written = backing.write(remaining)
+                    require(
+                        isinstance(written, int) and written > 0,
+                        "PRESENTER_PAYLOAD_TAR_READ_FAILED",
+                        "presenter-control-verification",
+                        {"temporary_backing_write": "complete"},
+                        {"filename": filename, "written": written},
+                    )
+                    remaining = remaining[written:]
+            backing.flush()
+            process.stdout.close()
+            returncode = process.wait(timeout=30)
+            timer.cancel()
+            stderr_thread.join(timeout=30)
+            require(
+                not stderr_thread.is_alive()
+                and not stderr_failure
+                and not timed_out.is_set()
+                and not stderr_oversized.is_set()
+                and returncode == 0
+                and bytes(stderr) == b"",
+                "PRESENTER_PAYLOAD_TAR_READ_FAILED",
+                "presenter-control-verification",
+                {
+                    "filename": filename,
+                    "exit": 0,
+                    "stderr": "",
+                    "timed_out": False,
+                },
+                {
+                    "exit": returncode,
+                    "stderr_bytes": len(stderr),
+                    "stderr_read_error": (
+                        stderr_failure[0] if stderr_failure else None
+                    ),
+                    "stderr_sha256": sha256_bytes(bytes(stderr)),
+                    "timed_out": timed_out.is_set(),
+                },
+            )
+            before = os.fstat(backing.fileno())
+            require(
+                stat.S_ISREG(before.st_mode)
+                and before.st_size == source_reader.count
+                and 0 < before.st_size <= MAX_INPUT_BYTES,
+                "PRESENTER_PAYLOAD_TAR_READ_FAILED",
+                "presenter-control-verification",
+                {
+                    "same_fd_backing": "bounded complete regular file"
+                },
+                {
+                    "filename": filename,
+                    "size": before.st_size,
+                    "stream_size": source_reader.count,
+                },
+            )
+            raw_preparse = prevalidate_raw_presenter_tar(
+                backing, filename=filename
+            )
+            backing.seek(0)
+            parse_reader = BoundedHashingReader(
+                backing, MAX_INPUT_BYTES
+            )
+            parsed = presenter_native_payload_entries_from_tar(
+                parse_reader,
+                filename=filename,
+                roots=roots,
+            )
+            while parse_reader.read(READ_CHUNK):
+                pass
+            padding_size = (
+                parse_reader.count - parsed["archive_end_offset"]
+            )
+            after = os.fstat(backing.fileno())
+            require(
+                parse_reader.count == source_reader.count
+                and parse_reader.digest.hexdigest()
+                == source_reader.digest.hexdigest()
+                and parsed["archive_end_offset"]
+                == raw_preparse["archive_end_offset"]
+                and parsed["member_count"]
+                == raw_preparse["logical_member_count"]
+                and raw_preparse["tar_size"] == source_reader.count
+                and parse_reader.count % 512 == 0
+                and 1_024 <= padding_size <= 64 * 1024
+                and padding_size <= len(parse_reader.tail)
+                and bytes(parse_reader.tail[-padding_size:])
+                == b"\0" * padding_size
+                and _fd_stability_identity(before)
+                == _fd_stability_identity(after),
+                "PRESENTER_PAYLOAD_TAR_TRAILER_INVALID",
+                "presenter-control-verification",
+                {
+                    "framing": 512,
+                    "nul_padding_bytes": "1024..65536",
+                    "raw_preparse_tarfile_same_fd": True,
+                    "stream_hash_parse_hash": "exact",
+                },
+                {
+                    "archive_end_offset":
+                        parsed["archive_end_offset"],
+                    "filename": filename,
+                    "padding_bytes": padding_size,
+                    "raw_preparse": raw_preparse,
+                    "tar_bytes": parse_reader.count,
+                },
+            )
+    except (OSError, subprocess.SubprocessError) as exc:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=30)
+        except BaseException:
+            pass
+        fail(
+            "PRESENTER_PAYLOAD_TAR_READ_FAILED",
+            "presenter-control-verification",
+            {"filename": filename, "process_lifecycle": "bounded"},
+            {
+                "error": str(exc)[:MAX_ERROR_BYTES],
+                "timed_out": timed_out.is_set()
+                or isinstance(exc, subprocess.TimeoutExpired),
+            },
+        )
+    except BaseException:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=30)
+        except BaseException:
+            pass
+        raise
+    finally:
+        timer.cancel()
+        try:
+            process.stdout.close()
+        except OSError:
+            pass
+        stderr_thread.join(timeout=30)
+        try:
+            process.stderr.close()
+        except OSError:
+            pass
+    return parsed, source_reader.count, source_reader.digest.hexdigest()
+
+
+def presenter_native_payload_authority(
+    entries: Sequence[PresenterEntry],
+    deb_root: Path,
+    dpkg_deb: Path,
+    roots: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Derive exact native-root payload bytes before package mutation."""
+
+    packages: list[dict[str, Any]] = []
+    union: dict[str, dict[str, Any]] = {}
+    archive_paths: set[str] = set()
+    total_members = 0
+    total_regular_bytes = 0
+    total_tar_bytes = 0
+    for presenter in entries:
+        argv = [
+            str(dpkg_deb),
+            "--fsys-tarfile",
+            str(deb_root / presenter.filename),
+        ]
+        parsed, byte_size, tar_sha256 = read_presenter_payload_tar(
+            argv=argv,
+            cwd=deb_root,
+            filename=presenter.filename,
+            roots=roots,
+        )
+        total_members += parsed["member_count"]
+        total_regular_bytes += parsed["regular_bytes"]
+        total_tar_bytes += byte_size
+        require(
+            total_members <= 100_000
+            and total_regular_bytes <= 1024 * 1024 * 1024
+            and total_tar_bytes <= 1024 * 1024 * 1024,
+            "PRESENTER_PAYLOAD_SET_OVERSIZED",
+            "presenter-control-verification",
+            {
+                "maximum_members": 100_000,
+                "maximum_regular_bytes": 1024 * 1024 * 1024,
+                "maximum_tar_bytes": 1024 * 1024 * 1024,
+            },
+            {
+                "members": total_members,
+                "regular_bytes": total_regular_bytes,
+                "tar_bytes": total_tar_bytes,
+            },
+        )
+        package_entries = parsed["entries"]
+        package_record = {
+            "archive_path_count": len(parsed["archive_paths"]),
+            "archive_paths": parsed["archive_paths"],
+            "archive_paths_sha256": parsed["archive_paths_sha256"],
+            "entries": package_entries,
+            "entries_sha256": sha256_bytes(
+                canonical_bytes(package_entries)
+            ),
+            "entry_count": len(package_entries),
+            "filename": presenter.filename,
+            "member_count": parsed["member_count"],
+            "regular_bytes": parsed["regular_bytes"],
+            "tar_sha256": tar_sha256,
+            "tar_size": byte_size,
+        }
+        packages.append(package_record)
+        archive_paths.update(parsed["archive_paths"])
+        for record in package_entries:
+            path = record["path"]
+            existing = union.get(path)
+            if existing is None:
+                union[path] = {
+                    **record,
+                    "owners": [presenter.filename],
+                }
+                continue
+            require(
+                existing["entry"] == record["entry"]
+                and existing["payload_uid"] == record["payload_uid"]
+                and existing["payload_gid"] == record["payload_gid"]
+                and existing["entry"]["type"] == "directory",
+                "PRESENTER_NATIVE_PAYLOAD_CONFLICT",
+                "presenter-control-verification",
+                {"duplicate_declarations": "identical_directories_only"},
+                {
+                    "owners": existing["owners"],
+                    "path": path,
+                    "new_owner": presenter.filename,
+                },
+            )
+            existing["owners"].append(presenter.filename)
+    union_records = [
+        {
+            **union[path],
+            "owners": sorted(union[path]["owners"]),
+        }
+        for path in sorted(union)
+    ]
+    return {
+        "aggregate": {
+            "member_count": total_members,
+            "regular_bytes": total_regular_bytes,
+            "tar_bytes": total_tar_bytes,
+        },
+        "archive_path_count": len(archive_paths),
+        "archive_paths": sorted(archive_paths),
+        "archive_paths_sha256": sha256_bytes(
+            canonical_bytes(sorted(archive_paths))
+        ),
+        "entry_count": len(union_records),
+        "entries": union_records,
+        "entries_sha256": sha256_bytes(canonical_bytes(union_records)),
+        "format": "expose-presenter-native-payload-authority-v1",
+        "package_count": len(packages),
+        "packages": packages,
+        "roots": dict(roots),
+    }
+
+
+def _native_payload_record_valid(
+    value: Any,
+    *,
+    roots: Mapping[str, Any],
+) -> bool:
+    if not isinstance(value, dict) or set(value) != {
+        "entry",
+        "path",
+        "payload_gid",
+        "payload_uid",
+    }:
+        return False
+    entry = value.get("entry")
+    if (
+        not isinstance(entry, dict)
+        or value.get("payload_gid") != 0
+        or value.get("payload_uid") != 0
+    ):
+        return False
+    entry_type = entry.get("type")
+    expected_fields = {"mode", "path", "root", "type"}
+    if entry_type == "regular":
+        expected_fields |= {"sha256", "size"}
+    elif entry_type == "symlink":
+        expected_fields.add("target")
+    elif entry_type != "directory":
+        return False
+    if (
+        set(entry) != expected_fields
+        or type(entry.get("mode")) is not int
+        or not (0 <= entry["mode"] <= 0o7777)
+        or not isinstance(entry.get("root"), str)
+        or not isinstance(entry.get("path"), str)
+    ):
+        return False
+    try:
+        absolute = _native_closure_absolute_path(entry, roots)
+    except RunnerError:
+        return False
+    if absolute != value.get("path"):
+        return False
+    if entry_type == "regular":
+        return (
+            type(entry.get("size")) is int
+            and 0 <= entry["size"] <= MAX_INPUT_BYTES
+            and re.fullmatch(
+                r"[0-9a-f]{64}", str(entry.get("sha256"))
+            )
+            is not None
+        )
+    if entry_type == "symlink":
+        return (
+            isinstance(entry.get("target"), str)
+            and bool(entry["target"])
+            and "\0" not in entry["target"]
+        )
+    return True
+
+
+def _presenter_archive_paths_valid(value: Any) -> bool:
+    if (
+        not isinstance(value, list)
+        or len(value) > 100_000
+        or not all(isinstance(path, str) for path in value)
+        or value != sorted(value)
+        or len(value) != len(set(value))
+    ):
+        return False
+    for path in value:
+        if not isinstance(path, str) or not path.startswith("/"):
+            return False
+        try:
+            normalized = _deb_member_absolute_path(
+                f".{path}",
+                directory=False,
+                label="presenter payload authority path",
+            )
+        except RunnerError:
+            return False
+        if normalized != path:
+            return False
+    return True
+
+
+def validate_presenter_native_payload_authority(
+    value: Any,
+    entries: Sequence[PresenterEntry],
+) -> dict[str, Any]:
+    roots = expected_build_toolchain_static()["roots"]
+    packages = value.get("packages") if isinstance(value, dict) else None
+    union_records = value.get("entries") if isinstance(value, dict) else None
+    archive_paths = (
+        value.get("archive_paths") if isinstance(value, dict) else None
+    )
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "aggregate",
+            "archive_path_count",
+            "archive_paths",
+            "archive_paths_sha256",
+            "entry_count",
+            "entries",
+            "entries_sha256",
+            "format",
+            "package_count",
+            "packages",
+            "roots",
+        }
+        and value.get("format")
+        == "expose-presenter-native-payload-authority-v1"
+        and value.get("roots") == roots
+        and isinstance(value.get("aggregate"), dict)
+        and set(value["aggregate"])
+        == {"member_count", "regular_bytes", "tar_bytes"}
+        and type(value["aggregate"].get("member_count")) is int
+        and 0 < value["aggregate"]["member_count"] <= 100_000
+        and type(value["aggregate"].get("regular_bytes")) is int
+        and 0 <= value["aggregate"]["regular_bytes"] <= 1024 * 1024 * 1024
+        and type(value["aggregate"].get("tar_bytes")) is int
+        and 0 < value["aggregate"]["tar_bytes"] <= 1024 * 1024 * 1024
+        and _presenter_archive_paths_valid(archive_paths)
+        and value.get("archive_path_count") == len(archive_paths)
+        and value.get("archive_paths_sha256")
+        == sha256_bytes(canonical_bytes(archive_paths))
+        and value.get("package_count") == len(entries)
+        and isinstance(packages, list)
+        and len(packages) == len(entries)
+        and isinstance(union_records, list)
+        and value.get("entry_count") == len(union_records)
+        and value.get("entries_sha256")
+        == sha256_bytes(canonical_bytes(union_records))
+    )
+    reconstructed: dict[str, dict[str, Any]] = {}
+    reconstructed_archive_paths: set[str] = set()
+    if valid:
+        assert isinstance(packages, list)
+        for presenter, package in zip(entries, packages):
+            package_entries = (
+                package.get("entries")
+                if isinstance(package, dict)
+                else None
+            )
+            if not (
+                isinstance(package, dict)
+                and set(package)
+                == {
+                    "archive_path_count",
+                    "archive_paths",
+                    "archive_paths_sha256",
+                    "entries",
+                    "entries_sha256",
+                    "entry_count",
+                    "filename",
+                    "member_count",
+                    "regular_bytes",
+                    "tar_sha256",
+                    "tar_size",
+                }
+                and package.get("filename") == presenter.filename
+                and _presenter_archive_paths_valid(
+                    package.get("archive_paths")
+                )
+                and package.get("archive_path_count")
+                == len(package["archive_paths"])
+                and package.get("archive_paths_sha256")
+                == sha256_bytes(canonical_bytes(package["archive_paths"]))
+                and isinstance(package_entries, list)
+                and package.get("entry_count") == len(package_entries)
+                and package.get("entries_sha256")
+                == sha256_bytes(canonical_bytes(package_entries))
+                and re.fullmatch(
+                    r"[0-9a-f]{64}", str(package.get("tar_sha256"))
+                )
+                is not None
+                and type(package.get("tar_size")) is int
+                and 1_024 <= package["tar_size"] <= MAX_INPUT_BYTES
+                and package["tar_size"] % 512 == 0
+                and type(package.get("member_count")) is int
+                and 1 < package["member_count"] <= 20_000
+                and package["member_count"]
+                == package["archive_path_count"] + 1
+                and package["tar_size"]
+                >= (package["member_count"] + 2) * 512
+                and type(package.get("regular_bytes")) is int
+                and 0 <= package["regular_bytes"] <= MAX_INPUT_BYTES
+                and all(
+                    _native_payload_record_valid(record, roots=roots)
+                    for record in package_entries
+                )
+                and [
+                    record["path"] for record in package_entries
+                ]
+                == sorted(
+                    record["path"] for record in package_entries
+                )
+                and all(
+                    record["path"] in package["archive_paths"]
+                    for record in package_entries
+                )
+            ):
+                valid = False
+                break
+            reconstructed_archive_paths.update(package["archive_paths"])
+            for record in package_entries:
+                path = record["path"]
+                existing = reconstructed.get(path)
+                if existing is None:
+                    reconstructed[path] = {
+                        **record,
+                        "owners": [presenter.filename],
+                    }
+                elif (
+                    existing["entry"] == record["entry"]
+                    and existing["payload_uid"]
+                    == record["payload_uid"]
+                    and existing["payload_gid"]
+                    == record["payload_gid"]
+                    and existing["entry"]["type"] == "directory"
+                ):
+                    existing["owners"].append(presenter.filename)
+                else:
+                    valid = False
+                    break
+            if not valid:
+                break
+    expected_union = [
+        {
+            **reconstructed[path],
+            "owners": sorted(reconstructed[path]["owners"]),
+        }
+        for path in sorted(reconstructed)
+    ]
+    valid = (
+        valid
+        and union_records == expected_union
+        and archive_paths == sorted(reconstructed_archive_paths)
+        and all(
+            isinstance(record, dict)
+            and set(record)
+            == {
+                "entry",
+                "owners",
+                "path",
+                "payload_gid",
+                "payload_uid",
+            }
+            and isinstance(record.get("owners"), list)
+            and record["owners"] == sorted(set(record["owners"]))
+            for record in union_records or []
+        )
+        and value["aggregate"]
+        == {
+            "member_count": sum(
+                package["member_count"] for package in packages or []
+            ),
+            "regular_bytes": sum(
+                package["regular_bytes"] for package in packages or []
+            ),
+            "tar_bytes": sum(
+                package["tar_size"] for package in packages or []
+            ),
+        }
+    )
+    if valid:
+        authority_raw = canonical_bytes(value)
+        valid = (
+            len(authority_raw) == PRESENTER_NATIVE_PAYLOAD_AUTHORITY_SIZE
+            and sha256_bytes(authority_raw)
+            == PRESENTER_NATIVE_PAYLOAD_AUTHORITY_SHA256
+        )
+    require(
+        valid,
+        "PRESENTER_NATIVE_PAYLOAD_AUTHORITY_INVALID",
+        "presenter-control-verification",
+        {"reconstructable_native_payload_union": True},
+        {
+            "entry_count": (
+                len(union_records)
+                if isinstance(union_records, list)
+                else None
+            ),
+            "package_count": (
+                len(packages) if isinstance(packages, list) else None
+            ),
+        },
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
+def generated_native_output_policy() -> dict[str, Any]:
+    rules = json.loads(json.dumps(GENERATED_NATIVE_OUTPUT_RULES))
+    return {
+        "format": "expose-generated-native-output-policy-v1",
+        "rule_count": len(rules),
+        "rules": rules,
+        "rules_sha256": sha256_bytes(canonical_bytes(rules)),
+    }
+
+
+def validate_generated_native_output_policy(value: Any) -> dict[str, Any]:
+    expected = generated_native_output_policy()
+    require(
+        value == expected,
+        "GENERATED_NATIVE_OUTPUT_POLICY_INVALID",
+        "presenter-control-verification",
+        expected,
+        value,
+    )
+    return expected
+
+
+def _expected_regular_state(
+    expected: Mapping[str, Any],
+) -> dict[str, Any]:
+    observed = filesystem_path_state(Path(str(expected["path"])))
+    require(
+        observed.get("exists") is True
+        and observed.get("kind") == "regular"
+        and observed.get("mode") == expected.get("mode")
+        and observed.get("sha256") == expected.get("sha256")
+        and observed.get("size") == expected.get("size")
+        and observed.get("uid") == 0
+        and observed.get("gid") == 0
+        and observed.get("nlink") == 1,
+        "GENERATED_NATIVE_OUTPUT_AUTHORITY_MISMATCH",
+        "presenter-control-verification",
+        {
+            **dict(expected),
+            "gid": 0,
+            "kind": "regular",
+            "nlink": 1,
+            "uid": 0,
+        },
+        observed,
+    )
+    return observed
+
+
+def _expected_regular_authority_state(
+    expected: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Capture reviewed bytes without claiming an unaudited inode locator."""
+
+    observed = _expected_regular_state(expected)
+    return {
+        key: item
+        for key, item in observed.items()
+        if key not in {"device", "inode"}
+    }
+
+
+def _regular_state_matches_expected(
+    value: Any,
+    expected: Mapping[str, Any],
+) -> bool:
+    return (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "device",
+            "exists",
+            "gid",
+            "inode",
+            "kind",
+            "mode",
+            "nlink",
+            "path",
+            "sha256",
+            "size",
+            "uid",
+        }
+        and value.get("exists") is True
+        and value.get("kind") == "regular"
+        and value.get("path") == expected.get("path")
+        and value.get("mode") == expected.get("mode")
+        and value.get("sha256") == expected.get("sha256")
+        and value.get("size") == expected.get("size")
+        and value.get("uid") == 0
+        and value.get("gid") == 0
+        and value.get("nlink") == 1
+        and _positive_integer(value.get("device"))
+        and _positive_integer(value.get("inode"))
+    )
+
+
+def _regular_authority_state_matches_expected(
+    value: Any,
+    expected: Mapping[str, Any],
+) -> bool:
+    return (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "exists",
+            "gid",
+            "kind",
+            "mode",
+            "nlink",
+            "path",
+            "sha256",
+            "size",
+            "uid",
+        }
+        and value.get("exists") is True
+        and value.get("kind") == "regular"
+        and value.get("path") == expected.get("path")
+        and value.get("mode") == expected.get("mode")
+        and value.get("sha256") == expected.get("sha256")
+        and value.get("size") == expected.get("size")
+        and value.get("uid") == 0
+        and value.get("gid") == 0
+        and value.get("nlink") == 1
+    )
+
+
+def attest_preexisting_generated_output_authority(
+    before_state: Sequence[PackageIdentity],
+) -> dict[str, Any]:
+    glib_rule = next(
+        rule
+        for rule in GENERATED_NATIVE_OUTPUT_RULES
+        if rule["role"] == "gio-modules-cache"
+    )
+    owner = glib_rule["owner"]
+    required_identity = PackageIdentity(
+        package=owner["package"],
+        version=owner["version"],
+        architecture=owner["architecture"],
+        filename="",
+    )
+    require(
+        any(
+            item.package == required_identity.package
+            and item.version == required_identity.version
+            and item.architecture == required_identity.architecture
+            for item in before_state
+        ),
+        "GENERATED_OUTPUT_PREEXISTING_PACKAGE_MISMATCH",
+        "presenter-package-state",
+        {
+            "architecture": required_identity.architecture,
+            "package": required_identity.package,
+            "version": required_identity.version,
+        },
+        {"installed": False},
+    )
+    records = [
+        _expected_regular_authority_state(source)
+        for source in (
+            *glib_rule["control_files"],
+            glib_rule["generator"],
+        )
+    ]
+    return {
+        "format": "expose-generated-output-preexisting-authority-v1",
+        "package": dict(owner),
+        "records": records,
+        "records_sha256": sha256_bytes(canonical_bytes(records)),
+        "status": "PASS",
+    }
+
+
+def validate_preexisting_generated_output_authority(
+    value: Any,
+    before_state: Sequence[PackageIdentity],
+) -> dict[str, Any]:
+    glib_rule = next(
+        rule
+        for rule in GENERATED_NATIVE_OUTPUT_RULES
+        if rule["role"] == "gio-modules-cache"
+    )
+    owner = glib_rule["owner"]
+    records = value.get("records") if isinstance(value, dict) else None
+    expected_sources = (
+        *glib_rule["control_files"],
+        glib_rule["generator"],
+    )
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "format",
+            "package",
+            "records",
+            "records_sha256",
+            "status",
+        }
+        and value.get("format")
+        == "expose-generated-output-preexisting-authority-v1"
+        and value.get("package") == owner
+        and value.get("status") == "PASS"
+        and isinstance(records, list)
+        and len(records) == len(expected_sources)
+        and all(
+            _regular_authority_state_matches_expected(record, expected)
+            for record, expected in zip(records, expected_sources)
+        )
+        and value.get("records_sha256")
+        == sha256_bytes(canonical_bytes(records))
+        and any(
+            item.package == owner["package"]
+            and item.version == owner["version"]
+            and item.architecture == owner["architecture"]
+            for item in before_state
+        )
+    )
+    require(
+        valid,
+        "GENERATED_OUTPUT_PREEXISTING_AUTHORITY_INVALID",
+        "evidence-validation",
+        {"exact_preexisting_generator_authority": True},
+        {"value": value},
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
+def _generated_output_input_records(
+    payload_by_path: Mapping[str, Mapping[str, Any]],
+    rule: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    input_policy = rule["input_set"]
+    input_directory = Path(input_policy["directory"])
+    explicit_paths = input_policy.get("paths")
+    selected = [
+        payload_by_path[path]
+        for path in sorted(payload_by_path)
+        if (
+            (
+                isinstance(explicit_paths, (list, tuple))
+                and path in explicit_paths
+            )
+            or (
+                not isinstance(explicit_paths, (list, tuple))
+                and Path(path).parent == input_directory
+                and path.endswith(".so")
+            )
+        )
+    ]
+    require(
+        all(
+            isinstance(record, Mapping)
+            and isinstance(record.get("entry"), Mapping)
+            and record["entry"].get("type") == "regular"
+            and {"mode", "path", "root", "sha256", "size", "type"}
+            == set(record["entry"])
+            for record in selected
+        ),
+        "GENERATED_OUTPUT_INPUT_TYPE_INVALID",
+        "presenter-package-state",
+        {"input_types": ["regular"]},
+        {
+            "paths": [
+                record.get("path")
+                for record in selected
+                if isinstance(record, Mapping)
+            ],
+        },
+    )
+    return [
+        {
+            "mode": record["entry"]["mode"],
+            "path": record["path"],
+            "reviewed_owners": list(record["owners"]),
+            "sha256": record["entry"]["sha256"],
+            "size": record["entry"]["size"],
+            "type": record["entry"]["type"],
+        }
+        for record in selected
+    ]
+
+
+def attest_generated_native_outputs(
+    payload_authority: Mapping[str, Any],
+    entries: Sequence[PresenterEntry],
+    presenter_identities: Sequence[PackageIdentity],
+) -> dict[str, Any]:
+    validated_payload = validate_presenter_native_payload_authority(
+        payload_authority,
+        entries,
+    )
+    payload_by_path = {
+        record["path"]: record
+        for record in validated_payload["entries"]
+    }
+    owner_by_filename = {
+        item.filename:
+        f"{item.package}:{item.architecture}={item.version}"
+        for item in presenter_identities
+    }
+    records: list[dict[str, Any]] = []
+    for rule in GENERATED_NATIVE_OUTPUT_RULES:
+        owner = rule["owner"]
+        filename = owner.get("filename")
+        if isinstance(filename, str):
+            require(
+                filename in owner_by_filename
+                and owner_by_filename[filename]
+                == (
+                    f"{owner['package']}:{owner['architecture']}="
+                    f"{owner['version']}"
+                ),
+                "GENERATED_OUTPUT_OWNER_IDENTITY_MISMATCH",
+                "presenter-package-state",
+                owner,
+                {"filename": filename},
+            )
+        reviewed_input_owner = rule.get(
+            "reviewed_input_owner_filename"
+        )
+        if isinstance(reviewed_input_owner, str):
+            require(
+                reviewed_input_owner in owner_by_filename,
+                "GENERATED_OUTPUT_OWNER_IDENTITY_MISMATCH",
+                "presenter-package-state",
+                {"filename": reviewed_input_owner},
+                {"reviewed": False},
+            )
+        control_states = [
+            _expected_regular_authority_state(control)
+            for control in rule["control_files"]
+        ]
+        generator_state = _expected_regular_state(rule["generator"])
+        output_state = _expected_regular_state(rule["output"])
+        input_policy = rule["input_set"]
+        input_directory = Path(input_policy["directory"])
+        input_records = _generated_output_input_records(
+            payload_by_path, rule
+        )
+        require(
+            len(input_records) == input_policy["count"]
+            and all(record["type"] == "regular" for record in input_records)
+            and sha256_bytes(canonical_bytes(input_records))
+            == input_policy["sha256"],
+            "GENERATED_OUTPUT_INPUT_SET_MISMATCH",
+            "presenter-package-state",
+            {
+                "count": input_policy["count"],
+                "sha256": input_policy["sha256"],
+            },
+            {
+                "count": len(input_records),
+                "sha256": sha256_bytes(canonical_bytes(input_records)),
+            },
+        )
+        legacy = input_policy.get("legacy_directory")
+        legacy_path_state = None
+        if isinstance(legacy, str):
+            legacy_path_state = filesystem_path_state(Path(legacy))
+            require(
+                legacy_path_state == {"exists": False, "path": legacy},
+                "GENERATED_OUTPUT_LEGACY_PATH_PRESENT",
+                "presenter-package-state",
+                {"path": legacy, "exists": False},
+                legacy_path_state,
+            )
+        with os.scandir(input_directory) as iterator:
+            directory_names = sorted(entry.name for entry in iterator)
+        expected_names = sorted(
+            [
+                Path(record["path"]).name
+                for record in input_records
+            ]
+            + (
+                [Path(rule["output"]["path"]).name]
+                if Path(rule["output"]["path"]).parent == input_directory
+                else []
+            )
+        )
+        require(
+            directory_names == expected_names,
+            "GENERATED_OUTPUT_INPUT_DIRECTORY_EXPANDED",
+            "presenter-package-state",
+            {"entries": expected_names},
+            {"entries": directory_names},
+        )
+        records.append(
+            {
+                "control_files": control_states,
+                "generator": generator_state,
+                "input_records": input_records,
+                "input_records_sha256": sha256_bytes(
+                    canonical_bytes(input_records)
+                ),
+                "input_directory_entries": directory_names,
+                "legacy_path_state": legacy_path_state,
+                "output": output_state,
+                "role": rule["role"],
+            }
+        )
+    return {
+        "format": "expose-generated-native-output-attestation-v1",
+        "records": records,
+        "records_sha256": sha256_bytes(canonical_bytes(records)),
+        "rule_count": len(records),
+        "status": "PASS",
+    }
+
+
+def validate_generated_native_output_attestation(
+    value: Any,
+    payload_authority: Mapping[str, Any],
+    entries: Sequence[PresenterEntry],
+    presenter_identities: Sequence[PackageIdentity] = (),
+) -> dict[str, Any]:
+    payload = validate_presenter_native_payload_authority(
+        payload_authority, entries
+    )
+    payload_by_path = {
+        record["path"]: record for record in payload["entries"]
+    }
+    identity_by_filename = {
+        item.filename: item for item in presenter_identities
+    }
+    presenter_filenames = {entry.filename for entry in entries}
+    records = value.get("records") if isinstance(value, dict) else None
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {
+            "format",
+            "records",
+            "records_sha256",
+            "rule_count",
+            "status",
+        }
+        and value.get("format")
+        == "expose-generated-native-output-attestation-v1"
+        and value.get("status") == "PASS"
+        and isinstance(records, list)
+        and value.get("rule_count") == len(GENERATED_NATIVE_OUTPUT_RULES)
+        and len(records) == len(GENERATED_NATIVE_OUTPUT_RULES)
+        and value.get("records_sha256")
+        == sha256_bytes(canonical_bytes(records))
+    )
+    if valid:
+        assert isinstance(records, list)
+        for record, rule in zip(records, GENERATED_NATIVE_OUTPUT_RULES):
+            owner = rule["owner"]
+            filename = owner.get("filename")
+            reviewed_input_owner = rule.get(
+                "reviewed_input_owner_filename"
+            )
+            input_records = _generated_output_input_records(
+                payload_by_path, rule
+            )
+            input_directory = Path(rule["input_set"]["directory"])
+            expected_names = sorted(
+                [
+                    Path(item["path"]).name for item in input_records
+                ]
+                + (
+                    [Path(rule["output"]["path"]).name]
+                    if Path(rule["output"]["path"]).parent
+                    == input_directory
+                    else []
+                )
+            )
+            legacy = rule["input_set"].get("legacy_directory")
+            expected_legacy = (
+                {"exists": False, "path": legacy}
+                if isinstance(legacy, str)
+                else None
+            )
+            owner_identity = (
+                identity_by_filename.get(filename)
+                if isinstance(filename, str)
+                else None
+            )
+            if not (
+                isinstance(record, dict)
+                and set(record)
+                == {
+                    "control_files",
+                    "generator",
+                    "input_directory_entries",
+                    "input_records",
+                    "input_records_sha256",
+                    "legacy_path_state",
+                    "output",
+                    "role",
+                }
+                and record.get("role") == rule["role"]
+                and isinstance(record.get("control_files"), list)
+                and len(record["control_files"])
+                == len(rule["control_files"])
+                and all(
+                    _regular_authority_state_matches_expected(
+                        observed, expected
+                    )
+                    for observed, expected in zip(
+                        record["control_files"],
+                        rule["control_files"],
+                    )
+                )
+                and _regular_state_matches_expected(
+                    record.get("generator"), rule["generator"]
+                )
+                and _regular_state_matches_expected(
+                    record.get("output"), rule["output"]
+                )
+                and record.get("input_records") == input_records
+                and record.get("input_records_sha256")
+                == sha256_bytes(canonical_bytes(input_records))
+                and len(input_records) == rule["input_set"]["count"]
+                and record.get("input_records_sha256")
+                == rule["input_set"]["sha256"]
+                and record.get("input_directory_entries")
+                == expected_names
+                and record.get("legacy_path_state") == expected_legacy
+                and (
+                    not isinstance(filename, str)
+                    or (
+                        (
+                            owner_identity is not None
+                            and owner_identity.package == owner["package"]
+                            and owner_identity.version == owner["version"]
+                            and owner_identity.architecture
+                            == owner["architecture"]
+                        )
+                        if presenter_identities
+                        else filename in presenter_filenames
+                    )
+                )
+                and (
+                    not isinstance(reviewed_input_owner, str)
+                    or (
+                        reviewed_input_owner in identity_by_filename
+                        if presenter_identities
+                        else reviewed_input_owner in presenter_filenames
+                    )
+                )
+            ):
+                valid = False
+                break
+    require(
+        valid,
+        "GENERATED_NATIVE_OUTPUT_ATTESTATION_INVALID",
+        "evidence-validation",
+        {"exact_generated_output_attestation": True},
+        {"value": value},
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
+def reviewed_generated_control_members(
+    entries: Sequence[PresenterEntry],
+    deb_root: Path,
+    dpkg_deb: Path,
+    executor: CommandExecutor,
+) -> dict[str, Any]:
+    by_filename = {entry.filename: entry for entry in entries}
+    records: list[dict[str, Any]] = []
+    for rule in GENERATED_NATIVE_OUTPUT_RULES:
+        owner = rule["owner"]
+        filename = owner.get("filename")
+        if not isinstance(filename, str):
+            continue
+        require(
+            filename in by_filename,
+            "GENERATED_OUTPUT_OWNER_NOT_REVIEWED",
+            "presenter-control-verification",
+            {"filename": filename, "in_presenter_manifest": True},
+            {"in_presenter_manifest": False},
+        )
+        result = executor.run(
+            [
+                str(dpkg_deb),
+                "--ctrl-tarfile",
+                str(deb_root / filename),
+            ],
+            environment=presenter_helper_environment(),
+            cwd=deb_root,
+            timeout=30,
+        )
+        require(
+            result.returncode == 0
+            and bool(result.stdout)
+            and len(result.stdout) <= MAX_OUTPUT_BYTES,
+            "GENERATED_OUTPUT_CONTROL_TAR_READ_FAILED",
+            "presenter-control-verification",
+            {"filename": filename, "exit": 0},
+            {
+                "exit": result.returncode,
+                "stderr_sha256": sha256_bytes(result.stderr),
+            },
+        )
+        try:
+            archive = tarfile.open(
+                fileobj=io.BytesIO(result.stdout), mode="r:"
+            )
+        except (OSError, tarfile.TarError) as exc:
+            fail(
+                "GENERATED_OUTPUT_CONTROL_TAR_INVALID",
+                "presenter-control-verification",
+                {"filename": filename, "tar": "valid"},
+                {"error": str(exc)[:MAX_ERROR_BYTES]},
+            )
+        members: dict[str, dict[str, Any]] = {}
+        try:
+            for member in archive:
+                name = member.name.removeprefix("./").rstrip("/")
+                if name not in {"postinst", "triggers"}:
+                    continue
+                require(
+                    name not in members and member.isreg(),
+                    "GENERATED_OUTPUT_CONTROL_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {
+                        "filename": filename,
+                        "member": name,
+                        "unique_regular": True,
+                    },
+                    {"duplicate": name in members},
+                )
+                stream = archive.extractfile(member)
+                require(
+                    stream is not None
+                    and 0 <= member.size <= MAX_ERROR_BYTES,
+                    "GENERATED_OUTPUT_CONTROL_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"maximum": MAX_ERROR_BYTES},
+                    {"filename": filename, "member": name},
+                )
+                assert stream is not None
+                with stream:
+                    raw = stream.read(MAX_ERROR_BYTES + 1)
+                require(
+                    len(raw) == member.size
+                    and len(raw) <= MAX_ERROR_BYTES,
+                    "GENERATED_OUTPUT_CONTROL_MEMBER_INVALID",
+                    "presenter-control-verification",
+                    {"declared_and_read_size": member.size},
+                    {"filename": filename, "member": name, "size": len(raw)},
+                )
+                members[name] = {
+                    "mode": member.mode,
+                    "name": name,
+                    "sha256": sha256_bytes(raw),
+                    "size": len(raw),
+                }
+        finally:
+            archive.close()
+        expected_members = {
+            Path(control["path"]).suffix.removeprefix("."): {
+                "mode": control["mode"],
+                "name": Path(control["path"]).suffix.removeprefix("."),
+                "sha256": control["sha256"],
+                "size": control["size"],
+            }
+            for control in rule["control_files"]
+        }
+        require(
+            members == expected_members,
+            "GENERATED_OUTPUT_CONTROL_MEMBER_MISMATCH",
+            "presenter-control-verification",
+            {"filename": filename, "members": expected_members},
+            {"members": members},
+        )
+        records.append(
+            {
+                "filename": filename,
+                "members": [
+                    members[name] for name in sorted(members)
+                ],
+                "role": rule["role"],
+                "tar_sha256": sha256_bytes(result.stdout),
+                "tar_size": len(result.stdout),
+            }
+        )
+    return {
+        "format": "expose-reviewed-generated-control-members-v1",
+        "record_count": len(records),
+        "records": records,
+        "records_sha256": sha256_bytes(canonical_bytes(records)),
+    }
+
+
+def validate_reviewed_generated_control_members(
+    value: Any,
+    entries: Sequence[PresenterEntry],
+) -> dict[str, Any]:
+    records = value.get("records") if isinstance(value, dict) else None
+    expected_filenames = {entry.filename for entry in entries}
+    expected_rules = [
+        rule
+        for rule in GENERATED_NATIVE_OUTPUT_RULES
+        if isinstance(rule["owner"].get("filename"), str)
+    ]
+    valid = (
+        isinstance(value, dict)
+        and set(value)
+        == {"format", "record_count", "records", "records_sha256"}
+        and value.get("format")
+        == "expose-reviewed-generated-control-members-v1"
+        and isinstance(records, list)
+        and len(records) == len(expected_rules)
+        and value.get("record_count") == len(records)
+        and value.get("records_sha256")
+        == sha256_bytes(canonical_bytes(records))
+    )
+    if valid:
+        assert isinstance(records, list)
+        for record, rule in zip(records, expected_rules):
+            filename = rule["owner"]["filename"]
+            expected_members = sorted(
+                (
+                    {
+                        "mode": control["mode"],
+                        "name": Path(control["path"]).suffix.removeprefix("."),
+                        "sha256": control["sha256"],
+                        "size": control["size"],
+                    }
+                    for control in rule["control_files"]
+                ),
+                key=lambda item: item["name"],
+            )
+            if not (
+                isinstance(record, dict)
+                and set(record)
+                == {
+                    "filename",
+                    "members",
+                    "role",
+                    "tar_sha256",
+                    "tar_size",
+                }
+                and filename in expected_filenames
+                and record.get("filename") == filename
+                and record.get("role") == rule["role"]
+                and record.get("members") == expected_members
+                and re.fullmatch(
+                    r"[0-9a-f]{64}", str(record.get("tar_sha256"))
+                )
+                is not None
+                and type(record.get("tar_size")) is int
+                and 0 < record["tar_size"] <= MAX_OUTPUT_BYTES
+            ):
+                valid = False
+                break
+    if valid:
+        authority_raw = canonical_bytes(value)
+        valid = (
+            len(authority_raw)
+            == PRESENTER_GENERATED_CONTROL_AUTHORITY_SIZE
+            and sha256_bytes(authority_raw)
+            == PRESENTER_GENERATED_CONTROL_AUTHORITY_SHA256
+        )
+    require(
+        valid,
+        "GENERATED_OUTPUT_CONTROL_AUTHORITY_INVALID",
+        "presenter-control-verification",
+        {"exact_reviewed_control_members": True},
+        {"value": value},
+    )
+    assert isinstance(value, dict)
+    return dict(value)
+
+
+def validate_presenter_control_report_authority(
+    value: Any,
+    *,
+    phase: str,
+) -> dict[str, Any]:
+    try:
+        raw = canonical_bytes(value) if isinstance(value, dict) else b""
+    except (TypeError, ValueError):
+        raw = b""
+    require(
+        isinstance(value, dict)
+        and len(raw) == PRESENTER_CONTROL_REPORT_V3_SIZE
+        and sha256_bytes(raw) == PRESENTER_CONTROL_REPORT_V3_SHA256,
+        "PRESENTER_CONTROL_REPORT_AUTHORITY_INVALID",
+        phase,
+        {
+            "sha256": PRESENTER_CONTROL_REPORT_V3_SHA256,
+            "size": PRESENTER_CONTROL_REPORT_V3_SIZE,
+        },
+        {
+            "sha256": sha256_bytes(raw),
+            "size": len(raw),
+            "type": type(value).__name__,
+        },
+    )
+    return dict(value)
+
+
 def presenter_declared_path_inventory(
     entries: Sequence[PresenterEntry],
     deb_root: Path,
@@ -5778,7 +11553,7 @@ def presenter_declared_path_inventory(
         {"path_union_nonempty": False},
     )
     canonical_paths = sorted(paths)
-    # @ref LLP 0151#routine-successor-transaction-binding — the terminal
+    # @ref LLP 0151#ubuntu-r4-presenter-superset-successor — the terminal
     # validator must be able to rebuild the exact pre-mutation audit universe
     # from each admitted archive, rather than trusting a free-standing union.
     return {
@@ -5881,6 +11656,13 @@ def validate_presenter_declared_path_inventory(
         and isinstance(paths, list)
         and sorted(reconstructed) == paths
     )
+    if valid:
+        authority_raw = canonical_bytes(value)
+        valid = (
+            len(authority_raw) == PRESENTER_DECLARED_PATH_AUTHORITY_SIZE
+            and sha256_bytes(authority_raw)
+            == PRESENTER_DECLARED_PATH_AUTHORITY_SHA256
+        )
     require(
         valid,
         "PRESENTER_PATH_INVENTORY_INVALID",
@@ -5933,6 +11715,8 @@ def filesystem_path_state(path: Path) -> dict[str, Any]:
         "path": str(path),
         "uid": metadata.st_uid,
     }
+    if kind != "directory":
+        record["nlink"] = metadata.st_nlink
     if kind == "regular":
         record.update(
             {"sha256": sha256_bytes(raw), "size": len(raw)}
@@ -5974,7 +11758,10 @@ def capture_presenter_path_snapshot(
     )
     records = [filesystem_path_state(Path(path)) for path in paths]
     return {
-        "claim_scope": "complete package-declared path union",
+        "claim_scope": (
+            "complete package-declared plus reviewed-generated-output "
+            "path union"
+        ),
         "path_count": len(records),
         "records": records,
         "snapshot_sha256": sha256_bytes(canonical_bytes(records)),
@@ -6024,7 +11811,10 @@ def presenter_path_delta(
         "before_snapshot_sha256": before["snapshot_sha256"],
         "changed_count": len(delta),
         "changes": delta,
-        "claim_scope": "actual added/updated/removed delta over complete package-declared path union",
+        "claim_scope": (
+            "actual added/updated/removed delta over complete "
+            "package-declared plus reviewed-generated-output path union"
+        ),
         "path_count": len(before_records),
     }
 
@@ -6048,14 +11838,17 @@ def _presenter_path_record_valid(
     }
     kind = value.get("kind")
     extra = (
-        {"sha256", "size"}
+        {"nlink", "sha256", "size"}
         if kind == "regular"
-        else {"target"}
+        else {"nlink", "target"}
         if kind == "symlink"
+        else {"nlink"}
+        if kind == "other"
         else set()
     )
     return (
         value.get("exists") is True
+        and isinstance(kind, str)
         and kind in {"directory", "other", "regular", "symlink"}
         and set(value) == base | extra
         and _positive_integer(value.get("device"))
@@ -6069,6 +11862,8 @@ def _presenter_path_record_valid(
         and (
             kind != "regular"
             or (
+                value.get("nlink") == 1
+                and
                 type(value.get("size")) is int
                 and 0 <= value["size"] <= MAX_INPUT_BYTES
                 and re.fullmatch(
@@ -6080,9 +11875,16 @@ def _presenter_path_record_valid(
         and (
             kind != "symlink"
             or (
+                value.get("nlink") == 1
+                and
                 isinstance(value.get("target"), str)
+                and bool(value["target"])
                 and "\0" not in value["target"]
             )
+        )
+        and (
+            kind != "other"
+            or _positive_integer(value.get("nlink"))
         )
     )
 
@@ -6098,7 +11900,10 @@ def validate_presenter_path_snapshot_evidence(
         and set(value)
         == {"claim_scope", "path_count", "records", "snapshot_sha256"}
         and value.get("claim_scope")
-        == "complete package-declared path union"
+        == (
+            "complete package-declared plus reviewed-generated-output "
+            "path union"
+        )
         and isinstance(records, list)
         and value.get("path_count") == len(expected_paths)
         and len(records) == len(expected_paths)
@@ -6143,7 +11948,7 @@ def validate_presenter_path_delta_evidence(
         and value.get("claim_scope")
         == (
             "actual added/updated/removed delta over complete "
-            "package-declared path union"
+            "package-declared plus reviewed-generated-output path union"
         )
         and value.get("before_snapshot_sha256")
         == before.get("snapshot_sha256")
@@ -6204,7 +12009,10 @@ def validate_presenter_path_delta_evidence(
         if path in after_by_path
     ]
     after_snapshot = {
-        "claim_scope": "complete package-declared path union",
+        "claim_scope": (
+            "complete package-declared plus reviewed-generated-output "
+            "path union"
+        ),
         "path_count": len(after_records),
         "records": after_records,
         "snapshot_sha256": sha256_bytes(canonical_bytes(after_records)),
@@ -6356,8 +12164,8 @@ def materialize_workspace(
         vendor = cargo_closure / "vendor"
         cargo_config = (
             "[net]\noffline = true\n\n"
-            "[source.crates-io]\nreplace-with = \"llp0151-r3-vendor\"\n\n"
-            "[source.llp0151-r3-vendor]\n"
+            "[source.crates-io]\nreplace-with = \"llp0151-r4-vendor\"\n\n"
+            "[source.llp0151-r4-vendor]\n"
             f'directory = "{acquire.toml_string_fragment(str(vendor))}"\n'
         ).encode("utf-8")
         acquire.write_file_durable(config, cargo_config, mode=0o600)
@@ -7144,7 +12952,7 @@ def validate_active_systemd_property_map(
         )
     )
     # @ref LLP 0151#routine-successor-transaction-binding — package
-    # boundaries join the r3 launch request to systemd's positive live
+    # boundaries join the R4 launch request to systemd's positive live
     # capability set before the child can execute admitted bytes.
     # @ref LLP 0147#offline-means-offline — requested properties alone never
     # satisfy the pre-release systemd admission readback.
@@ -11962,6 +17770,158 @@ def validate_success_apt_policy_artifact(
     return dict(value)
 
 
+def validate_success_native_presenter_artifacts(
+    artifact_root: Path,
+    *,
+    entries: Sequence[PresenterEntry],
+    identities: Sequence[PackageIdentity],
+    before_state: Sequence[PackageIdentity],
+    report: Mapping[str, Any],
+    path_inventory: Mapping[str, Any],
+) -> None:
+    """Reconstruct all R4 physical native-root claims from durable evidence."""
+
+    payload = validate_presenter_native_payload_authority(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-native-payload-authority.v1.json"
+        ),
+        entries,
+    )
+    generated_controls = validate_reviewed_generated_control_members(
+        read_canonical_receipt_artifact(
+            artifact_root,
+            "presenter-generated-control-authority.v1.json",
+        ),
+        entries,
+    )
+    require(
+        payload == report.get("native_payload_authority")
+        and generated_controls == report.get("generated_control_members"),
+        "SUCCESS_PRESENTER_DERIVED_AUTHORITY_JOIN_INVALID",
+        "evidence-validation",
+        {"standalone_equals_control_report": True},
+        {
+            "payload_join":
+                payload == report.get("native_payload_authority"),
+            "control_join":
+                generated_controls
+                == report.get("generated_control_members"),
+        },
+    )
+    generated_policy = validate_generated_native_output_policy(
+        read_canonical_receipt_artifact(
+            artifact_root,
+            "presenter-generated-output-policy.v1.json",
+        )
+    )
+    validate_preexisting_generated_output_authority(
+        read_canonical_receipt_artifact(
+            artifact_root,
+            "presenter-generated-preexisting-authority.v1.json",
+        ),
+        before_state,
+    )
+    generated_attestation = (
+        validate_generated_native_output_attestation(
+            read_canonical_receipt_artifact(
+                artifact_root,
+                "presenter-generated-output-attestation.v1.json",
+            ),
+            payload,
+            entries,
+            identities,
+        )
+    )
+    archive_paths = tuple(payload["archive_paths"])
+    inventory_paths = tuple(path_inventory.get("paths", ()))
+    generated_paths = tuple(
+        sorted(
+            rule["output"]["path"]
+            for rule in generated_policy["rules"]
+        )
+    )
+    audit_paths = tuple(
+        sorted(set(archive_paths) | set(generated_paths))
+    )
+    require(
+        archive_paths == inventory_paths,
+        "SUCCESS_PRESENTER_PATH_AUTHORITY_JOIN_INVALID",
+        "evidence-validation",
+        {"tar_and_contents_path_unions": "exact"},
+        {
+            "tar_sha256": sha256_bytes(canonical_bytes(archive_paths)),
+            "contents_sha256": sha256_bytes(
+                canonical_bytes(inventory_paths)
+            ),
+        },
+    )
+    prestate = validate_presenter_path_snapshot_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-path-prestate.v1.json"
+        ),
+        expected_paths=audit_paths,
+    )
+    delta = validate_presenter_path_delta_evidence(
+        read_canonical_receipt_artifact(
+            artifact_root, "presenter-path-delta.v1.json"
+        ),
+        before=prestate,
+        expected_paths=audit_paths,
+    )
+    baseline = validate_native_strong_scan_record(
+        read_canonical_receipt_artifact(
+            artifact_root, "native-prepresenter-baseline.v1.json"
+        ),
+        expected_phase="pre-presenter",
+    )
+    companions: list[dict[str, Any]] = []
+    for companion_name, immutable_name in (
+        SUCCESS_NATIVE_SUPERSET_ARTIFACT_PAIRS
+    ):
+        immutable = read_canonical_receipt_artifact(
+            artifact_root, immutable_name
+        )
+        companion = validate_native_presenter_superset_evidence(
+            read_canonical_receipt_artifact(
+                artifact_root, companion_name
+            ),
+            immutable_union=immutable,
+            baseline_record=baseline,
+            archive_declared_paths=archive_paths,
+            audit_paths=audit_paths,
+            path_prestate=prestate,
+            path_delta=delta,
+            presenter_entries=entries,
+            presenter_identities=identities,
+            payload_authority=payload,
+            generated_attestation=generated_attestation,
+        )
+        companions.append(companion)
+    stable = native_presenter_superset_stable_projection(companions[0])
+    require(
+        all(
+            native_presenter_superset_stable_projection(companion)
+            == stable
+            for companion in companions[1:]
+        ),
+        "SUCCESS_NATIVE_PRESENTER_PHASE_JOIN_INVALID",
+        "evidence-validation",
+        {"three_phase_superset_projections": "exact"},
+        {
+            "projection_sha256s": [
+                sha256_bytes(
+                    canonical_bytes(
+                        native_presenter_superset_stable_projection(
+                            companion
+                        )
+                    )
+                )
+                for companion in companions
+            ],
+        },
+    )
+
+
 def validate_success_presenter_install_artifacts(
     receipt: Mapping[str, Any],
     artifact_root: Path,
@@ -12113,7 +18073,10 @@ def validate_success_presenter_install_artifacts(
         },
     )
 
-    report = control.get("report") if isinstance(control, dict) else None
+    report = validate_presenter_control_report_authority(
+        control.get("report") if isinstance(control, dict) else None,
+        phase="evidence-validation",
+    )
     identity_values = (
         report.get("identities") if isinstance(report, dict) else None
     )
@@ -12141,12 +18104,14 @@ def validate_success_presenter_install_artifacts(
         == {
             "declared_path_inventory",
             "format",
+            "generated_control_members",
             "helper_environment",
             "identities",
+            "native_payload_authority",
             "status",
         }
         and report.get("format")
-        == "expose-developer-presenter-control-identities-v2"
+        == "expose-developer-presenter-control-identities-v3"
         and report.get("status") == "PASS"
         and report.get("helper_environment")
         == {
@@ -12166,6 +18131,18 @@ def validate_success_presenter_install_artifacts(
             and PACKAGE_ARCH.fullmatch(item.architecture) is not None
             and apt_cache_filename(item) == item.filename
             for item in identities
+        )
+        and (
+            validate_presenter_native_payload_authority(
+                report.get("native_payload_authority"), entries
+            )
+            == report.get("native_payload_authority")
+        )
+        and (
+            validate_reviewed_generated_control_members(
+                report.get("generated_control_members"), entries
+            )
+            == report.get("generated_control_members")
         )
     )
     declared_paths = validate_presenter_declared_path_inventory(
@@ -12617,6 +18594,14 @@ def validate_success_presenter_install_artifacts(
             "receipt_stage_poststate_join": True,
         },
         {"poststate": presenter_poststate},
+    )
+    validate_success_native_presenter_artifacts(
+        artifact_root,
+        entries=entries,
+        identities=identities,
+        before_state=before_state,
+        report=report,
+        path_inventory=path_inventory,
     )
 
 
@@ -13508,6 +19493,7 @@ def validate_receipt(
             "binary",
             "external_transport",
             "input_inventory",
+            "native_input_disposition",
             "offline_boundary",
             "operator_attestation",
             "presenter",
@@ -13557,6 +19543,26 @@ def validate_receipt(
             "evidence-validation",
             {"complete_success_evidence": True},
             {"missing_objects": missing},
+        )
+        require(
+            value.get("native_input_disposition")
+            == {
+                "exact_v5_physical_last_phase": "session-a",
+                "new_native_build_inputs_admitted": False,
+                "post_presenter_state": (
+                    "unchanged-v5-plus-attributed-presenter-state"
+                ),
+            },
+            "SUCCESS_NATIVE_INPUT_DISPOSITION_INVALID",
+            "evidence-validation",
+            {
+                "exact_v5_physical_last_phase": "session-a",
+                "new_native_build_inputs_admitted": False,
+                "post_presenter_state": (
+                    "unchanged-v5-plus-attributed-presenter-state"
+                ),
+            },
+            {"value": value.get("native_input_disposition")},
         )
         require(
             value.get("observation_name") == OBSERVATION_NAME,
@@ -14445,10 +20451,12 @@ MUTATION_ONLY_FAILURE_ARTIFACTS = {
     "dpkg-poststate.v1.json",
     "presenter-apt-cache-poststate.v1.json",
     "presenter-dirty-host-state.v1.json",
+    "presenter-generated-output-attestation.v1.json",
     "presenter-install-recovery.v1.json",
     "presenter-path-delta.v1.json",
     "presenter-stage-postinstall.v2.json",
     "presenter-immutable-postinstall.v2.json",
+    "native-postpresenter-superset-after-mutation.v1.json",
     "reattest-after-presenter-mutation.v1.json",
 }
 
@@ -14525,6 +20533,7 @@ def validate_mutation_failure_closure(
         "dpkg-prestate.raw.v2.json",
         "dpkg-prestate.v2.json",
         "mutable-root-cleanup.v1.json",
+        "native-prepresenter-baseline.v1.json",
         "presenter-apt-cache-poststate.v1.json",
         "presenter-apt-cache-preinstall.v1.json",
         "presenter-apt-cache.v1.json",
@@ -14534,18 +20543,21 @@ def validate_mutation_failure_closure(
         "presenter-control.v2.json",
         "presenter-dirty-host-state.v1.json",
         "presenter-environment.v2.json",
+        "presenter-generated-control-authority.v1.json",
+        "presenter-generated-output-policy.v1.json",
+        "presenter-generated-preexisting-authority.v1.json",
         "presenter-helper-environment.v1.json",
         "presenter-immutable-postinstall.v2.json",
         "presenter-immutable-preinstall.v2.json",
         "presenter-immutable-unseal.v2.json",
         "presenter-package-seal.v2.json",
+        "presenter-native-payload-authority.v1.json",
         "presenter-path-delta.v1.json",
         "presenter-path-inventory.v2.json",
         "presenter-path-prestate.v1.json",
         "presenter-stage-postinstall.v2.json",
         "presenter-stage-preinstall.v2.json",
         "presenter-stage.v2.json",
-        "reattest-after-presenter-mutation.v1.json",
         "root-control-cleanup.v1.json",
         "root-control-namespace.v1.json",
         "workspace.v1.json",
@@ -14566,6 +20578,8 @@ def validate_mutation_failure_closure(
     prepared_policy = apt_context.get("prepared_policy")
     controller_stage = apt_context.get("controller_stage")
     staged_controller_paths = apt_context.get("staged_controller_paths")
+    payload_authority = apt_context.get("payload_authority")
+    generated_policy = apt_context.get("generated_policy")
     require(
         isinstance(entries, tuple)
         and isinstance(identities, tuple)
@@ -14574,7 +20588,9 @@ def validate_mutation_failure_closure(
         and isinstance(prepared_cache, dict)
         and isinstance(prepared_policy, dict)
         and isinstance(controller_stage, dict)
-        and isinstance(staged_controller_paths, dict),
+        and isinstance(staged_controller_paths, dict)
+        and isinstance(payload_authority, dict)
+        and isinstance(generated_policy, dict),
         "FAILURE_MUTATION_CONTEXT_INVALID",
         "evidence-validation",
         {"complete_context": True},
@@ -14588,6 +20604,8 @@ def validate_mutation_failure_closure(
     assert isinstance(prepared_policy, dict)
     assert isinstance(controller_stage, dict)
     assert isinstance(staged_controller_paths, dict)
+    assert isinstance(payload_authority, dict)
+    assert isinstance(generated_policy, dict)
 
     pre_stage = validate_presenter_stage_evidence(
         read_canonical_receipt_artifact(
@@ -14739,6 +20757,13 @@ def validate_mutation_failure_closure(
         {"raw_parsed_wrapper_join": True},
         {"prestate": dpkg_pre},
     )
+    validate_preexisting_generated_output_authority(
+        read_canonical_receipt_artifact(
+            artifact_root,
+            "presenter-generated-preexisting-authority.v1.json",
+        ),
+        before_state,
+    )
     dpkg_post_raw = read_canonical_receipt_artifact(
         artifact_root, "dpkg-poststate.raw.v2.json"
     )
@@ -14778,18 +20803,45 @@ def validate_mutation_failure_closure(
         artifact_root, "presenter-path-inventory.v2.json"
     )
     declared_paths = tuple(inventory.get("paths", ()))
+    require(
+        declared_paths == tuple(payload_authority["archive_paths"]),
+        "FAILURE_PRESENTER_PATH_AUTHORITY_JOIN_INVALID",
+        "evidence-validation",
+        {"tar_and_contents_path_unions": "exact"},
+        {
+            "tar_sha256": sha256_bytes(
+                canonical_bytes(payload_authority["archive_paths"])
+            ),
+            "contents_sha256": sha256_bytes(
+                canonical_bytes(declared_paths)
+            ),
+        },
+    )
+    generated_paths = tuple(
+        sorted(
+            rule["output"]["path"]
+            for rule in generated_policy["rules"]
+        )
+    )
+    audit_paths = tuple(sorted(set(declared_paths) | set(generated_paths)))
     pre_snapshot = validate_presenter_path_snapshot_evidence(
         read_canonical_receipt_artifact(
             artifact_root, "presenter-path-prestate.v1.json"
         ),
-        expected_paths=declared_paths,
+        expected_paths=audit_paths,
     )
-    validate_presenter_path_delta_evidence(
+    path_delta = validate_presenter_path_delta_evidence(
         read_canonical_receipt_artifact(
             artifact_root, "presenter-path-delta.v1.json"
         ),
         before=pre_snapshot,
-        expected_paths=declared_paths,
+        expected_paths=audit_paths,
+    )
+    baseline = validate_native_strong_scan_record(
+        read_canonical_receipt_artifact(
+            artifact_root, "native-prepresenter-baseline.v1.json"
+        ),
+        expected_phase="pre-presenter",
     )
 
     apt_raw_name = "apt-install.raw.v2.json"
@@ -14896,6 +20948,11 @@ def validate_mutation_failure_closure(
     dirty = read_canonical_receipt_artifact(
         artifact_root, "presenter-dirty-host-state.v1.json"
     )
+    post_presenter_union_reattested = (
+        dirty.get("post_presenter_union_reattested")
+        if isinstance(dirty, dict)
+        else None
+    )
     require(
         dirty
         == {
@@ -14909,13 +20966,83 @@ def validate_mutation_failure_closure(
                 "configured; preserve host for bounded recovery"
             ),
             "original_failure": dict(failure),
-            "v5_immutable_union_reattested": True,
+            "post_presenter_union_reattested":
+                post_presenter_union_reattested,
+            "v5_immutable_union_reattested": False,
         },
         "FAILURE_DIRTY_HOST_STATE_INVALID",
         "evidence-validation",
         {"complete_collectors_and_primary_join": True},
         {"dirty": dirty},
     )
+    proof_names = {
+        "native-postpresenter-superset-after-mutation.v1.json",
+        "reattest-after-presenter-mutation.v1.json",
+    }
+    expected_proof_names = (
+        proof_names if post_presenter_union_reattested else set()
+    )
+    require(
+        type(post_presenter_union_reattested) is bool
+        and names & proof_names == expected_proof_names,
+        "FAILURE_POST_PRESENTER_REATTEST_SET_INVALID",
+        "evidence-validation",
+        {
+            "post_presenter_union_reattested":
+                post_presenter_union_reattested,
+        },
+        {
+            "native_superset": (
+                "native-postpresenter-superset-after-mutation.v1.json"
+                in names
+            ),
+            "reattest": (
+                "reattest-after-presenter-mutation.v1.json" in names
+            ),
+        },
+    )
+    generated_attestation = None
+    if "presenter-generated-output-attestation.v1.json" in names:
+        generated_attestation = (
+            validate_generated_native_output_attestation(
+                read_canonical_receipt_artifact(
+                    artifact_root,
+                    "presenter-generated-output-attestation.v1.json",
+                ),
+                payload_authority,
+                entries,
+                identities,
+            )
+        )
+    require(
+        not post_presenter_union_reattested
+        or generated_attestation is not None,
+        "FAILURE_POST_PRESENTER_GENERATED_ATTESTATION_MISSING",
+        "evidence-validation",
+        {"generated_attestation": post_presenter_union_reattested},
+        {"generated_attestation": generated_attestation is not None},
+    )
+    if post_presenter_union_reattested:
+        assert generated_attestation is not None
+        validate_native_presenter_superset_evidence(
+            read_canonical_receipt_artifact(
+                artifact_root,
+                "native-postpresenter-superset-after-mutation.v1.json",
+            ),
+            immutable_union=read_canonical_receipt_artifact(
+                artifact_root,
+                "reattest-after-presenter-mutation.v1.json",
+            ),
+            baseline_record=baseline,
+            archive_declared_paths=declared_paths,
+            audit_paths=audit_paths,
+            path_prestate=pre_snapshot,
+            path_delta=path_delta,
+            presenter_entries=entries,
+            presenter_identities=identities,
+            payload_authority=payload_authority,
+            generated_attestation=generated_attestation,
+        )
 
     root_identity = read_canonical_receipt_artifact(
         artifact_root, "root-control-namespace.v1.json"
@@ -15337,7 +21464,10 @@ def validate_failure_artifact_joins(
             control = read_canonical_receipt_artifact(
                 artifact_root, "presenter-control.v2.json"
             )
-            report = control.get("report")
+            report = validate_presenter_control_report_authority(
+                control.get("report"),
+                phase="evidence-validation",
+            )
             raw_identities = (
                 report.get("identities")
                 if isinstance(report, dict)
@@ -15367,18 +21497,36 @@ def validate_failure_artifact_joins(
                 else ()
             )
             entry_names = {entry.filename for entry in entries}
+            payload_authority = (
+                validate_presenter_native_payload_authority(
+                    report.get("native_payload_authority")
+                    if isinstance(report, dict)
+                    else None,
+                    entries,
+                )
+            )
+            generated_control_authority = (
+                validate_reviewed_generated_control_members(
+                    report.get("generated_control_members")
+                    if isinstance(report, dict)
+                    else None,
+                    entries,
+                )
+            )
             require(
                 isinstance(report, dict)
                 and set(report)
                 == {
                     "declared_path_inventory",
                     "format",
+                    "generated_control_members",
                     "helper_environment",
                     "identities",
+                    "native_payload_authority",
                     "status",
                 }
                 and report.get("format")
-                == "expose-developer-presenter-control-identities-v2"
+                == "expose-developer-presenter-control-identities-v3"
                 and report.get("status") == "PASS"
                 and report.get("helper_environment")
                 == {
@@ -15394,7 +21542,11 @@ def validate_failure_artifact_joins(
                 and all(
                     apt_cache_filename(item) == item.filename
                     for item in identities
-                ),
+                )
+                and payload_authority
+                == report.get("native_payload_authority")
+                and generated_control_authority
+                == report.get("generated_control_members"),
                 "FAILURE_APT_CONTROL_INVALID",
                 "evidence-validation",
                 {"fixed_control_identities": PRESENTER_ENTRY_COUNT},
@@ -15419,6 +21571,52 @@ def validate_failure_artifact_joins(
                 "evidence-validation",
                 {"declared_path_inventory_join": True},
                 {"declared_path_inventory_join": False},
+            )
+            standalone_payload = (
+                validate_presenter_native_payload_authority(
+                    read_canonical_receipt_artifact(
+                        artifact_root,
+                        "presenter-native-payload-authority.v1.json",
+                    ),
+                    entries,
+                )
+            )
+            standalone_controls = (
+                validate_reviewed_generated_control_members(
+                    read_canonical_receipt_artifact(
+                        artifact_root,
+                        "presenter-generated-control-authority.v1.json",
+                    ),
+                    entries,
+                )
+            )
+            generated_policy = validate_generated_native_output_policy(
+                read_canonical_receipt_artifact(
+                    artifact_root,
+                    "presenter-generated-output-policy.v1.json",
+                )
+            )
+            require(
+                standalone_payload == payload_authority
+                and standalone_controls == generated_control_authority
+                and tuple(payload_authority["archive_paths"])
+                == declared_paths,
+                "FAILURE_PRESENTER_AUTHORITY_JOIN_INVALID",
+                "evidence-validation",
+                {
+                    "standalone_control_authorities": "exact",
+                    "tar_and_contents_path_unions": "exact",
+                },
+                {
+                    "payload_join":
+                        standalone_payload == payload_authority,
+                    "control_join":
+                        standalone_controls == generated_control_authority,
+                    "path_join": (
+                        tuple(payload_authority["archive_paths"])
+                        == declared_paths
+                    ),
+                },
             )
             package_environment = presenter_package_environment()
             apt_environment = {
@@ -15563,7 +21761,9 @@ def validate_failure_artifact_joins(
                 "entries": entries,
                 "apt_environment": apt_environment,
                 "identities": identities,
+                "generated_policy": generated_policy,
                 "package_environment": package_environment,
+                "payload_authority": payload_authority,
                 "policy": policy,
                 "prepared_cache": prepared_cache,
                 "prepared_policy": prepared_policy,
@@ -16761,7 +22961,12 @@ def static_preflight(options: argparse.Namespace, *, physical_native: bool) -> d
     }
 
 
-def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
+def _reattest_immutable_union(
+    options: argparse.Namespace,
+    *,
+    physical_native: bool,
+    reattested_at: str,
+) -> dict[str, Any]:
     """Re-admit source and all applicable V5/presenter bytes after a phase."""
 
     expose_root = canonical_root(options.expose_root, "Expose", existing=True)
@@ -16790,7 +22995,10 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
     verify_dependency_manifests(input_lock, expose, exact)
     verify_cargo_closure(input_lock, cargo_cas)
     native = verify_native_closure(
-        input_lock, expose.root, native_cas, physical=True
+        input_lock,
+        expose.root,
+        native_cas,
+        physical=physical_native,
     )
     toolchain = admit_build_toolchain(expose.root, physical=True)
     presenter_raw = verify_identity(
@@ -16827,8 +23035,100 @@ def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
         "ordering_proof_sources": ordering_proof_sources,
         "presenter_entries": len(presenter),
         "target_selection": graph["target_selection"],
-        "reattested_at": utc_now(),
+        "reattested_at": reattested_at,
     }
+
+
+def reattest_immutable_union(options: argparse.Namespace) -> dict[str, Any]:
+    """Strict whole-root V5 re-attestation before presenter mutation."""
+
+    return _reattest_immutable_union(
+        options,
+        physical_native=True,
+        reattested_at=utc_now(),
+    )
+
+
+def reattest_immutable_union_after_presenter(
+    options: argparse.Namespace,
+    *,
+    archive_declared_paths: Sequence[str],
+    audit_paths: Sequence[str],
+    path_prestate: Mapping[str, Any],
+    path_delta: Mapping[str, Any],
+    presenter_entries: Sequence[PresenterEntry],
+    presenter_identities: Sequence[PackageIdentity],
+    payload_authority: Mapping[str, Any],
+    generated_attestation: Mapping[str, Any],
+    baseline_strong_scan: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return legacy-shaped union plus its explicit physical superset proof."""
+
+    reattested_at = utc_now()
+    expose_root = canonical_root(
+        options.expose_root, "Expose", existing=True
+    )
+    exact_root = canonical_root(
+        options.exact_root, "Exact", existing=True
+    )
+    native_cas = canonical_root(
+        options.native_cas_root, "native CAS", existing=True
+    )
+    git_identity = admit_controller_executable(
+        options.git, "Git controller"
+    )
+    expose, _ = admit_sources(
+        expose_root,
+        exact_root,
+        Path(str(git_identity["path"])),
+        options.expected_expose_commit,
+    )
+    input_lock, _, _ = load_fixed_inputs(expose)
+    native, attestation = verify_native_closure_after_presenter(
+        input_lock,
+        expose_root,
+        native_cas,
+        archive_declared_paths=archive_declared_paths,
+        audit_paths=audit_paths,
+        path_prestate=path_prestate,
+        path_delta=path_delta,
+        presenter_entries=presenter_entries,
+        presenter_identities=presenter_identities,
+        payload_authority=payload_authority,
+        generated_attestation=generated_attestation,
+        baseline_strong_scan=baseline_strong_scan,
+        scratch_parent=options.workspace / "native-presenter-attestation",
+        reattested_at=reattested_at,
+    )
+    immutable = _reattest_immutable_union(
+        options,
+        physical_native=False,
+        reattested_at=reattested_at,
+    )
+    require(
+        immutable["native"] == native,
+        "NATIVE_PRESENTER_IMMUTABLE_JOIN_INVALID",
+        "native-closure-verification",
+        {"same_native_binding": True},
+        {"same_native_binding": False},
+    )
+    attestation["immutable_union_sha256"] = sha256_bytes(
+        canonical_bytes(immutable)
+    )
+    validated_attestation = validate_native_presenter_superset_evidence(
+        attestation,
+        immutable_union=immutable,
+        baseline_record=baseline_strong_scan,
+        archive_declared_paths=archive_declared_paths,
+        audit_paths=audit_paths,
+        path_prestate=path_prestate,
+        path_delta=path_delta,
+        presenter_entries=presenter_entries,
+        presenter_identities=presenter_identities,
+        payload_authority=payload_authority,
+        generated_attestation=generated_attestation,
+    )
+    return immutable, validated_attestation
 
 
 def execute_preflight(options: argparse.Namespace) -> int:
@@ -16942,9 +23242,22 @@ def execute_presenter_control_probe(options: argparse.Namespace) -> int:
         options.dpkg_deb,
         CommandExecutor(),
     )
+    native_payload_authority = presenter_native_payload_authority(
+        entries,
+        options.staged_root,
+        options.dpkg_deb,
+        expected_build_toolchain_static()["roots"],
+    )
+    generated_control_members = reviewed_generated_control_members(
+        entries,
+        options.staged_root,
+        options.dpkg_deb,
+        CommandExecutor(),
+    )
     value = {
         "declared_path_inventory": declared_path_inventory,
-        "format": "expose-developer-presenter-control-identities-v2",
+        "format": "expose-developer-presenter-control-identities-v3",
+        "generated_control_members": generated_control_members,
         "helper_environment": {
             "environment": presenter_helper_environment(),
             "helper_path_class": "ambient Ubuntu developer-control",
@@ -16959,6 +23272,7 @@ def execute_presenter_control_probe(options: argparse.Namespace) -> int:
             }
             for item in identities
         ],
+        "native_payload_authority": native_payload_authority,
         "status": "PASS",
     }
     print(canonical_bytes(value).decode(), end="")
@@ -17788,20 +24102,6 @@ def collect_presenter_mutation_failure_evidence(
                     "error": repr(evidence_error)[:MAX_ERROR_BYTES],
                 }
             )
-    if not immutable_reattest_recorded:
-        try:
-            evidence.write_json(
-                "reattest-after-presenter-mutation.v1.json",
-                reattest_immutable_union(options),
-            )
-            immutable_reattest_recorded = True
-        except BaseException as evidence_error:
-            failures.append(
-                {
-                    "collector": "v5-immutable-union",
-                    "error": repr(evidence_error)[:MAX_ERROR_BYTES],
-                }
-            )
     dirty_state = {
         "changed_path_evidence_complete": path_delta_recorded,
         "collection_failures": list(failures),
@@ -17813,7 +24113,9 @@ def collect_presenter_mutation_failure_evidence(
             "configured; preserve host for bounded recovery"
         ),
         "original_failure": normalize_failure(original_error),
-        "v5_immutable_union_reattested": immutable_reattest_recorded,
+        "post_presenter_union_reattested":
+            immutable_reattest_recorded,
+        "v5_immutable_union_reattested": False,
     }
     try:
         evidence.write_json(
@@ -17869,6 +24171,11 @@ def execute_run(options: argparse.Namespace) -> int:
     mutable_identities: tuple[dict[str, Any], ...] = ()
     apt_mutation_started = False
     presenter_declared_paths: tuple[str, ...] = ()
+    presenter_audit_paths: tuple[str, ...] = ()
+    presenter_native_payload: dict[str, Any] | None = None
+    native_strong_baseline: dict[str, Any] | None = None
+    generated_native_attestation: dict[str, Any] | None = None
+    presenter_path_delta_value: dict[str, Any] | None = None
     presenter_path_prestate: dict[str, Any] | None = None
     presenter_path_delta_recorded = False
     post_mutation_reattest_recorded = False
@@ -18378,18 +24685,24 @@ def execute_run(options: argparse.Namespace) -> int:
                 {"canonical_control_report": True},
                 {"cause": normalize_failure(report_error)},
             )
+        control_report = validate_presenter_control_report_authority(
+            control_report,
+            phase="presenter-control-verification",
+        )
         require(
             isinstance(control_report, dict)
             and set(control_report)
             == {
                 "declared_path_inventory",
                 "format",
+                "generated_control_members",
                 "helper_environment",
                 "identities",
+                "native_payload_authority",
                 "status",
             }
             and control_report.get("format")
-            == "expose-developer-presenter-control-identities-v2"
+            == "expose-developer-presenter-control-identities-v3"
             and control_report.get("status") == "PASS"
             and control_report.get("helper_environment")
             == {
@@ -18436,6 +24749,62 @@ def execute_run(options: argparse.Namespace) -> int:
         evidence.write_json(
             "presenter-path-inventory.v2.json",
             control_report["declared_path_inventory"],
+        )
+        presenter_native_payload = (
+            validate_presenter_native_payload_authority(
+                control_report.get("native_payload_authority"),
+                presenter_entries,
+            )
+        )
+        archive_declared_paths = tuple(
+            presenter_native_payload["archive_paths"]
+        )
+        require(
+            presenter_declared_paths == archive_declared_paths,
+            "PRESENTER_PATH_AUTHORITIES_DISAGREE",
+            "presenter-control-verification",
+            {
+                "tar_and_contents_path_unions": "exact",
+                "path_count": len(archive_declared_paths),
+            },
+            {
+                "contents_path_count": len(presenter_declared_paths),
+                "contents_sha256": sha256_bytes(
+                    canonical_bytes(presenter_declared_paths)
+                ),
+                "tar_path_count": len(archive_declared_paths),
+                "tar_sha256": sha256_bytes(
+                    canonical_bytes(archive_declared_paths)
+                ),
+            },
+        )
+        presenter_declared_paths = archive_declared_paths
+        reviewed_generated_controls = (
+            validate_reviewed_generated_control_members(
+                control_report.get("generated_control_members"),
+                presenter_entries,
+            )
+        )
+        presenter_audit_paths = tuple(
+            sorted(
+                set(presenter_declared_paths)
+                | {
+                    rule["output"]["path"]
+                    for rule in GENERATED_NATIVE_OUTPUT_RULES
+                }
+            )
+        )
+        evidence.write_json(
+            "presenter-native-payload-authority.v1.json",
+            presenter_native_payload,
+        )
+        evidence.write_json(
+            "presenter-generated-control-authority.v1.json",
+            reviewed_generated_controls,
+        )
+        evidence.write_json(
+            "presenter-generated-output-policy.v1.json",
+            generated_native_output_policy(),
         )
         evidence.write_json(
             "presenter-control.v2.json",
@@ -18529,6 +24898,10 @@ def execute_run(options: argparse.Namespace) -> int:
                 "installed_count": len(before_state),
                 "process": boundary_result_evidence(dpkg_before),
             },
+        )
+        evidence.write_json(
+            "presenter-generated-preexisting-authority.v1.json",
+            attest_preexisting_generated_output_authority(before_state),
         )
         # @ref LLP 0147#fixed-inputs — whole-payload path preparation must
         # finish before even the non-mutating apt simulation. A missing
@@ -18655,8 +25028,16 @@ def execute_run(options: argparse.Namespace) -> int:
             root_control_before,
             root_control_identity(root_control),
         )
+        native_strong_baseline = capture_native_strong_baseline(
+            options.expose_root,
+            options.native_cas_root,
+        )
+        evidence.write_json(
+            "native-prepresenter-baseline.v1.json",
+            native_strong_baseline,
+        )
         presenter_path_prestate = capture_presenter_path_snapshot(
-            presenter_declared_paths
+            presenter_audit_paths
         )
         evidence.write_json(
             "presenter-path-prestate.v1.json",
@@ -18744,32 +25125,20 @@ def execute_run(options: argparse.Namespace) -> int:
         assert presenter_path_prestate is not None
         try:
             presenter_path_after = capture_presenter_path_snapshot(
-                presenter_declared_paths
+                presenter_audit_paths
+            )
+            presenter_path_delta_value = presenter_path_delta(
+                presenter_path_prestate, presenter_path_after
             )
             evidence.write_json(
                 "presenter-path-delta.v1.json",
-                presenter_path_delta(
-                    presenter_path_prestate, presenter_path_after
-                ),
+                presenter_path_delta_value,
             )
             presenter_path_delta_recorded = True
         except BaseException as collector_error:
             post_mutation_secondary_failures.append(
                 {
                     "collector": "presenter-path-delta",
-                    "failure": normalize_failure(collector_error),
-                }
-            )
-        try:
-            evidence.write_json(
-                "reattest-after-presenter-mutation.v1.json",
-                reattest_immutable_union(options),
-            )
-            post_mutation_reattest_recorded = True
-        except BaseException as collector_error:
-            post_mutation_secondary_failures.append(
-                {
-                    "collector": "v5-immutable-union",
                     "failure": normalize_failure(collector_error),
                 }
             )
@@ -18827,7 +25196,7 @@ def execute_run(options: argparse.Namespace) -> int:
                 evidence=evidence,
                 options=options,
                 original_error=installation_failure,
-                declared_paths=presenter_declared_paths,
+                declared_paths=presenter_audit_paths,
                 path_prestate=presenter_path_prestate,
                 path_delta_recorded=presenter_path_delta_recorded,
                 immutable_reattest_recorded=
@@ -18899,6 +25268,42 @@ def execute_run(options: argparse.Namespace) -> int:
             {"newly_installed": PRESENTER_ENTRY_COUNT},
             {"newly_installed": poststate["installed_count"]},
         )
+        assert presenter_native_payload is not None
+        assert native_strong_baseline is not None
+        assert presenter_path_delta_value is not None
+        generated_native_attestation = attest_generated_native_outputs(
+            presenter_native_payload,
+            presenter_entries,
+            presenter_identities,
+        )
+        evidence.write_json(
+            "presenter-generated-output-attestation.v1.json",
+            generated_native_attestation,
+        )
+        (
+            post_mutation_immutable,
+            post_mutation_native,
+        ) = reattest_immutable_union_after_presenter(
+            options,
+            archive_declared_paths=presenter_declared_paths,
+            audit_paths=presenter_audit_paths,
+            path_prestate=presenter_path_prestate,
+            path_delta=presenter_path_delta_value,
+            presenter_entries=presenter_entries,
+            presenter_identities=presenter_identities,
+            payload_authority=presenter_native_payload,
+            generated_attestation=generated_native_attestation,
+            baseline_strong_scan=native_strong_baseline,
+        )
+        evidence.write_json(
+            "native-postpresenter-superset-after-mutation.v1.json",
+            post_mutation_native,
+        )
+        evidence.write_json(
+            "reattest-after-presenter-mutation.v1.json",
+            post_mutation_immutable,
+        )
+        post_mutation_reattest_recorded = True
         installed_paths = capture_presenter_installed_paths(
             presenter_identities
         )
@@ -18922,9 +25327,40 @@ def execute_run(options: argparse.Namespace) -> int:
                 "dpkg_poststate": boundary_result_evidence(dpkg_after),
             },
         )
+        (
+            post_presenter_immutable,
+            post_presenter_native,
+        ) = reattest_immutable_union_after_presenter(
+            options,
+            archive_declared_paths=presenter_declared_paths,
+            audit_paths=presenter_audit_paths,
+            path_prestate=presenter_path_prestate,
+            path_delta=presenter_path_delta_value,
+            presenter_entries=presenter_entries,
+            presenter_identities=presenter_identities,
+            payload_authority=presenter_native_payload,
+            generated_attestation=generated_native_attestation,
+            baseline_strong_scan=native_strong_baseline,
+        )
+        evidence.write_json(
+            "native-postpresenter-superset-after-presenter.v1.json",
+            post_presenter_native,
+        )
+        require(
+            native_presenter_superset_stable_projection(
+                post_presenter_native
+            )
+            == native_presenter_superset_stable_projection(
+                post_mutation_native
+            ),
+            "NATIVE_PRESENTER_STATE_CHANGED_AFTER_MUTATION",
+            "native-closure-verification",
+            {"same_post_presenter_state": True},
+            {"same_post_presenter_state": False},
+        )
         evidence.write_json(
             "reattest-after-presenter.v1.json",
-            reattest_immutable_union(options),
+            post_presenter_immutable,
         )
         presenter_tools = {
             "scrot": admit_controller_executable(options.scrot, "scrot"),
@@ -19809,9 +26245,45 @@ def execute_run(options: argparse.Namespace) -> int:
             "presenter-tool-reattest.v1.json",
             reattest_tool_identities(presenter_tools),
         )
+        assert generated_native_attestation is not None
+        assert presenter_native_payload is not None
+        assert native_strong_baseline is not None
+        assert presenter_path_prestate is not None
+        assert presenter_path_delta_value is not None
+        (
+            post_session_b_immutable,
+            post_session_b_native,
+        ) = reattest_immutable_union_after_presenter(
+            options,
+            archive_declared_paths=presenter_declared_paths,
+            audit_paths=presenter_audit_paths,
+            path_prestate=presenter_path_prestate,
+            path_delta=presenter_path_delta_value,
+            presenter_entries=presenter_entries,
+            presenter_identities=presenter_identities,
+            payload_authority=presenter_native_payload,
+            generated_attestation=generated_native_attestation,
+            baseline_strong_scan=native_strong_baseline,
+        )
+        require(
+            native_presenter_superset_stable_projection(
+                post_session_b_native
+            )
+            == native_presenter_superset_stable_projection(
+                post_mutation_native
+            ),
+            "NATIVE_PRESENTER_STATE_CHANGED_DURING_SESSION_B",
+            "native-closure-verification",
+            {"same_post_presenter_state": True},
+            {"same_post_presenter_state": False},
+        )
+        evidence.write_json(
+            "native-postpresenter-superset-after-session-b.v1.json",
+            post_session_b_native,
+        )
         evidence.write_json(
             "reattest-after-session-b.v1.json",
-            reattest_immutable_union(options),
+            post_session_b_immutable,
         )
         assert root_control is not None and root_control_before is not None
         presenter_unseal = unseal_presenter_paths(presenter_seals)
@@ -19848,6 +26320,13 @@ def execute_run(options: argparse.Namespace) -> int:
                 ),
                 "binary": binary_identity,
                 "input_inventory": input_evidence,
+                "native_input_disposition": {
+                    "exact_v5_physical_last_phase": "session-a",
+                    "new_native_build_inputs_admitted": False,
+                    "post_presenter_state": (
+                        "unchanged-v5-plus-attributed-presenter-state"
+                    ),
+                },
                 "external_transport": {
                     "close": transport_close,
                     "start": transport_start,
@@ -19969,7 +26448,7 @@ def execute_run(options: argparse.Namespace) -> int:
                     evidence=evidence,
                     options=options,
                     original_error=exc,
-                    declared_paths=presenter_declared_paths,
+                    declared_paths=presenter_audit_paths,
                     path_prestate=presenter_path_prestate,
                     path_delta_recorded=presenter_path_delta_recorded,
                     immutable_reattest_recorded=
