@@ -3803,9 +3803,18 @@ class DeveloperRunnerTests(unittest.TestCase):
                 0,
                 control.stderr.decode("utf-8", "replace"),
             )
+            identity = runner.parse_deb_control(
+                control.stdout,
+                archive.name,
+            )
             self.assertEqual(
-                control.stdout.decode("ascii").splitlines(),
-                ["expose-controller-exec-fixture", "1.0", "all"],
+                identity,
+                runner.PackageIdentity(
+                    package="expose-controller-exec-fixture",
+                    version="1.0",
+                    architecture="all",
+                    filename=archive.name,
+                ),
             )
         finally:
             if expected_root is not None and root.exists():

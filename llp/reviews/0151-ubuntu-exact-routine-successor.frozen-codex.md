@@ -279,3 +279,25 @@ remain mandatory post-transfer gates.
 > inode-guarded cleanup, this does not block this developer-only profile.
 >
 > Verdict: **READY**.
+
+### Ubuntu gate fixture-correction supplemental review
+
+The first Ubuntu/root test run after commit `002f3e1` executed all four staged
+controllers successfully and passed the real private-cache APT fixture, but
+the new `dpkg-deb --field` test expected bare values instead of dpkg's real
+labeled control-field output. No runner or Rust production byte changed.
+
+The one-file correction passes the exact stdout bytes to the same strict
+`parse_deb_control()` function used by production, then compares the complete
+`PackageIdentity`. A fresh read-only review found no blocking, material, or
+advisory issue and confirmed that execution and identity coverage were not
+weakened.
+
+- Corrected tests: blob
+  `e19868c8a9bdbe993f3621345032b69213aab9bd`, SHA-256
+  `9321777160b8c4937b03703d74a41fc7ff81a26c26e86b0172fc946cc6f05beb`,
+  401,961 bytes
+- One-file binary diff from `002f3e1`: SHA-256
+  `58a312021014095fea83e269cdbafdb6a4d43279ab16160b5e159455dcd9b079`
+- Local runner suite: 228 passed, 2 expected platform skips
+- Final verdict: **READY**
