@@ -43,8 +43,9 @@ const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
 // @ref LLP 0151#routine-successor-transaction-binding — the routine retry
 // has a fresh process/unit namespace distinct from its consumed predecessor.
-const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT";
-const PREDECESSOR_TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT";
+const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R3_TRANSIENT_UNIT";
+const PREDECESSOR_TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT";
+const EARLIER_TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT";
 const LEGACY_TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0150_TRANSIENT_UNIT";
 const COUNTER_PROTOCOL_SCHEMA: &str =
     "pkg:m2/protocol-frame#sha256:46542756e962c0215b2d2ed2885047ca27a741e3f35ed8f4c75431dba5d8b217";
@@ -3010,7 +3011,7 @@ const fn normalize_color(value: exact_kernel::Color) -> Color {
 }
 
 fn canonical_transient_unit(value: &str) -> bool {
-    let Some(suffix) = value.strip_prefix("expose-llp0151-r2-") else {
+    let Some(suffix) = value.strip_prefix("expose-llp0151-r3-") else {
         return false;
     };
     (8..=78).contains(&suffix.len())
@@ -3024,10 +3025,15 @@ fn process_identity(pid: u32) -> Result<ProcessIdentity> {
     // is live and joins PID/start time, mapped inode/hash, process group, and
     // the exact transient-unit cgroup.
     // @ref LLP 0151#routine-successor-transaction-binding — an inherited
-    // LLP 0150 environment claim cannot coexist with or authorize this run.
-    let forbidden_environment = [PREDECESSOR_TRANSIENT_UNIT_ENV, LEGACY_TRANSIENT_UNIT_ENV]
-        .into_iter()
-        .find(|name| env::var_os(name).is_some());
+    // LLP 0150 or either earlier successor environment claim cannot coexist
+    // with or authorize this run.
+    let forbidden_environment = [
+        PREDECESSOR_TRANSIENT_UNIT_ENV,
+        EARLIER_TRANSIENT_UNIT_ENV,
+        LEGACY_TRANSIENT_UNIT_ENV,
+    ]
+    .into_iter()
+    .find(|name| env::var_os(name).is_some());
     if let Some(name) = forbidden_environment {
         return Err(format!("{name} is forbidden for process identity"));
     }
@@ -3191,20 +3197,21 @@ mod namespace_tests {
     use super::canonical_transient_unit;
 
     #[test]
-    fn admits_only_the_llp0151_r2_unit_grammar() {
-        assert!(canonical_transient_unit("expose-llp0151-r2-abcdefgh"));
+    fn admits_only_the_llp0151_r3_unit_grammar() {
+        assert!(canonical_transient_unit("expose-llp0151-r3-abcdefgh"));
         assert!(canonical_transient_unit(&format!(
-            "expose-llp0151-r2-{}",
+            "expose-llp0151-r3-{}",
             "a".repeat(78)
         )));
         assert!(!canonical_transient_unit("expose-llp0150-abcdefgh"));
         assert!(!canonical_transient_unit("expose-llp0151-r1-abcdefgh"));
-        assert!(!canonical_transient_unit("expose-llp0151-r2-"));
-        assert!(!canonical_transient_unit("expose-llp0151-r2-abcdefg"));
+        assert!(!canonical_transient_unit("expose-llp0151-r2-abcdefgh"));
+        assert!(!canonical_transient_unit("expose-llp0151-r3-"));
+        assert!(!canonical_transient_unit("expose-llp0151-r3-abcdefg"));
         assert!(!canonical_transient_unit(&format!(
-            "expose-llp0151-r2-{}",
+            "expose-llp0151-r3-{}",
             "a".repeat(79)
         )));
-        assert!(!canonical_transient_unit("expose-llp0151-r2-ABCDefgh"));
+        assert!(!canonical_transient_unit("expose-llp0151-r3-ABCDefgh"));
     }
 }

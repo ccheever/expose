@@ -174,3 +174,108 @@ The before/after identities matched exactly.
 ### Verbatim final verdict
 
 > READY
+
+---
+
+## 2026-07-27 R3 executable-controller-root frozen review
+
+This dated section records the fresh review actually received after the R2
+transaction failed closed because Ubuntu mounts `/run` with `noexec`. It does
+not alter the earlier R1 or R2 review records.
+
+### Provenance
+
+- **Family:** Codex (OpenAI)
+- **Provider/runtime:** Fresh read-only Codex collaboration reviewer; exact
+  model identifier and reasoning setting were not exposed to the orchestrator
+- **Date:** 2026-07-27
+- **Baseline:** Expose commit
+  `ea321fc8ef0df9a261a007504600e6a31c6ce4c4`
+- **Scope:** the R3 Python/Rust execution-profile migration, fixed
+  root-controlled executable staging parent, `ST_NOEXEC` admission, sealed
+  controller execution, predecessor-environment rejection, cleanup bounds,
+  legacy evidence compatibility, claim boundaries, and positive/adversarial
+  host fixtures
+- **Method:** complete source and binary-diff audit; exact identity recheck;
+  namespace, parent-race, cleanup, controller-seal, capability, evidence, and
+  claim-boundary inspection; and the host/static gate results below
+- **Independence:** The reviewer did not author or edit the candidate and was
+  explicitly barred from reading existing LLP review artifacts
+- **Remote/device/provider activity:** None
+- **Edits:** None
+- **Final verdict:** **READY**
+
+### Review trail
+
+The first frozen snapshot returned **NOT READY**. Python had advanced to
+`EXPOSE_LLP0151_R3_TRANSIENT_UNIT` and `expose-llp0151-r3-*`, while the Rust
+binary still required the R2 environment key and R2 unit prefix. Every real
+self-check and Session A/B binary invocation would therefore have failed.
+
+The corrected snapshot:
+
+- makes Python and Rust require the same R3 environment and unit grammar;
+- rejects R2, R1, and LLP 0150 predecessor environment claims;
+- adds a cross-language fixture that exact-joins those constants and grammar;
+- rejects the old R2 unit prefix; and
+- corrects four stale R2/`/run` comments found during review.
+
+The complete corrected three-file candidate was then frozen again and
+reviewed byte-for-byte.
+
+### Final assessment
+
+No blocking or material finding remained. The reviewer confirmed:
+
+- no old `/run/...r2` path remains admitted;
+- `/var/lib` is the fixed root-controlled parent and `ST_NOEXEC` is rejected
+  before controller staging;
+- controller copies remain hash-bound, unique-inode-bound, immutable-sealed,
+  capability-restricted, and re-attested;
+- root cleanup remains bounded by the exact random child path and inode;
+- legacy V1 evidence envelopes and all non-credit fields remain unchanged;
+  and
+- the change neither touches a phone nor widens LLP 0143 credit, deployment,
+  or public scope.
+
+One advisory remains: parent admission and cleanup are pathname-based rather
+than dirfd-relative. The reviewer did not rate this as blocking for the
+developer-only profile because `/var/lib` is fixed and root-owned `0755`,
+transaction children lack `CAP_SYS_ADMIN` and `CAP_LINUX_IMMUTABLE`, and all
+children are reaped before inode-guarded cleanup.
+
+### Frozen identities and checks
+
+| File | Git blob | SHA-256 | Bytes |
+|---|---|---|---:|
+| `tools/exact-native-host/developer_runner.py` | `29e7aec17f087bd9c0981589d2efeabcb82ec3cf` | `8488424e7205989c62321994010975710443eec94dc60adc4bbaf63a4f3432b0` | 714,786 |
+| `tools/exact-native-host/test_developer_runner.py` | `ca670c12a3bdb1a1cb741b06d8d7780945155a49` | `6d9e3f1c0ece9b3f56082c35bb367533ab890f85e12a90ea920394408bc42e8c` | 401,698 |
+| `tools/exact-native-host/src/main.rs` | `f53645fa64488d0b64996973fb684de4e0e1b23a` | `b65b3b7f8edae83902fdca918df0b1d6a78f0e1699e719e77f6b20b7be137496` | 123,088 |
+
+The complete binary three-file diff SHA-256 was
+`b8175a9aade6a4f53a5c4d2255334ee017ee4f7b238cce66bc9e61f68671ec19`.
+The reviewer rechecked the three identities and diff exactly at completion.
+
+- Python runner suite: 228 passed, 2 expected platform skips
+- Complete Exact host gate: 319 passed, 2 expected platform skips
+- `./dev check`: 38 passed, 5 declared platform/bench skips, 0 failed
+- `python3 -m py_compile`: passed
+- `cargo fmt --all -- --check`: passed
+- repository-wide `git diff --check`: passed
+
+The Ubuntu-only staged-controller execution and real private-cache APT tests
+remain mandatory post-transfer gates.
+
+### Verbatim final verdict
+
+> Blocking findings: none.
+>
+> Material findings: none.
+>
+> Advisory only: parent admission and cleanup remain pathname-based rather
+> than dirfd-relative. Because `/var/lib` is fixed, root-owned `0755`,
+> unprivileged actors cannot race it, transaction children lack
+> `CAP_SYS_ADMIN`/`CAP_LINUX_IMMUTABLE`, and all children are reaped before
+> inode-guarded cleanup, this does not block this developer-only profile.
+>
+> Verdict: **READY**.

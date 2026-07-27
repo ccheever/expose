@@ -67,7 +67,7 @@ PRESENTER_MANIFEST = Path(
 )
 
 AUTHORITY_FORMAT = "expose-standing-execution-authority-v1"
-EXECUTION_PROFILE = "ubuntu-exact-pixel-retry-after-llp0150-v2"
+EXECUTION_PROFILE = "ubuntu-exact-pixel-retry-after-llp0150-v3"
 EVIDENCE_SCHEMA_PROFILE = {
     "artifact_schema": "expose-developer-pixel-evidence-v2",
     "boundary_schema": "expose-offline-boundary-v2",
@@ -444,11 +444,25 @@ PACKAGE_VERSION = re.compile(r"^[!-~]+$")
 PACKAGE_ARCH = re.compile(r"^(?:all|amd64)$")
 DISPLAY_PATTERN = re.compile(r"^:([1-9][0-9]*)$")
 RFB_PORT_PATTERN = re.compile(r"^(?:[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$")
-UNIT_PATTERN = re.compile(r"^expose-llp0151-r2-[a-z0-9-]{8,78}$")
+UNIT_PATTERN = re.compile(r"^expose-llp0151-r3-[a-z0-9-]{8,78}$")
 TRANSACTION_PATTERN = re.compile(r"^[0-9a-f]{16}$")
-TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT"
-PREDECESSOR_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
+TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R3_TRANSIENT_UNIT"
+PREDECESSOR_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R2_TRANSIENT_UNIT"
+EARLIER_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0151_R1_TRANSIENT_UNIT"
 LEGACY_TRANSIENT_UNIT_ENV = "EXPOSE_LLP0150_TRANSIENT_UNIT"
+ROOT_CONTROL_PARENT = Path("/var/lib")
+ROOT_CONTROL_PREFIX = "expose-llp0151-r3-"
+ROOT_CONTROL_PATH_PATTERN = re.compile(
+    re.escape(str(ROOT_CONTROL_PARENT / ROOT_CONTROL_PREFIX))
+    + r"([0-9a-f]{16})"
+)
+PRESENTER_STAGE_PATH_PATTERN = re.compile(
+    re.escape(str(ROOT_CONTROL_PARENT / ROOT_CONTROL_PREFIX))
+    + r"[0-9a-f]{16}/presenter-debs"
+)
+# Linux statvfs(2) ST_NOEXEC. Python does not expose this constant on every
+# host on which the static suite runs, so retain the ABI value explicitly.
+LINUX_ST_NOEXEC = 0x8
 MANIFEST_ENTRY = re.compile(
     r"^([0-9a-f]{64}) ([1-9][0-9]*) ([A-Za-z0-9][A-Za-z0-9+.%_~:-]*\.deb)$"
 )
@@ -586,13 +600,13 @@ def load_local_module(
 
 
 acquire = load_local_module(
-    "llp0151_r2_acquire_helpers",
+    "llp0151_r3_acquire_helpers",
     ROOT / "acquire.py",
     ACQUIRE_PROGRAM_SIZE,
     ACQUIRE_PROGRAM_SHA256,
 )
 capture = load_local_module(
-    "llp0151_r2_capture_helpers",
+    "llp0151_r3_capture_helpers",
     ROOT / "capture_toolchain.py",
     CAPTURE_PROGRAM_SIZE,
     CAPTURE_PROGRAM_SHA256,
@@ -2583,6 +2597,7 @@ def boundary_command_environment(
         for key in (
             TRANSIENT_UNIT_ENV,
             PREDECESSOR_TRANSIENT_UNIT_ENV,
+            EARLIER_TRANSIENT_UNIT_ENV,
             LEGACY_TRANSIENT_UNIT_ENV,
         )
         if key in environment
@@ -2609,7 +2624,7 @@ def transaction_unit(transaction: str, role: str) -> str:
         {"transaction": "16-lower-hex", "role": "canonical"},
         {"transaction": transaction, "role": role},
     )
-    unit = f"expose-llp0151-r2-{transaction}-{role}"
+    unit = f"expose-llp0151-r3-{transaction}-{role}"
     require(
         UNIT_PATTERN.fullmatch(unit) is not None,
         "TRANSACTION_UNIT_INVALID",
@@ -2621,15 +2636,17 @@ def transaction_unit(transaction: str, role: str) -> str:
 
 
 def transaction_from_root_control(path: str) -> str:
-    match = re.fullmatch(
-        r"/run/expose-llp0151-r2-([0-9a-f]{16})",
-        path,
-    )
+    match = ROOT_CONTROL_PATH_PATTERN.fullmatch(path)
     require(
         match is not None,
         "TRANSACTION_ROOT_INVALID",
         "evidence-validation",
-        {"root": "/run/expose-llp0151-r2-<16-lower-hex>"},
+        {
+            "root": str(
+                ROOT_CONTROL_PARENT
+                / f"{ROOT_CONTROL_PREFIX}<16-lower-hex>"
+            )
+        },
         {"root": path},
     )
     assert match is not None
@@ -2637,7 +2654,7 @@ def transaction_from_root_control(path: str) -> str:
 
 
 def validate_root_control_namespace_evidence(value: Any) -> tuple[Path, str]:
-    """Admit the one root-control inode that names an r2 transaction."""
+    """Admit the one root-control inode that names an r3 transaction."""
 
     path = value.get("path") if isinstance(value, dict) else None
     valid = (
@@ -3371,7 +3388,7 @@ def execute_boundary_child(options: argparse.Namespace) -> int:
     )
     identity = read_process_identity(os.getpid(), payload["unit"])
     # @ref LLP 0151#routine-successor-transaction-binding — the fresh child
-    # records the exact r2 protection mode rather than inheriting an unbound
+    # records the exact r3 protection mode rather than inheriting an unbound
     # package-boundary assertion from a predecessor transaction.
     # @ref LLP 0147#offline-means-offline — command release follows live child
     # capability, descriptor, socket, namespace, and cgroup proof.
@@ -3846,7 +3863,72 @@ def stage_pinned_presenter_controllers(
     }
 
 
+def root_control_parent_identity(
+    path: Path = ROOT_CONTROL_PARENT,
+) -> dict[str, Any]:
+    """Prove the fixed root namespace parent permits staged execution."""
+
+    try:
+        metadata = path.lstat()
+        filesystem = os.statvfs(path)
+    except OSError as exc:
+        fail(
+            "ROOT_CONTROL_PARENT_UNAVAILABLE",
+            "presenter-staging",
+            {
+                "path": str(ROOT_CONTROL_PARENT),
+                "root_owned_exec_directory": True,
+            },
+            {"path": str(path), "error": str(exc)[:MAX_ERROR_BYTES]},
+        )
+    mode = stat.S_IMODE(metadata.st_mode)
+    noexec = bool(filesystem.f_flag & LINUX_ST_NOEXEC)
+    valid = (
+        path == ROOT_CONTROL_PARENT
+        and stat.S_ISDIR(metadata.st_mode)
+        and not path.is_symlink()
+        and metadata.st_uid == 0
+        and metadata.st_gid == 0
+        and mode == 0o755
+        and not noexec
+    )
+    # @ref LLP 0151#routine-successor-transaction-binding — the R2 failure
+    # proved that root ownership and immutable inodes are insufficient when
+    # their backing mount is noexec. R3 admits one fixed root-owned parent and
+    # reads back executable-filesystem state before creating any controller.
+    require(
+        valid,
+        "ROOT_CONTROL_PARENT_UNSAFE",
+        "presenter-staging",
+        {
+            "gid": 0,
+            "mode": "0755",
+            "mount_noexec": False,
+            "path": str(ROOT_CONTROL_PARENT),
+            "uid": 0,
+        },
+        {
+            "gid": metadata.st_gid,
+            "mode": f"{mode:04o}",
+            "mount_noexec": noexec,
+            "path": str(path),
+            "uid": metadata.st_uid,
+        },
+    )
+    return {
+        "device": metadata.st_dev,
+        "filesystem_flags": filesystem.f_flag,
+        "gid": metadata.st_gid,
+        "inode": metadata.st_ino,
+        "mode": mode,
+        "mount_noexec": noexec,
+        "path": str(path),
+        "uid": metadata.st_uid,
+    }
+
+
 def root_control_identity(path: Path) -> dict[str, Any]:
+    root_control_parent_identity()
     metadata = path.lstat()
     require(
         stat.S_ISDIR(metadata.st_mode)
@@ -3875,8 +3957,8 @@ def remove_root_control(path: Path, expected: Mapping[str, Any]) -> dict[str, An
     current = root_control_identity(path)
     require(
         current == dict(expected)
-        and path.parent == Path("/run")
-        and re.fullmatch(r"expose-llp0151-r2-[0-9a-f]{16}", path.name) is not None,
+        and path.parent == ROOT_CONTROL_PARENT
+        and ROOT_CONTROL_PATH_PATTERN.fullmatch(str(path)) is not None,
         "ROOT_CONTROL_CLEANUP_TARGET_INVALID",
         "teardown",
         {"identity": dict(expected), "bounded_run_child": True},
@@ -5077,7 +5159,7 @@ def validate_apt_policy(
     )
     # @ref LLP 0151#routine-successor-transaction-binding — durable evidence
     # names every inode that excludes ambient APT hooks, caches, sources,
-    # credentials, preferences, lists, and logs before cleanup removes /run.
+    # credentials, preferences, lists, and logs before bounded cleanup.
     return {
         "apt_config_environment": str(policy.bootstrap),
         "cache_archives": str(policy.archives),
@@ -6274,8 +6356,8 @@ def materialize_workspace(
         vendor = cargo_closure / "vendor"
         cargo_config = (
             "[net]\noffline = true\n\n"
-            "[source.crates-io]\nreplace-with = \"llp0151-r2-vendor\"\n\n"
-            "[source.llp0151-r2-vendor]\n"
+            "[source.crates-io]\nreplace-with = \"llp0151-r3-vendor\"\n\n"
+            "[source.llp0151-r3-vendor]\n"
             f'directory = "{acquire.toml_string_fragment(str(vendor))}"\n'
         ).encode("utf-8")
         acquire.write_file_durable(config, cargo_config, mode=0o600)
@@ -7062,7 +7144,7 @@ def validate_active_systemd_property_map(
         )
     )
     # @ref LLP 0151#routine-successor-transaction-binding — package
-    # boundaries join the r2 launch request to systemd's positive live
+    # boundaries join the r3 launch request to systemd's positive live
     # capability set before the child can execute admitted bytes.
     # @ref LLP 0147#offline-means-offline — requested properties alone never
     # satisfy the pre-release systemd admission readback.
@@ -10924,9 +11006,8 @@ def validate_presenter_stage_evidence(
         and len(records) == PRESENTER_ENTRY_COUNT
         and len(by_name) == PRESENTER_ENTRY_COUNT
         and set(by_name) == set(entry_by_name)
-        and re.fullmatch(
-            r"/run/expose-llp0151-r2-[0-9a-f]{16}/presenter-debs",
-            str(value.get("root")),
+        and PRESENTER_STAGE_PATH_PATTERN.fullmatch(
+            str(value.get("root"))
         )
         is not None
         and all(
@@ -13246,11 +13327,7 @@ def validate_session_b_receipt_artifacts(
         and type(root_control_identity_artifact.get("uid")) is int
         and root_control_identity_artifact.get("uid") == 0
         and isinstance(root_control_path, str)
-        and re.fullmatch(
-            r"/run/expose-llp0151-r2-[0-9a-f]{16}",
-            root_control_path,
-        )
-        is not None
+        and ROOT_CONTROL_PATH_PATTERN.fullmatch(root_control_path) is not None
         and set(root_control_cleanup)
         == {"identity", "path", "removed"}
         and root_control_cleanup.get("identity")
@@ -17937,7 +18014,11 @@ def execute_run(options: argparse.Namespace) -> int:
             python=Path(controller["python"]["path"]),
         )
         transaction = os.urandom(8).hex()
-        root_control = Path("/run") / f"expose-llp0151-r2-{transaction}"
+        root_control_parent_identity()
+        root_control = (
+            ROOT_CONTROL_PARENT
+            / f"{ROOT_CONTROL_PREFIX}{transaction}"
+        )
         require(
             not root_control.exists() and not root_control.is_symlink(),
             "ROOT_CONTROL_NAMESPACE_REUSED",

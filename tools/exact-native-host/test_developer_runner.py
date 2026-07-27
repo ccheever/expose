@@ -22,7 +22,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location(
-    "llp0151_r2_developer_runner", ROOT / "developer_runner.py"
+    "llp0151_r3_developer_runner", ROOT / "developer_runner.py"
 )
 assert SPEC is not None and SPEC.loader is not None
 runner = importlib.util.module_from_spec(SPEC)
@@ -607,7 +607,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
     entries = fixed_presenter_entries()
     identities = fixed_presenter_identities(entries)
     root_control = Path(
-        "/run/expose-llp0151-r2-0123456789abcdef"
+        "/var/lib/expose-llp0151-r3-0123456789abcdef"
     )
     stage_root = root_control / "presenter-debs"
     stage_records = [
@@ -699,7 +699,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         "status": "PASS",
     }
     control_unit = (
-        "expose-llp0151-r2-0123456789abcdef-deb-control"
+        "expose-llp0151-r3-0123456789abcdef-deb-control"
     )
     controller = controller_identities_fixture()
     controller_root = root_control / "controllers"
@@ -998,7 +998,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
     }
     simulation_stdout = apt_output(identities)
     simulation_unit = (
-        "expose-llp0151-r2-0123456789abcdef-apt-simulate"
+        "expose-llp0151-r3-0123456789abcdef-apt-simulate"
     )
     simulation_process = offline_process_fixture(
         runner.apt_argv(
@@ -1017,7 +1017,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         immutable_protection=True,
     )
     installation_unit = (
-        "expose-llp0151-r2-0123456789abcdef-apt-install"
+        "expose-llp0151-r3-0123456789abcdef-apt-install"
     )
     installation_process = offline_process_fixture(
         runner.apt_argv(
@@ -1035,7 +1035,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         immutable_protection=True,
     )
     dpkg_before_unit = (
-        "expose-llp0151-r2-0123456789abcdef-dpkg-before"
+        "expose-llp0151-r3-0123456789abcdef-dpkg-before"
     )
     dpkg_before = offline_process_fixture(
         runner.dpkg_query_argv(
@@ -1054,7 +1054,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         for identity in identities
     ).encode()
     dpkg_after_unit = (
-        "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+        "expose-llp0151-r3-0123456789abcdef-dpkg-after"
     )
     dpkg_after = offline_process_fixture(
         runner.dpkg_query_argv(
@@ -1069,7 +1069,7 @@ def presenter_success_artifact_fixtures(receipt: dict) -> dict[str, dict]:
         immutable_protection=True,
     )
     dpkg_audit_unit = (
-        "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+        "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
     )
     dpkg_audit = offline_process_fixture(
         [str(staged_controller_paths["dpkg"]), "--audit"],
@@ -1320,7 +1320,7 @@ def failure_root_control_fixture() -> dict:
         "inode": 23,
         "mode": 0o711,
         "path": (
-            f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}"
+            f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}"
         ),
         "uid": 0,
     }
@@ -1652,7 +1652,8 @@ def success_receipt() -> dict:
     session_a_report, session_a_binary, _ = session_a_fixture()
     assert session_a_binary == binary
     root_control = (
-        Path("/run") / f"expose-llp0151-r2-{FIXTURE_TRANSACTION}"
+        runner.ROOT_CONTROL_PARENT
+        / f"{runner.ROOT_CONTROL_PREFIX}{FIXTURE_TRANSACTION}"
     )
     workspace = Path("/fixture/workspace")
     session_a_unit = runner.transaction_unit(
@@ -1892,7 +1893,8 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
     report = receipt["session_b"]["report"]
     unit = report["session"]["host_process"]["transient_unit"]
     root_control = (
-        Path("/run") / f"expose-llp0151-r2-{FIXTURE_TRANSACTION}"
+        runner.ROOT_CONTROL_PARENT
+        / f"{runner.ROOT_CONTROL_PREFIX}{FIXTURE_TRANSACTION}"
     )
     workspace = Path("/fixture/workspace")
     cargo_home = Path("/fixture/cargo-home")
@@ -2275,7 +2277,7 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
             "device": 12,
             "inode": 23,
             "mode": 0o711,
-            "path": "/run/expose-llp0151-r2-0123456789abcdef",
+            "path": "/var/lib/expose-llp0151-r3-0123456789abcdef",
             "uid": 0,
         },
         "root-control-cleanup.v1.json": {
@@ -2283,10 +2285,10 @@ def write_success_receipt_artifacts(root: Path, receipt: dict) -> None:
                 "device": 12,
                 "inode": 23,
                 "mode": 0o711,
-                "path": "/run/expose-llp0151-r2-0123456789abcdef",
+                "path": "/var/lib/expose-llp0151-r3-0123456789abcdef",
                 "uid": 0,
             },
-            "path": "/run/expose-llp0151-r2-0123456789abcdef",
+            "path": "/var/lib/expose-llp0151-r3-0123456789abcdef",
             "removed": True,
         },
         **{
@@ -2590,7 +2592,7 @@ def transport_close_fixture(start: dict) -> dict:
 
 
 def session_a_fixture() -> tuple[dict, dict, str]:
-    unit = "expose-llp0151-r2-abcdefgh"
+    unit = "expose-llp0151-r3-abcdefgh"
     binary = {
         "device": 11,
         "inode": 22,
@@ -3086,30 +3088,91 @@ class DeveloperRunnerTests(unittest.TestCase):
                     raised.exception.code, "INPUT_IDENTITY_MISMATCH"
                 )
 
-    def test_successor_namespace_accepts_only_llp0151_r2(self) -> None:
+    def test_successor_namespace_accepts_only_llp0151_r3(self) -> None:
         self.assertIsNotNone(
-            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r2-abcdefgh")
+            runner.UNIT_PATTERN.fullmatch("expose-llp0151-r3-abcdefgh")
         )
         self.assertIsNotNone(
             runner.UNIT_PATTERN.fullmatch(
-                f"expose-llp0151-r2-{'a' * 78}"
+                f"expose-llp0151-r3-{'a' * 78}"
             )
         )
         for rejected in (
             "expose-llp0150-abcdefgh",
             "expose-llp0151-r1-abcdefgh",
-            "expose-llp0151-r2-",
-            "expose-llp0151-r2-abcdefg",
-            f"expose-llp0151-r2-{'a' * 79}",
-            "expose-llp0151-r2-ABCDefgh",
+            "expose-llp0151-r2-abcdefgh",
+            "expose-llp0151-r3-",
+            "expose-llp0151-r3-abcdefg",
+            f"expose-llp0151-r3-{'a' * 79}",
+            "expose-llp0151-r3-ABCDefgh",
         ):
             with self.subTest(rejected=rejected):
                 self.assertIsNone(runner.UNIT_PATTERN.fullmatch(rejected))
 
-    def test_successor_helper_and_cargo_aliases_are_profile_specific(self) -> None:
-        self.assertEqual(runner.acquire.__name__, "llp0151_r2_acquire_helpers")
+    def test_root_control_parser_accepts_only_fixed_r3_parent(self) -> None:
+        admitted = (
+            f"/var/lib/{runner.ROOT_CONTROL_PREFIX}"
+            f"{FIXTURE_TRANSACTION}"
+        )
         self.assertEqual(
-            runner.capture.__name__, "llp0151_r2_capture_helpers"
+            runner.transaction_from_root_control(admitted),
+            FIXTURE_TRANSACTION,
+        )
+        for rejected in (
+            admitted.replace("/var/lib/", "/run/"),
+            admitted.replace("llp0151-r3", "llp0151-r2"),
+            admitted.replace("/var/lib/", "/var/tmp/"),
+            f"{admitted}/child",
+        ):
+            with (
+                self.subTest(rejected=rejected),
+                self.assertRaises(runner.RunnerError) as raised,
+            ):
+                runner.transaction_from_root_control(rejected)
+            self.assertEqual(raised.exception.code, "TRANSACTION_ROOT_INVALID")
+
+    def test_root_control_parent_requires_root_owned_exec_filesystem(self) -> None:
+        metadata = mock.Mock(
+            st_dev=1,
+            st_gid=0,
+            st_ino=2,
+            st_mode=runner.stat.S_IFDIR | 0o755,
+            st_uid=0,
+        )
+        filesystem = mock.Mock(f_flag=0)
+        with (
+            mock.patch.object(runner.Path, "lstat", return_value=metadata),
+            mock.patch.object(
+                runner.Path, "is_symlink", return_value=False
+            ),
+            mock.patch.object(
+                runner.os, "statvfs", return_value=filesystem
+            ),
+        ):
+            observed = runner.root_control_parent_identity()
+        self.assertEqual(observed["path"], "/var/lib")
+        self.assertFalse(observed["mount_noexec"])
+
+        filesystem.f_flag = runner.LINUX_ST_NOEXEC
+        with (
+            mock.patch.object(runner.Path, "lstat", return_value=metadata),
+            mock.patch.object(
+                runner.Path, "is_symlink", return_value=False
+            ),
+            mock.patch.object(
+                runner.os, "statvfs", return_value=filesystem
+            ),
+            self.assertRaises(runner.RunnerError) as raised,
+        ):
+            runner.root_control_parent_identity()
+        self.assertEqual(
+            raised.exception.code, "ROOT_CONTROL_PARENT_UNSAFE"
+        )
+
+    def test_successor_helper_and_cargo_aliases_are_profile_specific(self) -> None:
+        self.assertEqual(runner.acquire.__name__, "llp0151_r3_acquire_helpers")
+        self.assertEqual(
+            runner.capture.__name__, "llp0151_r3_capture_helpers"
         )
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory).resolve()
@@ -3132,11 +3195,54 @@ class DeveloperRunnerTests(unittest.TestCase):
                 (
                     "[net]\noffline = true\n\n"
                     "[source.crates-io]\n"
-                    'replace-with = "llp0151-r2-vendor"\n\n'
-                    "[source.llp0151-r2-vendor]\n"
+                    'replace-with = "llp0151-r3-vendor"\n\n'
+                    "[source.llp0151-r3-vendor]\n"
                     f'directory = "{cargo_closure}/vendor"\n'
                 ),
             )
+
+    def test_rust_and_python_successor_namespaces_are_exactly_joined(
+        self,
+    ) -> None:
+        rust = (ROOT / "src/main.rs").read_text(encoding="utf-8")
+        declarations = (
+            (
+                "TRANSIENT_UNIT_ENV",
+                runner.TRANSIENT_UNIT_ENV,
+            ),
+            (
+                "PREDECESSOR_TRANSIENT_UNIT_ENV",
+                runner.PREDECESSOR_TRANSIENT_UNIT_ENV,
+            ),
+            (
+                "EARLIER_TRANSIENT_UNIT_ENV",
+                runner.EARLIER_TRANSIENT_UNIT_ENV,
+            ),
+            (
+                "LEGACY_TRANSIENT_UNIT_ENV",
+                runner.LEGACY_TRANSIENT_UNIT_ENV,
+            ),
+        )
+        for name, value in declarations:
+            declaration = f'const {name}: &str = "{value}";'
+            with self.subTest(name=name):
+                self.assertEqual(rust.count(declaration), 1)
+        self.assertEqual(
+            rust.count(
+                'value.strip_prefix("expose-llp0151-r3-")'
+            ),
+            1,
+        )
+        identity = rust.split("fn process_identity(", 1)[1].split(
+            "\nfn ", 1
+        )[0]
+        for name in (
+            "PREDECESSOR_TRANSIENT_UNIT_ENV",
+            "EARLIER_TRANSIENT_UNIT_ENV",
+            "LEGACY_TRANSIENT_UNIT_ENV",
+        ):
+            with self.subTest(forbidden=name):
+                self.assertIn(name, identity)
 
     def test_receipt_rejects_old_or_wrong_successor_authority(self) -> None:
         mutations: list[tuple[str, dict]] = [
@@ -3586,6 +3692,125 @@ class DeveloperRunnerTests(unittest.TestCase):
                 simulate=True,
             )
         self.assertEqual(raised.exception.code, "APT_INPUT_SET_INVALID")
+
+    @unittest.skipUnless(
+        sys.platform.startswith("linux")
+        and os.geteuid() == 0
+        and all(
+            Path(profile["path"]).is_file()
+            for profile in runner.PINNED_PRESENTER_CONTROLLERS.values()
+        ),
+        "requires root on the pinned Linux presenter profile",
+    )
+    def test_production_staged_presenter_controllers_execute(self) -> None:
+        """Catch noexec or traversal failures in the real controller root."""
+
+        try:
+            account = runner.pwd.getpwnam(runner.BUILD_USER)
+        except KeyError:
+            self.skipTest(f"missing build user {runner.BUILD_USER}")
+        transaction = os.urandom(8).hex()
+        root = (
+            runner.ROOT_CONTROL_PARENT
+            / f"{runner.ROOT_CONTROL_PREFIX}{transaction}"
+        )
+        self.assertFalse(root.exists())
+        expected_root = None
+        root.mkdir(mode=0o711)
+        try:
+            expected_root = runner.root_control_identity(root)
+            controllers = {
+                name: {
+                    key: profile[key]
+                    for key in ("path", "sha256", "size")
+                }
+                for name, profile in runner.PINNED_PRESENTER_CONTROLLERS.items()
+            }
+            staged, _ = runner.stage_pinned_presenter_controllers(
+                controllers,
+                root / "controllers",
+            )
+            package_root = root / "fixture-package"
+            control_root = package_root / "DEBIAN"
+            control_root.mkdir(parents=True)
+            control_root.joinpath("control").write_text(
+                "Package: expose-controller-exec-fixture\n"
+                "Version: 1.0\n"
+                "Architecture: all\n"
+                "Maintainer: Expose <nobody@example.invalid>\n"
+                "Description: staged-controller execution fixture\n",
+                encoding="ascii",
+            )
+            archive = root / "fixture.deb"
+            subprocess.run(
+                [
+                    runner.PINNED_PRESENTER_CONTROLLERS["dpkg_deb"]["path"],
+                    "--build",
+                    str(package_root),
+                    str(archive),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            archive.chmod(0o444)
+
+            def drop_to_build_user() -> None:
+                os.setgroups([])
+                os.setgid(account.pw_gid)
+                os.setuid(account.pw_uid)
+
+            environment = {
+                "HOME": "/",
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PATH": runner.PRESENTER_HELPER_PATH,
+            }
+            for name, path in sorted(staged.items()):
+                with self.subTest(controller=name):
+                    completed = subprocess.run(
+                        [str(path), "--version"],
+                        cwd=runner.ROOT_CONTROL_PARENT,
+                        env=environment,
+                        preexec_fn=drop_to_build_user,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        check=False,
+                    )
+                    self.assertEqual(
+                        completed.returncode,
+                        0,
+                        completed.stderr.decode("utf-8", "replace"),
+                    )
+            control = subprocess.run(
+                [
+                    str(staged["dpkg_deb"]),
+                    "--field",
+                    str(archive),
+                    "Package",
+                    "Version",
+                    "Architecture",
+                ],
+                cwd=runner.ROOT_CONTROL_PARENT,
+                env=environment,
+                preexec_fn=drop_to_build_user,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(
+                control.returncode,
+                0,
+                control.stderr.decode("utf-8", "replace"),
+            )
+            self.assertEqual(
+                control.stdout.decode("ascii").splitlines(),
+                ["expose-controller-exec-fixture", "1.0", "all"],
+            )
+        finally:
+            if expected_root is not None and root.exists():
+                cleanup = runner.remove_root_control(root, expected_root)
+                self.assertTrue(cleanup["removed"])
 
     @unittest.skipUnless(
         sys.platform.startswith("linux")
@@ -4109,7 +4334,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_systemd_boundary_has_required_properties_and_user(self) -> None:
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
-            "expose-llp0151-r2-abcdefgh",
+            "expose-llp0151-r3-abcdefgh",
             ["/bin/true"],
             user="ccheever",
             stdout_path=Path("/run/proof/stdout"),
@@ -4134,7 +4359,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertNotIn("--pipe", argv)
 
     def test_systemd_boundary_removes_immutable_override_capabilities(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        unit = "expose-llp0151-r3-abcdefgh-apt-install"
         argv = runner.systemd_unit_argv(
             Path("/usr/bin/systemd-run"),
             unit,
@@ -4167,14 +4392,16 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "UNIT_NAME_INVALID")
 
     def test_boundary_environment_injects_exact_unit_and_rejects_override(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         value = runner.boundary_command_environment({"PATH": ""}, unit)
         self.assertEqual(value[runner.TRANSIENT_UNIT_ENV], unit)
         self.assertNotIn(runner.PREDECESSOR_TRANSIENT_UNIT_ENV, value)
+        self.assertNotIn(runner.EARLIER_TRANSIENT_UNIT_ENV, value)
         self.assertNotIn(runner.LEGACY_TRANSIENT_UNIT_ENV, value)
         for reserved in (
             runner.TRANSIENT_UNIT_ENV,
             runner.PREDECESSOR_TRANSIENT_UNIT_ENV,
+            runner.EARLIER_TRANSIENT_UNIT_ENV,
             runner.LEGACY_TRANSIENT_UNIT_ENV,
         ):
             with (
@@ -4190,10 +4417,10 @@ class DeveloperRunnerTests(unittest.TestCase):
             )
 
     def test_unit_property_readback_positive(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -4202,10 +4429,10 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(value["MainPID"], "123")
 
     def test_unit_property_readback_rejects_network_widening(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         raw = (
             b"ActiveState=active\n"
-            b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+            b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=no\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=ccheever\n"
@@ -4224,7 +4451,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
         with self.assertRaises(runner.RunnerError) as raised:
             runner.parse_systemd_properties(
-                raw, "ccheever", "expose-llp0151-r2-abcdefgh"
+                raw, "ccheever", "expose-llp0151-r3-abcdefgh"
             )
         self.assertEqual(
             raised.exception.code, "OFFLINE_BOUNDARY_PROPERTY_MISMATCH"
@@ -4233,13 +4460,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_immutable_property_readback_requires_positive_capability_set(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        unit = "expose-llp0151-r3-abcdefgh-apt-install"
         raw = (
             b"ActiveState=active\n"
             b"AmbientCapabilities=\n"
             b"CapabilityBoundingSet=cap_chown cap_dac_override cap_setuid\n"
             b"ControlGroup=/system.slice/"
-            b"expose-llp0151-r2-abcdefgh-apt-install.service\n"
+            b"expose-llp0151-r3-abcdefgh-apt-install.service\n"
             b"MainPID=123\nNoNewPrivileges=yes\n"
             b"PrivateNetwork=yes\nPrivateTmp=no\n"
             b"RestrictAddressFamilies=AF_UNIX\nUser=root\n"
@@ -4291,7 +4518,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_boundary_evidence_uses_explicit_expected_unit_user(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh-apt-simulate"
+        unit = "expose-llp0151-r3-abcdefgh-apt-simulate"
         argv = ["/usr/bin/apt-get", "--simulate"]
         boundary = offline_boundary_fixture(
             unit, main_pid=7009, namespace="net:[4026533009]"
@@ -4350,7 +4577,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_boundary_evidence_reconstructs_immutable_protection(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        unit = "expose-llp0151-r3-abcdefgh-apt-install"
         argv = ["/usr/bin/apt-get", "--no-download"]
         environment = {"APT_CONFIG": "/run/policy.conf", "PATH": ""}
         process = offline_process_fixture(
@@ -4414,7 +4641,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 )
 
     def test_boundary_handshake_requires_exact_stdio_and_af_union(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         python_identity = {
             "device": 1,
             "inode": 2,
@@ -4477,7 +4704,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "OFFLINE_HANDSHAKE_MISMATCH")
 
     def test_boundary_handshake_binds_immutable_capability_mode(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh-apt-install"
+        unit = "expose-llp0151-r3-abcdefgh-apt-install"
         python_identity = {
             "device": 41,
             "inode": 17_123,
@@ -4542,7 +4769,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             )
 
     def test_unprotected_handshake_records_exact_false_mode(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh-build"
+        unit = "expose-llp0151-r3-abcdefgh-build"
         handshake = offline_boundary_fixture(
             unit,
             main_pid=7124,
@@ -4579,7 +4806,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_accepts_systemd_released_control_group(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -4621,7 +4848,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_accepts_nonzero_stop_only_after_release(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"Unit is not loaded.\n"
         )
@@ -4665,7 +4892,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_nonterminal_nonzero_stop_uses_fallback(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         absent = subprocess.CompletedProcess(
             (), 5, b"", b"stop failed\n"
         )
@@ -4728,7 +4955,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_records_present_empty_expected_cgroup(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         inactive = subprocess.CompletedProcess(
             (),
@@ -4766,7 +4993,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_resets_loaded_unit_and_reads_release_back(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -4827,7 +5054,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_reset_failure_is_fatal(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -4862,7 +5089,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_offline_teardown_loaded_unit_must_read_back_unloaded(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         loaded = subprocess.CompletedProcess(
             (),
@@ -4892,7 +5119,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         )
 
     def test_offline_teardown_rejects_wrong_nonempty_control_group(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         wrong = subprocess.CompletedProcess(
             (),
@@ -4921,7 +5148,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_offline_teardown_rejects_missing_control_group_field(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         okay = subprocess.CompletedProcess((), 0, b"", b"")
         missing = subprocess.CompletedProcess(
             (),
@@ -4949,7 +5176,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "OFFLINE_UNIT_NOT_EMPTY")
 
     def test_teardown_validators_bind_released_group_to_expected_path(self) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         offline = offline_unit_teardown_fixture(unit)
         self.assertEqual(
             runner.validate_offline_unit_teardown_record(
@@ -5130,7 +5357,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0151-r2-abcdefgh",
+                        unit="expose-llp0151-r3-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -5144,7 +5371,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 raised.exception.observed["unit_teardown"]["status"], "PASS"
             )
             cleanup.assert_called_once_with(
-                process, "expose-llp0151-r2-abcdefgh", Path(directory)
+                process, "expose-llp0151-r3-abcdefgh", Path(directory)
             )
 
     def test_executor_propagates_immutable_protection_to_child_and_readback(
@@ -5152,7 +5379,7 @@ class DeveloperRunnerTests(unittest.TestCase):
     ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            unit = "expose-llp0151-r2-abcdefgh-apt-install"
+            unit = "expose-llp0151-r3-abcdefgh-apt-install"
             process = mock.Mock()
             account = mock.Mock(pw_uid=os.getuid(), pw_gid=os.getgid())
             completed = runner.BoundaryCommandResult(
@@ -5245,7 +5472,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             ):
                 with self.assertRaises(runner.RunnerError) as raised:
                     executor.execute(
-                        unit="expose-llp0151-r2-abcdefgh",
+                        unit="expose-llp0151-r3-abcdefgh",
                         command=["/bin/true"],
                         environment={"PATH": ""},
                         cwd=Path(directory),
@@ -6346,7 +6573,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     process["stdout"] = raw.decode()
                     process["stdout_sha256"] = runner.sha256_bytes(raw)
                 else:
-                    process["unit"] = "expose-llp0151-r2-wrong-self-checks"
+                    process["unit"] = "expose-llp0151-r3-wrong-self-checks"
                 path.write_bytes(runner.canonical_bytes(process))
                 with self.assertRaises(runner.RunnerError) as raised:
                     runner.validate_receipt(receipt, artifact_root=root, expected_expose_commit=FIXTURE_EXPOSE_COMMIT)
@@ -7036,7 +7263,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             namespace.update(
                 {
                     "mode": 0o777,
-                    "path": "/tmp/expose-llp0151-r2-0123456789abcdef",
+                    "path": "/tmp/expose-llp0151-r3-0123456789abcdef",
                     "uid": 1000,
                 }
             )
@@ -8444,7 +8671,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             "PATH": "",
             "TZ": "UTC",
             "XAUTHORITY": (
-                f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/Xauthority"
+                f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/Xauthority"
             ),
         }
         boundary = offline_boundary_fixture(
@@ -8471,10 +8698,10 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "--xdpyinfo",
                 "/usr/bin/xdpyinfo",
                 "--xauthority",
-                f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/Xauthority",
+                f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/Xauthority",
                 "--wrong-xauthority",
                 (
-                    f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                    f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
                     "wrong-Xauthority"
                 ),
             ],
@@ -8570,7 +8797,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                     "PATH": "",
                     "TZ": "UTC",
                     "XAUTHORITY": (
-                        f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                        f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
                         "Xauthority"
                     ),
                 }
@@ -8599,12 +8826,12 @@ class DeveloperRunnerTests(unittest.TestCase):
                         "/usr/bin/xdpyinfo",
                         "--xauthority",
                         (
-                            f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                            f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
                             "Xauthority"
                         ),
                         "--wrong-xauthority",
                         (
-                            f"/run/expose-llp0151-r2-{FIXTURE_TRANSACTION}/"
+                            f"/var/lib/expose-llp0151-r3-{FIXTURE_TRANSACTION}/"
                             "wrong-Xauthority"
                         ),
                     ],
@@ -8925,7 +9152,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0151-r2-abcdefgh",
+            unit="expose-llp0151-r3-abcdefgh",
             unit_properties={},
         )
         with self.assertRaises(runner.RunnerError) as raised:
@@ -8937,7 +9164,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=0,
             stderr=b"",
             stdout=b"half-configured fixture\n",
-            unit="expose-llp0151-r2-abcdefgh",
+            unit="expose-llp0151-r3-abcdefgh",
             unit_properties={},
         )
         retained = runner.presenter_install_recovery_record(
@@ -8956,7 +9183,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             returncode=42,
             stderr=b"postinst failed",
             stdout=b"",
-            unit="expose-llp0151-r2-abcdefgh-apt-install",
+            unit="expose-llp0151-r3-abcdefgh-apt-install",
             unit_properties={},
         )
         installation_evidence, primary = (
@@ -8973,7 +9200,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -8984,7 +9211,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"half-configured fixture\n",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9269,7 +9496,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"query failed",
             stdout=b"",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9280,7 +9507,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9315,7 +9542,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"not-a-dpkg-record\n",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9326,7 +9553,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9356,7 +9583,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"fixture\t1.0\tamd64\tii \n",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-after"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-after"
             ),
             unit_properties={},
         )
@@ -9367,7 +9594,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             stderr=b"",
             stdout=b"half-configured fixture\n",
             unit=(
-                "expose-llp0151-r2-0123456789abcdef-dpkg-audit"
+                "expose-llp0151-r3-0123456789abcdef-dpkg-audit"
             ),
             unit_properties={},
         )
@@ -9504,13 +9731,13 @@ class DeveloperRunnerTests(unittest.TestCase):
         identity = runner.ProcessIdentity(
             pid=123,
             start_ticks=456,
-            cgroup_path="/system.slice/expose-llp0151-r2-abcdefgh.service",
+            cgroup_path="/system.slice/expose-llp0151-r3-abcdefgh.service",
             executable="/fixture/bin",
             executable_device=1,
             executable_inode=2,
             executable_sha256="a" * 64,
             process_group=789,
-            unit="expose-llp0151-r2-abcdefgh",
+            unit="expose-llp0151-r3-abcdefgh",
         )
         signals: list[tuple[int, int]] = []
         with mock.patch.object(
@@ -9529,7 +9756,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9559,7 +9786,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0151-r2-abcdefgh",
+                unit="expose-llp0151-r3-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -9572,7 +9799,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0151-r2-abcdefgh",
+                "expose-llp0151-r3-abcdefgh",
             ],
             argv,
         )
@@ -9582,7 +9809,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=TERM",
-                "expose-llp0151-r2-abcdefgh",
+                "expose-llp0151-r3-abcdefgh",
             ]
         )
         kill_index = argv.index(
@@ -9591,14 +9818,14 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0151-r2-abcdefgh",
+                "expose-llp0151-r3-abcdefgh",
             ]
         )
         graceful_index = argv.index(
             [
                 "/usr/bin/systemctl",
                 "stop",
-                "expose-llp0151-r2-abcdefgh",
+                "expose-llp0151-r3-abcdefgh",
             ]
         )
         self.assertLess(graceful_index, term_index)
@@ -9607,13 +9834,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_accepts_systemd_released_control_group(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9649,13 +9876,13 @@ class DeveloperRunnerTests(unittest.TestCase):
     def test_presenter_teardown_records_present_empty_expected_cgroup(
         self,
     ) -> None:
-        unit = "expose-llp0151-r2-abcdefgh"
+        unit = "expose-llp0151-r3-abcdefgh"
         active = subprocess.CompletedProcess(
             (),
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9708,7 +9935,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             runner.stop_presenter_unit(
                 executor,
                 systemctl=Path("/usr/bin/systemctl"),
-                unit="expose-llp0151-r2-abcdefgh",
+                unit="expose-llp0151-r3-abcdefgh",
                 cwd=Path("/fixture"),
             )
         self.assertEqual(
@@ -9721,7 +9948,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9731,7 +9958,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -9765,7 +9992,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 runner.stop_presenter_unit(
                     executor,
                     systemctl=Path("/usr/bin/systemctl"),
-                    unit="expose-llp0151-r2-abcdefgh",
+                    unit="expose-llp0151-r3-abcdefgh",
                     cwd=Path("/fixture"),
                 )
         self.assertEqual(
@@ -9778,7 +10005,7 @@ class DeveloperRunnerTests(unittest.TestCase):
                 "kill",
                 "--kill-whom=all",
                 "--signal=KILL",
-                "expose-llp0151-r2-abcdefgh",
+                "expose-llp0151-r3-abcdefgh",
             ],
             argv,
         )
@@ -9789,7 +10016,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9799,7 +10026,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -9826,7 +10053,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0151-r2-abcdefgh",
+            unit="expose-llp0151-r3-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
@@ -9838,7 +10065,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=active\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=123\nSubState=running\n"
             ),
             stderr=b"",
@@ -9848,7 +10075,7 @@ class DeveloperRunnerTests(unittest.TestCase):
             0,
             stdout=(
                 b"ActiveState=inactive\n"
-                b"ControlGroup=/system.slice/expose-llp0151-r2-abcdefgh.service\n"
+                b"ControlGroup=/system.slice/expose-llp0151-r3-abcdefgh.service\n"
                 b"MainPID=0\nSubState=dead\n"
             ),
             stderr=b"",
@@ -9872,7 +10099,7 @@ class DeveloperRunnerTests(unittest.TestCase):
         value = runner.stop_presenter_unit(
             executor,
             systemctl=Path("/usr/bin/systemctl"),
-            unit="expose-llp0151-r2-abcdefgh",
+            unit="expose-llp0151-r3-abcdefgh",
             cwd=Path("/fixture"),
         )
         self.assertEqual(value["status"], "PASS")
