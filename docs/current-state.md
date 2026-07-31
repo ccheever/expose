@@ -101,7 +101,14 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys`.
   No complete exact `2601281407` OTA/boot-chain set or module-bearing roots
   exist locally or on Builders 2/3. Available `2602042215` and `2603231635`
-  artifacts are wrong-build fixtures only.
+  artifacts are wrong-build fixtures only. **The vendor route is closed as of
+  2026-07-31:** Nothing told the owner it does not provide the exact
+  `2601281407` service/full package to anyone, so the availability inquiry in
+  increment (1) below is moot and the explicit owner choice between a complete
+  `2603231635` A/B rebaseline and the host/native path is now live. See
+  `docs/d6-fleet/runs/20260731T090211Z-n-clear-2601281407-exact-package-unavailable-owner-report.md`.
+  A device-sourced route to the same inputs is unevaluated and scoped in
+  `issues/20260731-device-sourced-2601281407-acquisition-probe.md`.
 - **Other blockers:** Gate A-0 remains unsigned; no N-CLEAR physical range is
   proven safe for the second sink; retained-memory persistence, no-module
   recovery-reader image/transport and serial-pinned boot transcript,
@@ -111,9 +118,10 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   was present on 2026-07-24, but no phone command was issued because these
   preconditions failed; see
   `docs/d6-fleet/runs/20260724T104053Z-n-clear-stock-kmi-item12-bench-no-go.md`.
-- **Next increments:** (1) optionally make a bounded availability-only inquiry
-  for the exact `2601281407` full/service inputs, with no receipt, download,
-  storage, or analysis; (2) complete and owner-sign Gate A-0 for the selected
+- **Next increments:** (1) ~~optionally make a bounded availability-only inquiry
+  for the exact `2601281407` full/service inputs~~ — moot; the vendor answered
+  unavailable on 2026-07-31, and no adjacent build may be substituted;
+  (2) complete and owner-sign Gate A-0 for the selected
   exact-build acquisition path or for a separately proposed complete
   `2603231635` A/B rebaseline; (3) only after that authorization, obtain the
   scoped inputs and complete the exact multi-root necessity audit plus sink

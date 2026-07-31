@@ -1,0 +1,102 @@
+# Prospective metadata-only scope for an availability inquiry.
+# This file contains no acquired artifact and authorizes no receipt or analysis.
+# @ref LLP 0137#stock-kmi-kernel-module-contract — Gate A-0 binds the exact
+# proprietary-artifact scope before the first Expose-controlled acquisition.
+
+schema: stock-kmi-prospective-artifact-scope-v1
+record_id: n-clear-2601281407-prospective-scope-20260724T123438Z
+created_utc: "2026-07-24T12:34:38Z"
+status: metadata_only_no_artifacts_received
+
+lane:
+  id: N-CLEAR
+  serial: "00339362A001843"
+  product: FroggerPro
+  model: A069P
+  last_recorded_slot: _a
+
+exact_build:
+  system_fingerprint: "Nothing/FroggerPro/FroggerPro:16/BQ2A.250913.001-BP2A.250605.031.A3/2601281407:user/release-keys"
+  bootimage_fingerprint: "Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2601281407:user/release-keys"
+  incremental: "2601281407"
+  substitution_allowed: false
+
+requested_metadata_only:
+  - scope_id: exact_full_or_service_container
+    requested_class: full_service_ota_or_recovery_package
+    expected_identity: exact_build
+    requested_facts:
+      - official_availability
+      - authoritative_product_region_channel_build_identity
+      - package_type
+      - provenance_or_catalog_identifier
+      - signature_status
+      - published_checksum_metadata
+      - eligibility_and_transfer_process
+      - applicable_terms
+    artifact_received: false
+
+  - scope_id: exact_boot_chain_and_module_roots
+    requested_class: package_contents_metadata
+    expected_identity: exact_build
+    requested_facts:
+      - whether_boot_chain_containers_are_complete
+      - whether_all_module_bearing_roots_are_complete
+      - whether_vendor_kernel_boot_vendor_boot_init_boot_and_dlkm_roots_are_included
+    artifact_received: false
+
+  - scope_id: matching_kernel_and_source
+    requested_class: source_and_provenance_metadata
+    expected_identity: exact_build
+    requested_facts:
+      - source_availability
+      - exact_revision
+      - provenance
+      - applicable_license_and_terms
+      - official_later_request_process
+    artifact_received: false
+
+explicitly_excluded:
+  - incremental: "2602042215"
+    reason: wrong_build_fixture_only
+  - incremental: "2603231635"
+    reason: wrong_build_fixture_only_unless_separately_authorized_rebaseline
+  - class: attachment_or_artifact_bytes
+    reason: receipt_not_authorized
+  - class: download_or_access_link
+    reason: transfer_not_authorized
+  - class: credentials_or_access_token
+    reason: transfer_not_authorized
+
+boundaries:
+  availability_inquiry_permitted_by_current_no_go: true
+  owner_call_authorized: false
+  owner_call_authorized_at_utc: pending
+  permitted_response_class: spoken_metadata_only
+  response_channel: pending_owner_selected_voice_only_origin
+  response_channel_artifact_ingress_capable: pending
+  response_channel_owner_verified: false
+  artifact_receipt_authorized: false
+  attachment_open_authorized: false
+  link_open_authorized: false
+  download_authorized: false
+  artifact_storage_authorized: false
+  extraction_authorized: false
+  static_analysis_authorized: false
+  packaging_authorized: false
+  loading_or_execution_authorized: false
+  phone_action_authorized: false
+
+next_gate:
+  requirement: completed_owner_signed_gate_a0_for_exact_cataloged_artifacts
+  must_precede:
+    - explicit_artifact_request
+    - receipt
+    - attachment_or_download_link_access
+    - download
+    - storage
+    - extraction
+    - analysis
+    - packaging
+    - loading
+    - execution
