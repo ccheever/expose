@@ -1,0 +1,11 @@
+[package]
+name = "expose-backend-drm-linux"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_backend_drm_linux"
+path = "src/lib.rs"
+
+[dependencies]
+expose-backend-drm = { path = "../backend-drm" }

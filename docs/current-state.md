@@ -126,7 +126,7 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 ## Workstream 2: Host Rust product slice
 
 - **Current state:** Cargo workspace landed (`product/`: scene, input,
-  semantics, backend-headless, backend-drm, backend-window, metrics,
+  semantics, backend-headless, backend-drm, backend-drm-linux, backend-window, metrics,
   expose-host); the
   headless scene/input/semantics slice renders deterministically with golden
   SHA-256 hashes under `./dev check` on the hosted `ubuntu-24.04` CI runner
@@ -146,9 +146,24 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   the presenter after a transport failure. A dev-only integration test carries
   the Exact-adapter `Count: 0` and authenticated `Count: 1` fixtures through
   the shared renderer and this presentation seam. This is host/static evidence
-  only: no device
-  node, DRM ioctl, mode/property binding, framebuffer registration, item-12
-  credit, or physical-phone pixel claim is implemented by this slice.
+  only.
+- **Current injected Linux DRM core:** `product/backend-drm-linux` is an
+  unsafe-free, dependency-minimal session core below that seam. It validates
+  exact 68-byte mode input and immutable route/property/XR24-linear pins,
+  admits two kernel-sized mapped buffers, preflights both framebuffer-specific
+  full core requests, rotates the inactive buffer `0,1,0`, emits exactly one
+  full real request per frame, advances state only after a matching bounded
+  symbolic out-fence completion, and terminally zeroes/cleans/closes on every
+  failure. Its kernel owner is injected, so the fixtures exercise request
+  construction, pitch/size handling, poisoning, and lifetime without opening
+  a node or issuing an ioctl. Static provenance now directly supports the
+  N-CLEAR object/property IDs and out-fence and reconstructs the semantic
+  `1260x2800x120vid` mode from the pinned stock DTBO; the 68-byte value remains
+  derived rather than captured, and the reduced standard-property request is
+  still only a proposed host profile. See
+  `docs/d6-fleet/runs/20260731T075907Z-n-clear-drm-profile-static-reconstruction.md`.
+  No raw fd/ioctl/mmap adapter, production N-CLEAR profile, item-12 credit, or
+  physical-phone pixel claim is implemented by this slice.
 - **Current host gate:** attended Ubuntu 24.04 Xfce/X11/TigerVNC run
   `20260725T051642Z` passed its exact clean static gate, frame-receiving Screen
   Sharing transport, readable `EXPOSE`/green `OK`, bidirectional movement,
@@ -193,15 +208,17 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   `docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04/`; package
   pre/poststate, all 17,354 declared paths, `dpkg --audit`, processes, units,
   display, and port are clean. No presenter or attended pixels began.
-- **Next Exact action:** implement a concrete, dependency-minimal Linux DRM
-  transport below the new presentation seam, with injected syscall fixtures
-  for buffer creation/mapping, kernel-returned pitch, framebuffer registration,
-  exact property binding, one atomic commit per frame, completion/lifetime, and
-  every fail-closed edge. Cross-check it for ARM64 Linux without contacting a
-  phone. Its eventual N-CLEAR binding must reuse reviewed exact
-  mode/property/buffer facts rather than discover or fall back to another
-  route, and it cannot earn phone credit until LLP 0137 item 12 and the
-  attended physical-device boundary pass. Exact's public
+- **Next Exact action:** implement the narrow raw Linux owner below the injected
+  core around a caller-supplied `OwnedFd`, with no node opening, discovery,
+  substitution, legacy fallback, or submit retry. Its conformance fixtures
+  must prove exact UAPI layout, adapter-owned `OUT_FENCE_PTR` storage, fd and
+  CLOEXEC validation, pending-fence uniqueness, monotonic bounded polling,
+  error/timeout closure, mmap lifetime, and terminal owner closure. Cross-check
+  it for ARM64 Linux without contacting a phone. A production N-CLEAR binding
+  must separately admit the exact full property union and stock
+  build/kernel/DTBO/slot/module/firmware identity rather than promoting the
+  current reconstructed host profile. It cannot earn phone credit until LLP
+  0137 item 12 and the attended physical-device boundary pass. Exact's public
   `ExternalRootSession`/action-receipt seam remains the application boundary;
   Expose must not copy Exact's private authenticated wire protocol.
 - **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in

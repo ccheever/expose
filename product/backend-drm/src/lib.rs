@@ -10,7 +10,7 @@
 use std::error::Error;
 use std::fmt;
 
-use expose_scene::backend::Frame;
+pub use expose_scene::backend::Frame;
 
 /// DRM fourcc `XR24`, also named `DRM_FORMAT_XRGB8888`.
 ///
