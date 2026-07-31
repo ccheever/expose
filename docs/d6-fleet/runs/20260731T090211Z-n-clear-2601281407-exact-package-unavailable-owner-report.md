@@ -56,17 +56,34 @@ substituting an adjacent build, and it forces one explicit owner choice between
 
 The choice remains open. Nothing in this record makes it.
 
-## Open question this record does not resolve
+## Third option the decision rule does not consider
 
-Neither option above considers acquiring the exact `2601281407` boot chain and
-module-bearing roots from N-CLEAR itself, which is the device already running
-that build. Two extraction routes were closed in April — `fastboot fetch` is
-unsupported on this device and stock `adb shell dd` is permission-denied
-(`llp/0114…:604`) — but a Firehose service-tool readback is proven in-house on
-N-PINK (`llp/0113…:128-134`), and LLP 0137:555 explicitly contemplates storage
-built into the trusted base as a way out of the pre-UFS circularity. Scoped in
-`issues/20260731-device-sourced-2601281407-acquisition-probe.md`; unevaluated,
-and not a recommendation to act.
+Neither documented fallback considers acquiring the exact `2601281407` boot
+chain and module-bearing roots by extraction from a device already running that
+build. That option should be evaluated before the owner chooses, because most
+of the work is already done and nobody appears to have noticed.
+
+`roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-silver-20260414/` holds a
+Firehose readback from **N-SILVER**, which runs the same `2601281407` build
+(`docs/d6-fleet/lanes/n-silver.md:16`). It covers slot-A `boot_a`,
+`vendor_boot_a` — itself a module-bearing root carrying the 121-entry
+`modules.load` — `dtbo_a`, the three `vbmeta` images, `xbl_a`, `xbl_config_a`,
+`misc`, `metadata_1`…`5`, and full GPTs. The gap is two partitions:
+`init_boot_a` (`llp/0111…:520-527`) and `super`, which holds `vendor_dlkm` and
+`system_dlkm`.
+
+This did not surface earlier because `roms-etc/` is gitignored
+(`.gitignore:170`) and so is invisible to repository search.
+
+It also needs reconciling with `…item12-bench-no-go.md:39-42`, which records
+that no exact `2601281407` boot-chain container set was found in the local
+workspace. That holds for "complete" and for "N-CLEAR-sourced"; it does not hold
+for "exists". Whether Silver-sourced artifacts can serve an N-CLEAR run is an
+open owner/contract question, since unit-specific values such as vbmeta device
+state, slot, and GPT plainly do not transfer.
+
+Scoped in `issues/20260731-device-sourced-2601281407-acquisition-probe.md`.
+Not a recommendation to act, and it authorizes nothing.
 
 ## Follow-up
 

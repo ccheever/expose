@@ -107,8 +107,14 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   increment (1) below is moot and the explicit owner choice between a complete
   `2603231635` A/B rebaseline and the host/native path is now live. See
   `docs/d6-fleet/runs/20260731T090211Z-n-clear-2601281407-exact-package-unavailable-owner-report.md`.
-  A device-sourced route to the same inputs is unevaluated and scoped in
-  `issues/20260731-device-sourced-2601281407-acquisition-probe.md`.
+  A device-sourced route to the same inputs is scoped in
+  `issues/20260731-device-sourced-2601281407-acquisition-probe.md`. Note that
+  "no exact `2601281407` set exists locally" above holds for *complete* and for
+  *N-CLEAR-sourced* but not for *exists*: a 2026-04-14 Firehose readback from
+  N-SILVER, which runs the same build, covers slot-A `boot_a`, `vendor_boot_a`,
+  `dtbo_a`, the `vbmeta` trio, `xbl_a`, `misc`, and metadata, missing only
+  `init_boot_a` and `super`. It sits under gitignored `roms-etc/`, which is why
+  it does not appear in repository searches.
 - **Other blockers:** Gate A-0 remains unsigned; no N-CLEAR physical range is
   proven safe for the second sink; retained-memory persistence, no-module
   recovery-reader image/transport and serial-pinned boot transcript,
