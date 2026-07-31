@@ -47,6 +47,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "expose-backend-drm"
+version = "0.1.0"
+dependencies = [
+ "expose-scene",
+]
+
+[[package]]
 name = "expose-backend-headless"
 version = "0.1.0"
 dependencies = [
@@ -67,6 +74,7 @@ dependencies = [
 name = "expose-exact-adapter"
 version = "0.1.0"
 dependencies = [
+ "expose-backend-drm",
  "expose-backend-headless",
  "expose-input",
  "expose-scene",

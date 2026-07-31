@@ -9,6 +9,7 @@ members = [
     "product/input",
     "product/semantics",
     "product/backend-headless",
+    "product/backend-drm",
     "product/backend-window",
     "product/metrics",
     "product/expose-host",

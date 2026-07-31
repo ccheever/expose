@@ -1867,9 +1867,13 @@ fn count_semantic_nodes(node: &ExposeNode) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use expose_backend_drm::{
+        AtomicPresentRequest, DrmConfig, DrmPresenter, DrmTransport, DRM_FORMAT_XRGB8888,
+    };
     use expose_backend_headless::HeadlessBackend;
     use expose_input::{PointerEvent, PointerPhase};
     use expose_scene::backend::{Frame, RenderBackend};
+    use std::convert::Infallible;
 
     const OWNER: Ownership = Ownership {
         app: AppOwnerId(1),
@@ -1885,6 +1889,41 @@ mod tests {
     const LABEL_WRAPPER: ViewId = ViewId(14);
     const LABEL_RAW: ViewId = ViewId(15);
     const HANDLER: HandlerId = HandlerId(19);
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct CapturedDrmFrame {
+        width: u32,
+        height: u32,
+        source_stride: u32,
+        format: u32,
+        pixels: Vec<u8>,
+    }
+
+    #[derive(Default)]
+    struct RecordingDrmTransport {
+        master_acquisitions: usize,
+        frames: Vec<CapturedDrmFrame>,
+    }
+
+    impl DrmTransport for RecordingDrmTransport {
+        type Error = Infallible;
+
+        fn acquire_master(&mut self) -> Result<(), Self::Error> {
+            self.master_acquisitions += 1;
+            Ok(())
+        }
+
+        fn commit_atomic(&mut self, request: AtomicPresentRequest<'_>) -> Result<(), Self::Error> {
+            self.frames.push(CapturedDrmFrame {
+                width: request.source.width(),
+                height: request.source.height(),
+                source_stride: request.source.source_stride(),
+                format: request.source.format(),
+                pixels: request.source.pixels().to_vec(),
+            });
+            Ok(())
+        }
+    }
 
     fn projection(
         state: CounterState,
@@ -2252,6 +2291,54 @@ mod tests {
         assert!((26..50).any(|y| {
             (110..122).any(|x| frame_pixel(&initial, x, y) != frame_pixel(&updated, x, y))
         }));
+    }
+
+    #[test]
+    fn exact_counter_frames_cross_the_drm_presentation_seam() {
+        let mut adapter = mounted();
+        let mut backend = HeadlessBackend::new();
+        let initial = backend.render(adapter.visible_scene().unwrap(), 320, 240);
+        let config = DrmConfig::new(11, 22, 33, 320, 240).unwrap();
+        let mut presenter = DrmPresenter::new(config, RecordingDrmTransport::default());
+
+        presenter.present(&initial).unwrap();
+
+        let intent = adapter
+            .begin_pointer_activation(pointer_down(30.0, 80.0))
+            .unwrap();
+        adapter
+            .mark_dispatched(&intent, dispatch(&intent, 11))
+            .unwrap();
+        let staged = adapter
+            .stage_update(
+                projection(CounterState::Count1, 5, 5, 11),
+                vec![update_frame()],
+            )
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+        let updated = backend.render(adapter.visible_scene().unwrap(), 320, 240);
+
+        presenter.present(&updated).unwrap();
+
+        let transport = presenter.into_transport();
+        assert_eq!(transport.master_acquisitions, 1);
+        assert_eq!(transport.frames.len(), 2);
+        assert!(transport.frames.iter().all(|frame| {
+            frame.width == 320
+                && frame.height == 240
+                && frame.source_stride == 1280
+                && frame.format == DRM_FORMAT_XRGB8888
+        }));
+        assert_eq!(
+            &transport.frames[0].pixels[..4],
+            &[
+                COUNTER_COLUMN_BACKGROUND.b,
+                COUNTER_COLUMN_BACKGROUND.g,
+                COUNTER_COLUMN_BACKGROUND.r,
+                0xff,
+            ]
+        );
+        assert_ne!(transport.frames[0].pixels, transport.frames[1].pixels);
     }
 
     #[test]

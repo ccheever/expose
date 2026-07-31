@@ -2,7 +2,7 @@
 
 <!-- @ref LLP 0138#workstream-e-restore-a-trustworthy-source-of-project-state — sole mutable program-state entry point -->
 
-**Updated:** 2026-07-26 · **Owner:** Charlie Cheever · Update this page when
+**Updated:** 2026-07-30 · **Owner:** Charlie Cheever · Update this page when
 program state changes; do not duplicate volatile status in the README or LLPs.
 
 ## Product thesis and public posture
@@ -126,7 +126,8 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 ## Workstream 2: Host Rust product slice
 
 - **Current state:** Cargo workspace landed (`product/`: scene, input,
-  semantics, backend-headless, backend-window, metrics, expose-host); the
+  semantics, backend-headless, backend-drm, backend-window, metrics,
+  expose-host); the
   headless scene/input/semantics slice renders deterministically with golden
   SHA-256 hashes under `./dev check` on the hosted `ubuntu-24.04` CI runner
   (floating stable Rust; toolchain pinning tracked under Workstream D). A real
@@ -137,6 +138,17 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   readable 5×7 glyphs and synchronized visual/semantic `OK`→`ACK` state; its
   host/static tests and attended M5 readability/input observation passed at
   `2026-07-25T03:37:58Z`. See `docs/host-window.md`.
+- **Current Linux graphics seam:** `product/backend-drm` now consumes the
+  shared product `Frame`, converts RGBA8 deterministically to XR24, bounds its
+  staging allocation at 64 MiB, distinguishes tight source stride from the
+  kernel-returned framebuffer pitch, provides checked copying that zeroes
+  padded linear buffers, holds DRM master across multiple frames, and poisons
+  the presenter after a transport failure. A dev-only integration test carries
+  the Exact-adapter `Count: 0` and authenticated `Count: 1` fixtures through
+  the shared renderer and this presentation seam. This is host/static evidence
+  only: no device
+  node, DRM ioctl, mode/property binding, framebuffer registration, item-12
+  credit, or physical-phone pixel claim is implemented by this slice.
 - **Current host gate:** attended Ubuntu 24.04 Xfce/X11/TigerVNC run
   `20260725T051642Z` passed its exact clean static gate, frame-receiving Screen
   Sharing transport, readable `EXPOSE`/green `OK`, bidirectional movement,
@@ -181,17 +193,17 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   `docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04/`; package
   pre/poststate, all 17,354 declared paths, `dpkg --audit`, processes, units,
   display, and port are clean. No presenter or attended pixels began.
-- **Next Exact action:** under Active LLP 0151's standing delegation, add the
-  fixed local-package `APT::Sandbox::User=root` setting and closed
-  artifact-role unit-user validation, expand host fixtures, obtain independent
-  implementation review, and run one fresh Ubuntu transaction. This routine
-  host work does not require Charlie to approve new hashes. The credited path
-  remains the separate LLP 0143 experiment:
-  design and review a bootstrap-covering deny-by-default/read-exec-observing
-  launcher, capture its executable/runtime bytes and capability bindings in
-  both native closures, and reacquire the changed lock/manifests. Exact's public
-  `ExternalRootSession`/action-receipt seam remains the required application
-  boundary; Expose must not copy its private authenticated wire protocol.
+- **Next Exact action:** implement a concrete, dependency-minimal Linux DRM
+  transport below the new presentation seam, with injected syscall fixtures
+  for buffer creation/mapping, kernel-returned pitch, framebuffer registration,
+  exact property binding, one atomic commit per frame, completion/lifetime, and
+  every fail-closed edge. Cross-check it for ARM64 Linux without contacting a
+  phone. Its eventual N-CLEAR binding must reuse reviewed exact
+  mode/property/buffer facts rather than discover or fall back to another
+  route, and it cannot earn phone credit until LLP 0137 item 12 and the
+  attended physical-device boundary pass. Exact's public
+  `ExternalRootSession`/action-receipt seam remains the application boundary;
+  Expose must not copy Exact's private authenticated wire protocol.
 - **Deferred Expo compatibility gate:** the bounded Hermes/Fabric gate in
   `docs/hermes-fabric-host-gate.md` closed under LLP 0138's permitted Outcome
   2 at 1.44 person-days. Its frozen-input verifier, read-only builder

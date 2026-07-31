@@ -13,4 +13,5 @@ expose-scene = { path = "../scene" }
 expose-semantics = { path = "../semantics" }
 
 [dev-dependencies]
+expose-backend-drm = { path = "../backend-drm" }
 expose-backend-headless = { path = "../backend-headless" }
