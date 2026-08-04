@@ -94,14 +94,34 @@ Relevant standing allowance:
 > (`00339362A000940`) over the same Firehose path that produced the
 > 2026-04-14 set. Read-only; no writes; N-CLEAR is not touched.
 >
-> The blocker is not the device and not permission — it is host-side reverse
-> engineering. `NothingFlashTool.exe` references `rawprogram*.xml` /
-> `patch*.xml` / `ReadBack`, but no readable manifest exists in the extracted
-> package, so there is no reviewed way to instruct a `super` readback. The
-> 2026-04-14 session was an interactive GUI partition selection, which is why
-> `init_boot_a` was missed and `super` was never chosen. Solve the manifest
-> surface first (named next steps at `docs/phase0-getting-started.md:472-478`),
-> then the bench work is mechanical.
+> **CORRECTION 2026-08-04: the manifest surface is probably not the blocker.**
+> The "opaque manifest" framing assumed we need the *vendor's* manifest. We do
+> not — we need partition geometry, and that is in the GPT readbacks already on
+> disk. Parsed from
+> `ReadBackFiles-silver-20260414/ReadBack_COM3_-0x7085ea1d_PrimaryGPT_gpt_main{0,4}.bin`
+> (4096-byte sectors):
+>
+> | Partition | LUN | First LBA | Last LBA | Size |
+> |---|---:|---:|---:|---:|
+> | `super` | 0 | 8712 | 2368007 | 9216 MiB |
+> | `init_boot_a` | 4 | 349862 | 351909 | 8 MiB |
+>
+> That is exactly what a `rawprogram` readback entry needs. The 2026-04-14
+> session was an interactive GUI partition selection, which is why
+> `init_boot_a` was missed and `super` was never chosen — an operator
+> omission, not a tooling limitation.
+>
+> Two genuine unknowns remain, and neither is reverse engineering:
+> whether `NothingFlashTool` accepts a hand-authored manifest, and if not,
+> whether the signed Firehose loader inside the `.ntpi` can drive a direct
+> readback. Public `edl` tooling previously failed with Sahara `0x29` because
+> its loader was unsigned; the signed loader is in the package, so that route
+> is not closed. Both are answerable only at the bench.
+>
+> **The real gate is physical.** N-SILVER is attached to the Minisforum; the
+> Firehose path needs the Windows bench (`NUCBOX_EVO-X2`, reachable over SSH).
+> The unit must be moved, connected, and put into EDL by hand (Volume Up +
+> Volume Down while attaching). Everything after that is drivable remotely.
 >
 > Physical prerequisite: N-SILVER is currently attached to the Minisforum
 > (Linux) and the Firehose path requires the Windows bench. The unit has to be
