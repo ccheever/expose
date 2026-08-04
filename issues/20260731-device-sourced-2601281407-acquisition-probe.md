@@ -104,12 +104,28 @@ chose.
 
 ## Open questions (host/static work only)
 
-1. **Does a Silver-sourced boot chain satisfy item 12 for an N-CLEAR run?**
+1. ~~**Does a Silver-sourced boot chain satisfy item 12 for an N-CLEAR run?**~~
+   **ANSWERED YES by Charlie on 2026-08-04.** The owner's words: "Silver-sourced
+   artifacts satisfy item 12 for an N-CLEAR run."
+
    The two units run the same build, so the signed images should be identical,
    but the necessity audit and identity pinning are written around the exact
-   device. Unit-specific values — vbmeta device state, slot, GPT — plainly do
-   not transfer. This is the question that decides whether route A is worth
-   anything, and it is an owner/contract call, not an engineering one.
+   device. This was an owner/contract call, not an engineering one, and it is
+   now made: route A is worth pursuing.
+
+   The determination covers **build-identical, device-independent** artifacts —
+   the signed boot chain and module-bearing roots that are the same bytes on
+   any unit running `2601281407`. It does not and cannot transfer
+   **unit-specific** values: vbmeta device state, slot selection, GPT layout,
+   and serial/identity pinning still have to come from N-CLEAR itself. Any
+   consumer of a Silver-sourced artifact must therefore keep the unit-specific
+   identity binding separate and sourced from the target unit, and say plainly
+   in its evidence that the build-identical bytes came from N-SILVER
+   (`00339362A000940`) rather than from N-CLEAR (`00339362A001843`).
+
+   This answer does **not** by itself authorize acquisition or analysis: Gate
+   A-0 (LLP 0137:508-521) is still unsigned and still governs extracting or
+   statically analyzing any scoped proprietary artifact, whatever its source.
 2. Can the service-tool manifest surface be made reviewable enough to instruct
    a `super` readback? Named next steps already exist at
    `docs/phase0-getting-started.md:472-478`.
