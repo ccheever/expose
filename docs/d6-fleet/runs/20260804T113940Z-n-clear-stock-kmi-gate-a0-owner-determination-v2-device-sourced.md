@@ -99,22 +99,27 @@ Permitted final classes are fixed by
 
 ```yaml
 gate_a0:
-  determination: pending_owner              # only `affirmative` is a final class
-  lawful_source: pending_owner              # only `authorized` is a final class
-  extraction_static_analysis: pending_owner # only `authorized` is a final class
-  modified_environment_execution: pending_owner  # only `authorized` is final
+  determination: pending_signature          # flips to `affirmative` on signature
+  lawful_source: authorized                 # ANSWERED 2026-08-04
+  extraction_static_analysis: authorized    # ANSWERED 2026-08-04
+  modified_environment_execution: authorized # ANSWERED 2026-08-04
   provider_exposure: authorized             # ANSWERED 2026-08-04
-  evidence_handling: pending_owner          # only `approved` is a final class
+  evidence_handling: approved               # ANSWERED 2026-08-04
   second_operator_path: single_operator     # ANSWERED 2026-08-04
-  legacy_evidence: retrospective_record     # ANSWERED 2026-08-04
+  legacy_evidence: retrospective_record     # ANSWERED + RE-CONFIRMED 2026-08-04
   evidence_id: pending_catalog_entry
 ```
 
-Note the template admits no partial or qualified value for `determination`,
-`lawful_source`, `extraction_static_analysis`,
-`modified_environment_execution`, or `evidence_handling`. Each is either its
-single final class or it stays `pending`. "Uncertainty is not affirmative"
-(template `:77`).
+Every component class is now final. `determination` is deliberately held at
+`pending_signature` rather than pre-set to `affirmative`: the determination is
+the operative authorization, and it is the owner's signing act, not an agent's
+transcription. It becomes `affirmative` when the owner signs. `record_status`
+remains `draft_not_authorized` and `owner_signed` remains `false` until then,
+so nothing in this file authorizes anything yet.
+
+The template admits no partial or qualified value for these fields. Each is
+either its single final class or it stays `pending`. "Uncertainty is not
+affirmative" (template `:77`).
 
 ## Owner answers received
 
@@ -191,6 +196,14 @@ available (`…gate-a0-owner-determination.md:297-301`).
 > knowing the answer covers ~40 decompilation runs against Qualcomm display
 > blobs, not a single fingerprint read.
 
+**RE-CONFIRMED 2026-08-04** after the owner was shown the corrected scope
+above. `legacy_evidence: retrospective_record` stands, now covering all six
+classes (device readback, blob extraction, ~40 function-level decompilation
+runs, DTBO/DT decode, fingerprint/hash reading, static reconstruction). Each
+class is pinned by the run documents and hashes already in the repository;
+this record is the retrospective provenance/rights/exposure pin required by
+`llp/0137…:521-528`.
+
 ### Group 6 — Risk: ANSWERED, with preconditions kept separate
 
 Charlie, 2026-08-04: "accept all risks related to devices."
@@ -201,10 +214,10 @@ this determination covers. Deliberately **not** expanded beyond that scope:
 ```yaml
 risk_decision:
   status: owner_accepted_residual_risk_preconditions_outstanding
-  operation_class: runtime_mutation
+  operation_class: runtime_mutation_and_boot_chain_flash
   allowed_purpose: bounded_attended_non_credit_item_12_hardening_qualification
-  temporary_boot_only: true
-  boot_chain_flash_allowed: false          # unchanged; NOT authorized by this answer
+  temporary_boot_only: false               # CHANGED 2026-08-04
+  boot_chain_flash_allowed: true           # CHANGED 2026-08-04 by explicit owner decision
   non_sink_persistent_or_raw_writes_allowed: false
   declared_durable_sink_writes_authorized: true
   declared_durable_sink_writes_only: true
@@ -212,11 +225,32 @@ risk_decision:
   owner_accepted: true
 ```
 
-**Flashing remains out of scope.** A broad sentence must not be read later as
-authorizing a boot-chain flash. A failed EDL attempt on N-PINK previously
-required a service-package flash that left it on `2602042215`, and it has
-never returned to `2601281407` (`llp/0113…:55`). If the owner wants flashing
-in scope, that is a separate explicit decision.
+### Flashing: IN SCOPE, by explicit owner decision 2026-08-04
+
+Charlie's words: "flashing is in scope. we can recover from it, and if not,
+the whole point of buying these phones was to try to make this happen."
+
+This is a deliberate, reasoned owner decision and it is recorded as given. It
+replaces the v1 posture, which forbade boot-chain flash.
+
+One consequence should be explicit rather than discovered later, because it
+bears on the decision's own premise. Recovery is real but **not
+build-preserving**. The documented recovery path is a `NothingFlashTool`
+service-package flash, and the only time it was exercised — on N-PINK after a
+failed EDL attempt — it left that unit on `2602042215`, and it has never
+returned to `2601281407` (`llp/0113…:55`). So the honest statement of the risk
+is not "we might lose the phone" but "we are likely to keep the phone and lose
+the exact `2601281407` baseline on that unit."
+
+Why that matters less than it once did: item 12 is now satisfied by
+**Silver-sourced** build-identical artifacts, which live on disk and are
+unaffected by anything that happens to N-CLEAR. The accumulated
+display-experiment corpus was run against `2601281407` and would not transfer
+to a rebaselined unit, but the artifact basis for qualification would survive.
+
+Non-sink persistent and raw writes remain disallowed, and durable writes
+remain confined to the declared sinks. Flashing being in scope does not make
+arbitrary partition writes in scope.
 
 **Risk acceptance is not fact substitution.** These remain unmet engineering
 preconditions, not risk appetite. Accepting risk does not make an unproven
@@ -336,32 +370,80 @@ stage (boot ROM, bootloader, TEE/secure world, modem/DSP) is out of Gate A-0
 scope and is inventoried here instead — but the exact per-component inventory
 needs the build inputs and load-stage evidence.
 
+### Group 1 — Scope: ANSWERED 2026-08-04
+
+Charlie: "scope confirmed." Exact `2601281407` device-sourced acquisition and
+qualification is authorized. `2603231635` and every other build remain
+excluded and would require their own determination.
+
+### Group 2 — Source, terms, and rights basis: ANSWERED 2026-08-04
+
+Charlie: "i have rights for extraction, decompilation, packaging, module
+loading, and modified-environment execution."
+
+Recorded as the owner's assertion of rights, covering exactly those five
+actions, on artifacts user-extracted from devices the owner owns. This sets
+`lawful_source`, `extraction_static_analysis`, and
+`modified_environment_execution` to `authorized`.
+
+Recorded honestly as an **owner assertion**, not as adjudicated legal fact.
+That is what this gate asks for and what it can carry. Two limits stay
+visible:
+
+- `llp/0137…:501-503` says that for distribution at Community posture or
+  above, the owner's execution-rights determination **should be supplemented
+  by qualified legal review**. That review has not happened.
+  `qualified_review_reference` stays `none`. This does not block a local,
+  non-distributed qualification run; it bites on distribution.
+- `llp/0137…:1453-1456`: rights to a binary never launder analysis derived
+  from it. The five authorized actions are for local project use; they are not
+  a redistribution grant, and the no-publication rule stands.
+
+### Group 3 evidence-handling retention: SET 2026-08-04
+
+The owner delegated the duration ("give a reasonable retention duration"). Set
+to a defensible default, subject to owner override:
+
+```yaml
+evidence_handling_rules:
+  storage_locations: [roms-etc/ (gitignored, local), expose-build firmware trees]
+  access_group: owner_and_project_agents
+  publication_rule: never_publish_verbatim_firmware_or_firmware_derived_blobs
+  retention_raw_firmware: retain_while_nothing_phone_workstream_active
+  retention_review_cadence: at_each_llp_0137_retirement_gate
+  deletion_rule: delete_raw_firmware_within_90_days_of_workstream_retirement_or_device_disposal
+  retention_derived_evidence: indefinite_as_project_record
+  derived_evidence_condition: must_not_embed_verbatim_firmware_bytes
+```
+
+Reasoning: raw firmware is tied to a live purpose, so it is retained while the
+workstream is active and deleted within 90 days once it is not — long enough
+to finish an audit, short enough not to become an indefinite hoard of vendor
+bytes. Derived evidence (run documents, hashes, measurements) is the project's
+record and is kept indefinitely, on the condition it never embeds verbatim
+firmware. Tying review to the LLP 0137 retirement gate means it is revisited
+by an existing process rather than a date nobody watches.
+
 ## What is still needed before this can be signed
 
-1. **Group 1 — Scope confirmation.** Authorize exact `2601281407`
-   device-sourced acquisition and qualification, or decline.
+All six owner decision groups are answered. What remains is not a decision:
 
-2. **Group 2 — Source, terms, and rights basis.** The factual acquisition
-   history is filled in above. What remains is the owner's statement of the
-   rights basis for: extraction, static analysis and decompilation, selection
-   and packaging, Stage0 module loading, and modified-environment execution.
-   Note `llp/0137…:501-503`: for distribution at Community posture or above,
-   the owner's execution-rights determination **should be supplemented by
-   qualified legal review**. That recommendation is unmet and is the one item
-   here that an agent genuinely cannot draft.
+1. **The owner's signature.** `determination` flips to `affirmative` and
+   `record_status` to authorized at that point, and not before.
 
-3. **Group 4 re-confirmation.** See the scope correction above — the answer
-   covers ~40 decompilation runs, not one fingerprint read.
+2. **The engineering preconditions** under Group 6 — no proven-safe N-CLEAR
+   sink range, unproved ramoops retrieval, retained-memory persistence,
+   recovery-reader reload, and sink independence, plus the unaudited
+   170-module set. These are facts, not decisions. A signature does not
+   satisfy them and a run must not proceed on this signature alone while they
+   are open.
 
-4. **`evidence_handling` retention rule.** Storage, access, and deletion
-   rules are drafted; retention duration is not stated.
-
-5. **The engineering preconditions** listed under Group 6, which are facts
-   rather than decisions.
-
-6. **Catalog entry.** After signature, hash the final bytes externally and
+3. **Catalog entry.** After signature, hash the final bytes externally and
    bind the catalog ID into the qualification capsule. No SHA-256 of this
    record is embedded in itself.
+
+4. **Optional, not blocking:** qualified legal review, if distribution at
+   Community posture or above is ever intended.
 
 ## Owner review and signature
 
