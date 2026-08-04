@@ -411,18 +411,20 @@ evidence_handling_rules:
   publication_rule: never_publish_verbatim_firmware_or_firmware_derived_blobs
   retention_raw_firmware: retain_while_nothing_phone_workstream_active
   retention_review_cadence: at_each_llp_0137_retirement_gate
-  deletion_rule: delete_raw_firmware_within_90_days_of_workstream_retirement_or_device_disposal
+  deletion_rule: delete_raw_firmware_within_2_years_of_workstream_retirement_or_device_disposal
   retention_derived_evidence: indefinite_as_project_record
   derived_evidence_condition: must_not_embed_verbatim_firmware_bytes
 ```
 
 Reasoning: raw firmware is tied to a live purpose, so it is retained while the
-workstream is active and deleted within 90 days once it is not — long enough
-to finish an audit, short enough not to become an indefinite hoard of vendor
-bytes. Derived evidence (run documents, hashes, measurements) is the project's
-record and is kept indefinitely, on the condition it never embeds verbatim
-firmware. Tying review to the LLP 0137 retirement gate means it is revisited
-by an existing process rather than a date nobody watches.
+workstream is active and deleted within 2 years once it is not (owner-set,
+2026-08-04) — long enough that a dormant workstream can be revived, or an
+audit or dispute resolved, without having destroyed the underlying bytes,
+while still bounded rather than indefinite. Derived evidence (run documents,
+hashes, measurements) is the project's record and is kept indefinitely, on the
+condition it never embeds verbatim firmware. Tying review to the LLP 0137
+retirement gate means it is revisited by an existing process rather than a
+date nobody watches.
 
 ## What is still needed before this can be signed
 
