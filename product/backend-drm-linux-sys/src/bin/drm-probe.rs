@@ -111,28 +111,10 @@ mod platform {
         let plane_crtc_w = required_property(&plane_properties, "CRTC_W")?.id;
         let plane_crtc_h = required_property(&plane_properties, "CRTC_H")?.id;
 
-        let writeback = connectors
+        let writeback_candidates = query_writeback_profiles(fd, &connectors)?;
+        let writeback = writeback_candidates
             .iter()
-            .find(|candidate| candidate.connector_type == DRM_MODE_CONNECTOR_WRITEBACK)
-            .ok_or(ProbeError::NoWritebackConnector)?;
-        let writeback_properties =
-            query_object_properties(fd, writeback.id, DRM_MODE_OBJECT_CONNECTOR)?;
-        let writeback_crtc_id = required_property(&writeback_properties, "CRTC_ID")?.id;
-        let writeback_fb_id = required_property(&writeback_properties, "WRITEBACK_FB_ID")?.id;
-        let writeback_out_fence_ptr =
-            required_property(&writeback_properties, "WRITEBACK_OUT_FENCE_PTR")?.id;
-        let writeback_pixel_formats =
-            required_property(&writeback_properties, "WRITEBACK_PIXEL_FORMATS")?;
-        let pixel_format_blob = query_blob(fd, writeback_pixel_formats.value as u32)?;
-        let writeback_formats = pixel_format_blob
-            .chunks_exact(size_of::<u32>())
-            .map(|bytes| u32::from_ne_bytes(bytes.try_into().expect("four-byte chunk")))
-            .collect::<Vec<_>>();
-        if !writeback_formats.contains(&DRM_FORMAT_XRGB8888) {
-            return Err(ProbeError::WritebackMissingXr24 {
-                connector_id: writeback.id,
-            });
-        }
+            .find(|candidate| candidate.formats.contains(&DRM_FORMAT_XRGB8888));
 
         let mode_bytes = canonical_mode_bytes(mode);
         let mode_hex = mode_bytes
@@ -157,14 +139,25 @@ mod platform {
         println!("# selected_crtc={crtc_id}");
         println!("# selected_plane={} (Primary, XR24 linear)", plane.id);
         println!("# selected_mode={}x{}@{}", width, height, mode.vrefresh);
-        println!(
-            "# writeback_connector={} ({})",
-            writeback.id,
-            connector_name(writeback)
-        );
-        println!("# writeback_formats={}", format_list(&writeback_formats));
+        for candidate in &writeback_candidates {
+            println!(
+                "# writeback_candidate={} ({}) formats={} xr24={}",
+                candidate.connector_id,
+                candidate.connector_name,
+                format_list(&candidate.formats),
+                candidate.formats.contains(&DRM_FORMAT_XRGB8888),
+            );
+        }
+        match writeback {
+            Some(writeback) => println!(
+                "# writeback_connector={} ({})",
+                writeback.connector_id, writeback.connector_name
+            ),
+            None => println!("# writeback_connector=none (no XR24-capable connector)"),
+        }
         println!("format=expose-drm-profile-v1");
         println!("node={node}");
+        println!("writeback_present={}", writeback.is_some());
         println!("connector_id={}", connector.id);
         println!("crtc_id={crtc_id}");
         println!("plane_id={}", plane.id);
@@ -187,11 +180,13 @@ mod platform {
         println!("plane_crtc_h={plane_crtc_h}");
         println!("buffer_size_ceiling={buffer_size_ceiling}");
         println!("completion_timeout_millis=5000");
-        println!("writeback_connector_id={}", writeback.id);
-        println!("writeback_crtc_id={writeback_crtc_id}");
-        println!("writeback_fb_id={writeback_fb_id}");
-        println!("writeback_out_fence_ptr={writeback_out_fence_ptr}");
-        println!("writeback_pixel_formats={}", writeback_pixel_formats.id);
+        if let Some(writeback) = writeback {
+            println!("writeback_connector_id={}", writeback.connector_id);
+            println!("writeback_crtc_id={}", writeback.crtc_id);
+            println!("writeback_fb_id={}", writeback.fb_id);
+            println!("writeback_out_fence_ptr={}", writeback.out_fence_ptr);
+            println!("writeback_pixel_formats={}", writeback.pixel_formats);
+        }
         drop(file);
         Ok(())
     }
@@ -428,6 +423,17 @@ mod platform {
         name: String,
     }
 
+    #[derive(Debug)]
+    struct WritebackProfile {
+        connector_id: u32,
+        connector_name: String,
+        crtc_id: u32,
+        fb_id: u32,
+        out_fence_ptr: u32,
+        pixel_formats: u32,
+        formats: Vec<u32>,
+    }
+
     fn query_object_properties(
         fd: RawFd,
         id: u32,
@@ -492,6 +498,38 @@ mod platform {
             return Err(ProbeError::DuplicateProperty { name });
         }
         Ok(property)
+    }
+
+    fn query_writeback_profiles(
+        fd: RawFd,
+        connectors: &[Connector],
+    ) -> Result<Vec<WritebackProfile>, ProbeError> {
+        connectors
+            .iter()
+            .filter(|connector| connector.connector_type == DRM_MODE_CONNECTOR_WRITEBACK)
+            .map(|connector| {
+                let properties =
+                    query_object_properties(fd, connector.id, DRM_MODE_OBJECT_CONNECTOR)?;
+                let crtc_id = required_property(&properties, "CRTC_ID")?.id;
+                let fb_id = required_property(&properties, "WRITEBACK_FB_ID")?.id;
+                let out_fence_ptr = required_property(&properties, "WRITEBACK_OUT_FENCE_PTR")?.id;
+                let pixel_formats = required_property(&properties, "WRITEBACK_PIXEL_FORMATS")?;
+                let blob = query_blob(fd, pixel_formats.value as u32)?;
+                let formats = blob
+                    .chunks_exact(size_of::<u32>())
+                    .map(|bytes| u32::from_ne_bytes(bytes.try_into().expect("four-byte chunk")))
+                    .collect();
+                Ok(WritebackProfile {
+                    connector_id: connector.id,
+                    connector_name: connector_name(connector),
+                    crtc_id,
+                    fb_id,
+                    out_fence_ptr,
+                    pixel_formats: pixel_formats.id,
+                    formats,
+                })
+            })
+            .collect()
     }
 
     fn query_blob(fd: RawFd, id: u32) -> Result<Vec<u8>, ProbeError> {
@@ -765,7 +803,7 @@ mod platform {
     ) -> Result<(), ProbeError> {
         // SAFETY: every call passes the exact repr(C) payload for this request,
         // with all nested arrays kept alive by its caller for the call.
-        let result = unsafe { libc::ioctl(fd, request as libc::c_ulong, value as *mut T) };
+        let result = unsafe { libc::ioctl(fd, request as libc::Ioctl, value as *mut T) };
         if result == 0 {
             Ok(())
         } else {
@@ -815,10 +853,6 @@ mod platform {
         MissingPropertyBlob,
         NoConnectedRoute,
         NoPrimaryXr24Plane,
-        NoWritebackConnector,
-        WritebackMissingXr24 {
-            connector_id: u32,
-        },
         ArithmeticOverflow,
     }
 
@@ -865,14 +899,6 @@ mod platform {
                 Self::NoPrimaryXr24Plane => {
                     write!(f, "no compatible Primary plane supports XR24 linear")
                 }
-                Self::NoWritebackConnector => write!(
-                    f,
-                    "no writeback connector is visible after enabling its client cap"
-                ),
-                Self::WritebackMissingXr24 { connector_id } => write!(
-                    f,
-                    "writeback connector {connector_id} does not support XR24"
-                ),
                 Self::ArithmeticOverflow => {
                     write!(f, "selected mode buffer-size arithmetic overflowed")
                 }

@@ -14,6 +14,13 @@ use expose_backend_drm_linux::{
 };
 
 const PROFILE_FORMAT: &str = "expose-drm-profile-v1";
+const WRITEBACK_FIELDS: [&str; 5] = [
+    "writeback_connector_id",
+    "writeback_crtc_id",
+    "writeback_fb_id",
+    "writeback_out_fence_ptr",
+    "writeback_pixel_formats",
+];
 
 /// Exact writeback-connector property pins used only by the Linux pixel-proof
 /// owner. These pins do not expand the product scene or DRM-session contract.
@@ -162,15 +169,37 @@ impl LinuxDrmProfile {
             completion,
         )?;
 
-        let writeback = match fields.get("writeback_connector_id") {
-            Some(_) => Some(WritebackPins::new(
+        let writeback_field_count = WRITEBACK_FIELDS
+            .iter()
+            .filter(|field| fields.contains_key(**field))
+            .count();
+        if writeback_field_count != 0 && writeback_field_count != WRITEBACK_FIELDS.len() {
+            let field = *WRITEBACK_FIELDS
+                .iter()
+                .find(|field| !fields.contains_key(**field))
+                .expect("a partial writeback group has a missing field");
+            return Err(ProfileDocumentError::MissingField { field });
+        }
+        let writeback_fields_present = writeback_field_count == WRITEBACK_FIELDS.len();
+        if let Some(value) = fields.get("writeback_present") {
+            let declared = parse_bool(value, "writeback_present")?;
+            if declared != writeback_fields_present {
+                return Err(ProfileDocumentError::WritebackPresenceMismatch {
+                    declared,
+                    fields_present: writeback_fields_present,
+                });
+            }
+        }
+
+        let writeback = match writeback_fields_present {
+            true => Some(WritebackPins::new(
                 required_u32(&fields, "writeback_connector_id")?,
                 required_u32(&fields, "writeback_crtc_id")?,
                 required_u32(&fields, "writeback_fb_id")?,
                 required_u32(&fields, "writeback_out_fence_ptr")?,
                 required_u32(&fields, "writeback_pixel_formats")?,
             )?),
-            None => None,
+            false => None,
         };
         Ok(Self { pinned, writeback })
     }
@@ -212,6 +241,14 @@ fn required_u64(
         .map_err(|_| ProfileDocumentError::InvalidInteger { field })
 }
 
+fn parse_bool(value: &str, field: &'static str) -> Result<bool, ProfileDocumentError> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(ProfileDocumentError::InvalidBoolean { field }),
+    }
+}
+
 fn parse_mode_hex(value: &str) -> Result<[u8; DRM_MODE_MODEINFO_LEN], ProfileDocumentError> {
     if value.len() != DRM_MODE_MODEINFO_LEN * 2 {
         return Err(ProfileDocumentError::ModeHexLength {
@@ -245,6 +282,9 @@ pub enum ProfileDocumentError {
     InvalidInteger {
         field: &'static str,
     },
+    InvalidBoolean {
+        field: &'static str,
+    },
     ModeHexLength {
         actual: usize,
         expected: usize,
@@ -259,6 +299,10 @@ pub enum ProfileDocumentError {
         left: &'static str,
         right: &'static str,
         value: u32,
+    },
+    WritebackPresenceMismatch {
+        declared: bool,
+        fields_present: bool,
     },
     Profile(ProfileError),
 }
@@ -275,6 +319,9 @@ impl fmt::Display for ProfileDocumentError {
             Self::InvalidInteger { field } => {
                 write!(f, "DRM profile field {field} is not an unsigned integer")
             }
+            Self::InvalidBoolean { field } => {
+                write!(f, "DRM profile field {field} is not true or false")
+            }
             Self::ModeHexLength { actual, expected } => write!(
                 f,
                 "DRM mode hex has {actual} characters; expected {expected}"
@@ -286,6 +333,13 @@ impl fmt::Display for ProfileDocumentError {
             Self::DuplicateWritebackValue { left, right, value } => write!(
                 f,
                 "DRM writeback fields {left} and {right} both contain property/object ID {value}"
+            ),
+            Self::WritebackPresenceMismatch {
+                declared,
+                fields_present,
+            } => write!(
+                f,
+                "DRM profile declares writeback_present={declared} but writeback fields present={fields_present}"
             ),
             Self::Profile(error) => write!(f, "invalid pinned DRM profile: {error}"),
         }
@@ -347,5 +401,48 @@ mod tests {
         assert_eq!(profile.pinned().route().connector_id(), 38);
         assert_eq!(profile.pinned().route().width(), 1024);
         assert_eq!(profile.writeback().unwrap().connector_id(), 39);
+
+        let marked = format!("writeback_present=true\n{document}");
+        assert_eq!(
+            LinuxDrmProfile::parse(&marked)
+                .unwrap()
+                .writeback()
+                .unwrap()
+                .connector_id(),
+            39
+        );
+
+        let no_writeback = document
+            .lines()
+            .filter(|line| {
+                !WRITEBACK_FIELDS
+                    .iter()
+                    .any(|field| line.starts_with(&format!("{field}=")))
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let marked_absent = format!("writeback_present=false\n{no_writeback}\n");
+        assert!(LinuxDrmProfile::parse(&marked_absent)
+            .unwrap()
+            .writeback()
+            .is_none());
+
+        let mismatch = format!("writeback_present=true\n{no_writeback}\n");
+        assert!(matches!(
+            LinuxDrmProfile::parse(&mismatch),
+            Err(ProfileDocumentError::WritebackPresenceMismatch {
+                declared: true,
+                fields_present: false,
+            })
+        ));
+
+        let partial =
+            format!("writeback_present=true\n{no_writeback}\nwriteback_connector_id=39\n");
+        assert!(matches!(
+            LinuxDrmProfile::parse(&partial),
+            Err(ProfileDocumentError::MissingField {
+                field: "writeback_crtc_id"
+            })
+        ));
     }
 }

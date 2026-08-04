@@ -120,6 +120,10 @@ pub enum LinuxKernelDrmError {
     WritebackLayoutOverflow,
     /// The mapped writeback allocation is shorter than its declared layout.
     WritebackMappingTooSmall,
+    /// Live attestation has not established which CRTC sequence to query.
+    VblankNotConfigured,
+    /// The CRTC index cannot be represented by WAIT_VBLANK's selector bits.
+    VblankCrtcIndexOutOfRange { crtc_index: u32 },
 }
 
 impl fmt::Display for LinuxKernelDrmError {
@@ -246,6 +250,13 @@ impl fmt::Display for LinuxKernelDrmError {
                     "DRM writeback mapping is shorter than its declared layout"
                 )
             }
+            Self::VblankNotConfigured => {
+                write!(f, "DRM vblank CRTC is not established by attestation")
+            }
+            Self::VblankCrtcIndexOutOfRange { crtc_index } => write!(
+                f,
+                "DRM CRTC index {crtc_index} exceeds the WAIT_VBLANK selector range"
+            ),
         }
     }
 }

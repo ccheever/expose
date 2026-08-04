@@ -1,3 +1,5 @@
+#![cfg(feature = "window")]
+
 //! Native-adapter causal-chain gate.
 //!
 //! @ref LLP 0138#workstream-c-build-a-host-runnable-product-slice — sampled

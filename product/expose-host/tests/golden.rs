@@ -6,6 +6,7 @@
 // are the goldens for the headless backend at scenario moving-rect v2.
 
 use expose_backend_headless::HeadlessBackend;
+#[cfg(feature = "window")]
 use expose_backend_window::WindowBackend;
 use expose_host::{run_scenario, SCENARIO_VERSION, TIMESTEPS};
 use expose_scene::backend::RenderBackend;
@@ -40,6 +41,7 @@ fn headless_scenario_renders_to_golden_hashes() {
 }
 
 #[test]
+#[cfg(feature = "window")]
 fn window_scenario_renders_to_golden_hashes() {
     assert_scenario_goldens(&mut WindowBackend::new(), "window");
 }

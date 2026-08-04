@@ -47,6 +47,17 @@ pub(crate) struct DrmSetClientCap {
     pub(crate) value: u64,
 }
 
+/// `union drm_wait_vblank`, large enough for both its request and reply arms.
+/// The two trailing native longs are the request signal followed by padding,
+/// or the reply's seconds and microseconds respectively.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DrmWaitVblank {
+    pub(crate) request_type: u32,
+    pub(crate) sequence: u32,
+    pub(crate) payload: [libc::c_long; 2],
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DrmModeModeInfo {
@@ -269,6 +280,10 @@ pub(crate) const DRM_CLIENT_CAP_UNIVERSAL_PLANES: u64 = 2;
 pub(crate) const DRM_CLIENT_CAP_ATOMIC: u64 = 3;
 pub(crate) const DRM_CLIENT_CAP_WRITEBACK_CONNECTORS: u64 = 5;
 
+pub(crate) const DRM_VBLANK_RELATIVE: u32 = 0x1;
+pub(crate) const DRM_VBLANK_HIGH_CRTC_MASK: u32 = 0x0000_003e;
+pub(crate) const DRM_VBLANK_HIGH_CRTC_SHIFT: u32 = 1;
+
 pub(crate) const DRM_MODE_OBJECT_CRTC: u32 = 0xcccc_cccc;
 pub(crate) const DRM_MODE_OBJECT_CONNECTOR: u32 = 0xc0c0_c0c0;
 pub(crate) const DRM_MODE_OBJECT_PLANE: u32 = 0xeeee_eeee;
@@ -276,6 +291,7 @@ pub(crate) const DRM_MODE_OBJECT_PLANE: u32 = 0xeeee_eeee;
 pub(crate) const DRM_IOCTL_SET_CLIENT_CAP: u64 = iow::<DrmSetClientCap>(0x0d);
 pub(crate) const DRM_IOCTL_SET_MASTER: u64 = io(0x1e);
 pub(crate) const DRM_IOCTL_DROP_MASTER: u64 = io(0x1f);
+pub(crate) const DRM_IOCTL_WAIT_VBLANK: u64 = iowr::<DrmWaitVblank>(0x3a);
 pub(crate) const DRM_IOCTL_MODE_GETRESOURCES: u64 = iowr::<DrmModeCardRes>(0xa0);
 pub(crate) const DRM_IOCTL_MODE_GETCRTC: u64 = iowr::<DrmModeCrtc>(0xa1);
 pub(crate) const DRM_IOCTL_MODE_GETENCODER: u64 = iowr::<DrmModeGetEncoder>(0xa6);
@@ -307,6 +323,12 @@ mod tests {
                 size_of::<DrmSetClientCap>(),
                 16,
                 align_of::<DrmSetClientCap>(),
+                8,
+            ),
+            (
+                size_of::<DrmWaitVblank>(),
+                24,
+                align_of::<DrmWaitVblank>(),
                 8,
             ),
             (
@@ -428,6 +450,7 @@ mod tests {
     #[test]
     fn pointer_and_trailing_array_offsets_match_drm_headers() {
         assert_eq!(offset_of!(DrmModeModeInfo, name), 36);
+        assert_eq!(offset_of!(DrmWaitVblank, payload), 8);
         assert_eq!(offset_of!(DrmModeCardRes, count_fbs), 32);
         assert_eq!(offset_of!(DrmModeCrtc, mode), 36);
         assert_eq!(offset_of!(DrmModeGetConnector, count_modes), 32);
@@ -443,6 +466,7 @@ mod tests {
     fn linux_iowr_arithmetic_matches_documented_request_codes() {
         assert_eq!(DRM_IOCTL_SET_MASTER, 0x0000_641e);
         assert_eq!(DRM_IOCTL_DROP_MASTER, 0x0000_641f);
+        assert_eq!(DRM_IOCTL_WAIT_VBLANK, 0xc018_643a);
         assert_eq!(DRM_IOCTL_SET_CLIENT_CAP, 0x4010_640d);
         assert_eq!(DRM_IOCTL_MODE_GETRESOURCES, 0xc040_64a0);
         assert_eq!(DRM_IOCTL_MODE_GETCRTC, 0xc068_64a1);

@@ -15,17 +15,23 @@ use crate::uapi::{
     DrmModeAtomic, DrmModeCardRes, DrmModeCreateBlob, DrmModeCreateDumb, DrmModeCrtc,
     DrmModeDestroyBlob, DrmModeDestroyDumb, DrmModeFbCmd2, DrmModeGetConnector, DrmModeGetPlane,
     DrmModeGetPlaneRes, DrmModeGetProperty, DrmModeMapDumb, DrmModeModeInfo,
-    DrmModeObjGetProperties, DrmSetClientCap, DRM_CLIENT_CAP_ATOMIC,
+    DrmModeObjGetProperties, DrmSetClientCap, DrmWaitVblank, DRM_CLIENT_CAP_ATOMIC,
     DRM_CLIENT_CAP_UNIVERSAL_PLANES, DRM_CLIENT_CAP_WRITEBACK_CONNECTORS, DRM_IOCTL_DROP_MASTER,
     DRM_IOCTL_MODE_ADDFB2, DRM_IOCTL_MODE_ATOMIC, DRM_IOCTL_MODE_CREATEPROPBLOB,
     DRM_IOCTL_MODE_CREATE_DUMB, DRM_IOCTL_MODE_DESTROYPROPBLOB, DRM_IOCTL_MODE_DESTROY_DUMB,
     DRM_IOCTL_MODE_GETCONNECTOR, DRM_IOCTL_MODE_GETCRTC, DRM_IOCTL_MODE_GETPLANE,
     DRM_IOCTL_MODE_GETPLANERESOURCES, DRM_IOCTL_MODE_GETPROPBLOB, DRM_IOCTL_MODE_GETPROPERTY,
     DRM_IOCTL_MODE_GETRESOURCES, DRM_IOCTL_MODE_MAP_DUMB, DRM_IOCTL_MODE_OBJ_GETPROPERTIES,
-    DRM_IOCTL_MODE_RMFB, DRM_IOCTL_SET_CLIENT_CAP, DRM_IOCTL_SET_MASTER, DRM_MODE_OBJECT_CONNECTOR,
-    DRM_MODE_OBJECT_CRTC, DRM_MODE_OBJECT_PLANE,
+    DRM_IOCTL_MODE_RMFB, DRM_IOCTL_SET_CLIENT_CAP, DRM_IOCTL_SET_MASTER, DRM_IOCTL_WAIT_VBLANK,
+    DRM_MODE_OBJECT_CONNECTOR, DRM_MODE_OBJECT_CRTC, DRM_MODE_OBJECT_PLANE,
+    DRM_VBLANK_HIGH_CRTC_MASK, DRM_VBLANK_HIGH_CRTC_SHIFT, DRM_VBLANK_RELATIVE,
 };
 use crate::{LinuxKernelDrmError, WritebackPins};
+
+#[cfg(all(target_os = "linux", target_env = "musl"))]
+type IoctlRequest = libc::c_int;
+#[cfg(not(all(target_os = "linux", target_env = "musl")))]
+type IoctlRequest = libc::c_ulong;
 
 const MAX_QUERY_ITEMS: u32 = 4_096;
 const DRM_FORMAT_MOD_LINEAR: u64 = 0;
@@ -109,6 +115,7 @@ pub struct LinuxKernelDrm {
     writeback_buffer: Option<WritebackBuffer>,
     completed_writeback_slot: Option<u64>,
     completed_scanout_slot: Option<u64>,
+    scanout_crtc_index: Option<u32>,
     scanout_connector_id: Option<u32>,
     scanout_connector_crtc_property_id: Option<u32>,
 }
@@ -164,6 +171,7 @@ impl LinuxKernelDrm {
             writeback_buffer: None,
             completed_writeback_slot: None,
             completed_scanout_slot: None,
+            scanout_crtc_index: None,
             scanout_connector_id: None,
             scanout_connector_crtc_property_id: None,
         }
@@ -173,6 +181,29 @@ impl LinuxKernelDrm {
     pub fn with_writeback(mut self, pins: WritebackPins) -> Self {
         self.writeback_pins = Some(pins);
         self
+    }
+
+    /// Query the current sequence for the CRTC established by attestation.
+    pub fn vblank_sequence(&self) -> Result<u32, LinuxKernelDrmError> {
+        let crtc_index = self
+            .scanout_crtc_index
+            .ok_or(LinuxKernelDrmError::VblankNotConfigured)?;
+        let maximum_index = DRM_VBLANK_HIGH_CRTC_MASK >> DRM_VBLANK_HIGH_CRTC_SHIFT;
+        if crtc_index > maximum_index {
+            return Err(LinuxKernelDrmError::VblankCrtcIndexOutOfRange { crtc_index });
+        }
+        let mut request = DrmWaitVblank {
+            request_type: DRM_VBLANK_RELATIVE | (crtc_index << DRM_VBLANK_HIGH_CRTC_SHIFT),
+            sequence: 0,
+            ..DrmWaitVblank::default()
+        };
+        ioctl_mut(
+            self.fd()?,
+            DRM_IOCTL_WAIT_VBLANK,
+            &mut request,
+            "DRM_IOCTL_WAIT_VBLANK(current sequence)",
+        )?;
+        Ok(request.sequence)
     }
 
     /// Copy the most recently completed writeback result into tight XR24.
@@ -277,7 +308,7 @@ impl LinuxKernelDrm {
         let result = unsafe {
             libc::ioctl(
                 fd,
-                DRM_IOCTL_MODE_ATOMIC as libc::c_ulong,
+                DRM_IOCTL_MODE_ATOMIC as IoctlRequest,
                 &mut request as *mut DrmModeAtomic,
             )
         };
@@ -320,7 +351,7 @@ impl LinuxKernelDrm {
         let restore_result = unsafe {
             libc::ioctl(
                 fd,
-                DRM_IOCTL_MODE_ATOMIC as libc::c_ulong,
+                DRM_IOCTL_MODE_ATOMIC as IoctlRequest,
                 &mut request as *mut DrmModeAtomic,
             )
         };
@@ -828,6 +859,7 @@ impl LinuxKernelDrm {
         self.pending_fences.clear();
         self.out_fence_property_id = None;
         self.completed_scanout_slot = None;
+        self.scanout_crtc_index = None;
         self.scanout_connector_id = None;
         self.scanout_connector_crtc_property_id = None;
         let cleanup_error = self.cleanup_writeback();
@@ -974,6 +1006,7 @@ impl KernelDrm for LinuxKernelDrm {
             DRM_FORMAT_MOD_LINEAR,
         );
         self.out_fence_property_id = Some(crtc[2]);
+        self.scanout_crtc_index = Some(crtc_index as u32);
         self.scanout_connector_id = Some(route.connector_id());
         self.scanout_connector_crtc_property_id = Some(connector_crtc_id);
         Ok(attestation)
@@ -1185,7 +1218,7 @@ impl KernelDrm for LinuxKernelDrm {
         let result = unsafe {
             libc::ioctl(
                 fd,
-                DRM_IOCTL_MODE_ATOMIC as libc::c_ulong,
+                DRM_IOCTL_MODE_ATOMIC as IoctlRequest,
                 &mut ioctl_request as *mut DrmModeAtomic,
             )
         };
@@ -1618,7 +1651,7 @@ fn ioctl_mut<T>(
 ) -> Result<(), LinuxKernelDrmError> {
     // SAFETY: each caller pairs the request code with its exact repr(C) UAPI
     // value, keeps that value live and writable, and owns `fd` for this call.
-    let result = unsafe { libc::ioctl(fd, request as libc::c_ulong, value as *mut T) };
+    let result = unsafe { libc::ioctl(fd, request as IoctlRequest, value as *mut T) };
     if result == 0 {
         Ok(())
     } else {
@@ -1633,7 +1666,7 @@ fn ioctl_no_arg(
 ) -> Result<(), LinuxKernelDrmError> {
     // SAFETY: this exact DRM request has no argument and `fd` is owned by the
     // adapter for the duration of the call.
-    let result = unsafe { libc::ioctl(fd, request as libc::c_ulong, 0 as libc::c_ulong) };
+    let result = unsafe { libc::ioctl(fd, request as IoctlRequest, 0 as libc::c_ulong) };
     if result == 0 {
         Ok(())
     } else {

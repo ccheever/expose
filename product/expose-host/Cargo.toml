@@ -11,6 +11,10 @@ path = "src/lib.rs"
 name = "expose-host"
 path = "src/main.rs"
 
+[features]
+default = ["window"]
+window = ["dep:expose-backend-window"]
+
 [dependencies]
 expose-scene = { path = "../scene" }
 expose-input = { path = "../input" }
@@ -19,5 +23,5 @@ expose-backend-headless = { path = "../backend-headless" }
 expose-backend-drm = { path = "../backend-drm" }
 expose-backend-drm-linux = { path = "../backend-drm-linux" }
 expose-backend-drm-linux-sys = { path = "../backend-drm-linux-sys" }
-expose-backend-window = { path = "../backend-window" }
+expose-backend-window = { path = "../backend-window", optional = true }
 expose-metrics = { path = "../metrics" }

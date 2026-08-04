@@ -83,6 +83,10 @@ Important optional environment:
                             Role-force retry interval in poll ticks. Defaults to 5.
   NATIVE_INIT_STAGE0_PAYLOAD
                             Set to 1 to embed /expose-tool and /expose-rc, then run them in the control loop.
+  NATIVE_INIT_STAGE0_DRM_PRESENTER
+                            Set to 1 to embed a prebuilt static AArch64 Rust presenter at /expose-drm-presenter.
+  STAGE0_DRM_PRESENTER_BINARY
+                            Required with NATIVE_INIT_STAGE0_DRM_PRESENTER=1. Path to the prebuilt presenter.
   STAGE0_CONTROL_SECONDS   Control-loop duration. Defaults to 8.
   STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS
                             Optional pre-payload USB-control settle window. Defaults to 0.
@@ -213,6 +217,8 @@ NATIVE_INIT_STAGE0_DISPLAY_SUPPLIER_BIND_DIAG="${NATIVE_INIT_STAGE0_DISPLAY_SUPP
 NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS="${NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS:-0}"
 STAGE0_USB_ROLE_FORCE_INTERVAL="${STAGE0_USB_ROLE_FORCE_INTERVAL:-5}"
 NATIVE_INIT_STAGE0_PAYLOAD="${NATIVE_INIT_STAGE0_PAYLOAD:-0}"
+NATIVE_INIT_STAGE0_DRM_PRESENTER="${NATIVE_INIT_STAGE0_DRM_PRESENTER:-0}"
+STAGE0_DRM_PRESENTER_BINARY="${STAGE0_DRM_PRESENTER_BINARY:-}"
 STAGE0_CONTROL_SECONDS="${STAGE0_CONTROL_SECONDS:-8}"
 STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS="${STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS:-0}"
 STAGE0_PAYLOAD_SOURCE_DIR="$REPO_ROOT/src/phase0/nothing-builtin-init/payload"
@@ -235,6 +241,14 @@ if [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" = "1" ] && [ "$NATIVE_INIT_STAGE0_STORA
 fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ] && [ "$NATIVE_INIT_STAGE0_CONTROL_PLANE" != "1" ]; then
     echo "ERROR: NATIVE_INIT_STAGE0_PAYLOAD requires NATIVE_INIT_STAGE0_CONTROL_PLANE=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ] && [ "$NATIVE_INIT_STAGE0_PAYLOAD" != "1" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_DRM_PRESENTER requires NATIVE_INIT_STAGE0_PAYLOAD=1" >&2
+    exit 1
+fi
+if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ] && [ -z "$STAGE0_DRM_PRESENTER_BINARY" ]; then
+    echo "ERROR: NATIVE_INIT_STAGE0_DRM_PRESENTER requires STAGE0_DRM_PRESENTER_BINARY" >&2
     exit 1
 fi
 if [ "$NATIVE_INIT_STAGE0_POLL_NO_HANDOFF" = "1" ] &&
@@ -397,6 +411,9 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     require_file "$STAGE0_PAYLOAD_TOOL_SOURCE"
     require_file "$STAGE0_PAYLOAD_RC"
 fi
+if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+    require_file "$STAGE0_DRM_PRESENTER_BINARY"
+fi
 require_file "$STOCK_BOOT_IMAGE"
 require_dir "$KERNEL_BASE_DIR"
 require_file "$KERNEL_CONFIG"
@@ -538,6 +555,7 @@ STAGE0_PAYLOAD_BUILD_DIR="$OUTPUT_DIR/payload"
 STAGE0_PAYLOAD_TOOL_BINARY="$STAGE0_PAYLOAD_BUILD_DIR/expose-tool"
 STAGE0_PAYLOAD_RC_BUILD="$STAGE0_PAYLOAD_BUILD_DIR/expose-rc"
 STAGE0_PAYLOAD_MANIFEST="$OUTPUT_DIR/stage0-payload.manifest"
+STAGE0_DRM_PRESENTER_BUILD_BINARY="$STAGE0_PAYLOAD_BUILD_DIR/expose-drm-presenter"
 
 case "$INITRAMFS_ROOT" in
     "$EXPOSE_BUILD_ROOT"/initramfs/*/root)
@@ -1689,6 +1707,10 @@ sha256sum "$NATIVE_INIT_BINARY" >"$NATIVE_INIT_BUILD_DIR/expose-init.sha256"
     echo "native_init_stage0_pre_keyboard_status=$NATIVE_INIT_STAGE0_PRE_KEYBOARD_STATUS"
     echo "stage0_usb_role_force_interval=$STAGE0_USB_ROLE_FORCE_INTERVAL"
     echo "native_init_stage0_payload=$NATIVE_INIT_STAGE0_PAYLOAD"
+    if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+        echo "native_init_stage0_drm_presenter=1"
+        echo "stage0_drm_presenter_binary=$STAGE0_DRM_PRESENTER_BINARY"
+    fi
     echo "stage0_payload_source_dir=${STAGE0_PAYLOAD_SOURCE_DIR#$REPO_ROOT/}"
     echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
     echo "stage0_payload_rc=${STAGE0_PAYLOAD_RC#$REPO_ROOT/}"
@@ -1754,10 +1776,29 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
 
     install -m 0644 "$STAGE0_PAYLOAD_RC" "$STAGE0_PAYLOAD_RC_BUILD"
     sha256sum "$STAGE0_PAYLOAD_RC_BUILD" >"$STAGE0_PAYLOAD_BUILD_DIR/expose-rc.sha256"
+    if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+        install -m 0755 "$STAGE0_DRM_PRESENTER_BINARY" "$STAGE0_DRM_PRESENTER_BUILD_BINARY"
+        file "$STAGE0_DRM_PRESENTER_BUILD_BINARY" |
+            tee "$STAGE0_PAYLOAD_BUILD_DIR/expose-drm-presenter.file.txt"
+        if ! file "$STAGE0_DRM_PRESENTER_BUILD_BINARY" | grep -q 'ARM aarch64'; then
+            echo "ERROR: Stage0 DRM presenter is not an AArch64 binary: $STAGE0_DRM_PRESENTER_BUILD_BINARY" >&2
+            exit 1
+        fi
+        if ! file "$STAGE0_DRM_PRESENTER_BUILD_BINARY" | grep -q 'statically linked'; then
+            echo "ERROR: Stage0 DRM presenter is not statically linked: $STAGE0_DRM_PRESENTER_BUILD_BINARY" >&2
+            exit 1
+        fi
+        sha256sum "$STAGE0_DRM_PRESENTER_BUILD_BINARY" \
+            >"$STAGE0_PAYLOAD_BUILD_DIR/expose-drm-presenter.sha256"
+    fi
     {
         echo "stage0_payload_tool_source=${STAGE0_PAYLOAD_TOOL_SOURCE#$REPO_ROOT/}"
         echo "stage0_payload_rc_source=${STAGE0_PAYLOAD_RC#$REPO_ROOT/}"
         echo "stage0_payload_rc_build=$STAGE0_PAYLOAD_RC_BUILD"
+        if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+            echo "stage0_drm_presenter_binary=$STAGE0_DRM_PRESENTER_BINARY"
+            echo "stage0_drm_presenter_sha256=$(sha256sum "$STAGE0_DRM_PRESENTER_BUILD_BINARY" | awk '{ print $1 }')"
+        fi
         printf 'payload_cflags='
         printf ' %q' "${PAYLOAD_CFLAGS[@]}"
         printf '\n'
@@ -1783,6 +1824,12 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
             "0644" \
             "$(sha256sum "$STAGE0_PAYLOAD_RC_BUILD" | awk '{ print $1 }')" \
             "expose-rc"
+        if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+            printf 'initramfs_file %s %s %s\n' \
+                "0755" \
+                "$(sha256sum "$STAGE0_DRM_PRESENTER_BUILD_BINARY" | awk '{ print $1 }')" \
+                "expose-drm-presenter"
+        fi
     } >"$STAGE0_PAYLOAD_MANIFEST"
 fi
 
@@ -1802,6 +1849,10 @@ fi
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     install -m 0755 "$STAGE0_PAYLOAD_TOOL_BINARY" "$INITRAMFS_ROOT/expose-tool"
     install -m 0644 "$STAGE0_PAYLOAD_RC_BUILD" "$INITRAMFS_ROOT/expose-rc"
+    if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+        install -m 0755 "$STAGE0_DRM_PRESENTER_BUILD_BINARY" \
+            "$INITRAMFS_ROOT/expose-drm-presenter"
+    fi
 fi
 if [ "$NATIVE_INIT_STAGE0_LOAD_VENDOR_MODULES" = "1" ]; then
     # @ref LLP 0137#stock-kmi-kernel-module-contract — copy exactly the
@@ -1918,6 +1969,10 @@ sha256sum "$INITRAMFS_ROOT/expose-init" >"$OUTPUT_DIR/initramfs-expose-init.sha2
 if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     sha256sum "$INITRAMFS_ROOT/expose-tool" >"$OUTPUT_DIR/initramfs-expose-tool.sha256"
     sha256sum "$INITRAMFS_ROOT/expose-rc" >"$OUTPUT_DIR/initramfs-expose-rc.sha256"
+    if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+        sha256sum "$INITRAMFS_ROOT/expose-drm-presenter" \
+            >"$OUTPUT_DIR/initramfs-expose-drm-presenter.sha256"
+    fi
 fi
 echo "Building source-kernel boot image"
 LABEL="$LABEL" \
@@ -1963,5 +2018,8 @@ if [ "$NATIVE_INIT_STAGE0_PAYLOAD" = "1" ]; then
     echo "  payload_tool=$STAGE0_PAYLOAD_TOOL_BINARY"
     echo "  payload_rc=$STAGE0_PAYLOAD_RC_BUILD"
     echo "  payload_manifest=$STAGE0_PAYLOAD_MANIFEST"
+    if [ "$NATIVE_INIT_STAGE0_DRM_PRESENTER" = "1" ]; then
+        echo "  drm_presenter=$STAGE0_DRM_PRESENTER_BUILD_BINARY"
+    fi
 fi
 echo "  initramfs_root=$INITRAMFS_ROOT"
