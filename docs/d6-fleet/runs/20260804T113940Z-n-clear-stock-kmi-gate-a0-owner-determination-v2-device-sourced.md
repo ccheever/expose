@@ -252,6 +252,32 @@ Non-sink persistent and raw writes remain disallowed, and durable writes
 remain confined to the declared sinks. Flashing being in scope does not make
 arbitrary partition writes in scope.
 
+#### Correction 2026-08-04: this field cannot authorize a flash during the item-12 qualification run
+
+`boot_chain_flash_allowed: true` above was recorded without checking it
+against the governing Accepted LLP. It conflicts, and the LLP wins.
+
+> `llp/0137…:557-559` — "**Qualification runs may not write boot-chain
+> partitions:** any persistent or raw sink must first satisfy LLP 0138
+> Workstream B items 1–11 and the imported LLP 0134 destructive-write rules."
+
+The checked-in qualification capsule template is built around the same rule:
+`no_flash: true`
+(`…n-clear-stock-kmi-item-12-qualification-run-capsule.template.yaml:393`), a
+stop condition on "any command contains fastboot flash" (`:1114`), and `:1126`
+— "It is attended, temporary-boot, non-credit, and no-flash."
+
+A Gate A-0 field is not a mechanism for amending an Accepted LLP. So the
+owner's flash authorization is scoped to **artifact acquisition and
+rebaseline work** — EDL/Firehose readback from N-CLEAR, or a `2603231635` A/B
+rebaseline under its own determination. **The item-12 qualification run itself
+remains no-flash** unless and until LLP 0137 is amended by its own process.
+
+This costs nothing in practice: flashing does not advance any of the six
+engineering preconditions. Every sink requirement concerns DRAM retention
+across a warm reset within one power cycle, not storage persistence, and the
+qualification kernel was always deliverable by `fastboot boot`.
+
 **Risk acceptance is not fact substitution.** These remain unmet engineering
 preconditions, not risk appetite. Accepting risk does not make an unproven
 write location safe:
