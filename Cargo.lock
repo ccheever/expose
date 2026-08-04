@@ -61,6 +61,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "expose-backend-drm-linux-sys"
+version = "0.1.0"
+dependencies = [
+ "expose-backend-drm-linux",
+ "libc",
+]
+
+[[package]]
 name = "expose-backend-headless"
 version = "0.1.0"
 dependencies = [

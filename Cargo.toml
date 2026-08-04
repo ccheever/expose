@@ -11,6 +11,7 @@ members = [
     "product/backend-headless",
     "product/backend-drm",
     "product/backend-drm-linux",
+    "product/backend-drm-linux-sys",
     "product/backend-window",
     "product/metrics",
     "product/expose-host",
