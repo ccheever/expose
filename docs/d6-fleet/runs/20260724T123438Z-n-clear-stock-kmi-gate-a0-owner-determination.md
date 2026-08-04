@@ -368,6 +368,45 @@ this record non-authorizing.
    writes, kernel/reset/retained-memory residual risks, and recovery limits,
    then affirm and sign?
 
+## Owner answers received
+
+Answers recorded as they arrive. This section does not sign the record and
+does not make it authorizing; groups still marked pending keep it
+non-authorizing under the rule stated above.
+
+### Group 3 — Provider and evidence policy: ANSWERED 2026-08-04 (provisional)
+
+Charlie's words: "AI providers can see whatever firmware derived bytes they
+want as far as i'm concerned for now."
+
+Recorded as: artifact bytes, derived text, and derived evidence are
+`authorized` for the named people, tools, models, and providers already in use
+on this project, for analysis and processing.
+
+Two boundaries this answer does **not** cross, because it was not asked about
+them and they are separable decisions:
+
+1. **Processing is not publication.** Sending bytes to a provider for analysis
+   is distinct from publishing them. `roms-etc/` is gitignored
+   (`.gitignore:170`), which is the project's existing line between the two.
+   That line stays until an owner says otherwise: no firmware bytes or
+   verbatim firmware-derived blobs get committed to a repository that pushes
+   to GitHub, and no evidence artifact publishes them.
+2. **Processing is not redistribution rights.** LLP 0137 still requires
+   per-module source/license/provenance/redistribution classification, and
+   distribution above Tier 1 still requires either redistribution rights or
+   user extraction plus GPLv2 corresponding-source review. This answer does
+   not satisfy that and does not waive it.
+
+Marked **provisional** because the owner said "for now." Revisit before any
+public evidence claim, release, or third-party handoff.
+
+### Groups 1, 2, 4, 5, 6 — pending
+
+Scope; source/terms/rights basis; legacy-evidence treatment; second operator
+versus `single_operator`; and risk acceptance plus signature all remain
+unanswered.
+
 ## Owner review and signature
 
 ```yaml
