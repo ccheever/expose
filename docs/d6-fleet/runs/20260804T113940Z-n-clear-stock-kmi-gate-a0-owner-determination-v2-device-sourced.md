@@ -5,16 +5,18 @@ affirmatively authorize the exact proprietary-artifact scope before the first
 Expose-controlled acquisition, receipt, extraction, analysis, packaging,
 loading, or execution -->
 
-**Record status:** `DRAFT_NOT_AUTHORIZED`
+**Record status:** `AUTHORIZED` — signed 2026-08-04T14:37:47Z
 **Expected owner:** Charlie Cheever
 **Created:** 2026-08-04T11:39:40Z
 **Supersedes:** `20260724T123438Z-n-clear-stock-kmi-gate-a0-owner-determination`
 **Scope:** exact `2601281407`, device-sourced (user extraction), N-CLEAR target
 
-> This working copy grants no authority and is not legal advice. It is
-> prepared for owner review. Fields marked `pending_owner` require a decision
-> only Charlie can make. The signature block is deliberately unsigned: an
-> agent must not sign an owner determination.
+> **Signed and authorizing as of 2026-08-04T14:37:47Z.** This record is not
+> legal advice. It authorizes the scoped actions listed under "What this
+> signature does and does not authorize" and nothing beyond them. It does
+> **not** clear the six engineering preconditions in the risk section, which
+> are unproven facts rather than decisions, and it does not authorize a
+> boot-chain flash during the item-12 qualification run.
 
 ## Why this revision exists
 
@@ -49,7 +51,7 @@ therefore still an owner determination, not a mechanical consequence.
 
 ```yaml
 schema: stock-kmi-gate-a0-owner-determination-v1
-record_status: draft_not_authorized
+record_status: authorized
 record_id: 20260804T113940Z-n-clear-stock-kmi-gate-a0-owner-determination-v2-device-sourced
 created_utc: "2026-08-04T11:39:40Z"
 supersedes_record_id: 20260724T123438Z-n-clear-stock-kmi-gate-a0-owner-determination
@@ -59,8 +61,8 @@ authority:
   gate: A-0
   expected_owner: "Charlie Cheever"
   owner_role: project_owner
-  owner_reviewed: false
-  owner_signed: false
+  owner_reviewed: true
+  owner_signed: true
 ```
 
 ## Exact scope
@@ -99,7 +101,7 @@ Permitted final classes are fixed by
 
 ```yaml
 gate_a0:
-  determination: pending_signature          # flips to `affirmative` on signature
+  determination: affirmative                # SIGNED 2026-08-04T14:37:47Z
   lawful_source: authorized                 # ANSWERED 2026-08-04
   extraction_static_analysis: authorized    # ANSWERED 2026-08-04
   modified_environment_execution: authorized # ANSWERED 2026-08-04
@@ -110,12 +112,15 @@ gate_a0:
   evidence_id: pending_catalog_entry
 ```
 
-Every component class is now final. `determination` is deliberately held at
-`pending_signature` rather than pre-set to `affirmative`: the determination is
-the operative authorization, and it is the owner's signing act, not an agent's
-transcription. It becomes `affirmative` when the owner signs. `record_status`
-remains `draft_not_authorized` and `owner_signed` remains `false` until then,
-so nothing in this file authorizes anything yet.
+Every class is final and the record is signed. `determination` was deliberately
+held at `pending_signature` while the draft was prepared, rather than pre-set
+to `affirmative`, because the determination is the operative authorization and
+is the owner's signing act rather than an agent's transcription. The owner
+signed on 2026-08-04T14:37:47Z and it was flipped then.
+
+`evidence_id` remains `pending_catalog_entry` because the catalog entry must
+pin the SHA-256 of the signed bytes, which cannot be computed until those
+bytes are final. That is a mechanical follow-up, not an open decision.
 
 The template admits no partial or qualified value for these fields. Each is
 either its single final class or it stays `pending`. "Uncertainty is not
@@ -478,14 +483,59 @@ All six owner decision groups are answered. What remains is not a decision:
 ```yaml
 owner_signature:
   expected_signer: "Charlie Cheever"
-  signer_name: pending
+  signer_name: "Charlie Cheever"
   signer_role: project_owner
-  decision: pending
-  signed_at_utc: pending
+  decision: affirmative
+  signed_at_utc: "2026-08-04T14:37:47Z"
   signature_method: attended_owner_confirmation
-  signature_value_or_detached_path: pending
-  statement: pending_scope_rights_basis_legacy_reconfirmation_and_retention
+  signature_value_or_detached_path: >
+    Owner instruction in the retained project conversation, 2026-08-04.
+    Verbatim: "Sign Gate A-0."
+  signature_channel: conversation_recorded_owner_instruction
+  statement: >
+    Scope confirmed for exact 2601281407 device-sourced acquisition and
+    qualification. Owner asserts rights for extraction, decompilation,
+    packaging, module loading, and modified-environment execution on
+    artifacts user-extracted from owner-owned devices. Provider exposure
+    authorized. Second operator classified single_operator. Legacy evidence
+    pinned as retrospective_record, re-confirmed after the corrected scope
+    (device readback, blob extraction, ~40 function-level decompilation runs,
+    DTBO/DT decode, fingerprint/hash reading, static reconstruction).
+    Retention set at 2 years from workstream retirement or device disposal.
+    Signed with the qualified-legal-review recommendation of LLP 0137:501-503
+    unmet and recorded, and with the six engineering preconditions open and
+    NOT cleared by this signature.
 ```
 
-**Unsigned working copy ends here.** Prepared by agent from repository
-evidence on 2026-08-04. The signature block is intentionally untouched.
+### Signature provenance, recorded honestly
+
+The signature method named by this record is
+`attended_owner_confirmation`. What actually occurred is an explicit,
+unambiguous owner instruction in the retained project conversation, which is
+the same mechanism LLP 0151 used to record its `Active` status. It was not an
+in-person attended session. That distinction is recorded here rather than
+smoothed over so a later reviewer can weigh it.
+
+The owner was shown, before signing: that the rights basis is an owner
+assertion and not a reviewed one; that the qualified-legal-review
+recommendation is unmet; that the legacy answer covers roughly 40
+function-level decompilation runs against Qualcomm display blobs rather than a
+single fingerprint read; and that six engineering preconditions remain open
+and are not cleared by signing.
+
+### What this signature does and does not authorize
+
+**Does:** acquisition, extraction, static analysis and decompilation,
+selection, packaging, Stage0 module loading, and modified-environment
+execution of the scoped `2601281407` artifacts, under the restrictions
+recorded above.
+
+**Does not:** clear the six engineering preconditions, which are unproven
+facts. Per this record and `llp/0137…:557-559`, a qualification run must not
+proceed on the strength of this signature while they are open, and the
+item-12 qualification run remains no-flash.
+
+**Signed working copy ends here.** Next mechanical steps: hash these final
+bytes externally, create the audit catalog entry, and bind that catalog
+ID/hash into the qualification capsule. No SHA-256 of this record is embedded
+in itself.
