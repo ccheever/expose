@@ -74,6 +74,41 @@ Relevant standing allowance:
 
 ## Candidate routes, cheapest first
 
+> **ROUTE A AUTHORIZED by Charlie on 2026-08-04.** Verbatim: "Authorize route
+> A". Gate A-0 was signed the same day
+> (`docs/d6-fleet/runs/20260804T113940Z-…-v2-device-sourced.md`,
+> `determination: affirmative`), so extraction and static analysis of the
+> resulting artifacts are now authorized.
+>
+> This is the single highest-leverage unblocking task in the item-12 workstream:
+> `super` is absent, so `vendor_dlkm` and `system_dlkm` are absent, so the
+> entire display closure — `msm_drm.ko` and friends — cannot be audited. The
+> compiler rejects that state three independent ways: it cannot hash bytes
+> that are not present; it cannot accept an `absent` declaration for a
+> partition that demonstrably exists; and `modules.load`/`modules.dep`
+> references into those roots will not resolve. **No display manifest compiles
+> today.** This is the only one of the six preconditions that is hard-blocked
+> rather than merely unbuilt.
+>
+> Scope of the authorization: read `super` and `init_boot_a` from **N-SILVER**
+> (`00339362A000940`) over the same Firehose path that produced the
+> 2026-04-14 set. Read-only; no writes; N-CLEAR is not touched.
+>
+> The blocker is not the device and not permission — it is host-side reverse
+> engineering. `NothingFlashTool.exe` references `rawprogram*.xml` /
+> `patch*.xml` / `ReadBack`, but no readable manifest exists in the extracted
+> package, so there is no reviewed way to instruct a `super` readback. The
+> 2026-04-14 session was an interactive GUI partition selection, which is why
+> `init_boot_a` was missed and `super` was never chosen. Solve the manifest
+> surface first (named next steps at `docs/phase0-getting-started.md:472-478`),
+> then the bench work is mechanical.
+>
+> Physical prerequisite: N-SILVER is currently attached to the Minisforum
+> (Linux) and the Firehose path requires the Windows bench. The unit has to be
+> moved before the readback can run.
+>
+> Note `super` is 9 GiB (`0x240000000`); plan storage and transfer time.
+
 **A. Finish the Silver readback (preferred).** Read `init_boot_a` and `super`
 from N-SILVER on the Windows bench, using the same Firehose path that already
 produced the 2026-04-14 set from that exact unit and build. This touches
