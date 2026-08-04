@@ -443,6 +443,47 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "drm-vblank-sequence": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          4
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "queries generic DRM vblank sequence, no wait or commit",
+      "numeric_args": [
+        2
+      ],
+      "offset_arg": null,
+      "out_arg": 3,
+      "risk": "read_only",
+      "uncertain": false
+    },
+    "drm-vblank-sequence-sample": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          5
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "bounded 1 Hz generic DRM vblank sequence sampling",
+      "numeric_args": [
+        2,
+        3
+      ],
+      "offset_arg": null,
+      "out_arg": 4,
+      "risk": "read_only",
+      "uncertain": false
+    },
     "drm-visibility-diag": {
       "arity": {
         "kind": "exact",

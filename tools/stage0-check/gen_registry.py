@@ -92,6 +92,18 @@ ANN = {
     "kmsg-grep-quiet-optional": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "drm-inventory": {"risk": RO, "note": "reads DRM resources, no commit"},
     "drm-panel-feature-inventory": {"risk": RO},
+    "drm-vblank-sequence": {
+        "risk": RO,
+        "out_arg": 3,
+        "numeric_args": [2],
+        "note": "queries generic DRM vblank sequence, no wait or commit",
+    },
+    "drm-vblank-sequence-sample": {
+        "risk": RO,
+        "out_arg": 4,
+        "numeric_args": [2, 3],
+        "note": "bounded 1 Hz generic DRM vblank sequence sampling",
+    },
     "drm-visibility-diag": {"risk": RO, "note": "reads plane/crtc props, no commit"},
     "drm-plane-props-diag": {"risk": RO},
     "drm-core-state": {"risk": RO, "out_arg": 3},

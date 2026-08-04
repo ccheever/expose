@@ -119,6 +119,8 @@
 #define EXPOSE_DRM_ACTIVE_SMOKE_CONNECTOR_ID 62
 #define EXPOSE_DRM_ACTIVE_SMOKE_CRTC_ID 164
 #define EXPOSE_DRM_CRTC_BATCH_MAX_PROPS 12
+#define EXPOSE_DRM_VBLANK_MAX_DURATION_SECONDS 3600U
+#define EXPOSE_DRM_VBLANK_REPORT_BYTES_PER_SAMPLE 256U
 #define EXPOSE_PAYLOAD_ACM_DEV "/dev/ttyGS0"
 #define EXPOSE_PAYLOAD_ACM_SYSFS_DEV "/sys/class/tty/ttyGS0/dev"
 #define EXPOSE_PAYLOAD_HID_DEV "/dev/hidg0"
@@ -7131,7 +7133,13 @@ static int keyboard_shell_read_marker_value(const char *path, char *value,
         cursor = line_end + 1;
     }
     if (strchr(buffer, '\n') == 0 && strchr(buffer, '=') == 0) {
-        snprintf(value, value_size, "%s", buffer);
+        size_t copy_len = strlen(buffer);
+
+        if (copy_len >= value_size) {
+            copy_len = value_size - 1;
+        }
+        memcpy(value, buffer, copy_len);
+        value[copy_len] = '\0';
         return 0;
     }
     errno = ENOENT;
@@ -11483,6 +11491,54 @@ static int drm_queue_wait_vblank_event(int fd, const char *phase,
     return 0;
 }
 
+struct drm_vblank_sequence_sample {
+    uint32_t sequence;
+    long timestamp_sec;
+    long timestamp_usec;
+};
+
+static int drm_vblank_request_type_for_pipe(uint32_t pipe,
+        uint32_t *request_type_out) {
+    uint32_t max_high_crtc =
+        _DRM_VBLANK_HIGH_CRTC_MASK >> _DRM_VBLANK_HIGH_CRTC_SHIFT;
+    uint32_t request_type = _DRM_VBLANK_RELATIVE;
+
+    if (pipe > max_high_crtc) {
+        errno = ERANGE;
+        return -1;
+    }
+    if (pipe == 1) {
+        request_type |= _DRM_VBLANK_SECONDARY;
+    } else if (pipe > 1) {
+        request_type |=
+            (pipe << _DRM_VBLANK_HIGH_CRTC_SHIFT) &
+            _DRM_VBLANK_HIGH_CRTC_MASK;
+    }
+    *request_type_out = request_type;
+    return 0;
+}
+
+static int drm_query_vblank_sequence(int fd, uint32_t request_type,
+        struct drm_vblank_sequence_sample *sample_out) {
+    union drm_wait_vblank vblank;
+    int saved_errno;
+
+    memset(&vblank, 0, sizeof(vblank));
+    vblank.request.type = request_type;
+    vblank.request.sequence = 0;
+    if (ioctl(fd, DRM_IOCTL_WAIT_VBLANK, &vblank) != 0) {
+        saved_errno = errno;
+        memset(sample_out, 0, sizeof(*sample_out));
+        errno = saved_errno;
+        return -1;
+    }
+
+    sample_out->sequence = vblank.reply.sequence;
+    sample_out->timestamp_sec = (long)vblank.reply.tval_sec;
+    sample_out->timestamp_usec = (long)vblank.reply.tval_usec;
+    return 0;
+}
+
 static void drm_msm_drain_events(int fd, const char *phase, int timeout_ms,
         int max_events) {
     struct pollfd pfd;
@@ -14988,6 +15044,291 @@ static int drm_create_smoke_buffer(int fd, const struct drm_mode_modeinfo *mode,
         kmsgf("event=payload_drm_buffer_step step=msync_done");
     }
     return 0;
+}
+
+// @ref LLP 0120#d3-display-up-per-lane - generic vblank sequence is the non-vendor scanout counter.
+static int cmd_drm_vblank_sequence(int line_number, char **argv,
+        int sampling) {
+    const char *label = argv[0];
+    const char *card_path = argv[1];
+    const char *out_path = sampling ? argv[4] : argv[3];
+    const char *step = "start";
+    struct text_buffer report;
+    size_t duration_seconds = 0;
+    size_t report_capacity;
+    size_t sample_index;
+    size_t successful_samples = 0;
+    size_t failed_samples = 0;
+    size_t first_success_index = 0;
+    size_t last_success_index = 0;
+    uint32_t crtc_id;
+    uint32_t pipe = 0;
+    uint32_t request_type = 0;
+    uint32_t previous_sequence = 0;
+    uint32_t first_sequence = 0;
+    uint32_t last_sequence = 0;
+    int previous_valid = 0;
+    int first_success_valid = 0;
+    int fd = -1;
+    int result = -1;
+    int saved_errno = 0;
+
+    memset(&report, 0, sizeof(report));
+    if (parse_u32(argv[2], &crtc_id) != 0 ||
+            (sampling &&
+             (parse_size(argv[3], &duration_seconds,
+                  EXPOSE_DRM_VBLANK_MAX_DURATION_SECONDS) != 0 ||
+              duration_seconds == 0))) {
+        kmsgf("event=payload_arg_failed line=%d command=%s crtc_arg=%s duration_arg=%s",
+            line_number,
+            sampling ? "drm-vblank-sequence-sample" : "drm-vblank-sequence",
+            argv[2], sampling ? argv[3] : "one-shot");
+        payload_acm_markerf("event=payload_arg_failed line=%d command=%s",
+            line_number,
+            sampling ? "drm-vblank-sequence-sample" : "drm-vblank-sequence");
+        return -1;
+    }
+
+    report_capacity = 2048 + (duration_seconds + 1) *
+        EXPOSE_DRM_VBLANK_REPORT_BYTES_PER_SAMPLE;
+    if (text_buffer_init(&report, report_capacity) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_drm_vblank_sequence_failed line=%d label=%s step=report_alloc errno=%d",
+            line_number, label, saved_errno);
+        errno = saved_errno;
+        return -1;
+    }
+
+    kmsgf("event=payload_drm_vblank_sequence_begin line=%d label=%s mode=%s card=%s crtc=%u duration_seconds=%zu",
+        line_number, label, sampling ? "sample" : "one_shot", card_path,
+        crtc_id, duration_seconds);
+    payload_acm_markerf("event=payload_drm_vblank_sequence_begin label=%s mode=%s card=%s crtc=%u duration_seconds=%zu",
+        label, sampling ? "sample" : "one_shot", card_path, crtc_id,
+        duration_seconds);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_vblank_sequence_begin label=%s mode=%s crtc=%u duration_seconds=%zu",
+        label, sampling ? "sample" : "one_shot", crtc_id,
+        duration_seconds);
+#endif
+    text_buffer_appendf(&report,
+        "label=%s\nmode=%s\ncard=%s\ncrtc=%u\nduration_seconds=%zu\n",
+        label, sampling ? "sample" : "one_shot", card_path, crtc_id,
+        duration_seconds);
+
+    step = "open";
+    fd = open(card_path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+    step = "resolve_pipe";
+    if (drm_find_crtc_index_by_id(fd, crtc_id, &pipe) != 0) {
+        saved_errno = errno;
+        goto out;
+    }
+
+    step = "encode_pipe";
+    if (drm_vblank_request_type_for_pipe(pipe, &request_type) != 0) {
+        saved_errno = errno;
+        goto out;
+    }
+    kmsgf("event=payload_drm_vblank_sequence_resolved label=%s crtc=%u pipe=%u mapping=resources_crtc_position request_type=0x%x",
+        label, crtc_id, pipe, request_type);
+    payload_acm_markerf("event=payload_drm_vblank_sequence_resolved label=%s crtc=%u pipe=%u mapping=resources_crtc_position request_type=0x%x",
+        label, crtc_id, pipe, request_type);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_drm_vblank_sequence_resolved label=%s crtc=%u pipe=%u request_type=0x%x",
+        label, crtc_id, pipe, request_type);
+#endif
+    text_buffer_appendf(&report,
+        "pipe=%u\npipe_mapping=resources_crtc_position\nrequest_type=0x%x\n",
+        pipe, request_type);
+
+    step = "query";
+    for (sample_index = 0; sample_index <= duration_seconds; sample_index++) {
+        struct drm_vblank_sequence_sample sample;
+        uint32_t delta = 0;
+        int delta_valid;
+
+        if (sample_index > 0) {
+            sleep(1);
+        }
+        if (drm_query_vblank_sequence(fd, request_type, &sample) != 0) {
+            const char *hint;
+
+            saved_errno = errno;
+            failed_samples++;
+            previous_valid = 0;
+            hint = saved_errno == EINVAL ?
+                "pipe_index_wrong_or_vblank_disabled" : "none";
+            kmsgf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ioctl_failed sequence=unavailable delta=unavailable errno=%d hint=%s",
+                label, sample_index, sample_index, crtc_id, pipe,
+                saved_errno, hint);
+            payload_acm_markerf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ioctl_failed sequence=unavailable delta=unavailable errno=%d hint=%s",
+                label, sample_index, sample_index, crtc_id, pipe,
+                saved_errno, hint);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu crtc=%u pipe=%u result=ioctl_failed errno=%d hint=%s",
+                label, sample_index, crtc_id, pipe, saved_errno, hint);
+#endif
+            text_buffer_appendf(&report,
+                "sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ioctl_failed sequence=unavailable delta=unavailable errno=%d hint=%s\n",
+                sample_index, sample_index, crtc_id, pipe, saved_errno,
+                hint);
+            continue;
+        }
+
+        delta_valid = previous_valid;
+        if (delta_valid) {
+            delta = sample.sequence - previous_sequence;
+        }
+        if (!first_success_valid) {
+            first_success_valid = 1;
+            first_success_index = sample_index;
+            first_sequence = sample.sequence;
+        }
+        last_success_index = sample_index;
+        last_sequence = sample.sequence;
+        successful_samples++;
+        if (delta_valid) {
+            kmsgf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ok sequence=%u delta=%u timestamp_sec=%ld timestamp_usec=%ld errno=0",
+                label, sample_index, sample_index, crtc_id, pipe,
+                sample.sequence, delta, sample.timestamp_sec,
+                sample.timestamp_usec);
+            payload_acm_markerf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ok sequence=%u delta=%u timestamp_sec=%ld timestamp_usec=%ld errno=0",
+                label, sample_index, sample_index, crtc_id, pipe,
+                sample.sequence, delta, sample.timestamp_sec,
+                sample.timestamp_usec);
+            text_buffer_appendf(&report,
+                "sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ok sequence=%u delta=%u timestamp_sec=%ld timestamp_usec=%ld errno=0\n",
+                sample_index, sample_index, crtc_id, pipe, sample.sequence,
+                delta, sample.timestamp_sec, sample.timestamp_usec);
+        } else {
+            kmsgf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ok sequence=%u delta=unavailable timestamp_sec=%ld timestamp_usec=%ld errno=0",
+                label, sample_index, sample_index, crtc_id, pipe,
+                sample.sequence, sample.timestamp_sec, sample.timestamp_usec);
+            payload_acm_markerf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ok sequence=%u delta=unavailable timestamp_sec=%ld timestamp_usec=%ld errno=0",
+                label, sample_index, sample_index, crtc_id, pipe,
+                sample.sequence, sample.timestamp_sec, sample.timestamp_usec);
+            text_buffer_appendf(&report,
+                "sample=%zu elapsed_seconds=%zu crtc=%u pipe=%u result=ok sequence=%u delta=unavailable timestamp_sec=%ld timestamp_usec=%ld errno=0\n",
+                sample_index, sample_index, crtc_id, pipe, sample.sequence,
+                sample.timestamp_sec, sample.timestamp_usec);
+        }
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_vblank_sequence_sample label=%s sample=%zu crtc=%u pipe=%u result=ok sequence=%u delta_valid=%d delta=%u",
+            label, sample_index, crtc_id, pipe, sample.sequence,
+            delta_valid, delta);
+#endif
+        previous_sequence = sample.sequence;
+        previous_valid = 1;
+    }
+    result = 0;
+
+out:
+    if (result != 0) {
+        kmsgf("event=payload_drm_vblank_sequence_failed line=%d label=%s step=%s crtc=%u errno=%d",
+            line_number, label, step, crtc_id, saved_errno);
+        payload_acm_markerf("event=payload_drm_vblank_sequence_failed label=%s step=%s crtc=%u errno=%d",
+            label, step, crtc_id, saved_errno);
+        text_buffer_appendf(&report,
+            "summary result=failed step=%s crtc=%u pipe=unresolved advanced=unknown total_delta=unavailable successful_samples=%zu failed_samples=%zu errno=%d\n",
+            step, crtc_id, successful_samples, failed_samples, saved_errno);
+    } else if (sampling && successful_samples >= 2) {
+        uint32_t total_delta = last_sequence - first_sequence;
+        const char *advanced = total_delta != 0 ? "yes" : "no";
+        const char *window_complete =
+            failed_samples == 0 && first_success_index == 0 &&
+            last_success_index == duration_seconds ?
+            "yes" : "no";
+
+        kmsgf("event=payload_drm_vblank_sequence_summary label=%s crtc=%u pipe=%u duration_seconds=%zu successful_samples=%zu failed_samples=%zu first_sample=%zu last_sample=%zu window_complete=%s advanced=%s total_delta=%u",
+            label, crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, first_success_index, last_success_index,
+            window_complete, advanced, total_delta);
+        payload_acm_markerf("event=payload_drm_vblank_sequence_summary label=%s crtc=%u pipe=%u duration_seconds=%zu successful_samples=%zu failed_samples=%zu window_complete=%s advanced=%s total_delta=%u",
+            label, crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, window_complete, advanced, total_delta);
+        payload_hid_markerf("vblank crtc=%u pipe=%u advanced=%s delta=%u",
+            crtc_id, pipe, advanced, total_delta);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_vblank_sequence_summary label=%s crtc=%u pipe=%u duration_seconds=%zu ok=%zu failed=%zu complete=%s advanced=%s total_delta=%u",
+            label, crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, window_complete, advanced, total_delta);
+#endif
+        text_buffer_appendf(&report,
+            "summary result=%s crtc=%u pipe=%u duration_seconds=%zu successful_samples=%zu failed_samples=%zu first_sample=%zu last_sample=%zu window_complete=%s advanced=%s total_delta=%u errno=%d\n",
+            failed_samples == 0 ? "ok" : "partial", crtc_id, pipe,
+            duration_seconds, successful_samples, failed_samples,
+            first_success_index, last_success_index, window_complete,
+            advanced, total_delta, failed_samples == 0 ? 0 : saved_errno);
+    } else if (sampling) {
+        kmsgf("event=payload_drm_vblank_sequence_summary label=%s crtc=%u pipe=%u duration_seconds=%zu successful_samples=%zu failed_samples=%zu window_complete=no advanced=unknown total_delta=unavailable errno=%d",
+            label, crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, saved_errno);
+        payload_acm_markerf("event=payload_drm_vblank_sequence_summary label=%s crtc=%u pipe=%u duration_seconds=%zu successful_samples=%zu failed_samples=%zu advanced=unknown total_delta=unavailable errno=%d",
+            label, crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, saved_errno);
+        payload_hid_markerf("vblank crtc=%u pipe=%u advanced=unknown err=%d",
+            crtc_id, pipe, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_vblank_sequence_summary label=%s crtc=%u pipe=%u duration_seconds=%zu ok=%zu failed=%zu advanced=unknown errno=%d",
+            label, crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, saved_errno);
+#endif
+        text_buffer_appendf(&report,
+            "summary result=insufficient_samples crtc=%u pipe=%u duration_seconds=%zu successful_samples=%zu failed_samples=%zu window_complete=no advanced=unknown total_delta=unavailable errno=%d\n",
+            crtc_id, pipe, duration_seconds, successful_samples,
+            failed_samples, saved_errno);
+    } else if (successful_samples == 1) {
+        kmsgf("event=payload_drm_vblank_sequence_summary label=%s mode=one_shot crtc=%u pipe=%u result=ok sequence=%u advanced=not_sampled errno=0",
+            label, crtc_id, pipe, last_sequence);
+        payload_acm_markerf("event=payload_drm_vblank_sequence_summary label=%s mode=one_shot crtc=%u pipe=%u result=ok sequence=%u errno=0",
+            label, crtc_id, pipe, last_sequence);
+        payload_hid_markerf("vblank_one crtc=%u pipe=%u seq=%u",
+            crtc_id, pipe, last_sequence);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_vblank_sequence_summary label=%s mode=one_shot crtc=%u pipe=%u result=ok sequence=%u errno=0",
+            label, crtc_id, pipe, last_sequence);
+#endif
+        text_buffer_appendf(&report,
+            "summary result=ok mode=one_shot crtc=%u pipe=%u sequence=%u advanced=not_sampled errno=0\n",
+            crtc_id, pipe, last_sequence);
+    } else {
+        kmsgf("event=payload_drm_vblank_sequence_summary label=%s mode=one_shot crtc=%u pipe=%u result=query_failed sequence=unavailable errno=%d",
+            label, crtc_id, pipe, saved_errno);
+        payload_acm_markerf("event=payload_drm_vblank_sequence_summary label=%s mode=one_shot crtc=%u pipe=%u result=query_failed sequence=unavailable errno=%d",
+            label, crtc_id, pipe, saved_errno);
+        payload_hid_markerf("vblank_one crtc=%u pipe=%u fail=%d",
+            crtc_id, pipe, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+        pmsg_markerf("event=payload_drm_vblank_sequence_summary label=%s mode=one_shot crtc=%u pipe=%u result=query_failed errno=%d",
+            label, crtc_id, pipe, saved_errno);
+#endif
+        text_buffer_appendf(&report,
+            "summary result=query_failed mode=one_shot crtc=%u pipe=%u sequence=unavailable errno=%d\n",
+            crtc_id, pipe, saved_errno);
+    }
+
+    if (report.truncated) {
+        kmsgf("event=payload_drm_vblank_sequence_report_truncated label=%s capacity=%zu",
+            label, report.capacity);
+    }
+    if (write_payload_output_file(out_path, report.data, report.length) != 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_write_failed line=%d label=%s path=%s errno=%d",
+            line_number, label, out_path, saved_errno);
+        result = -1;
+    }
+    if (fd >= 0) {
+        (void)close(fd);
+    }
+    text_buffer_free(&report);
+    if (result != 0) {
+        errno = saved_errno;
+    }
+    return result;
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - raw KMS smoke gates D4 keyboard work
@@ -20630,6 +20971,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "kmsg-grep-durable-quiet-optional") == 0 && argc == 5) {
         return cmd_kmsg_grep(line_number, argv, 1, 1, 1);
+    }
+    if (strcmp(command, "drm-vblank-sequence") == 0 && argc == 4) {
+        return cmd_drm_vblank_sequence(line_number, argv, 0);
+    }
+    if (strcmp(command, "drm-vblank-sequence-sample") == 0 && argc == 5) {
+        return cmd_drm_vblank_sequence(line_number, argv, 1);
     }
     if (strcmp(command, "drm-smoke") == 0 && (argc == 5 || argc == 6)) {
         return cmd_drm_smoke(line_number, argc, argv);
