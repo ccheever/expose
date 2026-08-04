@@ -208,6 +208,19 @@ pub struct ScenarioRun {
 /// Apply the scripted fixture and render all timesteps against `backend`,
 /// collecting golden hashes and a metrics report.
 pub fn run_scenario(backend: &mut dyn RenderBackend) -> ScenarioRun {
+    run_scenario_at_size(backend, WIDTH, HEIGHT)
+}
+
+/// Run the same scene fixture against a caller-selected output size.
+///
+/// DRM callers use the exact active mode dimensions; the scene's product
+/// geometry remains unchanged and the headless backend supplies explicit
+/// transparent-black pixels outside its 320x240 fixture bounds.
+pub fn run_scenario_at_size(
+    backend: &mut dyn RenderBackend,
+    width: u32,
+    height: u32,
+) -> ScenarioRun {
     let started = Instant::now();
     let mut metrics = MetricsReport::new(
         HostIdentity::detect(),
@@ -238,13 +251,13 @@ pub fn run_scenario(backend: &mut dyn RenderBackend) -> ScenarioRun {
             .push(t.elapsed().as_micros() as u64);
 
         let t = Instant::now();
-        let frame = backend.render(&scene, WIDTH, HEIGHT);
+        let frame = backend.render(&scene, width, height);
         metrics.frame_render_us.push(t.elapsed().as_micros() as u64);
         frame_hashes.push(frame.sha256_hex());
     }
 
     metrics.memory = MemoryRecord {
-        frame_buffer_bytes: (WIDTH as u64) * (HEIGHT as u64) * 4,
+        frame_buffer_bytes: (width as u64) * (height as u64) * 4,
         scene_layer_count: scene.layer_count() as u64,
     };
 

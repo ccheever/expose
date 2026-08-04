@@ -6,7 +6,8 @@ use expose_backend_drm_linux::{
     AddFramebuffer2Request, AtomicValue, CanonicalMode, ClientCapability, CompletionSlot,
     CreateDumbRequest, DumbBufferAllocation, DumbHandle, FenceReceipt, FramebufferId,
     KernelAttestation, KernelDrm, MapDumbRequest, ModeBlobId, OutFenceCompletion, OutFenceWait,
-    OwnedAtomicRequest, PropertyPins, RoutePins, DRM_MODE_ATOMIC_TEST_ONLY,
+    OwnedAtomicRequest, PropertyPins, RoutePins, DRM_MODE_ATOMIC_ALLOW_MODESET,
+    DRM_MODE_ATOMIC_TEST_ONLY,
 };
 
 use crate::state::{Deadline, MappingView, MonotonicTime, OutFenceCell, PendingSlots};
@@ -15,15 +16,16 @@ use crate::uapi::{
     DrmModeDestroyBlob, DrmModeDestroyDumb, DrmModeFbCmd2, DrmModeGetConnector, DrmModeGetPlane,
     DrmModeGetPlaneRes, DrmModeGetProperty, DrmModeMapDumb, DrmModeModeInfo,
     DrmModeObjGetProperties, DrmSetClientCap, DRM_CLIENT_CAP_ATOMIC,
-    DRM_CLIENT_CAP_UNIVERSAL_PLANES, DRM_IOCTL_DROP_MASTER, DRM_IOCTL_MODE_ADDFB2,
-    DRM_IOCTL_MODE_ATOMIC, DRM_IOCTL_MODE_CREATEPROPBLOB, DRM_IOCTL_MODE_CREATE_DUMB,
-    DRM_IOCTL_MODE_DESTROYPROPBLOB, DRM_IOCTL_MODE_DESTROY_DUMB, DRM_IOCTL_MODE_GETCONNECTOR,
-    DRM_IOCTL_MODE_GETCRTC, DRM_IOCTL_MODE_GETPLANE, DRM_IOCTL_MODE_GETPLANERESOURCES,
-    DRM_IOCTL_MODE_GETPROPERTY, DRM_IOCTL_MODE_GETRESOURCES, DRM_IOCTL_MODE_MAP_DUMB,
-    DRM_IOCTL_MODE_OBJ_GETPROPERTIES, DRM_IOCTL_MODE_RMFB, DRM_IOCTL_SET_CLIENT_CAP,
-    DRM_IOCTL_SET_MASTER, DRM_MODE_OBJECT_CONNECTOR, DRM_MODE_OBJECT_CRTC, DRM_MODE_OBJECT_PLANE,
+    DRM_CLIENT_CAP_UNIVERSAL_PLANES, DRM_CLIENT_CAP_WRITEBACK_CONNECTORS, DRM_IOCTL_DROP_MASTER,
+    DRM_IOCTL_MODE_ADDFB2, DRM_IOCTL_MODE_ATOMIC, DRM_IOCTL_MODE_CREATEPROPBLOB,
+    DRM_IOCTL_MODE_CREATE_DUMB, DRM_IOCTL_MODE_DESTROYPROPBLOB, DRM_IOCTL_MODE_DESTROY_DUMB,
+    DRM_IOCTL_MODE_GETCONNECTOR, DRM_IOCTL_MODE_GETCRTC, DRM_IOCTL_MODE_GETPLANE,
+    DRM_IOCTL_MODE_GETPLANERESOURCES, DRM_IOCTL_MODE_GETPROPBLOB, DRM_IOCTL_MODE_GETPROPERTY,
+    DRM_IOCTL_MODE_GETRESOURCES, DRM_IOCTL_MODE_MAP_DUMB, DRM_IOCTL_MODE_OBJ_GETPROPERTIES,
+    DRM_IOCTL_MODE_RMFB, DRM_IOCTL_SET_CLIENT_CAP, DRM_IOCTL_SET_MASTER, DRM_MODE_OBJECT_CONNECTOR,
+    DRM_MODE_OBJECT_CRTC, DRM_MODE_OBJECT_PLANE,
 };
-use crate::LinuxKernelDrmError;
+use crate::{LinuxKernelDrmError, WritebackPins};
 
 const MAX_QUERY_ITEMS: u32 = 4_096;
 const DRM_FORMAT_MOD_LINEAR: u64 = 0;
@@ -100,7 +102,52 @@ pub struct LinuxKernelDrm {
     owner: Option<OwnedFd>,
     master_acquired: bool,
     out_fence_property_id: Option<u32>,
-    pending_fences: PendingSlots<OwnedFd>,
+    pending_fences: PendingSlots<PendingFences>,
+    writeback_pins: Option<WritebackPins>,
+    writeback_crtc_id: Option<u32>,
+    writeback_dimensions: Option<(u32, u32)>,
+    writeback_buffer: Option<WritebackBuffer>,
+    completed_writeback_slot: Option<u64>,
+    completed_scanout_slot: Option<u64>,
+    scanout_connector_id: Option<u32>,
+    scanout_connector_crtc_property_id: Option<u32>,
+}
+
+struct PendingFences {
+    crtc: OwnedFd,
+}
+
+struct WritebackBuffer {
+    allocation: DumbBufferAllocation,
+    framebuffer: FramebufferId,
+    mapping: LinuxMapping,
+}
+
+/// Tightly packed XR24 bytes returned by a completed writeback job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WritebackCapture {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+    completion_slot: u64,
+}
+
+impl WritebackCapture {
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    pub const fn completion_slot(&self) -> u64 {
+        self.completion_slot
+    }
 }
 
 impl LinuxKernelDrm {
@@ -111,7 +158,181 @@ impl LinuxKernelDrm {
             master_acquired: false,
             out_fence_property_id: None,
             pending_fences: PendingSlots::new(),
+            writeback_pins: None,
+            writeback_crtc_id: None,
+            writeback_dimensions: None,
+            writeback_buffer: None,
+            completed_writeback_slot: None,
+            completed_scanout_slot: None,
+            scanout_connector_id: None,
+            scanout_connector_crtc_property_id: None,
         }
+    }
+
+    /// Attach exact writeback-connector pins before the session starts.
+    pub fn with_writeback(mut self, pins: WritebackPins) -> Self {
+        self.writeback_pins = Some(pins);
+        self
+    }
+
+    /// Copy the most recently completed writeback result into tight XR24.
+    pub fn writeback_capture(&self) -> Result<WritebackCapture, LinuxKernelDrmError> {
+        let completion_slot = self
+            .completed_writeback_slot
+            .ok_or(LinuxKernelDrmError::WritebackNotCompleted)?;
+        let (width, height) = self
+            .writeback_dimensions
+            .ok_or(LinuxKernelDrmError::WritebackNotConfigured)?;
+        let buffer = self
+            .writeback_buffer
+            .as_ref()
+            .ok_or(LinuxKernelDrmError::WritebackNotReady)?;
+        let source_stride = usize::try_from(buffer.allocation.pitch)
+            .map_err(|_| LinuxKernelDrmError::WritebackLayoutOverflow)?;
+        let tight_stride = usize::try_from(width)
+            .ok()
+            .and_then(|width| width.checked_mul(4))
+            .ok_or(LinuxKernelDrmError::WritebackLayoutOverflow)?;
+        let tight_length = tight_stride
+            .checked_mul(height as usize)
+            .ok_or(LinuxKernelDrmError::WritebackLayoutOverflow)?;
+        let mut pixels = vec![0_u8; tight_length];
+        let mapping = buffer.mapping.as_ref();
+        for row in 0..height as usize {
+            let source_start = row
+                .checked_mul(source_stride)
+                .ok_or(LinuxKernelDrmError::WritebackLayoutOverflow)?;
+            let source_end = source_start
+                .checked_add(tight_stride)
+                .ok_or(LinuxKernelDrmError::WritebackLayoutOverflow)?;
+            let destination_start = row * tight_stride;
+            let source = mapping
+                .get(source_start..source_end)
+                .ok_or(LinuxKernelDrmError::WritebackMappingTooSmall)?;
+            pixels[destination_start..destination_start + tight_stride].copy_from_slice(source);
+        }
+        Ok(WritebackCapture {
+            width,
+            height,
+            pixels,
+            completion_slot,
+        })
+    }
+
+    /// Capture the currently presented CRTC through the pinned writeback
+    /// connector, then restore the pinned scanout connector before returning.
+    ///
+    /// vkms exposes its display and writeback encoders as non-clone-compatible.
+    /// The proof path therefore waits for the ordinary presentation, moves the
+    /// still-active CRTC to writeback for one fenced capture, and restores the
+    /// ordinary connector before another presentation can begin.
+    pub fn capture_current_crtc(
+        &mut self,
+        timeout_millis: u32,
+    ) -> Result<WritebackCapture, LinuxKernelDrmError> {
+        let slot = self
+            .completed_scanout_slot
+            .ok_or(LinuxKernelDrmError::WritebackNotReady)?;
+        let pins = self
+            .writeback_pins
+            .ok_or(LinuxKernelDrmError::WritebackNotConfigured)?;
+        let crtc_id = self
+            .writeback_crtc_id
+            .ok_or(LinuxKernelDrmError::WritebackNotConfigured)?;
+        let scanout_connector_id = self
+            .scanout_connector_id
+            .ok_or(LinuxKernelDrmError::WritebackNotConfigured)?;
+        let scanout_crtc_property = self
+            .scanout_connector_crtc_property_id
+            .ok_or(LinuxKernelDrmError::WritebackNotConfigured)?;
+        let framebuffer = self
+            .writeback_buffer
+            .as_ref()
+            .ok_or(LinuxKernelDrmError::WritebackNotReady)?
+            .framebuffer;
+
+        self.completed_writeback_slot = None;
+        self.writeback_buffer
+            .as_mut()
+            .expect("checked as present")
+            .mapping
+            .as_mut()
+            .fill(0);
+
+        let mut fence_cell = OutFenceCell::new();
+        let mut capture = RawAtomicRequest::empty();
+        capture.append_object(scanout_connector_id, &[(scanout_crtc_property, 0)])?;
+        capture.append_object(
+            pins.connector_id(),
+            &[
+                (pins.crtc_id(), u64::from(crtc_id)),
+                (pins.framebuffer_id(), u64::from(framebuffer.get())),
+                (pins.out_fence_ptr(), fence_cell.address()),
+            ],
+        )?;
+        let mut request = capture.ioctl_request(DRM_MODE_ATOMIC_ALLOW_MODESET)?;
+        let fd = self.fd()?;
+        // SAFETY: the raw arrays and one writable fence cell remain live for
+        // this single, non-retried ioctl.
+        let result = unsafe {
+            libc::ioctl(
+                fd,
+                DRM_IOCTL_MODE_ATOMIC as libc::c_ulong,
+                &mut request as *mut DrmModeAtomic,
+            )
+        };
+        if result != 0 {
+            if let Some(written_fd) = fence_cell.take_written() {
+                close_kernel_written_fd(written_fd);
+            }
+            return Err(ioctl_result_error(
+                "DRM_IOCTL_MODE_ATOMIC(writeback capture)",
+                result,
+            ));
+        }
+        let written_fd = fence_cell
+            .take_written()
+            .ok_or(LinuxKernelDrmError::MissingWritebackFence { slot })?;
+        // SAFETY: the successful ioctl returned this nonnegative fd exactly
+        // once into the adapter-owned cell.
+        let fence = unsafe { OwnedFd::from_raw_fd(written_fd) };
+        require_cloexec(
+            &fence,
+            LinuxKernelDrmError::WritebackFenceNotCloexec {
+                slot,
+                fd: written_fd,
+            },
+            "fcntl(F_GETFD) on writeback out-fence",
+        )?;
+
+        let capture_result = wait_one_fence(&fence, slot, timeout_millis);
+        drop(fence);
+
+        let mut restore = RawAtomicRequest::empty();
+        restore.append_object(
+            scanout_connector_id,
+            &[(scanout_crtc_property, u64::from(crtc_id))],
+        )?;
+        restore.append_object(pins.connector_id(), &[(pins.crtc_id(), 0)])?;
+        let mut request = restore.ioctl_request(DRM_MODE_ATOMIC_ALLOW_MODESET)?;
+        // SAFETY: both raw object/property arrays remain live for this one
+        // blocking restoration ioctl.
+        let restore_result = unsafe {
+            libc::ioctl(
+                fd,
+                DRM_IOCTL_MODE_ATOMIC as libc::c_ulong,
+                &mut request as *mut DrmModeAtomic,
+            )
+        };
+        if restore_result != 0 {
+            return Err(ioctl_result_error(
+                "DRM_IOCTL_MODE_ATOMIC(writeback restore)",
+                restore_result,
+            ));
+        }
+        capture_result?;
+        self.completed_writeback_slot = Some(slot);
+        self.writeback_capture()
     }
 
     fn fd(&self) -> Result<RawFd, LinuxKernelDrmError> {
@@ -405,13 +626,217 @@ impl LinuxKernelDrm {
             .collect()
     }
 
+    fn query_blob_bytes(&self, blob_id: u32) -> Result<Vec<u8>, LinuxKernelDrmError> {
+        if blob_id == 0 {
+            return Err(LinuxKernelDrmError::WritebackAttestationMismatch);
+        }
+        let fd = self.fd()?;
+        let mut blob = crate::uapi::DrmModeGetBlob {
+            blob_id,
+            ..crate::uapi::DrmModeGetBlob::default()
+        };
+        ioctl_mut(
+            fd,
+            DRM_IOCTL_MODE_GETPROPBLOB,
+            &mut blob,
+            "DRM_IOCTL_MODE_GETPROPBLOB(length)",
+        )?;
+        checked_query_count("property blob bytes", blob.length)?;
+        let capacity = blob.length;
+        let mut bytes = vec![0_u8; capacity as usize];
+        blob.data = mut_slice_address(&mut bytes);
+        ioctl_mut(
+            fd,
+            DRM_IOCTL_MODE_GETPROPBLOB,
+            &mut blob,
+            "DRM_IOCTL_MODE_GETPROPBLOB(bytes)",
+        )?;
+        verify_query_count("property blob bytes", capacity, blob.length)?;
+        bytes.truncate(blob.length as usize);
+        Ok(bytes)
+    }
+
+    fn attest_writeback(
+        &mut self,
+        resources: &ResourceLists,
+        crtc_id: u32,
+        width: u32,
+        height: u32,
+    ) -> Result<(), LinuxKernelDrmError> {
+        let Some(pins) = self.writeback_pins else {
+            return Ok(());
+        };
+        if !resources.connectors.contains(&pins.connector_id()) {
+            return Err(LinuxKernelDrmError::MissingObject {
+                object: "writeback connector",
+                id: pins.connector_id(),
+            });
+        }
+        let properties =
+            self.query_object_properties(pins.connector_id(), DRM_MODE_OBJECT_CONNECTOR)?;
+        let live_crtc = required_property(
+            &properties,
+            "writeback connector",
+            pins.connector_id(),
+            "CRTC_ID",
+        )?;
+        let live_fb = required_property(
+            &properties,
+            "writeback connector",
+            pins.connector_id(),
+            "WRITEBACK_FB_ID",
+        )?;
+        let live_fence = required_property(
+            &properties,
+            "writeback connector",
+            pins.connector_id(),
+            "WRITEBACK_OUT_FENCE_PTR",
+        )?;
+        let live_formats = required_property(
+            &properties,
+            "writeback connector",
+            pins.connector_id(),
+            "WRITEBACK_PIXEL_FORMATS",
+        )?;
+        if [live_crtc, live_fb, live_fence, live_formats]
+            != [
+                pins.crtc_id(),
+                pins.framebuffer_id(),
+                pins.out_fence_ptr(),
+                pins.pixel_formats(),
+            ]
+        {
+            return Err(LinuxKernelDrmError::WritebackAttestationMismatch);
+        }
+        let format_blob_id = properties
+            .iter()
+            .find(|property| property.id == live_formats)
+            .map(|property| property._value as u32)
+            .ok_or(LinuxKernelDrmError::WritebackAttestationMismatch)?;
+        let bytes = self.query_blob_bytes(format_blob_id)?;
+        let has_xr24 = bytes
+            .chunks_exact(std::mem::size_of::<u32>())
+            .map(|bytes| u32::from_ne_bytes(bytes.try_into().expect("four-byte chunk")))
+            .any(|format| format == u32::from_le_bytes(*b"XR24"));
+        if !has_xr24 {
+            return Err(LinuxKernelDrmError::WritebackMissingXr24 {
+                connector_id: pins.connector_id(),
+            });
+        }
+        self.writeback_crtc_id = Some(crtc_id);
+        self.writeback_dimensions = Some((width, height));
+        Ok(())
+    }
+
+    fn ensure_writeback_buffer(&mut self) -> Result<(), LinuxKernelDrmError> {
+        if self.writeback_pins.is_none() || self.writeback_buffer.is_some() {
+            return Ok(());
+        }
+        let (width, height) = self
+            .writeback_dimensions
+            .ok_or(LinuxKernelDrmError::WritebackNotConfigured)?;
+        let allocation = self.create_dumb(CreateDumbRequest {
+            width,
+            height,
+            bits_per_pixel: 32,
+        })?;
+        let minimum_pitch = width
+            .checked_mul(4)
+            .ok_or(LinuxKernelDrmError::WritebackLayoutOverflow)?;
+        let minimum_size = u64::from(allocation.pitch)
+            .checked_mul(u64::from(height))
+            .ok_or(LinuxKernelDrmError::WritebackLayoutOverflow)?;
+        if allocation.handle.get() == 0
+            || allocation.pitch < minimum_pitch
+            || allocation.size < minimum_size
+        {
+            let _ = self.destroy_dumb(allocation.handle);
+            return Err(LinuxKernelDrmError::WritebackMappingTooSmall);
+        }
+
+        let mapping = match self.map_dumb(MapDumbRequest {
+            handle: allocation.handle,
+            size: allocation.size,
+        }) {
+            Ok(mapping) => mapping,
+            Err(error) => {
+                let _ = self.destroy_dumb(allocation.handle);
+                return Err(error);
+            }
+        };
+        let expected_mapping_size = usize::try_from(allocation.size).map_err(|_| {
+            LinuxKernelDrmError::MappingSizeNotAddressable {
+                size: allocation.size,
+            }
+        })?;
+        if mapping.as_ref().len() != expected_mapping_size {
+            let _ = self.unmap_dumb(mapping);
+            let _ = self.destroy_dumb(allocation.handle);
+            return Err(LinuxKernelDrmError::WritebackMappingTooSmall);
+        }
+        let framebuffer = match self.add_framebuffer2(AddFramebuffer2Request {
+            width,
+            height,
+            format: u32::from_le_bytes(*b"XR24"),
+            handle: allocation.handle,
+            pitch: allocation.pitch,
+            offset: 0,
+            modifier: DRM_FORMAT_MOD_LINEAR,
+            flags: 0,
+        }) {
+            Ok(framebuffer) if framebuffer.get() != 0 => framebuffer,
+            Ok(_) => {
+                let _ = self.unmap_dumb(mapping);
+                let _ = self.destroy_dumb(allocation.handle);
+                return Err(LinuxKernelDrmError::WritebackNotReady);
+            }
+            Err(error) => {
+                let _ = self.unmap_dumb(mapping);
+                let _ = self.destroy_dumb(allocation.handle);
+                return Err(error);
+            }
+        };
+        self.writeback_buffer = Some(WritebackBuffer {
+            allocation,
+            framebuffer,
+            mapping,
+        });
+        Ok(())
+    }
+
+    fn cleanup_writeback(&mut self) -> Option<LinuxKernelDrmError> {
+        self.completed_writeback_slot = None;
+        let mut first_error = None;
+        let Some(mut buffer) = self.writeback_buffer.take() else {
+            return None;
+        };
+        if let Err(error) = self.remove_framebuffer(buffer.framebuffer) {
+            first_error = Some(error);
+        }
+        buffer.mapping.as_mut().fill(0);
+        if let Err(error) = self.unmap_dumb(buffer.mapping) {
+            first_error.get_or_insert(error);
+        }
+        if let Err(error) = self.destroy_dumb(buffer.allocation.handle) {
+            first_error.get_or_insert(error);
+        }
+        first_error
+    }
+
     fn close_terminal(&mut self) -> Result<(), LinuxKernelDrmError> {
         // Fence fds are closed before master authority and the owner fd.
         self.pending_fences.clear();
         self.out_fence_property_id = None;
+        self.completed_scanout_slot = None;
+        self.scanout_connector_id = None;
+        self.scanout_connector_crtc_property_id = None;
+        let cleanup_error = self.cleanup_writeback();
         let Some(owner) = self.owner.take() else {
             self.master_acquired = false;
-            return Ok(());
+            return match cleanup_error {
+                Some(error) => Err(error),
+                None => Ok(()),
+            };
         };
 
         let drop_master_error = if self.master_acquired {
@@ -426,7 +851,7 @@ impl LinuxKernelDrm {
         };
         self.master_acquired = false;
         drop(owner);
-        match drop_master_error {
+        match cleanup_error.or(drop_master_error) {
             Some(error) => Err(error),
             None => Ok(()),
         }
@@ -444,6 +869,9 @@ impl KernelDrm for LinuxKernelDrm {
         // each issue their required ioctl.
         self.set_client_cap_raw(DRM_CLIENT_CAP_ATOMIC)?;
         self.set_client_cap_raw(DRM_CLIENT_CAP_UNIVERSAL_PLANES)?;
+        if self.writeback_pins.is_some() {
+            self.set_client_cap_raw(DRM_CLIENT_CAP_WRITEBACK_CONNECTORS)?;
+        }
 
         let route = expected.route();
         let resources = self.query_resources()?;
@@ -461,6 +889,7 @@ impl KernelDrm for LinuxKernelDrm {
                 id: route.connector_id(),
             });
         }
+        self.attest_writeback(&resources, route.crtc_id(), route.width(), route.height())?;
         self.query_crtc(route.crtc_id())?;
 
         let live_modes = self.query_connector_modes(route.connector_id())?;
@@ -545,6 +974,8 @@ impl KernelDrm for LinuxKernelDrm {
             DRM_FORMAT_MOD_LINEAR,
         );
         self.out_fence_property_id = Some(crtc[2]);
+        self.scanout_connector_id = Some(route.connector_id());
+        self.scanout_connector_crtc_property_id = Some(connector_crtc_id);
         Ok(attestation)
     }
 
@@ -660,6 +1091,11 @@ impl KernelDrm for LinuxKernelDrm {
     }
 
     fn create_mode_blob(&mut self, mode: CanonicalMode) -> Result<ModeBlobId, Self::Error> {
+        // The core calls this only after master acquisition and both scanout
+        // buffers exist, making it the last deterministic acquisition point
+        // before TEST_ONLY. Allocate the proof-only writeback target here so
+        // no capture-time allocation can occur after a frame is presented.
+        self.ensure_writeback_buffer()?;
         let raw_mode = raw_mode_from_canonical(mode);
         let mut raw = DrmModeCreateBlob {
             data: value_address(&raw_mode),
@@ -697,6 +1133,9 @@ impl KernelDrm for LinuxKernelDrm {
                 out_fence_property_id,
             },
         )?;
+        // Writeback is a separate, fenced follow-up because vkms's display and
+        // writeback encoders are not clone-compatible. These two preflights
+        // continue to cover exactly the pinned scanout graph.
         let mut ioctl_request = raw.ioctl_request(request.flags().bits())?;
         ioctl_mut(
             self.fd()?,
@@ -725,6 +1164,8 @@ impl KernelDrm for LinuxKernelDrm {
                 .ok_or(LinuxKernelDrmError::InvalidAtomicRequest(
                     "attestation has not established OUT_FENCE_PTR",
                 ))?;
+        self.completed_writeback_slot = None;
+        self.completed_scanout_slot = None;
         let mut cell = OutFenceCell::new();
         let cell_address = cell.address();
         let mut raw = RawAtomicRequest::from_owned(
@@ -756,9 +1197,10 @@ impl KernelDrm for LinuxKernelDrm {
             return Err(error);
         }
 
-        let written_fd = cell
-            .take_written()
-            .ok_or(LinuxKernelDrmError::MissingOutFence { slot: slot.get() })?;
+        let crtc_written_fd = cell.take_written();
+        let Some(written_fd) = crtc_written_fd else {
+            return Err(LinuxKernelDrmError::MissingOutFence { slot: slot.get() });
+        };
         // SAFETY: a successful atomic ioctl returned this one nonnegative fd,
         // and ownership is transferred immediately so every later path closes it.
         let fence = unsafe { OwnedFd::from_raw_fd(written_fd) };
@@ -773,8 +1215,9 @@ impl KernelDrm for LinuxKernelDrm {
                 fd: written_fd,
             });
         }
-        if let Err(fence) = self.pending_fences.insert(slot.get(), fence) {
-            drop(fence);
+        let pending = PendingFences { crtc: fence };
+        if let Err(pending) = self.pending_fences.insert(slot.get(), pending) {
+            drop(pending);
             return Err(LinuxKernelDrmError::PendingFenceSlot { slot: slot.get() });
         }
         Ok(FenceReceipt { slot })
@@ -782,48 +1225,13 @@ impl KernelDrm for LinuxKernelDrm {
 
     fn wait_out_fence(&mut self, wait: OutFenceWait) -> Result<OutFenceCompletion, Self::Error> {
         let slot = wait.receipt.slot;
-        let fence = self
+        let fences = self
             .pending_fences
             .remove(slot.get())
             .ok_or(LinuxKernelDrmError::UnknownFenceSlot { slot: slot.get() })?;
-        let deadline = Deadline::after(monotonic_now()?, wait.timeout_millis);
-
-        loop {
-            let timeout = deadline.remaining_poll_millis(monotonic_now()?);
-            if timeout == 0 {
-                return Err(LinuxKernelDrmError::OutFenceTimeout { slot: slot.get() });
-            }
-            let mut poll_fd = libc::pollfd {
-                fd: fence.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: `poll_fd` is one initialized writable pollfd and `fence`
-            // keeps its fd live for the full bounded call.
-            let result = unsafe { libc::poll(&mut poll_fd, 1, timeout) };
-            if result > 0 {
-                if !poll_events_are_success(poll_fd.revents) {
-                    return Err(LinuxKernelDrmError::OutFencePollEvents {
-                        slot: slot.get(),
-                        revents: poll_fd.revents,
-                    });
-                }
-                return Ok(OutFenceCompletion { slot });
-            }
-            if result == 0 {
-                return Err(LinuxKernelDrmError::OutFenceTimeout { slot: slot.get() });
-            }
-            let errno = last_errno();
-            if errno == libc::EINTR {
-                // Recompute only the remaining time from the original absolute
-                // deadline. The atomic ioctl is never reachable from this loop.
-                continue;
-            }
-            return Err(LinuxKernelDrmError::SystemCall {
-                operation: "poll(out-fence)",
-                errno,
-            });
-        }
+        wait_one_fence(&fences.crtc, slot.get(), wait.timeout_millis)?;
+        self.completed_scanout_slot = Some(slot.get());
+        Ok(OutFenceCompletion { slot })
     }
 
     fn destroy_mode_blob(&mut self, blob: ModeBlobId) -> Result<(), Self::Error> {
@@ -1014,6 +1422,15 @@ struct RawAtomicRequest {
 }
 
 impl RawAtomicRequest {
+    fn empty() -> Self {
+        Self {
+            objects: Vec::new(),
+            property_counts: Vec::new(),
+            properties: Vec::new(),
+            values: Vec::new(),
+        }
+    }
+
     fn from_owned(
         request: &OwnedAtomicRequest,
         completion: CompletionSubstitution,
@@ -1104,6 +1521,26 @@ impl RawAtomicRequest {
             properties,
             values,
         })
+    }
+
+    fn append_object(
+        &mut self,
+        object_id: u32,
+        properties: &[(u32, u64)],
+    ) -> Result<(), LinuxKernelDrmError> {
+        self.objects.push(object_id);
+        self.property_counts.push(
+            u32::try_from(properties.len())
+                .map_err(|_| LinuxKernelDrmError::AtomicCountOverflow)?,
+        );
+        for (property, value) in properties {
+            self.properties.push(*property);
+            self.values.push(*value);
+        }
+        u32::try_from(self.objects.len()).map_err(|_| LinuxKernelDrmError::AtomicCountOverflow)?;
+        u32::try_from(self.properties.len())
+            .map_err(|_| LinuxKernelDrmError::AtomicCountOverflow)?;
+        Ok(())
     }
 
     fn ioctl_request(&mut self, flags: u32) -> Result<DrmModeAtomic, LinuxKernelDrmError> {
@@ -1239,6 +1676,65 @@ fn poll_events_are_success(revents: libc::c_short) -> bool {
     revents & fatal == 0 && revents & libc::POLLIN != 0
 }
 
+fn require_cloexec(
+    fd: &OwnedFd,
+    missing_flag: LinuxKernelDrmError,
+    operation: &'static str,
+) -> Result<(), LinuxKernelDrmError> {
+    // SAFETY: F_GETFD only observes this live owned descriptor.
+    let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFD) };
+    if flags < 0 {
+        return Err(system_call_error(operation));
+    }
+    if has_cloexec(flags) {
+        Ok(())
+    } else {
+        Err(missing_flag)
+    }
+}
+
+fn wait_one_fence(
+    fence: &OwnedFd,
+    slot: u64,
+    timeout_millis: u32,
+) -> Result<(), LinuxKernelDrmError> {
+    let deadline = Deadline::after(monotonic_now()?, timeout_millis);
+    loop {
+        let timeout = deadline.remaining_poll_millis(monotonic_now()?);
+        if timeout == 0 {
+            return Err(LinuxKernelDrmError::OutFenceTimeout { slot });
+        }
+        let mut poll_fd = libc::pollfd {
+            fd: fence.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: `poll_fd` is one initialized writable value and `fence`
+        // keeps its descriptor live for this bounded call.
+        let result = unsafe { libc::poll(&mut poll_fd, 1, timeout) };
+        if result > 0 {
+            return if poll_events_are_success(poll_fd.revents) {
+                Ok(())
+            } else {
+                Err(LinuxKernelDrmError::OutFencePollEvents {
+                    slot,
+                    revents: poll_fd.revents,
+                })
+            };
+        }
+        if result == 0 {
+            return Err(LinuxKernelDrmError::OutFenceTimeout { slot });
+        }
+        let errno = last_errno();
+        if errno != libc::EINTR {
+            return Err(LinuxKernelDrmError::SystemCall {
+                operation: "poll(out-fence)",
+                errno,
+            });
+        }
+    }
+}
+
 fn monotonic_now() -> Result<MonotonicTime, LinuxKernelDrmError> {
     let mut time = libc::timespec {
         tv_sec: 0,
@@ -1291,7 +1787,10 @@ mod tests {
     ) -> (LinuxKernelDrm, OwnedFd) {
         let (owner, owner_peer) = pipe_pair();
         let mut kernel = LinuxKernelDrm::from_owned_fd(owner);
-        assert!(kernel.pending_fences.insert(slot.get(), fence).is_ok());
+        assert!(kernel
+            .pending_fences
+            .insert(slot.get(), PendingFences { crtc: fence },)
+            .is_ok());
         (kernel, owner_peer)
     }
 

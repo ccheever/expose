@@ -1069,6 +1069,16 @@ impl<K: KernelDrm> DrmSession<K> {
         &self.cleanup_failures
     }
 
+    /// Read-only access to proof artifacts retained by the injected raw owner.
+    pub const fn kernel(&self) -> &K {
+        &self.kernel
+    }
+
+    /// Mutable access for an owner-specific, post-presentation proof operation.
+    pub const fn kernel_mut(&mut self) -> &mut K {
+        &mut self.kernel
+    }
+
     fn acquire(&mut self) -> Result<(), SessionError<K::Error>> {
         if self.state != SessionStatus::New {
             let error = match self.state {

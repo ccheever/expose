@@ -110,6 +110,9 @@ dependencies = [
 name = "expose-host"
 version = "0.1.0"
 dependencies = [
+ "expose-backend-drm",
+ "expose-backend-drm-linux",
+ "expose-backend-drm-linux-sys",
  "expose-backend-headless",
  "expose-backend-window",
  "expose-input",

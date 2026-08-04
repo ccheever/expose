@@ -17,6 +17,10 @@ use std::fmt;
 
 use expose_backend_drm_linux::ProfileError;
 
+mod profile;
+
+pub use profile::{LinuxDrmProfile, ProfileDocumentError, WritebackPins};
+
 #[cfg(any(target_os = "linux", test))]
 mod state;
 #[cfg(any(target_os = "linux", test))]
@@ -29,7 +33,7 @@ mod uapi;
 mod linux;
 
 #[cfg(target_os = "linux")]
-pub use linux::{LinuxKernelDrm, LinuxMapping};
+pub use linux::{LinuxKernelDrm, LinuxMapping, WritebackCapture};
 
 /// Typed failures from the raw DRM owner.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,6 +102,24 @@ pub enum LinuxKernelDrmError {
     MappingSizeNotAddressable { size: u64 },
     /// The kernel's mmap offset cannot be represented as `off_t`.
     MappingOffsetNotAddressable { offset: u64 },
+    /// Writeback capture was requested without profile pins.
+    WritebackNotConfigured,
+    /// The pinned writeback object or property IDs differ from the live fd.
+    WritebackAttestationMismatch,
+    /// The live writeback format blob does not contain XR24.
+    WritebackMissingXr24 { connector_id: u32 },
+    /// The writeback dumb buffer is not yet fully allocated and mapped.
+    WritebackNotReady,
+    /// No writeback fence has completed for the current capture buffer.
+    WritebackNotCompleted,
+    /// A successful writeback job did not return its required fence fd.
+    MissingWritebackFence { slot: u64 },
+    /// The returned writeback fence did not have close-on-exec set.
+    WritebackFenceNotCloexec { slot: u64, fd: i32 },
+    /// Writeback buffer pitch/length arithmetic overflowed.
+    WritebackLayoutOverflow,
+    /// The mapped writeback allocation is shorter than its declared layout.
+    WritebackMappingTooSmall,
 }
 
 impl fmt::Display for LinuxKernelDrmError {
@@ -189,6 +211,40 @@ impl fmt::Display for LinuxKernelDrmError {
             }
             Self::MappingOffsetNotAddressable { offset } => {
                 write!(f, "DRM mapping offset {offset} is not addressable")
+            }
+            Self::WritebackNotConfigured => write!(f, "DRM writeback capture is not configured"),
+            Self::WritebackAttestationMismatch => {
+                write!(
+                    f,
+                    "live DRM writeback connector differs from its exact pins"
+                )
+            }
+            Self::WritebackMissingXr24 { connector_id } => write!(
+                f,
+                "live DRM writeback connector {connector_id} does not support XR24"
+            ),
+            Self::WritebackNotReady => write!(f, "DRM writeback buffer is not ready"),
+            Self::WritebackNotCompleted => {
+                write!(f, "no DRM writeback fence has completed for this capture")
+            }
+            Self::MissingWritebackFence { slot } => {
+                write!(
+                    f,
+                    "atomic completion slot {slot} returned no writeback fence fd"
+                )
+            }
+            Self::WritebackFenceNotCloexec { slot, fd } => write!(
+                f,
+                "atomic completion slot {slot} returned non-CLOEXEC writeback fd {fd}"
+            ),
+            Self::WritebackLayoutOverflow => {
+                write!(f, "DRM writeback buffer layout arithmetic overflowed")
+            }
+            Self::WritebackMappingTooSmall => {
+                write!(
+                    f,
+                    "DRM writeback mapping is shorter than its declared layout"
+                )
             }
         }
     }

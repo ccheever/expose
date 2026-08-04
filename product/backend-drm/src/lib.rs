@@ -476,6 +476,14 @@ impl<T: DrmTransport> DrmPresenter<T> {
         &self.config
     }
 
+    pub const fn transport(&self) -> &T {
+        &self.transport
+    }
+
+    pub fn transport_mut(&mut self) -> &mut T {
+        &mut self.transport
+    }
+
     pub fn into_transport(self) -> T {
         self.transport
     }

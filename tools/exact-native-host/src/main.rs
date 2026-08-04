@@ -32,7 +32,7 @@ use expose_exact_adapter::{
     EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
 };
 use expose_input::{InputEvent, PointerEvent, PointerPhase};
-use expose_scene::backend::RenderBackend;
+use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Rect, SurfaceId};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -142,6 +142,175 @@ struct ProcessIdentity {
     transient_unit: String,
 }
 
+trait DrmFrameProof {
+    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()>;
+}
+
+#[cfg(target_os = "linux")]
+struct DrmProof {
+    presenter: Option<
+        expose_backend_drm::DrmPresenter<
+            expose_backend_drm_linux::DrmSession<
+                expose_backend_drm_linux_sys::LinuxKernelDrm,
+            >,
+        >,
+    >,
+    capture_dir: PathBuf,
+}
+
+#[cfg(target_os = "linux")]
+impl DrmProof {
+    fn open(node: &str, profile_path: &str, capture_dir: &str) -> Result<Self> {
+        use std::fs::OpenOptions;
+        use std::os::fd::OwnedFd;
+
+        use expose_backend_drm::{DrmConfig, DrmPresenter};
+        use expose_backend_drm_linux::DrmSession;
+        use expose_backend_drm_linux_sys::{LinuxDrmProfile, LinuxKernelDrm};
+
+        let document = fs::read_to_string(profile_path)
+            .map_err(|error| format!("cannot read DRM profile {profile_path}: {error}"))?;
+        let profile = LinuxDrmProfile::parse(&document)
+            .map_err(|error| format!("cannot parse DRM profile {profile_path}: {error}"))?;
+        let writeback = profile
+            .writeback()
+            .ok_or_else(|| "DRM profile has no writeback connector pins".to_owned())?;
+        let route = profile.pinned().route();
+        let config = DrmConfig::new(
+            route.connector_id(),
+            route.crtc_id(),
+            route.plane_id(),
+            route.width(),
+            route.height(),
+        )
+        .map_err(|error| format!("invalid DRM route: {error}"))?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(node)
+            .map_err(|error| format!("cannot open caller-named DRM node {node}: {error}"))?;
+        let kernel = LinuxKernelDrm::from_owned_fd(OwnedFd::from(file)).with_writeback(writeback);
+        let session = DrmSession::new(profile.pinned().clone(), kernel);
+        fs::create_dir_all(capture_dir)
+            .map_err(|error| format!("cannot create DRM capture directory {capture_dir}: {error}"))?;
+        println!(
+            "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} writeback={} exact_viewport={}x{}",
+            route.width(),
+            route.height(),
+            route.connector_id(),
+            route.crtc_id(),
+            route.plane_id(),
+            writeback.connector_id(),
+            WIDTH,
+            HEIGHT,
+        );
+        Ok(Self {
+            presenter: Some(DrmPresenter::new(config, session)),
+            capture_dir: PathBuf::from(capture_dir),
+        })
+    }
+
+    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
+        use expose_backend_drm::prepare_xrgb8888;
+        use expose_scene::hash::sha256_hex;
+
+        let presenter = self
+            .presenter
+            .as_mut()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let (scanout, offset_x, offset_y) = centered_letterbox(source, presenter.config().mode_width(), presenter.config().mode_height())?;
+        let expected = prepare_xrgb8888(presenter.config(), &scanout)
+            .map_err(|error| format!("DRM XR24 preparation failed: {error}"))?;
+        presenter
+            .present(&scanout)
+            .map_err(|error| format!("DRM presentation failed: {error}"))?;
+        let timeout_millis = presenter
+            .transport()
+            .profile()
+            .completion()
+            .timeout_millis();
+        let capture = presenter
+            .transport_mut()
+            .kernel_mut()
+            .capture_current_crtc(timeout_millis)
+            .map_err(|error| format!("DRM writeback readback failed: {error}"))?;
+        if capture.pixels() != expected.pixels() {
+            return Err(format!(
+                "Exact {label} writeback differs from composed HeadlessBackend XR24: expected_sha256={} captured_sha256={}",
+                sha256_hex(expected.pixels()),
+                sha256_hex(capture.pixels()),
+            ));
+        }
+        let capture_path = self.capture_dir.join(format!("exact-{label}.ppm"));
+        write_xr24_ppm(&capture_path, capture.width(), capture.height(), capture.pixels())?;
+        println!(
+            "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion_slot={} writeback_equal=true letterbox_offset={},{} capture={}",
+            source.sha256_hex(),
+            scanout.sha256_hex(),
+            sha256_hex(capture.pixels()),
+            capture.completion_slot(),
+            offset_x,
+            offset_y,
+            capture_path.display(),
+        );
+        Ok(())
+    }
+
+    fn shutdown(&mut self) -> Result<()> {
+        let Some(presenter) = self.presenter.take() else {
+            return Ok(());
+        };
+        let mut session = presenter.into_transport();
+        session
+            .shutdown()
+            .map_err(|error| format!("DRM shutdown failed: {error}"))
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl DrmFrameProof for DrmProof {
+    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
+        DrmProof::present_and_prove(self, label, source)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn centered_letterbox(source: &Frame, width: u32, height: u32) -> Result<(Frame, u32, u32)> {
+    if source.width > width || source.height > height {
+        return Err(format!(
+            "Exact {}x{} frame does not fit DRM mode {width}x{height}",
+            source.width, source.height
+        ));
+    }
+    let offset_x = (width - source.width) / 2;
+    let offset_y = (height - source.height) / 2;
+    let mut scanout = Frame::new(width, height);
+    for pixel in scanout.pixels.chunks_exact_mut(4) {
+        pixel[3] = 0xff;
+    }
+    let source_stride = source.width as usize * 4;
+    let destination_stride = width as usize * 4;
+    for row in 0..source.height as usize {
+        let source_start = row * source_stride;
+        let destination_start = (offset_y as usize + row) * destination_stride
+            + offset_x as usize * 4;
+        scanout.pixels[destination_start..destination_start + source_stride]
+            .copy_from_slice(&source.pixels[source_start..source_start + source_stride]);
+    }
+    Ok((scanout, offset_x, offset_y))
+}
+
+#[cfg(target_os = "linux")]
+fn write_xr24_ppm(path: &std::path::Path, width: u32, height: u32, pixels: &[u8]) -> Result<()> {
+    let mut bytes = format!("P6\n{width} {height}\n255\n").into_bytes();
+    bytes.reserve(pixels.len() / 4 * 3);
+    for pixel in pixels.chunks_exact(4) {
+        bytes.extend_from_slice(&[pixel[2], pixel[1], pixel[0]]);
+    }
+    fs::write(path, bytes)
+        .map_err(|error| format!("cannot write DRM capture {}: {error}", path.display()))
+}
+
 fn main() {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let result = match args.as_slice() {
@@ -156,11 +325,18 @@ fn main() {
         }
         [mode] if mode == "--automated" => run_automated_threaded(),
         [mode] if mode == "--self-checks" => run_self_checks(),
+        [mode, node, profile_flag, profile, capture_flag, capture_dir]
+            if mode == "--drm"
+                && profile_flag == "--profile"
+                && capture_flag == "--capture-dir" =>
+        {
+            run_drm_threaded(node, profile, capture_dir)
+        }
         [mode, once, nonce] if mode == "--window" && once == "--run-nonce" => {
             validate_nonce(nonce).and_then(|_| run_window(nonce))
         }
         _ => Err(
-            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex>)"
+            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex> | --drm <node> --profile <profile> --capture-dir <dir>)"
                 .into(),
         ),
     };
@@ -1059,6 +1235,38 @@ fn run_automated_threaded() -> Result<()> {
 }
 
 fn run_automated() -> Result<()> {
+    run_automated_with_proof(None)
+}
+
+#[cfg(target_os = "linux")]
+fn run_drm_threaded(node: &str, profile: &str, capture_dir: &str) -> Result<()> {
+    let node = node.to_owned();
+    let profile = profile.to_owned();
+    let capture_dir = capture_dir.to_owned();
+    thread::Builder::new()
+        .name("exact-drm-round-trip".into())
+        .spawn(move || {
+            let mut drm = DrmProof::open(&node, &profile, &capture_dir)?;
+            let transaction = run_automated_with_proof(Some(&mut drm));
+            let shutdown = drm.shutdown();
+            match (transaction, shutdown) {
+                (Ok(()), Ok(())) => Ok(()),
+                (Err(error), Ok(())) => Err(error),
+                (Ok(()), Err(error)) => Err(error),
+                (Err(error), Err(shutdown)) => Err(format!("{error}; {shutdown}")),
+            }
+        })
+        .map_err(|error| format!("could not start Exact DRM integration thread: {error}"))?
+        .join()
+        .map_err(|_| "Exact DRM integration thread panicked".to_owned())?
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_drm_threaded(_node: &str, _profile: &str, _capture_dir: &str) -> Result<()> {
+    Err("Linux DRM mode is unavailable on this target".into())
+}
+
+fn run_automated_with_proof(drm: Option<&mut dyn DrmFrameProof>) -> Result<()> {
     let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
     let worker_program = env::current_exe()
         .map_err(|error| format!("cannot identify integration binary: {error}"))?;
@@ -1108,6 +1316,7 @@ fn run_automated() -> Result<()> {
         &worker_program,
         &host_identity,
         &worker_identity,
+        drm,
     );
     if let Err(error) = transaction {
         let shutdown = exact
@@ -1545,6 +1754,7 @@ fn run_automated_transaction(
     worker_program: &PathBuf,
     host_identity: &ProcessIdentity,
     worker_identity: &ProcessIdentity,
+    mut drm: Option<&mut dyn DrmFrameProof>,
 ) -> Result<()> {
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
@@ -1571,7 +1781,11 @@ fn run_automated_transaction(
         .accept_projection(initial.acceptance_token())
         .map_err(|error| format!("initial Exact acceptance failed: {error}"))?;
 
-    let initial_hash = require_backend_parity(adapter)?;
+    let initial_frame = require_backend_parity_frame(adapter)?;
+    let initial_hash = initial_frame.sha256_hex();
+    if let Some(proof) = drm.as_deref_mut() {
+        proof.present_and_prove("count-0", &initial_frame)?;
+    }
     let semantics_initial = adapter
         .visible_semantics()
         .ok_or_else(|| "initial semantics disappeared after publication".to_owned())?
@@ -1646,7 +1860,11 @@ fn run_automated_transaction(
         .accept_projection(update.acceptance_token())
         .map_err(|error| format!("update Exact acceptance failed: {error}"))?;
 
-    let update_hash = require_backend_parity(adapter)?;
+    let update_frame = require_backend_parity_frame(adapter)?;
+    let update_hash = update_frame.sha256_hex();
+    if let Some(proof) = drm.as_deref_mut() {
+        proof.present_and_prove("count-1", &update_frame)?;
+    }
     if initial_hash == update_hash {
         return Err("Count:0 and Count:1 rendered to the same pixel hash".into());
     }
@@ -1724,7 +1942,7 @@ fn run_automated_transaction(
     Ok(())
 }
 
-fn require_backend_parity(adapter: &ExactAdapter) -> Result<String> {
+fn require_backend_parity_frame(adapter: &ExactAdapter) -> Result<Frame> {
     let scene = adapter
         .visible_scene()
         .ok_or_else(|| "renderer parity requested without a visible scene".to_owned())?;
@@ -1739,7 +1957,7 @@ fn require_backend_parity(adapter: &ExactAdapter) -> Result<String> {
     if first != window_frame {
         return Err("WindowBackend RGBA8 output differs from HeadlessBackend".into());
     }
-    Ok(first.sha256_hex())
+    Ok(first)
 }
 
 fn normalize_projection(

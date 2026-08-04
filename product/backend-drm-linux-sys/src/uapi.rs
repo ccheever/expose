@@ -121,6 +121,16 @@ pub(crate) struct DrmModeGetConnector {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DrmModeGetEncoder {
+    pub(crate) encoder_id: u32,
+    pub(crate) encoder_type: u32,
+    pub(crate) crtc_id: u32,
+    pub(crate) possible_crtcs: u32,
+    pub(crate) possible_clones: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DrmModeGetProperty {
     pub(crate) values_ptr: u64,
     pub(crate) enum_blob_ptr: u64,
@@ -257,6 +267,7 @@ pub(crate) struct DrmFormatModifier {
 
 pub(crate) const DRM_CLIENT_CAP_UNIVERSAL_PLANES: u64 = 2;
 pub(crate) const DRM_CLIENT_CAP_ATOMIC: u64 = 3;
+pub(crate) const DRM_CLIENT_CAP_WRITEBACK_CONNECTORS: u64 = 5;
 
 pub(crate) const DRM_MODE_OBJECT_CRTC: u32 = 0xcccc_cccc;
 pub(crate) const DRM_MODE_OBJECT_CONNECTOR: u32 = 0xc0c0_c0c0;
@@ -267,6 +278,7 @@ pub(crate) const DRM_IOCTL_SET_MASTER: u64 = io(0x1e);
 pub(crate) const DRM_IOCTL_DROP_MASTER: u64 = io(0x1f);
 pub(crate) const DRM_IOCTL_MODE_GETRESOURCES: u64 = iowr::<DrmModeCardRes>(0xa0);
 pub(crate) const DRM_IOCTL_MODE_GETCRTC: u64 = iowr::<DrmModeCrtc>(0xa1);
+pub(crate) const DRM_IOCTL_MODE_GETENCODER: u64 = iowr::<DrmModeGetEncoder>(0xa6);
 pub(crate) const DRM_IOCTL_MODE_GETCONNECTOR: u64 = iowr::<DrmModeGetConnector>(0xa7);
 pub(crate) const DRM_IOCTL_MODE_GETPROPERTY: u64 = iowr::<DrmModeGetProperty>(0xaa);
 pub(crate) const DRM_IOCTL_MODE_GETPROPBLOB: u64 = iowr::<DrmModeGetBlob>(0xac);
@@ -315,6 +327,12 @@ mod tests {
                 80,
                 align_of::<DrmModeGetConnector>(),
                 8,
+            ),
+            (
+                size_of::<DrmModeGetEncoder>(),
+                20,
+                align_of::<DrmModeGetEncoder>(),
+                4,
             ),
             (
                 size_of::<DrmModeGetProperty>(),
@@ -428,6 +446,7 @@ mod tests {
         assert_eq!(DRM_IOCTL_SET_CLIENT_CAP, 0x4010_640d);
         assert_eq!(DRM_IOCTL_MODE_GETRESOURCES, 0xc040_64a0);
         assert_eq!(DRM_IOCTL_MODE_GETCRTC, 0xc068_64a1);
+        assert_eq!(DRM_IOCTL_MODE_GETENCODER, 0xc014_64a6);
         assert_eq!(DRM_IOCTL_MODE_GETCONNECTOR, 0xc050_64a7);
         assert_eq!(DRM_IOCTL_MODE_GETPROPERTY, 0xc040_64aa);
         assert_eq!(DRM_IOCTL_MODE_GETPROPBLOB, 0xc010_64ac);

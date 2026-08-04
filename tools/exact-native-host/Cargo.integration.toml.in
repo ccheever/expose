@@ -21,6 +21,9 @@ path = "{{EXPOSE_ROOT}}/tools/exact-native-host/src/main.rs"
 exact-kernel = { path = "{{EXACT_ROOT}}/kernel", default-features = false }
 exact-native-worker = { path = "{{EXACT_ROOT}}/packages/exact-native-worker", default-features = false }
 expose-exact-adapter = { path = "{{EXPOSE_ROOT}}/product/exact-adapter" }
+expose-backend-drm = { path = "{{EXPOSE_ROOT}}/product/backend-drm" }
+expose-backend-drm-linux = { path = "{{EXPOSE_ROOT}}/product/backend-drm-linux" }
+expose-backend-drm-linux-sys = { path = "{{EXPOSE_ROOT}}/product/backend-drm-linux-sys" }
 expose-backend-headless = { path = "{{EXPOSE_ROOT}}/product/backend-headless" }
 expose-backend-window = { path = "{{EXPOSE_ROOT}}/product/backend-window" }
 expose-input = { path = "{{EXPOSE_ROOT}}/product/input" }
