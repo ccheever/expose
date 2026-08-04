@@ -8,6 +8,13 @@
 **Revised:** 2026-07-25
 **Related:** LLP 0000, LLP 0001, LLP 0002, LLP 0004, LLP 0005, LLP 0010, LLP 0016, LLP 0039, LLP 0058, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0110, LLP 0112, LLP 0118, LLP 0120, LLP 0125, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0137, LLP 0142, docs/d6-on-device-shell-demo.md, docs/d6-fleet/board.md, docs/d6-fleet/lanes/n-clear.md
 
+> **Dated gates retired 2026-08-04.** The 2026-08-05, 2026-08-19, and
+> 2026-08-26 dates in this document no longer bind anything; see
+> [LLP 0154](./0154-retire-the-dated-window-machinery.decision.md). Every
+> substantive requirement they were attached to survives unchanged. The dated
+> clauses below are kept in their accepted form as the historical record.
+
+
 > **Accepted 2026-07-21.** Owner approval: Charlie Cheever, by direct
 > instruction to execute LLPs 0137/0138 (2026-07-21). Acceptance-checklist
 > confirmations (all ten items — item 9, the fleet control-plane conversion,

@@ -15,15 +15,17 @@ Expo/React Native is an optional secondary compatibility tier, supported only
 when a release activates and proves that claim. Interim public posture
 (binding per LLP 0138 Workstream F): **research and developer OS program**,
 Community/developer artifacts only. Not a supported consumer phone; D6 does
-not change that. A product-channel Decision is due by 2026-08-19.
+not change that. A product-channel Decision is still owed, with no date
+(LLP 0154 retired the dated gates).
 
 ## Governing decisions
 
 - **LLP 0137** (Accepted 2026-07-21): mainline is the destination, not a
   bootstrap prerequisite; GKI + pinned stock-KMI vendor modules authorized for
   the Nothing 4a Pro lane under the Tier 3 fail-closed contract; one bounded
-  display-island spike admissible behind gates; 2026-08-19 pivot gate.
-- **LLP 0138** (Accepted 2026-07-21): convergence reset through 2026-08-19.
+  display-island spike admissible behind gates. Its dated pivot gate was
+  retired by LLP 0154; the gates themselves stand.
+- **LLP 0138** (Accepted 2026-07-21): convergence reset, no longer dated.
   Two schedule-driving workstreams only. Acceptance record:
   `llp/acceptance-records/2026-07-21-llp-0137-0138-acceptance.md`.
 - **LLP 0141** (Active 2026-07-25): Exact is the official, primary UI
@@ -71,8 +73,8 @@ not change that. A product-channel Decision is due by 2026-08-19.
 
 ## Active milestone
 
-**D6 on-device shell** (LLP 0120) on **N-CLEAR**, terminal outcome due
-2026-08-19 (reproduction tail to 2026-08-26). Passed gates on N-CLEAR: N0
+**D6 on-device shell** (LLP 0120) on **N-CLEAR**, terminal outcome owed but
+no longer dated (LLP 0154). Passed gates on N-CLEAR: N0
 (PID-1 stage0), E1 (same-boot ACM+HID control), S1 (rootfs persisted through
 stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 2026-05-04). Missing: **D3 visible display on the integrated shell path**.
@@ -135,7 +137,9 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
   only after owner acceptance, build and run `015` as display slot 1 of 3.
   Rebaseline is persistent, has unproven rollback, and requires its own
   capsule; adjacent-build evidence cannot carry forward.
-- Pivot date: 2026-08-19 → host-only product path if no qualifying D6.
+- Pivot to a host-only product path if no qualifying D6 remains a live
+  option, but is no longer triggered by a date (LLP 0154). It now needs a
+  decision on the merits.
 
 ## Workstream 2: Host Rust product slice
 
@@ -255,7 +259,8 @@ stock recovery), D4 (USB keyboard + all four shell commands, run `011`,
 - Tier 3 stock-KMI fail-closed deliverable (item 12): host transaction,
   negative-test/audit framework, runtime identity hardening, and independent
   sink candidate complete; exact-build acquisition, Gate A-0, necessity audit,
-  sink provisioning, and bench qualification remain; hard cutoff 2026-08-05.
+  sink provisioning, and bench qualification remain. The 2026-08-05 cutoff
+  was retired by LLP 0154; the work is not late and does not convert.
 - Immediate product outcome (LLP 0151): Exact/Expose pixels on the physical
   Nothing Phone through Expose-controlled Linux userspace and DRM/KMS, with no
   Android userspace in the credited pixel path. Telephony is deferred.

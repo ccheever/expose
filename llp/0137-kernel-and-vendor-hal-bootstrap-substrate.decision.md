@@ -8,6 +8,13 @@
 **Revised:** 2026-07-21
 **Related:** LLP 0002, LLP 0004, LLP 0011, LLP 0016, LLP 0039, LLP 0059, LLP 0089, LLP 0091, LLP 0104, LLP 0114, LLP 0117, LLP 0118, LLP 0120, LLP 0122, LLP 0126, LLP 0133, LLP 0134, LLP 0136, LLP 0138, LLP 0142, docs/nothing-phone-4a-pro-display-path-decision.md, docs/d6-fleet/lanes/n-clear.md
 
+> **Dated gates retired 2026-08-04.** The 2026-08-05, 2026-08-19, and
+> 2026-08-26 dates in this document no longer bind anything; see
+> [LLP 0154](./0154-retire-the-dated-window-machinery.decision.md). Every
+> substantive requirement they were attached to survives unchanged. The dated
+> clauses below are kept in their accepted form as the historical record.
+
+
 > **Accepted 2026-07-21** (window day 2; 29 window days remain to the 2026-08-19
 > gate). Owner approval: Charlie Cheever, by direct instruction to execute LLPs
 > 0137/0138 (2026-07-21). Dual acceptance with LLP 0138 in the same change —
