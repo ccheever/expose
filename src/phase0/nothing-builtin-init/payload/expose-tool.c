@@ -2048,6 +2048,83 @@ static int cmd_sleep_seconds(int line_number, char **argv) {
     return 0;
 }
 
+// @ref LLP 0120#d3-display-up-per-lane - load the retained, narrowly-scoped
+// SGM helper only after the recipe has captured its pre-force rail baseline.
+static int cmd_load_sgm_force_module(int line_number, char **argv) {
+    static const char expected_path[] =
+        "/expose-extra-modules/expose_sgm_force_regulators.ko";
+    static const char rails[] =
+        "SGM_L4M:SGM_L7M:SGM_L2M:SGM_L3M:SGM_L1M";
+    const char *label = argv[0];
+    const char *path = argv[1];
+    size_t set_voltage;
+    size_t load_uA;
+    char params[256];
+    struct stat st;
+    int fd;
+    int result;
+    int saved_errno = 0;
+
+    if (strcmp(path, expected_path) != 0 ||
+            parse_size(argv[2], &set_voltage, 1) != 0 ||
+            parse_size(argv[3], &load_uA, 1000000) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=load-sgm-force-module path=%s",
+            line_number, path);
+        return -1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        saved_errno = errno;
+        result = -1;
+        goto emit;
+    }
+    if (fstat(fd, &st) != 0) {
+        saved_errno = errno;
+        result = -1;
+        (void)close(fd);
+        goto emit;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        saved_errno = EINVAL;
+        result = -1;
+        (void)close(fd);
+        goto emit;
+    }
+
+    (void)snprintf(params, sizeof(params),
+        "rails=%s retry_count=50 retry_ms=200 set_voltage=%zu load_uA=%zu",
+        rails, set_voltage, load_uA);
+    kmsgf("event=payload_sgm_force_module_begin line=%d label=%s path=%s params=%s",
+        line_number, label, path, params);
+    payload_acm_markerf("event=payload_sgm_force_module_begin label=%s params=%s",
+        label, params);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_sgm_force_module_begin label=%s params=%s",
+        label, params);
+#endif
+
+    result = (int)syscall(SYS_finit_module, fd, params, 0);
+    if (result != 0) {
+        saved_errno = errno;
+    }
+    (void)close(fd);
+
+emit:
+    kmsgf("event=payload_sgm_force_module_result line=%d label=%s path=%s result=%s errno=%d",
+        line_number, label, path, result == 0 ? "loaded" : "failed",
+        saved_errno);
+    payload_acm_markerf("event=payload_sgm_force_module_result label=%s result=%s errno=%d",
+        label, result == 0 ? "loaded" : "failed", saved_errno);
+    payload_hid_markerf("sgm_force label=%s result=%s errno=%d", label,
+        result == 0 ? "loaded" : "failed", saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_sgm_force_module_result label=%s result=%s errno=%d",
+        label, result == 0 ? "loaded" : "failed", saved_errno);
+#endif
+    return result == 0 ? 0 : -1;
+}
+
 // @ref LLP 0128#candidate-payload-rule - readiness waits must leave durable progress before any later role write.
 static int cmd_wait_path_durable_optional(int line_number, char **argv) {
     const char *label = argv[0];
@@ -10813,6 +10890,7 @@ static void rm69260_log_live_counters(int line_number, const char *phase) {
         { "cmd-dma", "/sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats", 384, 80, 250 },
         { "cesta-debug", "/sys/kernel/debug/sde_cesta_0/debug_mode", 80, 40, 250 },
         { "cesta-status", "/sys/kernel/debug/sde_cesta_0/status", 640, 80, 250 },
+        { "regulators", "/sys/kernel/debug/regulator/regulator_summary", 2048, 128, 500 },
         { "c0-vsync", "/sys/class/drm/card0-sde-crtc-0/vsync_event", 96, 48, 250 },
         { "c0-retire", "/sys/class/drm/card0-sde-crtc-0/retire_frame_event", 96, 48, 250 },
         { "c0-fps", "/sys/class/drm/card0-sde-crtc-0/measured_fps", 96, 48, 250 },
@@ -10846,6 +10924,16 @@ static void rm69260_log_live_counters(int line_number, const char *phase) {
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
     pmsg_markerf("event=payload_rm69260_live_counters_done phase=%s", phase);
 #endif
+}
+
+static void drm_log_sgm_force_hold_telemetry(int line_number, int fd,
+        const char *phase, uint32_t connector_id, uint32_t crtc_id,
+        uint32_t plane_id) {
+    display_log_dsi_minimal(phase);
+    display_log_backlight_minimal(phase, 0);
+    drm_log_post_minimal(fd, phase, connector_id, crtc_id, plane_id);
+    drm_log_core_state(fd, phase, connector_id, crtc_id, plane_id);
+    rm69260_log_live_counters(line_number, phase);
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - the first postdebugfs run lost pmsg after setup, so retry with one tiny SDE read.
@@ -17762,6 +17850,7 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
     int foreground_refresh120 = 0;
     int foreground_vidon_sequence = 0;
     int foreground_vblank_sampling = 0;
+    int foreground_rail_telemetry = 0;
     int animate_framebuffer = 0;
     int atomic_repaint_pump = 0;
     int keyboard_observe = 0;
@@ -18579,6 +18668,15 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
             target_options.set_crtc_idle_pc_state = 1;
             target_options.crtc_idle_pc_state = 2;
             target_options.register_msm_events = 1;
+            target_options.set_brightness = 1;
+            target_options.brightness = 16383;
+        } else if (strcmp(argv[10],
+                    "sgm-force-vblank-rail-telemetry-real-compact") == 0) {
+            // @ref LLP 0120#d3-display-up-per-lane - preserve the Pink-visible
+            // commit while the foreground fd keeps it alive for rail samples.
+            post_min = 1;
+            foreground_commit = 1;
+            foreground_rail_telemetry = 1;
             target_options.set_brightness = 1;
             target_options.brightness = 16383;
         } else if (strcmp(argv[10], "brightness-16383-postmin") == 0 ||
@@ -19516,6 +19614,23 @@ static int cmd_drm_target_smoke(int line_number, int argc, char **argv) {
                         dumb.width, dumb.height, (size_t)dumb.size, label,
                         "target-foreground-hold", (unsigned int)(hold_seconds - 15),
                         &animate_tick);
+                } else if (foreground_rail_telemetry) {
+                    size_t sampled_elapsed = 15;
+                    size_t remaining = hold_seconds - sampled_elapsed;
+
+                    while (remaining > 15) {
+                        char phase[96];
+
+                        drm_vblank_hold_sleep(fd, label, &vblank_sampler, 15);
+                        sampled_elapsed += 15;
+                        remaining -= 15;
+                        (void)snprintf(phase, sizeof(phase),
+                            "target-foreground-post%zu", sampled_elapsed);
+                        drm_log_sgm_force_hold_telemetry(line_number, fd,
+                            phase, connector_id, crtc_id, plane_id);
+                    }
+                    drm_vblank_hold_sleep(fd, label, &vblank_sampler,
+                        (unsigned int)remaining);
                 } else {
                     drm_vblank_hold_sleep(fd, label, &vblank_sampler,
                         (unsigned int)(hold_seconds - 15));
@@ -21093,6 +21208,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "sleep") == 0 && argc == 1) {
         return cmd_sleep_seconds(line_number, argv);
+    }
+    if (strcmp(command, "load-sgm-force-module") == 0 && argc == 4) {
+        return cmd_load_sgm_force_module(line_number, argv);
     }
     if (strcmp(command, "wait-path-durable-optional") == 0 && argc == 4) {
         return cmd_wait_path_durable_optional(line_number, argv);

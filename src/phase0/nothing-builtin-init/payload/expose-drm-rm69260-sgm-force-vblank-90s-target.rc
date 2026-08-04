@@ -1,0 +1,62 @@
+# Expose stage0 N-SILVER RM69260 SGM rail-force + vblank payload.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0120#d3-display-up-per-lane - reproduce Pink's visible SGM-force commit while proving rail and 120 Hz timing state on Silver.
+log begin d3 drm rm69260 sgm force vblank 90s payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+mount-debugfs debugfs /sys/kernel/debug
+mount-tracefs tracefs_sys /sys/kernel/tracing
+stat drm_card0 /dev/dri/card0
+stat-optional sgm_force_mod_before /sys/module/expose_sgm_force_regulators
+stat-optional sgm_mod /sys/module/sgm38120_regulator
+stat-optional sgm_i2c /sys/bus/i2c/devices/0-0035
+readlink-optional sgm_drv_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/sgm-driver-link.txt 256
+read-file-chunks-optional sgm_ev /sys/bus/i2c/devices/0-0035/uevent 256 64 /tmp/expose-control/sgm-uevent.txt
+read-file-chunks-optional msel /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+read-file-chunks-optional modes /sys/class/drm/card0-DSI-1/modes 320 64 /tmp/expose-control/dsi1-modes.txt
+read-file-chunks-optional rs_before_force /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-before-force.txt
+file-grep-optional rs_before_sgm /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-before-sgm.txt
+kmsg-grep-optional kforce_before expose_sgm_force 8192 40 /tmp/expose-control/kmsg-force-before.txt
+
+# Keep Pink 060c's exact rail order and conservative voltage/load policy.
+optional:load-sgm-force-module sgm_force_load /expose-extra-modules/expose_sgm_force_regulators.ko 0 0
+stat-optional sgm_force_mod_after /sys/module/expose_sgm_force_regulators
+read-file-chunks-optional rs_after_force /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-after-force.txt
+file-grep-optional rs_after_sgm /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
+kmsg-grep-optional kforce_after expose_sgm_force 16384 80 /tmp/expose-control/kmsg-force-after.txt
+kmsg-grep-optional ksgml_after SGM_L 16384 40 /tmp/expose-control/kmsg-sgml-after.txt
+kmsg-grep-optional kldo_after ldo 16384 40 /tmp/expose-control/kmsg-ldo-after.txt
+
+write-file-line-optional rm_cmd_dma_enable /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/enable_cmd_dma_stats Y
+write-file-line-optional trace_off_pre /sys/kernel/tracing/tracing_on 0
+write-file-line-optional trace_buffer_small /sys/kernel/tracing/buffer_size_kb 128
+write-file-line-optional trace_clear_pre /sys/kernel/tracing/trace 0
+write-file-line-optional sde_evtlog_enable /sys/kernel/tracing/events/sde/sde_evtlog/enable 1
+write-file-line-optional trace_marker_pre /sys/kernel/tracing/trace_marker expose_sgm_force_vblank_90s_pre
+write-file-line-optional trace_on_commit /sys/kernel/tracing/tracing_on 1
+drm-core-state rm69260-sgm-force-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+read-file-chunks-optional pre_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-pre.txt
+read-file-chunks-optional pre_rm_state /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-pre.txt
+
+drm-target-smoke d3-drm-rm69260-sgm-force-vblank-90s /dev/dri/card0 8 90 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 sgm-force-vblank-rail-telemetry-real-compact
+write-file-line-optional trace_marker_after_commit /sys/kernel/tracing/trace_marker expose_sgm_force_vblank_90s_after
+read-file drm_target_result /tmp/expose-control/drm-target.txt 2048 /tmp/expose-control/drm-target-readback.txt
+drm-core-state rm69260-sgm-force-post /dev/dri/card0 1 /tmp/expose-control/drm-core-post.txt 62 164 86
+read-file-chunks-optional post_blf /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 64 /tmp/expose-control/num-bl-frames-post.txt
+read-file-chunks-optional post_bl /sys/class/backlight/panel0-backlight/brightness 80 64 /tmp/expose-control/bl-brightness-post.txt
+read-file-chunks-optional post_actual_bl /sys/class/backlight/panel0-backlight/actual_brightness 80 64 /tmp/expose-control/bl-actual-post.txt
+read-file-chunks-optional post_rm_state /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 384 64 /tmp/expose-control/rm-state-post.txt
+read-file-chunks-optional post_cmd_dma /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/cmd_dma_stats 384 80 /tmp/expose-control/cmd-dma-post.txt
+read-file-chunks-optional post_cesta /sys/kernel/debug/sde_cesta_0/status 640 80 /tmp/expose-control/cesta-post.txt
+read-file-chunks-optional rs_post_hold /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-post-hold.txt
+file-grep-optional rs_post_sgm /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-post-sgm.txt
+file-grep-optional trace_grep_vblank /sys/kernel/tracing/trace vblank 98304 32 /tmp/expose-control/trace-grep-vblank.txt
+file-grep-optional trace_grep_frame_done /sys/kernel/tracing/trace frame_done 98304 16 /tmp/expose-control/trace-grep-frame-done.txt
+file-grep-optional trace_grep_retire /sys/kernel/tracing/trace retire 98304 16 /tmp/expose-control/trace-grep-retire.txt
+write-file-line-optional trace_off_post /sys/kernel/tracing/tracing_on 0
+kmsg-grep-optional kforce_hold expose_sgm_force 16384 100 /tmp/expose-control/kmsg-force-hold.txt
+kmsg-grep-optional ksgml_hold SGM_L 16384 60 /tmp/expose-control/kmsg-sgml-hold.txt
+kmsg-grep-optional kldo_hold ldo 16384 60 /tmp/expose-control/kmsg-ldo-hold.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done d3 drm rm69260 sgm force vblank 90s payload
