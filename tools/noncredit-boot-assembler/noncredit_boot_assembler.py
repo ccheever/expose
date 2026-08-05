@@ -1248,10 +1248,11 @@ def kernel_banner(kernel: bytes) -> str:
     occurrences = [
         match.group(0).decode("ascii", "strict")
         for match in re.finditer(rb"Linux version [ -~]{1,512}?(?=\x00|\n)", kernel)
+        if re.search(rb"#\d+", match.group(0))
     ]
     distinct = sorted(set(occurrences))
     if not distinct:
-        reject("no kernel banner found")
+        reject("no materialized kernel banner found")
     if len(distinct) != 1:
         reject(
             "conflicting kernel banners found: "

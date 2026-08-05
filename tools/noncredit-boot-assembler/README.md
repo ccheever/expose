@@ -134,7 +134,7 @@ compares:
 
 - header fields, including `ramdisk_size` and boot signature identity;
 - command-line tokens by unique key;
-- kernel byte size, SHA-256, and the kernel banner (all occurrences must agree);
+- kernel byte size, SHA-256, and the materialized kernel banner (all materialized occurrences must agree);
   and
 - initramfs entries by path, type, uid/gid, link count, permission mode, byte
   size, content hash, symlink target, or device number as applicable.

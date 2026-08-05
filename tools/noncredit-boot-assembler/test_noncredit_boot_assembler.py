@@ -80,7 +80,7 @@ def make_boot(
     files: dict[str, tuple[int, bytes]],
     cmdline: list[str],
     *,
-    banner: str = "Linux version 6.6.92-test",
+    banner: str = "Linux version 6.6.92-test #1 SMP",
     mtime: int = 0,
 ) -> bytes:
     kernel = banner.encode() + b"\n" + make_cpio(files, mtime=mtime)
@@ -125,14 +125,14 @@ class InspectAndCompareTests(unittest.TestCase):
         inspected = TOOL.inspect_boot_image_bytes(image)
         self.assertEqual(inspected["boot_header"]["header_version"], 4)
         self.assertEqual(inspected["boot_header"]["ramdisk_size"], 0)
-        self.assertEqual(inspected["kernel"]["banner"], "Linux version 6.6.92-test")
+        self.assertEqual(inspected["kernel"]["banner"], "Linux version 6.6.92-test #1 SMP")
         self.assertEqual(
             TOOL.entry_map(inspected)["/expose-init"]["sha256"],
             hashlib.sha256(b"init").hexdigest(),
         )
 
     def test_inspection_accepts_repeated_identical_kernel_banner(self) -> None:
-        banner = b"Linux version 6.6.92-repeated-fixture"
+        banner = b"Linux version 6.6.92-repeated-fixture #1 SMP"
         kernel = banner + b"\x00middle\x00" + banner + b"\n" + make_cpio(
             {"expose-init": (0o755, b"init")}
         )
@@ -143,9 +143,22 @@ class InspectAndCompareTests(unittest.TestCase):
         inspected = TOOL.inspect_boot_image_bytes(image)
         self.assertEqual(inspected["kernel"]["banner"], banner.decode("ascii"))
 
+    def test_inspection_selects_materialized_banner_over_template(self) -> None:
+        template = b"Linux version 6.6.92-template-fixture # SMP"
+        instance = b"Linux version 6.6.92-template-fixture #1 SMP"
+        kernel = template + b"\x00middle\x00" + instance + b"\n" + make_cpio(
+            {"expose-init": (0o755, b"init")}
+        )
+        image = make_boot_with_kernel(
+            kernel,
+            ["rdinit=/expose-init", "init=/expose-init", "expose.probe=template"],
+        )
+        inspected = TOOL.inspect_boot_image_bytes(image)
+        self.assertEqual(inspected["kernel"]["banner"], instance.decode("ascii"))
+
     def test_inspection_rejects_conflicting_kernel_banners_with_values(self) -> None:
-        first = "Linux version 6.6.92-first-fixture"
-        second = "Linux version 6.6.92-second-fixture"
+        first = "Linux version 6.6.92-first-fixture #1 SMP"
+        second = "Linux version 6.6.92-second-fixture #2 SMP"
         kernel = (
             first.encode()
             + b"\x00middle\x00"
@@ -167,7 +180,7 @@ class InspectAndCompareTests(unittest.TestCase):
     def test_inspection_accepts_embedded_gzip_with_trailing_kernel_bytes(self) -> None:
         archive = make_cpio({"expose-init": (0o755, b"init")})
         kernel = (
-            b"Linux version 6.6.92-gzip\n"
+            b"Linux version 6.6.92-gzip #1 SMP\n"
             + gzip.compress(archive, mtime=0)
             + b"trailing-kernel-section"
         )
@@ -357,7 +370,7 @@ class AssemblerTests(unittest.TestCase):
                 path.write_bytes(data)
             stock.write_bytes(
                 make_boot_with_kernel(
-                    b"Linux version 6.6.92-stock\nstock-kernel-without-expose-init",
+                    b"Linux version 6.6.92-stock #1 SMP\nstock-kernel-without-expose-init",
                     ["console=ttyMSM0"],
                 )
             )
