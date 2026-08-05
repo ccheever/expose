@@ -1,0 +1,137 @@
+# Noncredit diagnostic boot-image assembler
+
+This tool builds one deliberately narrow image class: a source-kernel,
+compiled-in-initramfs boot image for an attended, temporary, **noncredit
+diagnostic** run. It does not weaken or invoke the LLP 0137 qualification
+builder.
+
+The distinction is contractual, not a bypass:
+
+- The qualification path proves the necessity-audited stock-KMI closure,
+  exact matching identities, sealed loading, signature/firmware policy, and
+  two independent pre-insertion evidence sinks.
+- This path permits an explicitly acknowledged archive/installed-build
+  mismatch for a research-only run. It never claims item-12 qualification,
+  LLP 0147 `DeveloperPixelProof`, or LLP 0151 credit. It stages only declared,
+  hash-pinned inputs and never force-loads a module.
+
+The manifest must positively say all of that. Unknown or duplicate JSON keys,
+missing files, symlinks, noncanonical paths, missing hashes/sizes, changed
+inputs, ambiguous initramfs destinations, undeclared build identity relations,
+or unsupported build drivers are fatal.
+
+<!-- @ref LLP 0137#stock-kmi-kernel-module-contract — qualification remains a separate proof-producing transaction. -->
+<!-- @ref LLP 0142#hard-redlines — this target assembly introduces no Android userspace or vendor policy owner. -->
+<!-- @ref LLP 0155#what-this-actually-changes — the driver boundary is reusable across rungs and admits additional devices only through understood adapters. -->
+
+## Output identity
+
+An artifact name must end in `-noncredit-diagnostic`; the image filename then
+ends in `.noncredit-diagnostic.boot.img`. The assembler embeds canonical JSON
+at `/expose-noncredit-image.json` and adds these boot-command-line assertions:
+
+```text
+expose.image_class=noncredit-diagnostic
+expose.llp_0137_item_12_qualified=false
+expose.module_archive_build=<declared>
+expose.installed_build=<declared>
+expose.archive_installed_build_relation=<match-declared|mismatch-acknowledged>
+expose.noncredit_manifest_sha256=<sha256>
+expose.module_load_manifest_sha256=<sha256>
+expose.module_load_ordered_count=<decimal>
+```
+
+The generated `noncredit-diagnostic-evidence.json` repeats the same facts and
+binds them to the final image digest; `declared-inputs.manifest.json` preserves
+the exact raw manifest bytes whose SHA is in the image. The dedicated
+`noncredit_init.c` PID-1
+shim validates/announces the compiled identities before module insertion, then
+execs `/expose-init-runtime`. The stage0 recipe re-emits the raw marker and
+module-list result over its evidence channel, and the Exact payload strictly
+parses the embedded JSON and prints the same claim ceiling before it opens DRM.
+
+## Commands
+
+```sh
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  hash-file /absolute/input
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  hash-git-archive /absolute/kernel/source <40-hex-commit>
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  validate --manifest /absolute/manifest.json
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  assemble --manifest /absolute/manifest.json \
+  --output-dir /absolute/fresh-output-directory
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  inspect --image /absolute/image.boot.img \
+  --output /absolute/fresh-inspection.json
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  compare --golden /absolute/acm-163.img \
+  --candidate /absolute/candidate.noncredit-diagnostic.boot.img \
+  --policy tools/noncredit-boot-assembler/acm-163-comparison-policy.json \
+  --output /absolute/fresh-comparison.json
+```
+
+`assemble` currently understands the `nothing-source-kernel-v1` driver. That
+driver calls the repository's generic source-kernel packer in its ordinary
+non-qualification mode and never calls the qualification assembler. The
+wrapper independently enforces this different noncredit contract and verifies
+the final header, zero boot ramdisk, full command line, extracted compiled-in
+initramfs, and exact marker before it exposes the distinct final artifact
+name. Adding a device means adding an understood driver contract here; a
+manifest cannot name an arbitrary command.
+
+For this driver, `/expose-init` is the dedicated shim and
+`/expose-init-runtime` is the ordinary no-handoff runtime built without the
+qualification loader. `module_loading` must name `/expose-modules.load` and
+`/lib/modules`. The list is ASCII TSV with exactly three fields per row:
+`filename`, kernel module name, and module arguments (which may be empty). The
+assembler requires every listed `.ko` to be a hash-pinned initramfs input,
+rejects any extra file under `/lib/modules`, and binds the list digest/count
+into the marker, boot arguments, and evidence. `/expose-rc` must emit the
+marker first and invoke `load-noncredit-module-list` second. That loader stops
+at the first malformed/missing module or kernel refusal, records filename,
+module name, and errno, and calls `finit_module` only with flags `0`.
+
+## Structural equivalence
+
+The comparator requires Android boot header version 4 and extracts the
+compiled-in newc initramfs from a raw, gzip, bzip2, or xz kernel stream. It
+compares:
+
+- header fields, including `ramdisk_size` and boot signature identity;
+- command-line tokens by unique key;
+- kernel byte size, SHA-256, and the unique kernel banner; and
+- initramfs entries by path, type, uid/gid, link count, permission mode, byte
+  size, content hash, symlink target, or device number as applicable.
+
+It deliberately ignores cpio inode numbers, archive-source device numbers,
+mtimes, record order, and padding; absolute `CONFIG_INITRAMFS_SOURCE` path
+leakage when the extracted tree is unchanged; internal kernel layout beyond
+the reported whole-kernel facts; and AVB/footer layout beyond whole-image
+identity and boot-signature facts. These exclusions do not hide semantic
+filesystem or boot-contract changes.
+
+Every observed difference must have one exact `difference_id` and a substantive
+reason in the policy. An unexplained difference fails. A stale explanation
+that no longer matches a difference also fails. The checked-in `acm-163`
+policy explains only the differences guaranteed by this new image class; the
+first real build-machine comparison is expected to fail if the inaccessible
+golden reveals any additional difference. Preserve that report and bring it
+back rather than broadening the policy on the build machine.
+
+## Tests
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 \
+  python3 tools/noncredit-boot-assembler/test_noncredit_boot_assembler.py
+```
+
+Fixtures cover raw and embedded-gzip initramfs extraction, metadata-insensitive
+comparison, exact explanation accounting, duplicate-key rejection, staging,
+positive marker readback, and the distinct final artifact name.

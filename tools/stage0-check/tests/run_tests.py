@@ -51,8 +51,14 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (98)", len(registry["commands"]) == 98,
+    check("all commands classified (99)", len(registry["commands"]) == 99,
           "got %d" % len(registry["commands"]))
+
+    m = run_fixture("ok_noncredit_module_list.rc", registry, dispatch)
+    check("noncredit module-list command parses clean", not m["errors"],
+          str(m["errors"]))
+    check("noncredit module-list command is runtime mutation",
+          m["max_risk_class"] == "runtime_mutation", m["max_risk_class"])
 
     # -- item 4/5: clean read-only recipe -------------------------------------
     m = run_fixture("ok_readonly.rc", registry, dispatch)

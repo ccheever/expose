@@ -41,6 +41,7 @@ use expose_input_evdev::{
 };
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Rect, SurfaceId};
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -48,6 +49,9 @@ type Result<T> = std::result::Result<T, String>;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
+#[cfg(target_os = "linux")]
+const NONCREDIT_IMAGE_MARKER_PATH: &str = "/expose-noncredit-image.json";
+const NONCREDIT_IMAGE_MARKER_MAX_BYTES: u64 = 4096;
 const TOUCH_EVDEV_ENV: &str = "EXPOSE_TOUCH_EVDEV";
 #[cfg(target_os = "linux")]
 const TOUCH_EVDEV_NAME_ENV: &str = "EXPOSE_TOUCH_EVDEV_NAME";
@@ -105,6 +109,160 @@ struct Candidate {
 struct ProducerStart {
     candidate: Candidate,
     worker_pid: u32,
+}
+
+// @ref LLP 0137#stock-kmi-kernel-module-contract — this marker positively
+// declares a different, non-qualifying image contract; it is never evidence
+// that item-12 hardening or its evidence sinks passed.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoncreditImageMarker {
+    archive_installed_build_relation: String,
+    artifact_name: String,
+    image_class: String,
+    installed_build: String,
+    llp_0137_item_12_qualified: bool,
+    llp_0147_developer_pixel_proof: bool,
+    llp_0151_credit: bool,
+    manifest_sha256: String,
+    module_archive_build: String,
+    module_load_force: bool,
+    module_load_manifest_sha256: String,
+    module_load_ordered_count: u32,
+    module_sig_protect: bool,
+    schema_version: u32,
+}
+
+impl NoncreditImageMarker {
+    fn validate(self) -> Result<Self> {
+        if self.schema_version != 1 {
+            return Err(format!(
+                "unsupported noncredit image marker schema_version {}",
+                self.schema_version
+            ));
+        }
+        if self.image_class != "noncredit-diagnostic" {
+            return Err("image marker does not declare noncredit-diagnostic".into());
+        }
+        if !self.artifact_name.ends_with("-noncredit-diagnostic")
+            || !marker_atom(&self.artifact_name, 128)
+        {
+            return Err("image marker has an invalid noncredit artifact name".into());
+        }
+        if self.llp_0137_item_12_qualified
+            || self.llp_0147_developer_pixel_proof
+            || self.llp_0151_credit
+        {
+            return Err(
+                "noncredit image marker contains a positive credit or qualification claim".into(),
+            );
+        }
+        if self.module_load_force {
+            return Err("noncredit image marker requests forbidden module force-loading".into());
+        }
+        if self.module_load_ordered_count == 0 || self.module_load_ordered_count > 4096 {
+            return Err("noncredit image marker has an invalid ordered module count".into());
+        }
+        if !marker_atom(&self.module_archive_build, 128) || !marker_atom(&self.installed_build, 128)
+        {
+            return Err("noncredit image marker has an invalid build identity".into());
+        }
+        match self.archive_installed_build_relation.as_str() {
+            "match-declared" if self.module_archive_build == self.installed_build => {}
+            "mismatch-acknowledged" if self.module_archive_build != self.installed_build => {}
+            "match-declared" | "mismatch-acknowledged" => {
+                return Err(
+                    "noncredit image marker build identities contradict their declared relation"
+                        .into(),
+                )
+            }
+            _ => {
+                return Err(
+                    "noncredit image marker omits an understood archive/installed relation".into(),
+                )
+            }
+        }
+        if !marker_sha256(&self.manifest_sha256) {
+            return Err("noncredit image marker manifest_sha256 is not lowercase SHA-256".into());
+        }
+        if !marker_sha256(&self.module_load_manifest_sha256) {
+            return Err(
+                "noncredit image marker module_load_manifest_sha256 is not lowercase SHA-256"
+                    .into(),
+            );
+        }
+        Ok(self)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn telemetry(&self) -> String {
+        format!(
+            "image_class={} artifact_name={} llp_0137_item_12_qualified=false llp_0147_developer_pixel_proof=false llp_0151_credit=false module_archive_build={} installed_build={} archive_installed_build_relation={} module_load_force=false module_load_manifest_sha256={} module_load_ordered_count={} module_sig_protect={} noncredit_manifest_sha256={}",
+            self.image_class,
+            self.artifact_name,
+            self.module_archive_build,
+            self.installed_build,
+            self.archive_installed_build_relation,
+            self.module_load_manifest_sha256,
+            self.module_load_ordered_count,
+            self.module_sig_protect,
+            self.manifest_sha256,
+        )
+    }
+}
+
+fn marker_atom(value: &str, maximum: usize) -> bool {
+    !value.is_empty()
+        && value.len() <= maximum
+        && value
+            .as_bytes()
+            .first()
+            .is_some_and(|byte| byte.is_ascii_alphanumeric())
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+}
+
+fn marker_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn parse_noncredit_image_marker(bytes: &[u8]) -> Result<NoncreditImageMarker> {
+    if bytes.is_empty() || bytes.len() as u64 > NONCREDIT_IMAGE_MARKER_MAX_BYTES {
+        return Err("noncredit image marker is empty or oversized".into());
+    }
+    serde_json::from_slice::<NoncreditImageMarker>(bytes)
+        .map_err(|error| format!("noncredit image marker is invalid: {error}"))?
+        .validate()
+}
+
+#[cfg(target_os = "linux")]
+fn load_noncredit_image_marker() -> Result<NoncreditImageMarker> {
+    let path = PathBuf::from(NONCREDIT_IMAGE_MARKER_PATH);
+    let before = fs::symlink_metadata(&path)
+        .map_err(|error| format!("cannot stat {}: {error}", path.display()))?;
+    if !before.is_file() || before.file_type().is_symlink() {
+        return Err(format!("{} is not a plain marker file", path.display()));
+    }
+    if before.len() == 0 || before.len() > NONCREDIT_IMAGE_MARKER_MAX_BYTES {
+        return Err(format!("{} is empty or oversized", path.display()));
+    }
+    let bytes =
+        fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let after = fs::symlink_metadata(&path)
+        .map_err(|error| format!("cannot restat {}: {error}", path.display()))?;
+    if before.dev() != after.dev()
+        || before.ino() != after.ino()
+        || before.len() != after.len()
+        || before.mtime() != after.mtime()
+        || bytes.len() as u64 != before.len()
+    {
+        return Err(format!("{} changed while being read", path.display()));
+    }
+    parse_noncredit_image_marker(&bytes)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -435,13 +593,7 @@ fn emit_stage0_marker(message: &str) {
     // runner. Writes borrow it without closing or transferring ownership.
     let mut written = 0;
     while written < line.len() {
-        let result = unsafe {
-            write(
-                fd,
-                line.as_ptr().add(written).cast(),
-                line.len() - written,
-            )
-        };
+        let result = unsafe { write(fd, line.as_ptr().add(written).cast(), line.len() - written) };
         if result > 0 {
             written += result as usize;
             continue;
@@ -555,7 +707,7 @@ fn main() {
         if matches!(args.first().map(String::as_str), Some("--drm-stage0")) {
             #[cfg(target_os = "linux")]
             emit_stage0_marker(&format!(
-                "execution=stage0-noncredit result=failed llp_0147_developer_pixel_proof=false llp_0151_credit=false error={}",
+                "execution=stage0-noncredit image_class=noncredit-diagnostic result=failed llp_0137_item_12_qualified=false llp_0147_developer_pixel_proof=false llp_0151_credit=false module_load_force=false error={}",
                 compact_marker_text(&error),
             ));
             eprintln!("Stage0PhoneIntegrationNonCredit failed: {error}");
@@ -1632,7 +1784,7 @@ fn run_automated_threaded() -> Result<()> {
 }
 
 fn run_automated() -> Result<()> {
-    run_automated_with_proof(None, false)
+    run_automated_with_proof(None, false, None)
 }
 
 #[cfg(target_os = "linux")]
@@ -1649,6 +1801,11 @@ fn run_drm_threaded(
     thread::Builder::new()
         .name("exact-drm-round-trip".into())
         .spawn(move || {
+            let noncredit_marker = if stage0_noncredit {
+                Some(load_noncredit_image_marker()?)
+            } else {
+                None
+            };
             let mut drm = DrmProof::open(
                 &node,
                 &profile,
@@ -1656,12 +1813,17 @@ fn run_drm_threaded(
                 hold_seconds,
                 stage0_noncredit,
             )?;
-            if stage0_noncredit {
-                emit_stage0_marker(
-                    "execution=stage0-noncredit identity=procfs-same-binary llp_0147_developer_pixel_proof=false llp_0151_credit=false drm_contract=strict",
-                );
+            if let Some(marker) = noncredit_marker.as_ref() {
+                emit_stage0_marker(&format!(
+                    "execution=stage0-noncredit identity=procfs-same-binary drm_contract=strict {}",
+                    marker.telemetry(),
+                ));
             }
-            let transaction = run_automated_with_proof(Some(&mut drm), stage0_noncredit);
+            let transaction = run_automated_with_proof(
+                Some(&mut drm),
+                stage0_noncredit,
+                noncredit_marker.as_ref(),
+            );
             let shutdown = drm.shutdown();
             match (transaction, shutdown) {
                 (Ok(()), Ok(())) => Ok(()),
@@ -1689,7 +1851,11 @@ fn run_drm_threaded(
 fn run_automated_with_proof(
     drm: Option<&mut dyn DrmFrameProof>,
     stage0_noncredit: bool,
+    noncredit_marker: Option<&NoncreditImageMarker>,
 ) -> Result<()> {
+    if stage0_noncredit != noncredit_marker.is_some() {
+        return Err("stage0 mode and positive noncredit image marker disagree".into());
+    }
     let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
     let worker_program = env::current_exe()
         .map_err(|error| format!("cannot identify integration binary: {error}"))?;
@@ -1748,6 +1914,7 @@ fn run_automated_with_proof(
         &worker_identity,
         drm,
         stage0_noncredit,
+        noncredit_marker,
     );
     if let Err(error) = transaction {
         let shutdown = exact
@@ -2190,6 +2357,7 @@ fn run_automated_transaction(
     worker_identity: &ProcessIdentity,
     mut drm: Option<&mut dyn DrmFrameProof>,
     stage0_noncredit: bool,
+    noncredit_marker: Option<&NoncreditImageMarker>,
 ) -> Result<()> {
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
@@ -2412,21 +2580,57 @@ fn run_automated_transaction(
         "status": "passed"
     });
     if stage0_noncredit {
+        let marker = noncredit_marker
+            .ok_or_else(|| "stage0 report lacks its positive noncredit image marker".to_owned())?;
         let report = report
             .as_object_mut()
             .ok_or_else(|| "stage0 report is not a JSON object".to_owned())?;
         report.insert("execution".into(), json!("stage0-noncredit"));
+        report.insert("image_class".into(), json!(&marker.image_class));
         report.insert("identity".into(), json!("procfs-same-binary"));
+        report.insert(
+            "llp_0137_item_12_qualified".into(),
+            json!(marker.llp_0137_item_12_qualified),
+        );
         report.insert("llp_0147_developer_pixel_proof".into(), json!(false));
         report.insert("llp_0151_credit".into(), json!(false));
+        report.insert(
+            "module_archive_build".into(),
+            json!(&marker.module_archive_build),
+        );
+        report.insert("installed_build".into(), json!(&marker.installed_build));
+        report.insert(
+            "archive_installed_build_relation".into(),
+            json!(&marker.archive_installed_build_relation),
+        );
+        report.insert("module_load_force".into(), json!(marker.module_load_force));
+        report.insert(
+            "module_load_manifest_sha256".into(),
+            json!(&marker.module_load_manifest_sha256),
+        );
+        report.insert(
+            "module_load_ordered_count".into(),
+            json!(marker.module_load_ordered_count),
+        );
+        report.insert(
+            "module_sig_protect".into(),
+            json!(marker.module_sig_protect),
+        );
+        report.insert(
+            "noncredit_manifest_sha256".into(),
+            json!(&marker.manifest_sha256),
+        );
         report.insert("on_device_linux_pixel_credit".into(), json!(false));
     }
     println!("{}", canonical_json(&report)?);
     if stage0_noncredit {
         #[cfg(target_os = "linux")]
-        emit_stage0_marker(
-            "execution=stage0-noncredit result=passed identity=procfs-same-binary llp_0147_developer_pixel_proof=false llp_0151_credit=false",
-        );
+        emit_stage0_marker(&format!(
+            "execution=stage0-noncredit result=passed identity=procfs-same-binary {}",
+            noncredit_marker
+                .ok_or_else(|| "stage0 pass marker lacks image identity".to_owned())?
+                .telemetry(),
+        ));
     }
     Ok(())
 }
@@ -3990,10 +4194,9 @@ fn canonical_json(value: &Value) -> Result<String> {
 
 #[cfg(test)]
 mod namespace_tests {
-    use super::{
-        canonical_transient_unit, process_identity_json, stage0_process_identity,
-        ProcessIdentity,
-    };
+    use super::{canonical_transient_unit, parse_noncredit_image_marker};
+    #[cfg(target_os = "linux")]
+    use super::{process_identity_json, stage0_process_identity, ProcessIdentity};
 
     #[test]
     fn admits_only_the_llp0151_r4_unit_grammar() {
@@ -4036,5 +4239,95 @@ mod namespace_tests {
         );
         assert!(evidence.get("cgroup_path").is_none());
         assert!(evidence.get("transient_unit").is_none());
+    }
+
+    #[test]
+    fn noncredit_marker_requires_explicit_false_claims_and_build_relation() {
+        let valid = serde_json::json!({
+            "archive_installed_build_relation": "mismatch-acknowledged",
+            "artifact_name": "n-silver-rung1-noncredit-diagnostic",
+            "image_class": "noncredit-diagnostic",
+            "installed_build": "2601281407",
+            "llp_0137_item_12_qualified": false,
+            "llp_0147_developer_pixel_proof": false,
+            "llp_0151_credit": false,
+            "manifest_sha256": "a".repeat(64),
+            "module_archive_build": "2603231635",
+            "module_load_force": false,
+            "module_load_manifest_sha256": "b".repeat(64),
+            "module_load_ordered_count": 170,
+            "module_sig_protect": true,
+            "schema_version": 1
+        });
+        let marker = parse_noncredit_image_marker(
+            serde_json::to_vec(&valid)
+                .expect("serialize marker")
+                .as_slice(),
+        )
+        .expect("valid noncredit marker");
+        assert_eq!(
+            marker.archive_installed_build_relation,
+            "mismatch-acknowledged"
+        );
+        assert!(!marker.llp_0137_item_12_qualified);
+
+        let mut positive_qualification = valid.clone();
+        positive_qualification["llp_0137_item_12_qualified"] = serde_json::json!(true);
+        assert!(parse_noncredit_image_marker(
+            serde_json::to_vec(&positive_qualification)
+                .expect("serialize positive marker")
+                .as_slice()
+        )
+        .is_err());
+
+        let mut false_relation = valid;
+        false_relation["archive_installed_build_relation"] = serde_json::json!("match-declared");
+        assert!(parse_noncredit_image_marker(
+            serde_json::to_vec(&false_relation)
+                .expect("serialize false relation")
+                .as_slice()
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn noncredit_marker_rejects_duplicate_or_unknown_fields() {
+        let duplicate = br#"{
+            "archive_installed_build_relation":"mismatch-acknowledged",
+            "artifact_name":"n-silver-rung1-noncredit-diagnostic",
+            "image_class":"noncredit-diagnostic",
+            "installed_build":"2601281407",
+            "llp_0137_item_12_qualified":false,
+            "llp_0147_developer_pixel_proof":false,
+            "llp_0151_credit":false,
+            "manifest_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "module_archive_build":"2603231635",
+            "module_load_force":false,
+            "module_load_force":false,
+            "module_load_manifest_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "module_load_ordered_count":170,
+            "module_sig_protect":true,
+            "schema_version":1
+        }"#;
+        assert!(parse_noncredit_image_marker(duplicate).is_err());
+
+        let unknown = br#"{
+            "archive_installed_build_relation":"mismatch-acknowledged",
+            "artifact_name":"n-silver-rung1-noncredit-diagnostic",
+            "image_class":"noncredit-diagnostic",
+            "installed_build":"2601281407",
+            "llp_0137_item_12_qualified":false,
+            "llp_0147_developer_pixel_proof":false,
+            "llp_0151_credit":false,
+            "manifest_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "module_archive_build":"2603231635",
+            "module_load_force":false,
+            "module_load_manifest_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "module_load_ordered_count":170,
+            "module_sig_protect":true,
+            "schema_version":1,
+            "qualification":"maybe"
+        }"#;
+        assert!(parse_noncredit_image_marker(unknown).is_err());
     }
 }

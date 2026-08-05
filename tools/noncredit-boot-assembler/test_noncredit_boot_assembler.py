@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+import hashlib
+import gzip
+import importlib.util
+import json
+from pathlib import Path
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+
+TOOL_PATH = Path(__file__).with_name("noncredit_boot_assembler.py")
+SPEC = importlib.util.spec_from_file_location("noncredit_boot_assembler", TOOL_PATH)
+assert SPEC is not None and SPEC.loader is not None
+TOOL = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = TOOL
+SPEC.loader.exec_module(TOOL)
+
+
+def pad4(data: bytes) -> bytes:
+    return data + b"\x00" * ((-len(data)) % 4)
+
+
+def newc_entry(
+    name: str,
+    mode: int,
+    payload: bytes = b"",
+    *,
+    inode: int = 1,
+    mtime: int = 0,
+) -> bytes:
+    encoded_name = name.encode() + b"\x00"
+    fields = (
+        inode,
+        mode,
+        0,
+        0,
+        1,
+        mtime,
+        len(payload),
+        0,
+        0,
+        0,
+        0,
+        len(encoded_name),
+        0,
+    )
+    header = b"070701" + b"".join(f"{field:08x}".encode() for field in fields)
+    return pad4(header + encoded_name) + pad4(payload)
+
+
+def make_cpio(files: dict[str, tuple[int, bytes]], *, mtime: int = 0) -> bytes:
+    rows = []
+    directories: set[str] = set()
+    for path in files:
+        parts = Path(path).parts[:-1]
+        for index in range(1, len(parts) + 1):
+            directories.add("/".join(parts[:index]))
+    inode = 1
+    for directory in sorted(directories):
+        rows.append(newc_entry(directory, stat.S_IFDIR | 0o755, inode=inode, mtime=mtime))
+        inode += 1
+    for path, (mode, payload) in sorted(files.items()):
+        rows.append(
+            newc_entry(path, stat.S_IFREG | mode, payload, inode=inode, mtime=mtime)
+        )
+        inode += 1
+    rows.append(newc_entry("TRAILER!!!", 0, inode=inode, mtime=mtime))
+    return b"".join(rows)
+
+
+def make_boot(
+    files: dict[str, tuple[int, bytes]],
+    cmdline: list[str],
+    *,
+    banner: str = "Linux version 6.6.92-test",
+    mtime: int = 0,
+) -> bytes:
+    kernel = banner.encode() + b"\n" + make_cpio(files, mtime=mtime)
+    header = bytearray(TOOL.BOOT_PAGE_SIZE)
+    header[:8] = TOOL.BOOT_MAGIC
+    struct.pack_into("<4I", header, 8, len(kernel), 0, 0, TOOL.BOOT_V4_HEADER_SIZE)
+    struct.pack_into("<I", header, 40, 4)
+    encoded_cmdline = " ".join(cmdline).encode()
+    if len(encoded_cmdline) >= 1536:
+        raise AssertionError("fixture cmdline too long")
+    header[44 : 44 + len(encoded_cmdline)] = encoded_cmdline
+    struct.pack_into("<I", header, 1580, 0)
+    return bytes(header) + kernel + b"\x00" * ((-len(kernel)) % TOOL.BOOT_PAGE_SIZE)
+
+
+def make_boot_with_kernel(kernel: bytes, cmdline: list[str]) -> bytes:
+    header = bytearray(TOOL.BOOT_PAGE_SIZE)
+    header[:8] = TOOL.BOOT_MAGIC
+    struct.pack_into("<4I", header, 8, len(kernel), 0, 0, TOOL.BOOT_V4_HEADER_SIZE)
+    struct.pack_into("<I", header, 40, 4)
+    encoded_cmdline = " ".join(cmdline).encode()
+    header[44 : 44 + len(encoded_cmdline)] = encoded_cmdline
+    struct.pack_into("<I", header, 1580, 0)
+    return bytes(header) + kernel + b"\x00" * ((-len(kernel)) % TOOL.BOOT_PAGE_SIZE)
+
+
+def pinned(path: Path) -> dict[str, object]:
+    data = path.read_bytes()
+    return {
+        "path": str(path.resolve()),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+    }
+
+
+class InspectAndCompareTests(unittest.TestCase):
+    def test_inspection_extracts_header_banner_and_builtin_archive(self) -> None:
+        image = make_boot(
+            {"expose-init": (0o755, b"init")},
+            ["rdinit=/expose-init", "init=/expose-init", "expose.probe=fixture", "panic=30"],
+        )
+        inspected = TOOL.inspect_boot_image_bytes(image)
+        self.assertEqual(inspected["boot_header"]["header_version"], 4)
+        self.assertEqual(inspected["boot_header"]["ramdisk_size"], 0)
+        self.assertEqual(inspected["kernel"]["banner"], "Linux version 6.6.92-test")
+        self.assertEqual(
+            TOOL.entry_map(inspected)["/expose-init"]["sha256"],
+            hashlib.sha256(b"init").hexdigest(),
+        )
+
+    def test_inspection_accepts_embedded_gzip_with_trailing_kernel_bytes(self) -> None:
+        archive = make_cpio({"expose-init": (0o755, b"init")})
+        kernel = (
+            b"Linux version 6.6.92-gzip\n"
+            + gzip.compress(archive, mtime=0)
+            + b"trailing-kernel-section"
+        )
+        image = make_boot_with_kernel(
+            kernel,
+            ["rdinit=/expose-init", "init=/expose-init", "expose.probe=gzip", "panic=30"],
+        )
+        inspected = TOOL.inspect_boot_image_bytes(image)
+        self.assertEqual(inspected["initramfs"]["compression"], "gzip")
+
+    def test_comparison_requires_exact_explanations_and_ignores_cpio_metadata(self) -> None:
+        base_cmdline = [
+            "rdinit=/expose-init",
+            "init=/expose-init",
+            "expose.probe=golden",
+            "panic=30",
+        ]
+        golden = make_boot({"expose-init": (0o755, b"init")}, base_cmdline, mtime=1)
+        candidate = make_boot(
+            {
+                "expose-init": (0o755, b"init"),
+                "expose-noncredit-image.json": (0o444, b"{}\n"),
+            },
+            [
+                "rdinit=/expose-init",
+                "init=/expose-init",
+                "expose.probe=candidate-noncredit",
+                "panic=30",
+                "expose.image_class=noncredit-diagnostic",
+            ],
+            mtime=999,
+        )
+        golden_inspection = TOOL.inspect_boot_image_bytes(golden)
+        candidate_inspection = TOOL.inspect_boot_image_bytes(candidate)
+        differences = TOOL.structural_differences(golden_inspection, candidate_inspection)
+        difference_ids = [row["id"] for row in differences]
+        self.assertFalse(any("mtime" in identifier for identifier in difference_ids))
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            golden_path = root / "golden.img"
+            candidate_path = root / "candidate.img"
+            golden_path.write_bytes(golden)
+            candidate_path.write_bytes(candidate)
+            policy_path = root / "policy.json"
+            policy = {
+                "schema_version": 1,
+                "golden": {
+                    "name": "fixture-golden",
+                    "sha256": hashlib.sha256(golden).hexdigest(),
+                },
+                "explanations": [
+                    {
+                        "difference_id": identifier,
+                        "reason": "Fixture deliberately changes this exact structural field.",
+                    }
+                    for identifier in difference_ids
+                ],
+            }
+            policy_path.write_text(json.dumps(policy), encoding="utf-8")
+            report, equivalent = TOOL.compare_images(golden_path, candidate_path, policy_path)
+            self.assertTrue(equivalent)
+            self.assertFalse(report["unexplained_differences"])
+            self.assertFalse(report["unused_explanations"])
+
+            policy["explanations"] = policy["explanations"][1:]
+            policy_path.write_text(json.dumps(policy), encoding="utf-8")
+            report, equivalent = TOOL.compare_images(golden_path, candidate_path, policy_path)
+            self.assertFalse(equivalent)
+            self.assertEqual(len(report["unexplained_differences"]), 1)
+
+
+class AssemblerTests(unittest.TestCase):
+    def test_module_list_rejects_ambiguous_or_malformed_rows(self) -> None:
+        valid = b"msm_drm.ko\tmsm_drm\tdsi_display0=fixture:\n"
+        rows = TOOL.parse_module_load_list(valid, "fixture")
+        self.assertEqual(rows[0].module_name, "msm_drm")
+        with self.assertRaisesRegex(TOOL.ContractError, "exactly filename"):
+            TOOL.parse_module_load_list(b"msm_drm.ko msm_drm\n", "fixture")
+        with self.assertRaisesRegex(TOOL.ContractError, "repeats"):
+            TOOL.parse_module_load_list(valid + valid, "fixture")
+
+    def test_assembler_stages_positive_marker_and_distinct_name(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            kernel_source = root / "kernel"
+            kernel_source.mkdir()
+            subprocess.run(["git", "init", "-q", str(kernel_source)], check=True)
+            subprocess.run(
+                ["git", "-C", str(kernel_source), "config", "user.email", "fixture@example.com"],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(kernel_source), "config", "user.name", "Fixture"],
+                check=True,
+            )
+            (kernel_source / "README").write_text("fixture\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(kernel_source), "add", "README"], check=True)
+            subprocess.run(
+                ["git", "-C", str(kernel_source), "commit", "-q", "-m", "fixture"],
+                check=True,
+            )
+            commit = subprocess.check_output(
+                ["git", "-C", str(kernel_source), "rev-parse", "HEAD"], text=True
+            ).strip()
+
+            inputs = root / "inputs"
+            (inputs / "clang" / "bin").mkdir(parents=True)
+            config = inputs / "config"
+            abi = inputs / "abi"
+            clang = inputs / "clang" / "bin" / "clang"
+            cert = inputs / "cert.pem"
+            stock = inputs / "stock.img"
+            expose_init = inputs / "expose-init"
+            expose_init_runtime = inputs / "expose-init-runtime"
+            expose_tool = inputs / "expose-tool"
+            expose_rc = inputs / "expose-rc"
+            module_list = inputs / "expose-modules.load"
+            display_module = inputs / "msm_drm.ko"
+            for path, data in (
+                (config, b"CONFIG_FIXTURE=y\n"),
+                (abi, b"symbol\n"),
+                (clang, b"fixture-clang\n"),
+                (cert, b"fixture-cert\n"),
+                (expose_init, b"init"),
+                (expose_init_runtime, b"init-runtime"),
+                (expose_tool, b"tool"),
+                (
+                    expose_rc,
+                    b"read-file-chunks noncredit_image_marker /expose-noncredit-image.json 4096 512 /tmp/expose-control/noncredit-image-marker.json\n"
+                    b"load-noncredit-module-list d3_display_closure /expose-modules.load /lib/modules\n",
+                ),
+                (
+                    module_list,
+                    b"msm_drm.ko\tmsm_drm\tdsi_display0=fixture:\n",
+                ),
+                (display_module, b"fixture-module"),
+            ):
+                path.write_bytes(data)
+            stock.write_bytes(
+                make_boot_with_kernel(
+                    b"Linux version 6.6.92-stock\nstock-kernel-without-expose-init",
+                    ["console=ttyMSM0"],
+                )
+            )
+            build_root = root / "build-root"
+            build_root.mkdir()
+            builder_script = TOOL_PATH.resolve().parents[2] / "scripts" / "build-nothing-phone-source-kernel-boot-probe.sh"
+            manifest = {
+                "schema_version": 1,
+                "artifact": {
+                    "name": "fixture-rung-noncredit-diagnostic",
+                    "probe_tag": "fixture-rung-noncredit",
+                },
+                "claims": {
+                    "image_class": "noncredit-diagnostic",
+                    "llp_0137_item_12_qualified": False,
+                    "llp_0147_developer_pixel_proof": False,
+                    "llp_0151_credit": False,
+                },
+                "build_identities": {
+                    "module_archive_build": "archive-2",
+                    "installed_build": "installed-1",
+                    "relation": "mismatch-acknowledged",
+                },
+                "kernel": {
+                    "source_dir": str(kernel_source),
+                    "commit": commit,
+                    "archive_sha256": TOOL.git_archive_sha256(kernel_source, commit),
+                    "config": pinned(config),
+                    "abi_symbollist": pinned(abi),
+                    "clang_dir": str((inputs / "clang").resolve()),
+                    "clang": pinned(clang),
+                    "system_trusted_keys": pinned(cert),
+                    "build_user": "fixture",
+                    "build_host": "fixture-noncredit",
+                    "build_timestamp": "Thu Jan 1 00:00:00 UTC 1970",
+                    "module_sig_protect": True,
+                },
+                "stock_boot": pinned(stock),
+                "builder": {
+                    "driver": "nothing-source-kernel-v1",
+                    "script": pinned(builder_script),
+                    "expose_build_root": str(build_root),
+                    "make_jobs": 1,
+                },
+                "initramfs": {
+                    "entries": [
+                        {"source": pinned(expose_init), "destination": "/expose-init", "mode": "0755"},
+                        {"source": pinned(expose_init_runtime), "destination": "/expose-init-runtime", "mode": "0755"},
+                        {"source": pinned(expose_tool), "destination": "/expose-tool", "mode": "0755"},
+                        {"source": pinned(expose_rc), "destination": "/expose-rc", "mode": "0644"},
+                        {"source": pinned(module_list), "destination": "/expose-modules.load", "mode": "0444"},
+                        {"source": pinned(display_module), "destination": "/lib/modules/msm_drm.ko", "mode": "0444"},
+                    ]
+                },
+                "boot": {
+                    "header_version": 4,
+                    "ramdisk_size": 0,
+                    "cmdline": [
+                        "rdinit=/expose-init",
+                        "init=/expose-init",
+                        "expose.probe=fixture-rung-noncredit",
+                        "panic=30",
+                    ],
+                },
+                "module_loading": {
+                    "force_load": False,
+                    "list_path": "/expose-modules.load",
+                    "module_root": "/lib/modules",
+                    "ordered_count": 1,
+                },
+            }
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            unhashed = json.loads(json.dumps(manifest))
+            del unhashed["initramfs"]["entries"][0]["source"]["sha256"]
+            unhashed_path = root / "unhashed-manifest.json"
+            unhashed_path.write_text(json.dumps(unhashed), encoding="utf-8")
+            with self.assertRaisesRegex(TOOL.ContractError, "keys differ"):
+                TOOL.validate_manifest(unhashed_path)
+            output = root / "output"
+
+            def fake_builder(validated, output_dir, initramfs_root):
+                files: dict[str, tuple[int, bytes]] = {}
+                for path in initramfs_root.rglob("*"):
+                    if path.is_file():
+                        relative = path.relative_to(initramfs_root).as_posix()
+                        files[relative] = (stat.S_IMODE(path.stat().st_mode), path.read_bytes())
+                builder_dir = output_dir / ".kernel-build"
+                builder_dir.mkdir()
+                image = builder_dir / "boot.img"
+                image.write_bytes(make_boot(files, list(validated.cmdline())))
+                return image
+
+            with mock.patch.object(TOOL, "run_builder", side_effect=fake_builder):
+                image_path = TOOL.assemble(manifest_path, output)
+
+            self.assertTrue(image_path.name.endswith(".noncredit-diagnostic.boot.img"))
+            self.assertFalse((output / ".kernel-build" / "boot.img").exists())
+            inspection = TOOL.inspect_boot_image(image_path)
+            marker = TOOL.entry_map(inspection)[TOOL.MARKER_PATH]
+            marker_bytes = (output / "noncredit-image-marker.json").read_bytes()
+            self.assertEqual(marker["sha256"], hashlib.sha256(marker_bytes).hexdigest())
+            self.assertEqual(
+                (output / "declared-inputs.manifest.json").read_bytes(),
+                manifest_path.read_bytes(),
+            )
+            evidence = json.loads((output / "noncredit-diagnostic-evidence.json").read_text())
+            self.assertFalse(evidence["contract"]["qualification_builder_invoked"])
+            self.assertEqual(
+                evidence["build_identities"]["relation"], "mismatch-acknowledged"
+            )
+            self.assertEqual(evidence["contract"]["module_load_ordered_count"], 1)
+            self.assertEqual(
+                evidence["claims"]["module_load_manifest_sha256"],
+                hashlib.sha256(module_list.read_bytes()).hexdigest(),
+            )
+
+    def test_duplicate_json_key_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary).resolve() / "duplicate.json"
+            path.write_text('{"schema_version":1,"schema_version":1}', encoding="utf-8")
+            with self.assertRaisesRegex(TOOL.ContractError, "duplicate JSON key"):
+                TOOL.load_json(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

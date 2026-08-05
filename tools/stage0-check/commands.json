@@ -1056,6 +1056,24 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "load-noncredit-module-list": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          3
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "loads only /expose-modules.load from /lib/modules with finit_module flags=0; noncredit item-12 status is explicit",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "load-sgm-force-module": {
       "arity": {
         "kind": "exact",

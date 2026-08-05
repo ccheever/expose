@@ -4,9 +4,9 @@ This is the runbook for `n-silver-rung1-exact-touch-v1`: one real finger taps
 the Exact counter on N-SILVER. It is written now so the attended session is
 validation, not live authoring.
 
-**Do not schedule the phone session yet.** The leaf build contract is complete,
-but the final D3-successor boot-image assembler and LLP 0151 commit/review
-bindings remain open. See
+**Do not schedule the phone session yet.** The separate noncredit assembler is
+complete, but its build-machine structural comparison against `acm-163` and
+the LLP 0151 commit/review bindings remain open. See
 `docs/nothing-rung1-n-silver-build-manifest.md` and
 `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`.
 
@@ -33,9 +33,11 @@ The operator must have all of the following, or the session is cancelled:
 1. a clean, reviewed Expose commit and Exact commit bound in the execution
    profile;
 2. an independently reviewed profile tuple with every placeholder filled;
-3. one final `boot.img` produced from the pinned D3-successor toolchain;
+3. one final `*.noncredit-diagnostic.boot.img` produced by the separate
+   declared-input assembler, never by the LLP 0137 qualification builder;
 4. readback proof that the image contains every runtime path and hash in the
-   build manifest, including `ft3683g.ko` copied from `vendor_dlkm`;
+   build manifest, including the positive `/expose-noncredit-image.json`
+   marker and `ft3683g.ko` copied from `vendor_dlkm`;
 5. a unique boot-image SHA-256 and byte size in the profile;
 6. `cargo test --workspace`, the stage0-check corpus, and validation of the
    exact rung-1 recipe all passing at that source commit; and
@@ -54,7 +56,8 @@ values; do not discover or edit them during the attended session.
 
 ```sh
 export FASTBOOT_SERIAL=00339362A000940
-export BOOT_IMAGE=/absolute/reviewed/n-silver-rung1/boot.img
+export BOOT_IMAGE=/absolute/reviewed/n-silver-rung1/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img
+export IMAGE_EVIDENCE=/absolute/reviewed/n-silver-rung1/noncredit-diagnostic-evidence.json
 export EXPECTED_BOOT_SHA256=<64-lowercase-hex-from-profile>
 export EXPECTED_EXPOSE_COMMIT=<40-lowercase-hex-from-profile>
 export TX="n-silver-rung1-exact-touch-v1-$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 8)"
@@ -68,7 +71,28 @@ export TOUCH_MODULE_LIST="$EXPOSE_ROOT/src/phase0/nothing-builtin-init/modules/e
 test "$(git rev-parse HEAD)" = "$EXPECTED_EXPOSE_COMMIT"
 test -z "$(git status --porcelain --untracked-files=all)"
 test -f "$BOOT_IMAGE"
+test -f "$IMAGE_EVIDENCE"
+case "$(basename "$BOOT_IMAGE")" in
+  *-noncredit-diagnostic.noncredit-diagnostic.boot.img) ;;
+  *) echo 'refusing image without the noncredit diagnostic filename' >&2; exit 1 ;;
+esac
 test "$(shasum -a 256 "$BOOT_IMAGE" | awk '{print $1}')" = "$EXPECTED_BOOT_SHA256"
+python3 - "$IMAGE_EVIDENCE" "$EXPECTED_BOOT_SHA256" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    evidence = json.load(source)
+assert evidence["artifact"]["sha256"] == sys.argv[2]
+assert evidence["claims"]["image_class"] == "noncredit-diagnostic"
+assert evidence["claims"]["llp_0137_item_12_qualified"] is False
+assert evidence["claims"]["llp_0147_developer_pixel_proof"] is False
+assert evidence["claims"]["llp_0151_credit"] is False
+assert evidence["claims"]["module_load_force"] is False
+assert evidence["build_identities"] == {
+    "installed_build": "2601281407",
+    "module_archive_build": "2603231635",
+    "relation": "mismatch-acknowledged",
+}
+PY
 test ! -e "$RUN_ROOT"
 python3 "$LEDGER_TOOL" prepare \
   --run-root "$RUN_ROOT" \
@@ -150,13 +174,22 @@ the bootloader on success or ordinary failure.
 2. The operator watches terminal B for these milestones, in order:
 
    ```text
+   event=payload_file_chunk ... label=noncredit_image_marker ... image_class ... noncredit-diagnostic ... llp_0137_item_12_qualified ... false ...
+   event=payload_noncredit_module_list_result ... result=ok count=<same-declared> errno=0 force=0 item_12_qualified=false
    event=payload_wait_path_required_done ... label=drm_panel_ready ... exists=1
    event=payload_touch_chain_done ... result=ok
    event=payload_drm_probe_done ... result=ok
+   EXACTPHONE execution=stage0-noncredit image_class=noncredit-diagnostic ... llp_0137_item_12_qualified=false ... module_archive_build=2603231635 installed_build=2601281407 archive_installed_build_relation=mismatch-acknowledged module_load_force=false ...
    EXACTPHONE frame=count-0 atomic_submit=accepted ... hold_seconds=45
    EXACTPHONE touch=discovered device_name=fts_ts evdev=/dev/input/eventN
    EXACTPHONE touch=waiting ... wait_seconds=90 ...
    ```
+
+   Before CDC ACM exists, the PID-1 shim also writes
+   `EXPOSE_NONCREDIT event=marker_result result=ok ...` and
+   `event=module_list_result result=ok ...` to kmsg/pmsg. Those are required in
+   retained evidence, but they are not assumed to replay into the live ACM
+   terminal.
 
 3. Only after `touch=waiting`, confirm that `Count: 0` and the `INCREMENT`
    button are visibly stable. Tap once near the center of `INCREMENT` with a
@@ -222,6 +255,8 @@ lifecycle status.
 
 | Last trustworthy observation | Classification | Meaning / next evidence |
 | --- | --- | --- |
+| `EXPOSE_NONCREDIT event=marker_result result=failed ...` | `noncredit-marker-invalid` | The in-artifact positive claim ceiling did not match the PID-1 shim's compiled identities. No module insertion or ordinary stage0 runtime followed. Preserve kmsg/pmsg and reject the image. |
+| `EXPOSE_NONCREDIT event=module_result ... module=<name> result=failed errno=<n> force=0` | `d3-closure-module-refused` | The named declared D3 display/USB module was missing, malformed, or refused by the kernel. This is the acknowledged build/KMI risk becoming a result. Never force-load or skip the row. |
 | No ACM device within 90 s | `evidence-channel-absent` | The host cannot observe the same boot. Do not tap. Let the bounded image return; inspect USB enumeration and image ACM configuration before any new transaction. |
 | `msm_drm_ready ... exists=0`, `drm_card0_ready ... exists=0`, or `drm_panel_ready ... exists=0` | `display-prerequisite-timeout` | The D3 display chain did not materialize. `ft3683g` was not loaded, so this cannot become the confusing touch-probed-before-panel case. |
 | `payload_sgm_force_module_result ... failed` | `sgm-helper-load-failed` | Panel emission precondition is absent. `errno=2` means staging/path; module-load errors plus adjacent kernel text distinguish signature/KMI/symbol refusal. Do not infer touch from a dark panel. |

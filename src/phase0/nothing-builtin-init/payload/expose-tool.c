@@ -2049,6 +2049,226 @@ static int cmd_sleep_seconds(int line_number, char **argv) {
     return 0;
 }
 
+#define EXPOSE_NONCREDIT_MODULE_LIST "/expose-modules.load"
+#define EXPOSE_NONCREDIT_MODULE_ROOT "/lib/modules"
+#define EXPOSE_NONCREDIT_MODULE_MAX_ROWS 4096U
+#define EXPOSE_NONCREDIT_MODULE_MAX_BYTES (128U * 1024U * 1024U)
+
+static int noncredit_module_token_valid(const char *value, int filename) {
+    size_t index;
+    size_t length = strlen(value);
+
+    if (length == 0 || length > 127) {
+        return 0;
+    }
+    if (filename && (length < 4 || strcmp(value + length - 3, ".ko") != 0)) {
+        return 0;
+    }
+    for (index = 0; index < length; index++) {
+        unsigned char character = (unsigned char)value[index];
+        if ((character >= 'a' && character <= 'z') ||
+                (character >= 'A' && character <= 'Z') ||
+                (character >= '0' && character <= '9') ||
+                character == '_' || character == '-' ||
+                (filename && (character == '.' || character == '+'))) {
+            continue;
+        }
+        return 0;
+    }
+    return 1;
+}
+
+// The noncredit diagnostic loader is deliberately separate from the LLP 0137
+// qualification transaction. Its list and every module byte are immutable,
+// hash-declared initramfs inputs. Runtime still fails on the first malformed
+// row, missing file, or kernel refusal and always calls finit_module with
+// flags=0; vermagic/signature/symbol failures are results, never overrides.
+// @ref LLP 0137#stock-kmi-kernel-module-contract — this flags-zero diagnostic
+// loader cannot produce or stand in for an item-12 qualification transaction.
+static int cmd_load_noncredit_module_list(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *list_path = argv[1];
+    const char *module_root = argv[2];
+    char line[1024];
+    unsigned int index = 0;
+    struct stat list_status;
+    FILE *list = 0;
+    int list_fd = -1;
+    int result = -1;
+    int saved_errno = 0;
+
+    if (strcmp(list_path, EXPOSE_NONCREDIT_MODULE_LIST) != 0 ||
+            strcmp(module_root, EXPOSE_NONCREDIT_MODULE_ROOT) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=load-noncredit-module-list list=%s root=%s",
+            line_number, list_path, module_root);
+        return -1;
+    }
+    list_fd = open(list_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (list_fd < 0) {
+        saved_errno = errno;
+        kmsgf("event=payload_noncredit_module_list_result line=%d label=%s result=failed errno=%d force=0 item_12_qualified=false",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_noncredit_module_list_result label=%s result=failed errno=%d force=0 item_12_qualified=false",
+            label, saved_errno);
+        return -1;
+    }
+    if (fstat(list_fd, &list_status) != 0) {
+        saved_errno = errno;
+    } else if (!S_ISREG(list_status.st_mode) || list_status.st_size <= 0 ||
+            list_status.st_size > 1024 * 1024) {
+        saved_errno = EINVAL;
+    }
+    if (saved_errno != 0) {
+        if (list_fd >= 0) {
+            (void)close(list_fd);
+        }
+        kmsgf("event=payload_noncredit_module_list_result line=%d label=%s result=failed errno=%d force=0 item_12_qualified=false",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_noncredit_module_list_result label=%s result=failed errno=%d force=0 item_12_qualified=false",
+            label, saved_errno);
+        return -1;
+    }
+    list = fdopen(list_fd, "r");
+    if (list == 0) {
+        saved_errno = errno;
+        (void)close(list_fd);
+        return -1;
+    }
+
+    kmsgf("event=payload_noncredit_module_list_begin line=%d label=%s list=%s root=%s force=0 item_12_qualified=false",
+        line_number, label, list_path, module_root);
+    payload_acm_markerf("event=payload_noncredit_module_list_begin label=%s force=0 item_12_qualified=false",
+        label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_noncredit_module_list_begin label=%s force=0 item_12_qualified=false",
+        label);
+#endif
+
+    while (fgets(line, sizeof(line), list) != 0) {
+        char *first_tab;
+        char *second_tab;
+        char *newline;
+        char *filename = line;
+        char *module_name;
+        char *arguments;
+        char module_path[PATH_MAX];
+        char sysfs_path[PATH_MAX];
+        struct stat module_status;
+        int module_fd = -1;
+        int load_result;
+
+        index++;
+        newline = strchr(line, '\n');
+        if (newline == 0 || index > EXPOSE_NONCREDIT_MODULE_MAX_ROWS) {
+            saved_errno = EINVAL;
+            goto done;
+        }
+        *newline = '\0';
+        first_tab = strchr(line, '\t');
+        if (first_tab == 0) {
+            saved_errno = EINVAL;
+            goto done;
+        }
+        *first_tab = '\0';
+        module_name = first_tab + 1;
+        second_tab = strchr(module_name, '\t');
+        if (second_tab == 0 || strchr(second_tab + 1, '\t') != 0) {
+            saved_errno = EINVAL;
+            goto done;
+        }
+        *second_tab = '\0';
+        arguments = second_tab + 1;
+        if (!noncredit_module_token_valid(filename, 1) ||
+                !noncredit_module_token_valid(module_name, 0)) {
+            saved_errno = EINVAL;
+            goto done;
+        }
+        for (newline = arguments; *newline != '\0'; newline++) {
+            unsigned char character = (unsigned char)*newline;
+            if (character < 0x20 || character > 0x7e) {
+                saved_errno = EINVAL;
+                goto done;
+            }
+        }
+        if (snprintf(module_path, sizeof(module_path), "%s/%s", module_root,
+                    filename) >= (int)sizeof(module_path) ||
+                snprintf(sysfs_path, sizeof(sysfs_path), "/sys/module/%s",
+                    module_name) >= (int)sizeof(sysfs_path)) {
+            saved_errno = ENAMETOOLONG;
+            goto done;
+        }
+        if (path_exists_quiet(sysfs_path)) {
+            kmsgf("event=payload_noncredit_module_result line=%d label=%s index=%u module=%s filename=%s result=present errno=0 force=0 item_12_qualified=false",
+                line_number, label, index - 1, module_name, filename);
+            payload_acm_markerf("event=payload_noncredit_module_result label=%s index=%u module=%s filename=%s result=present errno=0 force=0 item_12_qualified=false",
+                label, index - 1, module_name, filename);
+            continue;
+        }
+        module_fd = open(module_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (module_fd < 0) {
+            saved_errno = errno;
+        } else if (fstat(module_fd, &module_status) != 0) {
+            saved_errno = errno;
+        } else if (!S_ISREG(module_status.st_mode) ||
+                module_status.st_size <= 0 ||
+                (unsigned long long)module_status.st_size >
+                    EXPOSE_NONCREDIT_MODULE_MAX_BYTES) {
+            saved_errno = EINVAL;
+        } else {
+            saved_errno = 0;
+        }
+        if (saved_errno != 0) {
+            if (module_fd >= 0) {
+                (void)close(module_fd);
+            }
+            goto module_failed;
+        }
+        load_result = (int)syscall(SYS_finit_module, module_fd, arguments, 0);
+        if (load_result != 0) {
+            saved_errno = errno;
+        }
+        (void)close(module_fd);
+        if (load_result != 0 && saved_errno == EEXIST) {
+            load_result = 0;
+        }
+        if (load_result != 0) {
+module_failed:
+            kmsgf("event=payload_noncredit_module_result line=%d label=%s index=%u module=%s filename=%s result=failed errno=%d force=0 item_12_qualified=false",
+                line_number, label, index - 1, module_name, filename,
+                saved_errno);
+            payload_acm_markerf("event=payload_noncredit_module_result label=%s index=%u module=%s filename=%s result=failed errno=%d force=0 item_12_qualified=false",
+                label, index - 1, module_name, filename, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+            pmsg_markerf("event=payload_noncredit_module_result label=%s index=%u module=%s result=failed errno=%d force=0 item_12_qualified=false",
+                label, index - 1, module_name, saved_errno);
+#endif
+            goto done;
+        }
+        kmsgf("event=payload_noncredit_module_result line=%d label=%s index=%u module=%s filename=%s result=loaded errno=0 force=0 item_12_qualified=false",
+            line_number, label, index - 1, module_name, filename);
+        payload_acm_markerf("event=payload_noncredit_module_result label=%s index=%u module=%s filename=%s result=loaded errno=0 force=0 item_12_qualified=false",
+            label, index - 1, module_name, filename);
+    }
+    if (ferror(list) || index == 0) {
+        saved_errno = ferror(list) && errno != 0 ? errno : EINVAL;
+        goto done;
+    }
+    result = 0;
+
+done:
+    (void)fclose(list);
+    kmsgf("event=payload_noncredit_module_list_result line=%d label=%s result=%s count=%u errno=%d force=0 item_12_qualified=false",
+        line_number, label, result == 0 ? "ok" : "failed", index,
+        saved_errno);
+    payload_acm_markerf("event=payload_noncredit_module_list_result label=%s result=%s count=%u errno=%d force=0 item_12_qualified=false",
+        label, result == 0 ? "ok" : "failed", index, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_noncredit_module_list_result label=%s result=%s count=%u errno=%d force=0 item_12_qualified=false",
+        label, result == 0 ? "ok" : "failed", index, saved_errno);
+#endif
+    return result;
+}
+
 // @ref LLP 0120#d3-display-up-per-lane - load the retained, narrowly-scoped
 // SGM helper only after the recipe has captured its pre-force rail baseline.
 static int cmd_load_sgm_force_module(int line_number, char **argv) {
@@ -21589,6 +21809,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "sleep") == 0 && argc == 1) {
         return cmd_sleep_seconds(line_number, argv);
+    }
+    if (strcmp(command, "load-noncredit-module-list") == 0 && argc == 3) {
+        return cmd_load_noncredit_module_list(line_number, argv);
     }
     if (strcmp(command, "load-sgm-force-module") == 0 && argc == 4) {
         return cmd_load_sgm_force_module(line_number, argv);

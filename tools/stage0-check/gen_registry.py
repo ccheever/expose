@@ -80,6 +80,11 @@ ANN = {
         "hidden_dest": True,
         "note": "loads only the fixed packaged SGM force helper after pre-load evidence",
     },
+    "load-noncredit-module-list": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "loads only /expose-modules.load from /lib/modules with finit_module flags=0; noncredit item-12 status is explicit",
+    },
     "load-focaltech-touch-chain": {
         "risk": RT,
         "hidden_dest": True,

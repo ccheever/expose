@@ -9,7 +9,8 @@ source commit named by the execution profile.
 
 | Runtime path | Producer/input | Requirement |
 | --- | --- | --- |
-| `/expose-init` | the D3 no-handoff source-kernel assembly | Same display/module/ACM behavior as `acm-163`; outer payload timeout at least 420 s |
+| `/expose-init` | `tools/noncredit-boot-assembler/noncredit_init.c` | positive-marker PID-1 shim; ordered noncredit load with `finit_module(..., 0)`; execs `/expose-init-runtime` |
+| `/expose-init-runtime` | current `expose-init.c` | no-handoff payload/CDC ACM runtime; **no** LLP 0137 loader define; payload timeout 420 s |
 | `/expose-tool` | current `expose-tool.c` | static AArch64; contains the three rung-1 commands |
 | `/expose-rc` | rung-1 recipe | SHA-256 bound; mode `0644` |
 | `/expose-drm-probe` | `drm-probe` | static `aarch64-unknown-linux-musl`, no `PT_INTERP` |
@@ -18,7 +19,11 @@ source commit named by the execution profile.
 | `/expose-extra-modules/{panel_event_notifier,touchpanel_event_notify,hapticdrv,spi-msm-geni,bootinfo,ft3683g}.ko` | `2603231635` archive | exact hashes below; staged, not force-loaded |
 | `/expose-focaltech-touch-modules.load` | tracked staging/load-order list | exact six entries below |
 
-The D3 display module closure and load order remain an input. In particular,
+`/expose-modules.load` and the exact `/lib/modules/*.ko` inventory are declared
+inputs. The list is ASCII TSV: filename, kernel module name, and arguments,
+separated by exactly two tabs. The D3 display/USB module closure and load order
+remain an input; they are not inferred from the archive and are not an LLP 0137
+necessity audit. In particular,
 `msm_drm` and the RM69260 panel must have completed before `/expose-tool`
 inserts `ft3683g`.
 
@@ -32,11 +37,12 @@ dependencies—`panel_event_notifier`, `touchpanel_event_notify`, and
 still staged here so the fixed loader can make and report an exact decision if
 any one was not already present.
 
-The `.load` file records the staged chain's dependency order; it must **not**
-be appended to an early initramfs auto-load list. The payload-time command
-consumes the same fixed order only after its hard `msm_drm` and
-`card0-DSI-1` guards. Preloading `ft3683g` would reintroduce the missing-panel
-notifier race this run is designed to exclude.
+The separate `/expose-focaltech-touch-modules.load` file records the staged
+touch chain's dependency order; it must **not** be appended to the early D3
+closure in `/expose-modules.load`. The payload-time command consumes the touch
+list only after its hard `msm_drm` and `card0-DSI-1` guards. Preloading
+`ft3683g` would reintroduce the missing-panel notifier race this run is designed
+to exclude.
 
 ## Pinned inputs
 
@@ -52,7 +58,28 @@ export KERNEL_BASE_DIR=/absolute/android-common-6.6-2025-07_r10
 export KERNEL_OUT=/absolute/pinned-d3-kernel-out
 export AARCH64_CC=/absolute/pinned/aarch64-linux-gnu-gcc
 export MUSL_CC=/absolute/pinned/aarch64-linux-musl-gcc
+export STOCK_BOOT=/absolute/pinned/reviewed-header-v4-stock-boot-container.img
+export KERNEL_CONFIG=/absolute/pinned/acm-163-kernel.config
+export ABI_SYMLIST=/absolute/pinned/acm-163-abi_symbollist.raw
+export CLANG_DIR=/absolute/pinned/clang-r510928
+export SYSTEM_TRUSTED_KEYS=/absolute/pinned/acm-163-stock-cert.pem
+export D3_MODULE_LIST=/absolute/reviewed/expose-modules.load
+export D3_MODULE_DIR=/absolute/materialized/d3-module-closure
+export D3_AUX_INPUTS=/absolute/reviewed/d3-aux-initramfs-inputs.tsv
+export NONCREDIT_BUILD_ROOT=/absolute/existing/expose-build-root
+export GOLDEN_IMAGE=/home/ccheever/vblank-run/exactphone163.img
+export MODULE_SIG_PROTECT=true
+export KBUILD_BUILD_TIMESTAMP='Sat Aug 16 00:04:49 UTC 2025'
 ```
+
+`D3_MODULE_LIST` is not recovered shell history. It is the reviewed ordered
+runtime contract for the new image class. Each filename must resolve to one
+plain file in `D3_MODULE_DIR`; the SGM helper row must name the newly built
+helper and preserve its reviewed arguments. `D3_AUX_INPUTS` is zero or more
+tab-separated `absolute-source`, `runtime-destination`, `mode` rows for
+non-module D3 necessities such as firmware. No row may point inside the Expose
+checkout to vendor bytes. Missing either review artifact is a build blocker;
+the assembler will not derive or default it.
 
 Required source identities:
 
@@ -62,9 +89,9 @@ Required source identities:
   compile with this rung's name resolver;
 - Rust/Cargo: `1.93.1` for the Exact integration, unless a newly reviewed
   profile freezes a replacement;
-- kernel config, clang, ABI symbollist, module-signing certificate, stock boot
-  container, and D3 display-module inputs: the same pinned tuple used for
-  `acm-163`;
+- kernel commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, config,
+  clang, ABI symbollist, module-signing certificate, stock boot container, and
+  D3 display/USB module inputs: the reviewed tuple used for `acm-163`;
 - module archive: `FroggerPro_B4.1-260323-1635`.
 
 The build must refuse a dirty Expose or Exact root and record `git rev-parse
@@ -127,6 +154,30 @@ payload or contact a device:
     "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c"
 ```
 
+Build the ordinary stage0 runtime separately, with payload and CDC ACM but
+without `EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES`. The absence of that define
+is load-bearing: this binary cannot enter the LLP 0137 qualification path.
+
+```sh
+"$AARCH64_CC" -static -Os -s -Wall -Wextra \
+    -DEXPOSE_INIT_TAG='"n-silver-rung1-exact-touch-v1-noncredit"' \
+    -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 \
+    -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1 \
+    -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1 \
+    -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1 \
+    -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1 \
+    -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1 \
+    -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 \
+    -DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1 \
+    -DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1 \
+    -DEXPOSE_ENABLE_STAGE0_PAYLOAD=1 \
+    -DEXPOSE_STAGE0_DWELL_SECONDS=10 \
+    -DEXPOSE_STAGE0_CONTROL_SECONDS=420 \
+    -DEXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS=0 \
+    -o "$RUN_ROOT/artifacts/expose-init-runtime" \
+    "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/expose-init.c"
+```
+
 Build the SGM helper against the exact D3 source-kernel output:
 
 ```sh
@@ -140,6 +191,61 @@ make -C "$KERNEL_BASE_DIR" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 \
 install -m 0644 \
     "$RUN_ROOT/sgm-module/expose_sgm_force_regulators.ko" \
     "$RUN_ROOT/modules/expose_sgm_force_regulators.ko"
+```
+
+Materialize the reviewed D3 module plan into a fresh directory. This is a byte
+copy only; no module is inserted on the build host. The helper row deliberately
+uses the just-built helper instead of an old staging-tree byte.
+
+```sh
+install -m 0444 "$D3_MODULE_LIST" "$RUN_ROOT/artifacts/expose-modules.load"
+mkdir -p "$RUN_ROOT/d3-modules"
+while IFS=$'\t' read -r filename module_name arguments; do
+    test -n "$filename"
+    test -n "$module_name"
+    case "$filename" in
+        expose_sgm_force_regulators.ko)
+            source_module="$RUN_ROOT/modules/expose_sgm_force_regulators.ko"
+            ;;
+        *)
+            source_module="$D3_MODULE_DIR/$filename"
+            ;;
+    esac
+    test -f "$source_module"
+    test ! -L "$source_module"
+    install -m 0444 "$source_module" "$RUN_ROOT/d3-modules/$filename"
+done <"$RUN_ROOT/artifacts/expose-modules.load"
+export D3_MODULE_COUNT="$(wc -l <"$RUN_ROOT/artifacts/expose-modules.load" | tr -d ' ')"
+export D3_MODULE_LIST_SHA256="$(sha256sum "$RUN_ROOT/artifacts/expose-modules.load" | awk '{print $1}')"
+test "$D3_MODULE_COUNT" -ge 1
+test "$D3_MODULE_COUNT" -le 4096
+test "$(find "$RUN_ROOT/d3-modules" -maxdepth 1 -type f -name '*.ko' | wc -l | tr -d ' ')" = \
+    "$D3_MODULE_COUNT"
+sha256sum "$D3_MODULE_LIST" "$D3_AUX_INPUTS" \
+    >"$RUN_ROOT/reviewed-input-plans.sha256"
+```
+
+Build the dedicated PID-1 shim only after the ordered list digest and count are
+known. It logs the claim ceiling before insertion, loads the list with flags
+`0`, and execs `/expose-init-runtime`. `MODULE_SIG_PROTECT` is a required
+declaration, not a default.
+
+```sh
+case "$MODULE_SIG_PROTECT" in
+    true) MODULE_SIG_PROTECT_INT=1 ;;
+    false) MODULE_SIG_PROTECT_INT=0 ;;
+    *) echo 'MODULE_SIG_PROTECT must be true or false' >&2; exit 1 ;;
+esac
+"$AARCH64_CC" -static -Os -s -Wall -Wextra \
+    '-DEXPOSE_NONCREDIT_ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-noncredit-diagnostic"' \
+    '-DEXPOSE_NONCREDIT_MODULE_ARCHIVE_BUILD="2603231635"' \
+    '-DEXPOSE_NONCREDIT_INSTALLED_BUILD="2601281407"' \
+    '-DEXPOSE_NONCREDIT_BUILD_RELATION="mismatch-acknowledged"' \
+    "-DEXPOSE_NONCREDIT_MODULE_LIST_SHA256=\"$D3_MODULE_LIST_SHA256\"" \
+    "-DEXPOSE_NONCREDIT_MODULE_COUNT=$D3_MODULE_COUNT" \
+    "-DEXPOSE_NONCREDIT_MODULE_SIG_PROTECT=$MODULE_SIG_PROTECT_INT" \
+    -o "$RUN_ROOT/artifacts/expose-init" \
+    "$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_init.c"
 ```
 
 Stage the exact vendor modules. The loop follows the tracked order and does
@@ -163,6 +269,8 @@ Verify executable format and produce the leaf manifest:
 
 ```sh
 file "$RUN_ROOT/artifacts/expose-tool" \
+     "$RUN_ROOT/artifacts/expose-init" \
+     "$RUN_ROOT/artifacts/expose-init-runtime" \
      "$RUN_ROOT/artifacts/expose-drm-probe" \
      "$RUN_ROOT/artifacts/expose-exact-native-host-gate" \
     >"$RUN_ROOT/artifacts/file.txt"
@@ -175,6 +283,7 @@ readelf -l "$RUN_ROOT/artifacts/expose-exact-native-host-gate" \
 ! grep -q 'Requesting program interpreter' \
     "$RUN_ROOT/artifacts/expose-exact-native-host-gate.readelf.txt"
 sha256sum "$RUN_ROOT"/artifacts/* "$RUN_ROOT"/modules/*.ko \
+    "$RUN_ROOT"/d3-modules/*.ko \
     >"$RUN_ROOT/leaf-artifacts.sha256"
 ```
 
@@ -210,36 +319,234 @@ test "$(sha256sum "$RUN_ROOT/modules/ft3683g.ko" | awk '{print $1}')" = 182cda93
 
 ## Final-image assembly boundary
 
-The final artifact is one no-handoff, bootloader-returning `boot.img` whose
+The final artifact is one no-handoff, bootloader-returning image whose
 initramfs has the runtime paths above, the D3 display module closure, CDC ACM
 evidence, and `STAGE0_CONTROL_SECONDS >= 420`. This ceiling covers the three
 serialized hard readiness waits, both 45-second frame holds, the 90-second
 attended-input window, the live DRM probe, and postmortem collection. The inner
 runner uses a parent-death signal, so an outer timeout also kills its DRM/Exact
-child rather than orphaning it.
+child rather than orphaning it. The artifact name and filename both contain
+`noncredit-diagnostic`; the image, cmdline, and evidence all positively state
+that item-12 qualification and pixel credit are false.
 
-This checkout cannot honestly give a current one-line producer for that image.
-The present
-`scripts/build-nothing-phone-builtin-initramfs-boot-probe.sh` permanently
-replaced the old retrying module loader with LLP 0137's stock-KMI transaction.
-Its qualification mode forbids payloads; its creditable mode correctly rejects
-the `2603231635`/`2601281407` mismatch. The D3 record points to its preserved
-assembly workspace but that workspace is not on this host, and the repository
-does not contain the exact `acm-163` assembler command.
+These are the remaining build-machine commands. They build only; they do not
+use ssh, adb, fastboot, or any attached device.
 
-Before scheduling the attended session, the build-machine owner must do one of
-the following and freeze the resulting command in this profile:
+```sh
+export ASSEMBLER="$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py"
+export BUILDER_SCRIPT="$EXPOSE_ROOT/scripts/build-nothing-phone-source-kernel-boot-probe.sh"
+export KERNEL_COMMIT=3637f4904cf55eb3e7eccb9d747d754a4e199740
+export KERNEL_ARCHIVE_SHA256="$(python3 "$ASSEMBLER" hash-git-archive "$KERNEL_BASE_DIR" "$KERNEL_COMMIT")"
+export MAKE_JOBS=<reviewed-positive-integer>
+export CLANG_BINARY="$CLANG_DIR/bin/clang"
+export DECLARED_MANIFEST="$RUN_ROOT/noncredit-declared-inputs.json"
+export INPUT_PLAN="$RUN_ROOT/initramfs-inputs.tsv"
+export OUTPUT_DIR="$RUN_ROOT/noncredit-image-output"
+export CANDIDATE_IMAGE="$OUTPUT_DIR/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img"
+test -f "$GOLDEN_IMAGE"
+test "$(sha256sum "$GOLDEN_IMAGE" | awk '{print $1}')" = \
+    0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee
+test -f "$D3_AUX_INPUTS"
+test -f "$CLANG_BINARY"
+test ! -e "$DECLARED_MANIFEST"
+test ! -e "$INPUT_PLAN"
+test ! -e "$OUTPUT_DIR"
+```
 
-1. recover and review the preserved `acm-163` assembly inputs, replace only
-   the leaf artifacts listed here, and rebuild with the same pinned toolchain;
-   or
-2. add a new, explicitly noncredit, fail-closed D3-successor image assembler
-   that stages this bundle without weakening LLP 0137's creditable path.
+Generate the declared-input manifest. This helper records every final source
+file by absolute path, SHA-256, size, destination, and mode. It refuses
+duplicate destinations and refuses vendor/module inputs located in the tracked
+Expose tree.
 
-The completed image must then be unpacked/read back and proven to contain the
-exact runtime paths and hashes. Merely copying the leaf artifacts is not a
-boot-image result. This is a build-time blocker, not something to improvise
-while the owner is standing at the phone.
+```sh
+python3 - "$DECLARED_MANIFEST" "$INPUT_PLAN" <<'PY'
+import hashlib
+import json
+import os
+from pathlib import Path
+
+manifest_path = Path(os.sys.argv[1])
+plan_path = Path(os.sys.argv[2])
+root = Path(os.environ["EXPOSE_ROOT"]).resolve(strict=True)
+run = Path(os.environ["RUN_ROOT"]).resolve(strict=True)
+
+def plain(path_text):
+    path = Path(path_text)
+    if not path.is_absolute() or path != path.resolve(strict=True):
+        raise SystemExit(f"not a canonical absolute input: {path}")
+    status = path.lstat()
+    if path.is_symlink() or not path.is_file():
+        raise SystemExit(f"not a plain input file: {path}")
+    data = path.read_bytes()
+    if len(data) != status.st_size:
+        raise SystemExit(f"input changed while reading: {path}")
+    return path, data
+
+def row(source, destination, mode):
+    path, data = plain(source)
+    if destination.endswith(".ko") or destination.startswith("/lib/firmware/"):
+        try:
+            path.relative_to(root)
+        except ValueError:
+            pass
+        else:
+            raise SystemExit(f"vendor byte points into tracked tree: {path}")
+    return {
+        "source": {
+            "path": str(path),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "size": len(data),
+        },
+        "destination": destination,
+        "mode": mode,
+    }
+
+rows = [
+    row(run / "artifacts/expose-init", "/expose-init", "0755"),
+    row(run / "artifacts/expose-init-runtime", "/expose-init-runtime", "0755"),
+    row(run / "artifacts/expose-tool", "/expose-tool", "0755"),
+    row(run / "artifacts/expose-rc", "/expose-rc", "0644"),
+    row(run / "artifacts/expose-drm-probe", "/expose-drm-probe", "0755"),
+    row(run / "artifacts/expose-exact-native-host-gate", "/expose-exact-native-host-gate", "0755"),
+    row(run / "artifacts/expose-modules.load", "/expose-modules.load", "0444"),
+    row(run / "artifacts/expose-focaltech-touch-modules.load", "/expose-focaltech-touch-modules.load", "0444"),
+    row(run / "modules/expose_sgm_force_regulators.ko", "/expose-extra-modules/expose_sgm_force_regulators.ko", "0444"),
+]
+for name in (
+    "panel_event_notifier.ko", "touchpanel_event_notify.ko", "hapticdrv.ko",
+    "spi-msm-geni.ko", "bootinfo.ko", "ft3683g.ko",
+):
+    rows.append(row(run / "modules" / name, "/expose-extra-modules/" + name, "0444"))
+
+load_lines = (run / "artifacts/expose-modules.load").read_text(encoding="ascii").splitlines()
+for line_number, line in enumerate(load_lines, 1):
+    fields = line.split("\t")
+    if len(fields) != 3:
+        raise SystemExit(f"module list line {line_number} does not have three TSV fields")
+    filename, module_name, arguments = fields
+    if not filename or not module_name:
+        raise SystemExit(f"module list line {line_number} has an empty identity")
+    rows.append(row(run / "d3-modules" / filename, "/lib/modules/" + filename, "0444"))
+
+aux_path = Path(os.environ["D3_AUX_INPUTS"])
+for line_number, line in enumerate(aux_path.read_text(encoding="utf-8").splitlines(), 1):
+    if not line:
+        raise SystemExit(f"blank D3 auxiliary row at line {line_number}")
+    fields = line.split("\t")
+    if len(fields) != 3:
+        raise SystemExit(f"D3 auxiliary line {line_number} does not have three TSV fields")
+    rows.append(row(*fields))
+
+destinations = [entry["destination"] for entry in rows]
+if len(destinations) != len(set(destinations)):
+    raise SystemExit("duplicate initramfs destination in generated input plan")
+with plan_path.open("x", encoding="utf-8") as output:
+    for entry in sorted(rows, key=lambda value: value["destination"]):
+        output.write(
+            f'{entry["source"]["path"]}\t{entry["destination"]}\t{entry["mode"]}\t'
+            f'{entry["source"]["size"]}\t{entry["source"]["sha256"]}\n'
+        )
+
+def pin(name):
+    path, data = plain(os.environ[name])
+    return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+
+sig_protect = os.environ["MODULE_SIG_PROTECT"]
+if sig_protect not in ("true", "false"):
+    raise SystemExit("MODULE_SIG_PROTECT must be true or false")
+manifest = {
+    "schema_version": 1,
+    "artifact": {
+        "name": "n-silver-rung1-exact-touch-v1-noncredit-diagnostic",
+        "probe_tag": "n-silver-rung1-exact-touch-v1-noncredit",
+    },
+    "claims": {
+        "image_class": "noncredit-diagnostic",
+        "llp_0137_item_12_qualified": False,
+        "llp_0147_developer_pixel_proof": False,
+        "llp_0151_credit": False,
+    },
+    "build_identities": {
+        "module_archive_build": "2603231635",
+        "installed_build": "2601281407",
+        "relation": "mismatch-acknowledged",
+    },
+    "kernel": {
+        "source_dir": str(Path(os.environ["KERNEL_BASE_DIR"]).resolve(strict=True)),
+        "commit": os.environ["KERNEL_COMMIT"],
+        "archive_sha256": os.environ["KERNEL_ARCHIVE_SHA256"],
+        "config": pin("KERNEL_CONFIG"),
+        "abi_symbollist": pin("ABI_SYMLIST"),
+        "clang_dir": str(Path(os.environ["CLANG_DIR"]).resolve(strict=True)),
+        "clang": pin("CLANG_BINARY"),
+        "system_trusted_keys": pin("SYSTEM_TRUSTED_KEYS"),
+        "build_user": "kleaf",
+        "build_host": "expose-rung1-noncredit",
+        "build_timestamp": os.environ["KBUILD_BUILD_TIMESTAMP"],
+        "module_sig_protect": sig_protect == "true",
+    },
+    "stock_boot": pin("STOCK_BOOT"),
+    "builder": {
+        "driver": "nothing-source-kernel-v1",
+        "script": pin("BUILDER_SCRIPT"),
+        "expose_build_root": str(Path(os.environ["NONCREDIT_BUILD_ROOT"]).resolve(strict=True)),
+        "make_jobs": int(os.environ["MAKE_JOBS"]),
+    },
+    "initramfs": {"entries": sorted(rows, key=lambda value: value["destination"])},
+    "boot": {
+        "header_version": 4,
+        "ramdisk_size": 0,
+        "cmdline": [
+            "rdinit=/expose-init", "init=/expose-init",
+            "expose.probe=n-silver-rung1-exact-touch-v1-noncredit", "panic=30",
+            "ramoops.mem_address=0xaffbff000", "ramoops.mem_size=0x400000",
+            "ramoops.record_size=0", "ramoops.console_size=0x200000",
+            "ramoops.pmsg_size=0x200000", "ramoops.ftrace_size=0",
+            "ramoops.mem_type=2",
+        ],
+    },
+    "module_loading": {
+        "force_load": False,
+        "list_path": "/expose-modules.load",
+        "module_root": "/lib/modules",
+        "ordered_count": len(load_lines),
+    },
+}
+with manifest_path.open("x", encoding="utf-8") as output:
+    json.dump(manifest, output, sort_keys=True, indent=2)
+    output.write("\n")
+PY
+```
+
+Validate, assemble, inspect, and compare. `assemble` creates a fresh output
+directory and performs a full kernel rebuild; it does not repack `acm-163`.
+
+```sh
+python3 "$ASSEMBLER" validate --manifest "$DECLARED_MANIFEST"
+python3 "$ASSEMBLER" assemble \
+    --manifest "$DECLARED_MANIFEST" \
+    --output-dir "$OUTPUT_DIR"
+test -f "$CANDIDATE_IMAGE"
+sha256sum "$CANDIDATE_IMAGE" >"$RUN_ROOT/candidate-image.sha256"
+python3 "$ASSEMBLER" inspect \
+    --image "$GOLDEN_IMAGE" \
+    --output "$RUN_ROOT/acm-163-structural.json"
+python3 "$ASSEMBLER" inspect \
+    --image "$CANDIDATE_IMAGE" \
+    --output "$RUN_ROOT/candidate-structural-readback.json"
+python3 "$ASSEMBLER" compare \
+    --golden "$GOLDEN_IMAGE" \
+    --candidate "$CANDIDATE_IMAGE" \
+    --policy "$EXPOSE_ROOT/tools/noncredit-boot-assembler/acm-163-comparison-policy.json" \
+    --output "$RUN_ROOT/acm-163-structural-comparison.json"
+```
+
+The first real comparison may exit `1`: that means the supplied golden has a
+difference the checked-in policy did not explain, or a checked-in expectation
+was stale. Preserve the JSON and bring it back. Do not edit the policy on the
+build machine merely to make the command pass. The candidate is not eligible
+for the attended run until the exact report has no unexplained differences and
+no unused explanations.
 
 <!-- @ref LLP 0118#artifact-provenance-rules — Vendor module bytes remain external build inputs and never enter tracked paths. -->
 <!-- @ref LLP 0157#1-tappable-counter-with-haptic-feedback — The build binds real evdev input while preserving the D3 display path. -->

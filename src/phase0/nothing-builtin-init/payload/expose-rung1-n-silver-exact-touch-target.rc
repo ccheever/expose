@@ -1,6 +1,11 @@
 # Expose rung-1 attended touch payload for N-SILVER.
 # Interpreted by /expose-tool, not by a shell.
 # @ref LLP 0157#1-tappable-counter-with-haptic-feedback - this is the owner-selected Silver validation lane, not credited N-CLEAR evidence.
+# Emit the assembler-generated machine-readable claim ceiling before any
+# module insertion. Missing/malformed packaging is therefore a payload failure,
+# not a silent absence of qualification credit.
+read-file-chunks noncredit_image_marker /expose-noncredit-image.json 4096 512 /tmp/expose-control/noncredit-image-marker.json
+load-noncredit-module-list d3_display_closure /expose-modules.load /lib/modules
 log begin rung1 n-silver exact real-finger touch payload
 sleep 4
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
