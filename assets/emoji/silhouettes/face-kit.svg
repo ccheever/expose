@@ -1,0 +1,576 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exposure Emoji - face feature library, v1.
+
+  @ref LLP 0095#the-face-kit - faces are compositions over a shared library, not
+  independent drawings. One head asset; each face is a set of feature paths
+  dropped on top. This file IS that library.
+
+  Contract (LLP 0095#hard-rules, assets/emoji/prompts/silhouette-v1.md):
+    - geometry and role tags only; no color, no gradients, no filters, no opacity
+    - no shading, highlight, shadow or cast-shadow shapes anywhere
+    - strokes are authoring-only and marked data-expand="stroke"
+    - every drawable carries data-role and data-hue
+
+  Canonical face metrics (128 unit em, artwork inside 4..124):
+    head        circle(64, 64, r 60)
+    eye centres (45, 55) and (83, 55)
+    brow band   y 22..50
+    mouth band  y 70..110
+    cheek band  y 70..86
+
+  A glyph consumes this file with <use href="#id"/> plus an optional transform.
+  That is the SVG analogue of COLRv1 PaintColrGlyph + PaintTransform, which is how
+  the head ships as literally one asset rather than 120 copies.
+
+  Groups are inside <defs> because this file is a library, never a rendered glyph.
+  It contains no paint, so it does not violate the no-<defs>-paint rule.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-kit="face-kit-v1">
+<defs>
+
+  <!-- ==================================================================
+       HEADS
+       ================================================================== -->
+
+  <!-- The shared head. Every yellow face references this and nothing else. -->
+  <g id="head">
+    <circle data-role="base" data-hue="yellow" cx="64" cy="64" r="60"/>
+  </g>
+
+  <!-- Hue variants of the same circle. Same geometry, different family, so the
+       rage faces stay dimensionally identical to the rest of the set. -->
+  <g id="head-red">
+    <circle data-role="base" data-hue="red" cx="64" cy="64" r="60"/>
+  </g>
+  <g id="head-violet">
+    <circle data-role="base" data-hue="violet" cx="64" cy="64" r="60"/>
+  </g>
+
+  <!-- Cat head: same yellow, ears break the circle. Head centre drops to (64,74)
+       r 50 so the ears can live in the top band without leaving the safe area. -->
+  <g id="head-cat">
+    <path data-role="base" data-hue="yellow" d="M25 8 Q19 5 18 13 L15 51 Q14 58 21 55 L58 41 Q64 38 59 33 Z"/>
+    <path data-role="base" data-hue="yellow" d="M103 8 Q109 5 110 13 L113 51 Q114 58 107 55 L70 41 Q64 38 69 33 Z"/>
+    <path data-role="accent" data-hue="pink" d="M27 21 Q24 19 23 25 L21 46 Q20 50 25 48 L48 40 Q51 38 48 36 Z"/>
+    <path data-role="accent" data-hue="pink" d="M101 21 Q104 19 105 25 L107 46 Q108 50 103 48 L80 40 Q77 38 80 36 Z"/>
+    <circle data-role="base" data-hue="yellow" cx="64" cy="75" r="48"/>
+  </g>
+
+  <!-- Skull cranium plus jaw. Bone, not yellow: the whole read at 16px is the
+       white mass against two black sockets. -->
+  <g id="head-skull">
+    <path data-role="base" data-hue="white" d="M64 4 C34 4 9 25 8 52 C7 66 12 78 21 86 C25 90 27 95 27 101 L27 112 C27 119 33 124 41 124 L87 124 C95 124 101 119 101 112 L101 101 C101 95 103 90 107 86 C116 78 121 66 120 52 C119 25 94 4 64 4 Z"/>
+  </g>
+
+  <!-- Melting face: the head has slumped down and to the right into a pool. -->
+  <g id="head-melt">
+    <path data-role="base" data-hue="yellow" d="M64 4 C33 4 8 27 8 56 C8 69 13 81 21 89 C22 96 18 102 12 105 C5 109 7 117 16 117 L44 117 C51 117 53 111 50 106 C48 102 49 98 52 96 C62 99 73 99 82 96 C85 100 84 106 88 110 C93 116 106 117 112 112 C118 107 114 99 108 95 C105 93 105 89 108 86 C116 78 120 68 120 56 C120 27 95 4 64 4 Z"/>
+  </g>
+
+  <!-- Distorted face: a head that has been pushed out of round. Deliberately
+       lumpy and asymmetric - the wrongness is the meaning. -->
+  <g id="head-distort">
+    <path data-role="base" data-hue="yellow" d="M72 6 C56 5 42 11 36 23 C30 35 32 45 26 53 C18 63 9 73 11 87 C13 102 29 116 51 119 C71 122 93 118 107 106 C119 95 123 81 119 67 C115 54 117 44 111 32 C105 21 87 7 72 6 Z"/>
+  </g>
+
+  <!-- Dotted outline head, drawn as one filled path of ten arc dashes so no
+       stroke-dash survives to the font build. -->
+  <g id="head-dotted">
+    <path data-role="ink" data-hue="black" d="M60.7 6.1 A58 58 0 0 1 84.6 10.1 L79.7 21.8 A45.5 45.5 0 0 0 61.1 18.6 Z M97.1 17.6 A58 58 0 0 1 113 36.2 L101.7 41.9 A45.5 45.5 0 0 0 89.3 27.3 Z M118.8 51.3 A58 58 0 0 1 116.9 75.4 L105.2 71.4 A45.5 45.5 0 0 0 106.7 52.5 Z M105.5 92.5 A58 58 0 0 1 87.4 108.9 L81.2 97.9 A45.5 45.5 0 0 0 95.4 85 Z M71.7 121.2 A58 58 0 0 1 47.6 120 L51.2 108.2 A45.5 45.5 0 0 0 70.1 109.2 Z M30.7 108.5 A58 58 0 0 1 14 90.7 L24.8 84.3 A45.5 45.5 0 0 0 37.9 98.2 Z M7.4 75 A58 58 0 0 1 8.2 50.9 L19.9 54.7 A45.5 45.5 0 0 0 19.3 73.6 Z M20.1 33.5 A58 58 0 0 1 37.9 16.6 L44.5 27.4 A45.5 45.5 0 0 0 30.5 40.6 Z"/>
+  </g>
+
+  <!-- ==================================================================
+       EYES - twelve open/closed sets plus five special-purpose sets.
+       Every set keeps the (45,55)/(83,55) centres so they interchange freely.
+       ================================================================== -->
+
+  <!-- open oval - the default; matches paint-kit-v1 exactly -->
+  <g id="eyes-open">
+    <ellipse data-role="ink" data-hue="black" cx="45" cy="55" rx="7.6" ry="10.4"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="55" rx="7.6" ry="10.4"/>
+  </g>
+
+  <!-- big open oval - 1F603 and friends; the eye size IS the difference -->
+  <g id="eyes-open-big">
+    <ellipse data-role="ink" data-hue="black" cx="45" cy="56" rx="9.8" ry="12.8"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="56" rx="9.8" ry="12.8"/>
+  </g>
+
+  <!-- small open oval - restrained faces, 1F642 -->
+  <g id="eyes-open-small">
+    <ellipse data-role="ink" data-hue="black" cx="45" cy="55" rx="6.4" ry="8.6"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="55" rx="6.4" ry="8.6"/>
+  </g>
+
+  <!-- wide, sclera showing - shock family -->
+  <g id="eyes-wide">
+    <ellipse data-role="base-alt" data-hue="white" cx="45" cy="54" rx="12" ry="14.6"/>
+    <ellipse data-role="base-alt" data-hue="white" cx="83" cy="54" rx="12" ry="14.6"/>
+    <ellipse data-role="ink" data-hue="black" cx="45" cy="55.5" rx="6.6" ry="7.8"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="55.5" rx="6.6" ry="7.8"/>
+  </g>
+
+  <!-- pleading: sclera and pupil both oversized, sitting low in the socket -->
+  <g id="eyes-pleading">
+    <ellipse data-role="base-alt" data-hue="white" cx="44" cy="57" rx="14" ry="16.4"/>
+    <ellipse data-role="base-alt" data-hue="white" cx="84" cy="57" rx="14" ry="16.4"/>
+    <ellipse data-role="ink" data-hue="black" cx="44" cy="59.5" rx="8.8" ry="10.2"/>
+    <ellipse data-role="ink" data-hue="black" cx="84" cy="59.5" rx="8.8" ry="10.2"/>
+  </g>
+
+  <!-- rolled up - pupils shoved to the top of the sclera -->
+  <g id="eyes-roll">
+    <ellipse data-role="base-alt" data-hue="white" cx="45" cy="55" rx="12" ry="14.6"/>
+    <ellipse data-role="base-alt" data-hue="white" cx="83" cy="55" rx="12" ry="14.6"/>
+    <ellipse data-role="ink" data-hue="black" cx="45" cy="46.5" rx="7" ry="7.4"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="46.5" rx="7" ry="7.4"/>
+  </g>
+
+  <!-- side glance, up and to the viewer's left - thinking / skeptical -->
+  <g id="eyes-side">
+    <ellipse data-role="base-alt" data-hue="white" cx="45" cy="55" rx="11.4" ry="13.4"/>
+    <ellipse data-role="base-alt" data-hue="white" cx="83" cy="55" rx="11.4" ry="13.4"/>
+    <ellipse data-role="ink" data-hue="black" cx="39.4" cy="51.4" rx="6.4" ry="7.4"/>
+    <ellipse data-role="ink" data-hue="black" cx="77.4" cy="51.4" rx="6.4" ry="7.4"/>
+  </g>
+
+  <!-- happy closed arc, moderate - 1F60A 1F604 -->
+  <g id="eyes-arc-up">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.8" stroke-linecap="round" fill="none" d="M35.6 60.6 Q45.4 47.2 54.6 60.2"/>
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.8" stroke-linecap="round" fill="none" d="M73.4 60.2 Q82.6 47.2 92.4 60.6"/>
+  </g>
+
+  <!-- squeezed shut, deep - laughter; matches paint-kit-v1 f-joy -->
+  <g id="eyes-arc-up-big">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="7" stroke-linecap="round" fill="none" d="M32 61 Q45 44.6 58 61"/>
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="7" stroke-linecap="round" fill="none" d="M70 61 Q83 44.6 96 61"/>
+  </g>
+
+  <!-- lowered lids, curve opening upward - kissing, relieved, sleepy -->
+  <g id="eyes-lid-down">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.4" stroke-linecap="round" fill="none" d="M35 51.5 Q45.2 61.6 55 51"/>
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.4" stroke-linecap="round" fill="none" d="M73 51 Q82.8 61.6 93 51.5"/>
+  </g>
+
+  <!-- scrunched shut, chevrons - strain, not sleep -->
+  <g id="eyes-scrunch">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M36 45.5 L52.5 55.5 L36 65"/>
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M92 45.5 L75.5 55.5 L92 65"/>
+  </g>
+
+  <!-- flat bars - deliberate blankness -->
+  <g id="eyes-flat">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.2" stroke-linecap="round" fill="none" d="M35.5 55 L54.5 55"/>
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.2" stroke-linecap="round" fill="none" d="M73.5 55 L92.5 55"/>
+  </g>
+
+  <!-- half lidded: an ink eye with a base-hue lid dropped over the top third.
+       The lid is the same paint as the head, so it reads as skin, not as a
+       drawn line. -->
+  <g id="eyes-halflid">
+    <ellipse data-role="ink" data-hue="black" cx="45" cy="56" rx="8.2" ry="10.6"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="56" rx="8.2" ry="10.6"/>
+    <path data-role="base" data-hue="yellow" d="M33 40 L57 40 L57 54 Q45 58.4 33 54 Z"/>
+    <path data-role="base" data-hue="yellow" d="M71 40 L95 40 L95 54 Q83 58.4 71 54 Z"/>
+  </g>
+
+  <!-- wink: viewer-left eye closed -->
+  <g id="eyes-wink">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.8" stroke-linecap="round" fill="none" d="M35.6 60.6 Q45.4 47.2 54.6 60.2"/>
+    <ellipse data-role="ink" data-hue="black" cx="83" cy="55" rx="7.6" ry="10.4"/>
+  </g>
+
+  <!-- heart eyes; heart is the same 24-unit form used for floating hearts -->
+  <g id="eyes-heart">
+    <g transform="translate(28,36) scale(1.33)">
+      <path data-role="accent" data-hue="red" d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z"/>
+    </g>
+    <g transform="translate(68,36) scale(1.33)">
+      <path data-role="accent" data-hue="red" d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z"/>
+    </g>
+  </g>
+
+  <!-- star eyes -->
+  <g id="eyes-star">
+    <path data-role="accent" data-hue="amber" d="M45 37 L49.7 48.6 L62.2 49.5 L52.6 57.6 L55.6 69.8 L45 63.2 L34.4 69.8 L37.4 57.6 L27.8 49.5 L40.3 48.6 Z"/>
+    <path data-role="accent" data-hue="amber" d="M83 37 L87.7 48.6 L100.2 49.5 L90.6 57.6 L93.6 69.8 L83 63.2 L72.4 69.8 L75.4 57.6 L65.8 49.5 L78.3 48.6 Z"/>
+  </g>
+
+  <!-- dotted eyes for the faded face -->
+  <g id="eyes-dotted">
+    <path data-role="ink" data-hue="black" d="M36 52 a2.8 2.8 0 1 0 0.01 0 Z M45 52 a2.8 2.8 0 1 0 0.01 0 Z M54 52 a2.8 2.8 0 1 0 0.01 0 Z M74 52 a2.8 2.8 0 1 0 0.01 0 Z M83 52 a2.8 2.8 0 1 0 0.01 0 Z M92 52 a2.8 2.8 0 1 0 0.01 0 Z"/>
+  </g>
+
+  <!-- melted eyes: ovals that have run downward -->
+  <g id="eyes-melt">
+    <path data-role="ink" data-hue="black" d="M40 43 C46 43 50 49 50 56 C50 64 47 72 44 82 C42.6 86.4 38.4 86.4 37 82 C34 72 31 63 31 55 C31 48 34 43 40 43 Z"/>
+    <path data-role="ink" data-hue="black" d="M83 48 C89 48 93 54 93 61 C93 70 90 80 87 92 C85.6 96.8 81.4 96.8 80 92 C77 80 74 69 74 60 C74 53 77 48 83 48 Z"/>
+  </g>
+
+  <!-- ==================================================================
+       BROWS
+       ================================================================== -->
+
+  <g id="brows-angry">
+    <path data-role="ink" data-hue="black" d="M27.5 30.5 C36 30 51 37.5 57.5 43.5 C60.4 46.2 57.6 50.4 54.2 48.6 C46.6 44.6 36 38.6 27 37.6 C23.2 37.2 23.4 30.9 27.5 30.5 Z"/>
+    <path data-role="ink" data-hue="black" d="M100.5 30.5 C92 30 77 37.5 70.5 43.5 C67.6 46.2 70.4 50.4 73.8 48.6 C81.4 44.6 92 38.6 101 37.6 C104.8 37.2 104.6 30.9 100.5 30.5 Z"/>
+  </g>
+
+  <g id="brows-worried">
+    <path data-role="ink" data-hue="black" d="M26.6 45.4 C32.6 37.4 47 31.4 56.4 32.6 C60.2 33.1 60 39 56.2 38.8 C47.6 38.4 36.4 42.6 31.4 48 C28.4 51.2 24.2 48.6 26.6 45.4 Z"/>
+    <path data-role="ink" data-hue="black" d="M101.4 45.4 C95.4 37.4 81 31.4 71.6 32.6 C67.8 33.1 68 39 71.8 38.8 C80.4 38.4 91.6 42.6 96.6 48 C99.6 51.2 103.8 48.6 101.4 45.4 Z"/>
+  </g>
+
+  <g id="brows-neutral">
+    <path data-role="ink" data-hue="black" d="M26.6 42.4 C31 34.2 40 30 49 30 C55 30 59.2 33 58.9 36.6 C58.6 39.8 55 40.6 52 39.2 C46 36.4 38.4 38.8 33.2 44.8 C30.6 47.8 24.8 46 26.6 42.4 Z"/>
+    <path data-role="ink" data-hue="black" d="M101.4 42.4 C97 34.2 88 30 79 30 C73 30 68.8 33 69.1 36.6 C69.4 39.8 73 40.6 76 39.2 C82 36.4 89.6 38.8 94.8 44.8 C97.4 47.8 103.2 46 101.4 42.4 Z"/>
+  </g>
+
+  <g id="brows-raised">
+    <path data-role="ink" data-hue="black" d="M27.4 33.6 C33.8 25 48 21 57.4 24.4 C60.8 25.6 59.6 31 56.2 30.2 C48 28.4 37.4 31.4 31.8 36.8 C28.6 39.8 24.8 37 27.4 33.6 Z"/>
+    <path data-role="ink" data-hue="black" d="M100.6 33.6 C94.2 25 80 21 70.6 24.4 C67.2 25.6 68.4 31 71.8 30.2 C80 28.4 90.6 31.4 96.2 36.8 C99.4 39.8 103.2 37 100.6 33.6 Z"/>
+  </g>
+
+  <!-- one raised, one level - the skeptical eyebrow -->
+  <g id="brows-raised-one">
+    <path data-role="ink" data-hue="black" d="M25.4 33.2 C32.4 22.6 49 18.4 59.4 22.6 C63 24.1 61.4 29.8 57.8 28.8 C49 26.6 38 30.4 31.4 37 C28 40.4 23 36.8 25.4 33.2 Z"/>
+    <path data-role="ink" data-hue="black" d="M102 42.6 C95 39.4 82 38.8 73.6 41.4 C70.2 42.5 70 47.7 73.6 47.2 C81.6 46.1 92.4 47 99 49.2 C102.6 50.4 105.4 44.2 102 42.6 Z"/>
+  </g>
+
+  <!-- ==================================================================
+       MOUTHS - closed line family
+       ================================================================== -->
+
+  <g id="mouth-smile">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.6" stroke-linecap="round" fill="none" d="M45.5 81 Q64 96.5 82.5 81"/>
+  </g>
+  <g id="mouth-smile-small">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6" stroke-linecap="round" fill="none" d="M50.5 82.5 Q64 91.4 77.5 82.5"/>
+  </g>
+  <g id="mouth-smile-wide">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="7" stroke-linecap="round" fill="none" d="M40 78.5 Q64 100.5 88 78.5"/>
+  </g>
+  <g id="mouth-flat">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.4" stroke-linecap="round" fill="none" d="M46 85 L82 85"/>
+  </g>
+  <g id="mouth-flat-short">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6" stroke-linecap="round" fill="none" d="M53 85 L75 85"/>
+  </g>
+  <g id="mouth-frown">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.6" stroke-linecap="round" fill="none" d="M45.5 93.5 Q64 77.5 82.5 93.5"/>
+  </g>
+  <g id="mouth-frown-small">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6" stroke-linecap="round" fill="none" d="M51 91.5 Q64 83.4 77 91.5"/>
+  </g>
+  <g id="mouth-diagonal">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.4" stroke-linecap="round" fill="none" d="M46 90.5 Q63 85.5 82 78.5"/>
+  </g>
+  <g id="mouth-wavy">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6" stroke-linecap="round" fill="none" d="M43.5 87.5 Q53 78.5 62.5 86 Q72 93.6 84.5 84"/>
+  </g>
+  <g id="mouth-smirk">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.4" stroke-linecap="round" fill="none" d="M43.5 88 Q58 94 80.5 79"/>
+  </g>
+  <!-- pursed kiss - a lopsided pucker, not a circle -->
+  <g id="mouth-kiss">
+    <path data-role="ink" data-hue="black" d="M52.5 79.5 C57 74 63.5 76.5 66 80.5 C69 76 76 77.5 78 84 C80.5 92.5 72.5 100.5 64 100.5 C55 100.5 48.5 93 49 86.5 C49.3 83.4 50.8 81 52.5 79.5 Z"/>
+  </g>
+  <!-- dotted mouth for the faded face -->
+  <g id="mouth-dotted">
+    <path data-role="ink" data-hue="black" d="M52 86 a2.8 2.8 0 1 0 0.01 0 Z M64 86 a2.8 2.8 0 1 0 0.01 0 Z M76 86 a2.8 2.8 0 1 0 0.01 0 Z"/>
+  </g>
+  <!-- sagging smile that runs off the face -->
+  <g id="mouth-melt">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6.5" stroke-linecap="round" fill="none" d="M36 74 Q52 92 74 88 Q86 86 89 97"/>
+  </g>
+
+  <!-- ==================================================================
+       MOUTHS - open, with full interiors.
+       @ref LLP 0095#why-every-non-apple-set-looks-slightly-wrong item 4:
+       an open mouth is a throat with depth, teeth in front of it and a tongue
+       at the bottom. Interiors are pre-trimmed to the cavity outline rather
+       than clipped, so nothing here needs PaintComposite to survive.
+       ================================================================== -->
+
+  <!-- upper teeth over a dark throat - the standard grin -->
+  <g id="mouth-open-grin">
+    <path data-role="cavity" data-hue="red" d="M36 74 Q64 70.5 92 74 Q92 107 64 107 Q36 107 36 74 Z"/>
+    <path data-role="teeth" data-hue="white" d="M37.4 74.3 Q64 71.1 90.6 74.3 L90.6 79.4 Q64 86.4 37.4 79.4 Z"/>
+  </g>
+
+  <!-- same, plus tongue -->
+  <g id="mouth-open-grin-tongue">
+    <path data-role="cavity" data-hue="red" d="M36 74 Q64 70.5 92 74 Q92 107 64 107 Q36 107 36 74 Z"/>
+    <path data-role="tongue" data-hue="red" d="M42 96.5 Q64 91.5 86 96.5 Q84.6 106.6 64 106.6 Q43.4 106.6 42 96.5 Z"/>
+    <path data-role="teeth" data-hue="white" d="M37.4 74.3 Q64 71.1 90.6 74.3 L90.6 79.4 Q64 86.4 37.4 79.4 Z"/>
+  </g>
+
+  <!-- upper and lower teeth, dark gap between - the beaming grin -->
+  <g id="mouth-teeth-beam">
+    <path data-role="cavity" data-hue="red" d="M33 75 Q64 70 95 75 C95 93 81 106 64 106 C47 106 33 93 33 75 Z"/>
+    <path data-role="teeth" data-hue="white" d="M34.6 75.4 Q64 70.6 93.4 75.4 L93.4 83.4 Q64 89.4 34.6 83.4 Z"/>
+    <path data-role="teeth" data-hue="white" d="M36 88.6 Q64 94.4 92 88.6 C90 98 78 103.6 64 103.6 C50 103.6 38 98 36 88.6 Z"/>
+  </g>
+
+  <!-- big laugh - matches paint-kit-v1 f-joy geometry -->
+  <g id="mouth-open-laugh">
+    <path data-role="cavity" data-hue="red" d="M34 70 Q64 82 94 70 Q94 109 64 109 Q34 109 34 70 Z"/>
+    <path data-role="tongue" data-hue="red" d="M44 96 Q64 90 84 96 Q83 108 64 108 Q45 108 44 96 Z"/>
+  </g>
+
+  <!-- clenched teeth - the cringe. Two teeth rows nearly meeting. -->
+  <g id="mouth-teeth-clench">
+    <path data-role="cavity" data-hue="red" d="M34.5 74 Q64 70.2 93.5 74 L93.5 96.2 Q64 100.6 34.5 96.2 Z"/>
+    <path data-role="teeth" data-hue="white" d="M36.5 75.2 Q64 71.6 91.5 75.2 L91.5 83 Q64 87 36.5 83 Z"/>
+    <path data-role="teeth" data-hue="white" d="M36.5 88.4 Q64 92.4 91.5 88.4 L91.5 94.8 Q64 99 36.5 94.8 Z"/>
+  </g>
+
+  <g id="mouth-open-o">
+    <ellipse data-role="cavity" data-hue="red" cx="64" cy="88" rx="11.5" ry="13.5"/>
+  </g>
+  <g id="mouth-open-o-small">
+    <ellipse data-role="cavity" data-hue="red" cx="64" cy="87" rx="8.6" ry="10.6"/>
+  </g>
+  <g id="mouth-open-tall">
+    <ellipse data-role="cavity" data-hue="red" cx="64" cy="89" rx="14" ry="19"/>
+  </g>
+
+  <!-- scream: a long oval throat with the tongue lying at the bottom -->
+  <g id="mouth-scream">
+    <path data-role="cavity" data-hue="red" d="M64 60 C76 60 82.5 71 82.5 87.5 C82.5 104 75 114.5 64 114.5 C53 114.5 45.5 104 45.5 87.5 C45.5 71 52 60 64 60 Z"/>
+    <path data-role="tongue" data-hue="red" d="M52.4 100 Q64 95.6 75.6 100 Q74.6 112 64 112.6 Q53.4 112 52.4 100 Z"/>
+  </g>
+
+  <!-- open frown: top edge bows downward -->
+  <g id="mouth-open-frown">
+    <path data-role="cavity" data-hue="red" d="M64 72 C74 72 80.5 80 82.5 90 C84.5 100.5 76 110.5 64 110.5 C52 110.5 43.5 100.5 45.5 90 C47.5 80 54 72 64 72 Z"/>
+  </g>
+
+  <!-- weary/tired open oval with tongue -->
+  <g id="mouth-open-weary">
+    <path data-role="cavity" data-hue="red" d="M64 74 C77 74 85 82 85 92 C85 103 76 110 64 110 C52 110 43 103 43 92 C43 82 51 74 64 74 Z"/>
+    <path data-role="tongue" data-hue="red" d="M52 99 Q64 95 76 99 Q75 108.6 64 109 Q53 108.6 52 99 Z"/>
+  </g>
+
+  <!-- yawn: a tall throat, tongue low -->
+  <g id="mouth-yawn">
+    <ellipse data-role="cavity" data-hue="red" cx="64" cy="90" rx="15" ry="20"/>
+    <path data-role="tongue" data-hue="red" d="M53 101 Q64 96.6 75 101 Q74 109.6 64 110 Q54 109.6 53 101 Z"/>
+  </g>
+
+  <!-- open pout: 1F621 anger. Downturned and open, no teeth. -->
+  <g id="mouth-pout-open">
+    <path data-role="cavity" data-hue="red" d="M40 106 C40 87 50 77.5 64 77.5 C78 77.5 88 87 88 106 C80 97.5 72 94 64 94 C56 94 48 97.5 40 106 Z"/>
+  </g>
+
+  <!-- cat mouth: the omega, plus its own nose -->
+  <g id="mouth-cat">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6" stroke-linecap="round" fill="none" d="M46 86.5 Q55.5 96 64 88.5 Q72.5 96 82 86.5"/>
+  </g>
+  <g id="mouth-cat-frown">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="6" stroke-linecap="round" fill="none" d="M46 95 Q55.5 85.5 64 93 Q72.5 85.5 82 95"/>
+  </g>
+  <g id="mouth-cat-open">
+    <path data-role="cavity" data-hue="red" d="M46 86 Q64 81.6 82 86 Q82 108 64 108 Q46 108 46 86 Z"/>
+    <path data-role="tongue" data-hue="red" d="M52 97 Q64 92.6 76 97 Q75 107.6 64 107.6 Q53 107.6 52 97 Z"/>
+  </g>
+  <g id="cat-nose">
+    <path data-role="ink" data-hue="black" d="M57 76 L71 76 Q73 76 71.6 78 L65.4 83.4 Q64 84.6 62.6 83.4 L56.4 78 Q55 76 57 76 Z"/>
+  </g>
+
+  <!-- zipper across the mouth -->
+  <g id="mouth-zipper">
+    <path data-role="metal" data-hue="cool-grey" d="M30 79 Q64 74.6 98 79 L98 91 Q64 95.4 30 91 Z"/>
+    <path data-role="ink" data-hue="black" d="M31 83.4 Q64 79 97 83.4 L97 87 Q64 91.4 31 87 Z"/>
+    <path data-role="metal" data-hue="cool-grey" d="M98 78 L110 82.4 L110 88.6 L98 92 Z"/>
+  </g>
+
+  <!-- grawlix band: dark cavity with four bright marks -->
+  <g id="mouth-symbols">
+    <path data-role="cavity" data-hue="black" d="M32 76 Q64 71.6 96 76 L96 96 Q64 100.4 32 96 Z"/>
+    <path data-role="teeth" data-hue="white" d="M43 79.6 L45.4 84.6 L50.8 85 L46.8 88.4 L48.2 93.6 L43 90.8 L37.8 93.6 L39.2 88.4 L35.2 85 L40.6 84.6 Z M57.6 79.6 L62.4 79.6 L61.4 88.6 L58.6 88.6 Z M57.8 90.4 L62.2 90.4 L62.2 94.2 L57.8 94.2 Z M76 79 L80.4 86 L84.8 79 L84.8 94 L80.4 88.4 L76 94 Z M91 80 L95 84.4 L91 88.8 L87 84.4 Z"/>
+  </g>
+
+  <!-- ==================================================================
+       OVERLAYS
+       ================================================================== -->
+
+  <!-- laughter tears: matches paint-kit-v1 f-joy -->
+  <g id="tears-joy">
+    <path data-role="glass" data-hue="blue" d="M30 54 C21 68 16 80 18.5 90 C21 99 34 99 36.5 90 C39 80 37 68 30 54 Z"/>
+    <path data-role="glass" data-hue="blue" d="M98 54 C107 68 112 80 109.5 90 C107 99 94 99 91.5 90 C89 80 91 68 98 54 Z"/>
+  </g>
+
+  <!-- one tear on the viewer-left cheek -->
+  <g id="tear-single">
+    <path data-role="glass" data-hue="blue" d="M37 60 C29.5 74 26 87 29.5 95 C33 103 45 103 48.5 95 C52 87 44.5 74 37 60 Z"/>
+  </g>
+
+  <!-- gushing streams: the whole read of 1F62D at 16px -->
+  <g id="tears-stream">
+    <path data-role="glass" data-hue="blue" d="M33 58 C25 74 21 94 24 110 C26 121 42 122 44.5 110 C47.5 93 41 74 38.5 58 Z"/>
+    <path data-role="glass" data-hue="blue" d="M95 58 C103 74 107 94 104 110 C102 121 86 122 83.5 110 C80.5 93 87 74 89.5 58 Z"/>
+  </g>
+
+  <!-- tears pooling on the lower lids, not yet falling -->
+  <g id="tears-welling">
+    <path data-role="glass" data-hue="blue" d="M32 61 C36.6 57.6 51.4 57.6 56 61 C53.4 71.6 48.6 76.6 44 76.6 C39.4 76.6 34.6 71.6 32 61 Z"/>
+    <path data-role="glass" data-hue="blue" d="M72 61 C76.6 57.6 91.4 57.6 96 61 C93.4 71.6 88.6 76.6 84 76.6 C79.4 76.6 74.6 71.6 72 61 Z"/>
+  </g>
+
+  <!-- sweat bead, upper right, half off the head -->
+  <g id="sweat-drop">
+    <path data-role="glass" data-hue="blue" d="M105 14 C113 26 122 40 122 49 C122 58 114 64 105 64 C96 64 88 58 88 49 C88 40 97 26 105 14 Z"/>
+  </g>
+  <!-- sweat bead, upper left -->
+  <g id="sweat-drop-left">
+    <path data-role="glass" data-hue="blue" d="M23 14 C15 26 6 40 6 49 C6 58 14 64 23 64 C32 64 40 58 40 49 C40 40 31 26 23 14 Z"/>
+  </g>
+  <!-- cold-sweat bead running down the temple -->
+  <g id="sweat-run">
+    <path data-role="glass" data-hue="blue" d="M99 20 C93 30 90 40 91 47 C92 55 102 58 107 52 C112 46 108 32 99 20 Z"/>
+  </g>
+
+  <g id="blush">
+    <ellipse data-role="accent" data-hue="pink" cx="27" cy="77" rx="13.5" ry="8.6"/>
+    <ellipse data-role="accent" data-hue="pink" cx="101" cy="77" rx="13.5" ry="8.6"/>
+  </g>
+
+  <!-- halo ring. Sits at y 4..19, so the head it pairs with must be scaled. -->
+  <g id="halo">
+    <path data-role="accent" data-hue="amber" data-fill-rule="evenodd" d="M64 4 A26 7.5 0 1 0 64.01 4 Z M64 8.5 A20 3 0 1 1 63.99 8.5 Z"/>
+  </g>
+
+  <!-- devil horns, pointing up and out -->
+  <g id="horns">
+    <path data-role="base" data-hue="violet" d="M15 8 C14 5 19 4.6 21 10 C27 22 34 32 43 38 C49.5 42.4 45 52.5 38 49.4 C27 44.4 18 27 15 8 Z"/>
+    <path data-role="base" data-hue="violet" d="M113 8 C114 5 109 4.6 107 10 C101 22 94 32 85 38 C78.5 42.4 83 52.5 90 49.4 C101 44.4 110 27 113 8 Z"/>
+  </g>
+
+  <!-- steam blown from the nostrils, breaking the head silhouette sideways -->
+  <g id="steam-nose">
+    <path data-role="base-alt" data-hue="white" d="M52 74 C48 64 37 59 27 61.5 C16.5 64 9.5 71.5 10 80 C4 84.5 4.5 94 12 97.5 C19.5 101 29 99 33 93.5 C40 100 51 96.5 53 88 C54.5 82 55 78 52 74 Z"/>
+    <path data-role="base-alt" data-hue="white" d="M76 74 C80 64 91 59 101 61.5 C111.5 64 118.5 71.5 118 80 C124 84.5 123.5 94 116 97.5 C108.5 101 99 99 95 93.5 C88 100 77 96.5 75 88 C73.5 82 73 78 76 74 Z"/>
+  </g>
+  <g id="nostrils">
+    <ellipse data-role="ink" data-hue="black" cx="56" cy="76" rx="5.2" ry="4.2"/>
+    <ellipse data-role="ink" data-hue="black" cx="72" cy="76" rx="5.2" ry="4.2"/>
+  </g>
+
+  <!-- three hearts orbiting a scaled-down head -->
+  <g id="hearts-float">
+    <g transform="translate(86,5) scale(1.45)">
+      <path data-role="accent" data-hue="red" d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z"/>
+    </g>
+    <g transform="translate(97,40) scale(1)">
+      <path data-role="accent" data-hue="red" d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z"/>
+    </g>
+    <g transform="translate(5,12) scale(1.15)">
+      <path data-role="accent" data-hue="red" d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z"/>
+    </g>
+  </g>
+
+  <!-- a single heart leaving the mouth -->
+  <g id="heart-kiss">
+    <g transform="translate(90,64) scale(1.3)">
+      <path data-role="accent" data-hue="red" d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z"/>
+    </g>
+  </g>
+
+  <!-- shake lines flanking the head -->
+  <g id="motion-lines">
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="5.4" stroke-linecap="round" fill="none" d="M12 42 Q4 64 12 86"/>
+    <path data-role="ink" data-hue="black" data-expand="stroke" stroke-width="5.4" stroke-linecap="round" fill="none" d="M116 42 Q124 64 116 86"/>
+  </g>
+
+  <!-- sleep marks; not used by the Core 100 but the next tranche needs it -->
+  <g id="zzz">
+    <path data-role="ink" data-hue="black" d="M92 6 L118 6 L118 13 L103 27 L118 27 L118 34 L92 34 L92 27 L107 13 L92 13 Z M76 40 L96 40 L96 46 L85 57 L96 57 L96 63 L76 63 L76 57 L87 46 L76 46 Z M66 68 L82 68 L82 73 L73 82 L82 82 L82 87 L66 87 L66 82 L75 73 L66 73 Z"/>
+  </g>
+
+  <!-- dark lenses; not used by the Core 100, same reason -->
+  <g id="sunglasses">
+    <path data-role="ink" data-hue="black" d="M10 44 L118 44 L118 52 C118 52 108 52 106 54 C104 68 96 76 84 76 C72 76 64 68 64 56 L64 54 L60 54 C60 68 52 76 40 76 C28 76 20 68 18 54 C16 52 10 52 10 52 Z"/>
+  </g>
+
+  <!-- ==================================================================
+       FACE HANDS.
+       These are yellow, not skin: 1F914 1F92D 1F92B 1FAE1 1FAE2 1FAE3 1F917
+       take no Fitzpatrick modifier, so tagging them skin would break the
+       tone remap. Each is shaped to break the head silhouette somewhere,
+       because a yellow hand on a yellow face has no flat-colour read of its
+       own - the occlusion layer is what separates them.
+       ================================================================== -->
+
+  <g id="hand-over-mouth">
+    <path data-role="base" data-hue="yellow" d="M24 96 C24 84 34 76 50 76 L100 76 C114 76 120 85 120 95 C120 105 115 114 106 119 C102 112 95 112 92 118 C88 122 80 122 77 117 C73 111 66 111 63 117 C59 121 51 121 48 116 C45 110 38 110 35 114 C28 110 24 103 24 96 Z"/>
+  </g>
+
+  <g id="hand-shush">
+    <path data-role="base" data-hue="yellow" d="M42 100 C42 90 50 84 62 84 L96 84 C108 84 116 92 116 102 C116 116 100 124 78 124 C56 124 42 114 42 100 Z"/>
+    <path data-role="base" data-hue="yellow" d="M62 40 C70 40 75 47 75 57 L75 94 L49 94 L49 57 C49 47 54 40 62 40 Z"/>
+  </g>
+
+  <g id="hand-chin">
+    <path data-role="base" data-hue="yellow" d="M44 100 C44 90 54 84 66 84 L94 84 C106 84 113 92 113 102 C113 110 109 117 102 121 C99 114 93 114 90 120 C86 123 78 124 74 120 C70 123 62 124 58 120 C52 118 44 111 44 100 Z"/>
+    <path data-role="base" data-hue="yellow" d="M84 42 C92 42 97 49 97 59 L97 94 L71 94 L71 59 C71 49 76 42 84 42 Z"/>
+  </g>
+
+  <g id="hand-salute">
+    <path data-role="base" data-hue="yellow" d="M60 40 C56 28 64 18 78 15 L102 9 C114 6 123 15 120 27 L114 46 C111 56 102 60 92 58 L72 54 C64 52 62 48 60 40 Z"/>
+    <path data-role="base" data-hue="yellow" d="M96 44 C104 40 116 45 118 55 L123 88 C124 100 114 107 107 100 L91 80 C85 72 88 49 96 44 Z"/>
+  </g>
+
+  <g id="hands-open">
+    <path data-role="base" data-hue="yellow" d="M4 78 C4 68 8 60 13 60 C17 60 20 64 21 70 C22 62 26 58 31 58 C36 58 39 62 40 68 C41 60 45 55.5 50 57 C55 58.5 57 66 57 76 L57 96 C57 110 47 120 32 120 C15 120 4 108 4 92 Z"/>
+    <path data-role="base" data-hue="yellow" d="M124 78 C124 68 120 60 115 60 C111 60 108 64 107 70 C106 62 102 58 97 58 C92 58 89 62 88 68 C87 60 83 55.5 78 57 C73 58.5 71 66 71 76 L71 96 C71 110 81 120 96 120 C113 120 124 108 124 92 Z"/>
+  </g>
+
+  <g id="hand-peek">
+    <path data-role="base" data-hue="yellow" d="M22 80 C20 68 30 58 46 55 L98 44 C112 41 123 49 123 64 L123 92 C123 108 110 120 94 122 L54 124 C34 124 22 112 22 96 Z"/>
+  </g>
+
+  <!-- half lidded and glancing sideways - the unamused side-eye -->
+  <g id="eyes-halflid-side">
+    <ellipse data-role="base-alt" data-hue="white" cx="45" cy="56" rx="11" ry="12.6"/>
+    <ellipse data-role="base-alt" data-hue="white" cx="83" cy="56" rx="11" ry="12.6"/>
+    <ellipse data-role="ink" data-hue="black" cx="38.6" cy="57" rx="6.4" ry="7.6"/>
+    <ellipse data-role="ink" data-hue="black" cx="76.6" cy="57" rx="6.4" ry="7.6"/>
+    <path data-role="base" data-hue="yellow" d="M33 40 L57 40 L57 53 Q45 58 33 53 Z"/>
+    <path data-role="base" data-hue="yellow" d="M71 40 L95 40 L95 53 Q83 58 71 53 Z"/>
+  </g>
+
+  <!-- mismatched eyes for the distorted face; the asymmetry is the meaning -->
+  <g id="eyes-uneven">
+    <ellipse data-role="ink" data-hue="black" cx="41" cy="49" rx="11" ry="13"/>
+    <ellipse data-role="ink" data-hue="black" cx="88" cy="63" rx="6.2" ry="7.6"/>
+  </g>
+
+  <!-- the lying nose; yellow, so it reads by breaking the head silhouette -->
+  <g id="nose-long">
+    <path data-role="base" data-hue="yellow" d="M58 68 C58 62 64 59 72 61 L116 71 C124 73 124 81 116 83 L72 87 C64 89 58 86 58 80 Z"/>
+  </g>
+
+  <!-- skull sockets, nasal aperture and tooth gaps, as one ink family -->
+  <g id="skull-face">
+    <ellipse data-role="ink" data-hue="black" cx="43" cy="56" rx="15.5" ry="17.5"/>
+    <ellipse data-role="ink" data-hue="black" cx="85" cy="56" rx="15.5" ry="17.5"/>
+    <path data-role="ink" data-hue="black" d="M64 74 C68.5 79 73 86 71.5 91 C70 96 58 96 56.5 91 C55 86 59.5 79 64 74 Z"/>
+    <path data-role="ink" data-hue="black" d="M32 100 Q64 96 96 100 L96 106 Q64 110 32 106 Z M46 106 L53 106 L53 122 L46 122 Z M60.5 107 L67.5 107 L67.5 123 L60.5 123 Z M75 106 L82 106 L82 122 L75 122 Z"/>
+  </g>
+
+  <!-- one long bone, horizontal. Two rotated copies make the crossbones. -->
+  <g id="bone">
+    <path data-role="base" data-hue="white" d="M28 54 C34 54 38 57 38 61 L90 61 C90 57 94 54 100 54 C106 54 111 58 111 63 C111 66 109 68 106 69 C109 70 111 72 111 75 C111 80 106 84 100 84 C94 84 90 81 90 77 L38 77 C38 81 34 84 28 84 C22 84 17 80 17 75 C17 72 19 70 22 69 C19 68 17 66 17 63 C17 58 22 54 28 54 Z"/>
+  </g>
+
+  <!-- hands clamped to the cheeks - the scream pose. Narrow, so they clear
+       the eyes of a head scaled to 0.78. -->
+  <g id="hands-cheeks">
+    <path data-role="base" data-hue="yellow" d="M4 62 C4 52 7 44 12 44 C16 44 18 48 19 54 C20 46 23 42 27 42 C31 42 34 47 35 54 C36 47 38 43 41 45 C44 47 45 54 44 62 L42 84 C40 96 32 104 21 102 C9 100 4 90 4 76 Z"/>
+    <path data-role="base" data-hue="yellow" d="M124 62 C124 52 121 44 116 44 C112 44 110 48 109 54 C108 46 105 42 101 42 C97 42 94 47 93 54 C92 47 90 43 87 45 C84 47 83 54 84 62 L86 84 C88 96 96 104 107 102 C119 100 124 90 124 76 Z"/>
+  </g>
+
+</defs>
+</svg>
