@@ -1,0 +1,286 @@
+# LLP 0157: The Visceral Checkpoint Ladder
+
+**Type:** Plan
+**Status:** Draft
+**Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-08-04
+**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md
+
+## Summary
+
+After Exact rendered `Count: 0` and `Count: 1` on the Nothing Phone's panel on
+2026-08-04, Charlie set the sequencing method for what follows:
+
+> Move through a series of viscerally fulfilling checkpoints that feel like
+> magical moments on the journey, the way that getting Exact running enough to
+> make pixels did.
+
+This Plan records that ladder. It is a **sequencing plan, not a scope
+expansion** — every rung already belongs to some existing LLP. What it adds is
+an ordering chosen for momentum and for cheap falsification, plus an honest
+per-rung statement of what is known, what is unknown, and what the first
+action is.
+
+The structural finding that drove the ordering: **rungs 1 through 4 are all
+unlocked by one piece of work.** Getting `fts_ts` to bind and an evdev decoder
+feeding `PointerEvent` opens tap, haptics-on-tap, and scroll — three of the
+best moments available — off a single investigation.
+
+## Why sequence this way
+
+This is not only morale management. The D3 history is an argument for it.
+
+Roughly 150 experiments were spent on the display before two mundane findings
+ended it: `i2c-msm-geni.ko` was never loaded, so the SGM38120 bias rails never
+bound; and `num_bl_frames`, the workstream's headline signal, does not track
+emission on this panel and read `0` while the panel was visibly lit. The
+project was not blocked on a hard problem. It was blocked on an unmet
+precondition it could not see and a measurement that could not answer the
+question.
+
+A checkpoint that a human can confirm from across the room — a finger moves
+something, the phone buzzes, a light comes on, a sound plays — is immune to
+that failure mode. You cannot spend 150 runs misinterpreting whether the phone
+vibrated.
+
+So the selection criteria for a rung are:
+
+1. **Observable without instrumentation.** A person can tell whether it worked.
+2. **Cheap oracle.** Failure is unambiguous and diagnosable in one run.
+3. **Unlocks the next rung** or shares its unlock.
+4. **Degrades honestly.** Partial success is visibly partial, not silently fake.
+
+Under LLP 0155, bring-up speed is now a product requirement rather than a
+preference. Rungs that shorten the diagnostic loop are therefore worth more
+than their feature value alone.
+
+## What is already built
+
+Documented so the ladder is not re-estimated from zero.
+
+The 2026-08-04 phone run drove the counter with a **synthesized** pointer
+event (`tools/exact-native-host/src/main.rs:2018`):
+
+```rust
+let input = InputEvent::Pointer(PointerEvent {
+    x: button.x + button.w / 2.0,
+    y: button.y + button.h / 2.0,
+    phase: PointerPhase::Down,
+});
+let intent = adapter.begin_pointer_activation(input)?;
+```
+
+Everything downstream of that constructor is real and ran on the phone:
+`InputRouter::route` hit-tests against the live `Scene`
+(`product/input/src/lib.rs`), the routed handler is cross-checked against the
+handler Exact issued — a mismatch is a hard error — the action dispatches into
+the Exact kernel, the kernel re-renders, and the frame goes through the same
+strict `LinuxKernelDrm` contract that was not relaxed for hardware.
+
+Also established: the Exact chain is **pure Rust, no JS VM**. `exact_kernel`
+and `exact_native_worker` are Rust crates in a static
+`aarch64-unknown-linux-musl` binary with no `PT_INTERP`. The Hermes/Fabric
+path (`product/fabric-adapter`, `tools/hermes-fabric-gate`) is the LLP 0151
+secondary compatibility option and was not involved.
+
+Separately, stage0 has already enumerated USB keyboards, synthesized
+`/dev/input` nodes, read real evdev events, and triggered actions from a key
+sequence on N-CLEAR. The evdev consumer half is not new work.
+
+## The ladder
+
+Cost estimates are working estimates, not commitments. "Observable" is what a
+person in the room sees.
+
+| # | Rung | Observable | Cost | Governance |
+| --- | --- | --- | --- | --- |
+| 1 | Tap the counter with a real finger, **and it clicks back** | Number increments under your thumb; device buzzes | days | routine + attended run |
+| 2 | Real text, CPU-rasterized | Actual glyphs, not rectangles | days–week | routine |
+| 3 | Glyph lights up | Nothing's Glyph responds to Expose | days after inventory | routine + attended run |
+| 4 | Fling scroll at 120 Hz with real physics | A list tracks your finger and decelerates correctly | week–weeks | routine + attended run |
+| 5 | Wi-Fi | Device is on the network | weeks | routine |
+| 6 | On-screen keyboard | You type your name | week | routine |
+| 7 | Sound | Audio plays from the speaker | weeks | routine + attended run |
+| 8 | Something that feels like a real app | Live data, touch, text, in one surface | capstone | routine |
+| 9 | Cold boot into Expose, no tether | Power on; it comes up in Expose | — | **LLP 0120 S1b; owner-authorized flash** |
+| 10 | Suspend and wake | Power off, power on, state intact | weeks | routine + attended run |
+| 11 | GPU-composited at 120 Hz | The same UI, now accelerated | months | routine |
+| 12 | Camera preview | A viewfinder frame | later trophy | Bar B native-only |
+| 13 | Modem | A call | deliberately last | see LLP 0019 |
+
+## Per-rung notes
+
+### 1. Tappable counter with haptic feedback
+
+The Exact side is a small patch: decode ABS_MT protocol B from
+`/dev/input/eventN` into `(x, y, phase)` and feed the existing
+`PointerEvent`. The real work is device-side — getting `fts_ts` to bind.
+
+Known: FocalTech `fts_ts` on SPI (`spi8.0`), driver banner `FocalTech V4.2
+20240407`, chip ID `0x5672`, 10 touches, 1260x2800, IRQ GPIO 525, reset GPIO
+528 (LLP 0122). Recovery `modules.load.recovery` carries `spi-msm-geni.ko`,
+`q2spi-geni.ko`, `touchpanel_event_notify.ko`, and `panel_event_notifier.ko`.
+
+Unknown, in likely order of risk:
+
+1. **Panel/touch notifier coupling.** The presence of
+   `touchpanel_event_notify.ko` and `panel_event_notifier.ko` suggests the
+   touch driver subscribes to display power events and may stay in a
+   low-power or gesture mode until it observes a panel-on notification. If
+   Expose's DRM path does not emit what the notifier expects, the driver binds
+   and the IRQ stays silent. This is the most plausible surprise.
+2. **Firmware upload at probe.** FocalTech drivers commonly push firmware from
+   `/vendor/firmware`. Mechanically easy; a provenance question under LLP 0118.
+3. **Touch power rails.** Touch has its own supplies. Same trap as SGM38120,
+   but now recognizable in an hour rather than four months.
+4. **Module availability.** `fts_ts.ko` was not found in the recovery load
+   list in repo docs; it may live in `vendor_dlkm` or be built in. The module
+   archive is also already build-mismatched (`2603231635` against an installed
+   `2601281407`).
+
+Haptics rides along. The Nothing haptics part is **uninventoried** — LLP 0122
+records only "a later vendor haptics `bootargs:` echo" (Pixel's is identified
+as Cirrus CS40L26). Expect a split: a basic buzz through in-kernel force
+feedback (`FF_RUMBLE` on an evdev node) is plausibly cheap; the tuned waveform
+library is one of exactly two subsystems LLP 0156 found to be genuinely Tier 4
+island-eligible, which makes haptics the natural low-stakes place to exercise
+that apparatus later, if ever.
+
+First action: inventory the haptics and Glyph parts and resolve the `fts_ts`
+module question, before committing to rungs 1 and 3.
+
+### 2. Real text
+
+Deliberately decoupled from the GPU. Skia and Vello both want one, which would
+make "real font" depend on the entire Adreno/Mesa bring-up and convert a
+one-week win into a multi-month one — while leaving nothing on screen that
+looks like a UI in the meantime.
+
+A CPU glyph rasterizer into the existing `backend-headless` RGBA8 path lands
+in days and looks real immediately. GPU acceleration then becomes rung 11, and
+is a substantially better moment arriving *after* there is a UI worth
+accelerating. Two moments instead of one, cheap one first.
+
+This does not decide the eventual 2D API. LLP 0003 owns that.
+
+### 3. Glyph
+
+Uninventoried. The repo shows only the product-level `GlyphPocketMode` sensor
+in `dumpsys sensorservice` output — no driver evidence. Included because the
+payoff-to-effort ratio is potentially excellent and it is uniquely Nothing: no
+generic Linux-phone demo can produce it. If the inventory shows a vendor
+userspace dependency rather than an LED or simple I2C device, drop it rather
+than growing it.
+
+### 4. Fling scroll
+
+The most convincing rung on the ladder. A tap proves input is wired; a list
+that tracks a finger at 120 Hz and decelerates correctly is what people
+actually judge a phone by. It is also the first rung where **latency becomes
+visible**, making it the first real test of the performance thesis rather than
+an assertion of it. LLP 0034 specifies the physics; the 120.3 Hz timing
+generator is already measured.
+
+### 5. Wi-Fi
+
+Promoted above the modem deliberately. Per LLP 0156 this is dependency shape
+1+2 — firmware plus a kernel driver — not a vendor-userspace problem. Stock
+shows CNSS + `qca_cld3`, `bluetooth.ko`/`btqca.ko`, and firmware at
+`/vendor/bt_firmware`. Whether the WLAN path maps to `ath11k`, `ath12k`, or a
+downstream-only host driver is an open question carried from
+`docs/driver-study-initial-notes.md`.
+
+Wi-Fi is also the cheapest unlock for rung 8: an app that cannot reach the
+network is not one.
+
+### 7. Sound
+
+Basic PCM should be native through ASoC. The open question from LLP 0156 is
+whether vendor ACDB calibration is load-bearing for plain output or only for
+tuned paths. Audio's usecase-to-topology policy is the other genuinely
+island-eligible subsystem, but that only matters for quality, not for
+first sound.
+
+### 9. Cold boot into Expose
+
+Every run so far is `fastboot boot` — temporary, tethered, returning to stock.
+The first cold power-on into Expose is the ownership moment, and it deserves
+to be named rather than stumbled into.
+
+This is **LLP 0120 S1a/S1b**, not LLP 0137's Gate A. Gate A is the
+vendor-island ladder (Gate A authorizes building an island from static
+analysis; Gate B0 is the first gate permitting any vendor-island userspace to
+execute; B1 authorizes creditable execution). Gate A-0 is a separate
+determination covering lawful provenance of device-sourced artifacts and flash
+authority. Neither governs this rung.
+
+What governs it: S1a's rootfs target decision record, S1b's destructive write
+and persistence proof, LLP 0107's persistent-write evidence discipline, LLP
+0113's recovery ambiguity (service-tool slot labels versus `_a`/`_b` versus
+UFS boot LUN selection), and LLP 0151's human stop boundary for flashing or
+materially modifying a physical device.
+
+It is further along than it looks. `docs/nothing-rootfs-target-decision.md`
+exists and selects `metadata` as the primary target with `userdata` as
+fallback; Clear approved `metadata` as the D6 target; the first destructive
+write and readback passed for the rootfs seed. S1 remains incomplete until a
+marker is written and read back from a visible Expose shell after reboot and a
+physical power cycle.
+
+### 10. Suspend and wake
+
+The least glamorous rung and strategically the most valuable. Power management
+is the classic reason alt-OS phones are unusable as daily drivers, and the
+current position is explicitly weak: the D3 record states that rail forcing is
+a diagnostic and "what stock does to open these rails, and when, remains
+unknown." Finding out early beats finding out at LLP 0136 Rung 1.
+
+### 12–13. Camera and modem
+
+Named for completeness and deliberately last. Both are Bar B native-only per
+LLP 0104's authority note, both are shape-4-heavy per LLP 0156, and neither
+offers a payoff proportional to its cost at this stage. A successful modem
+registration is not a magical moment; a phone call is, and it is much further
+away than the ladder above.
+
+## Governance
+
+Most rungs are ordinary reversible work and proceed under LLP 0151's standing
+execution authority without an Accepted Plan. Two categories do not:
+
+- **Attended on-device observation.** Any rung whose evidence is "the owner
+  saw it" needs Charlie present, which is a hard rate limit on iteration.
+  Agents should bring each to a concise, reviewed, host-validated procedure
+  before asking for that time, per LLP 0151.
+- **Rung 9's flash.** Materially modifying a physical device is a human stop
+  boundary. It requires the S1b machinery and explicit owner authorization,
+  not this Plan.
+
+`Draft` status is honest here: this Plan sequences work that is already
+authorized elsewhere. It does not need acceptance to be useful, and acceptance
+would not authorize rung 9.
+
+## What this Plan does not do
+
+It does not change LLP 0104's bars, LLP 0151's credited-pixel boundary
+(`N-CLEAR` only — the 2026-08-04 run was `N-SILVER` and non-credited), or the
+LLP 0136 launch ladder. It does not authorize any device action. It does not
+decide the 2D graphics API (LLP 0003) or the system-UI architecture (LLP
+0144). Rungs may be reordered as evidence arrives; the ordering is a bet on
+momentum, not a dependency proof, except where a rung names a real dependency.
+
+## Open questions
+
+1. Does `fts_ts` bind under stage0 once the SPI/pinctrl chain is loaded, and
+   does it need a panel-on notification before it reports?
+2. Where does `fts_ts.ko` live, and does the build-mismatched module archive
+   block rungs 1 and 4?
+3. What haptics part is on the Nothing 4a Pro, and does it expose force
+   feedback through evdev?
+4. Is the Glyph an LED-class device, a simple I2C device, or a vendor
+   userspace dependency?
+5. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
+6. Does native ASoC produce usable PCM without vendor ACDB data?
+7. What is the stock SGM38120 power sequence — the open question rung 10
+   inherits directly from the D3 record?
