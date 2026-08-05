@@ -75,6 +75,13 @@ absence of a decision to make. If the phone lane stalls indefinitely, someone
 should raise that on the merits rather than waiting for a date that will now
 never arrive.
 
+> **Answered 2026-08-05.** Charlie: "right now Nothing Phone is our primary
+> target. if we can get things to work we'll look at pixel." The Nothing lane
+> is a **product target, not a research target**. The question this section
+> preserved is closed; the lane did not stall — LLP 0157 rung 1 is executing
+> against it. Pixel remains a real lane under LLP 0155, but sequenced behind
+> Nothing rather than in parallel with it.
+
 This Decision also does not relax any gate, evidence requirement, or safety
 rule, and does not authorize any device action.
 

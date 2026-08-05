@@ -75,6 +75,18 @@ The Nothing lane is unaffected in the near term. Nothing has confirmed no
 flagship for 2026; the Phone (4a) Pro from March 2026 remains the current
 a-series part, so `N-CLEAR` stays current hardware on its own terms.
 
+> **Sequencing clarified 2026-08-05.** Charlie: "right now Nothing Phone is our
+> primary target. if we can get things to work we'll look at pixel." Nothing is
+> primary; Pixel is sequenced behind it. This does not weaken the commitment
+> above, and the two are compatible today for a specific reason worth stating
+> so it is not rediscovered as a contradiction: the Nothing 4a Pro **is**
+> current hardware, with no successor expected before roughly March 2027. If
+> that stops being true — a Nothing successor ships, or the Nothing lane runs
+> long enough that the 4a Pro ages out — "Nothing primary" and "newest exciting
+> hardware" start pulling against each other, and this Decision's commitment is
+> the one that governs. Charlie also deferred investigating Pixel 11 purchasing
+> and bootloader-unlock status until after the 2026-08-12 announcement.
+
 ## What this actually changes
 
 The real consequence is not which phone sits on the bench. It is that

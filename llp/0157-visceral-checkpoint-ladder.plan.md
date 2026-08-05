@@ -1,10 +1,11 @@
 # LLP 0157: The Visceral Checkpoint Ladder
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Active
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
+**Revised:** 2026-08-05 (owner decisions recorded; see §Owner decisions)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md
 
 ## Summary
@@ -95,7 +96,8 @@ person in the room sees.
 
 | # | Rung | Observable | Cost | Governance |
 | --- | --- | --- | --- | --- |
-| 1 | Tap the counter with a real finger, **and it clicks back** | Number increments under your thumb; device buzzes | days | routine + attended run |
+| 1 | Tap the counter with a real finger | Number increments under your thumb | days | routine + attended run, N-SILVER |
+| 1b | It clicks back | Device buzzes on the same tap | days | routine + attended run |
 | 2 | Real text, CPU-rasterized | Actual glyphs, not rectangles | days–week | routine |
 | 3 | Glyph lights up | Nothing's Glyph responds to Expose | days after inventory | routine + attended run |
 | 4 | Fling scroll at 120 Hz with real physics | A list tracks your finger and decelerates correctly | week–weeks | routine + attended run |
@@ -243,6 +245,48 @@ LLP 0104's authority note, both are shape-4-heavy per LLP 0156, and neither
 offers a payoff proportional to its cost at this stage. A successful modem
 registration is not a magical moment; a phone call is, and it is much further
 away than the ladder above.
+
+## Owner decisions
+
+Recorded 2026-08-05 from Charlie's direct instruction in the retained project
+conversation. These are what moved this Plan from `Draft` to `Active`.
+
+**Rung 1 runs on N-SILVER first.** Not the credited `N-CLEAR` lane. The
+FocalTech findings are high-confidence but rest on a build transfer assumption
+(`2603231635` evidence, `2601281407` installed), and a first touch attempt is
+the wrong thing to spend the credited lane on.
+
+**Rung 1 is tap alone; haptics follows immediately as rung 1b.** The original
+Plan bundled them. Splitting keeps the first run's success condition single
+and unambiguous — a run that half-works is a run you have to argue about —
+while keeping the click close enough behind it that the combined moment still
+lands. Haptics inventory (open question 3) should complete before 1b is
+scheduled, not before rung 1.
+
+**Rung 9's flash is authorized in principle.** Charlie: "It's fine whenever
+you want to do it. I got these phones for this purpose." This lifts the
+*owner-approval* half of LLP 0151's stop boundary for the Nothing persistence
+path. It does **not** relax how: LLP 0120 S1a/S1b, the `metadata` target
+already recorded in `docs/nothing-rootfs-target-decision.md`, LLP 0107's
+persistent-write evidence discipline, LLP 0113's recovery mapping, and the
+serialize-one-unit-first rule all still govern, and the concrete procedure
+should still be reviewed before it runs. Read as scoped to the Nothing lane's
+S1b persistence work — not as blanket authority for unrelated device
+mutation, EDL operations, or Pixel bootloader work. Say so if that reading is
+narrower or broader than intended.
+
+**Rung 2 does CPU text first, then evaluates both Skia and Vello.** The
+CPU-first split is confirmed. The follow-up is not a paper comparison: build
+text-drawing output from both and bring the results back for Charlie to look
+at. LLP 0003 stays the owner of the eventual decision; this supplies it with
+rendered evidence rather than argument.
+
+**Telephony and camera become long-running research projects, not launch
+blockers** — started once more of the ladder works. This sets their *priority*,
+and deliberately does not resolve the native-only question LLP 0156 raised:
+LLP 0104's authority note still reserves both as native-only, and whether that
+survives contact with the modem is a question for inside those research
+projects rather than a precondition for starting them.
 
 ## Governance
 
