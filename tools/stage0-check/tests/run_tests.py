@@ -51,7 +51,7 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (95)", len(registry["commands"]) == 95,
+    check("all commands classified (98)", len(registry["commands"]) == 98,
           "got %d" % len(registry["commands"]))
 
     # -- item 4/5: clean read-only recipe -------------------------------------

@@ -17,6 +17,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
+#include <sys/prctl.h>
 #include <sys/reboot.h>
 #include <sys/time.h>
 #include <sys/stat.h>
@@ -2107,15 +2108,21 @@ static int cmd_load_sgm_force_module(int line_number, char **argv) {
     result = (int)syscall(SYS_finit_module, fd, params, 0);
     if (result != 0) {
         saved_errno = errno;
+        if (saved_errno == EEXIST) {
+            result = 0;
+        }
     }
     (void)close(fd);
 
 emit:
     kmsgf("event=payload_sgm_force_module_result line=%d label=%s path=%s result=%s errno=%d",
-        line_number, label, path, result == 0 ? "loaded" : "failed",
+        line_number, label, path,
+        result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+            "failed",
         saved_errno);
     payload_acm_markerf("event=payload_sgm_force_module_result label=%s result=%s errno=%d",
-        label, result == 0 ? "loaded" : "failed", saved_errno);
+        label, result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+            "failed", saved_errno);
     payload_hid_markerf("sgm_force label=%s result=%s errno=%d", label,
         result == 0 ? "loaded" : "failed", saved_errno);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE
@@ -2123,6 +2130,121 @@ emit:
         label, result == 0 ? "loaded" : "failed", saved_errno);
 #endif
     return result == 0 ? 0 : -1;
+}
+
+struct expose_touch_module {
+    const char *filename;
+    const char *module_name;
+    const char *sysfs_path;
+};
+
+// @ref LLP 0157#1-tappable-counter-with-haptic-feedback - the FocalTech
+// module is intentionally the final load, after its direct/transitive
+// dependencies and SPI supplier. The recipe must establish msm_drm and the
+// concrete panel path before calling this command; the duplicate checks here
+// defend that ordering at the mutation boundary itself.
+static int cmd_load_focaltech_touch_chain(int line_number, char **argv) {
+    static const struct expose_touch_module modules[] = {
+        {"panel_event_notifier.ko", "panel_event_notifier",
+            "/sys/module/panel_event_notifier"},
+        {"touchpanel_event_notify.ko", "touchpanel_event_notify",
+            "/sys/module/touchpanel_event_notify"},
+        {"hapticdrv.ko", "hapticdrv", "/sys/module/hapticdrv"},
+        {"spi-msm-geni.ko", "spi_msm_geni", "/sys/module/spi_msm_geni"},
+        {"bootinfo.ko", "bootinfo", "/sys/module/bootinfo"},
+        {"ft3683g.ko", "ft3683g", "/sys/module/ft3683g"},
+    };
+    static const char module_root[] = "/expose-extra-modules";
+    const char *label = argv[0];
+    size_t index;
+
+    if (!path_exists_quiet("/sys/module/msm_drm") ||
+            !path_exists_quiet("/sys/class/drm/card0-DSI-1")) {
+        kmsgf("event=payload_touch_chain_refused line=%d label=%s reason=drm_panel_not_ready msm_drm=%d panel=%d",
+            line_number, label, path_exists_quiet("/sys/module/msm_drm"),
+            path_exists_quiet("/sys/class/drm/card0-DSI-1"));
+        payload_acm_markerf("event=payload_touch_chain_refused label=%s reason=drm_panel_not_ready msm_drm=%d panel=%d",
+            label, path_exists_quiet("/sys/module/msm_drm"),
+            path_exists_quiet("/sys/class/drm/card0-DSI-1"));
+        return -1;
+    }
+
+    kmsgf("event=payload_touch_chain_begin line=%d label=%s modules=%zu force=0",
+        line_number, label, sizeof(modules) / sizeof(modules[0]));
+    payload_acm_markerf("event=payload_touch_chain_begin label=%s modules=%zu force=0",
+        label, sizeof(modules) / sizeof(modules[0]));
+
+    for (index = 0; index < sizeof(modules) / sizeof(modules[0]); index++) {
+        char path[256];
+        struct stat st;
+        int fd;
+        int result;
+        int saved_errno = 0;
+
+        if (path_exists_quiet(modules[index].sysfs_path)) {
+            kmsgf("event=payload_touch_module_result line=%d label=%s index=%zu module=%s result=present errno=0",
+                line_number, label, index, modules[index].module_name);
+            payload_acm_markerf("event=payload_touch_module_result label=%s index=%zu module=%s result=present errno=0",
+                label, index, modules[index].module_name);
+            continue;
+        }
+        if (snprintf(path, sizeof(path), "%s/%s", module_root,
+                    modules[index].filename) >= (int)sizeof(path)) {
+            path[sizeof(path) - 1] = '\0';
+            saved_errno = ENAMETOOLONG;
+            result = -1;
+            goto module_result;
+        }
+        fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) {
+            saved_errno = errno;
+            result = -1;
+            goto module_result;
+        }
+        if (fstat(fd, &st) != 0) {
+            saved_errno = errno;
+            result = -1;
+            (void)close(fd);
+            goto module_result;
+        }
+        if (!S_ISREG(st.st_mode)) {
+            saved_errno = EINVAL;
+            result = -1;
+            (void)close(fd);
+            goto module_result;
+        }
+
+        // flags=0 is deliberate. A vermagic, signature, or symbol-version
+        // refusal is evidence and must never be bypassed with force flags.
+        result = (int)syscall(SYS_finit_module, fd, "", 0);
+        if (result != 0) {
+            saved_errno = errno;
+        }
+        (void)close(fd);
+        if (result != 0 && saved_errno == EEXIST) {
+            result = 0;
+        }
+
+module_result:
+        kmsgf("event=payload_touch_module_result line=%d label=%s index=%zu module=%s path=%s result=%s errno=%d force=0",
+            line_number, label, index, modules[index].module_name,
+            path,
+            result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+                "failed", saved_errno);
+        payload_acm_markerf("event=payload_touch_module_result label=%s index=%zu module=%s result=%s errno=%d force=0",
+            label, index, modules[index].module_name,
+            result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+                "failed", saved_errno);
+        if (result != 0) {
+            return -1;
+        }
+    }
+
+    kmsgf("event=payload_touch_chain_done line=%d label=%s result=ok",
+        line_number, label);
+    payload_acm_markerf("event=payload_touch_chain_done label=%s result=ok",
+        label);
+    return 0;
 }
 
 // @ref LLP 0128#candidate-payload-rule - readiness waits must leave durable progress before any later role write.
@@ -2235,6 +2357,39 @@ static int cmd_wait_path_optional(int line_number, char **argv) {
         label, waited_ms, exists);
 #endif
     return 0;
+}
+
+// Required variant for load-bearing probe ordering. Unlike the historical
+// optional wait, a timeout stops the recipe before the dependent mutation.
+static int cmd_wait_path_required(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    size_t max_seconds;
+    size_t waited_ms = 0;
+    int exists = 0;
+
+    if (parse_size(argv[2], &max_seconds, 120) != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=wait-path-required",
+            line_number);
+        return -1;
+    }
+    payload_acm_markerf("event=payload_wait_path_required_begin label=%s path=%s max_seconds=%zu",
+        label, path, max_seconds);
+    while (waited_ms <= max_seconds * 1000U) {
+        exists = path_exists_quiet(path);
+        if (exists || waited_ms == max_seconds * 1000U) {
+            break;
+        }
+        (void)poll(0, 0, 250);
+        waited_ms += 250U;
+    }
+    kmsgf("event=payload_wait_path_required_done line=%d label=%s path=%s waited_ms=%zu exists=%d",
+        line_number, label, path, waited_ms, exists);
+    payload_acm_markerf("event=payload_wait_path_required_done label=%s path=%s waited_ms=%zu exists=%d",
+        label, path, waited_ms, exists);
+    payload_hid_markerf("wait_required label=%s ms=%zu exists=%d", label,
+        waited_ms, exists);
+    return exists ? 0 : -1;
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - controlled runtime debugfs writes test panel sequencing without installed-mode changes.
@@ -4742,6 +4897,232 @@ static int input_ensure_event_nodes(void) {
     }
     (void)closedir(dir);
     return count;
+}
+
+struct expose_child_outcome {
+    int status;
+    int signal_number;
+    int timed_out;
+};
+
+static int run_bounded_stage0_program(const char *program, char *const argv[],
+        const char *stdout_path, const char *stderr_path,
+        unsigned int timeout_seconds, const char *touch_name,
+        const char *touch_wait_seconds, struct expose_child_outcome *outcome) {
+    pid_t pid;
+    int stdout_fd = -1;
+    int stderr_fd = -1;
+    int status = 0;
+    unsigned int waited_ms = 0;
+
+    memset(outcome, 0, sizeof(*outcome));
+    if (write_payload_output_file(stdout_path, "", 0) != 0 ||
+            write_payload_output_file(stderr_path, "", 0) != 0) {
+        return -1;
+    }
+    stdout_fd = open(stdout_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (stdout_fd < 0) {
+        return -1;
+    }
+    if (strcmp(stdout_path, stderr_path) == 0) {
+        stderr_fd = dup(stdout_fd);
+    } else {
+        stderr_fd = open(stderr_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    }
+    if (stderr_fd < 0) {
+        (void)close(stdout_fd);
+        return -1;
+    }
+
+    pid = fork();
+    if (pid < 0) {
+        int saved_errno = errno;
+
+        (void)close(stdout_fd);
+        (void)close(stderr_fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (pid == 0) {
+        char acm_fd_text[32];
+
+        // PID 1 bounds the payload tool separately. Make that outer kill
+        // cascade to the probe/Exact child instead of leaving an orphaned
+        // device-mutating process until reboot.
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        (void)setpgid(0, 0);
+        if (dup2(stdout_fd, STDOUT_FILENO) < 0 ||
+                dup2(stderr_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(stdout_fd);
+        (void)close(stderr_fd);
+
+        if (touch_name != 0) {
+            (void)unsetenv("EXPOSE_TOUCH_EVDEV");
+            if (setenv("EXPOSE_TOUCH_EVDEV_NAME", touch_name, 1) != 0 ||
+                    setenv("EXPOSE_TOUCH_WAIT_SECONDS", touch_wait_seconds,
+                        1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 exact touch environment failed errno=%d\n", errno);
+                _exit(126);
+            }
+            if (payload_acm_fd >= 0) {
+                if (payload_acm_fd != 3 && dup2(payload_acm_fd, 3) < 0) {
+                    dprintf(STDERR_FILENO,
+                        "stage0 exact ACM fd duplication failed errno=%d\n",
+                        errno);
+                    _exit(126);
+                }
+                (void)fcntl(3, F_SETFD, 0);
+                (void)snprintf(acm_fd_text, sizeof(acm_fd_text), "%d", 3);
+                if (setenv("EXPOSE_STAGE0_ACM_FD", acm_fd_text, 1) != 0) {
+                    _exit(126);
+                }
+            }
+        }
+        execv(program, argv);
+        dprintf(STDERR_FILENO, "stage0 exec failed program=%s errno=%d\n",
+            program, errno);
+        _exit(127);
+    }
+
+    (void)close(stdout_fd);
+    (void)close(stderr_fd);
+    (void)setpgid(pid, pid);
+    while (waited_ms <= timeout_seconds * 1000U) {
+        pid_t waited = waitpid(pid, &status, WNOHANG);
+
+        if (waited == pid) {
+            if (WIFEXITED(status)) {
+                outcome->status = WEXITSTATUS(status);
+            } else if (WIFSIGNALED(status)) {
+                outcome->signal_number = WTERMSIG(status);
+            }
+            if (outcome->status != 0 || outcome->signal_number != 0) {
+                errno = 0;
+            }
+            return outcome->status == 0 && outcome->signal_number == 0 ? 0 : -1;
+        }
+        if (waited < 0 && errno != EINTR) {
+            return -1;
+        }
+        if (waited_ms == timeout_seconds * 1000U) {
+            break;
+        }
+        (void)poll(0, 0, 100);
+        waited_ms += 100U;
+    }
+
+    outcome->timed_out = 1;
+    (void)kill(-pid, SIGKILL);
+    (void)kill(pid, SIGKILL);
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    if (WIFSIGNALED(status)) {
+        outcome->signal_number = WTERMSIG(status);
+    }
+    errno = ETIMEDOUT;
+    return -1;
+}
+
+// Fixed-purpose runner for the attended rung. It generates the live DRM
+// profile first, then runs the strict Exact DRM path with name-based evdev
+// discovery. The program paths, DRM node, profile path, output paths, and
+// hold are fixed so a recipe cannot turn this into a general exec primitive.
+// @ref LLP 0151#routine-successor-transaction-binding - the runtime markers
+// retain the stage0/noncredit claim boundary of the D3 predecessor.
+static int cmd_run_exact_drm_touch(int line_number, char **argv) {
+    static const char drm_probe[] = "/expose-drm-probe";
+    static const char exact_host[] = "/expose-exact-native-host-gate";
+    static const char drm_node[] = "/dev/dri/card0";
+    static const char profile_path[] = "/tmp/expose-control/drm-profile.txt";
+    static const char probe_stderr[] =
+        "/tmp/expose-control/drm-probe-stderr.txt";
+    static const char exact_output[] =
+        "/tmp/expose-control/exact-touch-output.txt";
+    const char *label = argv[0];
+    const char *touch_name = argv[1];
+    size_t touch_wait;
+    char touch_wait_text[32];
+    char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
+    char *exact_argv[] = {
+        (char *)exact_host,
+        (char *)"--drm-stage0",
+        (char *)drm_node,
+        (char *)"--profile",
+        (char *)profile_path,
+        (char *)"--hold-seconds",
+        (char *)"45",
+        0,
+    };
+    struct expose_child_outcome probe_outcome;
+    struct expose_child_outcome exact_outcome;
+    struct stat profile_stat;
+    size_t index;
+
+    if (parse_size(argv[2], &touch_wait, 300) != 0 || touch_wait == 0 ||
+            touch_name[0] == '\0' || strlen(touch_name) > 64) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch",
+            line_number);
+        return -1;
+    }
+    for (index = 0; touch_name[index] != '\0'; index++) {
+        unsigned char ch = (unsigned char)touch_name[index];
+
+        if (!(ch == '_' || ch == '-' || (ch >= '0' && ch <= '9') ||
+                    (ch >= 'A' && ch <= 'Z') ||
+                    (ch >= 'a' && ch <= 'z'))) {
+            kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=touch_name",
+                line_number);
+            return -1;
+        }
+    }
+    (void)snprintf(touch_wait_text, sizeof(touch_wait_text), "%zu",
+        touch_wait);
+    (void)input_ensure_event_nodes();
+    (void)payload_acm_ensure();
+
+    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=45 force=0",
+        line_number, label, touch_name, touch_wait);
+    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=45 force=0",
+        label, touch_name, touch_wait);
+
+    if (run_bounded_stage0_program(drm_probe, probe_argv, profile_path,
+                probe_stderr, 20, 0, 0, &probe_outcome) != 0 ||
+            stat(profile_path, &profile_stat) != 0 ||
+            !S_ISREG(profile_stat.st_mode) || profile_stat.st_size == 0) {
+        kmsgf("event=payload_drm_probe_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
+            line_number, label, probe_outcome.timed_out,
+            probe_outcome.status, probe_outcome.signal_number, errno);
+        payload_acm_markerf("event=payload_drm_probe_done label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
+            label, probe_outcome.timed_out, probe_outcome.status,
+            probe_outcome.signal_number, errno);
+        return -1;
+    }
+    payload_acm_markerf("event=payload_drm_probe_done label=%s result=ok profile=%s bytes=%lld",
+        label, profile_path, (long long)profile_stat.st_size);
+
+    (void)input_ensure_event_nodes();
+    if (run_bounded_stage0_program(exact_host, exact_argv, exact_output,
+                exact_output, (unsigned int)(touch_wait + 150), touch_name,
+                touch_wait_text, &exact_outcome) != 0) {
+        kmsgf("event=payload_exact_drm_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
+            line_number, label, exact_outcome.timed_out,
+            exact_outcome.status, exact_outcome.signal_number, errno);
+        payload_acm_markerf("event=payload_exact_drm_done label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
+            label, exact_outcome.timed_out, exact_outcome.status,
+            exact_outcome.signal_number, errno);
+        return -1;
+    }
+
+    kmsgf("event=payload_exact_drm_done line=%d label=%s result=ok timed_out=0 status=0 signal=0",
+        line_number, label);
+    payload_acm_markerf("event=payload_exact_drm_done label=%s result=ok timed_out=0 status=0 signal=0",
+        label);
+    return 0;
 }
 
 static unsigned int count_dir_entries_quiet(const char *path,
@@ -21212,11 +21593,20 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "load-sgm-force-module") == 0 && argc == 4) {
         return cmd_load_sgm_force_module(line_number, argv);
     }
+    if (strcmp(command, "load-focaltech-touch-chain") == 0 && argc == 1) {
+        return cmd_load_focaltech_touch_chain(line_number, argv);
+    }
     if (strcmp(command, "wait-path-durable-optional") == 0 && argc == 4) {
         return cmd_wait_path_durable_optional(line_number, argv);
     }
     if (strcmp(command, "wait-path-optional") == 0 && argc == 3) {
         return cmd_wait_path_optional(line_number, argv);
+    }
+    if (strcmp(command, "wait-path-required") == 0 && argc == 3) {
+        return cmd_wait_path_required(line_number, argv);
+    }
+    if (strcmp(command, "run-exact-drm-touch") == 0 && argc == 3) {
+        return cmd_run_exact_drm_touch(line_number, argv);
     }
     if (strcmp(command, "write-file-text") == 0 && argc == 3) {
         return cmd_write_file_text(line_number, argv);

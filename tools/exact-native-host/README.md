@@ -5,6 +5,18 @@ This directory implements the host/static supply-chain boundary for
 not make the ordinary Expose Cargo workspace depend on a sibling Exact
 checkout.
 
+## Rung-2 text selection
+
+The integration binary preserves its versioned 5x7 fixture pixels when
+`EXPOSE_TEXT_RASTERIZER` is unset. Set
+`EXPOSE_TEXT_RASTERIZER=exposure-sans` to opt into LLP 0157 rung 2 for both
+headless/DRM and host-window rendering. The selected Regular and Bold font
+bytes are embedded in `expose-backend-headless`, so the static musl stage0
+binary does not read a font from the phone filesystem. The only other accepted
+explicit value is `fixture-5x7`.
+
+<!-- @ref LLP 0157#2-real-text — additive real text preserves fixture output -->
+
 The gate has three deliberately separate phases:
 
 1. `initial_acquisition.py run` is the single-use network-capable transaction.

@@ -1,0 +1,52 @@
+# Expose rung-1 attended touch payload for N-SILVER.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0157#1-tappable-counter-with-haptic-feedback - this is the owner-selected Silver validation lane, not credited N-CLEAR evidence.
+log begin rung1 n-silver exact real-finger touch payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+optional:mount-debugfs debugfs /sys/kernel/debug
+
+# LOAD-BEARING ORDER: the FocalTech notifier initializer does not retry a
+# missing DRM panel. Prove msm_drm, card0, and the concrete DSI panel exist
+# before the command that can insert ft3683g. This is a hard prerequisite, not
+# an incidental consequence of module-list order.
+wait-path-required msm_drm_ready /sys/module/msm_drm 30
+wait-path-required drm_card0_ready /dev/dri/card0 30
+wait-path-required drm_panel_ready /sys/class/drm/card0-DSI-1 30
+read-file-chunks-optional drm_modes /sys/class/drm/card0-DSI-1/modes 320 64 /tmp/expose-control/dsi1-modes.txt
+read-file-chunks-optional msm_dsi_selector /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+
+# Preserve D3's successful emission precondition: capture the rail baseline,
+# then load (or confirm) the narrow SGM helper with no voltage/load override.
+read-file-chunks-optional regulator_before /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-before-force.txt
+file-grep-optional regulator_sgm_before /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-before-sgm.txt
+load-sgm-force-module sgm_force /expose-extra-modules/expose_sgm_force_regulators.ko 0 0
+read-file-chunks-optional regulator_after /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-after-force.txt
+file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
+
+# The fixed command repeats the DRM/panel guard at the mutation boundary and
+# uses finit_module(..., flags=0). It loads panel_event_notifier,
+# touchpanel_event_notify, hapticdrv, spi_msm_geni, bootinfo, then ft3683g.
+# A KMI/vermagic/symbol refusal is a hard result; it is never force-loaded.
+load-focaltech-touch-chain focaltech_touch
+sleep 5
+list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-control/input-class-after-probe.txt event
+kmsg-grep-optional focaltech_probe_before FTS 16384 100 /tmp/expose-control/kmsg-fts-before-touch.txt
+kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-before-touch.txt
+
+# This line is optional only so the postmortem reads below still execute. The
+# payload still exits nonzero if the transaction fails. The command creates
+# missing event nodes, probes a fresh live DRM profile, resolves the exact
+# sysfs device name fts_ts (never an event number), and gives the owner 90 s.
+optional:run-exact-drm-touch rung1_exact_touch fts_ts 90
+read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 160 /tmp/expose-control/drm-profile-readback.txt
+read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 160 /tmp/expose-control/drm-probe-stderr-readback.txt
+read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 160 /tmp/expose-control/exact-touch-output-readback.txt
+list-dir-optional input_class_after_exact /sys/class/input 128 /tmp/expose-control/input-class-after-exact.txt event
+kmsg-grep-optional focaltech_probe_after FTS 16384 120 /tmp/expose-control/kmsg-fts-after-touch.txt
+kmsg-grep-optional focaltech_module_after ft3683g 16384 80 /tmp/expose-control/kmsg-ft3683g-after-touch.txt
+kmsg-grep-optional panel_notifier_after panel_event 16384 80 /tmp/expose-control/kmsg-panel-event-after-touch.txt
+kmsg-grep-optional regulator_force_after expose_sgm_force 16384 80 /tmp/expose-control/kmsg-sgm-force-after-touch.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done rung1 n-silver exact real-finger touch payload

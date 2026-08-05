@@ -20,7 +20,7 @@ use exact_native_worker::{
     ExternalRootSession, ExternalRootSessionConfig, ExternalRootViewport, RootKind,
     RUST_FIXTURE_ID,
 };
-use expose_backend_headless::HeadlessBackend;
+use expose_backend_headless::{HeadlessBackend, TextRasterizer};
 #[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
 use expose_exact_adapter::{
@@ -35,8 +35,9 @@ use expose_exact_adapter::{
 use expose_input::{InputEvent, PointerEvent, PointerPhase};
 #[cfg(target_os = "linux")]
 use expose_input_evdev::{
-    parse_boolean_flag, parse_touch_wait_seconds, AbsoluteAxis, EvdevDecoder, EvdevDevice,
-    ReadBatch, TargetViewport, TouchTransformConfig, TouchWaitDiagnostics, TransformOptions,
+    discover_evdev_by_name, parse_boolean_flag, parse_touch_wait_seconds, AbsoluteAxis,
+    EvdevDecoder, EvdevDevice, ReadBatch, TargetViewport, TouchTransformConfig,
+    TouchWaitDiagnostics, TransformOptions,
 };
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Rect, SurfaceId};
@@ -48,6 +49,9 @@ type Result<T> = std::result::Result<T, String>;
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
 const TOUCH_EVDEV_ENV: &str = "EXPOSE_TOUCH_EVDEV";
+#[cfg(target_os = "linux")]
+const TOUCH_EVDEV_NAME_ENV: &str = "EXPOSE_TOUCH_EVDEV_NAME";
+const TEXT_RASTERIZER_ENV: &str = "EXPOSE_TEXT_RASTERIZER";
 #[cfg(target_os = "linux")]
 const TOUCH_SWAP_AXES_ENV: &str = "EXPOSE_TOUCH_SWAP_AXES";
 #[cfg(target_os = "linux")]
@@ -1916,7 +1920,7 @@ fn run_window_transaction(
 
     // OS presentation follows both atomic Expose publication and the
     // process-local Exact acceptance barrier.
-    let mut backend = WindowBackend::new();
+    let mut backend = WindowBackend::with_text_rasterizer(selected_text_rasterizer()?);
     let initial_frame = backend.render(
         adapter
             .visible_scene()
@@ -2225,11 +2229,42 @@ fn run_automated_transaction(
     let button = initial_candidate.button_rect;
     let input = match env::var_os(TOUCH_EVDEV_ENV) {
         Some(path) => read_real_touch_down(PathBuf::from(path), drm.as_deref(), &initial_frame)?,
-        None => InputEvent::Pointer(PointerEvent {
-            x: button.x + button.w / 2.0,
-            y: button.y + button.h / 2.0,
-            phase: PointerPhase::Down,
-        }),
+        None => {
+            #[cfg(target_os = "linux")]
+            if let Some(expected_name) = env::var_os(TOUCH_EVDEV_NAME_ENV) {
+                let expected_name = expected_name
+                    .to_str()
+                    .ok_or_else(|| format!("{TOUCH_EVDEV_NAME_ENV} is not valid UTF-8"))?;
+                let discovered = discover_evdev_by_name(
+                    std::path::Path::new("/sys/class/input"),
+                    std::path::Path::new("/dev/input"),
+                    expected_name,
+                )
+                .map_err(|error| {
+                    format!("cannot resolve {TOUCH_EVDEV_NAME_ENV}={expected_name:?}: {error}")
+                })?;
+                emit_stage0_marker(&format!(
+                    "touch=discovered device_name={} evdev={}",
+                    compact_marker_text(&discovered.device_name),
+                    compact_marker_text(&discovered.path.display().to_string()),
+                ));
+                read_real_touch_down(discovered.path, drm.as_deref(), &initial_frame)?
+            } else {
+                InputEvent::Pointer(PointerEvent {
+                    x: button.x + button.w / 2.0,
+                    y: button.y + button.h / 2.0,
+                    phase: PointerPhase::Down,
+                })
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                InputEvent::Pointer(PointerEvent {
+                    x: button.x + button.w / 2.0,
+                    y: button.y + button.h / 2.0,
+                    phase: PointerPhase::Down,
+                })
+            }
+        }
     };
     let intent = adapter
         .begin_pointer_activation(input)
@@ -2400,7 +2435,8 @@ fn require_backend_parity_frame(adapter: &ExactAdapter) -> Result<Frame> {
     let scene = adapter
         .visible_scene()
         .ok_or_else(|| "renderer parity requested without a visible scene".to_owned())?;
-    let mut headless = HeadlessBackend::new();
+    let text_rasterizer = selected_text_rasterizer()?;
+    let mut headless = HeadlessBackend::with_text_rasterizer(text_rasterizer);
     let first = headless.render(scene, WIDTH, HEIGHT);
     let second = headless.render(scene, WIDTH, HEIGHT);
     if first != second {
@@ -2408,13 +2444,27 @@ fn require_backend_parity_frame(adapter: &ExactAdapter) -> Result<Frame> {
     }
     #[cfg(not(target_env = "musl"))]
     {
-        let mut window = WindowBackend::new();
+        let mut window = WindowBackend::with_text_rasterizer(text_rasterizer);
         let window_frame = window.render(scene, WIDTH, HEIGHT);
         if first != window_frame {
             return Err("WindowBackend RGBA8 output differs from HeadlessBackend".into());
         }
     }
     Ok(first)
+}
+
+// @ref LLP 0157#2-real-text — real text is an explicit opt-in while the
+// existing unset environment preserves byte-identical 5x7 fixture output.
+fn selected_text_rasterizer() -> Result<TextRasterizer> {
+    match env::var_os(TEXT_RASTERIZER_ENV) {
+        None => Ok(TextRasterizer::Fixture5x7),
+        Some(value) if value == "fixture-5x7" => Ok(TextRasterizer::Fixture5x7),
+        Some(value) if value == "exposure-sans" => Ok(TextRasterizer::ExposureSans),
+        Some(value) => Err(format!(
+            "{TEXT_RASTERIZER_ENV} must be fixture-5x7 or exposure-sans, got {:?}",
+            value
+        )),
+    }
 }
 
 fn normalize_projection(

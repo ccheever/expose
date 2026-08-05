@@ -1038,6 +1038,24 @@
       "risk": "read_only",
       "uncertain": false
     },
+    "load-focaltech-touch-chain": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "loads the fixed FocalTech dependency/SPI chain with flags=0 after a hard DRM-panel guard",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "load-sgm-force-module": {
       "arity": {
         "kind": "exact",
@@ -1373,6 +1391,26 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "run-exact-drm-touch": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          3
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs only fixed DRM-probe and Exact binaries; atomic DRM commits are volatile device mutation",
+      "numeric_args": [
+        2
+      ],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "scan-file-string": {
       "arity": {
         "kind": "exact",
@@ -1521,6 +1559,25 @@
       "uncertain": true
     },
     "wait-path-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          3
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "numeric_args": [
+        2
+      ],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "read_only",
+      "uncertain": false
+    },
+    "wait-path-required": {
       "arity": {
         "kind": "exact",
         "values": [

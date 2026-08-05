@@ -6,9 +6,9 @@
 
 use expose_input::{PointerEvent, PointerPhase};
 use std::fmt;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[cfg(any(target_os = "linux", test))]
@@ -48,6 +48,113 @@ const ABS_MT_LAST: u16 = 0x3d;
 /// with a silent IRQ is a named rung-1 risk, not an indefinite wait state.
 pub const DEFAULT_TOUCH_WAIT_SECONDS: u64 = 60;
 pub const MAX_TOUCH_WAIT_SECONDS: u64 = 3_600;
+
+/// A `/dev/input/eventN` selected by an exact sysfs device-name match.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveredEvdev {
+    pub device_name: String,
+    pub event_name: String,
+    pub path: PathBuf,
+}
+
+/// Resolve an unstable evdev node number through the kernel's stable input
+/// device name. Only numeric `eventN` entries participate, matches are exact,
+/// and zero or multiple matches fail closed with the observed inventory.
+///
+/// This is deliberately separate from the decoder: resolving the device does
+/// not change event framing, coordinate transforms, or timeout accounting.
+///
+/// @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the attended rung
+/// must bind the real FocalTech input device without asking the owner to guess
+/// a probe-order-dependent `/dev/input/eventN`.
+pub fn discover_evdev_by_name(
+    sysfs_input_root: &Path,
+    dev_input_root: &Path,
+    expected_name: &str,
+) -> io::Result<DiscoveredEvdev> {
+    if expected_name.is_empty() || expected_name.contains(['\n', '\r']) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "evdev device name must be a nonempty single line",
+        ));
+    }
+
+    let entries = fs::read_dir(sysfs_input_root).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!(
+                "cannot enumerate input devices under {}: {error}",
+                sysfs_input_root.display()
+            ),
+        )
+    })?;
+    let mut events = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let event_name = entry.file_name();
+        let Some(event_name) = event_name.to_str() else {
+            continue;
+        };
+        let Some(index_text) = event_name.strip_prefix("event") else {
+            continue;
+        };
+        if index_text.is_empty() || !index_text.bytes().all(|byte| byte.is_ascii_digit()) {
+            continue;
+        }
+        let Ok(index) = index_text.parse::<u32>() else {
+            continue;
+        };
+        events.push((index, event_name.to_owned()));
+    }
+    events.sort_by_key(|(index, _)| *index);
+
+    let mut observed = Vec::with_capacity(events.len());
+    let mut matches = Vec::new();
+    for (_, event_name) in events {
+        let name_path = sysfs_input_root.join(&event_name).join("device/name");
+        let raw_name = fs::read_to_string(&name_path).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "cannot read input device name {}: {error}",
+                    name_path.display()
+                ),
+            )
+        })?;
+        let device_name = raw_name.trim_end_matches(['\n', '\r']).to_owned();
+        observed.push(format!("{event_name}={device_name}"));
+        if device_name == expected_name {
+            matches.push(DiscoveredEvdev {
+                device_name,
+                path: dev_input_root.join(&event_name),
+                event_name,
+            });
+        }
+    }
+
+    match matches.len() {
+        1 => Ok(matches.remove(0)),
+        0 => Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "no evdev device has exact name {expected_name:?}; observed [{}]",
+                observed.join(", ")
+            ),
+        )),
+        count => Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "{count} evdev devices have exact name {expected_name:?}; matches [{}]; observed [{}]",
+                matches
+                    .iter()
+                    .map(|device| device.event_name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                observed.join(", ")
+            ),
+        )),
+    }
+}
 
 #[cfg(target_os = "linux")]
 #[repr(C)]
@@ -1511,6 +1618,35 @@ impl EvdevDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+    struct TestTree(PathBuf);
+
+    impl TestTree {
+        fn new(label: &str) -> Self {
+            let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "expose-input-evdev-{label}-{}-{sequence}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn add_event(&self, event_name: &str, device_name: &str) {
+            let directory = self.0.join("sys").join(event_name).join("device");
+            fs::create_dir_all(&directory).unwrap();
+            fs::write(directory.join("name"), format!("{device_name}\n")).unwrap();
+        }
+    }
+
+    impl Drop for TestTree {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
     fn transform(options: TransformOptions) -> CoordinateTransform {
         CoordinateTransform::new(
@@ -1944,6 +2080,50 @@ mod tests {
             parse_touch_wait_seconds(Some(OsStr::new("later"))),
             Err(TouchConfigError::InvalidTimeout)
         );
+    }
+
+    #[test]
+    fn evdev_discovery_uses_exact_name_and_numeric_event_order() {
+        let tree = TestTree::new("unique");
+        tree.add_event("event12", "volume-buttons");
+        tree.add_event("event3", "fts_ts");
+        tree.add_event("event-not-numeric", "fts_ts");
+
+        let discovered =
+            discover_evdev_by_name(&tree.0.join("sys"), &tree.0.join("dev/input"), "fts_ts")
+                .unwrap();
+        assert_eq!(discovered.device_name, "fts_ts");
+        assert_eq!(discovered.event_name, "event3");
+        assert_eq!(discovered.path, tree.0.join("dev/input/event3"));
+    }
+
+    #[test]
+    fn evdev_discovery_reports_inventory_when_name_is_absent() {
+        let tree = TestTree::new("absent");
+        tree.add_event("event7", "gpio-keys");
+        tree.add_event("event2", "uinput-test");
+
+        let error =
+            discover_evdev_by_name(&tree.0.join("sys"), &tree.0.join("dev/input"), "fts_ts")
+                .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(
+            error.to_string(),
+            "no evdev device has exact name \"fts_ts\"; observed [event2=uinput-test, event7=gpio-keys]"
+        );
+    }
+
+    #[test]
+    fn evdev_discovery_rejects_ambiguous_exact_names() {
+        let tree = TestTree::new("ambiguous");
+        tree.add_event("event9", "fts_ts");
+        tree.add_event("event1", "fts_ts");
+
+        let error =
+            discover_evdev_by_name(&tree.0.join("sys"), &tree.0.join("dev/input"), "fts_ts")
+                .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("matches [event1, event9]"));
     }
 
     #[test]
