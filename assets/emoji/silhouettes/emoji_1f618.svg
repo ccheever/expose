@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face blowing a kiss  😘  U+1F618
+     Blowing a kiss. Explicit affectionate send-off rather than general love.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F618" data-id="emoji_1f618">
+  <use href="#head"/>
+  <use href="#eyes-wink"/>
+  <use href="#mouth-kiss"/>
+  <use href="#heart-kiss"/>
+</svg>

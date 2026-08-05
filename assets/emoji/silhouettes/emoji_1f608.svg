@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- smiling face with horns  😈  U+1F608
+     Harsh negative emotion or threat display. Preserve clear emotional separation from angry and shocked.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F608" data-id="emoji_1f608">
+  <g transform="translate(6.4,12.4) scale(0.9)">
+    <use href="#head-violet"/>
+    <use href="#brows-angry"/>
+    <use href="#eyes-open"/>
+    <use href="#mouth-smile-wide"/>
+  </g>
+  <use href="#horns"/>
+</svg>

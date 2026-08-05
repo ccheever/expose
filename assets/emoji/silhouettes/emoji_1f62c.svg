@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- grimacing face  😬  U+1F62C
+     Awkward discomfort. Social cringe, clenched teeth, wide eyes. Definitely not a cheerful grin.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F62C" data-id="emoji_1f62c">
+  <use href="#head"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-teeth-clench"/>
+</svg>

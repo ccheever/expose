@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- winking face  😉  U+1F609
+     Friendly positive energy. Reads clearly as winking face, not generic happiness.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F609" data-id="emoji_1f609">
+  <use href="#head"/>
+  <use href="#eyes-wink"/>
+  <use href="#mouth-smile"/>
+</svg>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face with open eyes and hand over mouth  🫢  U+1FAE2
+     Open-eyed shock with a hand over the mouth. More startled and exposed than the ordinary hush reaction.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1FAE2" data-id="emoji_1fae2">
+  <g transform="translate(9,12) scale(0.86)">
+    <use href="#head"/>
+    <use href="#brows-raised"/>
+    <use href="#eyes-wide"/>
+  </g>
+  <use href="#hand-over-mouth"/>
+</svg>

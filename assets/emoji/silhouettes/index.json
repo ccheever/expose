@@ -1,0 +1,1191 @@
+{
+ "schema": "exposure-emoji/silhouette-index/1",
+ "kit": "face-kit.svg",
+ "note": "Face glyphs are compositions: <use href=\"#id\"> resolves against face-kit.svg, which the build inlines (the SVG analogue of COLRv1 PaintColrGlyph). They are not standalone renderable files by design. Non-face glyphs are self-contained.",
+ "glyphs": [
+  {
+   "id": "emoji_1f602",
+   "rank": 1,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up-big",
+    "mouth-open-laugh",
+    "tears-joy"
+   ],
+   "transform": null,
+   "notes": "Squeezed-shut arcs plus the full laugh cavity. The two tears are the whole read at 16px."
+  },
+  {
+   "id": "emoji_1f60d",
+   "rank": 2,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-heart",
+    "mouth-open-grin"
+   ],
+   "transform": null,
+   "notes": "Hearts replace the eye set entirely; mouth is the plain toothed grin so the eyes carry all the meaning."
+  },
+  {
+   "id": "emoji_1f970",
+   "rank": 3,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-smile",
+    "blush",
+    "hearts-float"
+   ],
+   "transform": "translate(6,17) scale(0.86)",
+   "notes": "Head at 0.86 to clear three orbiting hearts. Blush separates it from plain 1F60A."
+  },
+  {
+   "id": "emoji_2764_fe0f",
+   "rank": 4,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "One region. Hue does all the work; 1F90E and 1F90D are the same path in another family."
+  },
+  {
+   "id": "emoji_1f44d",
+   "rank": 5,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Thumb and fist as two same-hue regions; the three scallops on the right edge are the folded fingers. All skin, so the read is pure silhouette."
+  },
+  {
+   "id": "emoji_1f64f",
+   "rank": 6,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Steeple with an 8-unit centre gap, plus a thumb lobe on each outer edge. Without the thumbs the pair read as a tent rather than as hands."
+  },
+  {
+   "id": "emoji_1f923",
+   "rank": 7,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up-big",
+    "mouth-open-laugh",
+    "tears-joy"
+   ],
+   "transform": "rotate(-22 64 64)",
+   "notes": "Identical construction to 1F602, rotated. The tilt is the only difference and it is exactly the difference the brief asks for."
+  },
+  {
+   "id": "emoji_1f62d",
+   "rank": 8,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-arc-up-big",
+    "mouth-open-weary",
+    "tears-stream"
+   ],
+   "transform": null,
+   "notes": "Gushing streams rather than beads. Same eye set as 1F602 - the mouth and the tears do the separating."
+  },
+  {
+   "id": "emoji_1f644",
+   "rank": 9,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-roll",
+    "mouth-flat"
+   ],
+   "transform": null,
+   "notes": "Pupils shoved to the top of the sclera; flat mouth keeps it dismissive rather than distressed."
+  },
+  {
+   "id": "emoji_1f605",
+   "rank": 10,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-open-grin",
+    "sweat-drop"
+   ],
+   "transform": null,
+   "notes": "1F600 plus one bead. Nervous relief, not heat - so no brow change and no second drop."
+  },
+  {
+   "id": "emoji_1f914",
+   "rank": 11,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-raised-one",
+    "eyes-side",
+    "mouth-diagonal",
+    "hand-chin"
+   ],
+   "transform": "translate(9,10) scale(0.86)",
+   "notes": "Side glance plus one raised brow; the chin hand is what separates it from 1F928."
+  },
+  {
+   "id": "emoji_1f622",
+   "rank": 12,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-open",
+    "mouth-frown-small",
+    "tear-single"
+   ],
+   "transform": null,
+   "notes": "One tear, one small frown. Deliberately much quieter than 1F62D."
+  },
+  {
+   "id": "emoji_1f44e",
+   "rank": 13,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "1F44D inverted about y. Making the pair a literal reflection is a deliberate set-coherence call; Apple's are not reflections."
+  },
+  {
+   "id": "emoji_1f642",
+   "rank": 14,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open-small",
+    "mouth-smile-small"
+   ],
+   "transform": null,
+   "notes": "The smallest eye and mouth in the set. Restraint is the meaning."
+  },
+  {
+   "id": "emoji_1f97a",
+   "rank": 15,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-pleading",
+    "mouth-frown-small"
+   ],
+   "transform": null,
+   "notes": "Oversized sclera and pupil sitting low; steep worried brows. No tears - that is 1F979."
+  },
+  {
+   "id": "emoji_1f62c",
+   "rank": 16,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-teeth-clench"
+   ],
+   "transform": null,
+   "notes": "The clench is a full-width two-row teeth block. Reads as cringe, not as a grin, because it is rectangular."
+  },
+  {
+   "id": "emoji_1f4af",
+   "rank": 17,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Digits as real counters (evenodd) rather than filled blobs, and a heavy double rule. Reads as '100' down to about 20px and as a red mark below that."
+  },
+  {
+   "id": "emoji_1f44b",
+   "rank": 18,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Four splayed fingers over a palm plus a thumb. Finger gaps are 3 units and vanish at 16px, which is the graceful-loss case: it becomes a mitten, still a wave."
+  },
+  {
+   "id": "emoji_1f440",
+   "rank": 19,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "White against ink is the widest contrast pair in the set, so this survives 16px better than any hand. Irises sit left: the glyph is used to mean 'looking'."
+  },
+  {
+   "id": "emoji_1f4a5",
+   "rank": 20,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Two nested irregular bursts in distant families. The amber core is what keeps it from reading as a red blob at 16px."
+  },
+  {
+   "id": "emoji_1f63b",
+   "rank": 21,
+   "construction": "composed",
+   "primitives": [
+    "head-cat",
+    "eyes-heart",
+    "cat-nose",
+    "mouth-cat-open"
+   ],
+   "transform": null,
+   "notes": "The human heart-eye primitive dropped onto the cat head. Nothing cat-specific was redrawn for it."
+  },
+  {
+   "id": "emoji_1f44c",
+   "rank": 22,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "The thumb-index ring is a real hole (evenodd), so the background shows through and the gesture survives at 16px. Three fanned fingers over a palm."
+  },
+  {
+   "id": "emoji_1f91d",
+   "rank": 23,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Two grip halves with a 4-unit background gap between them and three finger scallops each; forearms exit at the bottom corners. Rebuilt after the first version read as a single mound."
+  },
+  {
+   "id": "emoji_1f604",
+   "rank": 24,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-open-grin"
+   ],
+   "transform": null,
+   "notes": "Same mouth as 1F600/1F603; smiling-eye arcs are the difference, which is the Unicode distinction."
+  },
+  {
+   "id": "emoji_1f90e",
+   "rank": 25,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Identical geometry to 2764, brown family."
+  },
+  {
+   "id": "emoji_1f90d",
+   "rank": 26,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Identical geometry to 2764, white family. The one heart whose read depends entirely on the occlusion rim."
+  },
+  {
+   "id": "emoji_1f603",
+   "rank": 27,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open-big",
+    "mouth-open-grin"
+   ],
+   "transform": null,
+   "notes": "Eye size is the only variable."
+  },
+  {
+   "id": "emoji_1f601",
+   "rank": 28,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-teeth-beam"
+   ],
+   "transform": null,
+   "notes": "Upper AND lower teeth with a dark gap - the beaming grin, distinct from the single-row 1F604."
+  },
+  {
+   "id": "emoji_1f60a",
+   "rank": 29,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-smile",
+    "blush"
+   ],
+   "transform": null,
+   "notes": "Closed mouth plus blush; the warm one."
+  },
+  {
+   "id": "emoji_1f619",
+   "rank": 30,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-kiss"
+   ],
+   "transform": null,
+   "notes": "Kiss pucker with smiling eyes."
+  },
+  {
+   "id": "emoji_1f638",
+   "rank": 31,
+   "construction": "composed",
+   "primitives": [
+    "head-cat",
+    "eyes-arc-up",
+    "cat-nose",
+    "mouth-cat-open"
+   ],
+   "transform": null,
+   "notes": "Human eye set reused on the cat head via one translate. Ears and muzzle are the only cat-specific geometry."
+  },
+  {
+   "id": "emoji_1f4aa",
+   "rank": 32,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "One closed path: fist top right, forearm down, elbow at the bottom, upper arm left, bicep dome on top. Three indents on the right edge are the knuckles. The earlier two-region version merged into an unreadable lump."
+  },
+  {
+   "id": "emoji_1f61a",
+   "rank": 33,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-lid-down",
+    "mouth-kiss",
+    "blush"
+   ],
+   "transform": null,
+   "notes": "Lowered lids rather than happy arcs - separates it from 1F619."
+  },
+  {
+   "id": "emoji_1f929",
+   "rank": 34,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-star",
+    "mouth-open-grin-tongue"
+   ],
+   "transform": null,
+   "notes": "Stars plus the tongue-showing grin: maximum energy."
+  },
+  {
+   "id": "emoji_1fae2",
+   "rank": 35,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-raised",
+    "eyes-wide",
+    "hand-over-mouth"
+   ],
+   "transform": "translate(9,12) scale(0.86)",
+   "notes": "Wide sclera and raised brows under the same hand 1F92D uses; the eyes carry the startle."
+  },
+  {
+   "id": "emoji_1f600",
+   "rank": 36,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-open-grin"
+   ],
+   "transform": null,
+   "notes": "The base grin."
+  },
+  {
+   "id": "emoji_1f606",
+   "rank": 37,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up-big",
+    "mouth-open-laugh"
+   ],
+   "transform": null,
+   "notes": "1F602 without the tears. Deep arcs and no teeth band."
+  },
+  {
+   "id": "emoji_1f607",
+   "rank": 38,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-smile",
+    "halo"
+   ],
+   "transform": "translate(9.6,18.6) scale(0.85)",
+   "notes": "Head drops to 0.85 so the ring clears the safe inset."
+  },
+  {
+   "id": "emoji_263a_fe0f",
+   "rank": 39,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-lid-down",
+    "mouth-smile-small",
+    "blush"
+   ],
+   "transform": null,
+   "notes": "Contented rather than delighted - lowered lids and the smallest smile. Its nearest neighbour is 1F60A and the separation is thin."
+  },
+  {
+   "id": "emoji_1f972",
+   "rank": 40,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-smile",
+    "tear-single"
+   ],
+   "transform": null,
+   "notes": "A smiling face wearing 1F622's tear. Composition makes the 'happy but crying' reading structural."
+  },
+  {
+   "id": "emoji_1f917",
+   "rank": 41,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "mouth-open-grin",
+    "hands-open"
+   ],
+   "transform": "translate(14,2) scale(0.78)",
+   "notes": "Head at 0.78 so both hands sit outside the circle."
+  },
+  {
+   "id": "emoji_1f63f",
+   "rank": 42,
+   "construction": "composed",
+   "primitives": [
+    "head-cat",
+    "eyes-lid-down",
+    "cat-nose",
+    "mouth-cat-frown",
+    "tear-single"
+   ],
+   "transform": null,
+   "notes": "Cat construction plus the human tear primitive."
+  },
+  {
+   "id": "emoji_1faf6",
+   "rank": 43,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Two hands whose inner edges trace the heart, so the heart is negative space. The 4-unit centre gap is what keeps them reading as two hands and not one outline."
+  },
+  {
+   "id": "emoji_1f608",
+   "rank": 44,
+   "construction": "composed",
+   "primitives": [
+    "head-violet",
+    "brows-angry",
+    "eyes-open",
+    "mouth-smile-wide",
+    "horns"
+   ],
+   "transform": "translate(6.4,12.4) scale(0.9)",
+   "notes": "Violet head, angry brows, but a wide smile - mischief rather than rage. 1F47F is the same rig with a frown."
+  },
+  {
+   "id": "emoji_1f643",
+   "rank": 45,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-smile"
+   ],
+   "transform": "rotate(180 64 64)",
+   "notes": "The plain smile, inverted. The inversion is the joke, so no other change."
+  },
+  {
+   "id": "emoji_1fae0",
+   "rank": 46,
+   "construction": "composed",
+   "primitives": [
+    "head-melt",
+    "eyes-melt",
+    "mouth-melt"
+   ],
+   "transform": null,
+   "notes": "The only glyph with its own head silhouette and its own eye and mouth. Nothing else in the set melts."
+  },
+  {
+   "id": "emoji_1f609",
+   "rank": 47,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-wink",
+    "mouth-smile"
+   ],
+   "transform": null,
+   "notes": "One eye closed."
+  },
+  {
+   "id": "emoji_1f618",
+   "rank": 48,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-wink",
+    "mouth-kiss",
+    "heart-kiss"
+   ],
+   "transform": null,
+   "notes": "Wink plus pucker plus one heart leaving the mouth."
+  },
+  {
+   "id": "emoji_1f617",
+   "rank": 49,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-kiss"
+   ],
+   "transform": null,
+   "notes": "Plain open eyes; the neutral member of the kiss family."
+  },
+  {
+   "id": "emoji_1f63a",
+   "rank": 50,
+   "construction": "composed",
+   "primitives": [
+    "head-cat",
+    "eyes-open",
+    "cat-nose",
+    "mouth-cat-open"
+   ],
+   "transform": null,
+   "notes": "Cat with open eyes; 1F638 is the same with arcs."
+  },
+  {
+   "id": "emoji_1f7e0",
+   "rank": 51,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Deliberately flat per LLP 0095 - a lit sphere here would read as a face with no features."
+  },
+  {
+   "id": "emoji_1f7e1",
+   "rank": 52,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Flat. Identical geometry to the other three discs."
+  },
+  {
+   "id": "emoji_1f7e2",
+   "rank": 53,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Flat."
+  },
+  {
+   "id": "emoji_1f7e3",
+   "rank": 54,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Flat."
+  },
+  {
+   "id": "emoji_1f92d",
+   "rank": 55,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-arc-up",
+    "hand-over-mouth"
+   ],
+   "transform": "translate(9,12) scale(0.86)",
+   "notes": "Smiling arcs behind the hand: a stifled laugh."
+  },
+  {
+   "id": "emoji_1fae3",
+   "rank": 56,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-wide",
+    "hand-peek"
+   ],
+   "transform": "translate(9,12) scale(0.86)",
+   "notes": "The hand runs diagonally so one eye clears its top edge."
+  },
+  {
+   "id": "emoji_1f92b",
+   "rank": 57,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "hand-shush"
+   ],
+   "transform": "translate(9,10) scale(0.86)",
+   "notes": "Vertical finger over the lips. Weakest flat-colour read in the set - the finger is yellow on yellow and only the fist breaks the silhouette."
+  },
+  {
+   "id": "emoji_1fae1",
+   "rank": 58,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-smile-small",
+    "hand-salute"
+   ],
+   "transform": "translate(9,12) scale(0.86)",
+   "notes": "Flat hand at the brow, forearm exiting right."
+  },
+  {
+   "id": "emoji_1f615",
+   "rank": 59,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-wavy"
+   ],
+   "transform": null,
+   "notes": "Wavy mouth, no brows. 1FAE4 gets the straight diagonal instead so the pair stays distinguishable."
+  },
+  {
+   "id": "emoji_1fae4",
+   "rank": 60,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-neutral",
+    "eyes-open",
+    "mouth-diagonal"
+   ],
+   "transform": null,
+   "notes": "A single straight diagonal - the point of this codepoint."
+  },
+  {
+   "id": "emoji_1f61f",
+   "rank": 61,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-open",
+    "mouth-frown-small"
+   ],
+   "transform": null,
+   "notes": "Worried brows are the whole difference from 1F641."
+  },
+  {
+   "id": "emoji_1f641",
+   "rank": 62,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open-small",
+    "mouth-frown-small"
+   ],
+   "transform": null,
+   "notes": "Mirror of 1F642 - small eyes, small frown, no brows."
+  },
+  {
+   "id": "emoji_2639_fe0f",
+   "rank": 63,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-frown"
+   ],
+   "transform": null,
+   "notes": "Full-width frown; the loud version of 1F641."
+  },
+  {
+   "id": "emoji_1f62e",
+   "rank": 64,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-open-o"
+   ],
+   "transform": null,
+   "notes": "Round O, neutral brows."
+  },
+  {
+   "id": "emoji_1f62f",
+   "rank": 65,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-raised",
+    "eyes-open",
+    "mouth-open-o-small"
+   ],
+   "transform": null,
+   "notes": "Smaller O and raised brows: hushed, not shouting."
+  },
+  {
+   "id": "emoji_1f632",
+   "rank": 66,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-wide",
+    "mouth-open-tall"
+   ],
+   "transform": null,
+   "notes": "Sclera showing plus a tall cavity."
+  },
+  {
+   "id": "emoji_1f633",
+   "rank": 67,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-raised",
+    "eyes-wide",
+    "mouth-frown-small",
+    "blush"
+   ],
+   "transform": null,
+   "notes": "Blush is what makes this embarrassment and not anger."
+  },
+  {
+   "id": "emoji_1faea",
+   "rank": 68,
+   "construction": "composed",
+   "primitives": [
+    "head-distort",
+    "eyes-uneven",
+    "mouth-wavy"
+   ],
+   "transform": null,
+   "notes": "Out-of-round head, mismatched eyes. The asymmetry is the codepoint."
+  },
+  {
+   "id": "emoji_1f979",
+   "rank": 69,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-pleading",
+    "tears-welling",
+    "mouth-flat-short"
+   ],
+   "transform": null,
+   "notes": "1F97A plus tears pooling in the lower lids and a held flat mouth - restraint, not release."
+  },
+  {
+   "id": "emoji_1f626",
+   "rank": 70,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-open",
+    "mouth-open-frown"
+   ],
+   "transform": null,
+   "notes": "Narrow-at-top open mouth."
+  },
+  {
+   "id": "emoji_1f627",
+   "rank": 71,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-wide",
+    "mouth-open-frown"
+   ],
+   "transform": null,
+   "notes": "1F626 with sclera showing - one step more alarmed."
+  },
+  {
+   "id": "emoji_1f628",
+   "rank": 72,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-wide",
+    "mouth-scream"
+   ],
+   "transform": null,
+   "notes": "The long throat, borrowed from 1F631 without its hands. 1F627's pear-shaped mouth was too close to read apart at 16px, so fearful took the taller cavity."
+  },
+  {
+   "id": "emoji_1f630",
+   "rank": 73,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-wide",
+    "mouth-open-frown",
+    "sweat-drop"
+   ],
+   "transform": null,
+   "notes": "1F627 plus the bead. Anxiety is the sweat."
+  },
+  {
+   "id": "emoji_1f625",
+   "rank": 74,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-lid-down",
+    "mouth-frown-small",
+    "sweat-drop-left"
+   ],
+   "transform": null,
+   "notes": "Closed lids: the relief half of the brief."
+  },
+  {
+   "id": "emoji_1f631",
+   "rank": 75,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-wide",
+    "mouth-scream",
+    "hands-cheeks"
+   ],
+   "transform": "translate(14,2) scale(0.78)",
+   "notes": "Hands clamped to the cheeks, long throat. Uses a narrower hand pair than 1F917 so the eyes stay clear."
+  },
+  {
+   "id": "emoji_1f616",
+   "rank": 76,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-scrunch",
+    "mouth-wavy"
+   ],
+   "transform": null,
+   "notes": "Chevron eyes; 1F623 keeps the arcs so the two do not collide."
+  },
+  {
+   "id": "emoji_1f623",
+   "rank": 77,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-arc-up-big",
+    "mouth-frown-small"
+   ],
+   "transform": null,
+   "notes": "Squeezed shut and enduring it."
+  },
+  {
+   "id": "emoji_1f61e",
+   "rank": 78,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-lid-down",
+    "mouth-frown-small"
+   ],
+   "transform": null,
+   "notes": "Same rig as 1F625 without the bead."
+  },
+  {
+   "id": "emoji_1f613",
+   "rank": 79,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-lid-down",
+    "mouth-flat-short",
+    "sweat-run"
+   ],
+   "transform": null,
+   "notes": "A running bead rather than a flying one, and a flat mouth: downcast, not anxious."
+  },
+  {
+   "id": "emoji_1f629",
+   "rank": 80,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-arc-up-big",
+    "mouth-open-weary"
+   ],
+   "transform": null,
+   "notes": "Wailing oval with tongue."
+  },
+  {
+   "id": "emoji_1f62b",
+   "rank": 81,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-worried",
+    "eyes-scrunch",
+    "mouth-teeth-clench"
+   ],
+   "transform": null,
+   "notes": "Chevron eyes and a strained teeth block - separates it from 1F629, which every set struggles with."
+  },
+  {
+   "id": "emoji_1f971",
+   "rank": 82,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-neutral",
+    "eyes-lid-down",
+    "mouth-yawn"
+   ],
+   "transform": null,
+   "notes": "Tall throat with the tongue low in it."
+  },
+  {
+   "id": "emoji_1f910",
+   "rank": 83,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-zipper"
+   ],
+   "transform": null,
+   "notes": "The only metal-role primitive on a face."
+  },
+  {
+   "id": "emoji_1f928",
+   "rank": 84,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-raised-one",
+    "eyes-side",
+    "mouth-flat"
+   ],
+   "transform": null,
+   "notes": "1F914 without the hand and with a flat mouth."
+  },
+  {
+   "id": "emoji_1f610",
+   "rank": 85,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-flat"
+   ],
+   "transform": null,
+   "notes": "Baseline neutral."
+  },
+  {
+   "id": "emoji_1f611",
+   "rank": 86,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-flat",
+    "mouth-flat"
+   ],
+   "transform": null,
+   "notes": "Eyes become bars. Deliberate blankness, per the override brief - not sleepiness."
+  },
+  {
+   "id": "emoji_1f636",
+   "rank": 87,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open"
+   ],
+   "transform": null,
+   "notes": "Two elements. The absence is the glyph."
+  },
+  {
+   "id": "emoji_1fae5",
+   "rank": 88,
+   "construction": "composed",
+   "primitives": [
+    "head-dotted",
+    "eyes-dotted",
+    "mouth-dotted"
+   ],
+   "transform": null,
+   "notes": "Dashes authored as filled arcs, not stroke-dasharray, so nothing has to survive dash expansion in the font build."
+  },
+  {
+   "id": "emoji_1f60f",
+   "rank": 89,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-halflid",
+    "mouth-smirk"
+   ],
+   "transform": null,
+   "notes": "Lids are head-hue occluders, so they read as skin rather than as drawn lines."
+  },
+  {
+   "id": "emoji_1f612",
+   "rank": 90,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-halflid-side",
+    "mouth-frown-small"
+   ],
+   "transform": null,
+   "notes": "Half lids plus a sideways glance; 1F60F keeps the pupils centred and smirks."
+  },
+  {
+   "id": "emoji_1f925",
+   "rank": 91,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-open",
+    "mouth-smile-small",
+    "nose-long"
+   ],
+   "transform": "translate(16.6,14) scale(0.74)",
+   "notes": "Head at 0.74 so the nose clears the circle by ~16 units. The nose is head-hue, so it reads only by silhouette; the mouth drops 12 units to stay clear of it."
+  },
+  {
+   "id": "emoji_1fae8",
+   "rank": 92,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "eyes-wide",
+    "mouth-wavy",
+    "motion-lines"
+   ],
+   "transform": "translate(11.5,11.5) scale(0.82)",
+   "notes": "Head at 0.82 to leave room for the shake arcs."
+  },
+  {
+   "id": "emoji_1f624",
+   "rank": 93,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-angry",
+    "eyes-flat",
+    "nostrils",
+    "mouth-frown-small",
+    "steam-nose"
+   ],
+   "transform": "translate(7.7,6) scale(0.88)",
+   "notes": "The only face with nostrils, because it is the only one where the nose is load-bearing."
+  },
+  {
+   "id": "emoji_1f621",
+   "rank": 94,
+   "construction": "composed",
+   "primitives": [
+    "head-red",
+    "brows-angry",
+    "eyes-open",
+    "mouth-pout-open"
+   ],
+   "transform": null,
+   "notes": "Red head. Stewing rather than explosive, so the mouth is a thick downturned arch, not a shout."
+  },
+  {
+   "id": "emoji_1f620",
+   "rank": 95,
+   "construction": "composed",
+   "primitives": [
+    "head",
+    "brows-angry",
+    "eyes-open",
+    "mouth-frown"
+   ],
+   "transform": null,
+   "notes": "Stays yellow. Hue is what separates it from 1F621."
+  },
+  {
+   "id": "emoji_1f92c",
+   "rank": 96,
+   "construction": "composed",
+   "primitives": [
+    "head-red",
+    "brows-angry",
+    "eyes-open",
+    "mouth-symbols"
+   ],
+   "transform": null,
+   "notes": "Grawlix band. At 16px it collapses to a dark bar, which is still the right read."
+  },
+  {
+   "id": "emoji_1f47f",
+   "rank": 97,
+   "construction": "composed",
+   "primitives": [
+    "head-violet",
+    "brows-angry",
+    "eyes-open",
+    "mouth-frown",
+    "horns"
+   ],
+   "transform": "translate(6.4,12.4) scale(0.9)",
+   "notes": "Same rig as 1F608; the mouth is the entire difference."
+  },
+  {
+   "id": "emoji_1f480",
+   "rank": 98,
+   "construction": "composed",
+   "primitives": [
+    "head-skull",
+    "skull-face"
+   ],
+   "transform": null,
+   "notes": "Bone body, ink sockets. Two elements of composition, six of geometry."
+  },
+  {
+   "id": "emoji_2620_fe0f",
+   "rank": 99,
+   "construction": "composed",
+   "primitives": [
+    "bone",
+    "bone",
+    "head-skull",
+    "skull-face"
+   ],
+   "transform": null,
+   "notes": "One bone primitive, two rotations, skull at 0.68 above the crossing. Bones and skull are both white-family, so they separate by silhouette and by the occlusion rim, not by hue."
+  },
+  {
+   "id": "emoji_2705",
+   "rank": 100,
+   "construction": "standalone",
+   "primitives": [],
+   "transform": null,
+   "notes": "Green plate, white mark - two large regions in distant families, which is exactly what the 16px rule asks for."
+  }
+ ]
+}

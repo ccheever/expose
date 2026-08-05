@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- smiling face with halo  😇  U+1F607
+     Friendly positive energy. Reads clearly as smiling face with halo, not generic happiness.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F607" data-id="emoji_1f607">
+  <g transform="translate(9.6,18.6) scale(0.85)">
+    <use href="#head"/>
+    <use href="#eyes-open"/>
+    <use href="#mouth-smile"/>
+  </g>
+  <use href="#halo"/>
+</svg>

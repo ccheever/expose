@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- hundred points  💯  U+1F4AF
+     Hundred points. Strong approval, exactness, or emphatic agreement.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F4AF" data-id="emoji_1f4af">
+  <path data-role="accent" data-hue="red" d="M12 38 L30 24 L40 24 L40 82 L24 82 L24 42 Z"/>
+  <path data-role="accent" data-hue="red" data-fill-rule="evenodd" d="M63 24 A17 29 0 1 0 63.01 24 Z M63 36 A7 17 0 1 1 62.99 36 Z"/>
+  <path data-role="accent" data-hue="red" data-fill-rule="evenodd" d="M105 24 A17 29 0 1 0 105.01 24 Z M105 36 A7 17 0 1 1 104.99 36 Z"/>
+  <path data-role="accent" data-hue="red" d="M8 92 L122 92 L122 100 L8 100 Z"/>
+  <path data-role="accent" data-hue="red" d="M8 106 L122 106 L122 114 L8 114 Z"/>
+</svg>

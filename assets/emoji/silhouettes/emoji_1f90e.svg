@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- brown heart  🤎  U+1F90E
+     Brown heart. Warm earthy affection.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F90E" data-id="emoji_1f90e">
+  <path data-role="base" data-hue="brown" d="M64 119 C40 101 11 80 7 51 C3 25 21 8 42 8 C54 8 62 16 64 25 C66 16 74 8 86 8 C107 8 125 25 121 51 C117 80 88 101 64 119 Z"/>
+</svg>

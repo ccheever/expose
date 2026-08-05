@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- shushing face  🤫  U+1F92B
+     Shh. Quiet, secrecy, or gentle request for silence, not hostility.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F92B" data-id="emoji_1f92b">
+  <g transform="translate(9,10) scale(0.86)">
+    <use href="#head"/>
+    <use href="#eyes-open"/>
+  </g>
+  <use href="#hand-shush"/>
+</svg>

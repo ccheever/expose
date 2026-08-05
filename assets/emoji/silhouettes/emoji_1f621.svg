@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- enraged face  😡  U+1F621
+     Pouting anger. More personal and stewing than explosive rage.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F621" data-id="emoji_1f621">
+  <use href="#head-red"/>
+  <use href="#brows-angry"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-pout-open"/>
+</svg>

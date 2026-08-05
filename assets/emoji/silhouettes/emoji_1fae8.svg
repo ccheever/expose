@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- shaking face  🫨  U+1FAE8
+     Flat, skeptical, or side-eye reaction. Prioritize brows, eyes, and mouth clarity.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1FAE8" data-id="emoji_1fae8">
+  <g transform="translate(11.5,11.5) scale(0.82)">
+    <use href="#head"/>
+    <use href="#eyes-wide"/>
+    <use href="#mouth-wavy"/>
+  </g>
+  <use href="#motion-lines"/>
+</svg>

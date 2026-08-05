@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- check mark button  ✅  U+2705
+     Green check mark. Positive confirmation or task complete.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="2705" data-id="emoji_2705">
+  <path data-role="base" data-hue="green" d="M28 6 L100 6 C114 6 122 14 122 28 L122 100 C122 114 114 122 100 122 L28 122 C14 122 6 114 6 100 L6 28 C6 14 14 6 28 6 Z"/>
+  <path data-role="accent" data-hue="white" d="M50 98 L18 66 L32 52 L50 70 L96 24 L110 38 Z"/>
+</svg>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- kissing face with closed eyes  😚  U+1F61A
+     Warm, affectionate, or flirty reaction. Keep the intent clear at text size.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F61A" data-id="emoji_1f61a">
+  <use href="#head"/>
+  <use href="#eyes-lid-down"/>
+  <use href="#mouth-kiss"/>
+  <use href="#blush"/>
+</svg>

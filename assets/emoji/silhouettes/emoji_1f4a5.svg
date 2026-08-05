@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- collision  💥  U+1F4A5
+     Simple symbol-style emotion marker for collision. Readable immediately in text.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F4A5" data-id="emoji_1f4a5">
+  <path data-role="base" data-hue="red" d="M64 4 L74 34 L98 14 L92 44 L124 40 L102 62 L124 82 L94 84 L104 116 L78 94 L68 124 L58 96 L34 118 L36 88 L6 92 L26 66 L4 44 L34 44 L22 12 L50 32 Z"/>
+  <path data-role="base-alt" data-hue="amber" d="M64 34 L69 51 L82 42 L79 58 L96 55 L85 67 L96 78 L80 79 L86 97 L74 85 L69 102 L64 87 L52 99 L53 82 L37 84 L48 69 L37 57 L53 57 L47 41 L59 52 Z"/>
+</svg>

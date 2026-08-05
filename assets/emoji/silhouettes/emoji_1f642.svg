@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- slightly smiling face  🙂  U+1F642
+     Small sincere warmth. Gentle friendliness rather than big excitement.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F642" data-id="emoji_1f642">
+  <use href="#head"/>
+  <use href="#eyes-open-small"/>
+  <use href="#mouth-smile-small"/>
+</svg>

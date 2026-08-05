@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- loudly crying face  😭  U+1F62D
+     Loudly crying. Full sobbing grief or overwhelm, much bigger than a single tear.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F62D" data-id="emoji_1f62d">
+  <use href="#head"/>
+  <use href="#brows-worried"/>
+  <use href="#eyes-arc-up-big"/>
+  <use href="#mouth-open-weary"/>
+  <use href="#tears-stream"/>
+</svg>

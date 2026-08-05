@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- upside-down face  🙃  U+1F643
+     Playful irony or mild absurdity. The inversion is part of the joke.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F643" data-id="emoji_1f643">
+  <g transform="rotate(180 64 64)">
+    <use href="#head"/>
+    <use href="#eyes-open"/>
+    <use href="#mouth-smile"/>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face with symbols on mouth  🤬  U+1F92C
+     Swearing or fuming anger. Mouth carries the intensity.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F92C" data-id="emoji_1f92c">
+  <use href="#head-red"/>
+  <use href="#brows-angry"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-symbols"/>
+</svg>

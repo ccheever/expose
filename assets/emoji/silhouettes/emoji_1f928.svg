@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face with raised eyebrow  🤨  U+1F928
+     Flat, skeptical, or side-eye reaction. Prioritize brows, eyes, and mouth clarity.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F928" data-id="emoji_1f928">
+  <use href="#head"/>
+  <use href="#brows-raised-one"/>
+  <use href="#eyes-side"/>
+  <use href="#mouth-flat"/>
+</svg>

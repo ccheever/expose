@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- saluting face  🫡  U+1FAE1
+     Reaction face plus hand gesture. Expression and hand shape both need to read instantly.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1FAE1" data-id="emoji_1fae1">
+  <g transform="translate(9,12) scale(0.86)">
+    <use href="#head"/>
+    <use href="#eyes-open"/>
+    <use href="#mouth-smile-small"/>
+  </g>
+  <use href="#hand-salute"/>
+</svg>

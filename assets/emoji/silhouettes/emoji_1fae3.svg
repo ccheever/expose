@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face with peeking eye  🫣  U+1FAE3
+     Peeking through fingers. Nervous curiosity, dread, or secondhand embarrassment.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1FAE3" data-id="emoji_1fae3">
+  <g transform="translate(9,12) scale(0.86)">
+    <use href="#head"/>
+    <use href="#eyes-wide"/>
+  </g>
+  <use href="#hand-peek"/>
+</svg>

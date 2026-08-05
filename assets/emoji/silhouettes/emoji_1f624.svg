@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face with steam from nose  😤  U+1F624
+     Harsh negative emotion or threat display. Preserve clear emotional separation from angry and shocked.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F624" data-id="emoji_1f624">
+  <g transform="translate(7.7,6) scale(0.88)">
+    <use href="#head"/>
+    <use href="#brows-angry"/>
+    <use href="#eyes-flat"/>
+    <use href="#nostrils"/>
+    <use href="#mouth-frown-small"/>
+  </g>
+  <use href="#steam-nose"/>
+</svg>

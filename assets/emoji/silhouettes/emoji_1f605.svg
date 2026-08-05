@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- grinning face with sweat  😅  U+1F605
+     Nervous relief or "that was close." Happy but stressed. Not the same as hot or ordinary sweating.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F605" data-id="emoji_1f605">
+  <use href="#head"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-open-grin"/>
+  <use href="#sweat-drop"/>
+</svg>

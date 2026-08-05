@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- skull and crossbones  ☠️  U+2620 FE0F
+     Harsh negative emotion or threat display. Preserve clear emotional separation from angry and shocked.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="2620 FE0F" data-id="emoji_2620_fe0f">
+  <use href="#bone" transform="translate(0,10) rotate(38 64 69)"/>
+  <use href="#bone" transform="translate(0,10) rotate(-38 64 69)"/>
+  <use href="#head-skull" transform="translate(28.8,3) scale(0.64)"/>
+  <use href="#skull-face" transform="translate(28.8,3) scale(0.64)"/>
+</svg>

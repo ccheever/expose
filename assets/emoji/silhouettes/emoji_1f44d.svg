@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- thumbs up  👍  U+1F44D
+     Thumbs up. Approval, agreement, or quick acknowledgment.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F44D" data-id="emoji_1f44d">
+  <path data-role="base" data-hue="skin" d="M22 70 C22 57 32 49 46 49 L88 49 C101 49 108 58 108 68 C108 75 103 80 96 82 C103 84 107 88 107 93 C107 98 103 102 96 104 C102 106 106 110 106 114 C106 119 99 123 89 123 L46 123 C32 123 22 113 22 100 Z"/>
+  <path data-role="base" data-hue="skin" d="M45 68 L45 30 C45 15 52 6 61 6 C70 6 76 16 76 30 L76 68 Z"/>
+</svg>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face holding back tears  🥹  U+1F979
+     Holding back tears. Emotional restraint right before crying.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F979" data-id="emoji_1f979">
+  <use href="#head"/>
+  <use href="#brows-worried"/>
+  <use href="#eyes-pleading"/>
+  <use href="#tears-welling"/>
+  <use href="#mouth-flat-short"/>
+</svg>

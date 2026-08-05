@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- smiling cat with heart-eyes  😻  U+1F63B
+     Cat-face version of a human reaction. Keep the same emotion while preserving cat construction.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F63B" data-id="emoji_1f63b">
+  <use href="#head-cat"/>
+  <use href="#eyes-heart" transform="translate(0,11)"/>
+  <use href="#cat-nose"/>
+  <use href="#mouth-cat-open"/>
+</svg>

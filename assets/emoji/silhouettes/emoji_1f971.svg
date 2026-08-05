@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- yawning face  🥱  U+1F971
+     Negative or stressed reaction. It must stay distinct from nearby concern faces.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F971" data-id="emoji_1f971">
+  <use href="#head"/>
+  <use href="#brows-neutral"/>
+  <use href="#eyes-lid-down"/>
+  <use href="#mouth-yawn"/>
+</svg>

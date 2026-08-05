@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- smiling face  ☺️  U+263A FE0F
+     Warm, affectionate, or flirty reaction. Keep the intent clear at text size.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="263A FE0F" data-id="emoji_263a_fe0f">
+  <use href="#head"/>
+  <use href="#eyes-lid-down"/>
+  <use href="#mouth-smile-small"/>
+  <use href="#blush"/>
+</svg>

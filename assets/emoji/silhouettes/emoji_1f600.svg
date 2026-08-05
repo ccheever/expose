@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- grinning face  😀  U+1F600
+     Friendly positive energy. Reads clearly as grinning face, not generic happiness.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F600" data-id="emoji_1f600">
+  <use href="#head"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-open-grin"/>
+</svg>

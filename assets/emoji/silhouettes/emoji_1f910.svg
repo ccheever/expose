@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- zipper-mouth face  🤐  U+1F910
+     Flat, skeptical, or side-eye reaction. Prioritize brows, eyes, and mouth clarity.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F910" data-id="emoji_1f910">
+  <use href="#head"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-zipper"/>
+</svg>

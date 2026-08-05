@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face without mouth  😶  U+1F636
+     Flat, skeptical, or side-eye reaction. Prioritize brows, eyes, and mouth clarity.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F636" data-id="emoji_1f636">
+  <use href="#head"/>
+  <use href="#eyes-open"/>
+</svg>

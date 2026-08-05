@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- crying cat  😿  U+1F63F
+     Cat-face version of a human reaction. Keep the same emotion while preserving cat construction.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F63F" data-id="emoji_1f63f">
+  <use href="#head-cat"/>
+  <use href="#eyes-lid-down" transform="translate(0,11)"/>
+  <use href="#cat-nose"/>
+  <use href="#mouth-cat-frown"/>
+  <use href="#tear-single" transform="translate(-2,16)"/>
+</svg>

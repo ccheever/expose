@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- smiling face with hearts  🥰  U+1F970
+     Warm, affectionate happiness. Surrounded-by-love energy, not generic smiling.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F970" data-id="emoji_1f970">
+  <g transform="translate(6,17) scale(0.86)">
+    <use href="#head"/>
+    <use href="#eyes-arc-up"/>
+    <use href="#mouth-smile"/>
+    <use href="#blush"/>
+  </g>
+  <use href="#hearts-float"/>
+</svg>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- flushed face  😳  U+1F633
+     Shocked, embarrassed, or caught off guard. Wide eyes and flushed cheeks, not anger.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F633" data-id="emoji_1f633">
+  <use href="#head"/>
+  <use href="#brows-raised"/>
+  <use href="#eyes-wide"/>
+  <use href="#mouth-frown-small"/>
+  <use href="#blush"/>
+</svg>

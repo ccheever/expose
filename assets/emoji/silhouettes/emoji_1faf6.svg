@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- heart hands  🫶  U+1FAF6
+     Two-hand gesture. The relationship between the hands is the meaning, so spacing matters.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1FAF6" data-id="emoji_1faf6">
+  <path data-role="base" data-hue="skin" d="M64 116 C40 98 14 76 14 50 C14 44 15.5 39 19 35 C22 40 27.5 40 29.5 34.5 C32 29 37 28 40 32.5 C43 26 49 23 54 25.5 C59 28 62 34 64 42 L64 56 C58 46 52 42 45 42 C35 42 30 50 30 58 C30 76 50 92 64 102 Z"/>
+  <path data-role="base" data-hue="skin" d="M64 116 C88 98 114 76 114 50 C114 44 112.5 39 109 35 C106 40 100.5 40 98.5 34.5 C96 29 91 28 88 32.5 C85 26 79 23 74 25.5 C69 28 66 34 64 42 L64 56 C70 46 76 42 83 42 C93 42 98 50 98 58 C98 76 78 92 64 102 Z"/>
+  <path data-role="base" data-hue="skin" d="M34 74 C24 78 14 92 14 104 C14 116 24 124 36 122 C48 120 54 108 52 96 C50 84 44 70 34 74 Z"/>
+  <path data-role="base" data-hue="skin" d="M94 74 C104 78 114 92 114 104 C114 116 104 124 92 122 C80 120 74 108 76 96 C78 84 84 70 94 74 Z"/>
+</svg>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- slightly frowning face  🙁  U+1F641
+     Negative or stressed reaction. It must stay distinct from nearby concern faces.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F641" data-id="emoji_1f641">
+  <use href="#head"/>
+  <use href="#eyes-open-small"/>
+  <use href="#mouth-frown-small"/>
+</svg>

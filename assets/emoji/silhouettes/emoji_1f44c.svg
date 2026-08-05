@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- OK hand  👌  U+1F44C
+     Partial-hand gesture where finger grouping carries the meaning. Avoid ambiguous anatomy.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F44C" data-id="emoji_1f44c">
+  <path data-role="base" data-hue="skin" data-fill-rule="evenodd" d="M36 62 A28 28 0 1 0 36.01 62 Z M36 76.5 A13.5 13.5 0 1 1 35.99 76.5 Z"/>
+  <path data-role="base" data-hue="skin" d="M62 70 L66 26 C67 18 73 13 80 15 C87 17 90 24 89 32 L84 72 Z"/>
+  <path data-role="base" data-hue="skin" d="M86 72 L94 30 C96 22 103 18 110 21 C117 24 119 31 117 39 L108 76 Z"/>
+  <path data-role="base" data-hue="skin" d="M108 80 L116 52 C118 45 124 43 124 50 L124 74 C124 82 118 88 112 88 Z"/>
+  <path data-role="base" data-hue="skin" d="M58 78 C58 68 66 62 78 62 L104 62 C116 62 122 70 122 82 L122 98 C122 114 110 124 94 124 L76 124 C64 124 58 114 58 102 Z"/>
+</svg>

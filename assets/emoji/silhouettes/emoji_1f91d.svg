@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- handshake  🤝  U+1F91D
+     Handshake. Agreement, deal, or mutual respect.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F91D" data-id="emoji_1f91d">
+  <path data-role="base" data-hue="skin" d="M4 124 L4 100 C4 91 13 86 22 91 L54 108 C61 112 62 124 54 124 Z"/>
+  <path data-role="base" data-hue="skin" d="M124 124 L124 100 C124 91 115 86 106 91 L74 108 C67 112 66 124 74 124 Z"/>
+  <path data-role="base" data-hue="skin" d="M62 26 L44 26 C33 26 26 35 26 46 C26 51 28 54 32 56 C28 58 26 62 26 66 C26 71 28 74 32 76 C28 78 26 82 26 86 C26 97 34 106 46 106 L62 106 Z"/>
+  <path data-role="base" data-hue="skin" d="M66 26 L84 26 C95 26 102 35 102 46 C102 51 100 54 96 56 C100 58 102 62 102 66 C102 71 100 74 96 76 C100 78 102 82 102 86 C102 97 94 106 82 106 L66 106 Z"/>
+</svg>

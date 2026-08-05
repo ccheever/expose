@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- face with hand over mouth  🤭  U+1F92D
+     Trying to hide a reaction behind a hand. Stifled laugh, gasp, or embarrassed response.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F92D" data-id="emoji_1f92d">
+  <g transform="translate(9,12) scale(0.86)">
+    <use href="#head"/>
+    <use href="#eyes-arc-up"/>
+  </g>
+  <use href="#hand-over-mouth"/>
+</svg>

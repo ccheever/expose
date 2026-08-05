@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- kissing face  😗  U+1F617
+     Warm, affectionate, or flirty reaction. Keep the intent clear at text size.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F617" data-id="emoji_1f617">
+  <use href="#head"/>
+  <use href="#eyes-open"/>
+  <use href="#mouth-kiss"/>
+</svg>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- distorted face  🫪  U+1FAEA
+     Negative or stressed reaction. It must stay distinct from nearby concern faces.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1FAEA" data-id="emoji_1faea">
+  <use href="#head-distort"/>
+  <use href="#eyes-uneven"/>
+  <use href="#mouth-wavy"/>
+</svg>

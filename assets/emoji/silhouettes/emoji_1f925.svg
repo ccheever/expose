@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- lying face  🤥  U+1F925
+     Flat, skeptical, or side-eye reaction. Prioritize brows, eyes, and mouth clarity.
+     composition over face-kit.svg
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F925" data-id="emoji_1f925">
+  <g transform="translate(16.6,14) scale(0.74)">
+    <use href="#head"/>
+    <use href="#eyes-open"/>
+    <use href="#mouth-smile-small" transform="translate(0,12)"/>
+  </g>
+  <use href="#nose-long"/>
+</svg>

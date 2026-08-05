@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- eyes  👀  U+1F440
+     Eyes. Looking, watching, waiting for details, or noticing something.
+     standalone silhouette (silhouette-v1 contract)
+     @ref LLP 0095#the-face-kit -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" data-codepoint="1F440" data-id="emoji_1f440">
+  <ellipse data-role="base-alt" data-hue="white" cx="36" cy="64" rx="29" ry="30"/>
+  <ellipse data-role="base-alt" data-hue="white" cx="92" cy="64" rx="29" ry="30"/>
+  <ellipse data-role="ink" data-hue="black" cx="29" cy="64" rx="12.5" ry="14"/>
+  <ellipse data-role="ink" data-hue="black" cx="85" cy="64" rx="12.5" ry="14"/>
+</svg>
