@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v4"
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v5"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -23,6 +23,8 @@ readonly CLANG_BASENAME="clang-r510928"
 readonly CLANG_BUILD_ID="11368308"
 readonly EXACT_HOST_GATE_SHA256="2087b4793ce1431e32c0b98f7e47b73c1b233887547f8020ff8c30ca5743e9c2"
 readonly DRM_PROBE_SHA256="9766ab3a05116eab79b8e8583be1c14700ec95267cfcbed2695973c3a5da6b65"
+readonly KERNEL_OUT_SPACE_MULTIPLIER=2
+readonly BUILD_SPACE_MARGIN_GIB=10
 
 usage() {
     cat <<'EOF'
@@ -555,7 +557,7 @@ preflight_body() {
     local vendor_modules_relative="${VENDOR_DLKM_RELATIVE:-vendor_dlkm/lib/modules}"
     case "$vendor_modules_relative" in /*|*..*) die "VENDOR_DLKM_RELATIVE must be a safe relative path" ;; esac
 
-    for name in awk bash basename cmp cp cpio cut df file find flock git grep \
+    for name in awk bash basename cmp cp cpio cut df du file find flock git grep \
         gzip hostname id install jq ln make mkdir mv nproc python3 readelf sed \
         sha256sum sort stat sync tar tee tr \
         uname wc xargs; do
@@ -564,16 +566,12 @@ preflight_body() {
     command -v aarch64-linux-gnu-gcc >/dev/null 2>&1 || \
         die "aarch64-linux-gnu-gcc is missing; local build provisioning is incomplete"
 
-    local observed_hostname free_kib required_kib
+    local observed_hostname free_kib kernel_out_kib required_kib margin_kib
+    local free_gib kernel_out_gib required_gib
     [ "$(id -un)" = "ccheever" ] || die "run as ccheever, not $(id -un)"
     observed_hostname="$(hostname -s)"
     hostname_matches "$observed_hostname" "$EXPECTED_HOSTNAME" || \
         die "wrong host: expected $EXPECTED_HOSTNAME, got $observed_hostname"
-    free_kib="$(df -Pk /home/ccheever | awk 'NR == 2 {print $4}')"
-    required_kib="$(( ${MIN_FREE_GIB:-100} * 1024 * 1024 ))"
-    [ "$free_kib" -ge "$required_kib" ] || \
-        die "insufficient free space: need ${MIN_FREE_GIB:-100} GiB under /home/ccheever"
-
     [ "$(command -v adb)" = "$GUARD_BIN/adb" ]
     [ "$(command -v fastboot)" = "$GUARD_BIN/fastboot" ]
     [ "$(command -v insmod)" = "$GUARD_BIN/insmod" ]
@@ -591,6 +589,18 @@ preflight_body() {
     [ -d "$VENDOR_ARCHIVE/$vendor_modules_relative" ] || \
         die "vendor module directory is absent: $vendor_modules_relative"
 
+    kernel_out_kib="$(du -sk -- "$KERNEL_OUT" | awk '{print $1}')"
+    free_kib="$(df -Pk /home/ccheever | awk 'NR == 2 {print $4}')"
+    [[ "$kernel_out_kib" =~ ^[0-9]+$ ]] || die "could not measure KERNEL_OUT disk usage: $KERNEL_OUT"
+    [[ "$free_kib" =~ ^[0-9]+$ ]] || die "could not measure free space under /home/ccheever"
+    margin_kib="$(( BUILD_SPACE_MARGIN_GIB * 1024 * 1024 ))"
+    required_kib="$(( KERNEL_OUT_SPACE_MULTIPLIER * kernel_out_kib + margin_kib ))"
+    kernel_out_gib="$(awk -v kib="$kernel_out_kib" 'BEGIN {printf "%.2f", kib / 1048576}')"
+    free_gib="$(awk -v kib="$free_kib" 'BEGIN {printf "%.2f", kib / 1048576}')"
+    required_gib="$(awk -v kib="$required_kib" 'BEGIN {printf "%.2f", kib / 1048576}')"
+    [ "$free_kib" -ge "$required_kib" ] || die \
+        "insufficient free space under /home/ccheever: KERNEL_OUT measured ${kernel_out_kib} KiB (${kernel_out_gib} GiB), available ${free_kib} KiB (${free_gib} GiB), required ${required_kib} KiB (${required_gib} GiB) = ${KERNEL_OUT_SPACE_MULTIPLIER}x KERNEL_OUT for its working copy and kernel-output growth + ${BUILD_SPACE_MARGIN_GIB} GiB for other build outputs, initramfs, final image, and margin"
+
     {
         printf 'script_version=%s\n' "$SCRIPT_VERSION"
         printf 'started_at_utc=%s\n' "$(utc_now)"
@@ -598,7 +608,12 @@ preflight_body() {
         printf 'machine_id_sha256=%s\n' "$(sha256sum /etc/machine-id | awk '{print $1}')"
         printf 'kernel=%s\n' "$(uname -srmo)"
         printf 'free_kib_home=%s\n' "$free_kib"
-        printf 'minimum_free_gib=%s\n' "${MIN_FREE_GIB:-100}"
+        printf 'kernel_out_kib=%s\n' "$kernel_out_kib"
+        printf 'kernel_out_space_multiplier=%s\n' "$KERNEL_OUT_SPACE_MULTIPLIER"
+        printf 'build_space_margin_gib=%s\n' "$BUILD_SPACE_MARGIN_GIB"
+        printf 'required_free_kib=%s\n' "$required_kib"
+        printf 'disk_requirement=%sx KERNEL_OUT for its working copy and kernel-output growth + %s GiB for other build outputs, initramfs, final image, and margin\n' \
+            "$KERNEL_OUT_SPACE_MULTIPLIER" "$BUILD_SPACE_MARGIN_GIB"
         printf 'stdin_is_tty=%s\n' "$([ -t 0 ] && printf yes || printf no)"
         printf 'device_command_guards=%s\n' "$GUARD_BIN"
         printf 'network_actions=forbidden-by-runner-design\n'
