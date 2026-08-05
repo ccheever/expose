@@ -3,15 +3,16 @@
 **Date:** 2026-08-05
 **Lane:** N-SILVER (owner decision, LLP 0157 §Owner decisions — not the credited
 `N-CLEAR` lane)
-**Status:** third image is the frozen candidate; independent profile review is
-**UNSATISFIED**. Never run on a device unless that exact tuple receives an
-unqualified `READY` review.
+**Status:** **FROZEN** — cycle 4 returned unqualified **`READY`** for the third
+image tuple. This is a review-frozen build record, not a device execution or
+pass record; all attended re-attestation, fresh-identity, and ledger-closure
+gates remain live.
 
 This records the latest boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
 rung 1, "tap the counter with a real finger." It was produced by
 `tools/noncredit-boot-assembler` under the separated noncredit contract, not by
-the LLP 0137 qualification builder. It is a review candidate, not yet
-admissible for execution.
+the LLP 0137 qualification builder. It is admissible only to the unchanged,
+bounded attended procedure whose live gates remain pending at the phone.
 
 ## Two rejected builds and the real defect
 
@@ -49,8 +50,11 @@ list correction.
 The third build makes the three-entry read-only file drive the runtime order,
 trims the compiled allowlist to those same three modules, and enforces
 assembly-time equality across the compiled allowlist, runtime list, and staged
-touch modules. Neither completed independent review examined this tuple, so
-its `Independent profile review` gate remains **UNSATISFIED**.
+touch modules. The third independent review examined this tuple's repository
+bindings but returned **`NOT READY`** because the attended runbook still pinned
+the first void tuple. After that operator-layer drift was repaired and a
+profile/runbook/build-record equality check was added, cycle 4 examined the
+exact third tuple and returned unqualified **`READY`**.
 
 ## Frozen-candidate artifact
 
@@ -77,7 +81,23 @@ its `Independent profile review` gate remains **UNSATISFIED**.
 | Comparison policy | `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
 | Ledger implementation | `89ade1cae60d6ebcfae55348580a80c2da045057d9163f6ac36aed6fec9eee80` |
 | Comparison result | `equivalent=false`; 193 explained; 13 unexplained; 0 unused |
-| Independent profile review | **UNSATISFIED — neither completed review examined this tuple** |
+| Independent profile review | **SATISFIED — cycle 4 returned unqualified `READY` for Expose `76229b88365e80fa2e134c667df377c4638d9fcf` and image SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3`; transcript: [`tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md)** |
+
+## Independent review record
+
+The frozen record retains all four review transcripts and all three
+**`NOT READY`** findings:
+
+| Cycle | Verdict | Tuple or binding examined | Transcript |
+| --- | --- | --- | --- |
+| 1 | **`NOT READY`** | Expose `c9266e908f32c43b488de58f5671c3736fb6e575`; image SHA-256 `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`; staged-file/load-list mismatch | [`cycle-1.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-1.md) |
+| 2 | **`NOT READY`** | Expose `15ed5e7f280612baba22273bf2c6328003c364f6`; image SHA-256 `cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5`; compiled loader ignored the corrected list | [`cycle-2.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-2.md) |
+| 3 | **`NOT READY`** | Third tuple, but the attended runbook still bound cycle 1's void identities | [`cycle-3.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-3.md) |
+| 4 | **`READY`** | Expose `76229b88365e80fa2e134c667df377c4638d9fcf`; image SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3` | [`cycle-4.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md) |
+
+Cycle 4 freezes only that exact tuple and reviewed operator contract. It does
+not record a boot, re-attestation, fresh runtime identity, owner tap, evidence
+outcome, or ledger closure.
 
 ## The `acm-151` substitution
 
@@ -178,9 +198,17 @@ Three defects that would have reached a device:
   binds, or that touch reports. That is what the attended run tests.
 - **Build provenance is `2603231635` against an installed `2601281407`**, the
   same transfer assumption carried by the FocalTech and haptics findings.
-- **The LLP 0151 successor profile exists but is not frozen.** Its two rejected
-  images, frozen-candidate tuple, safety, evidence, fresh-identity, and
-  profile-only closure bindings are recorded at
-  `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. One pre-execution
-  gate remains: obtain fresh independent machine review of that exact tuple.
-  Neither `NOT READY` review examined or satisfies the candidate tuple.
+- **The image bytes and structural-comparison report are off-repository.** A
+  repository-only reviewer cannot confirm the pinned image SHA-256 was
+  produced by exactly the reviewed source or directly inspect the report.
+- **The profile-pin test is manually invoked.** The repository has no CI
+  aggregator for its device-lane `test-*.sh` scripts, so
+  `scripts/test-n-silver-rung1-profile-pins.sh` is not wired into one. Cycle 4
+  ran it directly and it passed.
+- **The LLP 0151 successor profile is frozen, not executed.** Its rejected
+  images, frozen tuple, safety, evidence, fresh-identity, and profile-only
+  closure bindings are recorded at
+  `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. The attended
+  re-attestation, fresh runtime identities, bounded phone interaction, and
+  ledger closure remain live gates; this build record satisfies none of them
+  ahead of time.

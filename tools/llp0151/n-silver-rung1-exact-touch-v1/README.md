@@ -4,9 +4,11 @@ This directory defines the LLP 0151 routine-successor profile
 `n-silver-rung1-exact-touch-v1` for one attended, noncredit rung-1 touch run.
 Three built images and their structural comparisons exist. The first two image
 tuples are **void** for distinct findings from two independent reviews. The
-third tuple incorporates the loader fix and is the frozen candidate, but no
-completed independent review examined it. This profile is therefore **not
-frozen or executable**.
+third tuple incorporates the loader fix. The fourth independent review examined
+that exact tuple and returned unqualified **`READY`**, so this profile is now
+**frozen for the bounded attended procedure below**. Frozen means the reviewed
+profile, source, image identity, runbook, ledger, and claim ceiling may no
+longer drift; it does not mean the procedure has been executed or passed.
 Owner review of the comparison delta is a required semantic judgment, but it is
 not a substitute for LLP 0151's named machine-reviewed-profile gate.
 
@@ -18,8 +20,8 @@ panel event, or claims N-CLEAR credit.
 
 ## Frozen-candidate tuple
 
-These identities record the third built tuple. They are the only candidate a
-fresh independent profile review may approve:
+These identities record the third built tuple. Cycle 4 approved only this
+tuple, which is now the frozen profile identity:
 
 | Input | Bound identity |
 | --- | --- |
@@ -38,7 +40,7 @@ fresh independent profile review may approve:
 | Structural comparison policy | SHA-256 `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
 | Comparison result | `equivalent=false`; 193 explained; 13 unexplained, with the same difference-ID set the owner reviewed and accepted; 0 unused explanations |
 | Profile ledger implementation in built source | `transaction_ledger.py`; SHA-256 `89ade1cae60d6ebcfae55348580a80c2da045057d9163f6ac36aed6fec9eee80` |
-| Independent profile review | **UNSATISFIED — neither completed review examined this tuple** |
+| Independent profile review | **SATISFIED — cycle 4 returned unqualified `READY` for Expose `76229b88365e80fa2e134c667df377c4638d9fcf` and image SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3`; transcript: [`reviews/cycle-4.md`](./reviews/cycle-4.md)** |
 
 The image digest binds every compiled-in runtime byte, including the rebuilt
 loader that reads the embedded 54-byte, three-entry load list. The attended
@@ -59,14 +61,16 @@ and `run-nothing-rung1-unattended-build.sh` invokes that assembler in its real
 assembly stage. These are source and pipeline-wiring facts, not claims that an
 off-repository artifact contains the reviewed bytes.
 
-Repository-only review has two known limits. The built `.boot.img` is stored
-off-repository, so the repository cannot by itself prove that the image named
-above was produced from the source commit the reviewer read. The structural
-comparison report is also off-repository, so its bound digest, result counts,
-and difference-ID contents cannot be independently inspected from this
-checkout alone. The external build evidence and report must be supplied to
-the fresh independent profile review; these limits do not weaken that gate,
-which remains **UNSATISFIED**.
+The frozen review record has two disclosed, non-blocking limits. First, the
+built `.boot.img` bytes and structural-comparison report are stored
+off-repository. A repository-only reviewer therefore cannot confirm that the
+pinned image SHA-256 was produced by exactly the reviewed source, or inspect
+the report's bound result directly from this checkout. Second,
+`scripts/test-n-silver-rung1-profile-pins.sh` is not wired into a CI aggregator;
+the repository has no such aggregator for its device-lane `test-*.sh` scripts,
+so this check is invoked manually. Cycle 4 ran the pin test directly and it
+passed. Neither limit is a claim that the attended transaction has run, and
+neither relaxes its live preflight or evidence gates.
 
 ## Rejected tuples and review disposition
 
@@ -108,6 +112,31 @@ fully preparsed runtime order rather than using a compiled-in order. Assembly
 verifies that the compiled allowlist, runtime list, and staged touch modules
 agree exactly, and the ledger refuses closure without at least one regular
 evidence file.
+
+The third independent review returned **`NOT READY`** because the attended
+runbook still pinned the first void tuple's Expose commit and image SHA-256.
+That mismatch was fail-closed but made the procedure unusable and repeated the
+same artifact/prose drift shape at the operator layer. The runbook was repaired
+to bind the third tuple, and the profile/runbook/build-record equality check was
+added before cycle 4. This finding remains part of the frozen record.
+
+## Independent review record
+
+All four transcripts are retained in-repository; the three rejected findings
+remain evidence for why the final tuple and its operator path are frozen
+together:
+
+| Cycle | Verdict | Tuple or binding examined | Transcript |
+| --- | --- | --- | --- |
+| 1 | **`NOT READY`** | Expose `c9266e908f32c43b488de58f5671c3736fb6e575`; image SHA-256 `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`; staged-file/load-list mismatch | [`reviews/cycle-1.md`](./reviews/cycle-1.md) |
+| 2 | **`NOT READY`** | Expose `15ed5e7f280612baba22273bf2c6328003c364f6`; image SHA-256 `cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5`; compiled loader ignored the corrected list | [`reviews/cycle-2.md`](./reviews/cycle-2.md) |
+| 3 | **`NOT READY`** | Third tuple, but the attended runbook still bound cycle 1's void identities | [`reviews/cycle-3.md`](./reviews/cycle-3.md) |
+| 4 | **`READY`** | Expose `76229b88365e80fa2e134c667df377c4638d9fcf`; image SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3` | [`reviews/cycle-4.md`](./reviews/cycle-4.md) |
+
+Cycle 4's unqualified verdict satisfies only the independent-profile-review
+freeze gate for that exact tuple and the reviewed operator contract. Its two
+disclosed residuals are recorded in §Repository-verifiable facts and review
+limits and are not papered over here.
 
 ## Operative contract
 
@@ -170,16 +199,17 @@ None of those roots, units, nonces, evidence, hours, or the consumed slot is
 reused. The N-SILVER D3 display run is technical precedent and a golden-image
 input, not a claimed accepted-Plan slot or a substitute acceptance record.
 
-### 2. Decision, profile, and source actually run — not satisfied
+### 2. Decision, profile, and source actually run — profile binding satisfied; live run pending
 
 LLP 0151, the named profile, Exact commit `fc8775a…`, the two rejected
 Expose/image tuples, and the third frozen-candidate tuple are recorded above.
-The candidate is built and structurally compared, but its independent profile
-review remains **UNSATISFIED**. The candidate report contains exactly the same
-13 unexplained difference IDs the owner reviewed and accepted; none was added,
-removed, or changed. That acceptance does not fill the independent-review
-gate. Until a review artifact returns unqualified `READY` while binding the
-candidate's exact bytes, the profile remains disabled.
+Cycle 4 returned unqualified **`READY`** for the exact third tuple and binds the
+profile, source identities, runbook, ledger, and claim ceiling together. The
+candidate report contains exactly the same 13 unexplained difference IDs the
+owner reviewed and accepted; none was added, removed, or changed. This freezes
+the intended source and image identities; it does not claim they have been run.
+The attended preflight must still prove that the source and image presented at
+the phone equal these frozen identities, and any mismatch aborts.
 
 ### 3. Inherited re-attestation — contract satisfied; live gate pending
 
@@ -228,16 +258,19 @@ lifecycle status of LLP 0151 or LLP 0157.
 ## Remaining freeze gate
 
 The source remediation is committed, rebuilt, and structurally compared in the
-frozen-candidate tuple above. A fresh independent machine review must now bind
-that complete tuple, the profile-specific ledger tool, and the attended
-runbook. Both prior reviews returned `NOT READY`, but each examined an earlier
-void tuple; neither verdict carries forward as approval or as review of the
-candidate. The fresh review must distinguish the owner's accepted comparison
-differences from its own review responsibility and return an explicit `READY`/`NOT READY`
-verdict. A `NOT READY` finding or identity mismatch keeps the profile disabled.
-An unqualified `READY` permits a mechanical review-record binding and
-frozen-state update; it does not satisfy the live gates in items 3–5 ahead of
-time.
+tuple above. Cycle 4 bound that complete tuple, the profile-specific ledger
+tool, and the attended runbook and returned unqualified **`READY`**. The
+independent-review freeze gate is therefore satisfied, and this record is
+mechanically frozen to the cycle-4 tuple.
+
+That frozen state authorizes only use of the unchanged reviewed materials for
+the bounded attended procedure. It is not an execution result and does not
+satisfy the live gates in items 3–5 ahead of time. At the phone, the operator
+must still perform the attended inherited-input and safety re-attestation,
+create fresh runtime roots, nonce, evidence, and ledger identities, execute the
+one bounded temporary boot and owner tap, and close that transaction's ledger
+from the observed outcome. Any live-gate failure aborts or fails the fresh
+transaction; it cannot be converted into a passed result by this freeze.
 
 ## Owner handoff at the phone
 
