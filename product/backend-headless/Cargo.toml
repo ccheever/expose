@@ -9,3 +9,4 @@ path = "src/lib.rs"
 
 [dependencies]
 expose-scene = { path = "../scene" }
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }

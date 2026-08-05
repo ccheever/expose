@@ -166,6 +166,24 @@ accelerating. Two moments instead of one, cheap one first.
 
 This does not decide the eventual 2D API. LLP 0003 owns that.
 
+**Host implementation prepared 2026-08-05.** `backend-headless` now has an
+additive Exposure Sans renderer for `StyledGlyphBlocks`. The ordinary
+`HeadlessBackend::new()` path remains the byte-identical 5x7 fixture renderer;
+the Exact host selects real text explicitly with
+`EXPOSE_TEXT_RASTERIZER=exposure-sans`. The static stage0 payload embeds the
+Regular 400 and Bold 700 TTF instances (887,864 bytes total) and reads no font
+from the phone filesystem.
+
+The interim dependency is `ttf-parser` with only its `std` feature: one
+pure-Rust, zero-transitive-dependency font parser feeding an in-tree
+nonzero-winding grayscale scan converter. It deliberately performs no
+OpenType shaping, bidirectional layout, advanced ligatures, font fallback, or
+TrueType hint execution. It is suitable only for the rung's embedded,
+trusted-font Latin UI target and does not revise LLP 0006's eventual
+FreeType/HarfBuzz/Skia direction. Host specimens live under
+`docs/text-rasterization-samples/`. Rung 2 remains unobserved on a phone until
+an attended run shows that output on the panel.
+
 ### 3. Glyph
 
 Uninventoried. The repo shows only the product-level `GlyphPocketMode` sensor

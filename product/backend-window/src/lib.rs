@@ -11,7 +11,7 @@
 use std::error::Error;
 use std::fmt;
 
-use expose_backend_headless::HeadlessBackend;
+use expose_backend_headless::{HeadlessBackend, TextRasterizer};
 use expose_input::{InputEvent, Key, KeyEvent, KeyState, PointerEvent, PointerPhase};
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::Scene;
@@ -29,6 +29,13 @@ impl WindowBackend {
     pub fn new() -> Self {
         Self {
             software: HeadlessBackend::new(),
+        }
+    }
+
+    /// Use the same additive text rasterizer as a matching headless backend.
+    pub fn with_text_rasterizer(text_rasterizer: TextRasterizer) -> Self {
+        Self {
+            software: HeadlessBackend::with_text_rasterizer(text_rasterizer),
         }
     }
 }
@@ -320,6 +327,37 @@ mod tests {
 
         let expected = HeadlessBackend::new().render(&scene, 2, 1);
         let actual = WindowBackend::new().render(&scene, 2, 1);
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn window_backend_preserves_selected_exposure_sans_pixels() {
+        let mut scene = Scene::new();
+        scene
+            .apply(
+                &Transaction::new()
+                    .push(Op::CreateSurface {
+                        surface: SurfaceId(1),
+                        rect: Rect::new(0.0, 0.0, 80.0, 32.0),
+                    })
+                    .push(Op::CreateLayer {
+                        surface: SurfaceId(1),
+                        layer: LayerId(1),
+                        rect: Rect::new(0.0, 0.0, 80.0, 32.0),
+                        content: Content::StyledGlyphBlocks {
+                            text: "Expose".to_owned(),
+                            color: Color::rgb(255, 255, 255),
+                            font_size: 20.0,
+                            font_weight: 700,
+                        },
+                    }),
+            )
+            .unwrap();
+
+        let expected = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans)
+            .render(&scene, 80, 32);
+        let actual = WindowBackend::with_text_rasterizer(TextRasterizer::ExposureSans)
+            .render(&scene, 80, 32);
         assert_eq!(actual, expected);
     }
 

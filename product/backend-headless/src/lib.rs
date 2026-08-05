@@ -8,7 +8,10 @@
 // backend for the base slice; implements the product RenderBackend trait
 // rather than defining its own interface.
 
+mod exposure_sans;
 mod font5x7;
+
+use std::sync::OnceLock;
 
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Content, Layer, Rect, Scene, Surface};
@@ -16,11 +19,36 @@ use expose_scene::{Color, Content, Layer, Rect, Scene, Surface};
 /// Background color the framebuffer is cleared to before compositing.
 pub const CLEAR_COLOR: Color = Color::rgb(0, 0, 0);
 
-pub struct HeadlessBackend;
+/// Selects how styled scene text is rasterized.
+///
+/// The default remains [`Fixture5x7`](TextRasterizer::Fixture5x7), preserving
+/// byte-identical versioned fixtures. `ExposureSans` is the opt-in rung-2 path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextRasterizer {
+    Fixture5x7,
+    ExposureSans,
+}
+
+pub const EXPOSURE_SANS_EMBEDDED_BYTES: usize = exposure_sans::EMBEDDED_BYTES;
+
+pub struct HeadlessBackend {
+    text_rasterizer: TextRasterizer,
+}
 
 impl HeadlessBackend {
     pub fn new() -> Self {
-        HeadlessBackend
+        Self {
+            text_rasterizer: TextRasterizer::Fixture5x7,
+        }
+    }
+
+    /// Construct the opt-in CPU text renderer used by LLP 0157 rung 2.
+    pub fn with_text_rasterizer(text_rasterizer: TextRasterizer) -> Self {
+        Self { text_rasterizer }
+    }
+
+    pub fn text_rasterizer(&self) -> TextRasterizer {
+        self.text_rasterizer
     }
 }
 
@@ -49,7 +77,7 @@ impl RenderBackend for HeadlessBackend {
             255,
         );
         for surface in scene.surfaces() {
-            render_surface(&mut frame, surface);
+            render_surface(&mut frame, surface, self.text_rasterizer);
         }
         frame
     }
@@ -100,17 +128,23 @@ fn frame_bounds(frame: &Frame) -> DeviceRect {
     }
 }
 
-fn render_surface(frame: &mut Frame, surface: &Surface) {
+fn render_surface(frame: &mut Frame, surface: &Surface, text_rasterizer: TextRasterizer) {
     let surface_device = snap(surface.rect).intersect(frame_bounds(frame));
     if surface_device.is_empty() {
         return;
     }
     for layer in &surface.layers {
-        render_layer(frame, surface, surface_device, layer);
+        render_layer(frame, surface, surface_device, layer, text_rasterizer);
     }
 }
 
-fn render_layer(frame: &mut Frame, surface: &Surface, surface_device: DeviceRect, layer: &Layer) {
+fn render_layer(
+    frame: &mut Frame,
+    surface: &Surface,
+    surface_device: DeviceRect,
+    layer: &Layer,
+    text_rasterizer: TextRasterizer,
+) {
     // Effective layer alpha: opacity folded into an 8-bit factor with fixed
     // rounding, then multiplied against per-content alpha in integer math.
     let opacity = layer.opacity.clamp(0.0, 1.0);
@@ -185,31 +219,84 @@ fn render_layer(frame: &mut Frame, surface: &Surface, surface_device: DeviceRect
             font_size,
             font_weight,
         } => {
-            // Quantization is deliberate and recorded by the scene value:
-            // the in-tree face has seven rows, so 24px becomes three-pixel
-            // blocks. Weight >= 600 receives one deterministic emboldening
-            // column per source glyph pixel.
-            let vertical_scale = (*font_size / font5x7::HEIGHT as f32)
-                .round()
-                .clamp(1.0, 32.0) as i32;
-            // Exact's admitted 24px count leaf provides a 12px-per-character
-            // budget. The fixed face advances six source pixels, so quantize
-            // the horizontal axis independently from its seven-row height;
-            // the strict 16px label then uses the one-pixel minimum.
-            let horizontal_scale = (*font_size / 12.0).round().clamp(1.0, 32.0) as i32;
-            render_glyph_blocks(
-                frame,
-                surface,
-                layer,
-                clip_device,
-                text,
-                *color,
-                horizontal_scale,
-                vertical_scale,
-                *font_weight >= 600,
-                layer_alpha,
-            );
+            match text_rasterizer {
+                TextRasterizer::Fixture5x7 => {
+                    // Quantization is deliberate and recorded by the scene
+                    // value: the fixture face has seven rows, so 24px becomes
+                    // three-pixel blocks. Weight >= 600 gets one deterministic
+                    // emboldening column per source glyph pixel.
+                    let vertical_scale = (*font_size / font5x7::HEIGHT as f32)
+                        .round()
+                        .clamp(1.0, 32.0) as i32;
+                    let horizontal_scale = (*font_size / 12.0).round().clamp(1.0, 32.0) as i32;
+                    render_glyph_blocks(
+                        frame,
+                        surface,
+                        layer,
+                        clip_device,
+                        text,
+                        *color,
+                        horizontal_scale,
+                        vertical_scale,
+                        *font_weight >= 600,
+                        layer_alpha,
+                    );
+                }
+                TextRasterizer::ExposureSans => render_exposure_sans(
+                    frame,
+                    surface,
+                    layer,
+                    clip_device,
+                    text,
+                    *color,
+                    *font_size,
+                    *font_weight,
+                    layer_alpha,
+                ),
+            }
         }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_exposure_sans(
+    frame: &mut Frame,
+    surface: &Surface,
+    layer: &Layer,
+    clip_device: DeviceRect,
+    text: &str,
+    color: Color,
+    font_size: f32,
+    font_weight: u16,
+    layer_alpha: u32,
+) {
+    let text_clip = clip_device.intersect(local_rect_to_device(layer, surface, layer.rect));
+    if text_clip.is_empty() {
+        return;
+    }
+
+    let run = exposure_sans::FontRun::new(font_size, font_weight);
+    let mut pen_x = layer.rect.x;
+    let baseline = layer.rect.y + run.ascender();
+    for character in text.chars() {
+        let glyph = run.rasterize(character);
+        for y in 0..glyph.height {
+            for x in 0..glyph.width {
+                let coverage = glyph.coverage[y * glyph.width + x];
+                if coverage == 0 {
+                    continue;
+                }
+                let logical_pixel = Rect::new(
+                    pen_x + glyph.left as f32 + x as f32,
+                    baseline + glyph.top as f32 + y as f32,
+                    1.0,
+                    1.0,
+                );
+                let device = local_rect_to_device(layer, surface, logical_pixel);
+                blend_text_mask(frame, device, text_clip, color, layer_alpha, coverage);
+            }
+        }
+        pen_x += glyph.advance;
     }
 }
 
@@ -378,6 +465,79 @@ fn blend_pixel(pixel: &mut [u8], color: Color, alpha: u32) {
     pixel[1] = ((color.g as u32 * alpha + pixel[1] as u32 * inverse + 127) / 255) as u8;
     pixel[2] = ((color.b as u32 * alpha + pixel[2] as u32 * inverse + 127) / 255) as u8;
     pixel[3] = ((255 * alpha + pixel[3] as u32 * inverse + 127) / 255) as u8;
+}
+
+fn blend_text_mask(
+    frame: &mut Frame,
+    rect: DeviceRect,
+    clip: DeviceRect,
+    color: Color,
+    layer_alpha: u32,
+    coverage: u8,
+) {
+    let rect = rect.intersect(clip).intersect(frame_bounds(frame));
+    if rect.is_empty() {
+        return;
+    }
+    let content_alpha = (u32::from(color.a) * layer_alpha + 127) / 255;
+    let source_alpha = (content_alpha * u32::from(coverage) + 127) / 255;
+    if source_alpha == 0 {
+        return;
+    }
+    let width = frame.width as usize;
+    for y in rect.y0..rect.y1 {
+        let row = y as usize * width;
+        for x in rect.x0..rect.x1 {
+            let index = (row + x as usize) * 4;
+            blend_linear_text_pixel(&mut frame.pixels[index..index + 4], color, source_alpha);
+        }
+    }
+}
+
+fn blend_linear_text_pixel(pixel: &mut [u8], color: Color, alpha: u32) {
+    // The frame is cleared opaque and source-over composition keeps it opaque,
+    // so linear-light RGB blending can use the coverage alpha directly.
+    let inverse = 255 - alpha;
+    let table = srgb_to_linear_table();
+    for (channel, source) in [color.r, color.g, color.b].into_iter().enumerate() {
+        let source_linear = u32::from(table[source as usize]);
+        let destination_linear = u32::from(table[pixel[channel] as usize]);
+        let output_linear = (source_linear * alpha + destination_linear * inverse + 127) / 255;
+        pixel[channel] = linear_to_srgb(output_linear as u16, table);
+    }
+    pixel[3] = 255;
+}
+
+fn srgb_to_linear_table() -> &'static [u16; 256] {
+    static TABLE: OnceLock<[u16; 256]> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        std::array::from_fn(|index| {
+            let srgb = index as f32 / 255.0;
+            let linear = if srgb <= 0.04045 {
+                srgb / 12.92
+            } else {
+                ((srgb + 0.055) / 1.055).powf(2.4)
+            };
+            (linear * 65535.0).round() as u16
+        })
+    })
+}
+
+fn linear_to_srgb(linear: u16, table: &[u16; 256]) -> u8 {
+    match table.binary_search(&linear) {
+        Ok(index) => index as u8,
+        Err(0) => 0,
+        Err(256) => 255,
+        Err(index) => {
+            let lower = table[index - 1];
+            let upper = table[index];
+            if linear - lower <= upper - linear {
+                (index - 1) as u8
+            } else {
+                index as u8
+            }
+        }
+    }
 }
 
 /// Source-over blend of `color` at alpha `a` into every pixel of `rect`.
@@ -629,6 +789,71 @@ mod tests {
         assert_eq!(pixel(&frame, 2, 0), [255, 255, 255, 255]);
         assert_eq!(pixel(&frame, 2, 3), [255, 255, 255, 255]); // bold extension
         assert_eq!(pixel(&frame, 3, 3), [0, 0, 0, 255]);
+    }
+
+    fn styled_text_scene(font_size: f32, font_weight: u16) -> Scene {
+        let mut scene = Scene::new();
+        scene
+            .apply(
+                &Transaction::new()
+                    .push(Op::CreateSurface {
+                        surface: SurfaceId(1),
+                        rect: Rect::new(0.0, 0.0, 160.0, 64.0),
+                    })
+                    .push(Op::CreateLayer {
+                        surface: SurfaceId(1),
+                        layer: LayerId(1),
+                        rect: Rect::new(4.0, 4.0, 152.0, 56.0),
+                        content: Content::StyledGlyphBlocks {
+                            text: "Expose".to_string(),
+                            color: Color::rgb(255, 255, 255),
+                            font_size,
+                            font_weight,
+                        },
+                    }),
+            )
+            .unwrap();
+        scene
+    }
+
+    fn non_black_pixels(frame: &Frame) -> usize {
+        frame
+            .pixels
+            .chunks_exact(4)
+            .filter(|pixel| pixel[0] != 0 || pixel[1] != 0 || pixel[2] != 0)
+            .count()
+    }
+
+    #[test]
+    fn default_and_explicit_fixture_modes_are_byte_identical() {
+        let scene = styled_text_scene(24.0, 700);
+        let default = HeadlessBackend::new().render(&scene, 160, 64);
+        let explicit = HeadlessBackend::with_text_rasterizer(TextRasterizer::Fixture5x7)
+            .render(&scene, 160, 64);
+        assert_eq!(default, explicit);
+    }
+
+    #[test]
+    fn exposure_sans_mode_draws_antialiased_real_glyphs() {
+        let scene = styled_text_scene(24.0, 400);
+        let fixture = HeadlessBackend::new().render(&scene, 160, 64);
+        let real = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans)
+            .render(&scene, 160, 64);
+        assert_ne!(fixture, real);
+        assert!(real.pixels.chunks_exact(4).any(|pixel| {
+            pixel[0] > 0 && pixel[0] < 255 && pixel[0] == pixel[1] && pixel[1] == pixel[2]
+        }));
+    }
+
+    #[test]
+    fn exposure_sans_mode_consumes_size_and_weight() {
+        let mut backend = HeadlessBackend::with_text_rasterizer(TextRasterizer::ExposureSans);
+        let small_regular = backend.render(&styled_text_scene(12.0, 400), 160, 64);
+        let large_regular = backend.render(&styled_text_scene(24.0, 400), 160, 64);
+        let large_bold = backend.render(&styled_text_scene(24.0, 700), 160, 64);
+        assert!(non_black_pixels(&large_regular) > non_black_pixels(&small_regular));
+        assert_ne!(large_regular, large_bold);
+        assert!(non_black_pixels(&large_bold) > non_black_pixels(&large_regular));
     }
 
     #[test]

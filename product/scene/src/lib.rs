@@ -111,12 +111,13 @@ pub enum Content {
     /// bitmap glyphs so versioned fixtures do not vary with installed fonts,
     /// locale, hinting, or antialiasing.
     GlyphBlocks { text: String, color: Color },
-    /// The same deterministic bitmap face with explicit producer-selected
-    /// size and weight. The renderer quantizes these values to integer pixel
-    /// blocks, while the scene retains the exact admitted properties.
+    /// Text with explicit producer-selected size and weight. The deterministic
+    /// fixture renderer quantizes these values to 5x7 pixel blocks; the opt-in
+    /// CPU text renderer consumes them as real Exposure Sans metrics.
     ///
     /// @ref LLP 0143#admitted-vertical — preserve the Exact counter's
     /// font-size/weight values without consulting ambient host fonts.
+    /// @ref LLP 0157#2-real-text — real text is additive to fixture pixels.
     StyledGlyphBlocks {
         text: String,
         color: Color,
