@@ -35,6 +35,7 @@ def newc_entry(
     *,
     inode: int = 1,
     mtime: int = 0,
+    nlink: int = 1,
 ) -> bytes:
     encoded_name = name.encode() + b"\x00"
     fields = (
@@ -42,7 +43,7 @@ def newc_entry(
         mode,
         0,
         0,
-        1,
+        nlink,
         mtime,
         len(payload),
         0,
@@ -191,6 +192,30 @@ class InspectAndCompareTests(unittest.TestCase):
         inspected = TOOL.inspect_boot_image_bytes(image)
         self.assertEqual(inspected["initramfs"]["compression"], "gzip")
 
+    def test_assembly_diagnostic_inspection_retains_regular_file_nlink(self) -> None:
+        archive = b"".join(
+            (
+                newc_entry(
+                    TOOL.MARKER_PATH.lstrip("/"),
+                    stat.S_IFREG | 0o444,
+                    b"marker",
+                    nlink=2,
+                ),
+                newc_entry("expose-init", stat.S_IFREG | 0o755, b"init", inode=2),
+                newc_entry("TRAILER!!!", 0, inode=3),
+            )
+        )
+        image = make_boot_with_kernel(
+            b"Linux version 6.6.92-hardlink-diagnostic #1 SMP\n" + archive,
+            ["rdinit=/expose-init"],
+        )
+
+        inspected = TOOL.inspect_boot_image_bytes(
+            image, allow_regular_file_hardlinks=True
+        )
+
+        self.assertEqual(TOOL.entry_map(inspected)[TOOL.MARKER_PATH]["nlink"], 2)
+
     def test_comparison_requires_exact_explanations_and_ignores_cpio_metadata(self) -> None:
         base_cmdline = [
             "rdinit=/expose-init",
@@ -302,6 +327,82 @@ class InspectAndCompareTests(unittest.TestCase):
 
 
 class AssemblerTests(unittest.TestCase):
+    def test_structure_rejection_reports_marker_field_differences(self) -> None:
+        manifest = mock.Mock()
+        manifest.marker.return_value = {"schema_version": 1}
+        manifest.cmdline.return_value = ("rdinit=/expose-init",)
+        manifest.initramfs = ()
+        marker_bytes = TOOL.canonical_json(manifest.marker())
+        actual_marker = {
+            "gid": 0,
+            "kind": "file",
+            "mode": "0444",
+            "nlink": 1,
+            "path": TOOL.MARKER_PATH,
+            "sha256": "0" * 64,
+            "size": len(marker_bytes),
+            "uid": 0,
+        }
+        inspection = {
+            "boot_header": {
+                "cmdline_tokens": ["rdinit=/expose-init"],
+                "header_version": 4,
+                "ramdisk_size": 0,
+            },
+            "initramfs": {"entries": [actual_marker]},
+        }
+
+        with self.assertRaises(TOOL.ContractError) as raised:
+            TOOL.verify_assembled_structure(manifest, inspection)
+
+        message = str(raised.exception)
+        self.assertIn('"differing_keys":["sha256"]', message)
+        self.assertIn('"expected_entry":', message)
+        self.assertIn('"actual_entry":', message)
+        self.assertIn('"field_differences":{"sha256":', message)
+
+    def test_structure_rejection_reports_expected_and_actual_file_sets(self) -> None:
+        manifest = mock.Mock()
+        manifest.marker.return_value = {"schema_version": 1}
+        manifest.cmdline.return_value = ("rdinit=/expose-init",)
+        manifest.initramfs = ()
+        marker_bytes = TOOL.canonical_json(manifest.marker())
+        marker = {
+            "gid": 0,
+            "kind": "file",
+            "mode": "0444",
+            "nlink": 1,
+            "path": TOOL.MARKER_PATH,
+            "sha256": hashlib.sha256(marker_bytes).hexdigest(),
+            "size": len(marker_bytes),
+            "uid": 0,
+        }
+        rogue = {
+            **marker,
+            "path": "/undeclared",
+            "sha256": hashlib.sha256(b"rogue").hexdigest(),
+            "size": 5,
+        }
+        inspection = {
+            "boot_header": {
+                "cmdline_tokens": ["rdinit=/expose-init"],
+                "header_version": 4,
+                "ramdisk_size": 0,
+            },
+            "initramfs": {"entries": [marker, rogue]},
+        }
+
+        with self.assertRaises(TOOL.ContractError) as raised:
+            TOOL.verify_assembled_structure(manifest, inspection)
+
+        message = str(raised.exception)
+        self.assertIn('"differing_keys":["unknown_paths"]', message)
+        self.assertIn(f'"expected_file_paths":["{TOOL.MARKER_PATH}"]', message)
+        self.assertIn(
+            f'"actual_file_paths":["{TOOL.MARKER_PATH}","/undeclared"]',
+            message,
+        )
+
     def test_touch_delta_and_comparison_policy_name_the_same_modules(self) -> None:
         repository_root = TOOL_PATH.resolve().parents[2]
         touch_list = (
@@ -539,6 +640,42 @@ class AssemblerTests(unittest.TestCase):
                 evidence["claims"]["module_load_manifest_sha256"],
                 hashlib.sha256(module_list.read_bytes()).hexdigest(),
             )
+
+            rejected_output = root / "rejected-output"
+
+            def rejecting_builder(validated, output_dir, initramfs_root):
+                files: dict[str, tuple[int, bytes]] = {}
+                for path in initramfs_root.rglob("*"):
+                    if path.is_file() and path.name != TOOL.MARKER_PATH.lstrip("/"):
+                        relative = path.relative_to(initramfs_root).as_posix()
+                        files[relative] = (
+                            stat.S_IMODE(path.stat().st_mode),
+                            path.read_bytes(),
+                        )
+                builder_dir = output_dir / ".kernel-build"
+                builder_dir.mkdir()
+                image = builder_dir / "boot.img"
+                image.write_bytes(make_boot(files, list(validated.cmdline())))
+                return image
+
+            with mock.patch.object(TOOL, "run_builder", side_effect=rejecting_builder):
+                with self.assertRaisesRegex(
+                    TOOL.ContractError, '"actual_entry":"<absent>"'
+                ):
+                    TOOL.assemble(manifest_path, rejected_output)
+
+            rejected_image = (
+                rejected_output
+                / ".kernel-build"
+                / "boot.img.FAILED-NONCREDIT-PARTIAL"
+            )
+            self.assertTrue(rejected_image.is_file())
+            rejected_inspection = json.loads(
+                (rejected_output / "rejected-structural-inspection.json").read_text(
+                    encoding="ascii"
+                )
+            )
+            self.assertEqual(rejected_inspection["path"], str(rejected_image))
 
     def test_duplicate_json_key_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

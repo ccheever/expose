@@ -893,8 +893,23 @@ def assemble(manifest_path: Path, output_dir: Path) -> Path:
             reject("kernel source identity changed during the build")
 
         image_bytes = read_small_plain_file(built_image, MAX_KERNEL_BYTES, "built boot image")
-        inspection = inspect_boot_image_bytes(image_bytes)
-        verify_assembled_structure(manifest, inspection)
+        inspection = inspect_boot_image_bytes(
+            image_bytes, allow_regular_file_hardlinks=True
+        )
+        try:
+            verify_assembled_structure(manifest, inspection)
+        except ContractError:
+            rejected_image = built_image.with_name(
+                built_image.name + ".FAILED-NONCREDIT-PARTIAL"
+            )
+            os.replace(built_image, rejected_image)
+            inspection["path"] = str(rejected_image)
+            write_new_file(
+                output_dir / "rejected-structural-inspection.json",
+                canonical_json(inspection),
+                0o444,
+            )
+            raise
 
         final_image = output_dir / manifest.output_filename
         os.replace(built_image, final_image)
@@ -1032,7 +1047,11 @@ def cpio_mode_kind(mode: int) -> str:
 
 
 def parse_cpio_at(
-    data: bytes, start: int, *, include_payloads: bool = False
+    data: bytes,
+    start: int,
+    *,
+    include_payloads: bool = False,
+    allow_regular_file_hardlinks: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
     offset = start
     entries: list[dict[str, Any]] = []
@@ -1090,7 +1109,7 @@ def parse_cpio_at(
         kind = cpio_mode_kind(mode)
         if kind.startswith("unknown-"):
             reject(f"unsupported newc entry type for {normalized}")
-        if kind == "file" and nlink != 1:
+        if kind == "file" and nlink != 1 and not allow_regular_file_hardlinks:
             reject("newc regular-file hard links are outside the understood contract")
         row: dict[str, Any] = {
             "kind": kind,
@@ -1173,7 +1192,10 @@ def public_cpio_row(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def extract_builtin_initramfs(
-    kernel: bytes, *, include_payloads: bool = False
+    kernel: bytes,
+    *,
+    include_payloads: bool = False,
+    allow_regular_file_hardlinks: bool = False,
 ) -> dict[str, Any]:
     matches: dict[tuple[bytes, ...], dict[str, Any]] = {}
     for compression, compressed_offset, stream in candidate_decompressed_streams(kernel):
@@ -1188,7 +1210,10 @@ def extract_builtin_initramfs(
             offset = start + 1
             try:
                 entries, end = parse_cpio_at(
-                    stream, start, include_payloads=include_payloads
+                    stream,
+                    start,
+                    include_payloads=include_payloads,
+                    allow_regular_file_hardlinks=allow_regular_file_hardlinks,
                 )
             except ContractError:
                 continue
@@ -1269,7 +1294,9 @@ def split_cmdline(cmdline: str) -> list[str]:
     return tokens
 
 
-def inspect_boot_image_bytes(image: bytes) -> dict[str, Any]:
+def inspect_boot_image_bytes(
+    image: bytes, *, allow_regular_file_hardlinks: bool = False
+) -> dict[str, Any]:
     header = parse_boot_v4(image)
     kernel = image[
         header["kernel_offset"] : header["kernel_offset"] + header["kernel_size"]
@@ -1296,7 +1323,10 @@ def inspect_boot_image_bytes(image: bytes) -> dict[str, Any]:
             "signature_size": header["signature_size"],
         },
         "image": {"sha256": hashlib.sha256(image).hexdigest(), "size": len(image)},
-        "initramfs": extract_builtin_initramfs(kernel),
+        "initramfs": extract_builtin_initramfs(
+            kernel,
+            allow_regular_file_hardlinks=allow_regular_file_hardlinks,
+        ),
         "kernel": {
             "banner": kernel_banner(kernel),
             "sha256": hashlib.sha256(kernel).hexdigest(),
@@ -1317,6 +1347,39 @@ def entry_map(inspection: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return {row["path"]: row for row in inspection["initramfs"]["entries"]}
 
 
+def mapping_mismatch_details(
+    expected: Mapping[str, Any], actual: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    actual_mapping: Mapping[str, Any] = {} if actual is None else actual
+    absent = "<absent>"
+    differing_keys = [
+        key
+        for key in sorted(set(expected) | set(actual_mapping))
+        if key not in expected
+        or key not in actual_mapping
+        or expected[key] != actual_mapping[key]
+    ]
+    return {
+        "actual_entry": absent if actual is None else actual,
+        "differing_keys": differing_keys,
+        "field_differences": {
+            key: {
+                "actual": actual_mapping.get(key, absent),
+                "expected": expected.get(key, absent),
+            }
+            for key in differing_keys
+        },
+        "expected_entry": expected,
+    }
+
+
+def reject_mapping_mismatch(
+    label: str, expected: Mapping[str, Any], actual: Mapping[str, Any] | None
+) -> None:
+    details = canonical_json(mapping_mismatch_details(expected, actual))
+    reject(f"{label}: {details.decode('ascii').strip()}")
+
+
 def verify_assembled_structure(
     manifest: ValidatedManifest, inspection: Mapping[str, Any]
 ) -> None:
@@ -1328,7 +1391,7 @@ def verify_assembled_structure(
     entries = entry_map(inspection)
     marker = entries.get(MARKER_PATH)
     marker_bytes = canonical_json(manifest.marker())
-    if marker != {
+    expected_marker = {
         "gid": 0,
         "kind": "file",
         "mode": "0444",
@@ -1337,15 +1400,36 @@ def verify_assembled_structure(
         "sha256": hashlib.sha256(marker_bytes).hexdigest(),
         "size": len(marker_bytes),
         "uid": 0,
-    }:
-        reject("assembled image lacks the exact positive noncredit marker")
+    }
+    if marker != expected_marker:
+        reject_mapping_mismatch(
+            "assembled image lacks the exact positive noncredit marker",
+            expected_marker,
+            marker,
+        )
     expected_paths = {entry.destination for entry in manifest.initramfs} | {MARKER_PATH}
     actual_files = {path for path, row in entries.items() if row["kind"] == "file"}
     if actual_files != expected_paths:
+        missing_paths = sorted(expected_paths - actual_files)
+        unknown_paths = sorted(actual_files - expected_paths)
         reject(
             "assembled built-in initramfs file set differs from declared inputs plus marker: "
-            f"missing={sorted(expected_paths - actual_files)}, "
-            f"unknown={sorted(actual_files - expected_paths)}"
+            + canonical_json(
+                {
+                    "actual_file_paths": sorted(actual_files),
+                    "differing_keys": [
+                        key
+                        for key, paths in (
+                            ("missing_paths", missing_paths),
+                            ("unknown_paths", unknown_paths),
+                        )
+                        if paths
+                    ],
+                    "expected_file_paths": sorted(expected_paths),
+                    "missing_paths": missing_paths,
+                    "unknown_paths": unknown_paths,
+                }
+            ).decode("ascii").strip()
         )
     for declared in manifest.initramfs:
         actual = entries.get(declared.destination)
@@ -1360,7 +1444,11 @@ def verify_assembled_structure(
             "uid": 0,
         }
         if actual != expected:
-            reject(f"assembled initramfs entry mismatch: {declared.destination}")
+            reject_mapping_mismatch(
+                f"assembled initramfs entry mismatch: {declared.destination}",
+                expected,
+                actual,
+            )
 
 
 def cmdline_map(inspection: Mapping[str, Any]) -> dict[str, str | None]:

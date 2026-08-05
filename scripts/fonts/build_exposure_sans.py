@@ -49,6 +49,64 @@ WEIGHT_NAMES = [
 ]
 
 
+# @ref LLP 0158#name-table — Inter attribution is a build gate, not a courtesy.
+#
+# Name records split into two classes and they are governed by opposite rules:
+#
+#   Identity records name *this* font. They must not say "Inter", because a
+#   modified font that keeps the upstream family name misreports itself to
+#   every font-matching system that reads it. This is confusion avoidance, and
+#   it is the only reason the rename exists.
+#
+#   Attribution records credit the upstream authors. They must say "Inter",
+#   because OFL 1.1 section 1 requires the original copyright notice to travel
+#   with every derivative, and because The Inter Project Authors gave away the
+#   work this typeface is built from.
+#
+# An earlier revision of this script ran a blanket "Inter" -> "Exposure Sans"
+# replacement across every record, which satisfied the first rule by violating
+# the second. Do not reintroduce that. The two rules are enforced together in
+# attribution_report().
+ATTRIBUTION_NAME_IDS = {0, 7, 8, 9, 10, 11, 13, 14}
+MUST_CREDIT_NAME_IDS = {0, 10, 13}
+
+UPSTREAM_COPYRIGHT = "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)"
+
+ATTRIBUTION_STRINGS = {
+    0: (
+        f"{UPSTREAM_COPYRIGHT}. "
+        "Exposure Sans is a modified version of Inter, "
+        "copyright (c) 2026 The Expose Project Authors. "
+        "Licensed under the SIL Open Font License, Version 1.1."
+    ),
+    7: (
+        "Inter is a trademark of Rasmus Andersson. Exposure Sans is not "
+        "affiliated with, sponsored by, or endorsed by the Inter project."
+    ),
+    8: "The Expose Project Authors",
+    9: (
+        "Rasmus Andersson and The Inter Project Authors (Inter); "
+        "The Expose Project Authors (Exposure Sans modifications)"
+    ),
+    10: (
+        "Exposure Sans is the system sans-serif typeface of Expose. It is a "
+        "derivative work of Inter, designed by Rasmus Andersson and The Inter "
+        "Project Authors, used and modified under the SIL Open Font License, "
+        "Version 1.1. The modifications are changes to vertical proportions, "
+        "apertures, spacing, and default character variants; the underlying "
+        "design is Inter's. The Inter Project Authors do not endorse this "
+        "modification."
+    ),
+    11: "https://github.com/rsms/inter",
+    13: (
+        "This Font Software is licensed under the SIL Open Font License, "
+        "Version 1.1, available with a FAQ at https://scripts.sil.org/OFL. "
+        f"Exposure Sans is derived from Inter, {UPSTREAM_COPYRIGHT}."
+    ),
+    14: "https://scripts.sil.org/OFL",
+}
+
+
 def run(cmd: list[str], cwd: Path | None = None, allow_failure: bool = False) -> subprocess.CompletedProcess[str]:
     print("+", " ".join(str(part) for part in cmd))
     completed = subprocess.run(
@@ -85,17 +143,12 @@ def ensure_repo(url: str, refresh: bool = False) -> None:
 
 
 def replace_source_strings(text: str) -> str:
+    # Family identity only. The copyright and trademark lines in the upstream
+    # source are left exactly as The Inter Project Authors wrote them.
+    # @ref LLP 0158#name-table — never rewrite an upstream attribution string
     text = text.replace('"Inter Display"', '"Exposure Sans Display"')
     text = re.sub(r'=\s*Inter;', '= "Exposure Sans";', text)
     text = text.replace('"Inter"', '"Exposure Sans"')
-    text = text.replace(
-        "Copyright 2016 The Inter Project Authors",
-        "Copyright 2016 The upstream font authors and Expose contributors",
-    )
-    text = text.replace(
-        "Inter UI and Inter is a trademark of rsms.",
-        "Exposure Sans is an Expose system font build.",
-    )
     return text
 
 
@@ -201,21 +254,21 @@ def rename_font_names(font_path: Path, family_name: str, italic: bool, style_nam
         ]
         for old, new in replacements:
             updated = updated.replace(old, new)
-        updated = updated.replace("The Exposure Sans Project Authors", "The upstream font authors and Expose contributors")
-        updated = updated.replace(
-            "Exposure Sans UI and Exposure Sans is a trademark of rsms.",
-            "Exposure Sans is an Expose system font build.",
-        )
-        updated = updated.replace(
-            "Exposure Sans is a trademark of rsms.",
-            "Exposure Sans is an Expose system font build.",
-        )
         return updated
 
     name_table = font["name"]
     for record in name_table.names:
+        # Attribution records are never transformed — they are replaced wholesale
+        # below with strings that credit the upstream authors by name.
+        # @ref LLP 0158#name-table — identity renames must not touch credit
+        if record.nameID in ATTRIBUTION_NAME_IDS:
+            continue
         text = record.toUnicode()
         record.string = transform(text).encode(record.getEncoding())
+
+    for name_id, value in ATTRIBUTION_STRINGS.items():
+        name_table.setName(value, name_id, 3, 1, 0x409)
+        name_table.setName(value, name_id, 1, 0, 0)
 
     family_record = family_name
     subfamily_record = style_name or ("Italic" if italic else "Regular")
@@ -304,14 +357,65 @@ def metric_snapshot(font_path: Path) -> dict:
 
 
 def name_table_report(font_path: Path) -> dict:
+    """Enforce both halves of the naming rule.
+
+    Identity records must not claim to be Inter; attribution records must
+    credit it. A build that fails either half is not shippable.
+
+    @ref LLP 0158#enforcement — attribution is checked, not just intended
+    """
     font = TTFont(font_path)
-    values = sorted({record.toUnicode() for record in font["name"].names})
-    contains_inter = [value for value in values if "Inter" in value]
+    name_table = font["name"]
+
+    identity_leaks = sorted(
+        {
+            f"nameID {record.nameID}: {record.toUnicode()}"
+            for record in name_table.names
+            if record.nameID not in ATTRIBUTION_NAME_IDS and "Inter" in record.toUnicode()
+        }
+    )
+
+    missing_credit = []
+    for name_id in sorted(MUST_CREDIT_NAME_IDS):
+        values = [
+            record.toUnicode()
+            for record in name_table.names
+            if record.nameID == name_id
+        ]
+        if not values:
+            missing_credit.append(f"nameID {name_id} is absent")
+        elif not any("Inter" in value for value in values):
+            missing_credit.append(f"nameID {name_id} does not credit Inter")
+
     return {
         "path": str(font_path.relative_to(REPO_ROOT)),
-        "contains_inter_strings": contains_inter,
-        "sample_names": values[:20],
+        "identity_leaks": identity_leaks,
+        "missing_attribution": missing_credit,
+        "attribution_ok": not identity_leaks and not missing_credit,
+        "copyright": next(
+            (r.toUnicode() for r in name_table.names if r.nameID == 0), None
+        ),
+        "sample_names": sorted({r.toUnicode() for r in name_table.names})[:20],
     }
+
+
+def enforce_attribution(name_tables: list[dict]) -> None:
+    """Fail the run if any face does not credit The Inter Project Authors.
+
+    @ref LLP 0158#enforcement — no shippable output without correct attribution
+    """
+    failed = [entry for entry in name_tables if not entry["attribution_ok"]]
+    if failed:
+        print("\nAttribution check FAILED:", file=sys.stderr)
+        for entry in failed:
+            print(f"  {entry['path']}", file=sys.stderr)
+            for problem in entry["missing_attribution"] + entry["identity_leaks"]:
+                print(f"    - {problem}", file=sys.stderr)
+        raise SystemExit(
+            "Exposure Sans must credit The Inter Project Authors in every built "
+            "face. See LLP 0158."
+        )
+    print(f"\nAttribution check passed for {len(name_tables)} faces.")
 
 
 def load_hb_font(font_path: Path) -> hb.Font:
@@ -439,17 +543,31 @@ def build_all(config: dict, refresh_vendor: bool = False, force_source: bool = F
             )
             maybe_autohint(output_path)
 
+    # OFL 1.1 requires the license and its copyright notice to travel with every
+    # copy of the font, including derivatives.
+    # @ref LLP 0158#bundled-license — the license ships next to the binaries
+    shutil.copyfile(INTER_VENDOR_DIR / "LICENSE.txt", BUILD_DIR / "OFL.txt")
+
     primary_variable = BUILD_DIR / "ExposureSansVariable.ttf"
     upstream_reference = INTER_VENDOR_DIR / "docs" / "font-files" / "InterVariable.ttf"
+    all_faces = (
+        [path for path, _ in variable_outputs]
+        + cff2_outputs
+        + sorted((BUILD_DIR / "static").glob("*.ttf"))
+    )
+    name_tables = [name_table_report(path) for path in all_faces]
     reports = {
         "metrics": [metric_snapshot(path) for path, _ in variable_outputs],
-        "name_tables": [name_table_report(path) for path, _ in variable_outputs] + [name_table_report(path) for path in cff2_outputs],
+        "name_tables": name_tables,
         "glyph_coverage": [glyph_coverage_report(primary_variable, upstream_reference)],
         "tabular_figures": [tabular_report(primary_variable, config["tabular_test_pairs"])],
     }
 
     report_path = REPORT_DIR / "exposure-sans-report.json"
     report_path.write_text(json.dumps(reports, indent=2), encoding="utf-8")
+
+    enforce_attribution(name_tables)
+
     maybe_run_fontbakery(primary_variable, REPORT_DIR / "fontbakery.txt")
 
 
@@ -466,14 +584,19 @@ def validate_only(config: dict) -> None:
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     primary_variable = BUILD_DIR / "ExposureSansVariable.ttf"
     upstream_reference = INTER_VENDOR_DIR / "docs" / "font-files" / "InterVariable.ttf"
+    all_faces = sorted(BUILD_DIR.glob("*.ttf")) + sorted(BUILD_DIR.glob("*.otf")) + sorted(
+        (BUILD_DIR / "static").glob("*.ttf")
+    )
+    name_tables = [name_table_report(path) for path in all_faces]
     reports = {
         "metrics": [metric_snapshot(primary_variable)],
-        "name_tables": [name_table_report(primary_variable)],
+        "name_tables": name_tables,
         "glyph_coverage": [glyph_coverage_report(primary_variable, upstream_reference)],
         "tabular_figures": [tabular_report(primary_variable, config["tabular_test_pairs"])],
     }
     report_path = REPORT_DIR / "exposure-sans-report.json"
     report_path.write_text(json.dumps(reports, indent=2), encoding="utf-8")
+    enforce_attribution(name_tables)
     maybe_run_fontbakery(primary_variable, REPORT_DIR / "fontbakery.txt")
 
 

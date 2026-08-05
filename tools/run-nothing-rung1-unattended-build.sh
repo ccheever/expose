@@ -1117,7 +1117,21 @@ assembly_body() {
     python3 "$assembler" validate --manifest "$DECLARED_MANIFEST"
     local attempt
     attempt="$RUN_ROOT/noncredit-image-output.attempt-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-    python3 "$assembler" assemble --manifest "$DECLARED_MANIFEST" --output-dir "$attempt"
+    local assembly_rc archived_attempt
+    if python3 "$assembler" assemble --manifest "$DECLARED_MANIFEST" --output-dir "$attempt"; then
+        assembly_rc=0
+    else
+        assembly_rc=$?
+        if [ -e "$attempt" ]; then
+            archived_attempt="$ATTEMPT_ROOT/assembly-output-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+            log "preserving rejected assembly path=$attempt as=$archived_attempt"
+            mv "$attempt" "$archived_attempt"
+            FAILURE_DETAIL="assembler rejected image; artifacts preserved at $archived_attempt"
+        else
+            FAILURE_DETAIL="assembler failed before creating an attempt directory"
+        fi
+        return "$assembly_rc"
+    fi
     local attempt_candidate="$attempt/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img"
     [ -s "$attempt_candidate" ] || die "assembler did not emit a non-empty candidate image"
     mv "$attempt" "$OUTPUT_DIR"
