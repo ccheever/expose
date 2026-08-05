@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
 **Revised:** 2026-08-05
-**Related:** LLP 0006, LLP 0016, LLP 0095
+**Related:** LLP 0006, LLP 0016, LLP 0095, LLP 0160, LLP 0161
 
 ## Summary
 
@@ -306,7 +306,7 @@ Tasks:
 - Confirm stroke-to-outline expansion preserves gradient-along-stroke on mouths and brows
 - Measure rasterization cost at 16 px in a scrolling list; decide whether a glyph cache is required
 - Test the kit against a mechanically complex silhouette (bicycle) and a scene glyph (person surfing) — the two cases the reference plate does not cover
-- Settle the gloss-vs-satin call: render the face set at current sheen alpha and at −20 %
+- Settle the gloss-vs-satin call via LLP 0161's kit tournament (`sheen_alpha`), not by eyeballing it here
 
 Output:
 

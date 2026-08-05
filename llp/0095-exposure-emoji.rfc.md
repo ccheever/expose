@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
 **Revised:** 2026-08-05
-**Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0097
+**Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0097, LLP 0160, LLP 0161
 
 ## Summary
 
@@ -246,13 +246,13 @@ If the custom set cannot meet launch quality, coverage, or schedule requirements
 
 ## Open questions
 
-1. **Gloss or satin?** The v1 kit leans glossy, which reads closer to Samsung than to Apple. Pulling sheen alpha down roughly 20 % moves toward satin enamel and further from every existing set. Cheap to try both; needs a taste call, not analysis.
+1. **Gloss or satin?** The v1 kit leans glossy, which reads closer to Samsung than to Apple. Pulling sheen alpha down roughly 20 % moves toward satin enamel and further from every existing set. This is now `sheen_alpha` in LLP 0161's knob table and is settled by the kit tournament, not by argument here.
 
 2. **Does the COLRv1 mapping hold?** The verification list under [Format: COLRv1](#format-colrv1) is the gating work. If stroke-to-outline expansion or `PaintComposite` clipping turns out to be lossy, the authoring format may need to change — though the material split survives either way.
 
 3. **What is the rasterization budget?** Gradient-heavy glyphs at 16 px in a scrolling list. If a glyph cache is required, where does it live and who invalidates it?
 
-4. **Who owns the silhouettes?** The kit is engineerable and this RFC largely specifies it. ~3,700 silhouettes are not. Is this a Nico project, a commission, or an AI-first pipeline with a human curator? The answer sets the timeline more than any technical decision here.
+4. **Who owns the silhouettes?** The kit is engineerable and this RFC largely specifies it. ~3,700 silhouettes are not. Is this a Nico project, a commission, or an AI-first pipeline with a human curator? The answer sets the timeline more than any technical decision here. LLP 0161 defines the selection process and how generation models get chosen; it does not answer who owns the work.
 
 5. **Skin tone ramp authoring.** Five hand-authored ramps is the correct answer for quality, but it is five times the ramp-design work and needs review by someone other than the author. Who reviews?
 
