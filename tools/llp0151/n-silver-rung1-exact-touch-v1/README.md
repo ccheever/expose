@@ -3,11 +3,13 @@
 This directory defines the LLP 0151 routine-successor profile
 `n-silver-rung1-exact-touch-v1` for one attended, noncredit rung-1 touch run.
 The image and its structural comparison are complete, and the owner has
-reviewed and accepted the 13 unexplained differences. The profile is
-nevertheless **not frozen or executable yet**: no independent machine review
-artifact binds the complete final tuple below. Owner review of the comparison
-delta is a required semantic judgment, but it is not a substitute for LLP
-0151's named machine-reviewed-profile gate.
+reviewed and accepted the 13 unexplained differences, whose ID set is unchanged
+in the corrected report. The profile is nevertheless **not frozen or
+executable yet**: the independent review examined the previous tuple, returned
+`NOT READY`, and correctly rejected it. No independent machine review artifact
+binds the corrected tuple below. Owner review of the comparison delta is a
+required semantic judgment, but it is not a substitute for LLP 0151's named
+machine-reviewed-profile gate.
 
 The bounded operation is one temporary `fastboot boot` of the named N-SILVER
 image, one real-finger tap after the live `touch=waiting` marker, and
@@ -23,27 +25,53 @@ The independent reviewer must bind this complete tuple without substitution:
 | --- | --- |
 | Operative Decision | LLP 0151, Active; Git blob `dd5918d8dc0cb7ef0ab64fd7a75c7cb0a97f8b66`; SHA-256 `e8c25f34438e746d12f8c10d3ae0122bc4b7786d23e0467de4d2ed6c3f9f68e5` |
 | Named profile | `n-silver-rung1-exact-touch-v1` |
-| Expose source actually built | commit `c9266e908f32c43b488de58f5671c3736fb6e575`; tree `673f74b8e4071d33f55cb1a3139322f4fb236ff7` |
+| Expose source actually built | commit `15ed5e7f280612baba22273bf2c6328003c364f6`; tree `9996753965ff6f2da5f0cb3e9dbe1061f1d93a39` |
 | Build-record-only successor | commit `f15cf164929875adad6b6fbc3294dc584b5858ae`; tree `b53efb48199005344375e37e912d164e71b993cd`; historical documentation only, not the built source |
 | Exact source | commit `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` |
 | Kernel source | commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`; clean detached worktree |
 | Compiler | `clang-r510928`, build `11368308` |
 | Image | `n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img` |
-| Image identity | SHA-256 `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`; 100,663,296 bytes; Android boot header v4; `ramdisk_size=0` |
+| Image identity | SHA-256 `cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5`; 100,663,296 bytes; Android boot header v4; `ramdisk_size=0` |
 | Reviewed D3 module list | SHA-256 `a3dee548fc3120f55bede4081351a540acd599554170959e3cffb3d104a52935` |
 | Stock signing certificate | PEM SHA-256 `901e3b8b74caa726c418e6b646ac3fa77fcbcd900975e2acc1693e63abababb8`, per LLP 0114 |
 | Golden reference | `exactphone163.img`; SHA-256 `0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee` |
-| Structural comparison report | SHA-256 `f77eae263415c4328745fe4d09e601072114c5f8a52ac4976c988d083d4b9a70` |
+| Structural comparison report | SHA-256 `7de01039de003c51b677a550c8c4af32019187d46ecd72f1a8db9ab21775af6e` |
 | Structural comparison policy | SHA-256 `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
-| Comparison result | `equivalent=false`; 193 explained; 13 owner-reviewed and accepted unexplained; 0 unused explanations |
+| Comparison result | `equivalent=false`; 193 explained; 13 unexplained, with the same difference-ID set the owner reviewed and accepted; 0 unused explanations |
 | Profile ledger implementation in built source | `transaction_ledger.py`; SHA-256 `ce0c17e3d8815050366db48c259aab26d1ad69af03abfe371eae5f5f098b3df0` |
-| Independent profile review | **UNSATISFIED — no artifact exists for this exact tuple** |
+| Independent profile review | **UNSATISFIED — the completed review rejected the void predecessor tuple; the corrected tuple has not been reviewed** |
 
 The image digest binds every compiled-in runtime byte. The attended preflight
 also requires the separate build evidence to re-attest every declared runtime
 path and leaf hash; it may not infer leaf identity from filenames or rebuild
 from the current working tree. The detailed build record is
 [`docs/nothing-rung1-noncredit-image-build-record.md`](../../../docs/nothing-rung1-noncredit-image-build-record.md).
+
+## Rejected predecessor tuple and review disposition
+
+The prior source commit
+`c9266e908f32c43b488de58f5671c3736fb6e575` and image SHA-256
+`264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`
+are **void**. They are retained here only as the identity of a rejected image;
+they are not admissible substitutes for the corrected tuple.
+
+The independent review returned **`NOT READY`**. Its blocking finding was that
+the image embedded a 103-byte, six-entry
+`/expose-focaltech-touch-modules.load` with SHA-256
+`970d893a3b80c8321c15f3320cd798b07429ef7dd1e04a436e8df14366676b9d`,
+but `/expose-extra-modules/` staged only three of those named files. The other
+three were already present in the recovered D3 load list at positions 170, 147,
+and 14. Init would therefore look for unstaged files and was guaranteed to fail
+at the touch stage.
+
+The finding was acted on: commit
+`15ed5e7f280612baba22273bf2c6328003c364f6` removed the three redundant rows
+and corrected the payload comment, and the image and structural comparison
+were rebuilt. The corrected in-image list is 54 bytes, has SHA-256
+`090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5`,
+and names exactly the three modules staged under `/expose-extra-modules/`.
+That remediation does not carry the old review forward: the corrected tuple
+still requires a fresh independent review.
 
 ## Operative contract
 
@@ -58,7 +86,7 @@ from the current working tree. The detailed build record is
   `_a`. All three must be observed again before boot.
 - Payload actually built:
   `src/phase0/nothing-builtin-init/payload/expose-rung1-n-silver-exact-touch-target.rc`
-  at Expose commit `c9266e908f32c43b488de58f5671c3736fb6e575`.
+  at Expose commit `15ed5e7f280612baba22273bf2c6328003c364f6`.
 - Touch staging/load-order input actually built:
   `src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load`
   at that same commit.
@@ -108,7 +136,7 @@ input, not a claimed accepted-Plan slot or a substitute acceptance record.
 
 ### 2. Decision, profile, and source actually run — not satisfied
 
-LLP 0151, the named profile, Expose commit `c9266e9…`, Exact commit
+LLP 0151, the named profile, Expose commit `15ed5e7…`, Exact commit
 `fc8775a…`, and the built image are bound above. The remaining defect is the
 missing independent machine review of this exact final tuple. The owner's
 acceptance of the 13 comparison differences does not fill that role. Until a
@@ -159,14 +187,15 @@ lifecycle status of LLP 0151 or LLP 0157.
 
 ## Remaining freeze gate
 
-Exactly one pre-execution authorization gate remains: an independent machine
-review of the complete tuple above, the profile-specific ledger tool, and the
-attended runbook. The review must distinguish the owner's accepted comparison
-differences from its own review responsibility and return an explicit
-`READY`/`NOT READY` verdict. A `NOT READY` finding or identity mismatch keeps
-the profile disabled. An unqualified `READY` permits a mechanical review-record
-binding and frozen-state update; it does not satisfy the live gates in items
-3–5 ahead of time.
+Exactly one pre-execution authorization gate remains: a fresh independent
+machine review of the corrected complete tuple above, the profile-specific
+ledger tool, and the attended runbook. The previous review's `NOT READY`
+verdict was acted on but applies only to the void predecessor tuple. The fresh
+review must distinguish the owner's accepted comparison differences from its
+own review responsibility and return an explicit `READY`/`NOT READY` verdict.
+A `NOT READY` finding or identity mismatch keeps the profile disabled. An
+unqualified `READY` permits a mechanical review-record binding and frozen-state
+update; it does not satisfy the live gates in items 3–5 ahead of time.
 
 ## Owner handoff at the phone
 

@@ -5,10 +5,32 @@
 `N-CLEAR` lane)
 **Status:** image built and structurally compared. **Not yet run on a device.**
 
-The first boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
+The corrected boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
 rung 1, "tap the counter with a real finger." Produced by
 `tools/noncredit-boot-assembler` under the separated noncredit contract, not by
 the LLP 0137 qualification builder.
+
+## Rejected predecessor and acted-on review
+
+The image SHA-256
+`264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`
+built from Expose commit
+`c9266e908f32c43b488de58f5671c3736fb6e575` is **void**. It remains recorded
+only as a rejected predecessor and must not be used.
+
+Independent profile review returned **`NOT READY`** because that image embedded
+a 103-byte, six-entry `/expose-focaltech-touch-modules.load` (SHA-256
+`970d893a3b80c8321c15f3320cd798b07429ef7dd1e04a436e8df14366676b9d`)
+while staging only three named modules under `/expose-extra-modules/`. The
+other three were already loaded by the recovered D3 list at positions 170,
+147, and 14. The mismatch guaranteed failure when init looked for files absent
+from the image.
+
+The finding was acted on in commit
+`15ed5e7f280612baba22273bf2c6328003c364f6`, and both the image and comparison
+report were rebuilt. The corrected tuple has not received independent profile
+review, so that gate remains **UNSATISFIED**; the predecessor review does not
+carry forward.
 
 ## Artifact
 
@@ -16,14 +38,14 @@ the LLP 0137 qualification builder.
 | --- | --- |
 | Name | `n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img` |
 | Size | 100,663,296 bytes |
-| SHA-256 | `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f` |
+| SHA-256 | `cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5` |
 | Header | Android boot v4, `ramdisk_size=0` — initramfs compiled into the kernel |
 
 ## Bound identities
 
 | Input | Identity |
 | --- | --- |
-| Expose | `c9266e908f32c43b488de58f5671c3736fb6e575` (pristine, zero dirty) |
+| Expose | commit `15ed5e7f280612baba22273bf2c6328003c364f6`; tree `9996753965ff6f2da5f0cb3e9dbe1061f1d93a39` (pristine, zero dirty) |
 | Exact | `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` (pristine, zero dirty) |
 | Kernel source | `3637f4904cf55eb3e7eccb9d747d754a4e199740`, clean detached worktree |
 | Clang | `clang-r510928` build `11368308` — version string byte-identical to `acm-163`'s banner |
@@ -31,7 +53,7 @@ the LLP 0137 qualification builder.
 | Reviewed module list | `a3dee548fc3120f55bede4081351a540acd599554170959e3cffb3d104a52935` |
 | Stock signing cert | `901e3b8b…babb8`, matching the SHA recorded in LLP 0114 |
 | Golden reference | `exactphone163.img`, `0331cc6c…77ee` |
-| Comparison report | `f77eae263415c4328745fe4d09e601072114c5f8a52ac4976c988d083d4b9a70` |
+| Comparison report | `7de01039de003c51b677a550c8c4af32019187d46ecd72f1a8db9ab21775af6e` |
 | Comparison policy | `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
 
 ## The `acm-151` substitution
@@ -59,6 +81,9 @@ reconstruction.
 The owner blessed a three-module touch delta, carried separately in
 `/expose-focaltech-touch-modules.load` so the recovered contract stays visibly
 unmodified: `touchpanel_event_notify.ko`, `spi-msm-geni.ko`, `ft3683g.ko`.
+The corrected in-image file is 54 bytes with SHA-256
+`090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5`
+and names exactly those three staged modules.
 
 Ordering is load-bearing and satisfied by construction. `msm_drm.ko` is last in
 the recovered list, so appending touch after it guarantees the DRM panel exists
@@ -68,7 +93,9 @@ per [the FocalTech findings](./nothing-focaltech-touch-driver-findings.md).
 ## Comparison against `acm-163`
 
 `equivalent: false` — 193 explained, **13 unexplained**, 0 unused explanations.
-Each unexplained difference traces to a deliberate decision.
+The new report contains the **same 13 difference IDs** the owner reviewed and
+accepted; none was added, removed, or changed. Each traces to the same
+deliberate decision:
 
 | Difference | Why |
 | --- | --- |
@@ -119,4 +146,5 @@ Three defects that would have reached a device:
   source, historical predecessor, safety, evidence, fresh-identity, and
   profile-only closure bindings are recorded at
   `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. One pre-execution
-  gate remains: independent machine review of that exact final tuple.
+  gate remains: fresh independent machine review of this corrected exact
+  tuple. The `NOT READY` review of the void predecessor does not satisfy it.
