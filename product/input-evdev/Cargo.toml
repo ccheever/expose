@@ -1,0 +1,11 @@
+[package]
+name = "expose-input-evdev"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "expose_input_evdev"
+path = "src/lib.rs"
+
+[dependencies]
+expose-input = { path = "../input" }

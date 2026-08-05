@@ -27,6 +27,7 @@ expose-backend-drm-linux-sys = { path = "{{EXPOSE_ROOT}}/product/backend-drm-lin
 expose-backend-headless = { path = "{{EXPOSE_ROOT}}/product/backend-headless" }
 expose-backend-window = { path = "{{EXPOSE_ROOT}}/product/backend-window" }
 expose-input = { path = "{{EXPOSE_ROOT}}/product/input" }
+expose-input-evdev = { path = "{{EXPOSE_ROOT}}/product/input-evdev" }
 expose-metrics = { path = "{{EXPOSE_ROOT}}/product/metrics" }
 expose-scene = { path = "{{EXPOSE_ROOT}}/product/scene" }
 expose-semantics = { path = "{{EXPOSE_ROOT}}/product/semantics" }

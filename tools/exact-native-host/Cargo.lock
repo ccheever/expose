@@ -619,6 +619,7 @@ dependencies = [
  "expose-backend-window",
  "expose-exact-adapter",
  "expose-input",
+ "expose-input-evdev",
  "expose-metrics",
  "expose-scene",
  "expose-semantics",
@@ -632,6 +633,13 @@ name = "expose-input"
 version = "0.1.0"
 dependencies = [
  "expose-scene",
+]
+
+[[package]]
+name = "expose-input-evdev"
+version = "0.1.0"
+dependencies = [
+ "expose-input",
 ]
 
 [[package]]

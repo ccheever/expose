@@ -129,6 +129,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "expose-input-evdev"
+version = "0.1.0"
+dependencies = [
+ "expose-input",
+]
+
+[[package]]
 name = "expose-metrics"
 version = "0.1.0"
 

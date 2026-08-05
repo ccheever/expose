@@ -33,6 +33,11 @@ use expose_exact_adapter::{
     EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
 };
 use expose_input::{InputEvent, PointerEvent, PointerPhase};
+#[cfg(target_os = "linux")]
+use expose_input_evdev::{
+    parse_boolean_flag, parse_touch_wait_seconds, AbsoluteAxis, EvdevDecoder, EvdevDevice,
+    ReadBatch, TargetViewport, TouchTransformConfig, TouchWaitDiagnostics, TransformOptions,
+};
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Rect, SurfaceId};
 use serde_json::{json, Map, Value};
@@ -42,6 +47,15 @@ type Result<T> = std::result::Result<T, String>;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
+const TOUCH_EVDEV_ENV: &str = "EXPOSE_TOUCH_EVDEV";
+#[cfg(target_os = "linux")]
+const TOUCH_SWAP_AXES_ENV: &str = "EXPOSE_TOUCH_SWAP_AXES";
+#[cfg(target_os = "linux")]
+const TOUCH_INVERT_X_ENV: &str = "EXPOSE_TOUCH_INVERT_X";
+#[cfg(target_os = "linux")]
+const TOUCH_INVERT_Y_ENV: &str = "EXPOSE_TOUCH_INVERT_Y";
+#[cfg(target_os = "linux")]
+const TOUCH_WAIT_SECONDS_ENV: &str = "EXPOSE_TOUCH_WAIT_SECONDS";
 // @ref LLP 0151#routine-successor-transaction-binding — the routine retry
 // has a fresh process/unit namespace distinct from its consumed predecessor.
 const TRANSIENT_UNIT_ENV: &str = "EXPOSE_LLP0151_R4_TRANSIENT_UNIT";
@@ -164,6 +178,9 @@ impl ProcessIdentity {
 
 trait DrmFrameProof {
     fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()>;
+
+    #[cfg(target_os = "linux")]
+    fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport>;
 }
 
 #[cfg(target_os = "linux")]
@@ -394,6 +411,10 @@ fn compact_marker_text(value: &str) -> String {
 fn emit_stage0_marker(message: &str) {
     use std::os::unix::ffi::OsStrExt;
 
+    unsafe extern "C" {
+        fn write(fd: std::os::raw::c_int, bytes: *const std::ffi::c_void, count: usize) -> isize;
+    }
+
     let Some(fd) = env::var_os("EXPOSE_STAGE0_ACM_FD").and_then(|value| {
         std::str::from_utf8(value.as_bytes())
             .ok()?
@@ -407,10 +428,24 @@ fn emit_stage0_marker(message: &str) {
     }
     let line = format!("EXACTPHONE {message}\n");
     // SAFETY: the inherited stage0 fd remains owned by the parent payload
-    // runner; this is one bounded best-effort telemetry write and does not
-    // close or transfer ownership of it.
-    unsafe {
-        libc::write(fd, line.as_ptr().cast(), line.len());
+    // runner. Writes borrow it without closing or transferring ownership.
+    let mut written = 0;
+    while written < line.len() {
+        let result = unsafe {
+            write(
+                fd,
+                line.as_ptr().add(written).cast(),
+                line.len() - written,
+            )
+        };
+        if result > 0 {
+            written += result as usize;
+            continue;
+        }
+        if result < 0 && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+            continue;
+        }
+        break;
     }
 }
 
@@ -418,6 +453,22 @@ fn emit_stage0_marker(message: &str) {
 impl DrmFrameProof for DrmProof {
     fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
         DrmProof::present_and_prove(self, label, source)
+    }
+
+    fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport> {
+        let presenter = self
+            .presenter
+            .as_ref()
+            .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
+        let mode_width = presenter.config().mode_width();
+        let mode_height = presenter.config().mode_height();
+        TargetViewport::centered(
+            mode_width as f32,
+            mode_height as f32,
+            source.width as f32,
+            source.height as f32,
+        )
+        .map_err(|error| format!("invalid centered DRM touch viewport: {error}"))
     }
 }
 
@@ -519,6 +570,163 @@ fn parse_stage0_hold(value: &str) -> Result<u64> {
         return Err("stage0 DRM hold must be between 45 and 120 seconds".into());
     }
     Ok(seconds)
+}
+
+#[cfg(target_os = "linux")]
+fn touch_transform_flag(name: &str) -> Result<bool> {
+    let value = env::var_os(name);
+    parse_boolean_flag(value.as_deref()).map_err(|error| format!("{name} {error}"))
+}
+
+#[cfg(target_os = "linux")]
+fn touch_wait_seconds() -> Result<u64> {
+    let value = env::var_os(TOUCH_WAIT_SECONDS_ENV);
+    parse_touch_wait_seconds(value.as_deref())
+        .map_err(|error| format!("{TOUCH_WAIT_SECONDS_ENV} {error}"))
+}
+
+#[cfg(target_os = "linux")]
+fn touch_timeout_failure(diagnostics: &TouchWaitDiagnostics, started: Instant) -> String {
+    let marker = diagnostics.timeout_marker(started.elapsed());
+    emit_stage0_marker(&marker);
+    format!("touch evdev wait timed out; {marker}")
+}
+
+#[cfg(target_os = "linux")]
+fn read_real_touch_down(
+    path: PathBuf,
+    drm: Option<&dyn DrmFrameProof>,
+    source: &Frame,
+) -> Result<InputEvent> {
+    let device = EvdevDevice::open(&path)
+        .map_err(|error| format!("cannot open touch evdev {}: {error}", path.display()))?;
+    let raw_x = device
+        .query_axis_range(AbsoluteAxis::MultitouchX)
+        .map_err(|error| {
+            format!(
+                "cannot query ABS_MT_POSITION_X range from {}: {error}",
+                path.display()
+            )
+        })?;
+    let raw_y = device
+        .query_axis_range(AbsoluteAxis::MultitouchY)
+        .map_err(|error| {
+            format!(
+                "cannot query ABS_MT_POSITION_Y range from {}: {error}",
+                path.display()
+            )
+        })?;
+    let options = TransformOptions {
+        swap_axes: touch_transform_flag(TOUCH_SWAP_AXES_ENV)?,
+        invert_x: touch_transform_flag(TOUCH_INVERT_X_ENV)?,
+        invert_y: touch_transform_flag(TOUCH_INVERT_Y_ENV)?,
+    };
+    let viewport = drm.map(|proof| proof.touch_viewport(source)).transpose()?;
+    let transform = TouchTransformConfig {
+        raw_x,
+        raw_y,
+        logical_width: WIDTH as f32,
+        logical_height: HEIGHT as f32,
+        options,
+        viewport,
+    }
+    .build()
+    .map_err(|error| format!("invalid touch coordinate transform: {error}"))?;
+    let wait_seconds = touch_wait_seconds()?;
+    let wait_limit = Duration::from_secs(wait_seconds);
+    let mut reader = device.into_reader(EvdevDecoder::new(transform));
+    emit_stage0_marker(&format!(
+        "touch=waiting evdev={} wait_seconds={} raw_x={}..{} raw_y={}..{} swap_axes={} invert_x={} invert_y={}",
+        compact_marker_text(&path.display().to_string()),
+        wait_seconds,
+        raw_x.min,
+        raw_x.max,
+        raw_y.min,
+        raw_y.max,
+        options.swap_axes,
+        options.invert_x,
+        options.invert_y,
+    ));
+
+    let started = Instant::now();
+    let deadline = started
+        .checked_add(wait_limit)
+        .ok_or_else(|| "touch wait deadline overflowed".to_owned())?;
+    let mut diagnostics = TouchWaitDiagnostics::default();
+    loop {
+        let mut pointer_down = None;
+        let batch = match reader.read_once_until(deadline, |event| {
+            if diagnostics.observe_pointer_event(event, WIDTH as f32, HEIGHT as f32)
+                && pointer_down.is_none()
+            {
+                pointer_down = Some(event);
+            }
+        }) {
+            Ok(batch) => batch,
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                return Err(touch_timeout_failure(&diagnostics, started));
+            }
+            Err(error) => return Err(format!("touch evdev wait/read failed: {error}")),
+        };
+        match batch {
+            ReadBatch::Data(summary) => {
+                diagnostics.observe_feed(summary);
+                if summary.resync_required {
+                    if !reader.stream().decoder().can_resynchronize() {
+                        continue;
+                    }
+                    let active_contacts = match reader.resynchronize_from_device_until(deadline) {
+                        Ok(active_contacts) => active_contacts,
+                        Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                            return Err(touch_timeout_failure(&diagnostics, started));
+                        }
+                        Err(error) => {
+                            return Err(format!("touch evdev SYN_DROPPED resync failed: {error}"));
+                        }
+                    };
+                    diagnostics.observe_resynchronization(active_contacts);
+                    emit_stage0_marker(&format!(
+                        "touch=resynchronized active_contacts={active_contacts}",
+                    ));
+                    continue;
+                }
+                if summary.protocol_a_fallback {
+                    emit_stage0_marker("touch=protocol-a-fallback primary_contact=first-reported");
+                }
+                if summary.malformed_events != 0 {
+                    emit_stage0_marker(&format!(
+                        "touch=malformed-events count={} total={} action=ignored",
+                        summary.malformed_events, diagnostics.malformed_events,
+                    ));
+                }
+            }
+            ReadBatch::EndOfFile { trailing_bytes } => {
+                return Err(if trailing_bytes == 0 {
+                    "touch evdev reached EOF before a pointer-down frame".into()
+                } else {
+                    format!(
+                        "touch evdev reached EOF with {trailing_bytes} byte(s) of a partial input_event"
+                    )
+                });
+            }
+        }
+        if let Some(pointer) = pointer_down {
+            emit_stage0_marker(&format!(
+                "touch=down logical_x={:.3} logical_y={:.3}",
+                pointer.x, pointer.y,
+            ));
+            return Ok(InputEvent::Pointer(pointer));
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn read_real_touch_down(
+    _path: PathBuf,
+    _drm: Option<&dyn DrmFrameProof>,
+    _source: &Frame,
+) -> Result<InputEvent> {
+    Err("EXPOSE_TOUCH_EVDEV is available only on Linux".into())
 }
 
 #[cfg(not(target_env = "musl"))]
@@ -2015,11 +2223,14 @@ fn run_automated_transaction(
         .dump();
 
     let button = initial_candidate.button_rect;
-    let input = InputEvent::Pointer(PointerEvent {
-        x: button.x + button.w / 2.0,
-        y: button.y + button.h / 2.0,
-        phase: PointerPhase::Down,
-    });
+    let input = match env::var_os(TOUCH_EVDEV_ENV) {
+        Some(path) => read_real_touch_down(PathBuf::from(path), drm.as_deref(), &initial_frame)?,
+        None => InputEvent::Pointer(PointerEvent {
+            x: button.x + button.w / 2.0,
+            y: button.y + button.h / 2.0,
+            phase: PointerPhase::Down,
+        }),
+    };
     let intent = adapter
         .begin_pointer_activation(input)
         .map_err(|error| format!("Expose pointer routing failed: {error}"))?;
