@@ -9,8 +9,8 @@ SHA-256 `0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee`
 ## Result
 
 **Exact rendered on the Nothing Phone (4a) Pro's built-in panel, through Linux
-DRM/KMS, with no Android userspace in the pixel path.** The owner observed
-`Count: 0` and then `Count: 1` on the physical display.
+DRM/KMS, with no Android userspace in the pixel path.** The owner observed and
+**photographed** `Count: 0` and then `Count: 1` on the physical display.
 
 Instrument record, complete and without failures:
 
@@ -96,7 +96,11 @@ so in its own telemetry.
 - **Rail forcing is a diagnostic, not the stock sequence.** What stock does to
   open these rails, and when, remains unknown. A real system needs that
   sequence, not a helper module holding them open.
-- No photograph was captured; this is owner observation plus instrument record.
+- **Photographed.** The owner captured both states on the built-in panel:
+  `COUNT: 0` and `COUNT: 1`, each showing the `INCREMENT` button, with the
+  320x240 viewport visible in the lower-left region of the 1260x2800 display
+  consistent with the composited offset (470,1280). Photographic evidence plus
+  owner observation plus the instrument record all agree.
 
 ## Honest notes
 
