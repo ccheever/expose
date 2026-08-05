@@ -327,6 +327,63 @@ class InspectAndCompareTests(unittest.TestCase):
 
 
 class AssemblerTests(unittest.TestCase):
+    def test_structure_rejection_names_every_non_root_owned_entry(self) -> None:
+        manifest = mock.Mock()
+        manifest.marker.return_value = {"schema_version": 1}
+        manifest.cmdline.return_value = ("rdinit=/expose-init",)
+        manifest.initramfs = ()
+        marker_bytes = TOOL.canonical_json(manifest.marker())
+        marker = {
+            "gid": 0,
+            "kind": "file",
+            "mode": "0444",
+            "nlink": 1,
+            "path": TOOL.MARKER_PATH,
+            "sha256": hashlib.sha256(marker_bytes).hexdigest(),
+            "size": len(marker_bytes),
+            "uid": 0,
+        }
+        inspection = {
+            "boot_header": {
+                "cmdline_tokens": ["rdinit=/expose-init"],
+                "header_version": 4,
+                "ramdisk_size": 0,
+            },
+            "initramfs": {
+                "entries": [
+                    marker,
+                    {
+                        "gid": 0,
+                        "kind": "directory",
+                        "mode": "0755",
+                        "nlink": 2,
+                        "path": "/builder-uid",
+                        "size": 0,
+                        "uid": 1000,
+                    },
+                    {
+                        "gid": 1000,
+                        "kind": "directory",
+                        "mode": "0755",
+                        "nlink": 2,
+                        "path": "/builder-gid",
+                        "size": 0,
+                        "uid": 0,
+                    },
+                ]
+            },
+        }
+
+        with self.assertRaises(TOOL.ContractError) as raised:
+            TOOL.verify_assembled_structure(manifest, inspection)
+
+        message = str(raised.exception)
+        self.assertIn("non-root-owned entries", message)
+        self.assertIn('"path":"/builder-uid"', message)
+        self.assertIn('"path":"/builder-gid"', message)
+        self.assertIn('"uid":1000', message)
+        self.assertIn('"gid":1000', message)
+
     def test_structure_rejection_reports_marker_field_differences(self) -> None:
         manifest = mock.Mock()
         manifest.marker.return_value = {"schema_version": 1}

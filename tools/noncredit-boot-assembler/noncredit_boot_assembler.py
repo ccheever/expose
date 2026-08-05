@@ -1389,6 +1389,18 @@ def verify_assembled_structure(
     if tuple(header["cmdline_tokens"]) != manifest.cmdline():
         reject("assembled image command line differs from the declared plus generated tokens")
     entries = entry_map(inspection)
+    non_root_entries = [
+        {"gid": row["gid"], "path": row["path"], "uid": row["uid"]}
+        for row in inspection["initramfs"]["entries"]
+        if row["uid"] != 0 or row["gid"] != 0
+    ]
+    if non_root_entries:
+        reject(
+            "assembled built-in initramfs contains non-root-owned entries: "
+            + canonical_json({"offending_entries": non_root_entries})
+            .decode("ascii")
+            .strip()
+        )
     marker = entries.get(MARKER_PATH)
     marker_bytes = canonical_json(manifest.marker())
     expected_marker = {

@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v6"
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v7"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -974,13 +974,31 @@ leaf_body() {
 }
 
 assembly_check() {
+    local assembler="$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py"
     [ -s "$CANDIDATE_IMAGE" ] || return 1
     [ -s "$RUN_ROOT/candidate-image.sha256" ] || return 1
     [ -s "$DECLARED_MANIFEST" ] || return 1
     [ -s "$INPUT_PLAN" ] || return 1
     (cd / && sha256sum -c "$RUN_ROOT/candidate-image.sha256") >/dev/null
-    python3 "$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py" \
-        validate --manifest "$DECLARED_MANIFEST" >/dev/null
+    python3 "$assembler" validate --manifest "$DECLARED_MANIFEST" >/dev/null
+    python3 "$assembler" inspect --image "$CANDIDATE_IMAGE" | python3 -c '
+import json
+import sys
+
+inspection = json.load(sys.stdin)
+offending = [
+    {"gid": row["gid"], "path": row["path"], "uid": row["uid"]}
+    for row in inspection["initramfs"]["entries"]
+    if row["uid"] != 0 or row["gid"] != 0
+]
+if offending:
+    print(
+        "ERROR: assembled built-in initramfs contains non-root-owned entries: "
+        + json.dumps({"offending_entries": offending}, sort_keys=True, separators=(",", ":")),
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+'
 }
 
 generate_declared_manifest() {

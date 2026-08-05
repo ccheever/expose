@@ -303,6 +303,7 @@ fi
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     require_dir "$BUILTIN_INITRAMFS_DIR"
     require_command find
+    require_command id
     require_command sort
     require_command xargs
 fi
@@ -387,6 +388,12 @@ BOOT_RAMDISK_SHA256=""
 BOOT_RAMDISK_SIZE=""
 BUILTIN_INITRAMFS_MANIFEST="$OUT_DIR/builtin-initramfs.manifest"
 BUILTIN_INITRAMFS_MANIFEST_SHA256=""
+BUILTIN_INITRAMFS_ROOT_UID=""
+BUILTIN_INITRAMFS_ROOT_GID=""
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    BUILTIN_INITRAMFS_ROOT_UID="$(id -u)"
+    BUILTIN_INITRAMFS_ROOT_GID="$(id -g)"
+fi
 STOCK_KMI_TRACE_PATCH_FILE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-sig-ok-trace.patch"
 STOCK_KMI_TRACE_PATCH_SHA256=""
 STOCK_KMI_EMERGENCY_RECORD_PATCH_FILE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-emergency-record.patch"
@@ -691,6 +698,7 @@ if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     echo "  builtin_initramfs: $BUILTIN_INITRAMFS_DIR"
     echo "  builtin_initramfs_manifest: $BUILTIN_INITRAMFS_MANIFEST"
     echo "  builtin_initramfs_manifest_sha256: $BUILTIN_INITRAMFS_MANIFEST_SHA256"
+    echo "  builtin_initramfs_root_map: $BUILTIN_INITRAMFS_ROOT_UID:$BUILTIN_INITRAMFS_ROOT_GID -> 0:0"
 fi
 if [ -n "${BOOT_CMDLINE_APPEND:-}" ]; then
     echo "  boot_cmdline_append: $BOOT_CMDLINE_APPEND"
@@ -810,8 +818,8 @@ fi
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --enable BLK_DEV_INITRD
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-str INITRAMFS_SOURCE "$BUILTIN_INITRAMFS_DIR"
-    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_UID 0
-    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_GID 0
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_UID "$BUILTIN_INITRAMFS_ROOT_UID"
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_GID "$BUILTIN_INITRAMFS_ROOT_GID"
 fi
 
 if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then
@@ -852,12 +860,24 @@ export KBUILD_BUILD_TIMESTAMP="$KERNEL_BUILD_TIMESTAMP"
 echo "Preparing kernel config"
 make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig >/dev/null
 
-if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ] &&
-        ! grep -Fqx "CONFIG_INITRAMFS_SOURCE=\"$BUILTIN_INITRAMFS_DIR\"" "$KERNEL_OUT/.config"; then
-    echo "ERROR: final CONFIG_INITRAMFS_SOURCE does not name the requested built-in initramfs directory" >&2
-    echo "  expected: CONFIG_INITRAMFS_SOURCE=\"$BUILTIN_INITRAMFS_DIR\"" >&2
-    sed -n '/^CONFIG_INITRAMFS_SOURCE=/p' "$KERNEL_OUT/.config" >&2
-    exit 1
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    if ! grep -Fqx "CONFIG_INITRAMFS_SOURCE=\"$BUILTIN_INITRAMFS_DIR\"" "$KERNEL_OUT/.config"; then
+        echo "ERROR: final CONFIG_INITRAMFS_SOURCE does not name the requested built-in initramfs directory" >&2
+        echo "  expected: CONFIG_INITRAMFS_SOURCE=\"$BUILTIN_INITRAMFS_DIR\"" >&2
+        sed -n '/^CONFIG_INITRAMFS_SOURCE=/p' "$KERNEL_OUT/.config" >&2
+        exit 1
+    fi
+    for expected_config in \
+        "CONFIG_INITRAMFS_ROOT_UID=$BUILTIN_INITRAMFS_ROOT_UID" \
+        "CONFIG_INITRAMFS_ROOT_GID=$BUILTIN_INITRAMFS_ROOT_GID"; do
+        if ! grep -Fqx "$expected_config" "$KERNEL_OUT/.config"; then
+            config_key="${expected_config%%=*}"
+            echo "ERROR: final $config_key does not map the effective builder identity to root" >&2
+            echo "  expected: $expected_config" >&2
+            sed -n "/^${config_key}=/p" "$KERNEL_OUT/.config" >&2
+            exit 1
+        fi
+    done
 fi
 
 echo "Kernel config summary:"
@@ -1244,6 +1264,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "builtin_initramfs_dir=${BUILTIN_INITRAMFS_DIR:-}"
     echo "builtin_initramfs_manifest=${BUILTIN_INITRAMFS_DIR:+$BUILTIN_INITRAMFS_MANIFEST}"
     echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
+    echo "builtin_initramfs_root_uid=$BUILTIN_INITRAMFS_ROOT_UID"
+    echo "builtin_initramfs_root_gid=$BUILTIN_INITRAMFS_ROOT_GID"
     echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
@@ -1313,6 +1335,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "builtin_initramfs_dir=${BUILTIN_INITRAMFS_DIR:-}"
     echo "builtin_initramfs_manifest=${BUILTIN_INITRAMFS_DIR:+$BUILTIN_INITRAMFS_MANIFEST}"
     echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
+    echo "builtin_initramfs_root_uid=$BUILTIN_INITRAMFS_ROOT_UID"
+    echo "builtin_initramfs_root_gid=$BUILTIN_INITRAMFS_ROOT_GID"
     echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "replacement_kernel_module_symvers_lines=$MODULE_SYMVERS_LINES"
