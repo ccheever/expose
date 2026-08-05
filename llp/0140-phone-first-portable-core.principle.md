@@ -17,6 +17,20 @@
 > waive LLP 0142's zero-contamination ledger; only an Accepted superseding
 > architecture RFC can. Reconciliation at activation includes LLP 0142.
 
+> **Ordering decided 2026-08-05.** Charlie: "portability first." The relative
+> ordering this Principle deliberately left open — portability (Expose running
+> natively on desktop-class hardware, separate install) versus convergence (the
+> phone driving a desktop session when docked, the LLP 0099 scenario) — is
+> resolved in favour of **portability**. Convergence is not cancelled; it is
+> sequenced behind. This closes the question §Summary commitment 2 reserved for
+> a trigger-time Decision, and the engineering asymmetry recorded there is now
+> historical rationale rather than an open input. It does **not** by itself
+> activate this Principle: the reconciliation prerequisites in §Enforcement,
+> including LLP 0138's product-channel Decision, still bind, so this document
+> stays in `Review` until those are met. It also authorizes no desktop work —
+> all effort remains on the phone under LLP 0157 and the Nothing-primary
+> targeting recorded in LLP 0154 and LLP 0155.
+
 ## Summary
 
 The principle, in one statement:
