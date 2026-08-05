@@ -302,6 +302,25 @@ class InspectAndCompareTests(unittest.TestCase):
 
 
 class AssemblerTests(unittest.TestCase):
+    def test_touch_delta_and_comparison_policy_name_the_same_modules(self) -> None:
+        repository_root = TOOL_PATH.resolve().parents[2]
+        touch_list = (
+            repository_root
+            / "src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load"
+        ).read_text(encoding="ascii").splitlines()
+        policy = json.loads(
+            (TOOL_PATH.parent / "acm-163-comparison-policy.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        prefix = "initramfs.added:/expose-extra-modules/"
+        policy_modules = sorted(
+            row["difference_id"].removeprefix(prefix)
+            for row in policy["explanations"]
+            if row["difference_id"].startswith(prefix)
+        )
+        self.assertEqual(policy_modules, sorted(touch_list))
+
     def test_module_list_rejects_ambiguous_or_malformed_rows(self) -> None:
         valid = b"msm_drm.ko\tmsm_drm\tdsi_display0=fixture:\n"
         rows = TOOL.parse_module_load_list(valid, "fixture")
@@ -368,6 +387,11 @@ class AssemblerTests(unittest.TestCase):
                 (display_module, b"fixture-module"),
             ):
                 path.write_bytes(data)
+            module_metadata: dict[str, Path] = {}
+            for name in sorted(TOOL.MODULE_ROOT_METADATA_ALLOWLIST):
+                path = inputs / name
+                path.write_bytes(f"fixture {name}\n".encode("ascii"))
+                module_metadata[name] = path
             stock.write_bytes(
                 make_boot_with_kernel(
                     b"Linux version 6.6.92-stock #1 SMP\nstock-kernel-without-expose-init",
@@ -424,6 +448,14 @@ class AssemblerTests(unittest.TestCase):
                         {"source": pinned(module_list), "destination": "/expose-modules.load", "mode": "0444"},
                         {"source": pinned(display_module), "destination": "/lib/modules/msm_drm.ko", "mode": "0444"},
                     ]
+                    + [
+                        {
+                            "source": pinned(module_metadata[name]),
+                            "destination": f"/lib/modules/{name}",
+                            "mode": "0444",
+                        }
+                        for name in sorted(module_metadata)
+                    ]
                 },
                 "boot": {
                     "header_version": 4,
@@ -450,6 +482,23 @@ class AssemblerTests(unittest.TestCase):
             unhashed_path.write_text(json.dumps(unhashed), encoding="utf-8")
             with self.assertRaisesRegex(TOOL.ContractError, "keys differ"):
                 TOOL.validate_manifest(unhashed_path)
+
+            unknown_metadata = inputs / "modules.unrecognized"
+            unknown_metadata.write_bytes(b"must remain rejected\n")
+            unknown_manifest = json.loads(json.dumps(manifest))
+            unknown_manifest["initramfs"]["entries"].append(
+                {
+                    "source": pinned(unknown_metadata),
+                    "destination": "/lib/modules/modules.unrecognized",
+                    "mode": "0444",
+                }
+            )
+            unknown_path = root / "unknown-module-root-input.json"
+            unknown_path.write_text(json.dumps(unknown_manifest), encoding="utf-8")
+            with self.assertRaisesRegex(
+                TOOL.ContractError, r"unknown=.*modules\.unrecognized"
+            ):
+                TOOL.validate_manifest(unknown_path)
             output = root / "output"
 
             def fake_builder(validated, output_dir, initramfs_root):
@@ -471,6 +520,9 @@ class AssemblerTests(unittest.TestCase):
             self.assertFalse((output / ".kernel-build" / "boot.img").exists())
             inspection = TOOL.inspect_boot_image(image_path)
             marker = TOOL.entry_map(inspection)[TOOL.MARKER_PATH]
+            inspected_entries = TOOL.entry_map(inspection)
+            for name in TOOL.MODULE_ROOT_METADATA_ALLOWLIST:
+                self.assertIn(f"/lib/modules/{name}", inspected_entries)
             marker_bytes = (output / "noncredit-image-marker.json").read_bytes()
             self.assertEqual(marker["sha256"], hashlib.sha256(marker_bytes).hexdigest())
             self.assertEqual(

@@ -29,13 +29,15 @@ MF_STOCK_BOOT=/home/ccheever/expose-build/firmware/nothing-4a-pro/archive/Frogge
 MF_GOLDEN_IMAGE=/home/ccheever/vblank-run/exactphone163.img
 MF_SYSTEM_TRUSTED_KEYS=/home/ccheever/expose-build/firmware/nothing-4a-pro/module-signing-certs/from-stock-kernel/cert-00-020a9b00.pem
 
-MF_D3_MODULE_LIST=FILL_IN_REVIEWED_expose-modules.load
+MF_D3_MODULE_LIST=/home/ccheever/n-silver-rung1/reviewed/expose-modules.tsv
 MF_D3_MODULE_DIR=FILL_IN_REVIEWED_D3_MODULE_CLOSURE_DIRECTORY
 MF_D3_AUX_INPUTS=FILL_IN_REVIEWED_D3_AUX_TSV
 ```
 
-`MF_D3_MODULE_LIST`, `MF_D3_MODULE_DIR`, and `MF_D3_AUX_INPUTS` remain hard
-requirements. The owner authorization substitutes only the `acm-151` config
+`MF_D3_MODULE_LIST` is the reviewed three-field
+`filename<TAB>module_name<TAB>arguments` TSV. `MF_D3_MODULE_LIST`,
+`MF_D3_MODULE_DIR`, and `MF_D3_AUX_INPUTS` remain hard requirements. The owner
+authorization substitutes only the `acm-151` config
 and ABI symbollist for the unavailable `acm-163` pair; it does not authorize
 reconstructing the reviewed D3 plans. The auxiliary TSV may be empty, but the
 reviewed empty file must exist. Its source paths are copied read-only and

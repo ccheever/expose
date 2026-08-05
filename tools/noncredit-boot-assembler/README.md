@@ -120,11 +120,14 @@ qualification loader. `module_loading` must name `/expose-modules.load` and
 `/lib/modules`. The list is ASCII TSV with exactly three fields per row:
 `filename`, kernel module name, and module arguments (which may be empty). The
 assembler requires every listed `.ko` to be a hash-pinned initramfs input,
-rejects any extra file under `/lib/modules`, and binds the list digest/count
-into the marker, boot arguments, and evidence. `/expose-rc` must emit the
-marker first and invoke `load-noncredit-module-list` second. That loader stops
-at the first malformed/missing module or kernel refusal, records filename,
-module name, and errno, and calls `finit_module` only with flags `0`.
+and rejects every unlisted file under `/lib/modules` except the exact named
+metadata allowlist: `modules.alias`, `modules.blocklist`, `modules.dep`,
+`modules.load`, and `modules.softdep`. Those metadata files are inputs but are
+not module-load rows. The assembler binds the list digest/count into the
+marker, boot arguments, and evidence. `/expose-rc` must emit the marker first
+and invoke `load-noncredit-module-list` second. That loader stops at the first
+malformed/missing module or kernel refusal, records filename, module name, and
+errno, and calls `finit_module` only with flags `0`.
 
 ## Structural equivalence
 
@@ -161,6 +164,9 @@ PYTHONDONTWRITEBYTECODE=1 \
   python3 tools/noncredit-boot-assembler/test_noncredit_boot_assembler.py
 ```
 
-Fixtures cover raw and embedded-gzip initramfs extraction, metadata-insensitive
-comparison, exact explanation accounting, duplicate-key rejection, staging,
-positive marker readback, and the distinct final artifact name.
+Fixtures cover raw and embedded-gzip initramfs extraction, comparison metadata
+handling, exact explanation accounting, duplicate-key rejection, the fixed
+modprobe-metadata allowlist (with arbitrary module-root files still rejected),
+staging, positive marker readback, and the distinct final artifact name. The
+unattended runner's `--self-test` also exercises the empty auxiliary-plan file
+contract through the same file predicate used by preflight and resume checks.

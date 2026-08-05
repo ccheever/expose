@@ -55,6 +55,16 @@ COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 NAME_RE = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,126}[a-z0-9])?\Z")
 BUILD_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 PROBE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+# @ref docs/nothing-rung1-n-silver-build-manifest.md#required-initramfs-contents — only named metadata bypasses ordered module membership.
+MODULE_ROOT_METADATA_ALLOWLIST = frozenset(
+    {
+        "modules.alias",
+        "modules.blocklist",
+        "modules.dep",
+        "modules.load",
+        "modules.softdep",
+    }
+)
 
 
 class ContractError(RuntimeError):
@@ -671,16 +681,23 @@ def validate_manifest(path: Path) -> ValidatedManifest:
     expected_module_paths = {
         f"{module_root}/{row.filename}" for row in module_rows
     }
+    allowed_metadata_paths = {
+        f"{module_root}/{filename}" for filename in MODULE_ROOT_METADATA_ALLOWLIST
+    }
     declared_module_paths = {
         entry.destination
         for entry in inputs
         if entry.destination.startswith(module_root + "/")
     }
-    if declared_module_paths != expected_module_paths:
+    missing_module_paths = expected_module_paths - declared_module_paths
+    unknown_module_paths = (
+        declared_module_paths - expected_module_paths - allowed_metadata_paths
+    )
+    if missing_module_paths or unknown_module_paths:
         reject(
             "declared module-root inputs differ from the ordered module list: "
-            f"missing={sorted(expected_module_paths - declared_module_paths)}, "
-            f"unknown={sorted(declared_module_paths - expected_module_paths)}"
+            f"missing={sorted(missing_module_paths)}, "
+            f"unknown={sorted(unknown_module_paths)}"
         )
     expected_loader_command = (
         f"load-noncredit-module-list d3_display_closure "

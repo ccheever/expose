@@ -86,24 +86,12 @@
       "reason": "Rung 1 declares the fixed post-panel FocalTech dependency and driver load order as an additional input."
     },
     {
-      "difference_id": "initramfs.added:/expose-extra-modules/panel_event_notifier.ko",
-      "reason": "Rung 1 stages the touch panel notifier dependency for the explicit post-panel touch chain."
-    },
-    {
       "difference_id": "initramfs.added:/expose-extra-modules/touchpanel_event_notify.ko",
       "reason": "Rung 1 stages the touch event notifier dependency for the explicit post-panel touch chain."
     },
     {
-      "difference_id": "initramfs.added:/expose-extra-modules/hapticdrv.ko",
-      "reason": "Rung 1 stages the bootinfo dependency but does not claim or exercise the deferred haptic rung."
-    },
-    {
       "difference_id": "initramfs.added:/expose-extra-modules/spi-msm-geni.ko",
       "reason": "Rung 1 stages the SE8 SPI supplier before attempting the FocalTech touch driver."
-    },
-    {
-      "difference_id": "initramfs.added:/expose-extra-modules/bootinfo.ko",
-      "reason": "Rung 1 stages the bootinfo dependency before attempting the FocalTech touch driver."
     },
     {
       "difference_id": "initramfs.added:/expose-extra-modules/ft3683g.ko",

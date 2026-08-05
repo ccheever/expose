@@ -32,8 +32,8 @@ valid overnight deliverable even when it fails policy.
 | `/expose-drm-probe` | `drm-probe` | static `aarch64-unknown-linux-musl`, no `PT_INTERP` |
 | `/expose-exact-native-host-gate` | Exact integration | static `aarch64-unknown-linux-musl`, no `PT_INTERP` |
 | `/expose-extra-modules/expose_sgm_force_regulators.ko` | source-kernel external-module build | same helper/policy as D3 |
-| `/expose-extra-modules/{panel_event_notifier,touchpanel_event_notify,hapticdrv,spi-msm-geni,bootinfo,ft3683g}.ko` | `2603231635` archive | exact hashes below; staged, not force-loaded |
-| `/expose-focaltech-touch-modules.load` | tracked staging/load-order list | exact six entries below |
+| `/expose-extra-modules/{touchpanel_event_notify,spi-msm-geni,ft3683g}.ko` | `2603231635` archive | exact hashes below; staged touch delta, not force-loaded |
+| `/expose-focaltech-touch-modules.load` | tracked staging/load-order list | exact three-entry delta below |
 
 `/expose-modules.load` and the exact `/lib/modules/*.ko` inventory are declared
 inputs. The list is ASCII TSV: filename, kernel module name, and arguments,
@@ -43,15 +43,19 @@ necessity audit. In particular,
 `msm_drm` and the RM69260 panel must have completed before `/expose-tool`
 inserts `ft3683g`.
 
+The only non-module files permitted immediately under `/lib/modules` are the
+fixed modprobe metadata allowlist: `modules.alias`, `modules.blocklist`,
+`modules.dep`, `modules.load`, and `modules.softdep`. Any subset may be declared
+as auxiliary inputs; any other path under the module root must still correspond
+to an ordered `.ko` row or assembly fails.
+
 `ft3683g.ko` is absent from N-SILVER's recovery `vendor_boot`; it lives in
 `vendor_dlkm`. Therefore a builder that copies only the D3 recovery ramdisk
 cannot make this run. It must explicitly copy `ft3683g.ko` from the extracted
-`vendor_dlkm` archive into `/expose-extra-modules`. The three direct
-dependencies—`panel_event_notifier`, `touchpanel_event_notify`, and
-`bootinfo`—were already in the D3 recovery set; so were `hapticdrv` (the
-`bootinfo` dependency) and `spi-msm-geni` (the SE8 bus supplier). They are
-still staged here so the fixed loader can make and report an exact decision if
-any one was not already present.
+`vendor_dlkm` archive into `/expose-extra-modules`. The early D3 closure already
+supplies `panel_event_notifier`, `hapticdrv`, and `bootinfo`. The separate
+payload-time delta therefore contains only `touchpanel_event_notify`,
+`spi-msm-geni` (the SE8 bus supplier), and `ft3683g`.
 
 The separate `/expose-focaltech-touch-modules.load` file records the staged
 touch chain's dependency order; it must **not** be appended to the early D3
@@ -79,7 +83,7 @@ export KERNEL_CONFIG=/absolute/pinned/acm-151-kernel.config
 export ABI_SYMLIST=/absolute/pinned/acm-151-abi_symbollist.raw
 export CLANG_DIR=/absolute/pinned/clang-r510928
 export SYSTEM_TRUSTED_KEYS=/absolute/pinned/acm-163-stock-cert.pem
-export D3_MODULE_LIST=/absolute/reviewed/expose-modules.load
+export D3_MODULE_LIST=/absolute/reviewed/expose-modules.tsv
 export D3_MODULE_DIR=/absolute/materialized/d3-module-closure
 export D3_AUX_INPUTS=/absolute/reviewed/d3-aux-initramfs-inputs.tsv
 export NONCREDIT_BUILD_ROOT=/absolute/existing/expose-build-root
@@ -89,13 +93,15 @@ export KBUILD_BUILD_TIMESTAMP='Sat Aug 16 00:04:49 UTC 2025'
 ```
 
 `D3_MODULE_LIST` is not recovered shell history. It is the reviewed ordered
-runtime contract for the new image class. Each filename must resolve to one
+runtime contract for the new image class, encoded as
+`filename<TAB>module_name<TAB>arguments`. Each filename must resolve to one
 plain file in `D3_MODULE_DIR`; the SGM helper row must name the newly built
 helper and preserve its reviewed arguments. `D3_AUX_INPUTS` is zero or more
 tab-separated `absolute-source`, `runtime-destination`, `mode` rows for
-non-module D3 necessities such as firmware. No row may point inside the Expose
-checkout to vendor bytes. Missing either D3 review artifact is a build blocker;
-the assembler will not derive or default it.
+non-module D3 necessities such as firmware and the named modprobe metadata.
+The reviewed file must exist but may be zero bytes. No row may point inside the
+Expose checkout to vendor bytes. Missing either D3 review artifact is a build
+blocker; the assembler will not derive or default it.
 
 Required source identities:
 
@@ -307,32 +313,25 @@ sha256sum "$RUN_ROOT"/artifacts/* "$RUN_ROOT"/modules/*.ko \
     >"$RUN_ROOT/leaf-artifacts.sha256"
 ```
 
-## Fixed vendor-module identities
+## Fixed touch-delta module identities
 
-The staged bytes must match all six rows:
+The three separately staged touch-delta bytes must match these rows. Modules
+already supplied by the reviewed D3 closure are hash-bound by that plan rather
+than copied into `/expose-extra-modules` a second time.
 
 | Module | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `panel_event_notifier.ko` | 16,312 | `9b4150523440efbf05364d613a4bb2701f16f2a502f259275a818cb5a084cb05` |
 | `touchpanel_event_notify.ko` | 12,608 | `ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe` |
-| `hapticdrv.ko` | 151,672 | `1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b17d4799a` |
 | `spi-msm-geni.ko` | 119,192 | `d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd` |
-| `bootinfo.ko` | 53,448 | `9e2ac3bfbbec139365ce49d19faefddff5ca67d99d226d9a645c158fb11495ba` |
 | `ft3683g.ko` | 502,384 | `182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600` |
 
 Fail the build unless the staged files match the table:
 
 ```sh
-test "$(stat -c '%s' "$RUN_ROOT/modules/panel_event_notifier.ko")" = 16312
-test "$(sha256sum "$RUN_ROOT/modules/panel_event_notifier.ko" | awk '{print $1}')" = 9b4150523440efbf05364d613a4bb2701f16f2a502f259275a818cb5a084cb05
 test "$(stat -c '%s' "$RUN_ROOT/modules/touchpanel_event_notify.ko")" = 12608
 test "$(sha256sum "$RUN_ROOT/modules/touchpanel_event_notify.ko" | awk '{print $1}')" = ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe
-test "$(stat -c '%s' "$RUN_ROOT/modules/hapticdrv.ko")" = 151672
-test "$(sha256sum "$RUN_ROOT/modules/hapticdrv.ko" | awk '{print $1}')" = 1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b17d4799a
 test "$(stat -c '%s' "$RUN_ROOT/modules/spi-msm-geni.ko")" = 119192
 test "$(sha256sum "$RUN_ROOT/modules/spi-msm-geni.ko" | awk '{print $1}')" = d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd
-test "$(stat -c '%s' "$RUN_ROOT/modules/bootinfo.ko")" = 53448
-test "$(sha256sum "$RUN_ROOT/modules/bootinfo.ko" | awk '{print $1}')" = 9e2ac3bfbbec139365ce49d19faefddff5ca67d99d226d9a645c158fb11495ba
 test "$(stat -c '%s' "$RUN_ROOT/modules/ft3683g.ko")" = 502384
 test "$(sha256sum "$RUN_ROOT/modules/ft3683g.ko" | awk '{print $1}')" = 182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600
 ```
@@ -383,12 +382,15 @@ python3 - "$DECLARED_MANIFEST" "$INPUT_PLAN" <<'PY'
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
 manifest_path = Path(os.sys.argv[1])
 plan_path = Path(os.sys.argv[2])
 root = Path(os.environ["EXPOSE_ROOT"]).resolve(strict=True)
 run = Path(os.environ["RUN_ROOT"]).resolve(strict=True)
+sys.path.insert(0, str(root / "tools"))
+from expose_module_load_list import parse_module_load_list
 
 def plain(path_text):
     path = Path(path_text)
@@ -433,20 +435,16 @@ rows = [
     row(run / "modules/expose_sgm_force_regulators.ko", "/expose-extra-modules/expose_sgm_force_regulators.ko", "0444"),
 ]
 for name in (
-    "panel_event_notifier.ko", "touchpanel_event_notify.ko", "hapticdrv.ko",
-    "spi-msm-geni.ko", "bootinfo.ko", "ft3683g.ko",
+    "touchpanel_event_notify.ko", "spi-msm-geni.ko", "ft3683g.ko",
 ):
     rows.append(row(run / "modules" / name, "/expose-extra-modules/" + name, "0444"))
 
-load_lines = (run / "artifacts/expose-modules.load").read_text(encoding="ascii").splitlines()
-for line_number, line in enumerate(load_lines, 1):
-    fields = line.split("\t")
-    if len(fields) != 3:
-        raise SystemExit(f"module list line {line_number} does not have three TSV fields")
-    filename, module_name, arguments = fields
-    if not filename or not module_name:
-        raise SystemExit(f"module list line {line_number} has an empty identity")
-    rows.append(row(run / "d3-modules" / filename, "/lib/modules/" + filename, "0444"))
+load_entries = parse_module_load_list(run / "artifacts/expose-modules.load")
+for entry in load_entries:
+    rows.append(
+        row(run / "d3-modules" / entry.filename,
+            "/lib/modules/" + entry.filename, "0444")
+    )
 
 aux_path = Path(os.environ["D3_AUX_INPUTS"])
 for line_number, line in enumerate(aux_path.read_text(encoding="utf-8").splitlines(), 1):
@@ -529,7 +527,7 @@ manifest = {
         "force_load": False,
         "list_path": "/expose-modules.load",
         "module_root": "/lib/modules",
-        "ordered_count": len(load_lines),
+        "ordered_count": len(load_entries),
     },
 }
 with manifest_path.open("x", encoding="utf-8") as output:
@@ -568,5 +566,5 @@ build machine merely to make the command pass. The candidate is not eligible
 for the attended run until the exact report has no unexplained differences and
 no unused explanations.
 
-<!-- @ref LLP 0118#artifact-provenance-rules — Vendor module bytes remain external build inputs and never enter tracked paths. -->
+<!-- @ref LLP 0118#35-artifact-provenance-rules — Vendor module bytes remain external build inputs and never enter tracked paths. -->
 <!-- @ref LLP 0157#1-tappable-counter-with-haptic-feedback — The build binds real evdev input while preserving the D3 display path. -->

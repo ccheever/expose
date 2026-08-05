@@ -4,7 +4,7 @@
 # This script is deliberately host-only. It creates command guards for Android
 # device tools and host module loaders before any build stage begins.
 #
-# @ref LLP 0118#artifact-provenance-rules — Vendor inputs stay external and hash-bound.
+# @ref LLP 0118#35-artifact-provenance-rules — Vendor inputs stay external and hash-bound.
 # @ref LLP 0126#linux-build-machine — This host has multiple phones; device tools stay guarded.
 # @ref LLP 0137#stock-kmi-kernel-module-contract — This stays noncredit, not qualification.
 
@@ -37,7 +37,7 @@ Required environment variables:
   EXPOSE_COMMIT=<exact 40-hex commit in the pristine local Expose root>
   D3_MODULE_LIST=<absolute reviewed three-field expose-modules TSV>
   D3_MODULE_DIR=<absolute reviewed flat module-closure directory>
-  D3_AUX_INPUTS=<absolute reviewed three-field auxiliary-input TSV>
+  D3_AUX_INPUTS=<absolute reviewed three-field auxiliary-input TSV; may be empty>
 
 It must run as user ccheever on the Minisforum Linux build machine
 (ccheever-minisforum-ai-series). It performs no SSH or device action.
@@ -49,12 +49,30 @@ hostname_matches() {
         "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" ]
 }
 
+plain_local_file() {
+    [ -f "$1" ] && [ ! -L "$1" ]
+}
+
+nonempty_plain_local_file() {
+    [ -s "$1" ] && plain_local_file "$1"
+}
+
 run_self_test() {
     local self_test_root="$1"
     local child_work="$self_test_root/work"
     local missing_input="$self_test_root/deliberately-missing-modules.load"
     local child_log="$self_test_root/child.log"
     local child_rc
+
+    : >"$self_test_root/empty-aux-inputs.tsv"
+    plain_local_file "$self_test_root/empty-aux-inputs.tsv" || {
+        printf 'self-test failed: an empty plain auxiliary plan was rejected\n' >&2
+        return 1
+    }
+    if nonempty_plain_local_file "$self_test_root/empty-aux-inputs.tsv"; then
+        printf 'self-test failed: empty auxiliary plan was classified as non-empty\n' >&2
+        return 1
+    fi
 
     hostname_matches "ccheever-minisforum-AI-Series" "$EXPECTED_HOSTNAME" || {
         printf 'self-test failed: differently-cased correct hostname was rejected\n' >&2
@@ -578,10 +596,13 @@ preflight_body() {
     [ "$(command -v modprobe)" = "$GUARD_BIN/modprobe" ]
 
     for name in KERNEL_CONFIG ABI_SYMLIST STOCK_BOOT GOLDEN_IMAGE \
-        SYSTEM_TRUSTED_KEYS D3_MODULE_LIST D3_AUX_INPUTS MUSL_CC \
+        SYSTEM_TRUSTED_KEYS D3_MODULE_LIST MUSL_CC \
         PREBUILT_EXACT_HOST_GATE PREBUILT_DRM_PROBE; do
-        [ -s "${!name}" ] && [ ! -L "${!name}" ] || die "$name is not a non-empty plain local file: ${!name}"
+        nonempty_plain_local_file "${!name}" || die "$name is not a non-empty plain local file: ${!name}"
     done
+    # @ref docs/nothing-rung1-n-silver-build-manifest.md#pinned-inputs — zero rows is a reviewed auxiliary plan.
+    plain_local_file "$D3_AUX_INPUTS" || \
+        die "D3_AUX_INPUTS is not a plain local file (an empty file is allowed): $D3_AUX_INPUTS"
     for name in EXPOSE_ROOT EXACT_ROOT KERNEL_BASE_DIR KERNEL_OUT \
         VENDOR_ARCHIVE D3_MODULE_DIR CLANG_DIR; do
         [ -d "${!name}" ] && [ ! -L "${!name}" ] || die "$name is not a local directory: ${!name}"
@@ -700,7 +721,7 @@ inputs_check() {
     [ "$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{print $1}')" = "$SYSTEM_TRUSTED_KEYS_SHA256" ] || return 1
     [ "$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)" = "$KERNEL_COMMIT" ] || return 1
     [ -s "$D3_MODULE_LIST" ] || return 1
-    [ -s "$D3_AUX_INPUTS" ] || return 1
+    plain_local_file "$D3_AUX_INPUTS" || return 1
     sha256sum -c "$EVIDENCE_DIR/input-pins.sha256" >/dev/null
 }
 
