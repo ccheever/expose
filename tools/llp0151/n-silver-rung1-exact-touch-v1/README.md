@@ -1,107 +1,199 @@
 # N-SILVER rung-1 Exact touch v1
 
-This directory defines the implementation candidate for the named LLP 0151
-routine-successor profile `n-silver-rung1-exact-touch-v1`. It is deliberately
-**not executable and not frozen yet**. The repository is uncommitted by owner
-instruction, the final source commit does not exist, and this exact tuple has
-not received independent machine review. Those are authorization boundaries,
-not paperwork that may be filled in retroactively.
+This directory defines the LLP 0151 routine-successor profile
+`n-silver-rung1-exact-touch-v1` for one attended, noncredit rung-1 touch run.
+The image and its structural comparison are complete, and the owner has
+reviewed and accepted the 13 unexplained differences. The profile is
+nevertheless **not frozen or executable yet**: no independent machine review
+artifact binds the complete final tuple below. Owner review of the comparison
+delta is a required semantic judgment, but it is not a substitute for LLP
+0151's named machine-reviewed-profile gate.
 
-The bounded operation is one temporary `fastboot boot` of an attended N-SILVER
-stage0 image, one real-finger tap after the `touch=waiting` marker, and
+The bounded operation is one temporary `fastboot boot` of the named N-SILVER
+image, one real-finger tap after the live `touch=waiting` marker, and
 observation of whether Exact publishes `Count: 1`. It never flashes a
 partition, force-loads a module, guesses an evdev number, sends a synthetic
 panel event, or claims N-CLEAR credit.
 
+## Frozen-candidate tuple
+
+The independent reviewer must bind this complete tuple without substitution:
+
+| Input | Bound identity |
+| --- | --- |
+| Operative Decision | LLP 0151, Active; Git blob `dd5918d8dc0cb7ef0ab64fd7a75c7cb0a97f8b66`; SHA-256 `e8c25f34438e746d12f8c10d3ae0122bc4b7786d23e0467de4d2ed6c3f9f68e5` |
+| Named profile | `n-silver-rung1-exact-touch-v1` |
+| Expose source actually built | commit `c9266e908f32c43b488de58f5671c3736fb6e575`; tree `673f74b8e4071d33f55cb1a3139322f4fb236ff7` |
+| Build-record-only successor | commit `f15cf164929875adad6b6fbc3294dc584b5858ae`; tree `b53efb48199005344375e37e912d164e71b993cd`; historical documentation only, not the built source |
+| Exact source | commit `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` |
+| Kernel source | commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`; clean detached worktree |
+| Compiler | `clang-r510928`, build `11368308` |
+| Image | `n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img` |
+| Image identity | SHA-256 `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`; 100,663,296 bytes; Android boot header v4; `ramdisk_size=0` |
+| Reviewed D3 module list | SHA-256 `a3dee548fc3120f55bede4081351a540acd599554170959e3cffb3d104a52935` |
+| Stock signing certificate | PEM SHA-256 `901e3b8b74caa726c418e6b646ac3fa77fcbcd900975e2acc1693e63abababb8`, per LLP 0114 |
+| Golden reference | `exactphone163.img`; SHA-256 `0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee` |
+| Structural comparison report | SHA-256 `f77eae263415c4328745fe4d09e601072114c5f8a52ac4976c988d083d4b9a70` |
+| Structural comparison policy | SHA-256 `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
+| Comparison result | `equivalent=false`; 193 explained; 13 owner-reviewed and accepted unexplained; 0 unused explanations |
+| Profile ledger implementation in built source | `transaction_ledger.py`; SHA-256 `ce0c17e3d8815050366db48c259aab26d1ad69af03abfe371eae5f5f098b3df0` |
+| Independent profile review | **UNSATISFIED — no artifact exists for this exact tuple** |
+
+The image digest binds every compiled-in runtime byte. The attended preflight
+also requires the separate build evidence to re-attest every declared runtime
+path and leaf hash; it may not infer leaf identity from filenames or rebuild
+from the current working tree. The detailed build record is
+[`docs/nothing-rung1-noncredit-image-build-record.md`](../../../docs/nothing-rung1-noncredit-image-build-record.md).
+
 ## Operative contract
 
 - Authority: LLP 0151 §Routine successor transaction binding and active LLP
-  0157 rung 1 plus §Owner decisions.
-- Lane: N-SILVER serial `00339362A000940`; installed build `2601281407`, slot
-  `_a` must be re-attested before execution.
-- Payload:
-  `src/phase0/nothing-builtin-init/payload/expose-rung1-n-silver-exact-touch-target.rc`.
-- Touch staging list:
-  `src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load`.
-- SGM staging list:
-  `src/phase0/nothing-builtin-init/modules/expose-sgm-force-modules.load`.
+  0157 rung 1 plus §Owner decisions. LLP 0150 is historical input only and
+  supplies no phone authority, hours, or execution slot.
+- Attended host: the local macOS operator host used by the runbook's CDC ACM
+  capture. N-SILVER must be physically connected there for this transaction;
+  the profile does not operate it remotely or treat the Linux build machine as
+  the simultaneous USB host.
+- Lane: N-SILVER serial `00339362A000940`; installed build `2601281407`; slot
+  `_a`. All three must be observed again before boot.
+- Payload actually built:
+  `src/phase0/nothing-builtin-init/payload/expose-rung1-n-silver-exact-touch-target.rc`
+  at Expose commit `c9266e908f32c43b488de58f5671c3736fb6e575`.
+- Touch staging/load-order input actually built:
+  `src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load`
+  at that same commit.
+- SGM staging input:
+  `src/phase0/nothing-builtin-init/modules/expose-sgm-force-modules.load` at
+  that same commit.
 - Claim ceiling: attended, assembled developer integration on N-SILVER;
   `llp_0147_developer_pixel_proof=false`, `llp_0151_credit=false`, no N-CLEAR
-  credit, no item-12 qualification, and no proof of the stock SGM sequence.
-- Module rule: the `2603231635` archive may be attempted because D3 loaded that
-  archive against `2601281407`, but every insertion uses flags `0`. Any
-  vermagic, signature, or symbol-version refusal terminates the run.
+  credit, no LLP 0137 item-12 qualification, and no proof of the stock SGM
+  sequence.
+- Module rule: the `2603231635` archive may be attempted against installed
+  build `2601281407` because D3 loaded that archive against that build, but
+  every insertion uses `finit_module(..., flags=0)`. A vermagic, signature,
+  or symbol-version refusal terminates the run.
 - Input rule: `/sys/class/input/event*/device/name` must have exactly one
-  `fts_ts` match. Zero and multiple matches are different terminal failures.
-- Code-change boundary: the evdev decoder and strict DRM contract are
-  unchanged. `EXPOSE_TOUCH_EVDEV` retains path precedence. The new
-  `EXPOSE_TOUCH_EVDEV_NAME=fts_ts` branch is explicit opt-in; with both touch
-  variables unset, the original synthetic-input path and pixels are unchanged.
+  `fts_ts` match. Zero and multiple matches are distinct terminal failures.
+- Interaction rule: no touch before `touch=waiting`; then exactly one bare
+  finger tap near the center of `INCREMENT`. No repeat tap and no synthetic
+  event.
+- Evidence rule: success needs agreement among the owner's visual observation,
+  the Exact/input/DRM telemetry, and the complete profile-specific ACM and
+  terminal ledger evidence.
 
-The source authority fields that must be frozen together before use are:
-
-```text
-expose_commit=<40-hex commit containing this complete tuple>
-exact_commit=fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f
-profile_review_1=<review artifact identity>
-profile_review_2=<review artifact identity, if required by the chosen review contract>
-boot_image_sha256=<64-hex>
-boot_image_size=<decimal>
-exact_binary_sha256=<64-hex>
-drm_probe_sha256=<64-hex>
-expose_tool_sha256=<64-hex>
-sgm_helper_sha256=<64-hex>
-ledger_tool_sha256=<64-hex>
-```
-
-An empty field, working-tree build, review of different bytes, or hash mismatch
-keeps this profile disabled.
-
-The Exact identity above is already concrete. A host-only offline compile of
-the integration against that commit passes. The ambient sibling Exact checkout
-at `1598d4af18693eba4ceba7a822819f3a69a22a74` does not export the frozen
-session API and fails the same compile, so it is explicitly inadmissible for
-this profile rather than an available substitute.
+The Exact identity above is the only admissible Exact source. The ambient
+sibling Exact checkout at `1598d4af18693eba4ceba7a822819f3a69a22a74` does
+not export the frozen session API and is not a substitute.
 
 ## LLP 0151 five-requirement audit
 
-1. **Historical closed transaction: not satisfiable from this checkout.** The
-   D3 predecessor is recorded at
-   `docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md`
-   with image hash, terminal result, and preserved evidence pointer. It is
-   historical input only. But its governing LLP 0120 remains Draft, and the
-   repository contains no D3 acceptance record, named consumed slot, or
-   append-only ledger. A transaction owner must identify a genuinely closed
-   predecessor tuple or explicitly record that no closed Plan slot is being
-   succeeded; this candidate must not invent one.
-2. **Decision, profile, source commit: partially prepared.** This file binds
-   LLP 0151 and the versioned profile name. The source commit and independent
-   machine review cannot exist until the owner permits committing the final
-   bytes and reviewers examine that exact commit.
-3. **Re-attestation: prepared, runtime satisfaction pending.** The runbook
-   re-attests lane/serial/build/slot, temporary-boot-only safety, exact artifact
-   hashes, DRM-before-touch ordering, no-force module policy, evidence channel,
-   attended action, and noncredit claim boundary. These checks become true
-   only when recorded immediately before the run.
-4. **Fresh identities: prepared, runtime satisfaction pending.** Use one fresh
-   transaction ID
-   `n-silver-rung1-exact-touch-v1-<YYYYMMDDTHHMMSSZ>-<16-lower-hex>`.
-   Derive the artifact root, ACM capture root, boot label, nonce, and append-only
-   ledger filename solely from it. Refuse an already-existing path. Never use
-   the D3 `acm-163` evidence root as writable state. The profile-local
-   `transaction_ledger.py prepare` command enforces and durably records these
-   rules before the first device read.
-5. **Profile-only closure: specified, runtime satisfaction pending.** The
-   terminal record closes only this transaction/profile as `passed`, `failed`,
-   or `aborted`. It does not close LLP 0151 or LLP 0157 and cannot alter their
-   lifecycle status. `transaction_ledger.py close` hashes the complete regular
-   evidence set, rejects symlinks and a second closure, and appends one fsynced
-   terminal record.
+### 1. Historical closed transaction — satisfied
 
-Therefore none of the five is represented as fully satisfied today. Items 3–5
-have complete contracts but require live, fresh evidence; item 2 additionally
-requires a commit and review; item 1 needs provenance that is absent from the
-host checkout.
+The closed bounded Plan is recorded only to prove that standing authority does
+not reopen or extend it:
 
-<!-- @ref LLP 0151#routine-successor-transaction-binding — Candidate stays fail-closed until commit, review, re-attestation, fresh identities, and profile-only closure all exist. -->
+| Historical input | Bound record |
+| --- | --- |
+| Closed Plan | LLP 0150 accepted status-only blob `1e593d9a8d0f5528f5de3812a3f8fe84457a1609`; SHA-256 `fc7a0d97b9639f01f1d7d8e517d672c9508bbd4c9699e8a2e722def525e21670` |
+| Acceptance record | `llp/acceptance-records/2026-07-26-llp-0150-acceptance.md`; Git blob `ebec101d4e51e39921827dba6760719ebb4b3724`; SHA-256 `e1e8b831ccac170eee20c4a5aa90b251a9626244b9cbbf43978f190ea8017195` |
+| Terminal outcome | Outcome 2, `Reproducible blocker`, at the offline `presenter-install` boundary |
+| Consumed slot | LLP 0150's sole execution slot; consumed at 2.94 additive person-hours; unused 3.06 hours extinguished |
+| Ledger | `docs/exact-native-host-gate.md` §LLP 0150 append-only person-hour ledger and §terminal disposition |
+| Terminal packet | `docs/exact-developer-pixel-runs/20260727T000021Z-ubuntu-24.04/`; `SHA256SUMS` SHA-256 `a8068a14ac311da4c06d12ca15513f6e194a7856d5408861cfe3fe06d7783e0c` |
+
+None of those roots, units, nonces, evidence, hours, or the consumed slot is
+reused. The N-SILVER D3 display run is technical precedent and a golden-image
+input, not a claimed accepted-Plan slot or a substitute acceptance record.
+
+### 2. Decision, profile, and source actually run — not satisfied
+
+LLP 0151, the named profile, Expose commit `c9266e9…`, Exact commit
+`fc8775a…`, and the built image are bound above. The remaining defect is the
+missing independent machine review of this exact final tuple. The owner's
+acceptance of the 13 comparison differences does not fill that role. Until a
+review artifact returns unqualified `READY` while binding these exact bytes,
+the profile remains disabled.
+
+### 3. Inherited re-attestation — contract satisfied; live gate pending
+
+The attended procedure re-attests, immediately before the run:
+
+- the exact lane, serial, product, installed build, active slot, bootloader
+  mode, and unlocked state;
+- the source, Exact, image, build-evidence, noncredit marker, module archive,
+  module-list, compiler/kernel/certificate, comparison, and runtime leaf
+  identities;
+- temporary-boot-only operation, serial pinning, ACM-before-boot capture,
+  the bounded return timeout, DRM/panel-before-touch ordering, flags-zero
+  module insertion, unique `fts_ts` resolution, and the no-tap abort rules;
+- the three-way evidence requirement and every noncredit claim ceiling.
+
+These are complete profile obligations, not facts claimed about a run that has
+not happened. Any failed re-attestation aborts before `fastboot boot` or before
+the owner taps, as applicable.
+
+### 4. Fresh identities — contract satisfied; live creation pending
+
+Every run uses one new transaction ID:
+
+```text
+n-silver-rung1-exact-touch-v1-<YYYYMMDDTHHMMSSZ>-<16-lower-hex>
+```
+
+`transaction_ledger.py prepare` exclusively creates the fresh run root, ACM
+evidence root, nonce, boot label, ACM label, and `ledger.v1.jsonl`; any
+pre-existing root fails closed. The D3 `acm-163` root and all LLP 0150 roots,
+units, names, evidence, and ledgers are read-only historical inputs. This
+profile starts no systemd/transient service unit, so there is no unit name to
+reuse; introducing one is outside this reviewed contract and requires a new
+profile review.
+
+### 5. Profile-only closure — contract satisfied; terminal record pending
+
+`transaction_ledger.py close` can close exactly one fresh transaction as
+`passed`, `failed`, or `aborted`. It hashes the complete regular evidence set,
+rejects symlinks and second closure, and appends one fsynced terminal record.
+It closes only the named transaction/profile. It cannot close or change the
+lifecycle status of LLP 0151 or LLP 0157.
+
+## Remaining freeze gate
+
+Exactly one pre-execution authorization gate remains: an independent machine
+review of the complete tuple above, the profile-specific ledger tool, and the
+attended runbook. The review must distinguish the owner's accepted comparison
+differences from its own review responsibility and return an explicit
+`READY`/`NOT READY` verdict. A `NOT READY` finding or identity mismatch keeps
+the profile disabled. An unqualified `READY` permits a mechanical review-record
+binding and frozen-state update; it does not satisfy the live gates in items
+3–5 ahead of time.
+
+## Owner handoff at the phone
+
+The attended session must follow
+[`docs/nothing-rung1-n-silver-attended-run.md`](../../../docs/nothing-rung1-n-silver-attended-run.md),
+especially [§What the owner does](../../../docs/nothing-rung1-n-silver-attended-run.md#what-the-owner-does),
+[§Success](../../../docs/nothing-rung1-n-silver-attended-run.md#success),
+[§Failure discriminator](../../../docs/nothing-rung1-n-silver-attended-run.md#failure-discriminator),
+and [§Abort conditions](../../../docs/nothing-rung1-n-silver-attended-run.md#abort-conditions).
+
+At the phone, the owner does only this:
+
+1. connect N-SILVER to the local macOS operator host, put it in bootloader
+   fastboot, and leave it connected;
+2. watch without touching while the image starts and `Count: 0` stabilizes;
+3. after the operator reads the live `touch=waiting` marker, tap the center of
+   `INCREMENT` once with a bare finger; and
+4. say whether the display visibly changed to `Count: 1`.
+
+`Count: 1` is a pass only when the owner observation, real-touch telemetry,
+second DRM commit/out-fence, payload completion, bootloader return, and closed
+ledger all agree. `Count: 0` alone is a failed diagnostic whose exact meaning
+comes from the runbook's last trustworthy telemetry row. A dark/unstable panel,
+missing `touch=waiting`, stopped ACM capture, or prerequisite failure means do
+not tap. A tap before `touch=waiting` makes the transaction invalid. No outcome
+authorizes an improvised retry, flash, forced load, guessed event node,
+synthetic panel event, or N-CLEAR credit claim.
+
+<!-- @ref LLP 0151#routine-successor-transaction-binding — Candidate stays fail-closed until exact machine review, then uses fresh live bindings and profile-only closure. -->
 <!-- @ref LLP 0157#owner-decisions — First rung-1 touch run is N-SILVER and tap-only. -->

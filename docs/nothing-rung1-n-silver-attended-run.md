@@ -4,14 +4,18 @@ This is the runbook for `n-silver-rung1-exact-touch-v1`: one real finger taps
 the Exact counter on N-SILVER. It is written now so the attended session is
 validation, not live authoring.
 
-**Do not schedule the phone session yet.** The separate noncredit assembler is
-complete, but its build-machine structural comparison against `acm-163` and
-the LLP 0151 commit/review bindings remain open. See
+**Do not schedule the phone session yet.** The separate noncredit image and
+its structural comparison against `acm-163` are complete, and the owner has
+accepted the 13 unexplained differences. The exact final tuple still needs the
+independent machine review required by LLP 0151. See
 `docs/nothing-rung1-n-silver-build-manifest.md` and
 `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`.
 
 ## Run boundary
 
+- Attended host: the local macOS operator host used for the CDC ACM capture.
+  Move/connect N-SILVER there before preflight; this transaction does not use
+  SSH or split phone control across the Linux build machine and the Mac.
 - Device: N-SILVER, serial `00339362A000940`, installed build `2601281407`,
   expected slot `_a`.
 - Mutation: one temporary `fastboot boot`; no flash, erase, set-active, or
@@ -30,15 +34,20 @@ the LLP 0151 commit/review bindings remain open. See
 
 The operator must have all of the following, or the session is cancelled:
 
-1. a clean, reviewed Expose commit and Exact commit bound in the execution
-   profile;
+1. a clean checkout of built Expose commit
+   `c9266e908f32c43b488de58f5671c3736fb6e575` and Exact commit
+   `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f`, both bound in the execution
+   profile; commit `f15cf164929875adad6b6fbc3294dc584b5858ae` adds only the
+   historical build record and is not the built source;
 2. an independently reviewed profile tuple with every placeholder filled;
 3. one final `*.noncredit-diagnostic.boot.img` produced by the separate
    declared-input assembler, never by the LLP 0137 qualification builder;
 4. readback proof that the image contains every runtime path and hash in the
    build manifest, including the positive `/expose-noncredit-image.json`
    marker and `ft3683g.ko` copied from `vendor_dlkm`;
-5. a unique boot-image SHA-256 and byte size in the profile;
+5. the profile-bound boot-image SHA-256
+   `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`
+   and byte size `100663296`;
 6. `cargo test --workspace`, the stage0-check corpus, and validation of the
    exact rung-1 recipe all passing at that source commit; and
 7. a tested CDC ACM capture path on the host, with no competing process holding
@@ -51,15 +60,16 @@ two 45-second frame holds, the 90-second attended wait, and postmortem reads.
 
 ## Create the fresh transaction
 
-Run these commands from the clean Expose checkout. Replace the three frozen
-values; do not discover or edit them during the attended session.
+Run these commands from a clean detached checkout of the built Expose commit.
+Only the two absolute evidence paths are host-local inputs; do not discover or
+edit any frozen identity during the attended session.
 
 ```sh
 export FASTBOOT_SERIAL=00339362A000940
 export BOOT_IMAGE=/absolute/reviewed/n-silver-rung1/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img
 export IMAGE_EVIDENCE=/absolute/reviewed/n-silver-rung1/noncredit-diagnostic-evidence.json
-export EXPECTED_BOOT_SHA256=<64-lowercase-hex-from-profile>
-export EXPECTED_EXPOSE_COMMIT=<40-lowercase-hex-from-profile>
+export EXPECTED_BOOT_SHA256=264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f
+export EXPECTED_EXPOSE_COMMIT=c9266e908f32c43b488de58f5671c3736fb6e575
 export TX="n-silver-rung1-exact-touch-v1-$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 8)"
 export RUN_ROOT="/Users/ccheever/expose-build/nothing-rung1/$TX"
 export EXPOSE_ROOT="$(pwd -P)"
@@ -72,6 +82,7 @@ test "$(git rev-parse HEAD)" = "$EXPECTED_EXPOSE_COMMIT"
 test -z "$(git status --porcelain --untracked-files=all)"
 test -f "$BOOT_IMAGE"
 test -f "$IMAGE_EVIDENCE"
+test "$(stat -f '%z' "$BOOT_IMAGE")" = 100663296
 case "$(basename "$BOOT_IMAGE")" in
   *-noncredit-diagnostic.noncredit-diagnostic.boot.img) ;;
   *) echo 'refusing image without the noncredit diagnostic filename' >&2; exit 1 ;;
@@ -169,8 +180,9 @@ the bootloader on success or ordinary failure.
 
 ## What the owner does
 
-1. Watch the phone, but do not touch it while modules load, the panel comes up,
-   or `Count: 0` is first shown.
+1. Connect N-SILVER to the local macOS operator host, enter bootloader
+   fastboot, and then watch the phone without touching it while modules load,
+   the panel comes up, or `Count: 0` is first shown.
 2. The operator watches terminal B for these milestones, in order:
 
    ```text

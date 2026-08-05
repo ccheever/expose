@@ -115,5 +115,8 @@ Three defects that would have reached a device:
   binds, or that touch reports. That is what the attended run tests.
 - **Build provenance is `2603231635` against an installed `2601281407`**, the
   same transfer assumption carried by the FocalTech and haptics findings.
-- **An LLP 0151 successor execution profile is still required** before the
-  attended run. It does not exist yet.
+- **The LLP 0151 successor profile exists but is not frozen.** Its image,
+  source, historical predecessor, safety, evidence, fresh-identity, and
+  profile-only closure bindings are recorded at
+  `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. One pre-execution
+  gate remains: independent machine review of that exact final tuple.
