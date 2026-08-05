@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v3"
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v4"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -28,6 +28,7 @@ usage() {
     cat <<'EOF'
 Usage:
   tools/run-nothing-rung1-unattended-build.sh
+  tools/run-nothing-rung1-unattended-build.sh --self-test
 
 This script has no interactive mode and accepts no positional arguments.
 Required environment variables:
@@ -41,10 +42,70 @@ It must run as user ccheever on the Minisforum Linux build machine
 EOF
 }
 
+run_self_test() {
+    local self_test_root="$1"
+    local child_work="$self_test_root/work"
+    local missing_input="$self_test_root/deliberately-missing-modules.load"
+    local child_log="$self_test_root/child.log"
+    local child_rc
+
+    # Named self-test exception: collect the intentionally failing child's rc.
+    set +e
+    RUNG1_SELF_TEST_CHILD=1 \
+        RUNG1_WORK_ROOT="$child_work" \
+        EXPOSE_COMMIT=0000000000000000000000000000000000000000 \
+        D3_MODULE_LIST="$missing_input" \
+        D3_MODULE_DIR="$self_test_root" \
+        D3_AUX_INPUTS="$self_test_root/unused-aux-inputs.tsv" \
+        bash "${BASH_SOURCE[0]}" >"$child_log" 2>&1
+    child_rc=$?
+    set -e
+
+    [ "$child_rc" -ne 0 ] || {
+        printf 'self-test failed: missing declared input exited zero\n' >&2
+        return 1
+    }
+    if find "$child_work/run/stages" -type f -name '*.complete' -print -quit 2>/dev/null | grep -q .; then
+        printf 'self-test failed: a stage was marked complete after a missing input\n' >&2
+        return 1
+    fi
+    [ -s "$child_work/run/nothing-rung1-unattended-report.json" ] || {
+        printf 'self-test failed: failure report was not written\n' >&2
+        return 1
+    }
+    if ! python3 - "$child_work/run/nothing-rung1-unattended-report.json" "$child_rc" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+expected_rc = int(sys.argv[2])
+if report.get("exit_code") != expected_rc:
+    raise SystemExit("self-test failure report has the wrong exit code")
+preflight = next(row for row in report["stages"] if row.get("stage") == "preflight")
+if preflight.get("outcome") != "failed" or "deliberately-missing" not in preflight.get("detail", ""):
+    raise SystemExit("self-test failure report does not identify the missing declared input")
+PY
+    then
+        return 1
+    fi
+    printf 'unattended runner fail-closed self-test passed\n'
+}
+
 case "${1:-}" in
     -h|--help)
         usage
         exit 0
+        ;;
+    --self-test)
+        SELF_TEST_ROOT="$(mktemp -d /tmp/expose-rung1-unattended-self-test.XXXXXX)"
+        readonly SELF_TEST_ROOT
+        if run_self_test "$SELF_TEST_ROOT"; then
+            rm -rf -- "$SELF_TEST_ROOT"
+            exit 0
+        fi
+        printf 'self-test artifacts retained at %s\n' "$SELF_TEST_ROOT" >&2
+        exit 1
         ;;
     '') ;;
     *)
@@ -53,9 +114,17 @@ case "${1:-}" in
         ;;
 esac
 
+readonly SELF_TEST_CHILD="${RUNG1_SELF_TEST_CHILD:-0}"
+
 WORK_ROOT="${RUNG1_WORK_ROOT:-/home/ccheever/n-silver-rung1/unattended-build}"
 case "$WORK_ROOT" in
     /home/ccheever/*) ;;
+    /tmp/expose-rung1-unattended-self-test.*/work)
+        [ "$SELF_TEST_CHILD" = "1" ] || {
+            echo "ERROR: temporary RUNG1_WORK_ROOT is reserved for --self-test" >&2
+            exit 2
+        }
+        ;;
     *)
         echo "ERROR: RUNG1_WORK_ROOT must be below /home/ccheever" >&2
         exit 2
@@ -105,18 +174,27 @@ readonly COMPARISON_JSON="$RUN_ROOT/acm-163-structural-comparison.json"
 mkdir -p "$LOG_DIR" "$STAGE_DIR" "$EVIDENCE_DIR" "$ATTEMPT_ROOT"
 
 exec 9>"$WORK_ROOT/run.lock"
-if ! flock -n 9; then
+if [ "$SELF_TEST_CHILD" != "1" ] && ! flock -n 9; then
     echo "ERROR: another rung-1 unattended run holds $WORK_ROOT/run.lock" >&2
     exit 3
 fi
 
-exec > >(tee -a "$LOG_FILE") 2>&1
-export BASH_XTRACEFD=1
+exec 19>>"$LOG_FILE"
+export BASH_XTRACEFD=19
+if [ "$SELF_TEST_CHILD" = "1" ]; then
+    exec >>"$LOG_FILE" 2>&1
+else
+    exec > >(tee -a "$LOG_FILE") 2>&1
+fi
 export PS4='+ utc=$(date -u +%Y-%m-%dT%H:%M:%SZ) rc=$? ${BASH_SOURCE##*/}:${LINENO}: '
 
 CURRENT_STAGE="bootstrap"
 FINAL_EXIT=0
 ERROR_REPORTED=0
+FAILURE_DETAIL=""
+
+export REPORT_FILE RUN_ROOT STAGE_DIR EVIDENCE_DIR LOG_FILE SCRIPT_VERSION
+export CURRENT_STAGE FINAL_EXIT
 
 utc_now() {
     date -u +%Y-%m-%dT%H:%M:%SZ
@@ -127,6 +205,7 @@ log() {
 }
 
 die() {
+    FAILURE_DETAIL="$*"
     log "FAILED: $*"
     return 1
 }
@@ -170,7 +249,22 @@ write_status() {
         printf 'detail=%s\n' "${detail//$'\n'/ }"
     } >"$temporary"
     mv "$temporary" "$target"
-    sync "$target" || true
+    sync "$target"
+}
+
+stage_outputs_valid() {
+    local stage="$1"
+    case "$stage" in
+        preflight) preflight_check ;;
+        toolchains) toolchains_check ;;
+        sources) sources_check ;;
+        inputs) inputs_check ;;
+        leaf) leaf_check ;;
+        assembly) assembly_check ;;
+        comparison) comparison_check ;;
+        summary) summary_check ;;
+        *) die "stage has no declared output validator: $stage" ;;
+    esac
 }
 
 mark_complete() {
@@ -179,6 +273,8 @@ mark_complete() {
     local detail="${3:-complete}"
     local marker="$STAGE_DIR/$stage.complete"
     local evidence_sha
+    [ -s "$evidence" ] || die "refusing to complete $stage: evidence is missing or empty: $evidence"
+    stage_outputs_valid "$stage" || die "refusing to complete $stage: declared outputs did not validate"
     evidence_sha="$(sha256sum "$evidence" | awk '{print $1}')"
     printf '%s %s %s\n' "$SCRIPT_VERSION" "$evidence_sha" "$evidence" >"$marker.tmp.$$"
     mv "$marker.tmp.$$" "$marker"
@@ -189,10 +285,10 @@ completion_evidence_valid() {
     local stage="$1"
     local marker="$STAGE_DIR/$stage.complete"
     local recorded_version expected path actual
-    [ -f "$marker" ] || return 1
+    [ -s "$marker" ] || return 1
     read -r recorded_version expected path <"$marker" || return 1
     [ "$recorded_version" = "$SCRIPT_VERSION" ] || return 1
-    [ -f "$path" ] || return 1
+    [ -s "$path" ] || return 1
     actual="$(sha256sum "$path" | awk '{print $1}')"
     [ "$actual" = "$expected" ]
 }
@@ -209,12 +305,9 @@ archive_partial() {
 }
 
 generate_report() {
-    set +e
     mkdir -p "$RUN_ROOT"
-    REPORT_FILE="$REPORT_FILE" RUN_ROOT="$RUN_ROOT" STAGE_DIR="$STAGE_DIR" \
-        EVIDENCE_DIR="$EVIDENCE_DIR" LOG_FILE="$LOG_FILE" \
-        SCRIPT_VERSION="$SCRIPT_VERSION" CURRENT_STAGE="$CURRENT_STAGE" \
-        FINAL_EXIT="$FINAL_EXIT" python3 - <<'PY'
+    export CURRENT_STAGE FINAL_EXIT
+    if ! python3 - <<'PY'
 import hashlib
 import json
 import os
@@ -311,35 +404,65 @@ temporary = report_path.with_suffix(report_path.suffix + ".tmp")
 temporary.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 temporary.replace(report_path)
 PY
-    sync "$REPORT_FILE" || true
+    then
+        log "FAILED: report generator crashed"
+        return 1
+    fi
+    [ -s "$REPORT_FILE" ] || {
+        log "FAILED: report generator did not write a non-empty report: $REPORT_FILE"
+        return 1
+    }
+    sync "$REPORT_FILE"
 }
 
 on_error() {
     local rc="$1"
     local line="$2"
     local command="$3"
+    local detail="line=$line command=$command"
+    trap - ERR
+    # Reporting is best-effort after the fatal rc is already preserved below.
     set +e
-    if [ "$ERROR_REPORTED" -eq 1 ]; then
-        return 0
-    fi
+    [ "$rc" -ne 0 ] || rc=1
     FINAL_EXIT="$rc"
     ERROR_REPORTED=1
-    log "FAILED rc=$rc line=$line command=$command"
-    write_status "$CURRENT_STAGE" "failed" "line=$line command=$command" "$rc"
-    generate_report
+    if [ -n "$FAILURE_DETAIL" ]; then
+        detail="$FAILURE_DETAIL; $detail"
+    fi
+    log "FAILED rc=$rc $detail"
+    write_status "$CURRENT_STAGE" "failed" "$detail" "$rc"
+    generate_report || log "failure report could not be written"
+    exit "$rc"
 }
 
 on_exit() {
     local rc="$1"
+    local report_ok=1
+    trap - ERR EXIT
+    # EXIT cleanup must finish the report and then explicitly exit with final rc.
     set +e
-    if [ "$FINAL_EXIT" -eq 0 ]; then
-        FINAL_EXIT="$rc"
+    if [ "$rc" -eq 0 ] && ! final_deliverables_valid; then
+        rc=1
+        ERROR_REPORTED=1
+        CURRENT_STAGE="complete"
+        log "FAILED: refusing a zero exit without a non-empty candidate image and genuine comparison report"
+        write_status complete "failed" \
+            "final deliverables are missing, empty, or did not validate" "$rc"
     fi
+    FINAL_EXIT="$rc"
     if [ "$rc" -ne 0 ] && [ "$ERROR_REPORTED" -eq 0 ]; then
         write_status "$CURRENT_STAGE" "failed" "process exited without an ERR trap" "$rc"
     fi
-    generate_report
+    generate_report || report_ok=0
+    if [ "$report_ok" -eq 0 ]; then
+        rc=1
+        FINAL_EXIT=1
+        ERROR_REPORTED=1
+        write_status "$CURRENT_STAGE" "failed" "final report generation failed" "$rc"
+        log "FAILED: final report is absent because report generation failed"
+    fi
     log "EXIT rc=$rc report=$REPORT_FILE log=$LOG_FILE"
+    exit "$rc"
 }
 
 trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
@@ -388,7 +511,11 @@ run_stage() {
             log "SKIP recorded outputs revalidated"
             return 0
         fi
+        archive_partial "$STAGE_DIR/$stage.complete" "$stage-invalid-completion-marker"
         die "completion marker exists but recorded outputs no longer validate"
+    fi
+    if [ -e "$STAGE_DIR/$stage.complete" ]; then
+        archive_partial "$STAGE_DIR/$stage.complete" "$stage-invalid-completion-marker"
     fi
     write_status "$stage" "running" "stage started" 0
     "$body_function"
@@ -396,7 +523,7 @@ run_stage() {
 }
 
 preflight_check() {
-    [ -f "$EVIDENCE_DIR/preflight.txt" ]
+    [ -s "$EVIDENCE_DIR/preflight.txt" ]
 }
 
 preflight_body() {
@@ -441,7 +568,7 @@ preflight_body() {
     for name in KERNEL_CONFIG ABI_SYMLIST STOCK_BOOT GOLDEN_IMAGE \
         SYSTEM_TRUSTED_KEYS D3_MODULE_LIST D3_AUX_INPUTS MUSL_CC \
         PREBUILT_EXACT_HOST_GATE PREBUILT_DRM_PROBE; do
-        [ -f "${!name}" ] && [ ! -L "${!name}" ] || die "$name is not a plain local file: ${!name}"
+        [ -s "${!name}" ] && [ ! -L "${!name}" ] || die "$name is not a non-empty plain local file: ${!name}"
     done
     for name in EXPOSE_ROOT EXACT_ROOT KERNEL_BASE_DIR KERNEL_OUT \
         VENDOR_ARCHIVE D3_MODULE_DIR CLANG_DIR; do
@@ -469,6 +596,8 @@ preflight_body() {
 toolchains_check() {
     [ -x "$MUSL_CC" ] || return 1
     [ -x "$CLANG_DIR/bin/clang" ] || return 1
+    [ -s "$EVIDENCE_DIR/toolchains.sha256" ] || return 1
+    [ -s "$EVIDENCE_DIR/toolchain-versions.txt" ] || return 1
     "$CLANG_DIR/bin/clang" --version | grep -Fq "Android ($CLANG_BUILD_ID" || return 1
     "$CLANG_DIR/bin/clang" --version | grep -Fq "$CLANG_BASENAME" || return 1
     sha256sum -c "$EVIDENCE_DIR/toolchains.sha256" >/dev/null
@@ -496,6 +625,8 @@ toolchains_body() {
 }
 
 sources_check() {
+    [ -s "$EVIDENCE_DIR/sources.sha256" ] || return 1
+    [ -s "$EVIDENCE_DIR/source-identities.txt" ] || return 1
     [ "$(git -C "$EXPOSE_ROOT" rev-parse HEAD)" = "$EXPOSE_COMMIT" ] || return 1
     [ "$(git -C "$EXACT_ROOT" rev-parse HEAD)" = "$EXACT_COMMIT" ] || return 1
     [ -z "$(git -C "$EXPOSE_ROOT" status --porcelain --untracked-files=all)" ] || return 1
@@ -531,11 +662,16 @@ sources_body() {
 }
 
 inputs_check() {
+    [ -s "$EVIDENCE_DIR/input-pins.sha256" ] || return 1
+    [ -s "$EVIDENCE_DIR/acm-151-substitution.txt" ] || return 1
+    [ -s "$EVIDENCE_DIR/kernel-source-identity.txt" ] || return 1
+    [ -s "$EVIDENCE_DIR/vendor-dlkm-relative.txt" ] || return 1
     [ "$(sha256sum "$GOLDEN_IMAGE" | awk '{print $1}')" = "$GOLDEN_SHA256" ] || return 1
     [ "$(sha256sum "$STOCK_BOOT" | awk '{print $1}')" = "$STOCK_BOOT_SHA256" ] || return 1
     [ "$(sha256sum "$SYSTEM_TRUSTED_KEYS" | awk '{print $1}')" = "$SYSTEM_TRUSTED_KEYS_SHA256" ] || return 1
     [ "$(git -C "$KERNEL_BASE_DIR" rev-parse HEAD)" = "$KERNEL_COMMIT" ] || return 1
-    [ -f "$D3_AUX_INPUTS" ] || return 1
+    [ -s "$D3_MODULE_LIST" ] || return 1
+    [ -s "$D3_AUX_INPUTS" ] || return 1
     sha256sum -c "$EVIDENCE_DIR/input-pins.sha256" >/dev/null
 }
 
@@ -594,8 +730,60 @@ EOF
 }
 
 leaf_check() {
-    [ -f "$LEAF_ROOT/leaf-artifacts.sha256" ] || return 1
+    [ -s "$LEAF_ROOT/leaf-artifacts.sha256" ] || return 1
+    [ -s "$ARTIFACT_DIR/expose-tool" ] || return 1
+    [ -s "$ARTIFACT_DIR/expose-init-runtime" ] || return 1
+    [ -s "$ARTIFACT_DIR/expose-init" ] || return 1
+    [ -s "$ARTIFACT_DIR/expose-drm-probe" ] || return 1
+    [ -s "$ARTIFACT_DIR/expose-exact-native-host-gate" ] || return 1
     (cd / && sha256sum -c "$LEAF_ROOT/leaf-artifacts.sha256") >/dev/null
+}
+
+validate_compiler_define() {
+    local argument="$1"
+    local definition="${argument#-D}"
+    local name="${definition%%=*}"
+    local value="${definition#*=}"
+
+    [ "$definition" != "$name" ] || die "compiler define has no value: $argument"
+    case "$definition" in
+        *$'\n'*|*$'\r'*|*$'\t'*) die "compiler define contains trace or control characters: $name" ;;
+    esac
+    [[ "$name" =~ ^[A-Z][A-Z0-9_]*$ ]] || die "compiler define has an invalid name: $name"
+    case "$name" in
+        EXPOSE_ENABLE_*|EXPOSE_NONCREDIT_MODULE_SIG_PROTECT)
+            [[ "$value" =~ ^[01]$ ]] || die "$name must be exactly 0 or 1"
+            ;;
+        EXPOSE_STAGE0_*_SECONDS)
+            [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || die "$name must be a decimal integer"
+            ;;
+        EXPOSE_NONCREDIT_MODULE_COUNT)
+            [[ "$value" =~ ^[1-9][0-9]*$ ]] && [ "$value" -le 4096 ] || \
+                die "$name must be a decimal integer from 1 through 4096"
+            ;;
+        EXPOSE_NONCREDIT_MODULE_LIST_SHA256)
+            [[ "$value" =~ ^\"[0-9a-f]{64}\"$ ]] || die "$name must be a quoted lowercase SHA-256"
+            ;;
+        EXPOSE_INIT_TAG|EXPOSE_NONCREDIT_ARTIFACT_NAME|EXPOSE_NONCREDIT_MODULE_ARCHIVE_BUILD|\
+        EXPOSE_NONCREDIT_INSTALLED_BUILD|EXPOSE_NONCREDIT_BUILD_RELATION)
+            [[ "$value" =~ ^\"[A-Za-z0-9._:+/-]+\"$ ]] || die "$name must be a quoted single-line token"
+            ;;
+        *)
+            die "compiler define has no declared validation rule: $name"
+            ;;
+    esac
+}
+
+run_compiler() {
+    local compiler="$1"
+    shift
+    local argument
+    for argument in "$@"; do
+        case "$argument" in
+            -D*) validate_compiler_define "$argument" ;;
+        esac
+    done
+    "$compiler" "$@"
 }
 
 verify_vendor_module() {
@@ -631,10 +819,10 @@ leaf_body() {
         printf 'cc_rs_compiler=%s\n' "$MUSL_CC"
     } >"$EVIDENCE_DIR/prebuilt-rust-leaves.txt"
 
-    aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
+    run_compiler aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
         -DEXPOSE_ENABLE_PMSG_EVIDENCE=1 -o "$ARTIFACT_DIR/expose-tool" \
         "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c"
-    aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
+    run_compiler aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
         -DEXPOSE_INIT_TAG='"n-silver-rung1-exact-touch-v1-noncredit"' \
         -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 \
         -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1 \
@@ -687,7 +875,7 @@ leaf_body() {
         false) module_sig_protect_int=0 ;;
         *) die "MODULE_SIG_PROTECT must be true or false" ;;
     esac
-    aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
+    run_compiler aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
         '-DEXPOSE_NONCREDIT_ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-noncredit-diagnostic"' \
         '-DEXPOSE_NONCREDIT_MODULE_ARCHIVE_BUILD="2603231635"' \
         '-DEXPOSE_NONCREDIT_INSTALLED_BUILD="2601281407"' \
@@ -737,7 +925,10 @@ leaf_body() {
 }
 
 assembly_check() {
-    [ -f "$CANDIDATE_IMAGE" ] || return 1
+    [ -s "$CANDIDATE_IMAGE" ] || return 1
+    [ -s "$RUN_ROOT/candidate-image.sha256" ] || return 1
+    [ -s "$DECLARED_MANIFEST" ] || return 1
+    [ -s "$INPUT_PLAN" ] || return 1
     (cd / && sha256sum -c "$RUN_ROOT/candidate-image.sha256") >/dev/null
     python3 "$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py" \
         validate --manifest "$DECLARED_MANIFEST" >/dev/null
@@ -879,7 +1070,7 @@ assembly_body() {
     attempt="$RUN_ROOT/noncredit-image-output.attempt-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     python3 "$assembler" assemble --manifest "$DECLARED_MANIFEST" --output-dir "$attempt"
     local attempt_candidate="$attempt/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img"
-    [ -f "$attempt_candidate" ] || die "assembler did not emit the candidate image"
+    [ -s "$attempt_candidate" ] || die "assembler did not emit a non-empty candidate image"
     mv "$attempt" "$OUTPUT_DIR"
     sha256sum "$CANDIDATE_IMAGE" >"$RUN_ROOT/candidate-image.sha256"
     assembly_check
@@ -887,11 +1078,53 @@ assembly_body() {
 }
 
 comparison_check() {
-    [ -f "$COMPARISON_JSON" ] || return 1
-    [ -f "$RUN_ROOT/acm-163-structural.json" ] || return 1
-    [ -f "$RUN_ROOT/candidate-structural-readback.json" ] || return 1
-    [ -f "$EVIDENCE_DIR/comparison-outcome.txt" ] || return 1
-    sha256sum -c "$EVIDENCE_DIR/comparison-outputs.sha256" >/dev/null
+    [ -s "$COMPARISON_JSON" ] || return 1
+    [ -s "$RUN_ROOT/acm-163-structural.json" ] || return 1
+    [ -s "$RUN_ROOT/candidate-structural-readback.json" ] || return 1
+    [ -s "$EVIDENCE_DIR/comparison-outcome.txt" ] || return 1
+    [ -s "$EVIDENCE_DIR/comparison-outputs.sha256" ] || return 1
+    sha256sum -c "$EVIDENCE_DIR/comparison-outputs.sha256" >/dev/null || return 1
+    python3 - "$COMPARISON_JSON" "$CANDIDATE_IMAGE" "$GOLDEN_IMAGE" \
+        "$EVIDENCE_DIR/comparison-outcome.txt" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+report_path, candidate_path, golden_path, outcome_path = map(Path, sys.argv[1:])
+report = json.loads(report_path.read_text(encoding="utf-8"))
+outcome = outcome_path.read_text(encoding="utf-8").strip()
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+if report.get("schema_version") != 1:
+    raise SystemExit("comparison report has the wrong schema")
+if not isinstance(report.get("equivalent"), bool):
+    raise SystemExit("comparison report lacks a boolean equivalent result")
+for key in ("explained_differences", "unexplained_differences", "unused_explanations"):
+    if not isinstance(report.get(key), list):
+        raise SystemExit(f"comparison report lacks {key}")
+if not report.get("definition", {}).get("compared"):
+    raise SystemExit("comparison report lacks its comparison definition")
+candidate = report.get("candidate", {})
+golden = report.get("golden", {})
+if Path(candidate.get("path", "")).resolve() != candidate_path.resolve():
+    raise SystemExit("comparison report names the wrong candidate")
+if candidate.get("sha256") != sha256(candidate_path):
+    raise SystemExit("comparison report did not hash the candidate image")
+if Path(golden.get("path", "")).resolve() != golden_path.resolve():
+    raise SystemExit("comparison report names the wrong golden image")
+if golden.get("sha256") != sha256(golden_path):
+    raise SystemExit("comparison report did not hash the golden image")
+expected_outcome = "passed" if report["equivalent"] else "failed-with-report"
+if outcome != expected_outcome:
+    raise SystemExit("comparison outcome disagrees with the comparison report")
+PY
 }
 
 comparison_body() {
@@ -903,11 +1136,14 @@ comparison_body() {
     python3 "$assembler" inspect --image "$GOLDEN_IMAGE" --output "$RUN_ROOT/acm-163-structural.json"
     python3 "$assembler" inspect --image "$CANDIDATE_IMAGE" --output "$RUN_ROOT/candidate-structural-readback.json"
     local comparison_rc
-    set +e
-    python3 "$assembler" compare --golden "$GOLDEN_IMAGE" --candidate "$CANDIDATE_IMAGE" \
-        --policy "$policy" --output "$COMPARISON_JSON"
-    comparison_rc=$?
-    set -e
+    # Named exception: comparator rc=1 means it produced a valid policy-mismatch
+    # report. The report is preserved, and the overall runner still exits nonzero.
+    if python3 "$assembler" compare --golden "$GOLDEN_IMAGE" --candidate "$CANDIDATE_IMAGE" \
+        --policy "$policy" --output "$COMPARISON_JSON"; then
+        comparison_rc=0
+    else
+        comparison_rc=$?
+    fi
     case "$comparison_rc" in
         0) printf 'passed\n' >"$EVIDENCE_DIR/comparison-outcome.txt" ;;
         1) printf 'failed-with-report\n' >"$EVIDENCE_DIR/comparison-outcome.txt" ;;
@@ -925,14 +1161,52 @@ comparison_body() {
 }
 
 summary_check() {
-    [ -f "$REPORT_FILE" ] && [ -f "$EVIDENCE_DIR/summary.txt" ]
+    [ -s "$REPORT_FILE" ] && [ -s "$EVIDENCE_DIR/summary.txt" ]
 }
 
 summary_body() {
     printf 'report=%s\ncompleted_at_utc=%s\n' "$REPORT_FILE" "$(utc_now)" >"$EVIDENCE_DIR/summary.txt"
-    mark_complete summary "$EVIDENCE_DIR/summary.txt" "Single JSON report written"
     generate_report
+    mark_complete summary "$EVIDENCE_DIR/summary.txt" "Single JSON report written"
 }
+
+final_deliverables_valid() {
+    assembly_check && comparison_check && summary_check
+}
+
+prepare_run_state() {
+    local stage marker recorded_version
+    for stage in preflight toolchains sources inputs leaf assembly comparison summary complete; do
+        marker="$STAGE_DIR/$stage.complete"
+        if [ -e "$marker" ]; then
+            recorded_version=""
+            if ! read -r recorded_version _ <"$marker"; then
+                recorded_version=""
+            fi
+            if [ "$recorded_version" != "$SCRIPT_VERSION" ]; then
+                archive_partial "$marker" "$stage-obsolete-completion-marker"
+            fi
+        fi
+        write_status "$stage" "not-started" "awaiting this run" 0
+    done
+}
+
+self_test_missing_input_body() {
+    local traced_count
+    traced_count="$(printf '17\n')"
+    [ "$traced_count" = "17" ] || die "xtrace contaminated a compiler-define command substitution"
+    validate_compiler_define "-DEXPOSE_NONCREDIT_MODULE_COUNT=$traced_count"
+    validate_compiler_define '-DEXPOSE_NONCREDIT_MODULE_LIST_SHA256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"'
+    validate_compiler_define '-DEXPOSE_NONCREDIT_ARTIFACT_NAME="self-test"'
+    [ -s "$D3_MODULE_LIST" ] || die "declared input is missing or empty: $D3_MODULE_LIST"
+}
+
+prepare_run_state
+
+if [ "$SELF_TEST_CHILD" = "1" ]; then
+    run_stage preflight preflight_check self_test_missing_input_body
+    die "self-test unexpectedly accepted a deliberately missing declared input"
+fi
 
 run_stage preflight preflight_check preflight_body
 run_stage toolchains toolchains_check toolchains_body
