@@ -117,12 +117,12 @@ def paint(el, lit):
     return el
 
 
-def load_kit():
+def load_kit(kitdir=SIL):
     """Extract every top-level <g id="..."> body, tracking depth so nested
     groups (heart eyes, the skull) do not terminate the match early."""
-    src = (SIL / "face-kit.svg").read_text()
+    src = (kitdir / "face-kit.svg").read_text()
     kit, tag = {}, re.compile(r'<(/?)g\b[^>]*?(/?)>')
-    for start in re.finditer(r'<g id="([^"]+)"[^>]*?>', src):
+    for start in re.finditer(r'<g\b[^>]*?\bid="([^"]+)"[^>]*?>', src):
         name, depth, pos = start.group(1), 1, start.end()
         for m in tag.finditer(src, start.end()):
             if m.group(2) == "/":      # self-closing <g …/>
@@ -140,7 +140,7 @@ def body(svg_src, kit, lit):
     inner = re.sub(r'<!--.*?-->', '', inner, flags=re.S)
     def expand(m):
         el = m.group(0)
-        ref = re.search(r'href="#([^"]+)"', el)
+        ref = re.search(r'href="[^"#]*#([^"]+)"', el)
         frag = kit.get(ref.group(1), "") if ref else ""
         # A <use> may carry a transform; keep it by wrapping the expanded body.
         tf = re.search(r'transform="([^"]+)"', el)
@@ -153,15 +153,26 @@ def body(svg_src, kit, lit):
                   lambda m: paint(m.group(0), lit), inner)
 
 
-def main():
+def find(d, rec):
+    """Glyph filenames differ per producer: emoji_1f602.svg vs 1f602.svg vs
+    2764-fe0f.svg. Try each convention."""
+    cp = rec["unicode_sequence"].lower().replace(" ", "_")
+    for name in (rec["id"], cp, cp.replace("_", "-")):
+        f = d / (name + ".svg")
+        if f.exists():
+            return f
+    return None
+
+
+def main(srcdir=SIL):
     recs = {r["id"]: r for r in json.load(open(MAN))["records"]}
     core = sorted([r for r in recs.values() if r.get("priority_tier") == "core-100"],
                   key=lambda r: r.get("priority_rank") or 0)
-    kit = load_kit()
+    kit = load_kit(srcdir)
     glyphs = []
     for r in core:
-        f = SIL / (r["id"] + ".svg")
-        if not f.exists():
+        f = find(srcdir, r)
+        if f is None:
             print("missing", r["id"], file=sys.stderr); continue
         src = f.read_text()
         glyphs.append({
