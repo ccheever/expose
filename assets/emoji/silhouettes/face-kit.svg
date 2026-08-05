@@ -508,7 +508,7 @@
   </g>
 
   <g id="hand-shush">
-    <path data-role="base" data-hue="yellow" d="M42 100 C42 90 50 84 62 84 L96 84 C108 84 116 92 116 102 C116 116 100 124 78 124 C56 124 42 114 42 100 Z"/>
+    <path data-role="base" data-hue="yellow" d="M22 100 C22 90 32 83 46 83 L98 83 C112 83 118 92 118 102 C118 116 100 124 70 124 C40 124 22 114 22 100 Z"/>
     <path data-role="base" data-hue="yellow" d="M62 40 C70 40 75 47 75 57 L75 94 L49 94 L49 57 C49 47 54 40 62 40 Z"/>
   </g>
 
