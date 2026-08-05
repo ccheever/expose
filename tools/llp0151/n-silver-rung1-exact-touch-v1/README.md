@@ -47,6 +47,27 @@ declared runtime path and leaf hash; it may not infer leaf identity from
 filenames or rebuild from the current working tree. The detailed build record is
 [`docs/nothing-rung1-noncredit-image-build-record.md`](../../../docs/nothing-rung1-noncredit-image-build-record.md).
 
+## Repository-verifiable facts and review limits
+
+Two properties of the frozen source are directly reviewable in this
+repository. At the frozen Expose commit named above,
+`cmd_load_focaltech_touch_chain` opens and fully parses the embedded touch
+load-list before insertion; it no longer uses the rejected compiled-in
+six-entry order. The noncredit assembler also compares the parsed compiled
+allowlist, runtime load-list, and staged touch-module set for exact equality,
+and `run-nothing-rung1-unattended-build.sh` invokes that assembler in its real
+assembly stage. These are source and pipeline-wiring facts, not claims that an
+off-repository artifact contains the reviewed bytes.
+
+Repository-only review has two known limits. The built `.boot.img` is stored
+off-repository, so the repository cannot by itself prove that the image named
+above was produced from the source commit the reviewer read. The structural
+comparison report is also off-repository, so its bound digest, result counts,
+and difference-ID contents cannot be independently inspected from this
+checkout alone. The external build evidence and report must be supplied to
+the fresh independent profile review; these limits do not weaken that gate,
+which remains **UNSATISFIED**.
+
 ## Rejected tuples and review disposition
 
 The prior source commit
@@ -101,7 +122,7 @@ evidence file.
   `_a`. All three must be observed again before boot.
 - Payload in the frozen-candidate build:
   `src/phase0/nothing-builtin-init/payload/expose-rung1-n-silver-exact-touch-target.rc`
-  at Expose commit `76229b88365e80fa2e134c667df377c4638d9fcf`.
+  at the frozen Expose commit named above.
 - Touch staging/load-order input in the frozen-candidate build:
   `src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load`
   at that same commit.

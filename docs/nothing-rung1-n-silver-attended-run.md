@@ -35,7 +35,7 @@ independent machine review required by LLP 0151. See
 The operator must have all of the following, or the session is cancelled:
 
 1. a clean checkout of built Expose commit
-   `c9266e908f32c43b488de58f5671c3736fb6e575` and Exact commit
+   `76229b88365e80fa2e134c667df377c4638d9fcf` and Exact commit
    `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f`, both bound in the execution
    profile; commit `f15cf164929875adad6b6fbc3294dc584b5858ae` adds only the
    historical build record and is not the built source;
@@ -46,7 +46,7 @@ The operator must have all of the following, or the session is cancelled:
    build manifest, including the positive `/expose-noncredit-image.json`
    marker and `ft3683g.ko` copied from `vendor_dlkm`;
 5. the profile-bound boot-image SHA-256
-   `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`
+   `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3`
    and byte size `100663296`;
 6. `cargo test --workspace`, the stage0-check corpus, and validation of the
    exact rung-1 recipe all passing at that source commit; and
@@ -68,8 +68,8 @@ edit any frozen identity during the attended session.
 export FASTBOOT_SERIAL=00339362A000940
 export BOOT_IMAGE=/absolute/reviewed/n-silver-rung1/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img
 export IMAGE_EVIDENCE=/absolute/reviewed/n-silver-rung1/noncredit-diagnostic-evidence.json
-export EXPECTED_BOOT_SHA256=264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f
-export EXPECTED_EXPOSE_COMMIT=c9266e908f32c43b488de58f5671c3736fb6e575
+export EXPECTED_BOOT_SHA256=5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3
+export EXPECTED_EXPOSE_COMMIT=76229b88365e80fa2e134c667df377c4638d9fcf
 export TX="n-silver-rung1-exact-touch-v1-$(date -u +%Y%m%dT%H%M%SZ)-$(openssl rand -hex 8)"
 export RUN_ROOT="/Users/ccheever/expose-build/nothing-rung1/$TX"
 export EXPOSE_ROOT="$(pwd -P)"
