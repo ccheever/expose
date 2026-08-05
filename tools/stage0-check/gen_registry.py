@@ -74,6 +74,12 @@ ANN = {
     "read-file-hex": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "read-file-hex-optional": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "sleep": {"risk": RO, "numeric_args": [0]},
+    "load-sgm-force-module": {
+        "risk": RT,
+        "numeric_args": [2, 3],
+        "hidden_dest": True,
+        "note": "loads only the fixed packaged SGM force helper after pre-load evidence",
+    },
     "wait-path-optional": {"risk": RO, "numeric_args": [2]},
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2]},

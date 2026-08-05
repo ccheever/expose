@@ -168,6 +168,7 @@ static int __init expose_sgm_force_init(void)
 	int i;
 	int missing;
 	int enabled = 0;
+	const char *result;
 
 	pr_info("expose_sgm_force: init rails=%s set_voltage=%d retry_count=%d retry_ms=%d load_uA=%d\n",
 		rails ? rails : "", set_voltage, retry_count, retry_ms, load_uA);
@@ -184,8 +185,10 @@ static int __init expose_sgm_force_init(void)
 			enabled++;
 	}
 
-	pr_info("expose_sgm_force: done requested=%d missing=%d enabled=%d\n",
-		expose_sgm_rail_count, missing, enabled);
+	result = missing == 0 && enabled == expose_sgm_rail_count ?
+		"all_open" : "not_all_open";
+	pr_info("expose_sgm_force: result=%s requested=%d missing=%d enabled=%d\n",
+		result, expose_sgm_rail_count, missing, enabled);
 	return 0;
 }
 

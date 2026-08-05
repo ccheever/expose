@@ -1038,6 +1038,27 @@
       "risk": "read_only",
       "uncertain": false
     },
+    "load-sgm-force-module": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          4
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "loads only the fixed packaged SGM force helper after pre-load evidence",
+      "numeric_args": [
+        2,
+        3
+      ],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "log": {
       "arity": {
         "kind": "variadic",
