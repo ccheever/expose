@@ -31,8 +31,9 @@ read-file-chunks-optional regulator_after /sys/kernel/debug/regulator/regulator_
 file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
 
 # The fixed command repeats the DRM/panel guard at the mutation boundary and
-# uses finit_module(..., flags=0). It loads panel_event_notifier,
-# touchpanel_event_notify, hapticdrv, spi_msm_geni, bootinfo, then ft3683g.
+# uses finit_module(..., flags=0). The D3 list supplies panel_event_notifier,
+# hapticdrv, and bootinfo; the separate delta supplies touchpanel_event_notify,
+# spi_msm_geni, and ft3683g.
 # A KMI/vermagic/symbol refusal is a hard result; it is never force-loaded.
 load-focaltech-touch-chain focaltech_touch
 sleep 5
