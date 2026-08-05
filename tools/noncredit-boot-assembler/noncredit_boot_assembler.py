@@ -29,6 +29,12 @@ import sys
 from typing import Any, Callable, Iterable, Mapping, Sequence
 import zlib
 
+TOOLS_DIR = Path(__file__).resolve().parent.parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from expose_module_load_list import MODULE_FILE_RE, parse_module_load_list_bytes
+
 
 SCHEMA_VERSION = 1
 MARKER_PATH = "/expose-noncredit-image.json"
@@ -49,8 +55,6 @@ COMMIT_RE = re.compile(r"[0-9a-f]{40}\Z")
 NAME_RE = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,126}[a-z0-9])?\Z")
 BUILD_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 PROBE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
-MODULE_FILE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,122}\.ko\Z")
-MODULE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
 
 
 class ContractError(RuntimeError):
@@ -363,39 +367,13 @@ def parse_mode(value: Any, label: str) -> int:
 
 def parse_module_load_list(data: bytes, label: str) -> tuple[ModuleLoadRow, ...]:
     try:
-        text = data.decode("ascii")
-    except UnicodeDecodeError:
-        reject(f"{label} must be ASCII")
-    if not text.endswith("\n"):
-        reject(f"{label} must end with a newline")
-    rows: list[ModuleLoadRow] = []
-    filenames: set[str] = set()
-    module_names: set[str] = set()
-    for line_number, line in enumerate(text.splitlines(), 1):
-        fields = line.split("\t")
-        if len(fields) != 3:
-            reject(
-                f"{label}:{line_number} must contain exactly filename, module name, "
-                "and arguments separated by two tabs"
-            )
-        filename, module_name, arguments = fields
-        if MODULE_FILE_RE.fullmatch(filename) is None:
-            reject(f"{label}:{line_number} has an unsupported module filename")
-        if MODULE_NAME_RE.fullmatch(module_name) is None:
-            reject(f"{label}:{line_number} has an unsupported module name")
-        if filename in filenames or module_name in module_names:
-            reject(f"{label}:{line_number} repeats a filename or module name")
-        if len(arguments) > 512 or any(
-            ord(character) < 0x20 or ord(character) > 0x7e
-            for character in arguments
-        ):
-            reject(f"{label}:{line_number} has unsupported module arguments")
-        filenames.add(filename)
-        module_names.add(module_name)
-        rows.append(ModuleLoadRow(filename, module_name, arguments))
-    if not 1 <= len(rows) <= 4096:
-        reject(f"{label} must contain 1..4096 ordered module rows")
-    return tuple(rows)
+        entries = parse_module_load_list_bytes(data, label)
+    except ValueError as error:
+        reject(str(error))
+    return tuple(
+        ModuleLoadRow(entry.filename, entry.module_name, entry.arguments)
+        for entry in entries
+    )
 
 
 def validate_cmdline(tokens: Any, probe_tag: str) -> tuple[str, ...]:

@@ -1,0 +1,2 @@
+qcom-amoled-regulator.ko	qcom_amoled_regulator	
+msm_drm.ko	msm_drm	dsi_display0=qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe:

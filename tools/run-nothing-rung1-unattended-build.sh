@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v5"
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v6"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -35,7 +35,7 @@ Usage:
 This script has no interactive mode and accepts no positional arguments.
 Required environment variables:
   EXPOSE_COMMIT=<exact 40-hex commit in the pristine local Expose root>
-  D3_MODULE_LIST=<absolute reviewed plain-line expose-modules.load>
+  D3_MODULE_LIST=<absolute reviewed three-field expose-modules TSV>
   D3_MODULE_DIR=<absolute reviewed flat module-closure directory>
   D3_AUX_INPUTS=<absolute reviewed three-field auxiliary-input TSV>
 
@@ -882,9 +882,8 @@ leaf_body() {
     install -m 0444 "$D3_MODULE_LIST" "$ARTIFACT_DIR/expose-modules.load"
     python3 "$EXPOSE_ROOT/tools/expose_module_load_list.py" \
         "$ARTIFACT_DIR/expose-modules.load"
-    local entry filename source_module
-    while IFS= read -r entry; do
-        filename="${entry%% *}"
+    local filename module_name arguments source_module
+    while IFS=$'\t' read -r filename module_name arguments; do
         case "$filename" in
             expose_sgm_force_regulators.ko) source_module="$MODULE_DIR/expose_sgm_force_regulators.ko" ;;
             *) source_module="$D3_MODULE_DIR/$filename" ;;

@@ -128,8 +128,12 @@ static void mount_runtime_filesystems(void) {
 static int atom_valid(const char *value, int filename) {
     size_t index;
     size_t length = strlen(value);
+    size_t maximum = filename ? 126U : 128U;
 
-    if (length == 0 || length > 127) {
+    if (length == 0 || length > maximum ||
+            !((value[0] >= 'a' && value[0] <= 'z') ||
+              (value[0] >= 'A' && value[0] <= 'Z') ||
+              (value[0] >= '0' && value[0] <= '9'))) {
         return 0;
     }
     if (filename && (length < 4 || strcmp(value + length - 3, ".ko") != 0)) {
@@ -330,6 +334,7 @@ static int load_modules(void) {
             goto row_failed;
         }
         *newline = '\0';
+        /* Canonical row: filename<TAB>module_name<TAB>arguments. */
         first_tab = strchr(line, '\t');
         if (first_tab == 0) {
             saved_errno = EINVAL;
