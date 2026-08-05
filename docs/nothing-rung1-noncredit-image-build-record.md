@@ -1,0 +1,119 @@
+# Rung 1 Noncredit Diagnostic Image — Build Record
+
+**Date:** 2026-08-05
+**Lane:** N-SILVER (owner decision, LLP 0157 §Owner decisions — not the credited
+`N-CLEAR` lane)
+**Status:** image built and structurally compared. **Not yet run on a device.**
+
+The first boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
+rung 1, "tap the counter with a real finger." Produced by
+`tools/noncredit-boot-assembler` under the separated noncredit contract, not by
+the LLP 0137 qualification builder.
+
+## Artifact
+
+| Field | Value |
+| --- | --- |
+| Name | `n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img` |
+| Size | 100,663,296 bytes |
+| SHA-256 | `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f` |
+| Header | Android boot v4, `ramdisk_size=0` — initramfs compiled into the kernel |
+
+## Bound identities
+
+| Input | Identity |
+| --- | --- |
+| Expose | `c9266e908f32c43b488de58f5671c3736fb6e575` (pristine, zero dirty) |
+| Exact | `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` (pristine, zero dirty) |
+| Kernel source | `3637f4904cf55eb3e7eccb9d747d754a4e199740`, clean detached worktree |
+| Clang | `clang-r510928` build `11368308` — version string byte-identical to `acm-163`'s banner |
+| Module archive | `FroggerPro_B4.1-260323-1635` |
+| Reviewed module list | `a3dee548fc3120f55bede4081351a540acd599554170959e3cffb3d104a52935` |
+| Stock signing cert | `901e3b8b…babb8`, matching the SHA recorded in LLP 0114 |
+| Golden reference | `exactphone163.img`, `0331cc6c…77ee` |
+| Comparison report | `f77eae263415c4328745fe4d09e601072114c5f8a52ac4976c988d083d4b9a70` |
+| Comparison policy | `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
+
+## The `acm-151` substitution
+
+`acm-163`'s reviewed build tuple does not survive anywhere in the fleet — no
+out-tree, config, or ABI symbollist on the Minisforum, either Hetzner builder,
+or the Mac. The owner authorized substituting `acm-151`'s.
+
+The substitution is better founded than it sounds. `acm-151` uses the **same
+clang build 11368308**, and its `include/config/kernel.release` is
+`6.6.92-android15-8-g3637f4904cf5-ab13944661-4k+` — **identical to `acm-163`'s
+banner**. Same kernel commit, same compiler, same release string.
+
+The shared kernel tree carries a `bootimg-kprint-002` debug printk in
+`start_kernel`. A clean worktree was used instead, because that string is
+**absent from the golden image** — `acm-163` was built without it.
+
+## The module contract was recovered, not authored
+
+`acm-163` compiles its initramfs into the kernel, so extracting it yields the
+files the successful D3 run actually used — including `/expose-modules.load`
+itself. The 171-entry base is byte-identical to the recovered file; it is not a
+reconstruction.
+
+The owner blessed a three-module touch delta, carried separately in
+`/expose-focaltech-touch-modules.load` so the recovered contract stays visibly
+unmodified: `touchpanel_event_notify.ko`, `spi-msm-geni.ko`, `ft3683g.ko`.
+
+Ordering is load-bearing and satisfied by construction. `msm_drm.ko` is last in
+the recovered list, so appending touch after it guarantees the DRM panel exists
+before `ft3683g` probes — otherwise the driver binds and its IRQ stays silent,
+per [the FocalTech findings](./nothing-focaltech-touch-driver-findings.md).
+
+## Comparison against `acm-163`
+
+`equivalent: false` — 193 explained, **13 unexplained**, 0 unused explanations.
+Each unexplained difference traces to a deliberate decision.
+
+| Difference | Why |
+| --- | --- |
+| `added:/expose-drm-probe`, `removed:/drm-probe` | Rename, two halves of one change |
+| `removed:/expose-drm-presenter` | Superseded by the Exact host |
+| `added:/expose-exact-native-host-gate` | The Exact host, new for this rung |
+| `expose_sgm_force_regulators.ko` mode/sha/size | Rebuilt against this kernel |
+| `expose-init:size` | The noncredit init variant |
+| `expose-modules.load` mode/sha/size | The reviewed contract replaces the recovered file |
+| `expose-rc:size` | Rung-1 payload recipe |
+| `expose-tool:size` | Rebuilt |
+
+Two properties of the report worth preserving:
+
+- The scoped mode rule covers only regular `.ko` files under `/lib/modules/`
+  transitioning `0644`→`0444`. It deliberately does **not** absorb
+  `/expose-extra-modules/…:mode` or `/expose-modules.load:mode`, which still
+  surface as unexplained. The bound holds.
+- `unused_explanations: 0`, so the policy describes only differences that
+  actually occur. Stale explanations fail the run.
+
+## What the comparison caught
+
+Three defects that would have reached a device:
+
+1. **Missing `/dev`, `/proc`, `/sys`.** Stage0 mounts devtmpfs, procfs and
+   sysfs; mounting onto a nonexistent directory fails quietly. On device this
+   most likely presents as a dark panel with no ACM output — during an attended
+   run, the worst place to find it.
+2. **Initramfs packed with builder ownership.** All 192 entries were uid/gid
+   1000 against the golden's 189 at 0. `CONFIG_INITRAMFS_ROOT_UID=0` reads like
+   "own everything as root" and is inert — it maps files owned by *that* uid to
+   root, so `0` is a no-op.
+3. **The wrong signing certificate.** `acm-151`'s generated key was initially
+   supplied where the stock trusted cert belongs. That builds cleanly and then
+   refuses every vendor module on device.
+
+## Limits
+
+- **N-SILVER, not credited.** LLP 0151 pixel credit requires `N-CLEAR`.
+- **No item-12 qualification claim.** The image asserts this positively in
+  `/expose-noncredit-image.json` and in its own name.
+- **Not device-verified.** Nothing here proves the image boots, that `ft3683g`
+  binds, or that touch reports. That is what the attended run tests.
+- **Build provenance is `2603231635` against an installed `2601281407`**, the
+  same transfer assumption carried by the FocalTech and haptics findings.
+- **An LLP 0151 successor execution profile is still required** before the
+  attended run. It does not exist yet.
