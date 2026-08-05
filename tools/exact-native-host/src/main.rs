@@ -21,6 +21,7 @@ use exact_native_worker::{
     RUST_FIXTURE_ID,
 };
 use expose_backend_headless::HeadlessBackend;
+#[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
 use expose_exact_adapter::{
     ActionReceipt, ActivationSource, AdapterReadback, AppOwnerId, CounterState, ExactAdapter,
@@ -130,7 +131,7 @@ struct SemanticRow {
 }
 
 #[derive(Clone, Debug)]
-struct ProcessIdentity {
+struct ProcfsProcessIdentity {
     pid: u32,
     start_ticks: u64,
     process_group: u32,
@@ -138,8 +139,27 @@ struct ProcessIdentity {
     executable_sha256: String,
     executable_device: u64,
     executable_inode: u64,
-    cgroup_path: String,
-    transient_unit: String,
+    executable_len: u64,
+}
+
+#[derive(Clone, Debug)]
+enum ProcessIdentity {
+    DeveloperPixelProof {
+        procfs: ProcfsProcessIdentity,
+        cgroup_path: String,
+        transient_unit: String,
+    },
+    Stage0Noncredit {
+        procfs: ProcfsProcessIdentity,
+    },
+}
+
+impl ProcessIdentity {
+    fn procfs(&self) -> &ProcfsProcessIdentity {
+        match self {
+            Self::DeveloperPixelProof { procfs, .. } | Self::Stage0Noncredit { procfs } => procfs,
+        }
+    }
 }
 
 trait DrmFrameProof {
@@ -150,17 +170,23 @@ trait DrmFrameProof {
 struct DrmProof {
     presenter: Option<
         expose_backend_drm::DrmPresenter<
-            expose_backend_drm_linux::DrmSession<
-                expose_backend_drm_linux_sys::LinuxKernelDrm,
-            >,
+            expose_backend_drm_linux::DrmSession<expose_backend_drm_linux_sys::LinuxKernelDrm>,
         >,
     >,
-    capture_dir: PathBuf,
+    capture_dir: Option<PathBuf>,
+    writeback_enabled: bool,
+    hold_seconds: u64,
 }
 
 #[cfg(target_os = "linux")]
 impl DrmProof {
-    fn open(node: &str, profile_path: &str, capture_dir: &str) -> Result<Self> {
+    fn open(
+        node: &str,
+        profile_path: &str,
+        capture_dir: Option<&str>,
+        hold_seconds: u64,
+        require_phone_route: bool,
+    ) -> Result<Self> {
         use std::fs::OpenOptions;
         use std::os::fd::OwnedFd;
 
@@ -172,10 +198,29 @@ impl DrmProof {
             .map_err(|error| format!("cannot read DRM profile {profile_path}: {error}"))?;
         let profile = LinuxDrmProfile::parse(&document)
             .map_err(|error| format!("cannot parse DRM profile {profile_path}: {error}"))?;
-        let writeback = profile
-            .writeback()
-            .ok_or_else(|| "DRM profile has no writeback connector pins".to_owned())?;
         let route = profile.pinned().route();
+        if require_phone_route
+            && (route.connector_id() != 62
+                || route.crtc_id() != 164
+                || route.plane_id() != 86
+                || route.width() != 1260
+                || route.height() != 2800)
+        {
+            return Err(format!(
+                "on-device DRM probe selected unexpected route connector={} crtc={} plane={} mode={}x{}; expected 62/164/86/1260x2800",
+                route.connector_id(),
+                route.crtc_id(),
+                route.plane_id(),
+                route.width(),
+                route.height(),
+            ));
+        }
+        let writeback = match capture_dir {
+            Some(_) => Some(profile.writeback().ok_or_else(|| {
+                "DRM capture requested but profile has no writeback connector pins".to_owned()
+            })?),
+            None => None,
+        };
         let config = DrmConfig::new(
             route.connector_id(),
             route.crtc_id(),
@@ -189,24 +234,44 @@ impl DrmProof {
             .write(true)
             .open(node)
             .map_err(|error| format!("cannot open caller-named DRM node {node}: {error}"))?;
-        let kernel = LinuxKernelDrm::from_owned_fd(OwnedFd::from(file)).with_writeback(writeback);
+        let mut kernel = LinuxKernelDrm::from_owned_fd(OwnedFd::from(file));
+        if let Some(writeback) = writeback {
+            kernel = kernel.with_writeback(writeback);
+        }
         let session = DrmSession::new(profile.pinned().clone(), kernel);
-        fs::create_dir_all(capture_dir)
-            .map_err(|error| format!("cannot create DRM capture directory {capture_dir}: {error}"))?;
-        println!(
-            "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} writeback={} exact_viewport={}x{}",
-            route.width(),
-            route.height(),
-            route.connector_id(),
-            route.crtc_id(),
-            route.plane_id(),
-            writeback.connector_id(),
-            WIDTH,
-            HEIGHT,
-        );
+        if let Some(capture_dir) = capture_dir {
+            fs::create_dir_all(capture_dir).map_err(|error| {
+                format!("cannot create DRM capture directory {capture_dir}: {error}")
+            })?;
+        }
+        match writeback {
+            Some(writeback) => println!(
+                "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} writeback={} exact_viewport={}x{} hold_seconds={hold_seconds}",
+                route.width(),
+                route.height(),
+                route.connector_id(),
+                route.crtc_id(),
+                route.plane_id(),
+                writeback.connector_id(),
+                WIDTH,
+                HEIGHT,
+            ),
+            None => println!(
+                "Exact DRM presentation node={node} mode={}x{} connector={} crtc={} plane={} writeback=disabled exact_viewport={}x{} hold_seconds={hold_seconds}",
+                route.width(),
+                route.height(),
+                route.connector_id(),
+                route.crtc_id(),
+                route.plane_id(),
+                WIDTH,
+                HEIGHT,
+            ),
+        }
         Ok(Self {
             presenter: Some(DrmPresenter::new(config, session)),
-            capture_dir: PathBuf::from(capture_dir),
+            capture_dir: capture_dir.map(PathBuf::from),
+            writeback_enabled: writeback.is_some(),
+            hold_seconds,
         })
     }
 
@@ -218,41 +283,84 @@ impl DrmProof {
             .presenter
             .as_mut()
             .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
-        let (scanout, offset_x, offset_y) = centered_letterbox(source, presenter.config().mode_width(), presenter.config().mode_height())?;
+        let (scanout, offset_x, offset_y) = centered_letterbox(
+            source,
+            presenter.config().mode_width(),
+            presenter.config().mode_height(),
+        )?;
         let expected = prepare_xrgb8888(presenter.config(), &scanout)
             .map_err(|error| format!("DRM XR24 preparation failed: {error}"))?;
-        presenter
-            .present(&scanout)
-            .map_err(|error| format!("DRM presentation failed: {error}"))?;
-        let timeout_millis = presenter
-            .transport()
-            .profile()
-            .completion()
-            .timeout_millis();
-        let capture = presenter
-            .transport_mut()
-            .kernel_mut()
-            .capture_current_crtc(timeout_millis)
-            .map_err(|error| format!("DRM writeback readback failed: {error}"))?;
-        if capture.pixels() != expected.pixels() {
-            return Err(format!(
-                "Exact {label} writeback differs from composed HeadlessBackend XR24: expected_sha256={} captured_sha256={}",
-                sha256_hex(expected.pixels()),
-                sha256_hex(capture.pixels()),
+        emit_stage0_marker(&format!(
+            "frame={label} atomic_submit=begin viewport={}x{} offset={offset_x},{offset_y}",
+            source.width, source.height,
+        ));
+        if let Err(error) = presenter.present(&scanout) {
+            emit_stage0_marker(&format!(
+                "frame={label} atomic_submit=failed error={}",
+                compact_marker_text(&error.to_string()),
             ));
+            return Err(format!("DRM presentation failed: {error}"));
         }
-        let capture_path = self.capture_dir.join(format!("exact-{label}.ppm"));
-        write_xr24_ppm(&capture_path, capture.width(), capture.height(), capture.pixels())?;
-        println!(
-            "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion_slot={} writeback_equal=true letterbox_offset={},{} capture={}",
-            source.sha256_hex(),
-            scanout.sha256_hex(),
-            sha256_hex(capture.pixels()),
-            capture.completion_slot(),
-            offset_x,
-            offset_y,
-            capture_path.display(),
-        );
+        emit_stage0_marker(&format!(
+            "frame={label} atomic_submit=accepted completion=out-fence hold_seconds={}",
+            self.hold_seconds,
+        ));
+        if self.writeback_enabled {
+            let timeout_millis = presenter
+                .transport()
+                .profile()
+                .completion()
+                .timeout_millis();
+            let capture = presenter
+                .transport_mut()
+                .kernel_mut()
+                .capture_current_crtc(timeout_millis)
+                .map_err(|error| format!("DRM writeback readback failed: {error}"))?;
+            if capture.pixels() != expected.pixels() {
+                return Err(format!(
+                    "Exact {label} writeback differs from composed HeadlessBackend XR24: expected_sha256={} captured_sha256={}",
+                    sha256_hex(expected.pixels()),
+                    sha256_hex(capture.pixels()),
+                ));
+            }
+            let capture_dir = self
+                .capture_dir
+                .as_ref()
+                .ok_or_else(|| "writeback capture directory is absent".to_owned())?;
+            let capture_path = capture_dir.join(format!("exact-{label}.ppm"));
+            write_xr24_ppm(
+                &capture_path,
+                capture.width(),
+                capture.height(),
+                capture.pixels(),
+            )?;
+            println!(
+                "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion_slot={} writeback_equal=true letterbox_offset={},{} capture={}",
+                source.sha256_hex(),
+                scanout.sha256_hex(),
+                sha256_hex(capture.pixels()),
+                capture.completion_slot(),
+                offset_x,
+                offset_y,
+                capture_path.display(),
+            );
+        } else {
+            println!(
+                "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion=out-fence writeback=disabled letterbox_offset={},{}",
+                source.sha256_hex(),
+                scanout.sha256_hex(),
+                sha256_hex(expected.pixels()),
+                offset_x,
+                offset_y,
+            );
+        }
+        if self.hold_seconds != 0 {
+            thread::sleep(Duration::from_secs(self.hold_seconds));
+        }
+        emit_stage0_marker(&format!(
+            "frame={label} hold=complete hold_seconds={}",
+            self.hold_seconds,
+        ));
         Ok(())
     }
 
@@ -264,6 +372,45 @@ impl DrmProof {
         session
             .shutdown()
             .map_err(|error| format!("DRM shutdown failed: {error}"))
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn compact_marker_text(value: &str) -> String {
+    value
+        .chars()
+        .map(|character| {
+            if character.is_ascii_graphic() && character != '=' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .take(120)
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn emit_stage0_marker(message: &str) {
+    use std::os::unix::ffi::OsStrExt;
+
+    let Some(fd) = env::var_os("EXPOSE_STAGE0_ACM_FD").and_then(|value| {
+        std::str::from_utf8(value.as_bytes())
+            .ok()?
+            .parse::<i32>()
+            .ok()
+    }) else {
+        return;
+    };
+    if fd < 0 || fd > 1024 {
+        return;
+    }
+    let line = format!("EXACTPHONE {message}\n");
+    // SAFETY: the inherited stage0 fd remains owned by the parent payload
+    // runner; this is one bounded best-effort telemetry write and does not
+    // close or transfer ownership of it.
+    unsafe {
+        libc::write(fd, line.as_ptr().cast(), line.len());
     }
 }
 
@@ -292,8 +439,8 @@ fn centered_letterbox(source: &Frame, width: u32, height: u32) -> Result<(Frame,
     let destination_stride = width as usize * 4;
     for row in 0..source.height as usize {
         let source_start = row * source_stride;
-        let destination_start = (offset_y as usize + row) * destination_stride
-            + offset_x as usize * 4;
+        let destination_start =
+            (offset_y as usize + row) * destination_stride + offset_x as usize * 4;
         scanout.pixels[destination_start..destination_start + source_stride]
             .copy_from_slice(&source.pixels[source_start..source_start + source_stride]);
     }
@@ -330,20 +477,58 @@ fn main() {
                 && profile_flag == "--profile"
                 && capture_flag == "--capture-dir" =>
         {
-            run_drm_threaded(node, profile, capture_dir)
+            run_drm_threaded(node, profile, Some(capture_dir), 0, false)
+        }
+        [mode, node, profile_flag, profile, hold_flag, hold_seconds]
+            if mode == "--drm-stage0"
+                && profile_flag == "--profile"
+                && hold_flag == "--hold-seconds" =>
+        {
+            parse_stage0_hold(hold_seconds).and_then(|hold_seconds| {
+                run_drm_threaded(node, profile, None, hold_seconds, true)
+            })
         }
         [mode, once, nonce] if mode == "--window" && once == "--run-nonce" => {
-            validate_nonce(nonce).and_then(|_| run_window(nonce))
+            run_window_mode(nonce)
         }
         _ => Err(
-            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex> | --drm <node> --profile <profile> --capture-dir <dir>)"
+            "usage: expose-exact-native-host-gate (--automated | --self-checks | --window --run-nonce <64-lowercase-hex> | --drm <node> --profile <profile> --capture-dir <dir> | --drm-stage0 <node> --profile <profile> --hold-seconds <45..120>)"
                 .into(),
         ),
     };
     if let Err(error) = result {
-        eprintln!("DeveloperPixelProof failed: {error}");
+        if matches!(args.first().map(String::as_str), Some("--drm-stage0")) {
+            #[cfg(target_os = "linux")]
+            emit_stage0_marker(&format!(
+                "execution=stage0-noncredit result=failed llp_0147_developer_pixel_proof=false llp_0151_credit=false error={}",
+                compact_marker_text(&error),
+            ));
+            eprintln!("Stage0PhoneIntegrationNonCredit failed: {error}");
+        } else {
+            eprintln!("DeveloperPixelProof failed: {error}");
+        }
         std::process::exit(1);
     }
+}
+
+fn parse_stage0_hold(value: &str) -> Result<u64> {
+    let seconds = value
+        .parse::<u64>()
+        .map_err(|_| "stage0 DRM hold must be an integer".to_owned())?;
+    if !(45..=120).contains(&seconds) {
+        return Err("stage0 DRM hold must be between 45 and 120 seconds".into());
+    }
+    Ok(seconds)
+}
+
+#[cfg(not(target_env = "musl"))]
+fn run_window_mode(nonce: &str) -> Result<()> {
+    validate_nonce(nonce).and_then(|_| run_window(nonce))
+}
+
+#[cfg(target_env = "musl")]
+fn run_window_mode(_nonce: &str) -> Result<()> {
+    Err("window mode is excluded from the static musl integration build".into())
 }
 
 fn validate_nonce(nonce: &str) -> Result<()> {
@@ -1235,19 +1420,36 @@ fn run_automated_threaded() -> Result<()> {
 }
 
 fn run_automated() -> Result<()> {
-    run_automated_with_proof(None)
+    run_automated_with_proof(None, false)
 }
 
 #[cfg(target_os = "linux")]
-fn run_drm_threaded(node: &str, profile: &str, capture_dir: &str) -> Result<()> {
+fn run_drm_threaded(
+    node: &str,
+    profile: &str,
+    capture_dir: Option<&str>,
+    hold_seconds: u64,
+    stage0_noncredit: bool,
+) -> Result<()> {
     let node = node.to_owned();
     let profile = profile.to_owned();
-    let capture_dir = capture_dir.to_owned();
+    let capture_dir = capture_dir.map(str::to_owned);
     thread::Builder::new()
         .name("exact-drm-round-trip".into())
         .spawn(move || {
-            let mut drm = DrmProof::open(&node, &profile, &capture_dir)?;
-            let transaction = run_automated_with_proof(Some(&mut drm));
+            let mut drm = DrmProof::open(
+                &node,
+                &profile,
+                capture_dir.as_deref(),
+                hold_seconds,
+                stage0_noncredit,
+            )?;
+            if stage0_noncredit {
+                emit_stage0_marker(
+                    "execution=stage0-noncredit identity=procfs-same-binary llp_0147_developer_pixel_proof=false llp_0151_credit=false drm_contract=strict",
+                );
+            }
+            let transaction = run_automated_with_proof(Some(&mut drm), stage0_noncredit);
             let shutdown = drm.shutdown();
             match (transaction, shutdown) {
                 (Ok(()), Ok(())) => Ok(()),
@@ -1262,11 +1464,20 @@ fn run_drm_threaded(node: &str, profile: &str, capture_dir: &str) -> Result<()> 
 }
 
 #[cfg(not(target_os = "linux"))]
-fn run_drm_threaded(_node: &str, _profile: &str, _capture_dir: &str) -> Result<()> {
+fn run_drm_threaded(
+    _node: &str,
+    _profile: &str,
+    _capture_dir: Option<&str>,
+    _hold_seconds: u64,
+    _stage0_noncredit: bool,
+) -> Result<()> {
     Err("Linux DRM mode is unavailable on this target".into())
 }
 
-fn run_automated_with_proof(drm: Option<&mut dyn DrmFrameProof>) -> Result<()> {
+fn run_automated_with_proof(
+    drm: Option<&mut dyn DrmFrameProof>,
+    stage0_noncredit: bool,
+) -> Result<()> {
     let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
     let worker_program = env::current_exe()
         .map_err(|error| format!("cannot identify integration binary: {error}"))?;
@@ -1291,11 +1502,18 @@ fn run_automated_with_proof(drm: Option<&mut dyn DrmFrameProof>) -> Result<()> {
             "Exact worker and integration host must be distinct processes".into(),
         ));
     }
-    let host_identity = match process_identity(std::process::id()) {
+    let identity = |pid| {
+        if stage0_noncredit {
+            stage0_process_identity(pid)
+        } else {
+            process_identity(pid)
+        }
+    };
+    let host_identity = match identity(std::process::id()) {
         Ok(identity) => identity,
         Err(error) => return Err(fail_started_exact(&mut exact, error)),
     };
-    let worker_identity = match process_identity(worker_pid) {
+    let worker_identity = match identity(worker_pid) {
         Ok(identity) => identity,
         Err(error) => return Err(fail_started_exact(&mut exact, error)),
     };
@@ -1317,6 +1535,7 @@ fn run_automated_with_proof(drm: Option<&mut dyn DrmFrameProof>) -> Result<()> {
         &host_identity,
         &worker_identity,
         drm,
+        stage0_noncredit,
     );
     if let Err(error) = transaction {
         let shutdown = exact
@@ -1346,16 +1565,17 @@ fn run_automated_with_proof(drm: Option<&mut dyn DrmFrameProof>) -> Result<()> {
     Ok(())
 }
 
-fn fail_started_exact(exact: &mut ExternalRootSession, error: String) -> String {
-    let shutdown = exact
-        .shutdown()
-        .map(|_| "orderly shutdown succeeded".to_owned())
-        .unwrap_or_else(|shutdown_error| {
-            format!("orderly shutdown attempt failed: {shutdown_error}")
-        });
-    format!("{error}; {shutdown}; targeted Drop/reap follows")
+fn fail_started_exact(_exact: &mut ExternalRootSession, error: String) -> String {
+    // ExternalRootSession rejects orderly Close until its initial projection
+    // has been accepted. Every caller of this helper is still before that
+    // edge, so report the state honestly and let its PID-targeted Drop reap
+    // the worker instead of making a knowingly invalid shutdown request.
+    format!(
+        "{error}; orderly shutdown is unavailable before initial projection acceptance; targeted Drop/reap follows"
+    )
 }
 
+#[cfg(not(target_env = "musl"))]
 fn run_window(run_nonce: &str) -> Result<()> {
     let (mut producer, started) = ProducerThread::start(SESSION_B_OWNER)?;
     if started.worker_pid == std::process::id() {
@@ -1453,6 +1673,7 @@ fn require_adapter_removed(
     Ok(())
 }
 
+#[cfg(not(target_env = "musl"))]
 fn run_window_transaction(
     producer: &mut ProducerThread,
     adapter: &mut ExactAdapter,
@@ -1681,6 +1902,7 @@ fn run_window_transaction(
     Ok(())
 }
 
+#[cfg(not(target_env = "musl"))]
 fn emit_window_checkpoint(
     checkpoint: &str,
     run_nonce: &str,
@@ -1755,6 +1977,7 @@ fn run_automated_transaction(
     host_identity: &ProcessIdentity,
     worker_identity: &ProcessIdentity,
     mut drm: Option<&mut dyn DrmFrameProof>,
+    stage0_noncredit: bool,
 ) -> Result<()> {
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
@@ -1895,10 +2118,14 @@ fn run_automated_transaction(
         return Err("Expose teardown left owner-scoped state behind".into());
     }
 
-    let report = json!({
+    let mut report = json!({
         "complete_exec_set_observed": false,
         "complete_read_set_observed": false,
-        "evidence_class": "DeveloperPixelProof",
+        "evidence_class": if stage0_noncredit {
+            "Stage0PhoneIntegrationNonCredit"
+        } else {
+            "DeveloperPixelProof"
+        },
         "format": "exact-developer-pixel-proof-v1",
         "llp_0143_credited_admission": false,
         "pinned_real_producer_host_credit": false,
@@ -1933,12 +2160,28 @@ fn run_automated_transaction(
             "update_expose_semantics_sha256": hex_digest(Sha256::digest(semantics_update.as_bytes())),
             "update_projection": update_projection_identity,
             "update_semantics": semantics_update,
-            "window_backend_parity": true,
+            "window_backend_parity": cfg!(not(target_env = "musl")),
             "worker_process": process_identity_json(worker_identity)
         },
         "status": "passed"
     });
+    if stage0_noncredit {
+        let report = report
+            .as_object_mut()
+            .ok_or_else(|| "stage0 report is not a JSON object".to_owned())?;
+        report.insert("execution".into(), json!("stage0-noncredit"));
+        report.insert("identity".into(), json!("procfs-same-binary"));
+        report.insert("llp_0147_developer_pixel_proof".into(), json!(false));
+        report.insert("llp_0151_credit".into(), json!(false));
+        report.insert("on_device_linux_pixel_credit".into(), json!(false));
+    }
     println!("{}", canonical_json(&report)?);
+    if stage0_noncredit {
+        #[cfg(target_os = "linux")]
+        emit_stage0_marker(
+            "execution=stage0-noncredit result=passed identity=procfs-same-binary llp_0147_developer_pixel_proof=false llp_0151_credit=false",
+        );
+    }
     Ok(())
 }
 
@@ -1952,10 +2195,13 @@ fn require_backend_parity_frame(adapter: &ExactAdapter) -> Result<Frame> {
     if first != second {
         return Err("headless renderer was nondeterministic".into());
     }
-    let mut window = WindowBackend::new();
-    let window_frame = window.render(scene, WIDTH, HEIGHT);
-    if first != window_frame {
-        return Err("WindowBackend RGBA8 output differs from HeadlessBackend".into());
+    #[cfg(not(target_env = "musl"))]
+    {
+        let mut window = WindowBackend::new();
+        let window_frame = window.render(scene, WIDTH, HEIGHT);
+        if first != window_frame {
+            return Err("WindowBackend RGBA8 output differs from HeadlessBackend".into());
+        }
     }
     Ok(first)
 }
@@ -3262,6 +3508,50 @@ fn process_identity(pid: u32) -> Result<ProcessIdentity> {
     if !canonical_transient_unit(&transient_unit) {
         return Err("transient-unit identity is not canonical".into());
     }
+    let procfs = procfs_process_identity(pid)?;
+    let cgroup_file = PathBuf::from(format!("/proc/{pid}/cgroup"));
+    let cgroup = fs::read_to_string(&cgroup_file)
+        .map_err(|error| format!("cannot read {}: {error}", cgroup_file.display()))?;
+    let cgroup_paths = cgroup
+        .lines()
+        .map(|line| {
+            line.splitn(3, ':')
+                .nth(2)
+                .filter(|path| path.starts_with('/'))
+                .ok_or_else(|| format!("{} has malformed cgroup data", cgroup_file.display()))
+        })
+        .collect::<Result<BTreeSet<_>>>()?;
+    let expected_suffix = format!("/{transient_unit}.service");
+    if cgroup_paths.len() != 1
+        || !cgroup_paths
+            .iter()
+            .all(|path| path.ends_with(&expected_suffix))
+    {
+        return Err(format!(
+            "process {pid} is outside transient unit {transient_unit}: {cgroup_paths:?}"
+        ));
+    }
+    let cgroup_path = (*cgroup_paths
+        .first()
+        .ok_or_else(|| "process cgroup path is absent".to_owned())?)
+    .to_owned();
+    Ok(ProcessIdentity::DeveloperPixelProof {
+        procfs,
+        cgroup_path,
+        transient_unit,
+    })
+}
+
+// @ref LLP 0147#non-goals — a phone stage0 run is not DeveloperPixelProof.
+// @ref LLP 0151#credited-pixel-boundary — this non-credit path records only
+// the procfs identity evidence stage0 actually exposes.
+fn stage0_process_identity(pid: u32) -> Result<ProcessIdentity> {
+    Ok(ProcessIdentity::Stage0Noncredit {
+        procfs: procfs_process_identity(pid)?,
+    })
+}
+
+fn procfs_process_identity(pid: u32) -> Result<ProcfsProcessIdentity> {
     let stat_path = PathBuf::from(format!("/proc/{pid}/stat"));
     let stat = fs::read_to_string(&stat_path)
         .map_err(|error| format!("cannot read {}: {error}", stat_path.display()))?;
@@ -3305,33 +3595,7 @@ fn process_identity(pid: u32) -> Result<ProcessIdentity> {
         return Err("mapped executable identity changed while hashing".into());
     }
     let executable_sha256 = hex_digest(Sha256::digest(bytes));
-    let cgroup_file = PathBuf::from(format!("/proc/{pid}/cgroup"));
-    let cgroup = fs::read_to_string(&cgroup_file)
-        .map_err(|error| format!("cannot read {}: {error}", cgroup_file.display()))?;
-    let cgroup_paths = cgroup
-        .lines()
-        .map(|line| {
-            line.splitn(3, ':')
-                .nth(2)
-                .filter(|path| path.starts_with('/'))
-                .ok_or_else(|| format!("{} has malformed cgroup data", cgroup_file.display()))
-        })
-        .collect::<Result<BTreeSet<_>>>()?;
-    let expected_suffix = format!("/{transient_unit}.service");
-    if cgroup_paths.len() != 1
-        || !cgroup_paths
-            .iter()
-            .all(|path| path.ends_with(&expected_suffix))
-    {
-        return Err(format!(
-            "process {pid} is outside transient unit {transient_unit}: {cgroup_paths:?}"
-        ));
-    }
-    let cgroup_path = (*cgroup_paths
-        .first()
-        .ok_or_else(|| "process cgroup path is absent".to_owned())?)
-    .to_owned();
-    Ok(ProcessIdentity {
+    Ok(ProcfsProcessIdentity {
         pid,
         start_ticks,
         process_group,
@@ -3339,39 +3603,90 @@ fn process_identity(pid: u32) -> Result<ProcessIdentity> {
         executable_sha256,
         executable_device: before.dev(),
         executable_inode: before.ino(),
-        cgroup_path,
-        transient_unit,
+        executable_len: before.len(),
     })
 }
 
 fn require_same_executable(host: &ProcessIdentity, worker: &ProcessIdentity) -> Result<()> {
-    if host.pid == worker.pid
-        || host.executable != worker.executable
-        || host.executable_sha256 != worker.executable_sha256
-        || host.executable_device != worker.executable_device
-        || host.executable_inode != worker.executable_inode
-        || host.cgroup_path != worker.cgroup_path
-        || host.transient_unit != worker.transient_unit
-    {
-        return Err(
+    let host_procfs = host.procfs();
+    let worker_procfs = worker.procfs();
+    let same_mapped_executable = host_procfs.pid != worker_procfs.pid
+        && host_procfs.executable == worker_procfs.executable
+        && host_procfs.executable_sha256 == worker_procfs.executable_sha256
+        && host_procfs.executable_device == worker_procfs.executable_device
+        && host_procfs.executable_inode == worker_procfs.executable_inode;
+    match (host, worker) {
+        (
+            ProcessIdentity::DeveloperPixelProof {
+                cgroup_path: host_cgroup,
+                transient_unit: host_unit,
+                ..
+            },
+            ProcessIdentity::DeveloperPixelProof {
+                cgroup_path: worker_cgroup,
+                transient_unit: worker_unit,
+                ..
+            },
+        ) if same_mapped_executable
+            && host_cgroup == worker_cgroup
+            && host_unit == worker_unit =>
+        {
+            Ok(())
+        }
+        (
+            ProcessIdentity::Stage0Noncredit { .. },
+            ProcessIdentity::Stage0Noncredit { .. },
+        ) if same_mapped_executable
+            && host_procfs.executable_len == worker_procfs.executable_len
+            && host_procfs.start_ticks != 0
+            && worker_procfs.start_ticks != 0
+            && host_procfs.process_group != 0
+            && host_procfs.process_group == worker_procfs.process_group =>
+        {
+            Ok(())
+        }
+        (
+            ProcessIdentity::DeveloperPixelProof { .. },
+            ProcessIdentity::DeveloperPixelProof { .. },
+        ) => Err(
             "host/worker process identity does not prove distinct execution of one binary".into(),
-        );
+        ),
+        (ProcessIdentity::Stage0Noncredit { .. }, ProcessIdentity::Stage0Noncredit { .. }) => Err(
+            "stage0 host/worker procfs identity does not prove distinct same-binary execution in one process group".into(),
+        ),
+        _ => Err("host/worker process identity modes differ".into()),
     }
-    Ok(())
 }
 
 fn process_identity_json(identity: &ProcessIdentity) -> Value {
-    json!({
-        "executable": identity.executable.display().to_string(),
-        "executable_device": identity.executable_device,
-        "executable_inode": identity.executable_inode,
-        "executable_sha256": identity.executable_sha256.as_str(),
-        "cgroup_path": identity.cgroup_path.as_str(),
-        "pid": identity.pid,
-        "proc_start_ticks": identity.start_ticks,
-        "process_group": identity.process_group,
-        "transient_unit": identity.transient_unit.as_str()
-    })
+    match identity {
+        ProcessIdentity::DeveloperPixelProof {
+            procfs,
+            cgroup_path,
+            transient_unit,
+        } => json!({
+            "executable": procfs.executable.display().to_string(),
+            "executable_device": procfs.executable_device,
+            "executable_inode": procfs.executable_inode,
+            "executable_sha256": procfs.executable_sha256.as_str(),
+            "cgroup_path": cgroup_path.as_str(),
+            "pid": procfs.pid,
+            "proc_start_ticks": procfs.start_ticks,
+            "process_group": procfs.process_group,
+            "transient_unit": transient_unit.as_str()
+        }),
+        ProcessIdentity::Stage0Noncredit { procfs } => json!({
+            "binding": "procfs-mapped-executable",
+            "executable": procfs.executable.display().to_string(),
+            "executable_device": procfs.executable_device,
+            "executable_inode": procfs.executable_inode,
+            "executable_len": procfs.executable_len,
+            "executable_sha256": procfs.executable_sha256.as_str(),
+            "pid": procfs.pid,
+            "proc_start_ticks": procfs.start_ticks,
+            "process_group": procfs.process_group
+        }),
+    }
 }
 
 fn hex_digest(bytes: impl AsRef<[u8]>) -> String {
@@ -3414,7 +3729,10 @@ fn canonical_json(value: &Value) -> Result<String> {
 
 #[cfg(test)]
 mod namespace_tests {
-    use super::canonical_transient_unit;
+    use super::{
+        canonical_transient_unit, process_identity_json, stage0_process_identity,
+        ProcessIdentity,
+    };
 
     #[test]
     fn admits_only_the_llp0151_r4_unit_grammar() {
@@ -3434,5 +3752,28 @@ mod namespace_tests {
             "a".repeat(79)
         )));
         assert!(!canonical_transient_unit("expose-llp0151-r4-ABCDefgh"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn stage0_identity_contains_procfs_evidence_without_systemd_claims() {
+        let identity =
+            stage0_process_identity(std::process::id()).expect("current stage0 procfs identity");
+        let ProcessIdentity::Stage0Noncredit { procfs } = &identity else {
+            panic!("stage0 identity used the DeveloperPixelProof variant");
+        };
+        assert_eq!(procfs.pid, std::process::id());
+        assert_ne!(procfs.start_ticks, 0);
+        assert_ne!(procfs.process_group, 0);
+        assert_ne!(procfs.executable_len, 0);
+        assert_eq!(procfs.executable_sha256.len(), 64);
+
+        let evidence = process_identity_json(&identity);
+        assert_eq!(
+            evidence.get("binding").and_then(|value| value.as_str()),
+            Some("procfs-mapped-executable")
+        );
+        assert!(evidence.get("cgroup_path").is_none());
+        assert!(evidence.get("transient_unit").is_none());
     }
 }
