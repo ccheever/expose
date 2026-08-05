@@ -3,13 +3,15 @@
 **Date:** 2026-08-05
 **Lane:** N-SILVER (owner decision, LLP 0157 §Owner decisions — not the credited
 `N-CLEAR` lane)
-**Status:** latest image rejected by second independent review. **Void; never
-run on a device.**
+**Status:** third image is the frozen candidate; independent profile review is
+**UNSATISFIED**. Never run on a device unless that exact tuple receives an
+unqualified `READY` review.
 
 This records the latest boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
 rung 1, "tap the counter with a real finger." It was produced by
 `tools/noncredit-boot-assembler` under the separated noncredit contract, not by
-the LLP 0137 qualification builder, but is not admissible for execution.
+the LLP 0137 qualification builder. It is a review candidate, not yet
+admissible for execution.
 
 ## Two rejected builds and the real defect
 
@@ -35,27 +37,35 @@ array and never read `/expose-focaltech-touch-modules.load`. Thus the image
 would still attempt `panel_event_notifier.ko`, `hapticdrv.ko`, and `bootinfo.ko`
 from `/expose-extra-modules/`, where they were not staged. Those modules are
 already loaded by the recovered D3 list at positions 170, 147, and 14. The
-second review returned **`NOT READY`**, so this latest tuple is also void.
+second review returned **`NOT READY`**, so this second tuple is also void.
 
-The pending source remediation makes the three-entry read-only file drive the
-runtime order, trims the compiled allowlist to those same three modules, and
-adds an assembly-time equality check across the compiled allowlist, runtime
-list, and staged touch modules. No corrected build exists yet.
+That second void tuple's image SHA-256 is
+`cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5`.
+Keeping it distinct from the `264e12b0…` tuple preserves the useful result that
+two reviews found the same underlying defect at different depths: first the
+staged-file/list mismatch, then the compiled loader that ignored the cosmetic
+list correction.
 
-## Rejected artifact
+The third build makes the three-entry read-only file drive the runtime order,
+trims the compiled allowlist to those same three modules, and enforces
+assembly-time equality across the compiled allowlist, runtime list, and staged
+touch modules. Neither completed independent review examined this tuple, so
+its `Independent profile review` gate remains **UNSATISFIED**.
+
+## Frozen-candidate artifact
 
 | Field | Value |
 | --- | --- |
 | Name | `n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img` |
 | Size | 100,663,296 bytes |
-| SHA-256 | `cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5` |
+| SHA-256 | `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3` |
 | Header | Android boot v4, `ramdisk_size=0` — initramfs compiled into the kernel |
 
 ## Bound identities
 
 | Input | Identity |
 | --- | --- |
-| Expose | commit `15ed5e7f280612baba22273bf2c6328003c364f6`; tree `9996753965ff6f2da5f0cb3e9dbe1061f1d93a39` (pristine, zero dirty) |
+| Expose | commit `76229b88365e80fa2e134c667df377c4638d9fcf`; tree `c4bb59ee35b11d5ed6723aeedd7d8ccee49e8f6c` |
 | Exact | `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` (pristine, zero dirty) |
 | Kernel source | `3637f4904cf55eb3e7eccb9d747d754a4e199740`, clean detached worktree |
 | Clang | `clang-r510928` build `11368308` — version string byte-identical to `acm-163`'s banner |
@@ -63,8 +73,11 @@ list, and staged touch modules. No corrected build exists yet.
 | Reviewed module list | `a3dee548fc3120f55bede4081351a540acd599554170959e3cffb3d104a52935` |
 | Stock signing cert | `901e3b8b…babb8`, matching the SHA recorded in LLP 0114 |
 | Golden reference | `exactphone163.img`, `0331cc6c…77ee` |
-| Comparison report | `7de01039de003c51b677a550c8c4af32019187d46ecd72f1a8db9ab21775af6e` |
+| Comparison report | `f835422c829fab29f0cbd4cbc58ec2ad060ee01678cb51db5844419d9eb58732` |
 | Comparison policy | `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
+| Ledger implementation | `89ade1cae60d6ebcfae55348580a80c2da045057d9163f6ac36aed6fec9eee80` |
+| Comparison result | `equivalent=false`; 193 explained; 13 unexplained; 0 unused |
+| Independent profile review | **UNSATISFIED — neither completed review examined this tuple** |
 
 ## The `acm-151` substitution
 
@@ -91,16 +104,22 @@ reconstruction.
 The owner blessed a three-module touch delta, carried separately in
 `/expose-focaltech-touch-modules.load` so the recovered contract stays visibly
 unmodified: `touchpanel_event_notify.ko`, `spi-msm-geni.ko`, `ft3683g.ko`.
-The rejected image's file is 54 bytes with SHA-256
+The frozen-candidate image's file is 54 bytes with SHA-256
 `090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5`
-and names exactly those three staged modules. In that image the file did not
-control execution; the compiled payload still attempted six modules.
+and names exactly those three staged modules. The image stages exactly those
+three touch modules plus the SGM helper `expose_sgm_force_regulators.ko`.
 
-In the pending source fix, the payload fully preparses this file before the
+In the frozen-candidate build, the payload fully preparses this file before the
 first insertion, accepts only the three compiled allowlist entries, rejects
-duplicates or omissions, and uses the file's order for insertion. The build
+duplicates or omissions, and uses the file's order for insertion rather than
+a compiled-in order. The build
 parses the same compiled allowlist and fails before assembly unless it equals
 both this file and the actual staged touch-module set.
+
+The payload binary is genuinely rebuilt on the Linux host in this artifact.
+The earlier local verification could not compile `expose-tool.c` because macOS
+lacks `sys/prctl.h`; its behavior was therefore unverified by compilation when
+the loader fix was first reported.
 
 Ordering is load-bearing and satisfied by construction. `msm_drm.ko` is last in
 the recovered list, so appending touch after it guarantees the DRM panel exists
@@ -110,9 +129,9 @@ per [the FocalTech findings](./nothing-focaltech-touch-driver-findings.md).
 ## Comparison against `acm-163`
 
 `equivalent: false` — 193 explained, **13 unexplained**, 0 unused explanations.
-The new report contains the **same 13 difference IDs** the owner reviewed and
-accepted; none was added, removed, or changed. Each traces to the same
-deliberate decision:
+The frozen-candidate report contains the **same 13 difference IDs** the owner
+reviewed and accepted; none was added, removed, or changed. Each traces to the
+same deliberate decision:
 
 | Difference | Why |
 | --- | --- |
@@ -160,9 +179,8 @@ Three defects that would have reached a device:
 - **Build provenance is `2603231635` against an installed `2601281407`**, the
   same transfer assumption carried by the FocalTech and haptics findings.
 - **The LLP 0151 successor profile exists but is not frozen.** Its two rejected
-  images, pending source remediation, safety, evidence, fresh-identity, and
+  images, frozen-candidate tuple, safety, evidence, fresh-identity, and
   profile-only closure bindings are recorded at
   `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. One pre-execution
-  sequence remains: commit and rebuild the fix, regenerate the comparison and
-  identities, then obtain fresh independent machine review of that exact
-  tuple. Neither `NOT READY` review satisfies it.
+  gate remains: obtain fresh independent machine review of that exact tuple.
+  Neither `NOT READY` review examined or satisfies the candidate tuple.

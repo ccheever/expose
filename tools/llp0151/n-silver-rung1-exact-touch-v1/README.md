@@ -2,12 +2,11 @@
 
 This directory defines the LLP 0151 routine-successor profile
 `n-silver-rung1-exact-touch-v1` for one attended, noncredit rung-1 touch run.
-Two built images and their structural comparisons exist, but both image tuples
-are **void**. The second independent review traced the touch command into the
-compiled payload and found that the purported correction changed only the
-embedded load-list file: the compiled loader still attempted six modules while
-the image staged three. The current source remediation has not been rebuilt or
-independently reviewed. This profile is therefore **not frozen or executable**.
+Three built images and their structural comparisons exist. The first two image
+tuples are **void** for distinct findings from two independent reviews. The
+third tuple incorporates the loader fix and is the frozen candidate, but no
+completed independent review examined it. This profile is therefore **not
+frozen or executable**.
 Owner review of the comparison delta is a required semantic judgment, but it is
 not a substitute for LLP 0151's named machine-reviewed-profile gate.
 
@@ -17,36 +16,35 @@ observation of whether Exact publishes `Count: 1`. It never flashes a
 partition, force-loads a module, guesses an evdev number, sends a synthetic
 panel event, or claims N-CLEAR credit.
 
-## Rejected latest built tuple
+## Frozen-candidate tuple
 
-These identities record the latest rejected build. They are historical inputs,
-not a candidate that a reviewer may approve:
+These identities record the third built tuple. They are the only candidate a
+fresh independent profile review may approve:
 
 | Input | Bound identity |
 | --- | --- |
 | Operative Decision | LLP 0151, Active; Git blob `dd5918d8dc0cb7ef0ab64fd7a75c7cb0a97f8b66`; SHA-256 `e8c25f34438e746d12f8c10d3ae0122bc4b7786d23e0467de4d2ed6c3f9f68e5` |
 | Named profile | `n-silver-rung1-exact-touch-v1` |
-| Expose source actually built | commit `15ed5e7f280612baba22273bf2c6328003c364f6`; tree `9996753965ff6f2da5f0cb3e9dbe1061f1d93a39` |
-| Build-record-only successor | commit `f15cf164929875adad6b6fbc3294dc584b5858ae`; tree `b53efb48199005344375e37e912d164e71b993cd`; historical documentation only, not the built source |
+| Expose source actually built | commit `76229b88365e80fa2e134c667df377c4638d9fcf`; tree `c4bb59ee35b11d5ed6723aeedd7d8ccee49e8f6c` |
 | Exact source | commit `fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f` |
 | Kernel source | commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`; clean detached worktree |
 | Compiler | `clang-r510928`, build `11368308` |
 | Image | `n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img` |
-| Image identity | SHA-256 `cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5`; 100,663,296 bytes; Android boot header v4; `ramdisk_size=0` |
+| Image identity | SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3`; 100,663,296 bytes; Android boot header v4; `ramdisk_size=0` |
 | Reviewed D3 module list | SHA-256 `a3dee548fc3120f55bede4081351a540acd599554170959e3cffb3d104a52935` |
 | Stock signing certificate | PEM SHA-256 `901e3b8b74caa726c418e6b646ac3fa77fcbcd900975e2acc1693e63abababb8`, per LLP 0114 |
 | Golden reference | `exactphone163.img`; SHA-256 `0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee` |
-| Structural comparison report | SHA-256 `7de01039de003c51b677a550c8c4af32019187d46ecd72f1a8db9ab21775af6e` |
+| Structural comparison report | SHA-256 `f835422c829fab29f0cbd4cbc58ec2ad060ee01678cb51db5844419d9eb58732` |
 | Structural comparison policy | SHA-256 `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
 | Comparison result | `equivalent=false`; 193 explained; 13 unexplained, with the same difference-ID set the owner reviewed and accepted; 0 unused explanations |
-| Profile ledger implementation in built source | `transaction_ledger.py`; SHA-256 `ce0c17e3d8815050366db48c259aab26d1ad69af03abfe371eae5f5f098b3df0`; rejected because this version allowed empty-evidence closure |
-| Independent profile review | **NOT READY — the review rejected this exact tuple because its compiled loader attempted three unstaged modules** |
+| Profile ledger implementation in built source | `transaction_ledger.py`; SHA-256 `89ade1cae60d6ebcfae55348580a80c2da045057d9163f6ac36aed6fec9eee80` |
+| Independent profile review | **UNSATISFIED — neither completed review examined this tuple** |
 
-The image digest binds every compiled-in runtime byte, including the defective
-six-entry loader. The attended preflight
-also requires the separate build evidence to re-attest every declared runtime
-path and leaf hash; it may not infer leaf identity from filenames or rebuild
-from the current working tree. The detailed build record is
+The image digest binds every compiled-in runtime byte, including the rebuilt
+loader that reads the embedded 54-byte, three-entry load list. The attended
+preflight also requires the separate build evidence to re-attest every
+declared runtime path and leaf hash; it may not infer leaf identity from
+filenames or rebuild from the current working tree. The detailed build record is
 [`docs/nothing-rung1-noncredit-image-build-record.md`](../../../docs/nothing-rung1-noncredit-image-build-record.md).
 
 ## Rejected tuples and review disposition
@@ -57,8 +55,8 @@ The prior source commit
 are **void**. They are retained here only as the identity of a rejected image;
 they are not admissible substitutes for the corrected tuple.
 
-The first independent review returned **`NOT READY`**. Its blocking finding was that
-the image embedded a 103-byte, six-entry
+The first independent review returned **`NOT READY`**. Its blocking finding was
+that the image embedded a 103-byte, six-entry
 `/expose-focaltech-touch-modules.load` with SHA-256
 `970d893a3b80c8321c15f3320cd798b07429ef7dd1e04a436e8df14366676b9d`,
 but `/expose-extra-modules/` staged only three of those named files. The other
@@ -66,25 +64,29 @@ three were already present in the recovered D3 load list at positions 170, 147,
 and 14. Init would therefore look for unstaged files and was guaranteed to fail
 at the touch stage.
 
-Commit `15ed5e7f280612baba22273bf2c6328003c364f6` removed the three redundant
-rows from the embedded file and corrected a payload comment, and the image and
-structural comparison were rebuilt. That change was cosmetic: the compiled
+Commit `15ed5e7f280612baba22273bf2c6328003c364f6` and image SHA-256
+`cabf3caf16ccd958c7e5358109ff140d5077b77c5579152637ff897abeb856f5`
+form the second **void** tuple. That commit removed the three redundant rows
+from the embedded file and corrected a payload comment, and the image and
+structural comparison were rebuilt. The source change was cosmetic: the
+compiled
 `cmd_load_focaltech_touch_chain` still contained the original six-entry array
 and never read the file. The second independent review therefore also returned
-**`NOT READY`**. The latest rejected image's in-image list is 54 bytes, has SHA-256
+**`NOT READY`**. The second rejected image's in-image list is 54 bytes and has SHA-256
 `090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5`,
 and names exactly the three modules staged under `/expose-extra-modules/`, but
 the loader attempts `panel_event_notifier.ko`, `hapticdrv.ko`, and `bootinfo.ko`
 as well. Those files are absent from that directory because the recovered D3
 list already loads them at positions 170, 147, and 14.
 
-The pending source remediation trims the compiled allowlist to
-`touchpanel_event_notify.ko`, `spi-msm-geni.ko`, and `ft3683g.ko`; makes the
-read-only load-list file drive the fully preparsed runtime order; verifies at
-assembly time that the compiled allowlist, runtime list, and staged touch
-modules agree exactly; and refuses ledger closure without at least one regular
-evidence file. It has no admissible image identity until a clean source commit
-is built, structurally compared, and independently reviewed.
+The third tuple implements the source remediation. Its image stages exactly
+`touchpanel_event_notify.ko`, `spi-msm-geni.ko`, and `ft3683g.ko`, plus the SGM
+helper `expose_sgm_force_regulators.ko`. The embedded touch load list is 54
+bytes and three entries, and the rebuilt loader reads that file to drive the
+fully preparsed runtime order rather than using a compiled-in order. Assembly
+verifies that the compiled allowlist, runtime list, and staged touch modules
+agree exactly, and the ledger refuses closure without at least one regular
+evidence file.
 
 ## Operative contract
 
@@ -97,10 +99,10 @@ is built, structurally compared, and independently reviewed.
   the simultaneous USB host.
 - Lane: N-SILVER serial `00339362A000940`; installed build `2601281407`; slot
   `_a`. All three must be observed again before boot.
-- Payload in the latest rejected build:
+- Payload in the frozen-candidate build:
   `src/phase0/nothing-builtin-init/payload/expose-rung1-n-silver-exact-touch-target.rc`
-  at Expose commit `15ed5e7f280612baba22273bf2c6328003c364f6`.
-- Touch staging/load-order input in the latest rejected build:
+  at Expose commit `76229b88365e80fa2e134c667df377c4638d9fcf`.
+- Touch staging/load-order input in the frozen-candidate build:
   `src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load`
   at that same commit.
 - SGM staging input:
@@ -149,12 +151,14 @@ input, not a claimed accepted-Plan slot or a substitute acceptance record.
 
 ### 2. Decision, profile, and source actually run — not satisfied
 
-LLP 0151, the named profile, Exact commit `fc8775a…`, and the two rejected
-Expose/image tuples are recorded above. No fixed built tuple exists. The
-owner's acceptance of the 13 comparison differences does not fill that role.
-Until the corrected source is committed, rebuilt, compared, and an independent
-review artifact returns unqualified `READY` while binding those exact bytes,
-the profile remains disabled.
+LLP 0151, the named profile, Exact commit `fc8775a…`, the two rejected
+Expose/image tuples, and the third frozen-candidate tuple are recorded above.
+The candidate is built and structurally compared, but its independent profile
+review remains **UNSATISFIED**. The candidate report contains exactly the same
+13 unexplained difference IDs the owner reviewed and accepted; none was added,
+removed, or changed. That acceptance does not fill the independent-review
+gate. Until a review artifact returns unqualified `READY` while binding the
+candidate's exact bytes, the profile remains disabled.
 
 ### 3. Inherited re-attestation — contract satisfied; live gate pending
 
@@ -202,12 +206,13 @@ lifecycle status of LLP 0151 or LLP 0157.
 
 ## Remaining freeze gate
 
-The source remediation must first be committed, rebuilt, and structurally
-compared. Then a fresh independent machine review must bind that complete
-tuple, the profile-specific ledger tool, and the attended runbook. Both prior
-reviews returned `NOT READY`; neither verdict carries forward as approval. The
-fresh review must distinguish the owner's accepted comparison differences from
-its own review responsibility and return an explicit `READY`/`NOT READY`
+The source remediation is committed, rebuilt, and structurally compared in the
+frozen-candidate tuple above. A fresh independent machine review must now bind
+that complete tuple, the profile-specific ledger tool, and the attended
+runbook. Both prior reviews returned `NOT READY`, but each examined an earlier
+void tuple; neither verdict carries forward as approval or as review of the
+candidate. The fresh review must distinguish the owner's accepted comparison
+differences from its own review responsibility and return an explicit `READY`/`NOT READY`
 verdict. A `NOT READY` finding or identity mismatch keeps the profile disabled.
 An unqualified `READY` permits a mechanical review-record binding and
 frozen-state update; it does not satisfy the live gates in items 3–5 ahead of
