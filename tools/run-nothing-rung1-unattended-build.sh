@@ -42,12 +42,26 @@ It must run as user ccheever on the Minisforum Linux build machine
 EOF
 }
 
+hostname_matches() {
+    [ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" = \
+        "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" ]
+}
+
 run_self_test() {
     local self_test_root="$1"
     local child_work="$self_test_root/work"
     local missing_input="$self_test_root/deliberately-missing-modules.load"
     local child_log="$self_test_root/child.log"
     local child_rc
+
+    hostname_matches "ccheever-minisforum-AI-Series" "$EXPECTED_HOSTNAME" || {
+        printf 'self-test failed: differently-cased correct hostname was rejected\n' >&2
+        return 1
+    }
+    if hostname_matches "genuinely-different-host" "$EXPECTED_HOSTNAME"; then
+        printf 'self-test failed: genuinely different hostname was accepted\n' >&2
+        return 1
+    fi
 
     # Named self-test exception: collect the intentionally failing child's rc.
     set +e
@@ -553,7 +567,7 @@ preflight_body() {
     local observed_hostname free_kib required_kib
     [ "$(id -un)" = "ccheever" ] || die "run as ccheever, not $(id -un)"
     observed_hostname="$(hostname -s)"
-    [ "$observed_hostname" = "$EXPECTED_HOSTNAME" ] || \
+    hostname_matches "$observed_hostname" "$EXPECTED_HOSTNAME" || \
         die "wrong host: expected $EXPECTED_HOSTNAME, got $observed_hostname"
     free_kib="$(df -Pk /home/ccheever | awk 'NR == 2 {print $4}')"
     required_kib="$(( ${MIN_FREE_GIB:-100} * 1024 * 1024 ))"
