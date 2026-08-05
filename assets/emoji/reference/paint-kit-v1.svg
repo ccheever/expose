@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exposure Emoji — shared paint kit, v1 reference plate.
+  @ref LLP 0095#the-material-system — every gradient below is authored in the
+  glyph coordinate space, not per-shape bounding boxes. That is the mechanism.
+
+  Row 1: six specimens built from the kit. The head is one shared asset; each
+         face is only a set of feature paths dropped on top.
+  Row 2: same geometry three ways — flat fill, naive gradient+gloss, lit material.
+  Row 3: the two shadow ramps. Left gains saturation into shadow; right loses it.
+
+  Constraint: no filter primitives anywhere. Soft edges come from gradient
+  falloff only, because COLRv1 has no blur. See LLP 0095#format-colrv1.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 824 400" width="824" height="400">
+<rect width="824" height="400" fill="#17140F"/>
+<defs>
+
+  <!-- ===== the light ===== -->
+  <radialGradient id="g-base" cx="0.36" cy="0.27" r="0.83">
+    <stop offset="0"    stop-color="#FFE896"/>
+    <stop offset="0.30" stop-color="#FFD65A"/>
+    <stop offset="0.60" stop-color="#FCBC2F"/>
+    <stop offset="0.84" stop-color="#F09E17"/>
+    <stop offset="1"    stop-color="#DD800B"/>
+  </radialGradient>
+  <radialGradient id="g-bounce" cx="0.50" cy="0.99" r="0.58">
+    <stop offset="0"    stop-color="#FFF0BE" stop-opacity="0.62"/>
+    <stop offset="0.45" stop-color="#FFD976" stop-opacity="0.16"/>
+    <stop offset="1"    stop-color="#FFD976" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="g-occl" cx="0.44" cy="0.40" r="0.64">
+    <stop offset="0.66" stop-color="#A85608" stop-opacity="0"/>
+    <stop offset="0.90" stop-color="#A85608" stop-opacity="0.16"/>
+    <stop offset="1"    stop-color="#94480A" stop-opacity="0.42"/>
+  </radialGradient>
+  <radialGradient id="g-gloss">
+    <stop offset="0"    stop-color="#FFFFFF" stop-opacity="0.50"/>
+    <stop offset="0.40" stop-color="#FFFFFF" stop-opacity="0.19"/>
+    <stop offset="0.78" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    <stop offset="1"    stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+
+  <!-- ===== shared feature ink: userSpaceOnUse, so features sample the SAME
+             ramp as the head. A feature low on the face is darker than one
+             high on it, by arithmetic rather than by discipline. ===== -->
+  <linearGradient id="g-ink" gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="96">
+    <stop offset="0" stop-color="#4E3828"/><stop offset="1" stop-color="#221610"/>
+  </linearGradient>
+  <linearGradient id="g-mouth" gradientUnits="userSpaceOnUse" x1="0" y1="68" x2="0" y2="110">
+    <stop offset="0" stop-color="#4E1417"/><stop offset="1" stop-color="#822F2B"/>
+  </linearGradient>
+  <linearGradient id="g-teeth" gradientUnits="userSpaceOnUse" x1="0" y1="64" x2="0" y2="88">
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E7D6C4"/>
+  </linearGradient>
+  <linearGradient id="g-teethshadow" gradientUnits="userSpaceOnUse" x1="0" y1="76" x2="0" y2="92">
+    <stop offset="0" stop-color="#2A0709" stop-opacity="0.50"/><stop offset="1" stop-color="#2A0709" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="g-tongue" gradientUnits="userSpaceOnUse" cx="58" cy="96" r="34">
+    <stop offset="0" stop-color="#F0808A"/><stop offset="0.5" stop-color="#DC5364"/><stop offset="1" stop-color="#B8324A"/>
+  </radialGradient>
+  <linearGradient id="g-tear" x1="0.15" y1="0" x2="0.8" y2="1">
+    <stop offset="0" stop-color="#B6ECFB"/><stop offset="0.5" stop-color="#5FC0EA"/><stop offset="1" stop-color="#2A8FD2"/>
+  </linearGradient>
+  <radialGradient id="g-heart" cx="0.33" cy="0.24" r="0.85">
+    <stop offset="0" stop-color="#FF8A93"/><stop offset="0.42" stop-color="#F5455C"/><stop offset="1" stop-color="#C4102F"/>
+  </radialGradient>
+
+  <!-- ===== counterexamples ===== -->
+  <radialGradient id="g-gray" cx="0.36" cy="0.27" r="0.83">
+    <stop offset="0"    stop-color="#FFE896"/>
+    <stop offset="0.30" stop-color="#F1D66E"/>
+    <stop offset="0.60" stop-color="#CBB861"/>
+    <stop offset="0.84" stop-color="#9E9155"/>
+    <stop offset="1"    stop-color="#7C724A"/>
+  </radialGradient>
+  <linearGradient id="g-naive" x1="0.2" y1="0" x2="0.8" y2="1">
+    <stop offset="0" stop-color="#FFD452"/><stop offset="1" stop-color="#AE9548"/>
+  </linearGradient>
+
+  <clipPath id="clip-head"><circle cx="64" cy="64" r="60"/></clipPath>
+  <clipPath id="clip-m-grin"><path d="M36 74 Q64 70.5 92 74 Q92 107 64 107 Q36 107 36 74 Z"/></clipPath>
+  <clipPath id="clip-m-joy"><path d="M34 70 Q64 82 94 70 Q94 109 64 109 Q34 109 34 70 Z"/></clipPath>
+  <clipPath id="clip-m-heart"><path d="M42 78 Q64 75 86 78 Q86 105 64 105 Q42 105 42 78 Z"/></clipPath>
+
+  <!-- ===== the shared head: one asset, referenced by every face ===== -->
+  <g id="head">
+    <circle cx="64" cy="64" r="60" fill="url(#g-base)"/>
+    <circle cx="64" cy="64" r="60" fill="url(#g-bounce)"/>
+    <circle cx="64" cy="64" r="60" fill="url(#g-occl)"/>
+    <g clip-path="url(#clip-head)">
+      <ellipse cx="46" cy="35" rx="31" ry="20" transform="rotate(-20 46 35)" fill="url(#g-gloss)"/>
+    </g>
+  </g>
+
+  <g id="f-smile">
+    <use href="#head"/>
+    <ellipse cx="45" cy="55" rx="7.6" ry="10.4" fill="url(#g-ink)"/>
+    <ellipse cx="83" cy="55" rx="7.6" ry="10.4" fill="url(#g-ink)"/>
+    <path d="M45.5 81 Q64 96.5 82.5 81" fill="none" stroke="url(#g-ink)" stroke-width="6.6" stroke-linecap="round"/>
+  </g>
+
+  <g id="f-neutral">
+    <use href="#head"/>
+    <ellipse cx="45" cy="55" rx="7.6" ry="10.4" fill="url(#g-ink)"/>
+    <ellipse cx="83" cy="55" rx="7.6" ry="10.4" fill="url(#g-ink)"/>
+    <path d="M46 85 L82 85" fill="none" stroke="url(#g-ink)" stroke-width="6.4" stroke-linecap="round"/>
+  </g>
+
+  <g id="f-grin">
+    <use href="#head"/>
+    <ellipse cx="44" cy="52" rx="7.6" ry="10.6" fill="url(#g-ink)"/>
+    <ellipse cx="84" cy="52" rx="7.6" ry="10.6" fill="url(#g-ink)"/>
+    <path d="M36 74 Q64 70.5 92 74 Q92 107 64 107 Q36 107 36 74 Z" fill="url(#g-mouth)"/>
+    <g clip-path="url(#clip-m-grin)">
+      <ellipse cx="64" cy="112" rx="21" ry="14" fill="url(#g-tongue)"/>
+      <ellipse cx="58" cy="104" rx="9" ry="4" fill="#FFFFFF" opacity="0.14"/>
+      <path d="M26 58 L102 58 L102 76 Q64 84 26 76 Z" fill="url(#g-teeth)"/>
+      <path d="M26 76 Q64 84 102 76 L102 84 Q64 92 26 84 Z" fill="url(#g-teethshadow)"/>
+    </g>
+  </g>
+
+  <g id="f-joy">
+    <use href="#head"/>
+    <path d="M32 61 Q45 45 58 61" fill="none" stroke="url(#g-ink)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M70 61 Q83 45 96 61" fill="none" stroke="url(#g-ink)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M34 70 Q64 82 94 70 Q94 109 64 109 Q34 109 34 70 Z" fill="url(#g-mouth)"/>
+    <g clip-path="url(#clip-m-joy)">
+      <ellipse cx="64" cy="114" rx="23" ry="15" fill="url(#g-tongue)"/>
+      <ellipse cx="57" cy="105" rx="10" ry="4.5" fill="#FFFFFF" opacity="0.14"/>
+    </g>
+    <g>
+      <path d="M30 54 C21 68 16 80 18.5 90 C21 99 34 99 36.5 90 C39 80 37 68 30 54 Z" fill="url(#g-tear)"/>
+      <ellipse cx="25" cy="82" rx="3.8" ry="6" transform="rotate(-14 25 82)" fill="#FFFFFF" opacity="0.52"/>
+    </g>
+    <g transform="translate(128,0) scale(-1,1)">
+      <path d="M30 54 C21 68 16 80 18.5 90 C21 99 34 99 36.5 90 C39 80 37 68 30 54 Z" fill="url(#g-tear)"/>
+      <ellipse cx="25" cy="82" rx="3.8" ry="6" transform="rotate(-14 25 82)" fill="#FFFFFF" opacity="0.52"/>
+    </g>
+  </g>
+
+  <g id="f-hearteyes">
+    <use href="#head"/>
+    <g transform="translate(28,36) scale(1.33)">
+      <path d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z" fill="url(#g-heart)"/>
+      <ellipse cx="7.5" cy="7.5" rx="3.2" ry="2.2" transform="rotate(-30 7.5 7.5)" fill="#FFFFFF" opacity="0.45"/>
+    </g>
+    <g transform="translate(68,36) scale(1.33)">
+      <path d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z" fill="url(#g-heart)"/>
+      <ellipse cx="7.5" cy="7.5" rx="3.2" ry="2.2" transform="rotate(-30 7.5 7.5)" fill="#FFFFFF" opacity="0.45"/>
+    </g>
+    <path d="M42 78 Q64 75 86 78 Q86 105 64 105 Q42 105 42 78 Z" fill="url(#g-mouth)"/>
+    <g clip-path="url(#clip-m-heart)">
+      <ellipse cx="64" cy="110" rx="17" ry="12" fill="url(#g-tongue)"/>
+      <path d="M34 66 L94 66 L94 82 Q64 88 34 82 Z" fill="url(#g-teeth)"/>
+      <path d="M34 82 Q64 88 94 82 L94 89 Q64 95 34 89 Z" fill="url(#g-teethshadow)"/>
+    </g>
+  </g>
+
+  <!-- non-round silhouette, different hue: does the light survive? -->
+  <g id="f-redheart">
+    <g transform="translate(9,10) scale(4.6)">
+      <path d="M12 21.5 C-1 12 0.5 3.5 6 3.5 C9 3.5 11 5.5 12 7.5 C13 5.5 15 3.5 18 3.5 C23.5 3.5 25 12 12 21.5 Z" fill="url(#g-heart)"/>
+      <ellipse cx="7" cy="7.2" rx="3.6" ry="2.4" transform="rotate(-32 7 7.2)" fill="#FFFFFF" opacity="0.42"/>
+      <ellipse cx="17.4" cy="6.6" rx="1.7" ry="1.1" transform="rotate(-28 17.4 6.6)" fill="#FFFFFF" opacity="0.22"/>
+      <path d="M12 21.5 C18 17.4 21.6 13.7 23.2 10.6 C22.6 15.2 18.8 18.9 12 21.5 Z" fill="#7C0A24" opacity="0.42"/>
+    </g>
+  </g>
+
+  <g id="c-flat">
+    <circle cx="64" cy="64" r="60" fill="#FFCC4D"/>
+    <ellipse cx="45" cy="55" rx="7.6" ry="10.4" fill="#292F33"/>
+    <ellipse cx="83" cy="55" rx="7.6" ry="10.4" fill="#292F33"/>
+    <path d="M45.5 81 Q64 96.5 82.5 81" fill="none" stroke="#292F33" stroke-width="6.6" stroke-linecap="round"/>
+  </g>
+
+  <g id="c-naive">
+    <circle cx="64" cy="64" r="60" fill="url(#g-naive)"/>
+    <g clip-path="url(#clip-head)">
+      <ellipse cx="44" cy="34" rx="20" ry="13" transform="rotate(-25 44 34)" fill="#FFFFFF" opacity="0.5"/>
+    </g>
+    <ellipse cx="45" cy="55" rx="7.6" ry="10.4" fill="#292F33"/>
+    <ellipse cx="83" cy="55" rx="7.6" ry="10.4" fill="#292F33"/>
+    <path d="M45.5 81 Q64 96.5 82.5 81" fill="none" stroke="#292F33" stroke-width="6.6" stroke-linecap="round"/>
+  </g>
+
+  <g id="ramp-warm">
+    <circle cx="64" cy="64" r="60" fill="url(#g-base)"/>
+    <circle cx="64" cy="64" r="60" fill="url(#g-bounce)"/>
+    <circle cx="64" cy="64" r="60" fill="url(#g-occl)"/>
+  </g>
+  <g id="ramp-gray"><circle cx="64" cy="64" r="60" fill="url(#g-gray)"/></g>
+</defs>
+
+<g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" letter-spacing="1.1" fill="#8A8071">
+
+  <!-- Row 1 — specimens -->
+  <text x="16" y="24">ROW 1 &#183; SPECIMENS FROM THE KIT</text>
+  <g transform="translate(16,34)">
+    <g transform="translate(0,0)"><use href="#f-smile"/></g>
+    <g transform="translate(136,0)"><use href="#f-neutral"/></g>
+    <g transform="translate(272,0)"><use href="#f-grin"/></g>
+    <g transform="translate(408,0)"><use href="#f-joy"/></g>
+    <g transform="translate(544,0)"><use href="#f-hearteyes"/></g>
+    <g transform="translate(680,0)"><use href="#f-redheart"/></g>
+    <text x="0"   y="144">SLIGHT SMILE</text>
+    <text x="136" y="144">NEUTRAL</text>
+    <text x="272" y="144">GRIN</text>
+    <text x="408" y="144">JOY</text>
+    <text x="544" y="144">HEART EYES</text>
+    <text x="680" y="144">RED HEART</text>
+  </g>
+
+  <!-- Row 2 — the comparison -->
+  <text x="16" y="216">ROW 2 &#183; IDENTICAL GEOMETRY, THREE TREATMENTS</text>
+  <g transform="translate(16,226)">
+    <g transform="translate(0,0)"><use href="#c-flat"/></g>
+    <g transform="translate(136,0)"><use href="#c-naive"/></g>
+    <g transform="translate(272,0)"><use href="#f-smile"/></g>
+    <text x="0"   y="144">A &#183; FLAT</text>
+    <text x="136" y="144">B &#183; NAIVE GLOSS</text>
+    <text x="272" y="144">C &#183; LIT MATERIAL</text>
+  </g>
+
+  <!-- Row 3 — the ramp -->
+  <text x="480" y="216">ROW 3 &#183; SHADOW HUE</text>
+  <g transform="translate(480,226)">
+    <g transform="translate(0,0)"><use href="#ramp-warm"/></g>
+    <g transform="translate(160,0)"><use href="#ramp-gray"/></g>
+    <text x="0"   y="144" fill="#E0A93A">AMBER SHADOW</text>
+    <text x="160" y="144" fill="#C4657A">OLIVE SHADOW</text>
+  </g>
+</g>
+</svg>

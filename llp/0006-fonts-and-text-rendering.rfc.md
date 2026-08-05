@@ -165,7 +165,7 @@ Rejected. Full hinting distorts letterforms to fit the pixel grid. This was a re
 
 2. **Font size accessibility.** How do we handle system-wide font size scaling (like iOS Dynamic Type)? This affects layout, not just rendering, and needs to be designed into the UI framework from the start.
 
-3. **Emoji rendering engine.** Noto Color Emoji uses CBDT/CBLC format (bitmap) at multiple sizes. Should we support COLRv1 (vector color fonts) as well? COLRv1 is more future-proof and scales better, but has less tooling support.
+3. ~~**Emoji rendering engine.** CBDT/CBLC vs COLRv1.~~ **Resolved 2026-08-05.** COLRv1 is the target format for Exposure Emoji — see LLP 0095#format-colrv1. It is what makes a shared paint kit expressible: gradients live in glyph coordinate space and `PaintColrGlyph` lets one painted asset be referenced by every glyph that uses it. The bundled Noto fallback stays CBDT/CBLC; the runtime must handle both. Rasterization cost at 16 px is still to be measured (LLP 0097 Phase 1).
 
 4. **Licensing for custom emoji.** If we commission custom emoji, what license? Open source (like Noto) builds community goodwill and allows third-party use. Proprietary (like Apple's) makes emoji a differentiator. This is a brand/business decision more than a technical one.
 

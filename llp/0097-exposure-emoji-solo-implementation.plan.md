@@ -5,6 +5,7 @@
 **Systems:** Typography, Rendering, AI Tooling, Developer Workflow
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
+**Revised:** 2026-08-05
 **Related:** LLP 0006, LLP 0016, LLP 0095
 
 ## Summary
@@ -15,17 +16,25 @@ The canonical source of truth is a set of per-emoji **SVG** assets plus a manife
 
 This plan operationalizes LLP 0095's emoji direction for the current reality: one person, intermittent taste checks, and a strong need to get useful output quickly.
 
+## Revision note (2026-08-05)
+
+LLP 0095 was substantially revised on 2026-08-05 and reversed the premise this plan was built on. The original reasoning here was: Apple-class material shading requires continuous taste supervision and heavy manual correction, therefore a solo operator must pick a flat-plus style. That inference was sound; the premise was wrong.
+
+Shading is not per glyph. One light, authored once as a shared paint kit, covers the entire set. What costs per glyph is silhouette authoring — identical in every style, flat included. So the flat-plus downgrade saved nothing on the real bottleneck and gave away the property that makes a set feel native.
+
+The three sections revised below are **Choose a tractable style**, **Style System**, and **Phase 1**. Everything else in this plan — the control plane, the manifest, coverage tiers, the review protocol, batch cadence, programmatic variants, launch gates — was correct and is unchanged. See [LLP 0095#the-material-system](0095-exposure-emoji.rfc.md#the-material-system).
+
 ## Motivation
 
 LLP 0095 describes an ambitious artist-directed emoji program. That is still the ideal end state. It is not, however, the right immediate execution model if one person has to do everything. A solo plan needs different constraints:
 
-- The style must be simpler and more rule-driven than Apple's emoji.
+- The style must be rule-driven enough that most violations are machine-detectable.
 - Review must happen in short bursts against pre-filtered contact sheets, not continuously.
 - Manual drawing must be reserved for only the highest-leverage fixes.
 - The pipeline must support partial progress without requiring 5,000 hand-curated glyphs before anything is useful.
 - Fallback to Noto remains acceptable while the custom set matures.
 
-The main mistake to avoid is trying to produce a polished, full-coverage, Apple-class painterly emoji set from day one. That path will fail on throughput alone. The plan below chooses a more tractable vector language and builds the machinery needed to scale it.
+The main mistake to avoid is trying to produce a polished, full-coverage set from day one, or trying to hand-paint shading per glyph. The first fails on throughput; the second is the trap LLP 0095's revision note describes. The plan below separates the shared material from the per-glyph silhouette and builds the machinery to scale the silhouette half.
 
 ## Constraints
 
@@ -39,22 +48,25 @@ The main mistake to avoid is trying to produce a polished, full-coverage, Apple-
 
 ## Working Decisions
 
-### 1. Choose a tractable style
+### 1. Separate the material from the silhouette
 
-Do **not** start with a high-detail, Apple-like soft-3D style. It requires too much continuous taste supervision and too much manual correction after vectorization.
+*(Revised 2026-08-05. This section previously prescribed a flat-plus style; see the revision note.)*
 
-Start with a **flat-plus vector style**:
+Do **not** treat the style as a per-glyph property. Split every glyph in two:
 
-- Geometric or gently organic base shapes
-- Warm palette
-- Limited shading, if any
-- No fine texture
-- No painterly reflections
-- No tiny highlights that disappear at text size
-- Consistent outline and corner rules
-- Simple enough that a validator can detect most violations mechanically
+- **The shared paint kit** — four gradients defining one light for the whole set, plus the feature ink ramps. Authored once. A glyph may never define its own light.
+- **The per-glyph silhouette** — filled outlines only. Unshaded. This is the only artwork that scales with coverage.
 
-This still leaves room for personality. The goal is not generic flat icons. The goal is a style that can be generated, normalized, and maintained by one person.
+For a solo operator this is strictly better than the flat-plus style it replaces:
+
+- Shading requires zero taste supervision per glyph, because no per-glyph shading exists.
+- Auto-tracing never has to preserve a gradient, so vectorization stops being the weak link. Trace flat high-contrast shapes; that is the easy case.
+- Consistency is arithmetic, not vigilance. A new glyph cannot drift off-light.
+- Review time goes entirely to shape and expression, which is what a human is actually needed for.
+
+The hard rules — no outlines, no cast shadows, no filters, no strokes in shipped artwork, no local light — are specified in [LLP 0095#hard-rules](0095-exposure-emoji.rfc.md#hard-rules) and are all machine-checkable.
+
+The goal is not generic flat icons and not a hand-painted set. It is a set whose material is a fixture and whose silhouettes are the work.
 
 ### 2. Canonical source and runtime artifact
 
@@ -197,19 +209,33 @@ This manifest is the control plane for the entire pipeline. If the manifest is m
 
 ## Style System
 
-Before building many assets, lock a small set of design tokens:
+*(Revised 2026-08-05. The stepped-palette and one-step-shadow tokens below were replaced; a stepped palette is the mechanism that produces the failure case in LLP 0095's "Two ways to get it wrong.")*
 
-- Canvas size: `128x128`
-- Safe area: fixed inset for all glyphs
-- Palette: 24-40 colors, not 48 unless you actually need them
-- Stroke weights: likely 2 or 3 allowed values
-- Corner radii: likely 2 allowed values plus fully round
-- Shadow model: either none, one-step shadow, or one highlight + one shadow
-- Face construction: fixed eye, brow, and mouth primitives
+Lock two artifacts before building many assets.
+
+**The paint kit** (`style_tokens.json`) — shared, authored once:
+
+- Key light: radial, focal offset up-left
+- Bounce: radial anchored at the bottom edge, warm, low alpha
+- Occlusion: radial, transparent center to hue-shifted dark edge
+- Sheen: broad low-alpha white with radial falloff, rotated
+- Feature ink ramp, mouth interior, teeth, teeth-shadow, tongue
+- All defined in **glyph coordinate space**, never per-shape bounding box. This is the whole mechanism.
+- Every ramp must have saturation non-decreasing from light end to dark end. Validate numerically.
+
+Reference implementation: [`assets/emoji/reference/paint-kit-v1.svg`](../assets/emoji/reference/paint-kit-v1.svg).
+
+**The silhouette grammar** — per-glyph rules:
+
+- Canvas size: `128x128`, fixed safe-area inset
+- Fills only. No strokes survive to the shipped font; expand at build time
+- Corner radii: 2 allowed values plus fully round
+- Face construction: fixed eye, brow, and mouth primitives; a face glyph is a declarative composition over the feature library, not a drawing
 - Hand construction: fixed finger/thumb logic
 - Neutral geometry rules: centerlines, snap points, symmetry conventions
+- Node-count and path-count budgets
 
-If possible, keep the style expressive through shape language rather than through elaborate shading. Shape survives vectorization and small-size rendering better than shading does.
+Expressiveness lives in shape language. Shape survives vectorization and small-size rendering; the material is applied afterward and survives by construction.
 
 ## Quality Gates
 
@@ -217,8 +243,8 @@ Every selected emoji must pass these gates before it is considered done:
 
 1. **Semantic gate:** It clearly communicates the intended meaning.
 2. **Style gate:** It matches the seed anchors and does not look like it belongs to another set.
-3. **Palette gate:** All fills and strokes are legal design-token colors.
-4. **Geometry gate:** Grid alignment, stroke rules, and corner rules are valid.
+3. **Material gate:** All shading comes from the shared kit. No local light, no cast shadow, no filter primitive, no surviving stroke. Ramp saturation is non-decreasing into shadow.
+4. **Geometry gate:** Grid alignment, corner rules, and node-count budgets are valid.
 5. **Complexity gate:** Path count and node count are below a maintainable threshold.
 6. **Small-size gate:** It is still legible at 16 and 20 px.
 7. **Neighborhood gate:** It is distinguishable from similar emoji in the same semantic cluster.
@@ -267,29 +293,32 @@ Exit criteria:
 - Derived relationships are represented
 - You can query "show me all Tier A smileys" or "show me all variants derived from thumbs up"
 
-### Phase 1: Lock the style direction
+### Phase 1: Instantiate and prove the paint kit
 
 Estimate: 3-5 days
 
+*(Revised 2026-08-05. This was previously an open-ended AI style search. The style question is now answered by LLP 0095; what remains is proving the kit compiles and holds up.)*
+
 Tasks:
 
-- Pick 15-20 test emoji spanning faces, hands, objects, animals, food, symbols, flags
-- Generate wide style boards across multiple aesthetic axes
-- Reject anything too detailed, too glossy, too 3D, too childish, or too hard to normalize
-- Choose one tractable style direction
-- Write `style_tokens.json` for palette, stroke, corner, and lighting decisions
+- Port `paint-kit-v1.svg` to `style_tokens.json` as the canonical kit definition
+- Build the kit as a real COLRv1 font and diff rasterization against the SVG at 16/20/26/34/64/160 px
+- Confirm stroke-to-outline expansion preserves gradient-along-stroke on mouths and brows
+- Measure rasterization cost at 16 px in a scrolling list; decide whether a glyph cache is required
+- Test the kit against a mechanically complex silhouette (bicycle) and a scene glyph (person surfing) — the two cases the reference plate does not cover
+- Settle the gloss-vs-satin call: render the face set at current sheen alpha and at −20 %
 
 Output:
 
-- One chosen visual direction
-- 2-3 rejected alternatives kept for reference
-- A style board you can use as the seed visual reference
+- A canonical kit definition that compiles
+- Rasterization diff and cost numbers
+- One taste decision recorded (gloss or satin)
 
 Exit criteria:
 
-- You can write a one-paragraph description of the style
-- You can point to 10-15 images and say "this is the set"
-- The style looks good at 16 px in mockups
+- A COLRv1 build of the six reference specimens renders correctly at all six sizes
+- The kit survives a complex silhouette without local overrides
+- 16 px inline rendering cost is measured, not assumed
 
 ### Phase 2: Build normalization and QA tooling
 
@@ -511,7 +540,7 @@ The pipeline should score candidates automatically before review. Useful signals
 
 - CLIP or equivalent semantic similarity to the brief
 - distance from the anchor-style embedding centroid
-- off-palette color count
+- material-rule violations (local light, stray filter, surviving stroke)
 - total path count
 - number of tiny disconnected shapes
 - center alignment for symmetric faces
@@ -559,11 +588,11 @@ Mitigation:
 
 ### Risk: vectorization destroys the character
 
-Mitigation:
+Largely dissolved by the material split — auto-tracing never sees a gradient, because generation targets unshaded silhouettes and the kit is applied afterward. Residual mitigation:
 
 - bias generation toward simpler shapes
 - use image-to-image against normalized anchors
-- reduce gradients and fine highlights
+- enforce node-count budgets so traced curves stay editable
 
 ### Risk: faces remain uncanny
 
@@ -607,9 +636,9 @@ Start with this exact order:
 
 1. Create the emoji manifest and SQLite database from Unicode data.
 2. Define priority tiers: Core 100, Core 300, Daily 600, Full Base, Derived.
-3. Pick 15-20 test emoji for style exploration.
-4. Generate broad style boards and choose one tractable style.
-5. Write the design tokens file.
+3. Port `paint-kit-v1.svg` into `style_tokens.json` as the canonical kit.
+4. Build the six reference specimens as a COLRv1 font and verify rasterization at 16-160 px.
+5. Settle gloss vs satin, and test the kit on a complex silhouette.
 6. Build the trace -> normalize -> validate -> preview pipeline.
 7. Define a small benchmark of ambiguous reaction-heavy emoji, especially faces and gestures, and test simple scorers first.
 8. Optionally compare TRIBE v2 or similar models as secondary rankers, but do not block progress on them.
@@ -620,4 +649,4 @@ Start with this exact order:
 
 ## Decision
 
-Implement Exposure Emoji as a **solo, automation-first, AI-assisted vector asset pipeline**. Optimize for coherence, throughput, and maintainability rather than maximal painterly fidelity. Use SVG as the source of truth, compile a COLRv1 font for runtime text rendering, derive variants programmatically where possible, and rely on Noto fallback until the custom set clears the launch gates above.
+Implement Exposure Emoji as a **solo, automation-first, AI-assisted vector asset pipeline** built on the material/silhouette split. A shared paint kit supplies the light for the whole set; AI generation and human review target silhouettes and expression only. Use SVG as the source of truth, compile a COLRv1 font for runtime text rendering, derive variants programmatically where possible, and rely on Noto fallback until the custom set clears the launch gates above.

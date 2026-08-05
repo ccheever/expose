@@ -5,44 +5,168 @@
 **Systems:** Typography, Rendering, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-04-10
+**Revised:** 2026-08-05
 **Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0097
 
 ## Summary
 
-**Exposure Emoji** is Expose's target original emoji set, completing the Exposure type family (Exposure Sans, Exposure Serif, Exposure Mono). The primary plan is to ship a fully original set, generated using an AI pipeline constrained by a strict vector design system and guided by human art direction throughout. If the custom set cannot reach launch-ready quality and coverage in time, Expose falls back to Noto Color Emoji while continuing Exposure Emoji as follow-on work. Emoji are designed to match the **de facto meaning** established by Apple's renderings, not the often-misleading Unicode consortium names. The vector-native format enables differentiating features: user-selectable emoji styles, grayscale/color duality, and on-device custom emoji generation.
+**Exposure Emoji** is Expose's target original emoji set, completing the Exposure type family (Exposure Sans, Exposure Serif, Exposure Mono). Emoji are designed to match the **de facto meaning** established by Apple's renderings, not the often-misleading Unicode consortium names.
 
-This RFC supersedes LLP 0006's provisional Noto Color Emoji default as the target direction for system emoji, while retaining Noto as the fallback launch path if the custom set slips.
+The central design claim of this revision: **the quality gap between Apple's emoji and everyone else's is a lighting and material problem, not a drawing problem.** Apple's glyphs read as objects in a single consistent physical world; most other sets are flat illustrations wearing a gradient. That difference is reproducible by specification, and — critically — it is *cheap*, because the material is authored once and shared across every glyph rather than painted per glyph.
 
-LLP 0097 defines the current solo-operator implementation plan: AI-first generation, intermittent human review, no dedicated illustrator required up front, and a deliberately tractable vector style.
+Exposure Emoji therefore ships as a **shared paint kit plus per-glyph silhouettes**, compiled to a **COLRv1** color font. Consistency becomes structural rather than a feat of manual discipline. If the custom set cannot reach launch-ready quality and coverage in time, Expose falls back to Noto Color Emoji while continuing Exposure Emoji as follow-on work.
+
+This RFC supersedes LLP 0006's provisional Noto Color Emoji default as the target direction for system emoji, while retaining Noto as the fallback launch path. LLP 0097 defines the solo-operator implementation plan.
+
+Reference art: [`assets/emoji/reference/paint-kit-v1.svg`](../assets/emoji/reference/paint-kit-v1.svg) — six specimens built from the kit, plus the two counterexamples described below.
+
+## Revision note (2026-08-05)
+
+This revision reverses two decisions in the original RFC and one in LLP 0097. Both originals were reasonable inferences from a wrong premise, and the premise is worth naming so nobody re-derives it later.
+
+**The wrong premise:** that Apple-class material shading is expensive per glyph, and therefore intractable for a small team or a solo operator. This led the original RFC to a fixed-palette, stroke-weight, one-step-shadow system, and led LLP 0097 to explicitly reject "too detailed, too glossy, too 3D" styles and to plan on "reducing gradients and fine highlights."
+
+**Why it's wrong:** the shading is not per glyph. A key light, a bounce, an occlusion falloff and a sheen are *four gradient definitions for the entire set*. What is genuinely expensive per glyph is silhouette authoring — and silhouettes cost the same in every style, flat included. So the downgrade to flat-plus bought approximately nothing on the actual bottleneck while giving up the single property that makes a set feel native.
+
+**What changed as a result:**
+
+| Original | Now | Reason |
+|---|---|---|
+| Fixed 48-color palette, no ad hoc values | Continuous ramps from a shared paint kit | A stepped palette *is* the mechanism that produces the failure mode in "Two ways to get it wrong" below |
+| 3 permitted stroke weights, "the single strongest consistency lever" | No strokes in the shipped artwork | COLRv1 has no stroking; and outlines are what make a glyph read as a sticker |
+| One-step offset shadow in a fixed shadow color | Continuous occlusion falloff, hue-shifted | Stepped shadows read as pasted-on, and interact badly across hues |
+| Highlight = lighter tint of fill | Sheen = low-alpha white with radial falloff; *bounce* = warm, from below | The bounce is the layer that does the most work and the one nobody else ships |
+| Style found by AI style-board exploration (LLP 0097 Phase 1) | Style specified directly; AI used for silhouettes only | The style question is now answered; see below |
+
+The semantic-brief work, the licensing position, the Noto fallback, and the Phase 3 differentiating features are unchanged and remain correct.
 
 ## Motivation
 
 ### Emoji are core OS identity
 
-Emoji are one of the most visible and emotionally loaded design surfaces in a mobile OS. People have genuine aesthetic preferences about their platform's emoji — it's one of the things iPhone users cite when explaining why they don't want to switch. A new OS that ships with obviously-borrowed emoji looks unfinished. One that ships with distinctive, high-quality emoji looks like it cares about craft.
+Emoji are one of the most visible and emotionally loaded design surfaces in a mobile OS, and one of the few pieces of system art a user notices within thirty seconds of picking up a phone. People have genuine aesthetic preferences about their platform's emoji — it's one of the things iPhone users cite when explaining why they don't want to switch. A new OS that ships with obviously-borrowed emoji looks unfinished.
 
-### The scale problem
+### Why every non-Apple set looks slightly wrong
 
-Unicode defines ~3,700 emoji codepoints. With skin tone and gender variants, the full set is closer to ~5,000 distinct glyphs. Creating all of these from scratch with human artists is a 6-12 month project for a dedicated team. This is a real commitment that doesn't make sense for an early-stage OS — but shipping *without* full coverage isn't an option either, since missing emoji break communication.
+This is the question the design system has to answer, so it's worth answering precisely rather than gesturing at "Apple has good taste." Six things, in rough order of how much they matter. None of them are about draftsmanship.
 
-### Apple defined the semantic space
+1. **One light, never negotiated.** Every glyph is lit from the same place — up and slightly left, soft, with warm bounce returning from below. Human vision resolves shape-from-shading before it resolves almost anything else, so a set with a consistent light vector reads as one world of objects. A set where each glyph was shaded by whoever drew it reads as a folder of clip art even when every individual piece is competent.
 
-The Unicode consortium provides codepoints and short text labels like "grimacing face" or "face with tears of joy." These labels are frequently vague, misleading, or disconnected from how people actually use the emoji. Apple's visual renderings — because they were first and most widely used — became the de facto definition of what each emoji *means*. When someone sends 😬, they mean the feeling conveyed by Apple's rendering (awkward discomfort), not the Unicode label ("grimacing face"). On old Samsung devices, the same codepoint rendered as a big friendly grin, causing genuine miscommunication.
+2. **Shadows shift toward orange, not grey.** This is the most common failure elsewhere and nearly a one-line fix. Yellow darkened toward black goes olive, then khaki, then dead. Apple's shadow ramp *gains* saturation as it darkens; the highlight goes to warm cream, not white.
 
-Any new emoji set should be designed against the established meaning, not the spec label.
+3. **No outline, ever.** Form is carried entirely by value. A keyline (Twemoji, JoyPixels) describes precisely what a sticker is — a flat shape cut out and laid on top. A real rounded edge is darker than its interior, and that is what should carry the silhouette.
 
-### AI makes the economics viable
+4. **Mouths have interiors.** An open mouth is a throat with depth, teeth in front of it casting a shadow, and a tongue at the bottom catching light. That interior is why an open-mouth face reads as a mouth and not a hole. Most sets flatten it to one or two fills and the face goes dead.
 
-Image generation models can now produce high-quality icon-style artwork with strong style consistency. This changes the economics of creating a large set of glyphs: instead of an artist drawing each one from scratch, AI generates 10-20 candidates per emoji and an artist selects, refines, and ensures consistency. The artist's role shifts from production to art direction. This compresses the timeline for custom emoji from months to weeks for the most important subset.
+5. **Two legibility budgets in one asset.** The high-contrast mass — dark features on a bright field — carries the read at 16 px inline. All the shading lives in mid-tones that only resolve above roughly 40 px. One asset therefore serves both inline text and a 160 px reaction. Sets optimized for the specimen sheet turn to mush in a message; sets optimized for 16 px look empty in a picker.
+
+6. **Hand-drawn curves, not primitives.** The smile is not a circular arc. Brows taper. Small asymmetries exist. Purely geometric construction reads as cold, which is the wrong register for artwork whose entire job is conveying feeling.
+
+### The part that is not craft
+
+A meaningful share of "Apple's look right" is that Apple's set has been the visual prototype for most people since 2008. Anything new gets measured against it and reads slightly wrong on unfamiliarity alone.
+
+This matters because it changes the target. **Do not chase Apple's shapes** — they are also copyrighted, so shape-similarity is both legally wrong and strategically pointless. Chase the property that earned the familiarity: that the glyphs feel like objects from one world. Review candidates against *that*, not against side-by-side similarity to Apple.
+
+### The scale problem, restated
+
+Unicode defines ~3,700 emoji codepoints; with skin tone and gender variants the full set is closer to ~5,000 glyphs. That is a multi-person-year illustration project in any style. The shared-material approach does not change the size of the long tail. What it changes is that the ~120 face glyphs — the overwhelming majority of actual use — become tractable quickly, and that quality does not drift as other contributors add glyphs later.
 
 ## Design
 
+### The material system
+
+Every glyph is composed of two separable things:
+
+- **The paint kit** — a small set of gradient definitions describing one light, authored once, shared by the whole set.
+- **The silhouette** — per-glyph outlines. This is the only part that requires an illustrator.
+
+The kit is deliberately tiny. For the yellow face family it is four paints:
+
+| Layer | Role | Form |
+|---|---|---|
+| 1 · Key | The primary form-defining light | Radial, focal offset up-left |
+| 2 · Bounce | Warm light returning from below | Radial anchored at the bottom edge, low alpha |
+| 3 · Occlusion | Rounds the rim, carries the silhouette | Radial, transparent center to hue-shifted dark edge |
+| 4 · Sheen | Satin surface response | Broad low-alpha white with radial falloff, rotated |
+
+Plus a **shared feature ink ramp** for eyes, brows and mouth strokes, and small ramps for mouth interior, teeth, teeth-shadow and tongue.
+
+**The mechanism that makes this work is the coordinate space.** Every gradient is defined in the glyph coordinate space, not in each shape's own bounding box. Concretely: the eyes and the mouth sample the *same* ramp as the head, so a feature drawn low on the face is automatically darker than one drawn high, with no one deciding that. Consistency stops being discipline and becomes arithmetic.
+
+This is also the property that survives contributors. A new glyph cannot drift off-light, because it does not carry its own light.
+
+#### Hard rules
+
+These are pass/fail and machine-checkable:
+
+1. **No outlines.** No keylines, no stroked borders around silhouettes.
+2. **No cast shadows, no drop shadows, no assumed ground plane.** Emoji land on backgrounds nobody controls — white, a chat bubble, black, paper. All depth is internal; the occlusion layer does that job and works on any ground.
+3. **No filter primitives.** No blur, ever. COLRv1 has no filters, so a blur authored in a design tool will not survive the font build. Soft edges come from gradient falloff only. This is the single most likely way for an illustrator's file to silently fail.
+4. **No strokes in shipped artwork.** COLRv1 has no stroking. Strokes are permitted in *authoring* (the reference kit uses them for mouths) but must be expanded to filled outlines at build time. The build must verify no stroke survives.
+5. **All shading comes from the kit.** A glyph may not define its own light. New material classes extend the kit by proposal, not by local override.
+6. **Shadow ramps shift hue toward saturation, never toward grey.** Validated numerically — see below.
+
+#### Two ways to get it wrong
+
+Both are in the reference plate, drawn with geometry identical to the correct version, so the difference is isolated to treatment.
+
+**A — flat fill.** Honest and inert. This is Twemoji's register. It is not *bad*; it is a different and cheaper aesthetic that reads as iconography rather than objects.
+
+**B — gradient plus gloss.** What most sets produce when they try to add depth, and *worse than flat*. Two causes, both mechanical: the fill is darkened toward grey (producing olive), and the highlight is a hard-edged white shape (producing a sticker). Any pipeline that shades by "multiply 20 % black" lands here by default. This is what the original RFC's one-step-shadow-plus-lighter-tint rule would have produced.
+
+The ramp check is arithmetic, so it belongs in CI: **saturation must be monotonically non-decreasing from the light end of a ramp to the dark end.** The correct face ramp runs `#FFE896 → #FFD65A → #FCBC2F → #F09E17 → #DD800B`; the failing one runs `#FFE896 → #F1D66E → #CBB861 → #9E9155 → #7C724A`.
+
+### Format: COLRv1
+
+Apple ships `sbix` — PNG bitmaps at a handful of fixed sizes. That is tens of megabytes, it does not scale to arbitrary sizes, and changing the light means re-rendering every glyph. Their consistency across thousands of hand-painted bitmaps is a heroic manual achievement; we should not try to reproduce the heroism.
+
+**COLRv1** is the right target, and it is what makes the shared-kit approach expressible rather than merely conceptual:
+
+- `PaintLinearGradient` / `PaintRadialGradient` / `PaintSweepGradient` with per-stop alpha, defined **in glyph coordinate space** — the shared-light property is native to the format, not a trick.
+- `PaintColrGlyph` references another COLR glyph's paint graph, so the painted head can be *literally one asset* referenced by every face glyph rather than duplicated 120 times.
+- `PaintComposite` (Porter-Duff plus blend modes) gives intersection, which is how the authoring kit's `clipPath` usage maps across.
+- `PaintTransform` / `PaintRotate` / `PaintScale` for the rotated sheen ellipse and for variant composition.
+- Vector, so one source serves 16 px inline and 256 px reaction with no size variants shipped.
+- Small: Noto's COLRv1 build is on the order of a megabyte and a half for the full set.
+
+The format choice also makes the Phase 3 features tractable. Grayscale duality becomes a remap of *the kit's* ramps — a handful of gradient definitions — rather than a per-glyph operation across 5,000 assets.
+
+**What must be verified before committing production art.** The reference kit is SVG; the claim that it maps cleanly to COLRv1 is argued here, not yet demonstrated. Open items:
+
+- Build the reference kit as an actual COLRv1 font and diff the rasterization against the SVG at 16/20/26/34/64/160 px.
+- Confirm stroke-to-outline expansion preserves the gradient-along-stroke behaviour used by mouths and brows.
+- Measure rasterization cost. Gradient-heavy glyphs are not free at 16 px in a fast-scrolling list, and per LLP 0016 we bias toward performance over ship speed. If the cost is real, the mitigation is a rasterized glyph cache keyed on size, not a downgrade of the artwork.
+- Pin and verify COLRv1 support versions in our actual stack (FreeType and Skia both implement it; CoreText does not, which matters only for our own macOS tooling, not for the device).
+
+### The face kit
+
+Faces are roughly 120 glyphs and the overwhelming majority of real use. They ship first.
+
+Construction is: one shared painted head, plus a feature library.
+
+- **Eye sets** — open oval, closed happy arc, closed flat, wide, squint, X, spiral, heart, star.
+- **Brow sets** — neutral, angry, worried, raised.
+- **Mouth sets** — the base curves, plus open-mouth shapes with the full interior stack (throat, teeth band, teeth shadow, tongue).
+- **Overlays** — tears, sweat drop, blush, halo, steam, zzz.
+
+A face glyph is then a small declarative composition, not a drawing. This is why the set can grow without drifting, and why "add a new expression" is minutes rather than a day.
+
+### Material classes for the long tail
+
+The remaining ~3,700 glyphs are grouped **by material, not by Unicode block**. Each class extends the kit with its own light response, all derived from the same key direction:
+
+- **Organic / food** — softer terminator, a hint of subsurface warmth.
+- **Manufactured objects** — tighter speculars, edge chamfers, harder occlusion.
+- **Symbols** — deliberately flat. Apple does this too; ▶️ is not a glossy sphere and should not be. Flatness here is a decision, not an omission.
+
+Scope these after the face kit ships. The long tail is where the multi-person-year cost actually lives and it should be scoped against real throughput data, not estimated up front.
+
 ### Semantic-first design briefs
 
-For each emoji codepoint, we write a short **semantic description** based on how people actually use it, informed by Apple's visual rendering. This description — not the Unicode name — is the design brief.
+*(Unchanged from the original RFC — this remains correct and is orthogonal to the material question.)*
 
-Examples:
+For each emoji codepoint, we write a short **semantic description** based on how people actually use it, informed by Apple's visual rendering. This description — not the Unicode name — is the design brief.
 
 | Codepoint | Unicode name | Semantic brief |
 |-----------|-------------|----------------|
@@ -52,207 +176,86 @@ Examples:
 | U+1F633 | Flushed Face | Shocked, embarrassed, caught off guard. Wide eyes, red cheeks. Not the same as angry. |
 | U+1F64F | Person with Folded Hands | Thank you, please, hope, or prayer — context-dependent. Grateful energy. |
 
-This catalog becomes a shared reference for both human artists and AI generation prompts.
+The Unicode labels are frequently vague or disconnected from use. When someone sends 😬 they mean the feeling conveyed by Apple's rendering (awkward discomfort), not the label ("grimacing face"). On old Samsung devices the same codepoint rendered as a friendly grin, causing genuine miscommunication. Design against established meaning, not the spec label.
 
-### Vector-native format
+This catalog is a shared reference for human illustrators and for AI generation prompts.
 
-Exposure Emoji are SVG, not bitmaps. This is a deliberate choice that trades some near-term expressiveness for long-term advantages:
+### Where AI belongs in the pipeline
 
-**Why vector:**
-- **Programmable consistency.** A vector design system can *enforce* constraints — palette, stroke widths, corner radii, shadow parameters, icon grid — with code. Deviations are detectable and fixable programmatically. This is how you get "same person, same mood" across 5,000 glyphs.
-- **Style variants are parameter changes.** The Phase 2 "user-selectable styles" feature is tractable with vector (swap fill rules, adjust stroke weights, remap colors) but would require regenerating every glyph from scratch with bitmaps.
-- **Grayscale derivation works.** Remapping SVG fills to a grayscale palette produces clean results. Desaturating a bitmap with gradients and soft shadows usually looks muddy.
-- **Scale-independent.** One source renders cleanly at 16px inline and 256px reaction size. No need to ship multiple resolutions.
-- **Animation-ready.** SVG paths can be animated directly (Lottie, CSS, SMIL). No sprite sheets.
-- **Smaller footprint.** Matters when shipping 5,000 of them on a mobile device.
+The original RFC put AI generation at the centre: generate bitmaps, auto-trace to SVG, snap to a design system. It also correctly identified auto-tracing as the pipeline's weakest link, and mitigated by reducing gradients and fine highlights — that is, by degrading the artwork to protect the tool.
 
-**The bitmap-to-vector pipeline:**
-AI image generation is currently much better at bitmaps than at direct SVG output. Rather than waiting for SVG generation to mature, we use a conversion pipeline:
+The material split dissolves that problem instead of mitigating it. **AI generates silhouettes and composition. It never generates shading.** Shading is applied afterward by the kit. Nothing traced needs to preserve a gradient, because no gradient is ever traced.
 
-1. Generate bitmap concepts using AI (composition, expression, color, proportions)
-2. Auto-trace to SVG using tools like vtracer or potrace
-3. Snap the traced output onto the design system's constraints (palette, stroke widths, grid)
-4. Human cleanup — the operator fixes what auto-tracing got wrong, especially curves and small details
+The revised pipeline:
 
-Step 3 is where consistency gets enforced mechanically. The design system acts as a normalizing filter: freeform AI output goes in, constrained-but-consistent vector comes out.
+1. **Semantic brief** drives the prompt (staged generation per LLP 0097 — Unicode names, then LLM drafts, then hand refinement for Tier A/B).
+2. **Silhouette generation** — bitmap candidates prompted for flat, high-contrast, unshaded shape. This is a far easier generation target than painterly artwork and far more robust to auto-tracing.
+3. **Trace and normalize** — to filled outlines on the 128-unit grid. Node-count and complexity budgets apply.
+4. **Material application** — the kit is composed onto the silhouette by the build, not by a person and not by a model.
+5. **Automated validation** — the hard rules above, plus the legibility gates below.
+6. **Human curation** — reviews *shape and expression only*, which is the thing humans are actually good at judging and models are worst at.
 
-As direct SVG generation models improve (SVGDreamer, StarVector, and successors), we may eventually skip the bitmap step entirely. For a constrained domain like emoji — small, simple shapes, limited palette — direct SVG generation is more tractable than the general case.
+Faces are the exception at the top: the face kit is hand-authored, because expression is where uncanny-valley risk concentrates and where the whole set's character is set.
 
-### The design system
+### Legibility as a build gate
 
-The design system is the core mechanism for style consistency. It defines the atoms that every emoji is built from:
+Emoji sets rot glyph by glyph. The only defence is CI. Render every glyph at 16 / 20 / 26 / 34 / 64 / 160 px and fail the build on:
 
-- **Grid.** All emoji are drawn on a 128x128 unit grid with a defined safe area. Key features (eyes, mouths, centers of objects) snap to grid intersections.
-- **Color palette.** A fixed palette of ~48 colors (8 hues x 6 values, plus neutrals). Every fill and stroke in every emoji uses a palette color. No ad hoc hex values. The palette is warm-biased — the face yellow is a specific warm gold, not primary yellow.
-- **Stroke weights.** Three permitted stroke weights: thin (1.5u), medium (2.5u), thick (4u). No other values. This is the single strongest consistency lever — mixed stroke weights are the main reason assembled icon sets look incoherent.
-- **Corner radii.** Two permitted radii: small (2u) and large (4u), plus fully round. Matching corner radii across the set creates family resemblance.
-- **Shadow and lighting.** Single light source, top-left. Shadow is a single-step offset in a defined shadow color (not black-with-opacity, which interacts badly with different fill colors). Highlight is a lighter tint of the fill color, not white.
-- **Shape grammar.** Faces are circles. Eyes are specific shapes with defined proportions. Mouths use a library of ~12 base curves. Hands use a consistent finger/thumb construction. These shared primitives are the visual equivalent of a type family's shared skeleton.
+- **Contrast** — feature-to-face luminance contrast below threshold at 16 px.
+- **Silhouette area** — filled fraction of the em box outside the allowed band, so glyphs stay optically the same weight.
+- **Optical centroid drift** — beyond tolerance from the intended center.
+- **Mush score** — blur the 16 px render, downsample the 160 px reference, diff. Catches glyphs that only work large.
+- **Ramp monotonicity** — saturation non-decreasing into shadow, per the hard rules.
+- **Rule compliance** — no strokes, no filters, no local light definitions, no cast shadows.
 
-By constraining these parameters, two independently generated emoji that both pass validation will look like they belong together — because they literally share the same geometric DNA.
+The small-size gates matter more than large-size beauty. Emoji mostly live inline in text.
 
-### Phased rollout
+### Skin tones and ZWJ sequences
 
-#### Phase 0: AI style exploration (days 1-5)
+Each of the five Fitzpatrick modifiers needs **its own five-stop ramp authored against the same light**. A hue rotation of the yellow ramp will look wrong, and worse, will look wrong *unevenly* across tones — which is a fairness problem, not just an aesthetic one. This is a design task, not a shader parameter, and it should be reviewed as such.
 
-Before committing to any aesthetic direction, use AI image generation to rapidly explore the style space. The goal is not to produce final artwork — it's to navigate a huge aesthetic space quickly so we can point at something and say "like *that*."
+Everything else about variant derivation (keycaps, flags, component composition, ZWJ) remains as specified in LLP 0097 Phase 7.
 
-**Test emoji.** Pick 10 emoji that span the design challenges:
+### Phase 3: Differentiating features (v2+)
 
-- 3 faces: one happy (grinning face), one nuanced (grimacing face), one with effects (tears of joy)
-- 2 hands: thumbs up, waving hand
-- 2 objects at different complexity: heart (simple), bicycle (complex)
-- 1 animal: cat face
-- 1 food: pizza
-- 1 symbol: fire
+*(Unchanged in intent; the material system makes each of these cheaper.)*
 
-These cover facial expression, skin tones, mechanical detail, organic shapes, and simple symbols. If a style works across all 10, it'll probably scale to 5,000.
+**User-selectable emoji styles.** Ship multiple rendering modes reinterpreting the same source: standard, flat, outline, pixel. With the split, a style is a *different kit* applied to the same silhouettes — not a redraw and not even a per-glyph transform.
 
-**Style axes to explore.** Rather than generating randomly, vary along intentional dimensions:
+**Grayscale/color duality.** Aligned with Expose's grayscale-first system UI, emoji in system contexts (settings, notifications, status bar) render through a monochrome kit; full color appears in messaging and content. Emoji are content, so they sit on the color side of that line by default — the monochrome kit is for chrome placement, not a global mode. Because the light is shared, the grayscale kit is a handful of ramp substitutions that preserve visual weight by construction.
 
-| Axis | Range |
-|------|-------|
-| Dimensionality | Flat ... soft shadow ... full 3D |
-| Line weight | No outlines ... thin ... bold strokes |
-| Detail level | Minimal/abstract ... richly detailed |
-| Geometry | Geometric/constructed ... organic/hand-drawn |
-| Color approach | Limited palette ... full spectrum; desaturated ... vivid |
-| Warmth | Cool/clinical ... warm/friendly |
-| Texture | Clean/smooth ... gritty/textured |
-| Mood | Neutral/restrained ... playful/bouncy |
-
-Generate 5-8 points along each axis for all 10 test emoji, producing a grid of ~60-80 distinct styles.
-
-**Pull from unexpected visual traditions.** The most interesting directions will come from referencing styles nobody has applied to emoji:
-
-- Transit system pictograms (Tokyo Metro, NYC subway)
-- Isotype / Otto Neurath statistical pictograms
-- Charley Harper's geometric wildlife illustrations
-- Alexander Girard's folk art-inspired designs for Herman Miller
-- Saul Bass title sequences
-- Lance Wyman's Olimpiadas México 68 pictograms
-- Noma Bar's negative-space illustrations
-- Nordic design studios (Ramarama, Werklig)
-- Risograph printing aesthetics
-- Vintage enamel pin style
-- Mid-century children's book illustration
-
-The point isn't to ship emoji that look like subway signage. It's that seeing the test emoji rendered in an unfamiliar style can reveal something about shape language, restraint, or warmth worth carrying forward.
-
-**Generate all 10 test emoji together, not individually.** Prompt for a set in each style so you can judge *set cohesion*, not just individual quality. A style that produces a beautiful thumbs up and a terrible bicycle isn't a good style.
-
-**Three rounds of narrowing:**
-
-1. **Round 1 — Wide exploration (day 1-2).** 60-80 styles. Organize as a grid: rows = styles, columns = the 10 test emoji. Print it out or display on a large screen. Goal: identify 5-8 directions worth pursuing. Most styles will be obviously wrong — too flat, too busy, too childish, too cold.
-2. **Round 2 — Refinement (day 2-3).** Take the 5-8 finalists and generate variations within each: adjust warmth, tweak line weight, try with and without outlines, vary shadow depth. 20-30 refined variants. Goal: narrow to 2-3 candidates.
-3. **Round 3 — Stress test (day 3-4).** Expand the 2-3 finalists from 10 to 30-50 emoji, including harder cases: flags, skin tone variants, complex scenes (person surfing), tiny symbols (trademark sign). See which style holds up across the full range. Goal: pick one direction.
-
-**Involve Nico and a few others at decision points.** Not for the exploration itself (fast solo work), but for the narrowing. Dot-voting on the Round 1 grid quickly reveals where taste converges.
-
-Output of Phase 0: a concrete visual style target — actual images, not abstract descriptions — that can guide construction of the anchor set, whether by an illustrator or by the solo operator.
-
-#### Phase 1: Anchor set and design system (weeks 1-4)
-
-Build an anchor set of 30-50 high-quality emoji that realize the style direction chosen in Phase 0. The ideal path uses an illustrator-created set, but LLP 0097 defines a solo-operator fallback that bootstraps this from AI-generated seeds plus intermittent human review. In either case, these are the **anchor set** — the source of truth for what every other emoji should feel like.
-
-How to find the right artist:
-- Brief 3-5 illustrators to each draw the same 10 test emoji (the ones from Phase 0) in the chosen style direction. Pay each for the work (~$500-1000 each). Compare side by side. Pick the one that feels most like Expose.
-- Look at icon/pictogram designers, animation character designers, people who've designed sticker/emoji sets for Telegram or LINE, and illustrators whose portfolio work happens to look like good emoji.
-
-The anchor set should cover:
-- 15-20 face expressions (the emotional core)
-- 5-8 hand gestures
-- 5-8 common objects at different complexity levels (simple: heart, star; medium: house, car; complex: bicycle, guitar)
-- 2-3 animals
-- 2-3 food items
-
-From the anchor set, extract the formal design system: measure the actual stroke widths, corner radii, palette values, and grid alignment embodied in the selected anchors, and codify them as rules.
-
-#### Phase 2: Full set generation (weeks 4-10)
-
-Generate the remaining ~4,950 emoji using the AI pipeline, constrained by the design system. Work in category batches:
-
-1. **Faces and people** (~500) — highest scrutiny, most human curation time
-2. **Hands and body** (~200) — consistency with face construction matters
-3. **Animals and nature** (~300) — fun category where AI tends to do well
-4. **Food and drink** (~200) — detail-rich, good test of the pipeline
-5. **Objects** (~400) — large diverse category, design system does heavy lifting
-6. **Symbols, flags, and miscellaneous** (~300+) — most mechanical, least curation needed
-7. **Skin tone and gender variants** (~3,000) — derived programmatically from base glyphs where possible
-
-Within each batch:
-1. Generate one anchor emoji per sub-category and get approval on the anchor direction
-2. Generate the rest of the batch, conditioning on the anchor
-3. Run automated consistency validation (palette compliance, stroke weights, grid alignment)
-4. Artist reviews and approves/rejects/adjusts
-5. Consistency pass across the batch as a set
-
-#### Phase 3: Differentiating features (v2+)
-
-These features are enabled by the vector-native format and would be impractical with bitmaps:
-
-**User-selectable emoji styles.** Ship multiple rendering modes that reinterpret the same vector source: "standard" (the default), "flat" (no shadows/gradients), "outline" (stroke only), "pixel" (quantized to a pixel grid). Adding a new style means writing a new set of rendering rules, not re-drawing 5,000 glyphs.
-
-**Grayscale/color duality.** Aligned with Expose's grayscale-first design language, emoji in system UI contexts (settings, notifications, status bar) render using a monochrome palette remap. Full color appears in messaging and content apps. This reinforces the "system is quiet, content is vivid" principle. Because the emoji are vector with a defined palette, the grayscale mapping is a simple palette substitution that preserves visual weight.
-
-**Custom emoji generation.** Users describe an emoji and generate it on-device or via Expose cloud. The generation pipeline produces a vector emoji in the Expose design system, so it's stylistically consistent with the built-in set regardless of what the user asks for. Recipients see a native-looking emoji, not an obviously AI-generated sticker.
-
-### Visual style guidelines
-
-The Exposure Emoji style targets the qualities people respond to in Apple's set without imitating it:
-
-- **Subtle dimensionality.** Soft gradients and gentle shadows — not flat, not full 3D. Things should feel like they have weight without looking like plastic toys.
-- **Warm color palette.** Slightly warm yellows for faces (not primary yellow), rich saturated accent colors. The palette should feel premium, not clinical.
-- **Consistent lighting.** Single light source direction across the entire set. Same shadow depth, same highlight intensity. Consistency is what makes a set feel "native" rather than assembled.
-- **Expressive faces above all.** Invest disproportionate effort in the face emoji. Eyebrow angle, mouth curve, cheek shading, eye shape — these are where emotional nuance lives. This is also where AI generation needs the most human oversight, because "uncanny valley" risk is highest with facial expressions.
-- **Legibility at small sizes.** Every emoji must read clearly at 16x16px (inline text size). Avoid fine details that disappear at small scale. Test at actual rendered sizes, not just in a design tool at 10x zoom.
-
-### AI generation pipeline
-
-The pipeline produces vector emoji from text descriptions:
-
-1. **Anchor set creation.** Create 30-50 anchor emoji in the Exposure Emoji style. Ideally these are hand-drawn, but a solo operator can bootstrap them from AI-generated seeds plus manual selection and cleanup. These define the visual language and become training data or reference conditioning inputs.
-2. **Design system extraction.** From the anchor set, codify the formal rules: palette, stroke weights, grid, corner radii, shadow parameters. Build automated validators.
-3. **LoRA fine-tuning.** Train a LoRA adapter on the anchor set so the generation model produces on-style bitmap concepts.
-4. **Batch generation.** For each emoji, generate 10-20 bitmap candidates using the semantic brief as prompt and the LoRA for style. Generate in category batches, conditioning on a per-category anchor.
-5. **Bitmap-to-vector conversion.** Auto-trace top candidates to SVG. Snap to design system constraints (palette remap, stroke weight normalization, grid alignment).
-6. **Automated validation.** Programmatic checks: palette compliance, stroke weight compliance, grid alignment score, CLIP similarity to semantic brief, outlier detection via embedding distance from category centroid. Maintain a small human-labeled benchmark for ambiguous faces and gestures, and optionally test secondary evaluators such as TRIBE v2 or successors for "does this read like the intended reaction?" scoring. These models are exploratory only and must outperform simpler VLM or embedding baselines before they influence selection.
-7. **Human curation.** Artist reviews candidates that pass validation, selects best, makes manual adjustments. Faces and people get extra scrutiny.
-8. **Set-level consistency pass.** After each category batch, review as a group. Flag and regenerate outliers.
-9. **Multi-size QA.** Render at 16px, 32px, 64px, and 128px. Verify legibility and quality at each size.
-
-### Consistency enforcement
-
-Multiple reinforcing mechanisms ensure the set feels unified:
-
-- **Design system validation** catches mechanical inconsistencies (wrong colors, stroke weights, grid violations) — these are binary pass/fail.
-- **Embedding-based outlier detection** catches stylistic inconsistencies that rules can't express — an emoji that's technically valid but "feels different." Outliers are flagged for human review or regeneration.
-- **Category-anchor conditioning** keeps related emoji aligned — all fruits look like they belong together, all vehicles look like they belong together.
-- **The bitmap-to-vector conversion step** acts as a normalizing filter. Two very different bitmap inputs can produce similar-feeling vector outputs if they're both snapped to the same design system.
-- **Human art director** reviews every batch and has final say. The AI pipeline proposes; the human disposes.
+**Custom emoji generation.** Users describe an emoji; generation produces a *silhouette*, and the kit makes it stylistically native automatically. Recipients see a native-looking emoji, not an obviously AI-generated sticker. The material split is what makes this credible — the hard part of on-device generation was never the shape.
 
 ### Licensing
 
-- **Exposure Emoji:** Owned by Expose. Created as original works using AI-assisted tooling. The semantic briefs reference Apple's renderings for meaning but do not copy any artwork.
+- **Exposure Emoji:** Owned by Expose. Original works. The semantic briefs reference Apple's renderings for *meaning* and this RFC analyses their *lighting method*; neither copies artwork, and the hard rules explicitly steer away from shape similarity.
 - **User-generated emoji (Phase 3):** Users own their creations. Expose retains a license to transmit and render them across devices.
-- **Design system specification:** Consider open-sourcing the design system (grid, palette, stroke rules) to allow third-party emoji sets that are compatible with Expose's rendering pipeline.
+- **The paint kit and design system:** Consider open-sourcing. A published kit lets third parties build Expose-compatible sets that are automatically on-light, which is a genuinely novel thing to offer and costs us little.
 
 ## Decision
 
-Adopt **Exposure Emoji** as the target system emoji set, superseding LLP 0006's provisional Noto Color Emoji default. If the custom set cannot meet launch quality, full-coverage, or schedule requirements in time, ship **Noto Color Emoji** as the fallback launch set and continue building Exposure Emoji after launch.
+Adopt **Exposure Emoji** as the target system emoji set, superseding LLP 0006's provisional Noto Color Emoji default, built as:
+
+1. A **shared paint kit** defining one light for the entire set, authored in glyph coordinate space.
+2. **Per-glyph silhouettes** as the only per-glyph artwork.
+3. Compiled to **COLRv1**, with the paint kit shared via `PaintColrGlyph` rather than duplicated.
+4. Gated in CI on legibility at small sizes and on the hard rules.
+5. **Faces first** — hand-authored kit, ~120 glyphs, shipped ahead of everything else with Noto fallback for the remainder.
+
+If the custom set cannot meet launch quality, coverage, or schedule requirements, ship **Noto Color Emoji** as the fallback launch set and continue building Exposure Emoji after launch. Per LLP 0097, do not ship a visibly inconsistent public mix.
 
 ## Open questions
 
-1. **Do we later replace the solo-generated anchor set with commissioned anchor art?** The current plan allows bootstrapping without a dedicated illustrator, but a future artist-led pass could still materially improve quality and distinctiveness.
+1. **Gloss or satin?** The v1 kit leans glossy, which reads closer to Samsung than to Apple. Pulling sheen alpha down roughly 20 % moves toward satin enamel and further from every existing set. Cheap to try both; needs a taste call, not analysis.
 
-2. **How much face work eventually needs hand-tuning or commissioned redraws?** Face emoji are the most important and the hardest to get right with AI — "uncanny valley" risk is highest with facial expressions. Even if the set is bootstrapped solo, we may eventually want a more manual pass over the face inventory.
+2. **Does the COLRv1 mapping hold?** The verification list under [Format: COLRv1](#format-colrv1) is the gating work. If stroke-to-outline expansion or `PaintComposite` clipping turns out to be lossy, the authoring format may need to change — though the material split survives either way.
 
-3. **What's the right generation model?** The landscape is moving fast. Evaluate current options (Flux, Stable Diffusion 3, DALL-E, Midjourney) closer to when we start. Also evaluate direct SVG generation models — if they're good enough for this constrained domain, we can skip the bitmap step.
+3. **What is the rasterization budget?** Gradient-heavy glyphs at 16 px in a scrolling list. If a glyph cache is required, where does it live and who invalidates it?
 
-4. **Auto-tracing quality.** The bitmap-to-vector step is the pipeline's weakest link. We need to evaluate vtracer, potrace, and newer ML-based tracers on actual emoji-style bitmaps. If the output requires heavy manual cleanup, the pipeline's speed advantage erodes.
+4. **Who owns the silhouettes?** The kit is engineerable and this RFC largely specifies it. ~3,700 silhouettes are not. Is this a Nico project, a commission, or an AI-first pipeline with a human curator? The answer sets the timeline more than any technical decision here.
 
-5. **Should custom emoji (Phase 3) be text-prompt-based or sketch-based?** Users could describe what they want in words, or draw a rough sketch that gets refined. Both are technically feasible. Sketching might produce more intentional results.
+5. **Skin tone ramp authoring.** Five hand-authored ramps is the correct answer for quality, but it is five times the ramp-design work and needs review by someone other than the author. Who reviews?
 
-6. **Skin tone variant strategy.** Can skin tone variants be derived programmatically from base glyphs (palette remap on skin-colored fills), or do some require distinct artwork? Programmatic derivation is far more efficient but may not handle all cases well.
+6. **How far does the kit generalize?** The reference plate tests one non-round silhouette and one hue change (the red heart) and the light survives. It has not been tested on a mechanically complex object (bicycle) or a scene glyph (person surfing). Test before scoping the long tail.
 
-7. **Can neural-response proxy models help with semantic evaluation?** Models such as TRIBE v2 may be worth testing as a secondary ranking signal for ambiguous faces and gestures where "what reaction does this evoke?" matters more than literal object recognition. This should remain a research track, not a launch dependency, unless it clearly beats simpler embedding or VLM baselines on a human-labeled benchmark.
+7. **Semantic evaluation for ambiguous glyphs.** Retained from the original RFC: a small human-labeled benchmark for reaction-heavy faces and gestures comes first. Neural-response proxies such as TRIBE v2 remain sidecar experiments only, kept only if they beat simpler embedding or VLM baselines on that benchmark. Do not make the plan depend on any gated research stack.

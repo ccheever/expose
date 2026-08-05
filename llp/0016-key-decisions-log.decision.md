@@ -511,7 +511,7 @@ These are tracked in their respective LLPs but listed here for visibility:
 - React Native Fabric compatibility with scene graph (LLP 0007)
 - Variable font axis animation (LLP 0006)
 - Font size accessibility / Dynamic Type equivalent (LLP 0006)
-- Emoji rendering format: CBDT vs COLRv1 (LLP 0006)
+- ~~Emoji rendering format: CBDT vs COLRv1 (LLP 0006)~~ — resolved 2026-08-05: COLRv1 (LLP 0095)
 - Spatial audio / head-tracked audio for headphones (LLP 0026)
 - Multi-device audio casting (LLP 0026)
 - Pro-audio / low-latency session type for music apps (LLP 0026)
