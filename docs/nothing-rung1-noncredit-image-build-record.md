@@ -3,14 +3,15 @@
 **Date:** 2026-08-05
 **Lane:** N-SILVER (owner decision, LLP 0157 §Owner decisions — not the credited
 `N-CLEAR` lane)
-**Status:** image built and structurally compared. **Not yet run on a device.**
+**Status:** latest image rejected by second independent review. **Void; never
+run on a device.**
 
-The corrected boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
-rung 1, "tap the counter with a real finger." Produced by
+This records the latest boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
+rung 1, "tap the counter with a real finger." It was produced by
 `tools/noncredit-boot-assembler` under the separated noncredit contract, not by
-the LLP 0137 qualification builder.
+the LLP 0137 qualification builder, but is not admissible for execution.
 
-## Rejected predecessor and acted-on review
+## Two rejected builds and the real defect
 
 The image SHA-256
 `264e12b03fba51297b658ae52ace37b7a75b7f9583269600aab4250e4d1dfa5f`
@@ -26,13 +27,22 @@ other three were already loaded by the recovered D3 list at positions 170,
 147, and 14. The mismatch guaranteed failure when init looked for files absent
 from the image.
 
-The finding was acted on in commit
+The first finding was acted on in commit
 `15ed5e7f280612baba22273bf2c6328003c364f6`, and both the image and comparison
-report were rebuilt. The corrected tuple has not received independent profile
-review, so that gate remains **UNSATISFIED**; the predecessor review does not
-carry forward.
+report were rebuilt. The second independent review found that remediation was
+cosmetic: `cmd_load_focaltech_touch_chain` still used a compiled-in six-entry
+array and never read `/expose-focaltech-touch-modules.load`. Thus the image
+would still attempt `panel_event_notifier.ko`, `hapticdrv.ko`, and `bootinfo.ko`
+from `/expose-extra-modules/`, where they were not staged. Those modules are
+already loaded by the recovered D3 list at positions 170, 147, and 14. The
+second review returned **`NOT READY`**, so this latest tuple is also void.
 
-## Artifact
+The pending source remediation makes the three-entry read-only file drive the
+runtime order, trims the compiled allowlist to those same three modules, and
+adds an assembly-time equality check across the compiled allowlist, runtime
+list, and staged touch modules. No corrected build exists yet.
+
+## Rejected artifact
 
 | Field | Value |
 | --- | --- |
@@ -81,9 +91,16 @@ reconstruction.
 The owner blessed a three-module touch delta, carried separately in
 `/expose-focaltech-touch-modules.load` so the recovered contract stays visibly
 unmodified: `touchpanel_event_notify.ko`, `spi-msm-geni.ko`, `ft3683g.ko`.
-The corrected in-image file is 54 bytes with SHA-256
+The rejected image's file is 54 bytes with SHA-256
 `090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5`
-and names exactly those three staged modules.
+and names exactly those three staged modules. In that image the file did not
+control execution; the compiled payload still attempted six modules.
+
+In the pending source fix, the payload fully preparses this file before the
+first insertion, accepts only the three compiled allowlist entries, rejects
+duplicates or omissions, and uses the file's order for insertion. The build
+parses the same compiled allowlist and fails before assembly unless it equals
+both this file and the actual staged touch-module set.
 
 Ordering is load-bearing and satisfied by construction. `msm_drm.ko` is last in
 the recovered list, so appending touch after it guarantees the DRM panel exists
@@ -142,9 +159,10 @@ Three defects that would have reached a device:
   binds, or that touch reports. That is what the attended run tests.
 - **Build provenance is `2603231635` against an installed `2601281407`**, the
   same transfer assumption carried by the FocalTech and haptics findings.
-- **The LLP 0151 successor profile exists but is not frozen.** Its image,
-  source, historical predecessor, safety, evidence, fresh-identity, and
+- **The LLP 0151 successor profile exists but is not frozen.** Its two rejected
+  images, pending source remediation, safety, evidence, fresh-identity, and
   profile-only closure bindings are recorded at
   `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. One pre-execution
-  gate remains: fresh independent machine review of this corrected exact
-  tuple. The `NOT READY` review of the void predecessor does not satisfy it.
+  sequence remains: commit and rebuild the fix, regenerate the comparison and
+  identities, then obtain fresh independent machine review of that exact
+  tuple. Neither `NOT READY` review satisfies it.

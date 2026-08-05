@@ -196,6 +196,8 @@ def evidence_manifest(run_root: Path) -> list[dict[str, object]]:
     return evidence
 
 
+# @ref LLP 0151#routine-successor-transaction-binding — A profile transaction
+# closes with retained evidence, never as an empty structural shell.
 def close(args: argparse.Namespace) -> None:
     run_root = validate_transaction(args.run_root, args.transaction_id)
     if CLASS_RE.fullmatch(args.classification) is None:
@@ -214,10 +216,14 @@ def close(args: argparse.Namespace) -> None:
     ):
         fail("prepared ledger identity does not match this closure")
 
+    evidence = evidence_manifest(run_root)
+    if not evidence:
+        fail("closure requires at least one regular evidence file")
+
     record = {
         "classification": args.classification,
         "event": "closed",
-        "evidence": evidence_manifest(run_root),
+        "evidence": evidence,
         "human_observation": args.human_observation,
         "outcome": args.outcome,
         "profile_id": PROFILE_ID,

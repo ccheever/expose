@@ -17,6 +17,14 @@ from unittest import mock
 
 
 TOOL_PATH = Path(__file__).with_name("noncredit_boot_assembler.py")
+REPOSITORY_ROOT = TOOL_PATH.resolve().parents[2]
+sys.path.insert(0, str(REPOSITORY_ROOT / "tools"))
+from focaltech_touch_loader import (  # noqa: E402
+    parse_loader_allowlist,
+    verify_loader_and_load_order,
+    verify_staged_touch_modules,
+)
+
 SPEC = importlib.util.spec_from_file_location("noncredit_boot_assembler", TOOL_PATH)
 assert SPEC is not None and SPEC.loader is not None
 TOOL = importlib.util.module_from_spec(SPEC)
@@ -603,11 +611,23 @@ class AssemblerTests(unittest.TestCase):
         )
 
     def test_touch_delta_and_comparison_policy_name_the_same_modules(self) -> None:
-        repository_root = TOOL_PATH.resolve().parents[2]
-        touch_list = (
-            repository_root
+        source_path = (
+            REPOSITORY_ROOT
+            / "src/phase0/nothing-builtin-init/payload/expose-tool.c"
+        )
+        load_order_path = (
+            REPOSITORY_ROOT
             / "src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load"
-        ).read_text(encoding="ascii").splitlines()
+        )
+        touch_list = verify_loader_and_load_order(source_path, load_order_path)
+        self.assertEqual(
+            [module.filename for module in parse_loader_allowlist(source_path)],
+            [
+                "touchpanel_event_notify.ko",
+                "spi-msm-geni.ko",
+                "ft3683g.ko",
+            ],
+        )
         policy = json.loads(
             (TOOL_PATH.parent / "acm-163-comparison-policy.json").read_text(
                 encoding="utf-8"
@@ -638,6 +658,34 @@ class AssemblerTests(unittest.TestCase):
             if row["difference_id"].startswith(prefix)
         )
         self.assertEqual(policy_modules, sorted(touch_list))
+
+    def test_touch_loader_rejects_load_order_or_staging_drift(self) -> None:
+        source_path = (
+            REPOSITORY_ROOT
+            / "src/phase0/nothing-builtin-init/payload/expose-tool.c"
+        )
+        load_order_path = (
+            REPOSITORY_ROOT
+            / "src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            mismatched_order = root / "touch.load"
+            mismatched_order.write_bytes(
+                load_order_path.read_bytes() + b"panel_event_notifier.ko\n"
+            )
+            with self.assertRaisesRegex(ValueError, "name different modules"):
+                verify_loader_and_load_order(source_path, mismatched_order)
+
+            staged = root / "staged"
+            staged.mkdir()
+            ordered = verify_loader_and_load_order(source_path, load_order_path)
+            for filename in ordered:
+                (staged / filename).write_bytes(b"fixture")
+            verify_staged_touch_modules(staged, ordered)
+            (staged / "bootinfo.ko").write_bytes(b"fixture")
+            with self.assertRaisesRegex(ValueError, "differ from staged"):
+                verify_staged_touch_modules(staged, ordered)
 
     def test_module_list_rejects_ambiguous_or_malformed_rows(self) -> None:
         valid = b"msm_drm.ko\tmsm_drm\tdsi_display0=fixture:\n"

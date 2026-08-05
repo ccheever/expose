@@ -2358,25 +2358,133 @@ struct expose_touch_module {
     const char *sysfs_path;
 };
 
+#define EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT 3
+
+static const struct expose_touch_module g_focaltech_touch_modules[] = {
+    {"touchpanel_event_notify.ko", "touchpanel_event_notify",
+        "/sys/module/touchpanel_event_notify"},
+    {"spi-msm-geni.ko", "spi_msm_geni", "/sys/module/spi_msm_geni"},
+    {"ft3683g.ko", "ft3683g", "/sys/module/ft3683g"},
+};
+
+_Static_assert(
+    sizeof(g_focaltech_touch_modules) /
+        sizeof(g_focaltech_touch_modules[0]) ==
+        EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT,
+    "FocalTech touch-module count must match its fixed load-order capacity");
+
+// @ref LLP 0137#stock-kmi-kernel-module-contract - preparse the complete
+// runtime load order before the first module insertion and reject anything
+// outside the compiled necessity-audited allowlist.
+static int read_focaltech_touch_load_order(
+        const struct expose_touch_module **ordered_modules) {
+    static const char load_list_path[] =
+        "/expose-focaltech-touch-modules.load";
+    char contents[1024];
+    unsigned char seen[EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT] = {0};
+    struct stat st;
+    size_t length = 0;
+    size_t ordered_count = 0;
+    char *cursor;
+    int fd;
+
+    fd = open(load_list_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        return -1;
+    }
+    if (fstat(fd, &st) != 0) {
+        int saved_errno = errno;
+        (void)close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (!S_ISREG(st.st_mode) || st.st_size <= 0 ||
+            st.st_size >= (off_t)sizeof(contents)) {
+        (void)close(fd);
+        errno = EINVAL;
+        return -1;
+    }
+
+    while (length < (size_t)st.st_size) {
+        ssize_t amount = read(fd, contents + length,
+            (size_t)st.st_size - length);
+        if (amount < 0 && errno == EINTR) {
+            continue;
+        }
+        if (amount <= 0) {
+            int saved_errno = amount == 0 ? EIO : errno;
+            (void)close(fd);
+            errno = saved_errno;
+            return -1;
+        }
+        length += (size_t)amount;
+    }
+    (void)close(fd);
+
+    if (contents[length - 1] != '\n' ||
+            memchr(contents, '\0', length) != NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    contents[length] = '\0';
+
+    cursor = contents;
+    while (*cursor != '\0') {
+        char *newline = strchr(cursor, '\n');
+        size_t module_index;
+
+        if (newline == NULL || newline == cursor ||
+                ordered_count >= EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT) {
+            errno = EINVAL;
+            return -1;
+        }
+        *newline = '\0';
+        for (module_index = 0;
+                module_index < EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT;
+                module_index++) {
+            if (strcmp(cursor,
+                    g_focaltech_touch_modules[module_index].filename) == 0) {
+                break;
+            }
+        }
+        if (module_index == EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT ||
+                seen[module_index]) {
+            errno = EINVAL;
+            return -1;
+        }
+        seen[module_index] = 1;
+        ordered_modules[ordered_count++] =
+            &g_focaltech_touch_modules[module_index];
+        cursor = newline + 1;
+    }
+
+    if (ordered_count != EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT) {
+        errno = EINVAL;
+        return -1;
+    }
+    return 0;
+}
+
 // @ref LLP 0157#1-tappable-counter-with-haptic-feedback - the FocalTech
 // module is intentionally the final load, after its direct/transitive
 // dependencies and SPI supplier. The recipe must establish msm_drm and the
-// concrete panel path before calling this command; the duplicate checks here
-// defend that ordering at the mutation boundary itself.
+// concrete panel path before calling this command; the load-list preparse and
+// duplicate checks defend that ordering at the mutation boundary itself.
 static int cmd_load_focaltech_touch_chain(int line_number, char **argv) {
-    static const struct expose_touch_module modules[] = {
-        {"panel_event_notifier.ko", "panel_event_notifier",
-            "/sys/module/panel_event_notifier"},
-        {"touchpanel_event_notify.ko", "touchpanel_event_notify",
-            "/sys/module/touchpanel_event_notify"},
-        {"hapticdrv.ko", "hapticdrv", "/sys/module/hapticdrv"},
-        {"spi-msm-geni.ko", "spi_msm_geni", "/sys/module/spi_msm_geni"},
-        {"bootinfo.ko", "bootinfo", "/sys/module/bootinfo"},
-        {"ft3683g.ko", "ft3683g", "/sys/module/ft3683g"},
-    };
     static const char module_root[] = "/expose-extra-modules";
+    const struct expose_touch_module
+        *modules[EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT];
     const char *label = argv[0];
     size_t index;
+
+    if (read_focaltech_touch_load_order(modules) != 0) {
+        int saved_errno = errno;
+        kmsgf("event=payload_touch_chain_refused line=%d label=%s reason=module_list_invalid errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_touch_chain_refused label=%s reason=module_list_invalid errno=%d",
+            label, saved_errno);
+        return -1;
+    }
 
     if (!path_exists_quiet("/sys/module/msm_drm") ||
             !path_exists_quiet("/sys/class/drm/card0-DSI-1")) {
@@ -2390,26 +2498,26 @@ static int cmd_load_focaltech_touch_chain(int line_number, char **argv) {
     }
 
     kmsgf("event=payload_touch_chain_begin line=%d label=%s modules=%zu force=0",
-        line_number, label, sizeof(modules) / sizeof(modules[0]));
+        line_number, label, (size_t)EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT);
     payload_acm_markerf("event=payload_touch_chain_begin label=%s modules=%zu force=0",
-        label, sizeof(modules) / sizeof(modules[0]));
+        label, (size_t)EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT);
 
-    for (index = 0; index < sizeof(modules) / sizeof(modules[0]); index++) {
+    for (index = 0; index < EXPOSE_FOCALTECH_TOUCH_MODULE_COUNT; index++) {
         char path[256];
         struct stat st;
         int fd;
         int result;
         int saved_errno = 0;
 
-        if (path_exists_quiet(modules[index].sysfs_path)) {
+        if (path_exists_quiet(modules[index]->sysfs_path)) {
             kmsgf("event=payload_touch_module_result line=%d label=%s index=%zu module=%s result=present errno=0",
-                line_number, label, index, modules[index].module_name);
+                line_number, label, index, modules[index]->module_name);
             payload_acm_markerf("event=payload_touch_module_result label=%s index=%zu module=%s result=present errno=0",
-                label, index, modules[index].module_name);
+                label, index, modules[index]->module_name);
             continue;
         }
         if (snprintf(path, sizeof(path), "%s/%s", module_root,
-                    modules[index].filename) >= (int)sizeof(path)) {
+                    modules[index]->filename) >= (int)sizeof(path)) {
             path[sizeof(path) - 1] = '\0';
             saved_errno = ENAMETOOLONG;
             result = -1;
@@ -2447,12 +2555,12 @@ static int cmd_load_focaltech_touch_chain(int line_number, char **argv) {
 
 module_result:
         kmsgf("event=payload_touch_module_result line=%d label=%s index=%zu module=%s path=%s result=%s errno=%d force=0",
-            line_number, label, index, modules[index].module_name,
+            line_number, label, index, modules[index]->module_name,
             path,
             result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
                 "failed", saved_errno);
         payload_acm_markerf("event=payload_touch_module_result label=%s index=%zu module=%s result=%s errno=%d force=0",
-            label, index, modules[index].module_name,
+            label, index, modules[index]->module_name,
             result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
                 "failed", saved_errno);
         if (result != 0) {

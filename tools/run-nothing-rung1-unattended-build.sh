@@ -937,11 +937,15 @@ leaf_body() {
 
     vendor_relative="$(cat "$EVIDENCE_DIR/vendor-dlkm-relative.txt")"
     vendor_modules="$VENDOR_ARCHIVE/$vendor_relative"
+    python3 "$EXPOSE_ROOT/tools/focaltech_touch_loader.py" \
+        --source "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c" \
+        --load-order "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load" \
+        >"$EVIDENCE_DIR/focaltech-touch-loader-order.txt"
     while IFS= read -r filename; do
         [ -n "$filename" ] || die "blank touch-module list row"
         [ -f "$vendor_modules/$filename" ] || die "vendor archive lacks $filename"
         install -m 0644 "$vendor_modules/$filename" "$MODULE_DIR/$filename"
-    done <"$EXPOSE_ROOT/src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load"
+    done <"$EVIDENCE_DIR/focaltech-touch-loader-order.txt"
     install -m 0644 \
         "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung1-n-silver-exact-touch-target.rc" \
         "$ARTIFACT_DIR/expose-rc"
@@ -1059,6 +1063,10 @@ manifest_path, plan_path, artifact_text, module_text, d3_text = map(Path, sys.ar
 root = Path(os.environ["EXPOSE_ROOT"]).resolve(strict=True)
 sys.path.insert(0, str(root / "tools"))
 from expose_module_load_list import parse_module_load_list
+from focaltech_touch_loader import (
+    verify_loader_and_load_order,
+    verify_staged_touch_modules,
+)
 
 def plain(value):
     path = Path(value)
@@ -1100,7 +1108,16 @@ rows = [
     row(artifact_text / "expose-focaltech-touch-modules.load", "/expose-focaltech-touch-modules.load", "0444"),
     row(module_text / "expose_sgm_force_regulators.ko", "/expose-extra-modules/expose_sgm_force_regulators.ko", "0444"),
 ]
-for name in ("touchpanel_event_notify.ko", "spi-msm-geni.ko", "ft3683g.ko"):
+touch_modules = verify_loader_and_load_order(
+    root / "src/phase0/nothing-builtin-init/payload/expose-tool.c",
+    artifact_text / "expose-focaltech-touch-modules.load",
+)
+verify_staged_touch_modules(
+    module_text,
+    touch_modules,
+    ignored=frozenset({"expose_sgm_force_regulators.ko"}),
+)
+for name in touch_modules:
     rows.append(row(module_text / name, "/expose-extra-modules/" + name, "0444"))
 
 load_entries = parse_module_load_list(artifact_text / "expose-modules.load")
