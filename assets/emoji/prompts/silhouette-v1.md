@@ -15,12 +15,14 @@ work: once candidate 1 is written, the rest are conditioned on it and the cheap
 path is to perturb rather than reconceive. Observed directly on U+1F353, where
 two of three candidates came back as the same drawing.
 
-Substitute `{{GLYPH}}`, `{{CODEPOINT}}`, `{{BRIEF}}`, `{{AXIS}}`. Everything
-below the line is the prompt.
+Substitute `{{GLYPH}}`, `{{CODEPOINT}}`, `{{BRIEF}}`, `{{AXIS}}`, and
+`{{AXIS_INSTRUCTION}}`. Everything below the line is the prompt.
 
-`{{AXIS}}` is assigned by the harness, one per call, from:
+`{{AXIS}}` is the bare slug — it lands in a machine-read attribute, so keep it
+one word. `{{AXIS_INSTRUCTION}}` is the prose the model reads. Both are assigned
+by the harness, one pair per call, from:
 
-| Axis | Instruction to substitute |
+| `{{AXIS}}` | `{{AXIS_INSTRUCTION}}` |
 |---|---|
 | `proportion` | Make the form fill the box differently than the obvious reading — noticeably wider, taller, or tighter |
 | `angle` | Draw it from three-quarter view rather than front-on |
@@ -147,7 +149,7 @@ constraint, not the 160 px view.
 
 **Brief:** {{BRIEF}}
 
-**Approach:** {{AXIS}}
+**Approach:** {{AXIS_INSTRUCTION}}
 
 Draw **one** candidate. Commit to the approach above rather than hedging toward
 the safe version — other calls are covering the other approaches, so this one
