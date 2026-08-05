@@ -8,8 +8,30 @@ never color and never light.** A generated glyph that names a hex value has
 authored its own light and violates LLP 0095#hard-rules. Roles and hue families
 are bound to paints by the build, from the shared kit.
 
-Substitute `{{GLYPH}}`, `{{CODEPOINT}}`, `{{BRIEF}}`, `{{K}}`. Everything below
-the line is the prompt.
+**One candidate per call.** Diversity comes from the harness fanning out across
+assigned axes and across dissimilar models — not from asking one response to be
+varied. Asking a single response for k structurally distinct drawings does not
+work: once candidate 1 is written, the rest are conditioned on it and the cheap
+path is to perturb rather than reconceive. Observed directly on U+1F353, where
+two of three candidates came back as the same drawing.
+
+Substitute `{{GLYPH}}`, `{{CODEPOINT}}`, `{{BRIEF}}`, `{{AXIS}}`. Everything
+below the line is the prompt.
+
+`{{AXIS}}` is assigned by the harness, one per call, from:
+
+| Axis | Instruction to substitute |
+|---|---|
+| `proportion` | Make the form fill the box differently than the obvious reading — noticeably wider, taller, or tighter |
+| `angle` | Draw it from three-quarter view rather than front-on |
+| `abstraction` | Strip it to the fewest regions that still read; drop every optional detail |
+| `emphasis` | Pick the single most characteristic feature and make it dominant, at the cost of the others |
+| `decomposition` | Cut the form into regions differently than the obvious reading suggests |
+| `default` | Draw the most direct, unsurprising version |
+
+Fan out `default` plus 2–4 others per glyph, across different models where
+available. Cross-model variance is uncorrelated in a way repeated samples from
+one model are not (LLP 0161).
 
 ---
 
@@ -89,6 +111,9 @@ These are checked mechanically. Any violation rejects the candidate.
 7. **Budget:** at most 12 elements per glyph, at most 60 path nodes each. If you
    need more, the design is too detailed for this medium.
 8. **Paint order is document order**, back to front. Put the body first.
+9. **Do not imitate any existing emoji set's shapes.** Apple's artwork in
+   particular is copyrighted, and shape-similarity is the one thing this program
+   is explicitly not chasing.
 
 ## Legibility
 
@@ -115,7 +140,6 @@ constraint, not the 160 px view.
   conveying feeling. Vary curvature; let small asymmetries exist.
 - **Design for the de facto meaning, not the Unicode name.** The name is often
   vague or misleading. The brief below is the actual specification.
-- Do not imitate any existing emoji set's shapes.
 
 ## Your task
 
@@ -123,27 +147,15 @@ constraint, not the 160 px view.
 
 **Brief:** {{BRIEF}}
 
-Produce **{{K}}** candidates.
+**Approach:** {{AXIS}}
 
-The candidates must differ **structurally**, not cosmetically. Nudging a curve
-by two units is not a variant.
-
-**Each candidate must commit to a different primary axis**, and name it in its
-comment. Available axes:
-
-- `proportion` — how much of the box the form occupies, and its aspect
-- `angle` — front-on vs. three-quarter vs. profile vs. overhead
-- `abstraction` — how much detail survives at all
-- `emphasis` — *which* feature is made dominant when you must choose one
-- `decomposition` — how the form is cut into regions
-
-Two candidates may not claim the same axis. If two would survive a squint test
-as the same drawing, replace one — this is the most common failure, and near-
-duplicates make the whole evaluation round worthless.
+Draw **one** candidate. Commit to the approach above rather than hedging toward
+the safe version — other calls are covering the other approaches, so this one
+does not need to be a compromise.
 
 ## Before you answer
 
-Check each candidate against this list and fix anything that fails:
+Check your candidate against this list and fix anything that fails:
 
 - [ ] No hex values, color names, gradients, filters, or opacity anywhere
 - [ ] No shading, highlight, or shadow shapes
@@ -155,20 +167,14 @@ Check each candidate against this list and fix anything that fails:
 - [ ] Nothing thinner than ~4 units
 - [ ] Two or three large regions in distant hue families carry the read; nothing
       load-bearing is a thin detail
-- [ ] Each candidate names a different axis, and no two are the same drawing
 
 ## Output format
 
-Output **only** the blocks below — no preamble, no explanation, no prose after.
+Output **only** the block below — no preamble, no explanation, no prose after.
 
 ```
-<!-- candidate: 1 | axis: abstraction | one line on what this variant commits to -->
-<svg viewBox="0 0 128 128" data-codepoint="{{CODEPOINT}}">
+<!-- axis: {{AXIS}} | one line on what this drawing commits to -->
+<svg viewBox="0 0 128 128" data-codepoint="{{CODEPOINT}}" data-axis="{{AXIS}}">
   <path data-role="base" data-hue="red" d="..."/>
-</svg>
-
-<!-- candidate: 2 | axis: angle | ... -->
-<svg viewBox="0 0 128 128" data-codepoint="{{CODEPOINT}}">
-  ...
 </svg>
 ```
