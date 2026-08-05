@@ -131,6 +131,39 @@ class InspectAndCompareTests(unittest.TestCase):
             hashlib.sha256(b"init").hexdigest(),
         )
 
+    def test_inspection_accepts_repeated_identical_kernel_banner(self) -> None:
+        banner = b"Linux version 6.6.92-repeated-fixture"
+        kernel = banner + b"\x00middle\x00" + banner + b"\n" + make_cpio(
+            {"expose-init": (0o755, b"init")}
+        )
+        image = make_boot_with_kernel(
+            kernel,
+            ["rdinit=/expose-init", "init=/expose-init", "expose.probe=repeated"],
+        )
+        inspected = TOOL.inspect_boot_image_bytes(image)
+        self.assertEqual(inspected["kernel"]["banner"], banner.decode("ascii"))
+
+    def test_inspection_rejects_conflicting_kernel_banners_with_values(self) -> None:
+        first = "Linux version 6.6.92-first-fixture"
+        second = "Linux version 6.6.92-second-fixture"
+        kernel = (
+            first.encode()
+            + b"\x00middle\x00"
+            + second.encode()
+            + b"\n"
+            + make_cpio({"expose-init": (0o755, b"init")})
+        )
+        image = make_boot_with_kernel(
+            kernel,
+            ["rdinit=/expose-init", "init=/expose-init", "expose.probe=conflict"],
+        )
+        with self.assertRaises(TOOL.ContractError) as raised:
+            TOOL.inspect_boot_image_bytes(image)
+        message = str(raised.exception)
+        self.assertIn("conflicting kernel banners found", message)
+        self.assertIn(first, message)
+        self.assertIn(second, message)
+
     def test_inspection_accepts_embedded_gzip_with_trailing_kernel_bytes(self) -> None:
         archive = make_cpio({"expose-init": (0o755, b"init")})
         kernel = (
@@ -205,6 +238,54 @@ class InspectAndCompareTests(unittest.TestCase):
             report, equivalent = TOOL.compare_images(golden_path, candidate_path, policy_path)
             self.assertFalse(equivalent)
             self.assertEqual(len(report["unexplained_differences"]), 1)
+
+    def test_d3_proposal_extracts_modules_and_nonmodules_without_reviewing_them(self) -> None:
+        image = make_boot(
+            {
+                "etc/panel/firmware.bin": (0o444, b"firmware"),
+                "expose-init": (0o755, b"init"),
+                "lib/modules/alpha.ko": (0o444, b"alpha-module"),
+                "lib/modules/zeta.ko": (0o444, b"zeta-module"),
+            },
+            ["rdinit=/expose-init", "init=/expose-init", "expose.probe=proposal"],
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            image_path = root / "golden.img"
+            output_dir = root / "proposal"
+            image_path.write_bytes(image)
+
+            proposal_path = TOOL.propose_d3_inputs(image_path, output_dir)
+            proposal = json.loads(proposal_path.read_text(encoding="ascii"))
+            self.assertEqual(
+                proposal["classification"],
+                "proposal-derived-from-artifact-not-reviewed-contract",
+            )
+            self.assertEqual(
+                (output_dir / "d3-module-list.proposed-from-artifact").read_text(
+                    encoding="ascii"
+                ),
+                "alpha.ko\nzeta.ko\n",
+            )
+            self.assertEqual(
+                (
+                    output_dir
+                    / "d3-module-closure.proposed-from-artifact"
+                    / "alpha.ko"
+                ).read_bytes(),
+                b"alpha-module",
+            )
+            auxiliary_rows = (
+                output_dir / "d3-auxiliary-inputs.proposed-from-artifact.tsv"
+            ).read_text(encoding="utf-8")
+            self.assertIn("\t/etc/panel/firmware.bin\t0444\t8\t", auxiliary_rows)
+            self.assertIn("\t/expose-init\t0755\t4\t", auxiliary_rows)
+            self.assertIn(
+                "NOT A REVIEWED D3 CONTRACT",
+                (output_dir / "PROPOSAL-DERIVED-FROM-ARTIFACT.txt").read_text(
+                    encoding="ascii"
+                ),
+            )
 
 
 class AssemblerTests(unittest.TestCase):

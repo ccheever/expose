@@ -5,6 +5,22 @@ This is the host-side build contract for
 preparing this manifest.** The final run must bind all output hashes to the
 source commit named by the execution profile.
 
+The resumable implementation of this contract is
+[`tools/run-nothing-rung1-unattended-build.sh`](../tools/run-nothing-rung1-unattended-build.sh),
+with invocation and recovery instructions in
+[`docs/nothing-rung1-unattended-build-operator-note.md`](./nothing-rung1-unattended-build-operator-note.md).
+It is written to run detached on Hetzner Builder 2 and contains no device
+operation.
+
+For the first real build, the owner has authorized one explicit substitution:
+the surviving `acm-151` kernel config and `abi_symbollist.raw` stand in for the
+unavailable `acm-163` pair. The runner records their source/destination hashes
+and a substitution evidence record. This exception does **not** permit a
+missing D3 module list or D3 auxiliary plan, does not alter the assembler's
+fail-closed checks, and does not widen the structural comparison policy. The
+comparison report is the risk observer for the substituted tuple and is a
+valid overnight deliverable even when it fails policy.
+
 ## Required initramfs contents
 
 | Runtime path | Producer/input | Requirement |
@@ -55,12 +71,12 @@ export EXPECTED_EXPOSE_COMMIT=<40-hex-reviewed-profile-commit>
 export RUN_ROOT=/absolute/fresh/n-silver-rung1-build
 export VENDOR_DLKM_MODULES=/absolute/FroggerPro_B4.1-260323-1635/vendor_dlkm/lib/modules
 export KERNEL_BASE_DIR=/absolute/android-common-6.6-2025-07_r10
-export KERNEL_OUT=/absolute/pinned-d3-kernel-out
+export KERNEL_OUT=/absolute/pinned-acm-151-kernel-out
 export AARCH64_CC=/absolute/pinned/aarch64-linux-gnu-gcc
 export MUSL_CC=/absolute/pinned/aarch64-linux-musl-gcc
 export STOCK_BOOT=/absolute/pinned/reviewed-header-v4-stock-boot-container.img
-export KERNEL_CONFIG=/absolute/pinned/acm-163-kernel.config
-export ABI_SYMLIST=/absolute/pinned/acm-163-abi_symbollist.raw
+export KERNEL_CONFIG=/absolute/pinned/acm-151-kernel.config
+export ABI_SYMLIST=/absolute/pinned/acm-151-abi_symbollist.raw
 export CLANG_DIR=/absolute/pinned/clang-r510928
 export SYSTEM_TRUSTED_KEYS=/absolute/pinned/acm-163-stock-cert.pem
 export D3_MODULE_LIST=/absolute/reviewed/expose-modules.load
@@ -78,7 +94,7 @@ plain file in `D3_MODULE_DIR`; the SGM helper row must name the newly built
 helper and preserve its reviewed arguments. `D3_AUX_INPUTS` is zero or more
 tab-separated `absolute-source`, `runtime-destination`, `mode` rows for
 non-module D3 necessities such as firmware. No row may point inside the Expose
-checkout to vendor bytes. Missing either review artifact is a build blocker;
+checkout to vendor bytes. Missing either D3 review artifact is a build blocker;
 the assembler will not derive or default it.
 
 Required source identities:
@@ -89,9 +105,12 @@ Required source identities:
   compile with this rung's name resolver;
 - Rust/Cargo: `1.93.1` for the Exact integration, unless a newly reviewed
   profile freezes a replacement;
-- kernel commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, config,
-  clang, ABI symbollist, module-signing certificate, stock boot container, and
-  D3 display/USB module inputs: the reviewed tuple used for `acm-163`;
+- kernel commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, clang,
+  module-signing certificate, stock boot container, and D3 display/USB module
+  inputs: the reviewed tuple used for `acm-163`;
+- kernel config and ABI symbollist: the owner-authorized `acm-151` substitutes,
+  recorded by hash and assessed by the structural comparison rather than
+  mislabeled as the missing `acm-163` review artifacts;
 - module archive: `FroggerPro_B4.1-260323-1635`.
 
 The build must refuse a dirty Expose or Exact root and record `git rev-parse
@@ -178,7 +197,8 @@ is load-bearing: this binary cannot enter the LLP 0137 qualification path.
     "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/expose-init.c"
 ```
 
-Build the SGM helper against the exact D3 source-kernel output:
+Build the SGM helper against the copied, complete `acm-151` source-kernel
+output used for the authorized substitute tuple:
 
 ```sh
 mkdir -p "$RUN_ROOT/sgm-module"

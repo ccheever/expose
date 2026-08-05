@@ -71,11 +71,39 @@ python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
   --output /absolute/fresh-inspection.json
 
 python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  propose-d3-inputs --image /absolute/acm-163.img \
+  --output-dir /absolute/fresh-d3-proposal-directory
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
   compare --golden /absolute/acm-163.img \
   --candidate /absolute/candidate.noncredit-diagnostic.boot.img \
   --policy tools/noncredit-boot-assembler/acm-163-comparison-policy.json \
   --output /absolute/fresh-comparison.json
 ```
+
+`propose-d3-inputs` extracts the built-in initramfs into a conspicuously
+unreviewed proposal bundle. It writes module bytes to
+`d3-module-closure.proposed-from-artifact/`, a module filename list in cpio
+archive order, a size/SHA-256 closure inventory, extracted non-module regular
+files, and a separate six-field auxiliary inventory TSV. Every proposal name
+contains `proposed-from-artifact`, and the directory contains a prominent
+`PROPOSAL-DERIVED-FROM-ARTIFACT.txt` notice. The ordinary reviewed module-list
+format has three fields (`filename`, module name, arguments), while the
+proposal filename list deliberately has only filenames; the proposal does not
+guess names, arguments, dependency/necessity status, or reviewed load order.
+Likewise, its six-field auxiliary inventory is deliberately not the reviewed
+three-field auxiliary-input format.
+
+The closure inventory columns are `archive_index`, `filename`, `runtime_path`,
+`size`, and `sha256`. The auxiliary inventory columns are `archive_index`,
+`extracted_source`, `runtime_destination`, `mode`, `size`, and `sha256`.
+Extracted proposal sources are mode `0444`; the observed runtime mode is
+retained in the TSV for review.
+
+`validate` and `assemble` do not discover or consume any proposal filename.
+A human must select the D3-specific closure, establish its loader order and
+arguments, select the non-module necessities, and copy those decisions into
+separately named reviewed files referenced explicitly by a manifest.
 
 `assemble` currently understands the `nothing-source-kernel-v1` driver. That
 driver calls the repository's generic source-kernel packer in its ordinary
@@ -106,7 +134,8 @@ compares:
 
 - header fields, including `ramdisk_size` and boot signature identity;
 - command-line tokens by unique key;
-- kernel byte size, SHA-256, and the unique kernel banner; and
+- kernel byte size, SHA-256, and the kernel banner (all occurrences must agree);
+  and
 - initramfs entries by path, type, uid/gid, link count, permission mode, byte
   size, content hash, symlink target, or device number as applicable.
 

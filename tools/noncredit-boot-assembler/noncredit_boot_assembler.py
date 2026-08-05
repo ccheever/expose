@@ -1036,7 +1036,9 @@ def cpio_mode_kind(mode: int) -> str:
     }.get(kind, f"unknown-0x{kind:x}")
 
 
-def parse_cpio_at(data: bytes, start: int) -> tuple[list[dict[str, Any]], int]:
+def parse_cpio_at(
+    data: bytes, start: int, *, include_payloads: bool = False
+) -> tuple[list[dict[str, Any]], int]:
     offset = start
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -1106,6 +1108,8 @@ def parse_cpio_at(data: bytes, start: int) -> tuple[list[dict[str, Any]], int]:
         }
         if kind == "file":
             row["sha256"] = hashlib.sha256(payload).hexdigest()
+            if include_payloads:
+                row["_payload"] = payload
         elif kind == "symlink":
             try:
                 row["target"] = payload.decode("utf-8")
@@ -1169,7 +1173,13 @@ def candidate_decompressed_streams(kernel: bytes) -> Iterable[tuple[str, int, by
             yield name, found, decompressed
 
 
-def extract_builtin_initramfs(kernel: bytes) -> dict[str, Any]:
+def public_cpio_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in row.items() if not key.startswith("_")}
+
+
+def extract_builtin_initramfs(
+    kernel: bytes, *, include_payloads: bool = False
+) -> dict[str, Any]:
     matches: dict[tuple[bytes, ...], dict[str, Any]] = {}
     for compression, compressed_offset, stream in candidate_decompressed_streams(kernel):
         offset = 0
@@ -1182,23 +1192,37 @@ def extract_builtin_initramfs(kernel: bytes) -> dict[str, Any]:
             candidates += 1
             offset = start + 1
             try:
-                entries, end = parse_cpio_at(stream, start)
+                entries, end = parse_cpio_at(
+                    stream, start, include_payloads=include_payloads
+                )
             except ContractError:
                 continue
             paths = {row["path"] for row in entries}
             if "/expose-init" not in paths:
                 continue
+            public_entries = [public_cpio_row(row) for row in entries]
             key = tuple(
                 canonical_json(row)
-                for row in sorted(entries, key=lambda item: item["path"])
+                for row in sorted(public_entries, key=lambda item: item["path"])
             )
-            matches[key] = {
+            value = {
                 "archive_end": end,
                 "archive_offset": start,
                 "compression": compression,
                 "compressed_offset": compressed_offset,
-                "entries": sorted(entries, key=lambda row: row["path"]),
+                "entries": sorted(public_entries, key=lambda row: row["path"]),
             }
+            if include_payloads:
+                value["_archive_entries"] = entries
+                previous = matches.get(key)
+                if previous is not None and [
+                    row["path"] for row in previous["_archive_entries"]
+                ] != [row["path"] for row in entries]:
+                    reject(
+                        "multiple built-in initramfs archives have identical entries "
+                        "in different archive orders"
+                    )
+            matches[key] = value
     if not matches:
         reject(
             "could not find a raw/gzip/bzip2/xz built-in newc initramfs containing /expose-init"
@@ -1221,13 +1245,19 @@ def extract_builtin_initramfs(kernel: bytes) -> dict[str, Any]:
 
 
 def kernel_banner(kernel: bytes) -> str:
-    matches = set(
+    occurrences = [
         match.group(0).decode("ascii", "strict")
         for match in re.finditer(rb"Linux version [ -~]{1,512}?(?=\x00|\n)", kernel)
-    )
-    if len(matches) != 1:
-        reject(f"expected one kernel banner, found {len(matches)}")
-    return next(iter(matches))
+    ]
+    distinct = sorted(set(occurrences))
+    if not distinct:
+        reject("no kernel banner found")
+    if len(distinct) != 1:
+        reject(
+            "conflicting kernel banners found: "
+            + json.dumps(distinct, ensure_ascii=True, separators=(",", ":"))
+        )
+    return distinct[0]
 
 
 def split_cmdline(cmdline: str) -> list[str]:
@@ -1464,7 +1494,7 @@ def compare_images(
             "compared": [
                 "Android boot v4 fields and zero-ramdisk structure",
                 "boot command-line tokens by unique key",
-                "kernel size, digest, and unique banner",
+                "kernel size, digest, and banner with identical-occurrence enforcement",
                 "built-in initramfs compression and path-keyed type/ownership/link-count/mode/size/content identity",
             ],
             "deliberately_ignored": [
@@ -1493,6 +1523,157 @@ def file_identity(path: Path) -> dict[str, Any]:
     return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
 
+def proposal_tsv(rows: Iterable[Sequence[Any]]) -> bytes:
+    return "".join("\t".join(str(field) for field in row) + "\n" for row in rows).encode(
+        "utf-8"
+    )
+
+
+# @ref LLP 0137#stock-kmi-kernel-module-contract — Artifact inventory is not necessity audit.
+# @ref LLP 0142#three-artifact-proof — Generated closure evidence stays distinct from review.
+def propose_d3_inputs(image_path: Path, output_dir: Path) -> Path:
+    """Extract an explicitly unreviewed D3 input proposal from a working artifact."""
+    if not output_dir.is_absolute():
+        reject("--output-dir must be absolute")
+    if output_dir.exists() or output_dir.is_symlink():
+        reject(f"output directory already exists: {output_dir}")
+
+    image = read_small_plain_file(image_path, MAX_KERNEL_BYTES, "boot image")
+    header = parse_boot_v4(image)
+    kernel = image[
+        header["kernel_offset"] : header["kernel_offset"] + header["kernel_size"]
+    ]
+    initramfs = extract_builtin_initramfs(kernel, include_payloads=True)
+    archive_entries = initramfs.pop("_archive_entries")
+
+    modules: list[dict[str, Any]] = []
+    auxiliary_files: list[dict[str, Any]] = []
+    non_module_entries: list[dict[str, Any]] = []
+    module_filenames: set[str] = set()
+    for archive_index, internal_row in enumerate(archive_entries):
+        row = public_cpio_row(internal_row)
+        row["archive_index"] = archive_index
+        path = row["path"]
+        filename = PurePosixPath(path).name
+        if path.endswith(".ko"):
+            if row["kind"] != "file":
+                reject(f"module-shaped initramfs path is not a regular file: {path}")
+            if MODULE_FILE_RE.fullmatch(filename) is None:
+                reject(f"module filename is outside the understood contract: {filename}")
+            if filename in module_filenames:
+                reject(f"duplicate module basename prevents a flat closure proposal: {filename}")
+            module_filenames.add(filename)
+            modules.append({**row, "filename": filename, "_payload": internal_row["_payload"]})
+            continue
+        non_module_entries.append(row)
+        if row["kind"] == "file":
+            auxiliary_files.append({**row, "_payload": internal_row["_payload"]})
+
+    if not modules:
+        reject("built-in initramfs contains no regular-file .ko modules")
+
+    output_dir.mkdir(mode=0o755, parents=False)
+    module_dir = output_dir / "d3-module-closure.proposed-from-artifact"
+    auxiliary_dir = output_dir / "d3-auxiliary-files.proposed-from-artifact"
+    module_dir.mkdir(mode=0o755)
+    auxiliary_dir.mkdir(mode=0o755)
+
+    module_inventory_rows: list[tuple[Any, ...]] = []
+    for row in modules:
+        destination = module_dir / row["filename"]
+        write_new_file(destination, row["_payload"], 0o444)
+        module_inventory_rows.append(
+            (
+                row["archive_index"],
+                row["filename"],
+                row["path"],
+                row["size"],
+                row["sha256"],
+            )
+        )
+
+    auxiliary_inventory_rows: list[tuple[Any, ...]] = []
+    for row in auxiliary_files:
+        extracted = auxiliary_dir / row["path"].lstrip("/")
+        extracted.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        # Extracted sources are inert review material. The TSV retains the
+        # observed runtime mode; local proposal bytes are never executable.
+        write_new_file(extracted, row["_payload"], 0o444)
+        auxiliary_inventory_rows.append(
+            (
+                row["archive_index"],
+                extracted,
+                row["path"],
+                row["mode"],
+                row["size"],
+                row["sha256"],
+            )
+        )
+
+    module_list_path = output_dir / "d3-module-list.proposed-from-artifact"
+    module_inventory_path = (
+        output_dir / "d3-module-closure.proposed-from-artifact.tsv"
+    )
+    auxiliary_path = output_dir / "d3-auxiliary-inputs.proposed-from-artifact.tsv"
+    proposal_path = output_dir / "d3-proposal.proposed-from-artifact.json"
+    notice_path = output_dir / "PROPOSAL-DERIVED-FROM-ARTIFACT.txt"
+    write_new_file(
+        module_list_path,
+        "".join(row["filename"] + "\n" for row in modules).encode("ascii"),
+        0o444,
+    )
+    write_new_file(module_inventory_path, proposal_tsv(module_inventory_rows), 0o444)
+    write_new_file(auxiliary_path, proposal_tsv(auxiliary_inventory_rows), 0o444)
+
+    proposal = {
+        "artifact": {
+            "kernel_banner": kernel_banner(kernel),
+            "path": str(image_path),
+            "sha256": hashlib.sha256(image).hexdigest(),
+            "size": len(image),
+        },
+        "classification": "proposal-derived-from-artifact-not-reviewed-contract",
+        "counts": {
+            "module_files": len(modules),
+            "non_module_entries": len(non_module_entries),
+            "non_module_regular_files": len(auxiliary_files),
+        },
+        "initramfs": {
+            key: value for key, value in initramfs.items() if key != "entries"
+        },
+        "module_files_in_archive_order": [
+            public_cpio_row(row) | {"archive_index": row["archive_index"], "filename": row["filename"]}
+            for row in modules
+        ],
+        "non_module_entries_in_archive_order": non_module_entries,
+        "outputs": {
+            "auxiliary_files_directory": auxiliary_dir.name,
+            "auxiliary_input_inventory_tsv": auxiliary_path.name,
+            "module_closure_directory": module_dir.name,
+            "module_closure_inventory_tsv": module_inventory_path.name,
+            "module_filename_list": module_list_path.name,
+        },
+        "review_required": [
+            "select the D3-specific module closure rather than assuming every artifact module is necessary",
+            "establish the reviewed loader order, module names, and exact argument strings",
+            "select which non-module runtime files are D3 auxiliary necessities and exclude replaced runtime binaries",
+            "copy approved rows into separately named reviewed files before manifest validation",
+        ],
+        "schema_version": SCHEMA_VERSION,
+    }
+    write_new_file(proposal_path, canonical_json(proposal), 0o444)
+    notice = (
+        "PROPOSAL DERIVED FROM AN ARTIFACT - NOT A REVIEWED D3 CONTRACT\n\n"
+        "Nothing in this directory is consumed automatically by validate or assemble.\n"
+        "The module filename list follows initramfs archive order; it does not infer\n"
+        "module names, arguments, necessity, dependency closure, or reviewed load order.\n"
+        "The auxiliary TSV is an inventory with six fields, not the reviewed three-field\n"
+        "auxiliary input format. Review and copy approved inputs to separately named files.\n"
+    ).encode("ascii")
+    write_new_file(notice_path, notice, 0o444)
+    return proposal_path
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1507,6 +1688,13 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     inspect_parser = subparsers.add_parser("inspect", help="inspect a v4 built-in-initramfs image")
     inspect_parser.add_argument("--image", type=Path, required=True)
     inspect_parser.add_argument("--output", type=Path)
+
+    proposal_parser = subparsers.add_parser(
+        "propose-d3-inputs",
+        help="extract an unreviewed D3 input proposal from an image",
+    )
+    proposal_parser.add_argument("--image", type=Path, required=True)
+    proposal_parser.add_argument("--output-dir", type=Path, required=True)
 
     compare_parser = subparsers.add_parser("compare", help="compare candidate structure with a golden image")
     compare_parser.add_argument("--golden", type=Path, required=True)
@@ -1558,6 +1746,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "inspect":
             result = inspect_boot_image(args.image.resolve(strict=True))
             write_cli_output(args.output, canonical_json(result))
+            return 0
+        if args.command == "propose-d3-inputs":
+            proposal = propose_d3_inputs(
+                args.image.resolve(strict=True), args.output_dir
+            )
+            print(proposal)
             return 0
         if args.command == "compare":
             report, equivalent = compare_images(
