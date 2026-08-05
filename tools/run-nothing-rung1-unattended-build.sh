@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v7"
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v8"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -998,6 +998,35 @@ if offending:
         file=sys.stderr,
     )
     raise SystemExit(1)
+entries = {row["path"]: row for row in inspection["initramfs"]["entries"]}
+expected_mount_directories = {
+    path: {
+        "gid": 0,
+        "kind": "directory",
+        "mode": "0755",
+        "nlink": 2,
+        "path": path,
+        "size": 0,
+        "uid": 0,
+    }
+    for path in ("/dev", "/proc", "/sys")
+}
+mount_mismatches = {
+    path: {"actual": entries.get(path, "<absent>"), "expected": expected}
+    for path, expected in expected_mount_directories.items()
+    if entries.get(path) != expected
+}
+if mount_mismatches:
+    print(
+        "ERROR: assembled built-in initramfs lacks exact boot mount directories: "
+        + json.dumps(
+            {"mount_directory_mismatches": mount_mismatches},
+            sort_keys=True,
+            separators=(",", ":"),
+        ),
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
 '
 }
 
@@ -1054,7 +1083,13 @@ def row(source, destination, mode):
             raise SystemExit(f"vendor byte points into tracked tree: {path}")
     return {"source": {"path": str(path), "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}, "destination": destination, "mode": mode}
 
+def directory(destination):
+    return {"kind": "directory", "destination": destination, "mode": "0755", "uid": 0, "gid": 0}
+
 rows = [
+    directory("/dev"),
+    directory("/proc"),
+    directory("/sys"),
     row(artifact_text / "expose-init", "/expose-init", "0755"),
     row(artifact_text / "expose-init-runtime", "/expose-init-runtime", "0755"),
     row(artifact_text / "expose-tool", "/expose-tool", "0755"),
@@ -1085,8 +1120,17 @@ if len(destinations) != len(set(destinations)):
     raise SystemExit("duplicate initramfs destination")
 with plan_path.open("x", encoding="utf-8") as output:
     for entry in sorted(rows, key=lambda item: item["destination"]):
-        source = entry["source"]
-        output.write(f'{source["path"]}\t{entry["destination"]}\t{entry["mode"]}\t{source["size"]}\t{source["sha256"]}\n')
+        if entry.get("kind") == "directory":
+            output.write(
+                f'directory\t{entry["destination"]}\t{entry["mode"]}\t'
+                f'{entry["uid"]}\t{entry["gid"]}\n'
+            )
+        else:
+            source = entry["source"]
+            output.write(
+                f'file\t{source["path"]}\t{entry["destination"]}\t{entry["mode"]}\t'
+                f'{source["size"]}\t{source["sha256"]}\n'
+            )
 
 def pin(name):
     path, data = plain(os.environ[name])

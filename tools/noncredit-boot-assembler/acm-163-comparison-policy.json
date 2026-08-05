@@ -4,6 +4,19 @@
     "name": "bootimg-exactphone-n-silver-rust-drm-sgm-force-45s-acm-163",
     "sha256": "0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee"
   },
+  "scoped_explanations": [
+    {
+      "match": {
+        "kind": "initramfs-mode-transition",
+        "entry_kind": "file",
+        "path_prefix": "/lib/modules/",
+        "path_suffix": ".ko",
+        "before": "0644",
+        "after": "0444"
+      },
+      "reason": "Rung 1 deliberately hardens only module files under /lib/modules/ from writable-by-root mode 0644 to read-only mode 0444."
+    }
+  ],
   "explanations": [
     {
       "difference_id": "image.sha256",
@@ -76,10 +89,6 @@
     {
       "difference_id": "initramfs.changed:/expose-rc:sha256",
       "reason": "Rung 1 emits the positive marker, loads the declared D3 closure, and then executes the new touch transaction."
-    },
-    {
-      "difference_id": "initramfs.changed:/expose-exact-native-host-gate:sha256",
-      "reason": "The Exact host adds strict marker parsing, build-delta telemetry, and real FocalTech evdev input handling."
     },
     {
       "difference_id": "initramfs.added:/expose-focaltech-touch-modules.load",

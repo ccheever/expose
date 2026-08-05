@@ -57,16 +57,30 @@ def newc_entry(
     return pad4(header + encoded_name) + pad4(payload)
 
 
-def make_cpio(files: dict[str, tuple[int, bytes]], *, mtime: int = 0) -> bytes:
+def make_cpio(
+    files: dict[str, tuple[int, bytes]],
+    *,
+    directories: dict[str, int] | None = None,
+    mtime: int = 0,
+) -> bytes:
     rows = []
-    directories: set[str] = set()
+    directory_modes: dict[str, int] = {}
     for path in files:
         parts = Path(path).parts[:-1]
         for index in range(1, len(parts) + 1):
-            directories.add("/".join(parts[:index]))
+            directory_modes["/".join(parts[:index])] = 0o755
+    directory_modes.update(directories or {})
     inode = 1
-    for directory in sorted(directories):
-        rows.append(newc_entry(directory, stat.S_IFDIR | 0o755, inode=inode, mtime=mtime))
+    for directory, mode in sorted(directory_modes.items()):
+        rows.append(
+            newc_entry(
+                directory,
+                stat.S_IFDIR | mode,
+                inode=inode,
+                mtime=mtime,
+                nlink=2,
+            )
+        )
         inode += 1
     for path, (mode, payload) in sorted(files.items()):
         rows.append(
@@ -82,9 +96,12 @@ def make_boot(
     cmdline: list[str],
     *,
     banner: str = "Linux version 6.6.92-test #1 SMP",
+    directories: dict[str, int] | None = None,
     mtime: int = 0,
 ) -> bytes:
-    kernel = banner.encode() + b"\n" + make_cpio(files, mtime=mtime)
+    kernel = banner.encode() + b"\n" + make_cpio(
+        files, directories=directories, mtime=mtime
+    )
     header = bytearray(TOOL.BOOT_PAGE_SIZE)
     header[:8] = TOOL.BOOT_MAGIC
     struct.pack_into("<4I", header, 8, len(kernel), 0, 0, TOOL.BOOT_V4_HEADER_SIZE)
@@ -276,6 +293,131 @@ class InspectAndCompareTests(unittest.TestCase):
             report, equivalent = TOOL.compare_images(golden_path, candidate_path, policy_path)
             self.assertFalse(equivalent)
             self.assertEqual(len(report["unexplained_differences"]), 1)
+
+    def test_scoped_module_mode_explanation_is_narrow_and_stale_checked(self) -> None:
+        cmdline = ["rdinit=/expose-init", "init=/expose-init", "expose.probe=fixture"]
+        golden = make_boot(
+            {
+                "expose-init": (0o755, b"init"),
+                "lib/firmware/outside.bin": (0o644, b"outside"),
+                "lib/modules/content.ko": (0o644, b"before!"),
+                "lib/modules/matched.ko": (0o644, b"matched"),
+                "lib/modules/modules.dep": (0o644, b"metadata"),
+                "lib/modules/wrong-transition.ko": (0o600, b"wrong"),
+            },
+            cmdline,
+        )
+        candidate = make_boot(
+            {
+                "expose-init": (0o755, b"init"),
+                "lib/firmware/outside.bin": (0o444, b"outside"),
+                "lib/modules/content.ko": (0o444, b"after!!"),
+                "lib/modules/matched.ko": (0o444, b"matched"),
+                "lib/modules/modules.dep": (0o444, b"metadata"),
+                "lib/modules/wrong-transition.ko": (0o444, b"wrong"),
+            },
+            cmdline,
+        )
+        differences = TOOL.structural_differences(
+            TOOL.inspect_boot_image_bytes(golden),
+            TOOL.inspect_boot_image_bytes(candidate),
+        )
+        scoped_ids = {
+            "initramfs.changed:/lib/modules/content.ko:mode",
+            "initramfs.changed:/lib/modules/matched.ko:mode",
+        }
+        expected_unexplained = {
+            "initramfs.changed:/lib/firmware/outside.bin:mode",
+            "initramfs.changed:/lib/modules/content.ko:sha256",
+            "initramfs.changed:/lib/modules/modules.dep:mode",
+            "initramfs.changed:/lib/modules/wrong-transition.ko:mode",
+        }
+        scope = {
+            "match": {
+                "kind": "initramfs-mode-transition",
+                "entry_kind": "file",
+                "path_prefix": "/lib/modules/",
+                "path_suffix": ".ko",
+                "before": "0644",
+                "after": "0444",
+            },
+            "reason": "Fixture deliberately hardens only matching module modes to read-only.",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            golden_path = root / "golden.img"
+            candidate_path = root / "candidate.img"
+            policy_path = root / "policy.json"
+            golden_path.write_bytes(golden)
+            candidate_path.write_bytes(candidate)
+            policy = {
+                "schema_version": 1,
+                "golden": {
+                    "name": "fixture-golden",
+                    "sha256": hashlib.sha256(golden).hexdigest(),
+                },
+                "scoped_explanations": [scope],
+                "explanations": [
+                    {
+                        "difference_id": difference["id"],
+                        "reason": "Fixture deliberately explains this exact non-scope difference.",
+                    }
+                    for difference in differences
+                    if difference["id"] not in scoped_ids | expected_unexplained
+                ],
+            }
+            policy_path.write_text(json.dumps(policy), encoding="utf-8")
+
+            report, equivalent = TOOL.compare_images(
+                golden_path, candidate_path, policy_path
+            )
+
+            self.assertFalse(equivalent)
+            self.assertEqual(
+                {
+                    difference["id"]
+                    for difference in report["unexplained_differences"]
+                },
+                expected_unexplained,
+            )
+            self.assertEqual(
+                {
+                    difference["id"]
+                    for difference in report["explained_differences"]
+                    if "scope" in difference
+                },
+                scoped_ids,
+            )
+            self.assertFalse(report["unused_explanations"])
+
+            stale_policy = {
+                **policy,
+                "explanations": [],
+            }
+            stale_policy_path = root / "stale-policy.json"
+            stale_policy_path.write_text(json.dumps(stale_policy), encoding="utf-8")
+            report, equivalent = TOOL.compare_images(
+                golden_path, golden_path, stale_policy_path
+            )
+            self.assertFalse(equivalent)
+            self.assertEqual(len(report["unused_explanations"]), 1)
+            self.assertEqual(report["unused_explanations"][0]["scope"], scope["match"])
+
+            ambiguous_policy = json.loads(json.dumps(policy))
+            ambiguous_policy["explanations"].append(
+                {
+                    "difference_id": sorted(scoped_ids)[0],
+                    "reason": "Fixture deliberately creates an ambiguous exact explanation.",
+                }
+            )
+            ambiguous_policy_path = root / "ambiguous-policy.json"
+            ambiguous_policy_path.write_text(
+                json.dumps(ambiguous_policy), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(
+                TOOL.ContractError, "ambiguous comparison explanations"
+            ):
+                TOOL.compare_images(golden_path, candidate_path, ambiguous_policy_path)
 
     def test_d3_proposal_extracts_modules_and_nonmodules_without_reviewing_them(self) -> None:
         image = make_boot(
@@ -471,7 +613,25 @@ class AssemblerTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
+        scoped = TOOL.parse_scoped_explanations(policy)
+        self.assertEqual(
+            [row["match"] for row in scoped],
+            [
+                {
+                    "after": "0444",
+                    "before": "0644",
+                    "entry_kind": "file",
+                    "kind": "initramfs-mode-transition",
+                    "path_prefix": "/lib/modules/",
+                    "path_suffix": ".ko",
+                }
+            ],
+        )
         prefix = "initramfs.added:/expose-extra-modules/"
+        exact_ids = {row["difference_id"] for row in policy["explanations"]}
+        self.assertNotIn(
+            "initramfs.changed:/expose-exact-native-host-gate:sha256", exact_ids
+        )
         policy_modules = sorted(
             row["difference_id"].removeprefix(prefix)
             for row in policy["explanations"]
@@ -599,6 +759,9 @@ class AssemblerTests(unittest.TestCase):
                 },
                 "initramfs": {
                     "entries": [
+                        {"kind": "directory", "destination": "/dev", "mode": "0755", "uid": 0, "gid": 0},
+                        {"kind": "directory", "destination": "/proc", "mode": "0755", "uid": 0, "gid": 0},
+                        {"kind": "directory", "destination": "/sys", "mode": "0755", "uid": 0, "gid": 0},
                         {"source": pinned(expose_init), "destination": "/expose-init", "mode": "0755"},
                         {"source": pinned(expose_init_runtime), "destination": "/expose-init-runtime", "mode": "0755"},
                         {"source": pinned(expose_tool), "destination": "/expose-tool", "mode": "0755"},
@@ -634,8 +797,20 @@ class AssemblerTests(unittest.TestCase):
             }
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            missing_mount = json.loads(json.dumps(manifest))
+            missing_mount["initramfs"]["entries"] = [
+                entry
+                for entry in missing_mount["initramfs"]["entries"]
+                if entry["destination"] != "/proc"
+            ]
+            missing_mount_path = root / "missing-mount-directory.json"
+            missing_mount_path.write_text(json.dumps(missing_mount), encoding="utf-8")
+            with self.assertRaisesRegex(
+                TOOL.ContractError, "omits required mount directory /proc"
+            ):
+                TOOL.validate_manifest(missing_mount_path)
             unhashed = json.loads(json.dumps(manifest))
-            del unhashed["initramfs"]["entries"][0]["source"]["sha256"]
+            del unhashed["initramfs"]["entries"][3]["source"]["sha256"]
             unhashed_path = root / "unhashed-manifest.json"
             unhashed_path.write_text(json.dumps(unhashed), encoding="utf-8")
             with self.assertRaisesRegex(TOOL.ContractError, "keys differ"):
@@ -661,14 +836,24 @@ class AssemblerTests(unittest.TestCase):
 
             def fake_builder(validated, output_dir, initramfs_root):
                 files: dict[str, tuple[int, bytes]] = {}
+                directories: dict[str, int] = {}
                 for path in initramfs_root.rglob("*"):
                     if path.is_file():
                         relative = path.relative_to(initramfs_root).as_posix()
                         files[relative] = (stat.S_IMODE(path.stat().st_mode), path.read_bytes())
+                    elif path.is_dir():
+                        relative = path.relative_to(initramfs_root).as_posix()
+                        directories[relative] = stat.S_IMODE(path.stat().st_mode)
                 builder_dir = output_dir / ".kernel-build"
                 builder_dir.mkdir()
                 image = builder_dir / "boot.img"
-                image.write_bytes(make_boot(files, list(validated.cmdline())))
+                image.write_bytes(
+                    make_boot(
+                        files,
+                        list(validated.cmdline()),
+                        directories=directories,
+                    )
+                )
                 return image
 
             with mock.patch.object(TOOL, "run_builder", side_effect=fake_builder):
@@ -679,6 +864,19 @@ class AssemblerTests(unittest.TestCase):
             inspection = TOOL.inspect_boot_image(image_path)
             marker = TOOL.entry_map(inspection)[TOOL.MARKER_PATH]
             inspected_entries = TOOL.entry_map(inspection)
+            for path in TOOL.REQUIRED_MOUNT_DIRECTORIES:
+                self.assertEqual(
+                    inspected_entries[path],
+                    {
+                        "gid": 0,
+                        "kind": "directory",
+                        "mode": "0755",
+                        "nlink": 2,
+                        "path": path,
+                        "size": 0,
+                        "uid": 0,
+                    },
+                )
             for name in TOOL.MODULE_ROOT_METADATA_ALLOWLIST:
                 self.assertIn(f"/lib/modules/{name}", inspected_entries)
             marker_bytes = (output / "noncredit-image-marker.json").read_bytes()
@@ -697,6 +895,18 @@ class AssemblerTests(unittest.TestCase):
                 evidence["claims"]["module_load_manifest_sha256"],
                 hashlib.sha256(module_list.read_bytes()).hexdigest(),
             )
+            missing_directory_inspection = json.loads(json.dumps(inspection))
+            missing_directory_inspection["initramfs"]["entries"] = [
+                entry
+                for entry in missing_directory_inspection["initramfs"]["entries"]
+                if entry["path"] != "/dev"
+            ]
+            with self.assertRaisesRegex(
+                TOOL.ContractError, "assembled initramfs entry mismatch: /dev"
+            ):
+                TOOL.verify_assembled_structure(
+                    TOOL.validate_manifest(manifest_path), missing_directory_inspection
+                )
 
             rejected_output = root / "rejected-output"
 

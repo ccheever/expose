@@ -25,6 +25,7 @@ valid overnight deliverable even when it fails policy.
 
 | Runtime path | Producer/input | Requirement |
 | --- | --- | --- |
+| `/dev`, `/proc`, `/sys` | explicit directory entries | root-owned mode `0755`; required mount points for devtmpfs, procfs, and sysfs |
 | `/expose-init` | `tools/noncredit-boot-assembler/noncredit_init.c` | positive-marker PID-1 shim; ordered noncredit load with `finit_module(..., 0)`; execs `/expose-init-runtime` |
 | `/expose-init-runtime` | current `expose-init.c` | no-handoff payload/CDC ACM runtime; **no** LLP 0137 loader define; payload timeout 420 s |
 | `/expose-tool` | current `expose-tool.c` | static AArch64; contains the three rung-1 commands |
@@ -373,9 +374,10 @@ test ! -e "$OUTPUT_DIR"
 ```
 
 Generate the declared-input manifest. This helper records every final source
-file by absolute path, SHA-256, size, destination, and mode. It refuses
-duplicate destinations and refuses vendor/module inputs located in the tracked
-Expose tree.
+file by absolute path, SHA-256, size, destination, and mode, and records the
+three source-free boot mount directories explicitly by kind, destination,
+mode, uid, and gid. It refuses duplicate destinations and refuses
+vendor/module inputs located in the tracked Expose tree.
 
 ```sh
 python3 - "$DECLARED_MANIFEST" "$INPUT_PLAN" <<'PY'
@@ -423,7 +425,16 @@ def row(source, destination, mode):
         "mode": mode,
     }
 
+def directory(destination):
+    return {
+        "kind": "directory", "destination": destination,
+        "mode": "0755", "uid": 0, "gid": 0,
+    }
+
 rows = [
+    directory("/dev"),
+    directory("/proc"),
+    directory("/sys"),
     row(run / "artifacts/expose-init", "/expose-init", "0755"),
     row(run / "artifacts/expose-init-runtime", "/expose-init-runtime", "0755"),
     row(run / "artifacts/expose-tool", "/expose-tool", "0755"),
@@ -460,10 +471,17 @@ if len(destinations) != len(set(destinations)):
     raise SystemExit("duplicate initramfs destination in generated input plan")
 with plan_path.open("x", encoding="utf-8") as output:
     for entry in sorted(rows, key=lambda value: value["destination"]):
-        output.write(
-            f'{entry["source"]["path"]}\t{entry["destination"]}\t{entry["mode"]}\t'
-            f'{entry["source"]["size"]}\t{entry["source"]["sha256"]}\n'
-        )
+        if entry.get("kind") == "directory":
+            output.write(
+                f'directory\t{entry["destination"]}\t{entry["mode"]}\t'
+                f'{entry["uid"]}\t{entry["gid"]}\n'
+            )
+        else:
+            output.write(
+                f'file\t{entry["source"]["path"]}\t{entry["destination"]}\t'
+                f'{entry["mode"]}\t{entry["source"]["size"]}\t'
+                f'{entry["source"]["sha256"]}\n'
+            )
 
 def pin(name):
     path, data = plain(os.environ[name])

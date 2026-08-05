@@ -26,7 +26,7 @@ import stat
 import struct
 import subprocess
 import sys
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence, Union
 import zlib
 
 TOOLS_DIR = Path(__file__).resolve().parent.parent
@@ -65,6 +65,7 @@ MODULE_ROOT_METADATA_ALLOWLIST = frozenset(
         "modules.softdep",
     }
 )
+REQUIRED_MOUNT_DIRECTORIES = ("/dev", "/proc", "/sys")
 
 
 class ContractError(RuntimeError):
@@ -240,6 +241,17 @@ class InitramfsInput:
 
 
 @dataclasses.dataclass(frozen=True)
+class InitramfsDirectory:
+    destination: str
+    mode: int
+    uid: int
+    gid: int
+
+
+InitramfsEntry = Union[InitramfsInput, InitramfsDirectory]
+
+
+@dataclasses.dataclass(frozen=True)
 class ModuleLoadRow:
     filename: str
     module_name: str
@@ -273,7 +285,7 @@ class ValidatedManifest:
     builder_script: PinnedFile
     expose_build_root: Path
     make_jobs: int
-    initramfs: tuple[InitramfsInput, ...]
+    initramfs: tuple[InitramfsEntry, ...]
     module_list_path: str
     module_root: str
     module_list: PinnedFile
@@ -371,7 +383,7 @@ def parse_mode(value: Any, label: str) -> int:
         reject(f"{label} must be a four-digit octal mode such as 0755")
     mode = int(text, 8)
     if mode not in {0o400, 0o444, 0o555, 0o600, 0o644, 0o700, 0o755}:
-        reject(f"{label} is outside the understood regular-file mode allowlist: {text}")
+        reject(f"{label} is outside the understood initramfs mode allowlist: {text}")
     return mode
 
 
@@ -584,10 +596,30 @@ def validate_manifest(path: Path) -> ValidatedManifest:
     if not 1 <= len(entries_value) <= 4096:
         reject("initramfs.entries must have 1..4096 rows")
     destinations: set[str] = set()
+    entries: list[InitramfsEntry] = []
     inputs: list[InitramfsInput] = []
     for index, row_value in enumerate(entries_value):
         label = f"initramfs.entries[{index}]"
         row = require_dict(row_value, label)
+        if row.get("kind") == "directory":
+            exact_keys(row, {"kind", "destination", "mode", "uid", "gid"}, label)
+            destination = parse_destination(row["destination"], f"{label}.destination")
+            if destination in destinations:
+                reject(f"ambiguous duplicate initramfs destination: {destination}")
+            uid = require_int(row["uid"], f"{label}.uid", 0, 2**32 - 1)
+            gid = require_int(row["gid"], f"{label}.gid", 0, 2**32 - 1)
+            if uid != 0 or gid != 0:
+                reject(f"declared initramfs directory must be root-owned: {destination}")
+            destinations.add(destination)
+            entries.append(
+                InitramfsDirectory(
+                    destination=destination,
+                    mode=parse_mode(row["mode"], f"{label}.mode"),
+                    uid=uid,
+                    gid=gid,
+                )
+            )
+            continue
         exact_keys(row, {"source", "destination", "mode"}, label)
         source = PinnedFile.parse(row["source"], f"{label}.source")
         destination = parse_destination(row["destination"], f"{label}.destination")
@@ -603,20 +635,37 @@ def validate_manifest(path: Path) -> ValidatedManifest:
         if destination in destinations:
             reject(f"ambiguous duplicate initramfs destination: {destination}")
         destinations.add(destination)
-        inputs.append(
-            InitramfsInput(
-                source=source,
-                destination=destination,
-                mode=parse_mode(row["mode"], f"{label}.mode"),
-            )
+        entry = InitramfsInput(
+            source=source,
+            destination=destination,
+            mode=parse_mode(row["mode"], f"{label}.mode"),
         )
+        inputs.append(entry)
+        entries.append(entry)
+    directories = {
+        entry.destination: entry
+        for entry in entries
+        if isinstance(entry, InitramfsDirectory)
+    }
+    for required_directory in REQUIRED_MOUNT_DIRECTORIES:
+        directory = directories.get(required_directory)
+        if directory is None:
+            reject(
+                "noncredit diagnostic initramfs omits required mount directory "
+                + required_directory
+            )
+        if (directory.mode, directory.uid, directory.gid) != (0o755, 0, 0):
+            reject(
+                f"required mount directory {required_directory} must be mode 0755, uid 0, gid 0"
+            )
+    input_destinations = {entry.destination for entry in inputs}
     for required_path in (
         "/expose-init",
         "/expose-init-runtime",
         "/expose-tool",
         "/expose-rc",
     ):
-        if required_path not in destinations:
+        if required_path not in input_destinations:
             reject(f"noncredit diagnostic initramfs omits required runtime path {required_path}")
     recipe = next(entry for entry in inputs if entry.destination == "/expose-rc")
     recipe_announcement = (
@@ -735,7 +784,7 @@ def validate_manifest(path: Path) -> ValidatedManifest:
         builder_script=builder_script,
         expose_build_root=expose_build_root,
         make_jobs=make_jobs,
-        initramfs=tuple(inputs),
+        initramfs=tuple(entries),
         module_list_path=module_list_path,
         module_root=module_root,
         module_list=module_list_entry.source,
@@ -767,27 +816,45 @@ def stage_initramfs(manifest: ValidatedManifest, root: Path) -> dict[str, Any]:
     root.mkdir(mode=0o755)
     rows: list[dict[str, Any]] = []
     for entry in sorted(manifest.initramfs, key=lambda item: item.destination):
-        data = entry.source.read()
         destination = root / entry.destination.lstrip("/")
-        destination.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
-        if destination.exists() or destination.is_symlink():
-            reject(f"staging collision: {entry.destination}")
-        write_new_file(destination, data, entry.mode)
-        rows.append(
-            {
-                "destination": entry.destination,
-                "mode": f"{entry.mode:04o}",
-                "sha256": entry.source.sha256,
-                "size": entry.source.size,
-                "source": str(entry.source.path),
-            }
-        )
+        if isinstance(entry, InitramfsDirectory):
+            if destination.exists() or destination.is_symlink():
+                reject(f"staging collision: {entry.destination}")
+            destination.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            destination.mkdir(mode=entry.mode)
+            destination.chmod(entry.mode)
+            rows.append(
+                {
+                    "destination": entry.destination,
+                    "gid": entry.gid,
+                    "kind": "directory",
+                    "mode": f"{entry.mode:04o}",
+                    "uid": entry.uid,
+                }
+            )
+        else:
+            data = entry.source.read()
+            destination.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+            if destination.exists() or destination.is_symlink():
+                reject(f"staging collision: {entry.destination}")
+            write_new_file(destination, data, entry.mode)
+            rows.append(
+                {
+                    "destination": entry.destination,
+                    "kind": "file",
+                    "mode": f"{entry.mode:04o}",
+                    "sha256": entry.source.sha256,
+                    "size": entry.source.size,
+                    "source": str(entry.source.path),
+                }
+            )
     marker_bytes = canonical_json(manifest.marker())
     marker_destination = root / MARKER_PATH.lstrip("/")
     write_new_file(marker_destination, marker_bytes, 0o444)
     rows.append(
         {
             "destination": MARKER_PATH,
+            "kind": "file",
             "mode": "0444",
             "sha256": hashlib.sha256(marker_bytes).hexdigest(),
             "size": len(marker_bytes),
@@ -805,7 +872,11 @@ def input_snapshot(manifest: ValidatedManifest) -> dict[str, str]:
         manifest.system_trusted_keys,
         manifest.stock_boot,
         manifest.builder_script,
-        *(entry.source for entry in manifest.initramfs),
+        *(
+            entry.source
+            for entry in manifest.initramfs
+            if isinstance(entry, InitramfsInput)
+        ),
     ]
     return {str(item.path): hashlib.sha256(item.read()).hexdigest() for item in files}
 
@@ -955,7 +1026,11 @@ def assemble(manifest_path: Path, output_dir: Path) -> Path:
                         manifest.system_trusted_keys,
                         manifest.stock_boot,
                         manifest.builder_script,
-                        *(entry.source for entry in manifest.initramfs),
+                        *(
+                            entry.source
+                            for entry in manifest.initramfs
+                            if isinstance(entry, InitramfsInput)
+                        ),
                     )
                 ],
             },
@@ -1419,7 +1494,11 @@ def verify_assembled_structure(
             expected_marker,
             marker,
         )
-    expected_paths = {entry.destination for entry in manifest.initramfs} | {MARKER_PATH}
+    expected_paths = {
+        entry.destination
+        for entry in manifest.initramfs
+        if isinstance(entry, InitramfsInput)
+    } | {MARKER_PATH}
     actual_files = {path for path, row in entries.items() if row["kind"] == "file"}
     if actual_files != expected_paths:
         missing_paths = sorted(expected_paths - actual_files)
@@ -1445,16 +1524,27 @@ def verify_assembled_structure(
         )
     for declared in manifest.initramfs:
         actual = entries.get(declared.destination)
-        expected = {
-            "gid": 0,
-            "kind": "file",
-            "mode": f"{declared.mode:04o}",
-            "nlink": 1,
-            "path": declared.destination,
-            "sha256": declared.source.sha256,
-            "size": declared.source.size,
-            "uid": 0,
-        }
+        if isinstance(declared, InitramfsDirectory):
+            expected = {
+                "gid": declared.gid,
+                "kind": "directory",
+                "mode": f"{declared.mode:04o}",
+                "nlink": 2,
+                "path": declared.destination,
+                "size": 0,
+                "uid": declared.uid,
+            }
+        else:
+            expected = {
+                "gid": 0,
+                "kind": "file",
+                "mode": f"{declared.mode:04o}",
+                "nlink": 1,
+                "path": declared.destination,
+                "sha256": declared.source.sha256,
+                "size": declared.source.size,
+                "uid": 0,
+            }
         if actual != expected:
             reject_mapping_mismatch(
                 f"assembled initramfs entry mismatch: {declared.destination}",
@@ -1532,11 +1622,110 @@ def structural_differences(
     return sorted(differences, key=lambda row: row["id"])
 
 
+def parse_scoped_explanations(policy: Mapping[str, Any]) -> list[dict[str, Any]]:
+    values = require_list(policy.get("scoped_explanations", []), "scoped_explanations")
+    parsed: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str, str, str]] = set()
+    for index, value in enumerate(values):
+        label = f"scoped_explanations[{index}]"
+        row = require_dict(value, label)
+        exact_keys(row, {"match", "reason"}, label)
+        match = require_dict(row["match"], f"{label}.match")
+        exact_keys(
+            match,
+            {
+                "kind",
+                "entry_kind",
+                "path_prefix",
+                "path_suffix",
+                "before",
+                "after",
+            },
+            f"{label}.match",
+        )
+        kind = require_string(match["kind"], f"{label}.match.kind", maximum=64)
+        if kind != "initramfs-mode-transition":
+            reject(f"unsupported scoped explanation kind: {kind}")
+        entry_kind = require_string(
+            match["entry_kind"], f"{label}.match.entry_kind", maximum=32
+        )
+        if entry_kind != "file":
+            reject(f"{label}.match.entry_kind must be file")
+        path_prefix = require_string(
+            match["path_prefix"], f"{label}.match.path_prefix", maximum=512
+        )
+        if not path_prefix.endswith("/"):
+            reject(f"{label}.match.path_prefix must end with /")
+        parse_destination(path_prefix[:-1], f"{label}.match.path_prefix")
+        path_suffix = require_string(
+            match["path_suffix"], f"{label}.match.path_suffix", maximum=64
+        )
+        if "/" in path_suffix:
+            reject(f"{label}.match.path_suffix must not contain /")
+        before = f"{parse_mode(match['before'], f'{label}.match.before'):04o}"
+        after = f"{parse_mode(match['after'], f'{label}.match.after'):04o}"
+        reason = require_string(row["reason"], f"{label}.reason", maximum=2048)
+        if len(reason) < 20:
+            reject(f"scoped explanation is too vague for {path_prefix}")
+        identity = (kind, entry_kind, path_prefix, path_suffix, before, after)
+        if identity in seen:
+            reject(f"duplicate scoped comparison explanation: {identity}")
+        seen.add(identity)
+        parsed.append(
+            {
+                "match": {
+                    "after": after,
+                    "before": before,
+                    "entry_kind": entry_kind,
+                    "kind": kind,
+                    "path_prefix": path_prefix,
+                    "path_suffix": path_suffix,
+                },
+                "reason": reason,
+            }
+        )
+    return parsed
+
+
+def scoped_explanation_matches(
+    explanation: Mapping[str, Any],
+    difference: Mapping[str, Any],
+    golden_entries: Mapping[str, Mapping[str, Any]],
+    candidate_entries: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    match = explanation["match"]
+    if match["kind"] != "initramfs-mode-transition":
+        return False
+    identifier = difference["id"]
+    prefix = "initramfs.changed:"
+    suffix = ":mode"
+    if not identifier.startswith(prefix) or not identifier.endswith(suffix):
+        return False
+    path = identifier[len(prefix) : -len(suffix)]
+    return (
+        path.startswith(match["path_prefix"])
+        and path.endswith(match["path_suffix"])
+        and golden_entries.get(path, {}).get("kind") == match["entry_kind"]
+        and candidate_entries.get(path, {}).get("kind") == match["entry_kind"]
+        and difference["before"] == match["before"]
+        and difference["after"] == match["after"]
+    )
+
+
 def compare_images(
     golden_path: Path, candidate_path: Path, policy_path: Path
 ) -> tuple[dict[str, Any], bool]:
     policy, policy_bytes = load_json(policy_path)
-    exact_keys(policy, {"schema_version", "golden", "explanations"}, "comparison policy")
+    required_policy_keys = {"schema_version", "golden", "explanations"}
+    missing_policy_keys = sorted(required_policy_keys - set(policy))
+    unknown_policy_keys = sorted(
+        set(policy) - required_policy_keys - {"scoped_explanations"}
+    )
+    if missing_policy_keys or unknown_policy_keys:
+        reject(
+            "comparison policy keys differ: "
+            f"missing={missing_policy_keys}, unknown={unknown_policy_keys}"
+        )
     if policy["schema_version"] != SCHEMA_VERSION:
         reject("unsupported comparison policy schema_version")
     golden_policy = require_dict(policy["golden"], "golden")
@@ -1563,23 +1752,52 @@ def compare_images(
         if identifier in explanations:
             reject(f"duplicate comparison explanation: {identifier}")
         explanations[identifier] = reason
+    scoped_explanations = parse_scoped_explanations(policy)
 
     golden = inspect_boot_image_bytes(actual_golden_bytes)
     candidate = inspect_boot_image(candidate_path)
     differences = structural_differences(golden, candidate)
+    golden_entries = entry_map(golden)
+    candidate_entries = entry_map(candidate)
     actual_ids = {row["id"] for row in differences}
+    scoped_match_counts = [0] * len(scoped_explanations)
     explained: list[dict[str, Any]] = []
     unexplained: list[dict[str, Any]] = []
     for difference in differences:
         reason = explanations.get(difference["id"])
-        if reason is None:
-            unexplained.append(difference)
-        else:
+        scoped_matches = [
+            index
+            for index, explanation in enumerate(scoped_explanations)
+            if scoped_explanation_matches(
+                explanation, difference, golden_entries, candidate_entries
+            )
+        ]
+        if (reason is not None and scoped_matches) or len(scoped_matches) > 1:
+            reject(f"ambiguous comparison explanations for {difference['id']}")
+        if reason is not None:
             explained.append({**difference, "reason": reason})
+        elif scoped_matches:
+            index = scoped_matches[0]
+            scoped_match_counts[index] += 1
+            explanation = scoped_explanations[index]
+            explained.append(
+                {
+                    **difference,
+                    "reason": explanation["reason"],
+                    "scope": explanation["match"],
+                }
+            )
+        else:
+            unexplained.append(difference)
     unused = [
         {"difference_id": identifier, "reason": explanations[identifier]}
         for identifier in sorted(set(explanations) - actual_ids)
     ]
+    unused.extend(
+        {"reason": explanation["reason"], "scope": explanation["match"]}
+        for index, explanation in enumerate(scoped_explanations)
+        if scoped_match_counts[index] == 0
+    )
     equivalent = not unexplained and not unused
     report = {
         "candidate": {

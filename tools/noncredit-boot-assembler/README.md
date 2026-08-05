@@ -114,6 +114,14 @@ initramfs, and exact marker before it exposes the distinct final artifact
 name. Adding a device means adding an understood driver contract here; a
 manifest cannot name an arbitrary command.
 
+Regular-file initramfs entries declare `source`, `destination`, and `mode`.
+Directories have no source bytes and are represented explicitly with
+`kind: "directory"`, `destination`, `mode`, `uid`, and `gid`. The image class
+requires `/dev`, `/proc`, and `/sys` as root-owned mode-`0755` directories;
+validation rejects a manifest that omits or weakens any of those boot mount
+points, and structural readback rejects an image that fails to contain them
+exactly.
+
 For this driver, `/expose-init` is the dedicated shim and
 `/expose-init-runtime` is the ordinary no-handoff runtime built without the
 qualification loader. `module_loading` must name `/expose-modules.load` and
@@ -149,13 +157,17 @@ the reported whole-kernel facts; and AVB/footer layout beyond whole-image
 identity and boot-signature facts. These exclusions do not hide semantic
 filesystem or boot-contract changes.
 
-Every observed difference must have one exact `difference_id` and a substantive
-reason in the policy. An unexplained difference fails. A stale explanation
-that no longer matches a difference also fails. The checked-in `acm-163`
-policy explains only the differences guaranteed by this new image class; the
-first real build-machine comparison is expected to fail if the inaccessible
-golden reveals any additional difference. Preserve that report and bring it
-back rather than broadening the policy on the build machine.
+Every observed difference must have one unambiguous explanation and a
+substantive reason in the policy. Most explanations use an exact
+`difference_id`. The only scoped matcher currently supported is an
+`initramfs-mode-transition`, which requires an exact entry kind, path prefix,
+path suffix, and before/after modes and can match only the `mode` field.
+Overlapping exact and scoped explanations fail rather than selecting one. An
+unexplained difference fails. An exact or scoped explanation that no longer
+matches any difference also fails. The checked-in `acm-163` policy explains
+only the differences guaranteed by this new image class; preserve any
+remaining report for review rather than broadening the policy on the build
+machine.
 
 ## Tests
 
@@ -165,7 +177,8 @@ PYTHONDONTWRITEBYTECODE=1 \
 ```
 
 Fixtures cover raw and embedded-gzip initramfs extraction, comparison metadata
-handling, exact explanation accounting, duplicate-key rejection, the fixed
+handling, exact and narrow scoped explanation accounting, required mount-point
+directory readback, duplicate-key rejection, the fixed
 modprobe-metadata allowlist (with arbitrary module-root files still rejected),
 staging, positive marker readback, and the distinct final artifact name. The
 unattended runner's `--self-test` also exercises the empty auxiliary-plan file
