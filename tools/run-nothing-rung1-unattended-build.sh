@@ -11,7 +11,7 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v2"
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v3"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -32,7 +32,7 @@ Usage:
 This script has no interactive mode and accepts no positional arguments.
 Required environment variables:
   EXPOSE_COMMIT=<exact 40-hex commit in the pristine local Expose root>
-  D3_MODULE_LIST=<absolute reviewed three-field module-load TSV>
+  D3_MODULE_LIST=<absolute reviewed plain-line expose-modules.load>
   D3_MODULE_DIR=<absolute reviewed flat module-closure directory>
   D3_AUX_INPUTS=<absolute reviewed three-field auxiliary-input TSV>
 
@@ -180,7 +180,7 @@ mark_complete() {
     local marker="$STAGE_DIR/$stage.complete"
     local evidence_sha
     evidence_sha="$(sha256sum "$evidence" | awk '{print $1}')"
-    printf '%s  %s\n' "$evidence_sha" "$evidence" >"$marker.tmp.$$"
+    printf '%s %s %s\n' "$SCRIPT_VERSION" "$evidence_sha" "$evidence" >"$marker.tmp.$$"
     mv "$marker.tmp.$$" "$marker"
     write_status "$stage" "complete" "$detail" 0
 }
@@ -188,9 +188,10 @@ mark_complete() {
 completion_evidence_valid() {
     local stage="$1"
     local marker="$STAGE_DIR/$stage.complete"
-    local expected path actual
+    local recorded_version expected path actual
     [ -f "$marker" ] || return 1
-    read -r expected path <"$marker" || return 1
+    read -r recorded_version expected path <"$marker" || return 1
+    [ "$recorded_version" = "$SCRIPT_VERSION" ] || return 1
     [ -f "$path" ] || return 1
     actual="$(sha256sum "$path" | awk '{print $1}')"
     [ "$actual" = "$expected" ]
@@ -662,10 +663,11 @@ leaf_body() {
         "$MODULE_DIR/expose_sgm_force_regulators.ko"
 
     install -m 0444 "$D3_MODULE_LIST" "$ARTIFACT_DIR/expose-modules.load"
-    local filename module_name module_arguments source_module
-    while IFS=$'\t' read -r filename module_name module_arguments; do
-        : "$module_arguments"
-        [ -n "$filename" ] && [ -n "$module_name" ] || die "malformed D3 module row"
+    python3 "$EXPOSE_ROOT/tools/expose_module_load_list.py" \
+        "$ARTIFACT_DIR/expose-modules.load"
+    local entry filename source_module
+    while IFS= read -r entry; do
+        filename="${entry%% *}"
         case "$filename" in
             expose_sgm_force_regulators.ko) source_module="$MODULE_DIR/expose_sgm_force_regulators.ko" ;;
             *) source_module="$D3_MODULE_DIR/$filename" ;;
@@ -710,11 +712,8 @@ leaf_body() {
         "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/modules/expose-focaltech-touch-modules.load" \
         "$ARTIFACT_DIR/expose-focaltech-touch-modules.load"
 
-    verify_vendor_module panel_event_notifier.ko 16312 9b4150523440efbf05364d613a4bb2701f16f2a502f259275a818cb5a084cb05
     verify_vendor_module touchpanel_event_notify.ko 12608 ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe
-    verify_vendor_module hapticdrv.ko 151672 1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b17d4799a
     verify_vendor_module spi-msm-geni.ko 119192 d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd
-    verify_vendor_module bootinfo.ko 53448 9e2ac3bfbbec139365ce49d19faefddff5ca67d99d226d9a645c158fb11495ba
     verify_vendor_module ft3683g.ko 502384 182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600
 
     file "$ARTIFACT_DIR/expose-tool" "$ARTIFACT_DIR/expose-init" \
@@ -771,6 +770,8 @@ from pathlib import Path
 
 manifest_path, plan_path, artifact_text, module_text, d3_text = map(Path, sys.argv[1:])
 root = Path(os.environ["EXPOSE_ROOT"]).resolve(strict=True)
+sys.path.insert(0, str(root / "tools"))
+from expose_module_load_list import parse_module_load_list
 
 def plain(value):
     path = Path(value)
@@ -806,15 +807,12 @@ rows = [
     row(artifact_text / "expose-focaltech-touch-modules.load", "/expose-focaltech-touch-modules.load", "0444"),
     row(module_text / "expose_sgm_force_regulators.ko", "/expose-extra-modules/expose_sgm_force_regulators.ko", "0444"),
 ]
-for name in ("panel_event_notifier.ko", "touchpanel_event_notify.ko", "hapticdrv.ko", "spi-msm-geni.ko", "bootinfo.ko", "ft3683g.ko"):
+for name in ("touchpanel_event_notify.ko", "spi-msm-geni.ko", "ft3683g.ko"):
     rows.append(row(module_text / name, "/expose-extra-modules/" + name, "0444"))
 
-load_lines = (artifact_text / "expose-modules.load").read_text(encoding="ascii").splitlines()
-for number, line in enumerate(load_lines, 1):
-    fields = line.split("\t")
-    if len(fields) != 3 or not fields[0] or not fields[1]:
-        raise SystemExit(f"malformed module list line {number}")
-    rows.append(row(d3_text / fields[0], "/lib/modules/" + fields[0], "0444"))
+load_entries = parse_module_load_list(artifact_text / "expose-modules.load")
+for entry in load_entries:
+    rows.append(row(d3_text / entry.filename, "/lib/modules/" + entry.filename, "0444"))
 
 for number, line in enumerate(Path(os.environ["D3_AUX_INPUTS"]).read_text(encoding="utf-8").splitlines(), 1):
     if not line:
@@ -861,7 +859,7 @@ manifest = {
         "ramoops.mem_address=0xaffbff000", "ramoops.mem_size=0x400000", "ramoops.record_size=0",
         "ramoops.console_size=0x200000", "ramoops.pmsg_size=0x200000", "ramoops.ftrace_size=0", "ramoops.mem_type=2",
     ]},
-    "module_loading": {"force_load": False, "list_path": "/expose-modules.load", "module_root": "/lib/modules", "ordered_count": len(load_lines)},
+    "module_loading": {"force_load": False, "list_path": "/expose-modules.load", "module_root": "/lib/modules", "ordered_count": len(load_entries)},
 }
 with manifest_path.open("x", encoding="utf-8") as output:
     json.dump(manifest, output, sort_keys=True, indent=2)

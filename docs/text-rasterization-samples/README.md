@@ -1,5 +1,9 @@
 # LLP 0157 rung 2 text samples
 
+Exposure Sans is a modified version of [Inter](https://github.com/rsms/inter),
+copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font
+License 1.1 (LLP 0158). The type shown in these samples is Inter's design.
+
 These host-rendered PNGs exercise the opt-in Exposure Sans CPU path in
 `product/backend-headless`:
 
