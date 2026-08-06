@@ -29,6 +29,49 @@ normally (39,955 bytes) and reported its own embedded tag,
 both zero-byte rows are the same test run twice and `noncredit_init` was never
 bypassed. It remains a live suspect — now the leading one.
 
+## ROOT CAUSE LOCATED: the kernel dies unpacking the initramfs
+
+`adb bugreport` on stock Android includes `/data/misc/recovery/last_kmsg*`,
+which the shell cannot read directly but `dumpstate` collects privileged. That
+is the diagnostic channel missing all day, and it is available without root.
+
+The most recent log is from our image — banner `kleaf@expose-rung1-noncredit` —
+and it **ends** at:
+
+```
+[    0.251884][   T84] Trying to unpack rootfs image as initramfs...
+```
+
+Nothing follows. Not an "unpacking failed" message, not a panic trace. The
+kernel hangs or dies mid-unpack at 0.25 s.
+
+**Userspace never runs.** Therefore:
+
+- `noncredit_init` was never the fault. Four rounds of fixes — multi-pass
+  loading, gadget ordering, the short read, the evidence channel — were applied
+  to a component that never executed. Those were real defects and remain worth
+  having fixed, but none of them was this.
+- The gate-less diagnostic failed for the same reason, not because of what it
+  removed.
+- The ~15 s bootloader return is a kernel-stage failure, consistent with
+  `panic=30` or a watchdog, not a userspace refusal.
+
+For contrast, `last_kmsg.1/.2/.3` are older Expose boots that reached 180–250
+seconds. Historical images boot; ours dies before init.
+
+### What is ruled out
+
+| Candidate | Status |
+| --- | --- |
+| Kernel configuration | Identical to golden but for four benign settings |
+| `noncredit_init` | Never executed |
+| Initramfs compression | Both `gzip` |
+| Bulk size | 45.7 MB vs golden 45.3 MB |
+| Archive parseability | Our own inspector decodes it, 195 entries vs 189 |
+
+The archive is well-formed enough for our tooling and unusable by the kernel.
+That gap is where the cause lives.
+
 ## The methodology defect, and what it invalidated
 
 Between roughly 08:00 and 09:20 every device result was unreliable. Two
