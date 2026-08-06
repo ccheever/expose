@@ -5,7 +5,7 @@
 **Systems:** Typography, Rendering, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-08-05
+**Revised:** 2026-08-06
 **Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0097, LLP 0160, LLP 0161
 
 ## Summary
@@ -92,7 +92,15 @@ The kit is deliberately tiny. For the yellow face family it is four paints:
 
 Plus a **shared feature ink ramp** for eyes, brows and mouth strokes, and small ramps for mouth interior, teeth, teeth-shadow and tongue.
 
-**The mechanism that makes this work is the coordinate space.** Every gradient is defined in the glyph coordinate space, not in each shape's own bounding box. Concretely: the eyes and the mouth sample the *same* ramp as the head, so a feature drawn low on the face is automatically darker than one drawn high, with no one deciding that. Consistency stops being discipline and becomes arithmetic.
+**The mechanism that makes this work is the coordinate space** — but only partly, and the reference
+kit is currently inconsistent with the claim as it was first written here. The *feature* ramps (ink,
+mouth interior, teeth, teeth-shadow, tongue) are `userSpaceOnUse` and genuinely share one light. The
+*base and hue* ramps are `objectBoundingBox`, so every separately-drawn shape gets its own light. On
+a head that fills the box the two are indistinguishable; on a hand drawn as its own region they are
+not, which is part of why hands read as lit-but-flat. COLRv1's `PaintRadialGradient` is glyph-space,
+so the shipped font would not match the SVG preview. **This must be reconciled before any COLRv1
+work** — pick one behaviour and make the kit, the preview binder and this document agree. The
+intended design, and the property the rest of this section argues for, is glyph coordinate space: Concretely: the eyes and the mouth sample the *same* ramp as the head, so a feature drawn low on the face is automatically darker than one drawn high, with no one deciding that. Consistency stops being discipline and becomes arithmetic.
 
 This is also the property that survives contributors. A new glyph cannot drift off-light, because it does not carry its own light.
 
@@ -106,6 +114,29 @@ These are pass/fail and machine-checkable:
 4. **No strokes in shipped artwork.** COLRv1 has no stroking. Strokes are permitted in *authoring* (the reference kit uses them for mouths) but must be expanded to filled outlines at build time. The build must verify no stroke survives.
 5. **All shading comes from the kit.** A glyph may not define its own light. New material classes extend the kit by proposal, not by local override.
 6. **Shadow ramps shift hue toward saturation, never toward grey.** Validated numerically — see below.
+7. **A region overlapping another region of the same hue family must change hue family.** Signed off
+   2026-08-06. Hands drawn on a face are the case that forced this: at 16 px a same-hue hand inside
+   the face silhouette has no read at all, and no lighting change recovers it (see below). Hands that
+   overlap a face therefore take `orange`; hands that clear the silhouette stay `yellow` and are
+   separated by a background gap instead. This is a deliberate coherence cost — the same hand
+   primitive appears in two hue families across the set — accepted because the alternative is a glyph
+   that does not communicate.
+
+<a id="the-occlusion-bet"></a>
+
+#### The occlusion rim cannot separate same-hue overlaps
+
+Worth recording because it was tested rather than argued, and because the intuition is strong enough
+that someone will propose it again. The first pass concluded no geometric fix existed for a hand on a
+face and bet on the kit's occlusion rim to do the separating. That bet was implemented and rendered
+at true 16 px: at kit strength the rim band is about **one unit** — sub-pixel, no effect. At double
+strength it starts to register at 16 px and simultaneously reads as a dirty seam at 128 px, which is
+rule 1 by another route.
+
+The general statement: **the kit's light adds form only where contrast already exists.** At 16 px
+contrast can come from exactly four places — the outer silhouette against the background, two regions
+in different hue families, ink/white/cavity features, and a feature visibly *interrupted* by an
+occluder. Nothing in the lighting layer creates contrast that the geometry and hue tags did not.
 
 #### Two ways to get it wrong
 
@@ -149,6 +180,20 @@ Construction is: one shared painted head, plus a feature library.
 - **Brow sets** — neutral, angry, worried, raised.
 - **Mouth sets** — the base curves, plus open-mouth shapes with the full interior stack (throat, teeth band, teeth shadow, tongue).
 - **Overlays** — tears, sweat drop, blush, halo, steam, zzz.
+- **Hands** — the hardest primitives in the set; see the rule above and the note below.
+
+**Per-glyph exception, signed off 2026-08-06:** 🫡 (U+1FAE1) renders its head at 0.72 against the set
+norm of 0.86, because the forearm is the entire gesture and needs the room. Recorded here rather than
+left implicit so a later consistency pass does not "fix" it.
+
+**Why hands are the weak spot, and what the actual lever is.** Not draughtsmanship. A hand normally
+relies on four separating mechanisms and this contract bans two of them outright: real emoji sets
+separate hand from face with a **contour line** and separate fingers with **creases or shading**, and
+rules 1 and 5 forbid both. That leaves silhouette protrusion and hue family — two tools for a form
+that normally needs four. Faces sail through the same contract because their features are
+high-contrast ink on yellow. The contract happens to suit faces and happens to be hostile to hands,
+so the next step change on hands is a change to the contract, not better drawing instruction. See the
+open question on a licensed occlusion role.
 
 A face glyph is then a small declarative composition, not a drawing. This is why the set can grow without drifting, and why "add a new expression" is minutes rather than a day.
 
@@ -256,6 +301,13 @@ If the custom set cannot meet launch quality, coverage, or schedule requirements
 
 5. **Skin tone ramp authoring.** Five hand-authored ramps is the correct answer for quality, but it is five times the ramp-design work and needs review by someone other than the author. Who reviews?
 
-6. **How far does the kit generalize?** The reference plate tests one non-round silhouette and one hue change (the red heart) and the light survives. It has not been tested on a mechanically complex object (bicycle) or a scene glyph (person surfing). Test before scoping the long tail.
+6. **Should the contract license an occlusion role?** The hand cluster is legible now, but only
+   because hue family is being spent on figure/ground separation — which is what a contour line would
+   normally do. A narrowly-scoped `data-role="occlude"` region, legal *only* where one region
+   genuinely overlaps another and explicitly not a cast shadow, would give hands back the mechanism
+   rule 2 takes away, and would let overlapping hands return to `yellow`. It is a real loosening of a
+   hard rule and should be argued on its own, not slipped in.
 
-7. **Semantic evaluation for ambiguous glyphs.** Retained from the original RFC: a small human-labeled benchmark for reaction-heavy faces and gestures comes first. Neural-response proxies such as TRIBE v2 remain sidecar experiments only, kept only if they beat simpler embedding or VLM baselines on that benchmark. Do not make the plan depend on any gated research stack.
+7. **How far does the kit generalize?** The reference plate tests one non-round silhouette and one hue change (the red heart) and the light survives. It has not been tested on a mechanically complex object (bicycle) or a scene glyph (person surfing). Test before scoping the long tail.
+
+8. **Semantic evaluation for ambiguous glyphs.** Retained from the original RFC: a small human-labeled benchmark for reaction-heavy faces and gestures comes first. Neural-response proxies such as TRIBE v2 remain sidecar experiments only, kept only if they beat simpler embedding or VLM baselines on that benchmark. Do not make the plan depend on any gated research stack.
