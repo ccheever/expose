@@ -807,7 +807,7 @@ validate_compiler_define() {
         EXPOSE_STAGE0_*_SECONDS)
             [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || die "$name must be a decimal integer"
             ;;
-        EXPOSE_NONCREDIT_MODULE_COUNT)
+        EXPOSE_NONCREDIT_MODULE_COUNT|EXPOSE_NONCREDIT_MODULE_LOAD_PASSES)
             [[ "$value" =~ ^[1-9][0-9]*$ ]] && [ "$value" -le 4096 ] || \
                 die "$name must be a decimal integer from 1 through 4096"
             ;;
