@@ -239,3 +239,54 @@ artifact." This investigation is the same failure in measurement rather than in
 documents: every reading agreed with every other reading, and none of them
 measured what it claimed to. Re-measure the control in-session before trusting
 any device result.
+
+
+## Session close, 2026-08-06
+
+### `CONFIG_INITRAMFS_FORCE` did not fix it
+
+A diagnostic build with `CONFIG_INITRAMFS_FORCE=y`, which makes the kernel
+ignore the bootloader-supplied vendor_boot ramdisk and use only the compiled-in
+archive, still produced **0 ACM bytes** against a control at 39,962 in the same
+session. The installed-overlay interaction is **not confirmed** as the cause.
+
+The FORCE boot's own `last_kmsg` was not recovered — ramoops rotation pushed it
+out before the bugreport was taken — so the intended discriminator (absence of
+the second-pass banner) was not read. Take the bugreport immediately after the
+candidate boot next time, before any further reboot.
+
+### Correction: the unpack banner is normal
+
+`Trying to unpack rootfs image as initramfs...` appears in **every** boot,
+including stock Android boots that run for 61–3996 seconds. Its presence is not
+the failure. What distinguishes our image is that the log *stops* there while
+working boots continue past it.
+
+That weakens, but does not eliminate, the second-pass reading: the message is
+emitted in the normal path, so its position in our log tells us only where
+output ceased, not necessarily which pass was executing.
+
+### Where this stands
+
+Confirmed: our image halts at or shortly after initramfs unpacking, before any
+userspace marker, on a kernel whose configuration is identical to the golden's
+but for four benign settings, with an archive that is valid gzip, valid `newc`
+cpio, correctly ordered, correctly moded, and smaller than the golden's.
+
+Eliminated: kernel configuration, `noncredit_init` (never executes),
+compression, cpio validity, entry ordering, executable modes, the init binary,
+bulk size, and — as of this session — the installed-ramdisk overlay.
+
+Still open: what in our built-in archive or kernel build halts the kernel where
+the golden's does not.
+
+### Suggested next steps
+
+1. Take the bugreport **immediately** after a failed candidate boot, before any
+   other reboot, so the failing kernel's `last_kmsg` is `last_kmsg` and not
+   rotated away.
+2. Bisect the archive content. The `/tmp/gx` golden extraction and `/tmp/ox`
+   ours are the inputs; build with the golden's content under our kernel to
+   separate "what we put in" from "how we build it".
+3. Consider `initcall_debug` or an earlier `earlycon` in a diagnostic build, so
+   the kernel says more before it stops.
