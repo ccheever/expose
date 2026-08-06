@@ -8,6 +8,7 @@ W = Path("/Users/ccheever/tmp")
 PRODUCERS = [
     ("opus",   "Claude Opus 5",   "xhigh",   bp.SIL,                                        "a", "100/100"),
     ("fable",  "Claude Fable 5",  "xhigh",   W / "emoji-fable/assets/emoji/silhouettes",    "f", "hands only"),
+    ("opush",  "Opus 5 guided",   "xhigh",   W / "emoji-opus-hands/assets/emoji/silhouettes", "h", "hands only"),
     ("codex",  "GPT-5.6-sol",     "xhigh",   W / "emoji-core100-codex/assets/emoji/silhouettes", "b", "76/100"),
     ("grok",   "Grok",            "default", W / "emoji-grok/assets/emoji/silhouettes",     "g", "100/100"),
     ("gemini", "Gemini Pro",      "latest",  W / "emoji-gemini/assets/emoji/silhouettes",   "m", "100/100"),
@@ -45,16 +46,16 @@ PAYLOAD = json.dumps({
 CSS = """
 :root{--bg:#EEECE6;--panel:#FFF;--panel-2:#F6F4EF;--ink:#1E1811;--ink-2:#5B5044;
  --ink-3:#8C8073;--rule:#DAD5C9;--accent:#B87407;--slate:#4E606E;--chip:#E4E0D6;
- --a:#2F6F5E;--f:#B5462F;--b:#7A4BA8;--g:#1F6FA8;--m:#8A6D1F;--bad:#A8324A}
+ --a:#2F6F5E;--f:#B5462F;--h:#1D7A54;--b:#7A4BA8;--g:#1F6FA8;--m:#8A6D1F;--bad:#A8324A}
 @media(prefers-color-scheme:dark){:root{--bg:#14110C;--panel:#1D1912;--panel-2:#241F17;
  --ink:#EDE7DC;--ink-2:#B0A695;--ink-3:#7C7263;--rule:#312A21;--accent:#F0A317;
- --slate:#93AABB;--chip:#2A241B;--a:#6FCBB0;--f:#F0876A;--b:#C39BE8;--g:#6FB6E8;--m:#DCBB55;--bad:#E0768A}}
+ --slate:#93AABB;--chip:#2A241B;--a:#6FCBB0;--f:#F0876A;--h:#5FD9A0;--b:#C39BE8;--g:#6FB6E8;--m:#DCBB55;--bad:#E0768A}}
 :root[data-theme="dark"]{--bg:#14110C;--panel:#1D1912;--panel-2:#241F17;--ink:#EDE7DC;
  --ink-2:#B0A695;--ink-3:#7C7263;--rule:#312A21;--accent:#F0A317;--slate:#93AABB;
- --chip:#2A241B;--a:#6FCBB0;--f:#F0876A;--b:#C39BE8;--g:#6FB6E8;--m:#DCBB55;--bad:#E0768A}
+ --chip:#2A241B;--a:#6FCBB0;--f:#F0876A;--h:#5FD9A0;--b:#C39BE8;--g:#6FB6E8;--m:#DCBB55;--bad:#E0768A}
 :root[data-theme="light"]{--bg:#EEECE6;--panel:#FFF;--panel-2:#F6F4EF;--ink:#1E1811;
  --ink-2:#5B5044;--ink-3:#8C8073;--rule:#DAD5C9;--accent:#B87407;--slate:#4E606E;
- --chip:#E4E0D6;--a:#2F6F5E;--f:#B5462F;--b:#7A4BA8;--g:#1F6FA8;--m:#8A6D1F;--bad:#A8324A}
+ --chip:#E4E0D6;--a:#2F6F5E;--f:#B5462F;--h:#1D7A54;--b:#7A4BA8;--g:#1F6FA8;--m:#8A6D1F;--bad:#A8324A}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);
  font:400 15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -91,20 +92,20 @@ input[type=search]{background:var(--panel-2);border:1px solid var(--rule);color:
 .count{margin-left:auto;font:.72rem/1 ui-monospace,Menlo,monospace;color:var(--ink-3)}
 .g-white{background:#fff}.g-dark{background:#0B0B0C}.g-bubble{background:#2C7DF6}.g-paper{background:#E9E4D8}
 .who{font:600 .6rem/1 ui-monospace,Menlo,monospace;letter-spacing:.09em;text-transform:uppercase}
-.who.a{color:var(--a)}.who.f{color:var(--f)}.who.b{color:var(--b)}.who.g{color:var(--g)}.who.m{color:var(--m)}
+.who.a{color:var(--a)}.who.h{color:var(--h)}.who.f{color:var(--f)}.who.b{color:var(--b)}.who.g{color:var(--g)}.who.m{color:var(--m)}
 .striprow{display:flex;gap:10px;align-items:flex-start;margin-bottom:7px}
 .striprow .who{padding-top:15px;min-width:74px;flex:none}
 .strip{border-radius:9px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:9px 11px;flex:1}
 .strip svg{width:16px;height:16px;flex:none;display:block}
 .strip.lg svg{width:30px;height:30px}
 /* hand cluster before/after */
-.hands{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.hands{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
 .hcard{background:var(--panel);border:1px solid var(--rule);border-radius:9px;padding:11px;
  display:flex;flex-direction:column;gap:8px}
 .ba{display:flex;gap:9px}
 .ba>div{flex:1;display:flex;flex-direction:column;gap:4px;align-items:center}
 .ba .art{border-radius:6px;padding:7px;width:100%;display:flex;justify-content:center;align-items:center;gap:7px}
-.ba .art svg.lg{width:74px;height:74px}.ba .art svg.sm{width:16px;height:16px}
+.ba .art svg.lg{width:64px;height:64px}.ba .art svg.sm{width:16px;height:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--rule);border-radius:9px;padding:11px;
  display:flex;flex-direction:column;gap:8px}
@@ -135,7 +136,7 @@ const meta=Object.fromEntries(D.p.map(p=>[p.k,p]));
 
 function render(){
   // strips: one row per producer, canonical order
-  document.getElementById('strips').innerHTML = D.p.filter(p=>p.k!=='fable').map(p=>
+  document.getElementById('strips').innerHTML = D.p.filter(p=>!['fable','opush'].includes(p.k)).map(p=>
     `<div class="striprow"><span class="who ${p.cls}">${p.name}</span>
      <div class="strip ${ground}" data-ground>${
        D.g.map(g=>g.by[p.k]?S(P(g.by[p.k])):'').join('')}</div></div>`).join('');
@@ -144,9 +145,11 @@ function render(){
   document.getElementById('hands').innerHTML = D.g.filter(g=>g.hand).map(g=>
     `<article class="hcard"><div class="ba">
       <div><div class="art ${ground}">${S(P(g.by.opus),'lg')}${S(P(g.by.opus),'sm')}</div>
-        <span class="who a">Opus — before</span></div>
+        <span class="who a">Opus v1</span></div>
+      <div><div class="art ${ground}">${S(P(g.by.opush),'lg')}${S(P(g.by.opush),'sm')}</div>
+        <span class="who h">Opus guided</span></div>
       <div><div class="art ${ground}">${S(P(g.by.fable),'lg')}${S(P(g.by.fable),'sm')}</div>
-        <span class="who f">Fable — after</span></div>
+        <span class="who f">Fable</span></div>
      </div><div><div class="nm">${g.n}</div><div class="cp">U+${g.cp.replace(/ /g,' U+')}</div></div>
     </article>`).join('');
 
@@ -156,7 +159,7 @@ function render(){
   document.getElementById('grid').innerHTML = D.g.map(g=>{
     const hit=(!q||g.n.toLowerCase().includes(q)||g.cp.toLowerCase().includes(q))&&(!only||g.hand);
     if(hit)n++;
-    const cells=D.p.filter(p=>p.k!=='fable').map(p=>{
+    const cells=D.p.filter(p=>!['fable','opush'].includes(p.k)).map(p=>{
       const src = (p.k==='opus' && g.hand && g.by.fable) ? g.by.fable : g.by[p.k];
       const lbl = (p.k==='opus' && g.hand) ? 'Opus+Fable' : p.name;
       return `<div><div class="art ${ground}">${
