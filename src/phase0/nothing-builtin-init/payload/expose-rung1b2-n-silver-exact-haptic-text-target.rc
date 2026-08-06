@@ -1,0 +1,58 @@
+# Expose rungs 1b+2 attended payload for N-SILVER.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0157#1-tappable-counter-with-haptic-feedback - the conservative
+# haptic pulse may fire only after the real fts_ts tap is accepted by Exact.
+# @ref LLP 0157#2-real-text - the phone path explicitly selects the embedded
+# Exposure Sans CPU rasterizer; no phone-filesystem font is consumed.
+read-file-chunks noncredit_image_marker /expose-noncredit-image.json 2048 120 /tmp/expose-control/noncredit-image-marker.json
+log begin rung1b2 n-silver exact haptic real-text payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+optional:mount-debugfs debugfs /sys/kernel/debug
+
+# Preserve all prerequisites proven by the real-touch run. The inherited
+# acm-163 init has already loaded the base list, including exact-build
+# hapticdrv plus the appended exact-build QPNP vibrator-LDO discriminator.
+wait-path-required msm_drm_ready /sys/module/msm_drm 30
+wait-path-required drm_card0_ready /dev/dri/card0 30
+wait-path-required drm_panel_ready /sys/class/drm/card0-DSI-1 30
+read-file-chunks-optional drm_modes /sys/class/drm/card0-DSI-1/modes 320 64 /tmp/expose-control/dsi1-modes.txt
+read-file-chunks-optional msm_dsi_selector /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+
+read-file-chunks-optional regulator_before /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-before-force.txt
+file-grep-optional regulator_sgm_before /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-before-sgm.txt
+load-sgm-force-module sgm_force /expose-extra-modules/expose_sgm_force_regulators.ko 0 0
+read-file-chunks-optional regulator_after /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-after-force.txt
+file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
+
+load-focaltech-touch-chain focaltech_touch
+sleep 5
+list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-control/input-class-after-probe.txt
+kmsg-grep-optional focaltech_probe_before FTS 16384 100 /tmp/expose-control/kmsg-fts-before-touch.txt
+kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-before-touch.txt
+
+# Read-mostly haptic inventory precedes the only write. The Exact host itself
+# verifies the LED node's driver-module symlink, requires idle brightness 0,
+# and writes 1 for 20 ms then 0 only after authenticated Count:1 acceptance.
+list-dir-optional hapticdrv_module /sys/module/hapticdrv 128 /tmp/expose-control/hapticdrv-module.txt
+list-dir-optional qpnp_vibrator_module /sys/module/leds_qpnp_vibrator_ldo 128 /tmp/expose-control/qpnp-vibrator-module.txt
+list-dir-optional led_class_before /sys/class/leds 256 /tmp/expose-control/led-class-before.txt
+list-dir-optional rt6010_driver /sys/bus/i2c/drivers/haptic_rt 128 /tmp/expose-control/rt6010-driver.txt
+kmsg-grep-optional haptic_probe_before ics_haptic 16384 120 /tmp/expose-control/kmsg-haptic-before-touch.txt
+kmsg-grep-optional qpnp_vibrator_before Vibrator_LDO 16384 80 /tmp/expose-control/kmsg-qpnp-vibrator-before-touch.txt
+
+# One real tap drives both requested rungs: Exposure Sans is visible in Count:0
+# before the wait, then the accepted tap requests the conservative haptic pulse
+# immediately before the strict Count:1 DRM commit.
+optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 90 exposure-sans qpnp-vibrator-ldo
+read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
+read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
+read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 4096 120 /tmp/expose-control/exact-touch-output-readback.txt
+list-dir-optional led_class_after /sys/class/leds 256 /tmp/expose-control/led-class-after.txt
+kmsg-grep-optional haptic_probe_after ics_haptic 16384 160 /tmp/expose-control/kmsg-haptic-after-touch.txt
+kmsg-grep-optional qpnp_vibrator_after vibrator 16384 120 /tmp/expose-control/kmsg-qpnp-vibrator-after-touch.txt
+kmsg-grep-optional focaltech_probe_after FTS 16384 120 /tmp/expose-control/kmsg-fts-after-touch.txt
+kmsg-grep-optional regulator_force_after expose_sgm_force 16384 80 /tmp/expose-control/kmsg-sgm-force-after-touch.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done rung1b2 n-silver exact haptic real-text payload

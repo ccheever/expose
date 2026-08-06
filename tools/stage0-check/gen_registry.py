@@ -96,7 +96,7 @@ ANN = {
         "risk": RT,
         "numeric_args": [2],
         "hidden_dest": True,
-        "note": "runs only fixed DRM-probe and Exact binaries; atomic DRM commits are volatile device mutation",
+        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text and QPNP haptic modes add volatile device mutation",
     },
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2]},

@@ -16,8 +16,8 @@ in temporary storage.
 
 **Q1 — haptics.** The intended Nothing haptics path is an **ICSense RT6010**
 controller at I2C address `0x5f`, bound by **`hapticdrv.ko`** through alias
-`i2c:haptic_rt`. Confidence is **high for build `2603231635`** and
-**medium-high when transferred to the installed `2601281407` build**. The
+`i2c:haptic_rt`. Confidence is **high for builds `2603231635` and
+`2601281407`** after acquiring the latter's extracted `vendor_dlkm` module. The
 selected board overlay calls the device `vibrator_nt`, supplies RT6010-specific
 chip and RAM geometry, and the matching ICSense module implements RT6010
 operations. The DT's `richtap-name = "aw86927_haptic"` is a compatibility name,
@@ -80,20 +80,23 @@ Build identities are deliberately kept separate.
 | Extracted `vendor_dlkm.img` from the local FroggerPro OTA | Partition fingerprint ends in `2603231635`; build date 2026-03-23 | 57,982,976 | `91bff4786ba0fec29fc8341e1e80f82c8df9d5708a12000738249859385059e5` | Exact modules, dependency metadata, and product load order |
 | Extracted `vendor_boot.img` from the local `2603231635` boot bundle | `2603231635` bundle | 100,663,296 | `9fe1550e17ff0cc303601c7f1685bc9a83b5a577f5f40208a4cb4013241c7c4a` | Base-DTB I2C, TLMM, and PMIC-GPIO suppliers |
 | Extracted `dtbo.img` from the local `2603231635` boot bundle | `2603231635` bundle | 50,331,648 | `9d30e66a4540f6cee3b8fb2583b7fb1ba4025341054d8ae14155c1f9dca71032` | Selected board-overlay devices and wiring |
+| Extracted N-SILVER `vendor_dlkm` module directory | Installed incremental `2601281407` | module files only | `hapticdrv.ko`: `038b74b8c288d111fe7520e970e3c77d0661b7e0cb79a04f3be6070bab2d0992`; `leds-qpnp-vibrator-ldo.ko`: `03f9238b636efb64fe0594f15b6f5c07b02d5060cae36f1b8bf3504311937e58` | Exact-build haptic modules for the prepared rung-1b artifact |
 | Retained N-PINK stock-state `getprop.txt`, `proc-modules.txt`, and `dumpsys-input.txt`, acquired 2026-05-01 | Installed incremental `2602042215` | 52,357 / 34,659 / 30,206 | `40f92bb988e6e69a38718e820844cb0ac1bd84782f790a619536274aeb595ee5` / `7a195e26d390e9c76b27eed2be9684ff06ba5fd2173f3b268a0d2c037cb63eaf` / `35a2549ab3cacd325f4dd7ce2b686de1d3736bbf3cc0dddda7976c0f08e1287c` | Live loaded-module state, input-node inventory, and Glyph product properties |
 | Retained N-PINK stock `adb-logcat-all.txt`, acquired 2026-05-01 | Paired `adb-getprop.txt` identifies installed incremental `2602042215` | 6,274,206 | `d63458ae5a56f16c3509e8f07c5bb9e6f45db665f236cc60bf8a322ed7f51c68` | Live RT6010 chip-ID and Richtap activity |
 
 The OTA `vendor_dlkm` build property independently identifies Nothing
 `FroggerPro`, incremental `2603231635`, with fingerprint
 `Nothing/FroggerPro/FroggerPro:15/AQ3A.250924.001/2603231635:user/release-keys`.
-The phone currently runs `2601281407`; no exact current-build `vendor_dlkm`
-was available. Nothing below treats a `2603231635` module as load-compatible
-with that kernel.
+The phone currently runs `2601281407`. Its extracted module directory is now
+available for the haptics inputs above; the full partition provenance and the
+exact-build Glyph module remain incomplete. Nothing below treats a
+`2603231635` module as load-compatible with that kernel.
 
 The retained N-PINK runtime captures are also a separate provenance root. They
 identify build `2602042215`, not the current `2601281407` build and not the
 `2603231635` OTA. They corroborate hardware selection and live interface shape
-across a third build, but do not close the exact-current KMI gap.
+across a third build. The acquired exact haptics modules close that KMI gap for
+rung 1b, but not the separate Glyph-module gap.
 
 Retained stock Android evidence consistently records `dtb_idx=2` and
 `dtbo_idx=49`. The relevant haptics and Glyph nodes are identical in selected
@@ -242,8 +245,9 @@ The dated N-SILVER recovery ramdisk contains a distinct 151,424-byte
 `038b74b8c288d111fe7520e970e3c77d0661b7e0cb79a04f3be6070bab2d0992`.
 Its module metadata, imported API set, RT6010 symbols, and exposed control
 names match the `2603231635` copy exactly; it likewise has no input/FF API.
-The readback's exact Android build is unknown, so this is cross-artifact
-stability evidence rather than an exact `2601281407` proof.
+The readback's exact Android build is unknown, but the subsequently extracted
+`2601281407` module has this same hash, converting that copy from transfer
+evidence into an exact-build haptics input.
 
 ### Firmware and the first buzz
 
@@ -289,13 +293,13 @@ island is unnecessary for rung 1b itself.
 
 | Conclusion | Confidence | Limitation |
 |------------|------------|------------|
-| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635`; medium-high for current-build transfer | No exact `2601281407` `vendor_dlkm` or live probe was inspected |
+| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding still awaits the attended run |
 | RT6010 path is QUPv3 SE2 I2C `0x5f`, reset GPIO 30, IRQ GPIO 116 | High across the OTA and N-SILVER selected-entry artifacts | Assumes the retained `dtb_idx=2` / `dtbo_idx=49` selector remains active |
 | No separately managed regulator is described | High for inspected DT/module interface | Physical rail implementation is not determined |
-| RT6010 exposes no evdev force feedback | High for both inspected module copies | A changed exact-current module could differ; a userspace-created virtual input node would be a different mechanism |
+| RT6010 exposes no evdev force feedback | High for the OTA, recovery, and exact `2601281407` module copies | A userspace-created virtual input node would be a different mechanism |
 | Basic actuation need not use stock per-effect waveform files | Medium-high | Safe human-facing waveform and behavior without `haptic_config.bin` require an attended test |
 | Generic PMIC vibrator-LDO could be a cheap fallback | Low/unknown | DT and driver exist, but physical population/routing is not proven |
-| Rung 1b cost is moderate | Medium-high | Becomes cheap if the PMIC LED-class path moves the intended actuator; grows only if exact-current module/config acquisition fails |
+| Rung 1b cost is moderate | Medium-high | Becomes complete cheaply if the prepared PMIC LED-class pulse moves the intended actuator; otherwise needs the narrow RT6010 backend |
 
 ## Q2 Observed Evidence — Glyph
 
@@ -425,13 +429,21 @@ The current plan's evdev shortcut is closed. `product/input-evdev` can still
 deliver the tap trigger, but it cannot send `FF_RUMBLE` to the selected haptic
 driver. Schedule rung 1b as a separate moderate implementation:
 
-1. acquire or confirm a KMI-matched `hapticdrv.ko` and its bus suppliers;
+1. use the acquired exact-build `hapticdrv.ko` and its bus suppliers;
 2. inventory the bound RT6010 sysfs/misc nodes and the generic PMIC `vibrator`
    LED-class node;
 3. test whether the generic PMIC node moves the intended actuator;
 4. otherwise add a narrow native RT6010 control backend; and
 5. validate one short waveform or a stock preset/config combination in an
    attended run, then trigger it on the same rung-1 tap.
+
+The acm-163-derived artifact
+`bootimg-exactphone-n-silver-haptic-text-from-acm163-170` implements steps
+1–3 as one attended discriminator: it installs the exact-build RT6010 and QPNP
+fallback modules, inventories both interfaces, and attempts one 20 ms fallback
+pulse only after the genuine tap commits. It does not call the RT6010
+`activate=101` diagnostic, which forces an unsuitable five-second activation.
+A physical click still has to be observed.
 
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
@@ -455,9 +467,10 @@ condition.
 
 Static collection, highest value first:
 
-1. Exact `vendor_dlkm_a` from installed build `2601281407`, with image hash,
-   `hapticdrv.ko` and `leds-aw20144.ko` hashes, `.modinfo`, `modules.dep`, and
-   `modules.load` positions.
+1. Complete the exact `vendor_dlkm_a` inventory from installed build
+   `2601281407`. `hapticdrv.ko` has now been acquired and hashed; the remaining
+   high-value closure is `leds-aw20144.ko`, image provenance, `.modinfo`,
+   `modules.dep`, and the two modules' load positions.
 2. Metadata-only inventory of the matching vendor filesystem for
    `haptic_config.bin`, `100_Haptic.bin` through `105_Haptic.bin`, and the five
    AW20144 effect filenames: paths, sizes, hashes, labels, and firmware request

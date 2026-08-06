@@ -5,7 +5,7 @@ use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,7 +20,7 @@ use exact_native_worker::{
     ExternalRootSession, ExternalRootSessionConfig, ExternalRootViewport, RootKind,
     RUST_FIXTURE_ID,
 };
-use expose_backend_headless::{HeadlessBackend, TextRasterizer};
+use expose_backend_headless::{HeadlessBackend, TextRasterizer, EXPOSURE_SANS_EMBEDDED_BYTES};
 #[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
 use expose_exact_adapter::{
@@ -56,6 +56,14 @@ const TOUCH_EVDEV_ENV: &str = "EXPOSE_TOUCH_EVDEV";
 #[cfg(target_os = "linux")]
 const TOUCH_EVDEV_NAME_ENV: &str = "EXPOSE_TOUCH_EVDEV_NAME";
 const TEXT_RASTERIZER_ENV: &str = "EXPOSE_TEXT_RASTERIZER";
+#[cfg(target_os = "linux")]
+const HAPTIC_MODE_ENV: &str = "EXPOSE_HAPTIC_MODE";
+#[cfg(target_os = "linux")]
+const QPNP_VIBRATOR_LDO_MODE: &str = "qpnp-vibrator-ldo";
+#[cfg(target_os = "linux")]
+const QPNP_VIBRATOR_LDO_MODULE: &str = "leds_qpnp_vibrator_ldo";
+#[cfg(target_os = "linux")]
+const QPNP_VIBRATOR_PULSE_MS: u64 = 20;
 #[cfg(target_os = "linux")]
 const TOUCH_SWAP_AXES_ENV: &str = "EXPOSE_TOUCH_SWAP_AXES";
 #[cfg(target_os = "linux")]
@@ -746,6 +754,220 @@ fn touch_timeout_failure(diagnostics: &TouchWaitDiagnostics, started: Instant) -
     let marker = diagnostics.timeout_marker(started.elapsed());
     emit_stage0_marker(&marker);
     format!("touch evdev wait timed out; {marker}")
+}
+
+// The selected RT6010 path has no evdev force-feedback node. Rung 1b starts
+// with the board's separately described QPNP vibrator-LDO as a conservative
+// discriminator: one low-valued, 20 ms LED-class pulse, only after Exact has
+// accepted the real pointer action. The exact driver module is verified from
+// the sysfs driver symlink before any write.
+// @ref LLP 0157#1-tappable-counter-with-haptic-feedback — feedback fires only
+// after the same real tap has crossed Exact's authenticated acceptance barrier.
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+enum Stage0Haptic {
+    Disabled,
+    Unavailable {
+        reason: String,
+    },
+    Armed {
+        led_name: String,
+        brightness_path: PathBuf,
+    },
+    PulseComplete {
+        led_name: String,
+        brightness_path: PathBuf,
+    },
+}
+
+#[cfg(target_os = "linux")]
+impl Stage0Haptic {
+    fn prepare(stage0_noncredit: bool) -> Result<Self> {
+        let Some(mode) = env::var_os(HAPTIC_MODE_ENV) else {
+            return Ok(Self::Disabled);
+        };
+        if !stage0_noncredit {
+            return Err(format!(
+                "{HAPTIC_MODE_ENV} is restricted to stage0 noncredit runs"
+            ));
+        }
+        if mode != QPNP_VIBRATOR_LDO_MODE {
+            return Err(format!(
+                "{HAPTIC_MODE_ENV} must be {QPNP_VIBRATOR_LDO_MODE}, got {mode:?}"
+            ));
+        }
+
+        let leds_root = Path::new("/sys/class/leds");
+        let entries = match fs::read_dir(leds_root) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let reason = "led-class-absent".to_owned();
+                emit_stage0_marker(&format!(
+                    "haptic=unavailable mode={QPNP_VIBRATOR_LDO_MODE} reason={reason}"
+                ));
+                return Ok(Self::Unavailable { reason });
+            }
+            Err(error) => return Err(format!("cannot enumerate {}: {error}", leds_root.display())),
+        };
+
+        let mut candidates = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|error| format!("cannot enumerate LED class: {error}"))?;
+            let path = entry.path();
+            let brightness_path = path.join("brightness");
+            if !brightness_path.is_file() {
+                continue;
+            }
+            let module_path = match fs::canonicalize(path.join("device/driver/module")) {
+                Ok(path) => path,
+                Err(_) => continue,
+            };
+            if module_path.file_name().and_then(|name| name.to_str())
+                != Some(QPNP_VIBRATOR_LDO_MODULE)
+            {
+                continue;
+            }
+            let led_name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "QPNP vibrator LED class name is not UTF-8".to_owned())?;
+            candidates.push((led_name, brightness_path));
+        }
+
+        if candidates.is_empty() {
+            let reason = "exact-driver-node-absent".to_owned();
+            emit_stage0_marker(&format!(
+                "haptic=unavailable mode={QPNP_VIBRATOR_LDO_MODE} reason={reason}"
+            ));
+            return Ok(Self::Unavailable { reason });
+        }
+        if candidates.len() != 1 {
+            return Err(format!(
+                "QPNP vibrator discovery is ambiguous: {} exact-driver nodes",
+                candidates.len()
+            ));
+        }
+        let (led_name, brightness_path) = candidates.remove(0);
+        let led_root = brightness_path
+            .parent()
+            .ok_or_else(|| "QPNP vibrator brightness path has no parent".to_owned())?;
+        let max_brightness = fs::read_to_string(led_root.join("max_brightness"))
+            .map_err(|error| format!("cannot read QPNP max_brightness: {error}"))?
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| "QPNP max_brightness is not an integer".to_owned())?;
+        if max_brightness == 0 {
+            return Err("QPNP max_brightness is zero".into());
+        }
+        let current_brightness = fs::read_to_string(&brightness_path)
+            .map_err(|error| format!("cannot read QPNP brightness: {error}"))?
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| "QPNP brightness is not an integer".to_owned())?;
+        if current_brightness != 0 {
+            return Err(format!(
+                "QPNP vibrator must be idle before arming, got brightness {current_brightness}"
+            ));
+        }
+
+        emit_stage0_marker(&format!(
+            "haptic=armed mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1 max_brightness={max_brightness}",
+            compact_marker_text(&led_name),
+        ));
+        Ok(Self::Armed {
+            led_name,
+            brightness_path,
+        })
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<()> {
+        let Self::Armed {
+            led_name,
+            brightness_path,
+        } = self
+        else {
+            return Ok(());
+        };
+        emit_stage0_marker(&format!(
+            "haptic=pulse-begin mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1",
+            compact_marker_text(led_name),
+        ));
+        fs::write(&*brightness_path, b"1\n")
+            .map_err(|error| format!("cannot start QPNP vibrator pulse: {error}"))?;
+        thread::sleep(Duration::from_millis(QPNP_VIBRATOR_PULSE_MS));
+        fs::write(&*brightness_path, b"0\n")
+            .map_err(|error| format!("cannot stop QPNP vibrator pulse: {error}"))?;
+        let readback = fs::read_to_string(&*brightness_path)
+            .map_err(|error| format!("cannot read back stopped QPNP vibrator: {error}"))?;
+        if readback.trim() != "0" {
+            return Err(format!(
+                "QPNP vibrator stop readback is not zero: {:?}",
+                readback.trim()
+            ));
+        }
+
+        emit_stage0_marker(&format!(
+            "haptic=pulse-complete mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1 stop_readback=0",
+            compact_marker_text(led_name),
+        ));
+        *self = Self::PulseComplete {
+            led_name: led_name.clone(),
+            brightness_path: brightness_path.clone(),
+        };
+        Ok(())
+    }
+
+    fn report(&self) -> Value {
+        match self {
+            Self::Disabled => json!({"mode": "off", "status": "disabled"}),
+            Self::Unavailable { reason } => json!({
+                "mode": QPNP_VIBRATOR_LDO_MODE,
+                "reason": reason,
+                "status": "unavailable"
+            }),
+            Self::Armed {
+                led_name,
+                brightness_path,
+            } => json!({
+                "brightness_path": brightness_path,
+                "led_name": led_name,
+                "mode": QPNP_VIBRATOR_LDO_MODE,
+                "pulse_ms": QPNP_VIBRATOR_PULSE_MS,
+                "status": "armed-no-pulse"
+            }),
+            Self::PulseComplete {
+                led_name,
+                brightness_path,
+            } => json!({
+                "brightness": 1,
+                "brightness_path": brightness_path,
+                "led_name": led_name,
+                "mode": QPNP_VIBRATOR_LDO_MODE,
+                "pulse_ms": QPNP_VIBRATOR_PULSE_MS,
+                "status": "pulse-complete",
+                "stop_readback": 0
+            }),
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+#[derive(Debug)]
+struct Stage0Haptic;
+
+#[cfg(not(target_os = "linux"))]
+impl Stage0Haptic {
+    fn prepare(_stage0_noncredit: bool) -> Result<Self> {
+        Ok(Self)
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    fn report(&self) -> Value {
+        json!({"mode": "off", "status": "disabled"})
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -2359,6 +2581,22 @@ fn run_automated_transaction(
     stage0_noncredit: bool,
     noncredit_marker: Option<&NoncreditImageMarker>,
 ) -> Result<()> {
+    let text_rasterizer = selected_text_rasterizer()?;
+    let text_rasterizer_name = match text_rasterizer {
+        TextRasterizer::Fixture5x7 => "fixture-5x7",
+        TextRasterizer::ExposureSans => "exposure-sans",
+    };
+    if stage0_noncredit {
+        emit_stage0_marker(&format!(
+            "text=rasterizer-selected mode={text_rasterizer_name} embedded_font_bytes={}",
+            if text_rasterizer == TextRasterizer::ExposureSans {
+                EXPOSURE_SANS_EMBEDDED_BYTES
+            } else {
+                0
+            },
+        ));
+    }
+    let mut haptic = Stage0Haptic::prepare(stage0_noncredit)?;
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
     if initial_candidate.projection.ownership != SESSION_A_OWNER
@@ -2499,6 +2737,7 @@ fn run_automated_transaction(
 
     let update_frame = require_backend_parity_frame(adapter)?;
     let update_hash = update_frame.sha256_hex();
+    haptic.pulse_after_commit()?;
     if let Some(proof) = drm.as_deref_mut() {
         proof.present_and_prove("count-1", &update_frame)?;
     }
@@ -2544,6 +2783,15 @@ fn run_automated_transaction(
         "llp_0143_credited_admission": false,
         "pinned_real_producer_host_credit": false,
         "retroactive_credit_permitted": false,
+        "haptic": haptic.report(),
+        "text_rasterizer": {
+            "embedded_font_bytes": if text_rasterizer == TextRasterizer::ExposureSans {
+                EXPOSURE_SANS_EMBEDDED_BYTES
+            } else {
+                0
+            },
+            "mode": text_rasterizer_name
+        },
         "session": {
             "action_receipt": action_receipt_json(&receipt),
             "executable": worker_program,

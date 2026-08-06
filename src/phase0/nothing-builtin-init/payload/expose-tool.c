@@ -5236,7 +5236,8 @@ struct expose_child_outcome {
 static int run_bounded_stage0_program(const char *program, char *const argv[],
         const char *stdout_path, const char *stderr_path,
         unsigned int timeout_seconds, const char *touch_name,
-        const char *touch_wait_seconds, struct expose_child_outcome *outcome) {
+        const char *touch_wait_seconds, const char *text_rasterizer,
+        const char *haptic_mode, struct expose_child_outcome *outcome) {
     pid_t pid;
     int stdout_fd = -1;
     int stderr_fd = -1;
@@ -5310,6 +5311,22 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                     _exit(126);
                 }
             }
+            (void)unsetenv("EXPOSE_TEXT_RASTERIZER");
+            if (text_rasterizer != 0 &&
+                    setenv("EXPOSE_TEXT_RASTERIZER", text_rasterizer, 1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 Exact text-rasterizer environment failed errno=%d\n",
+                    errno);
+                _exit(126);
+            }
+            (void)unsetenv("EXPOSE_HAPTIC_MODE");
+            if (haptic_mode != 0 &&
+                    setenv("EXPOSE_HAPTIC_MODE", haptic_mode, 1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 Exact haptic environment failed errno=%d\n",
+                    errno);
+                _exit(126);
+            }
         }
         execv(program, argv);
         dprintf(STDERR_FILENO, "stage0 exec failed program=%s errno=%d\n",
@@ -5362,7 +5379,7 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
 // hold are fixed so a recipe cannot turn this into a general exec primitive.
 // @ref LLP 0151#routine-successor-transaction-binding - the runtime markers
 // retain the stage0/noncredit claim boundary of the D3 predecessor.
-static int cmd_run_exact_drm_touch(int line_number, char **argv) {
+static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     static const char drm_probe[] = "/expose-drm-probe";
     static const char exact_host[] = "/expose-exact-native-host-gate";
     static const char drm_node[] = "/dev/dri/card0";
@@ -5373,6 +5390,8 @@ static int cmd_run_exact_drm_touch(int line_number, char **argv) {
         "/tmp/expose-control/exact-touch-output.txt";
     const char *label = argv[0];
     const char *touch_name = argv[1];
+    const char *text_rasterizer = argc >= 4 ? argv[3] : 0;
+    const char *haptic_mode = argc >= 5 ? argv[4] : 0;
     size_t touch_wait;
     char touch_wait_text[32];
     char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
@@ -5413,13 +5432,30 @@ static int cmd_run_exact_drm_touch(int line_number, char **argv) {
     (void)input_ensure_event_nodes();
     (void)payload_acm_ensure();
 
-    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=45 force=0",
-        line_number, label, touch_name, touch_wait);
-    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=45 force=0",
-        label, touch_name, touch_wait);
+    if (text_rasterizer != 0 &&
+            strcmp(text_rasterizer, "fixture-5x7") != 0 &&
+            strcmp(text_rasterizer, "exposure-sans") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=text_rasterizer",
+            line_number);
+        return -1;
+    }
+    if (haptic_mode != 0 &&
+            strcmp(haptic_mode, "qpnp-vibrator-ldo") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=haptic_mode",
+            line_number);
+        return -1;
+    }
+    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=45 force=0 text_rasterizer=%s haptic_mode=%s",
+        line_number, label, touch_name, touch_wait,
+        text_rasterizer != 0 ? text_rasterizer : "default",
+        haptic_mode != 0 ? haptic_mode : "off");
+    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=45 force=0 text_rasterizer=%s haptic_mode=%s",
+        label, touch_name, touch_wait,
+        text_rasterizer != 0 ? text_rasterizer : "default",
+        haptic_mode != 0 ? haptic_mode : "off");
 
     if (run_bounded_stage0_program(drm_probe, probe_argv, profile_path,
-                probe_stderr, 20, 0, 0, &probe_outcome) != 0 ||
+                probe_stderr, 20, 0, 0, 0, 0, &probe_outcome) != 0 ||
             stat(profile_path, &profile_stat) != 0 ||
             !S_ISREG(profile_stat.st_mode) || profile_stat.st_size == 0) {
         kmsgf("event=payload_drm_probe_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
@@ -5436,7 +5472,8 @@ static int cmd_run_exact_drm_touch(int line_number, char **argv) {
     (void)input_ensure_event_nodes();
     if (run_bounded_stage0_program(exact_host, exact_argv, exact_output,
                 exact_output, (unsigned int)(touch_wait + 150), touch_name,
-                touch_wait_text, &exact_outcome) != 0) {
+                touch_wait_text, text_rasterizer, haptic_mode,
+                &exact_outcome) != 0) {
         kmsgf("event=payload_exact_drm_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
             line_number, label, exact_outcome.timed_out,
             exact_outcome.status, exact_outcome.signal_number, errno);
@@ -21936,8 +21973,9 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "wait-path-required") == 0 && argc == 3) {
         return cmd_wait_path_required(line_number, argv);
     }
-    if (strcmp(command, "run-exact-drm-touch") == 0 && argc == 3) {
-        return cmd_run_exact_drm_touch(line_number, argv);
+    if (strcmp(command, "run-exact-drm-touch") == 0 &&
+            (argc == 3 || argc == 4 || argc == 5)) {
+        return cmd_run_exact_drm_touch(line_number, argc, argv);
     }
     if (strcmp(command, "write-file-text") == 0 && argc == 3) {
         return cmd_write_file_text(line_number, argv);

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Expose OS - attended N-SILVER real-touch run from the acm-163 lineage.
 #
-# @ref LLP 0126#nothing-phone-4a-pro-fleet — every phone command is pinned to
+# @ref LLP 0126#nothing-phone-fleet — every phone command is pinned to
 # N-SILVER's immutable serial and the session owns one filesystem lock.
 # @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the owner supplies
 # exactly one bare-finger tap only after live telemetry says touch=waiting.
@@ -15,7 +15,7 @@ EXPECTED_SLOT="_a"
 EXPECTED_IMAGE_SHA256="d14a2a7a5144a93139a0b281d41d6c5edff347c7f53f9243a3f39b9f5baf06eb"
 RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-real-touch}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
-LOCK_PATH="$RUN_ROOT/n-silver-phone.lock"
+LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 EVIDENCE_ROOT="$RUN_ROOT/runs/$STAMP"
 ACM_PID=""

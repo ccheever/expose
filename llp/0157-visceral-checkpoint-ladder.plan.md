@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-06 (rung 1 completed with a real N-SILVER finger tap)
+**Revised:** 2026-08-06 (rung 1 complete; combined rungs 1b/2 attended artifact prepared)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -141,16 +141,23 @@ tap. The optional request for `focaltech_ts_fw_boe.bin` failed, but did not
 prevent input. The mismatched display-module archive remains a claim boundary,
 not a blocker to this N-SILVER developer result.
 
-Haptics rides along. The Nothing haptics part is **uninventoried** — LLP 0122
-records only "a later vendor haptics `bootargs:` echo" (Pixel's is identified
-as Cirrus CS40L26). Expect a split: a basic buzz through in-kernel force
-feedback (`FF_RUMBLE` on an evdev node) is plausibly cheap; the tuned waveform
-library is one of exactly two subsystems LLP 0156 found to be genuinely Tier 4
-island-eligible, which makes haptics the natural low-stakes place to exercise
-that apparatus later, if ever.
+The haptics inventory is now complete enough for the first attended
+discriminator. The selected actuator is an ICSense RT6010 at I2C address
+`0x5f`, driven by `hapticdrv.ko`; it does not expose evdev force feedback. The
+exact `2601281407` module is available. The same DT also describes a generic
+QPNP vibrator-LDO fallback whose exact-build module exposes a kernel LED-class
+brightness path, but whether that fallback is physically routed to the
+actuator is unproved.
 
-First action: inventory the haptics and Glyph parts and resolve the `fts_ts`
-module question, before committing to rungs 1 and 3.
+**Rung 1b artifact prepared 2026-08-06.** The combined acm-163-derived image
+`bootimg-exactphone-n-silver-haptic-text-from-acm163-170` installs both
+exact-build haptic modules. After and only after the real tap is committed by
+Exact, the host attempts one bounded 20 ms QPNP LED-class pulse. It verifies
+the sysfs node belongs to `leds_qpnp_vibrator_ldo`, requires an idle zero
+readback before arming, and requires a zero stop readback. If the exact node is
+absent, it emits `haptic=unavailable` rather than claiming success. Rung 1b
+remains incomplete until the owner attends the run and physically feels a
+short click or buzz; a software `pulse-complete` marker alone is not credit.
 
 ### 2. Real text
 
@@ -185,6 +192,13 @@ trusted-font Latin UI target and does not revise LLP 0006's eventual
 FreeType/HarfBuzz/Skia direction. Host specimens live under
 `docs/text-rasterization-samples/`. Rung 2 remains unobserved on a phone until
 an attended run shows that output on the panel.
+
+**Rung 2 artifact prepared 2026-08-06.** The same acm-163-derived image selects
+`EXPOSE_TEXT_RASTERIZER=exposure-sans` for the Exact child and emits the
+selected mode plus embedded-font byte count before presenting Count:0. The
+attended runner checks the machine marker, while the owner still confirms the
+visible labels are ordinary curved glyphs. No phone was contacted during
+preparation.
 
 ### 3. Glyph
 

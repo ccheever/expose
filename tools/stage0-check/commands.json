@@ -1413,14 +1413,16 @@
       "arity": {
         "kind": "exact",
         "values": [
-          3
+          3,
+          4,
+          5
         ]
       },
       "dest_arg": null,
       "dest_kind": "write",
       "hidden_dest": true,
       "length_arg": null,
-      "note": "runs only fixed DRM-probe and Exact binaries; atomic DRM commits are volatile device mutation",
+      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text and QPNP haptic modes add volatile device mutation",
       "numeric_args": [
         2
       ],
