@@ -21,7 +21,13 @@ measured minutes before the candidates:
 `fastboot boot` returned `2 OKAY` in every case, so the bootloader accepted
 each image. The failure is after handoff and before any userspace evidence.
 
-**The fault is not `noncredit_init`.** The image fails with and without it.
+**Correction (same day):** the "bypassed" row above is wrong. The Nothing
+bootloader **ignores `fastboot --cmdline`**. Proven by booting the golden image
+with an override setting `expose.probe=CMDLINE-OVERRIDE-PROBE`: it booted
+normally (39,955 bytes) and reported its own embedded tag,
+`exactphone-n-silver-rust-drm-sgm-force`. The override never took effect, so
+both zero-byte rows are the same test run twice and `noncredit_init` was never
+bypassed. It remains a live suspect — now the leading one.
 
 ## The methodology defect, and what it invalidated
 
@@ -64,10 +70,32 @@ not, and re-measuring it is what exposed the whole problem.
 - one verdict file written by the script itself, so the result does not depend
   on when an operator polls.
 
-## Where the evidence points
+## The kernel is exonerated
 
-The golden image boots; ours does not, with or without our init. The largest
-difference between them is the kernel: `acm-163`'s reviewed build tuple does
+Both kernels carry `CONFIG_IKCONFIG`, so their configurations were extracted
+and diffed directly, with no device involved. They are 7,751 lines each and
+differ in exactly four settings:
+
+| Setting | Golden | Ours | Assessment |
+| --- | --- | --- | --- |
+| `CONFIG_PAHOLE_VERSION` | 125 | 130 | build tool version, harmless |
+| `CONFIG_INITRAMFS_SOURCE` | acm-163 staging path | our staging path | expected |
+| `CONFIG_INITRAMFS_ROOT_UID` | 0 | 1000 | different inputs, same result |
+| `CONFIG_INITRAMFS_ROOT_GID` | 0 | 1000 | as above |
+
+The ownership pair is not a defect: the golden's staging directory was
+root-owned so `0` was already correct for it, while ours is built by an
+unprivileged user so `1000` is the value that maps our files to root. The
+structural comparison confirms our image's entries land at uid 0.
+
+**The `acm-151` config substitution is therefore sound**, and the kernel is not
+the cause. That was the leading hypothesis and the expensive one.
+
+## Superseded: where the evidence appeared to point
+
+The reasoning below was written before the config diff and the
+cmdline-override test. It is retained because the retraction is the useful
+part. The largest difference between the images was believed to be the kernel: `acm-163`'s reviewed build tuple does
 not survive anywhere in the fleet, so ours was built from the **`acm-151`
 config substitution** (see
 [the build record](./nothing-rung1-noncredit-image-build-record.md)).
