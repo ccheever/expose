@@ -44,11 +44,15 @@ expose.module_load_ordered_count=<decimal>
 The generated `noncredit-diagnostic-evidence.json` repeats the same facts and
 binds them to the final image digest; `declared-inputs.manifest.json` preserves
 the exact raw manifest bytes whose SHA is in the image. The dedicated
-`noncredit_init.c` PID-1
-shim validates/announces the compiled identities before module insertion, then
-execs `/expose-init-runtime`. The stage0 recipe re-emits the raw marker and
-module-list result over its evidence channel, and the Exact payload strictly
-parses the embedded JSON and prints the same claim ceiling before it opens DRM.
+`noncredit_init.c` PID-1 shim brings up its own CDC ACM evidence gadget before
+validation, validates/announces the compiled identities, loads the declared
+modules, then execs `/expose-init-runtime`. The runtime adopts that exact
+pre-bound gadget, so the operator keeps one continuous ACM capture across
+handoff. A pre-handoff refusal is repeated over the shim-owned endpoint before
+reboot, so failure evidence does not depend on the runtime being reached. The
+stage0 recipe re-emits the raw marker and module-list result over its evidence
+channel, and the Exact payload strictly parses the embedded JSON and prints the
+same claim ceiling before it opens DRM.
 
 ## Commands
 
@@ -133,9 +137,17 @@ metadata allowlist: `modules.alias`, `modules.blocklist`, `modules.dep`,
 `modules.load`, and `modules.softdep`. Those metadata files are inputs but are
 not module-load rows. The assembler binds the list digest/count into the
 marker, boot arguments, and evidence. `/expose-rc` must emit the marker first
-and invoke `load-noncredit-module-list` second. That loader stops at the first
-malformed/missing module or kernel refusal, records filename, module name, and
-errno, and calls `finit_module` only with flags `0`.
+and invoke `load-noncredit-module-list` second. PID 1 defaults to the four-pass
+retry behavior proven by D3. Only `ENOENT` returned by `finit_module` is treated
+as a potentially missing supplier and deferred; a full pass with no progress
+fails. Invalid input and every other kernel refusal fail immediately. In
+particular, `ENOEXEC`, `ELIBBAD`, `ENOKEY`, `EKEYREJECTED`, and `EBADMSG` are
+recorded as identity refusals. Linux reports symbol-version failures through
+an `EINVAL` class that is not cleanly distinguishable here from invalid module
+parameters/format, so the shim conservatively records that whole class as a
+hard `identity-or-parameter-refusal`. Every call to `finit_module` keeps flags
+exactly `0`; no retry path enables force-loading or ignore-vermagic/modversion
+flags.
 
 ## Structural equivalence
 
@@ -176,7 +188,8 @@ PYTHONDONTWRITEBYTECODE=1 \
   python3 tools/noncredit-boot-assembler/test_noncredit_boot_assembler.py
 ```
 
-Fixtures cover raw and embedded-gzip initramfs extraction, comparison metadata
+Fixtures cover the shim's multi-pass/errno/flags-zero and early-ACM source
+contract, raw and embedded-gzip initramfs extraction, comparison metadata
 handling, exact and narrow scoped explanation accounting, required mount-point
 directory readback, duplicate-key rejection, the fixed
 modprobe-metadata allowlist (with arbitrary module-root files still rejected),

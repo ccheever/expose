@@ -1000,5 +1000,59 @@ class AssemblerTests(unittest.TestCase):
                 TOOL.load_json(path)
 
 
+class NoncreditInitSourceContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source = (
+            TOOL_PATH.with_name("noncredit_init.c").read_text(encoding="utf-8")
+        )
+
+    def test_loader_retries_only_missing_supplier_refusals(self) -> None:
+        source = self.source
+        self.assertIn("#define EXPOSE_NONCREDIT_MODULE_LOAD_PASSES 4", source)
+        self.assertIn("saved_errno == ENOENT", source)
+        self.assertIn("failure_class=missing-supplier", source)
+        self.assertIn("retryable=1", source)
+        self.assertIn("reason=no-progress", source)
+        self.assertIn("failure_class = \"identity-refusal\"", source)
+        self.assertIn("failure_class = \"identity-or-parameter-refusal\"", source)
+        self.assertIn("retryable=0", source)
+        build_runner = (
+            REPOSITORY_ROOT / "tools/run-nothing-rung1-unattended-build.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn("-DEXPOSE_NONCREDIT_MODULE_LOAD_PASSES=4", build_runner)
+
+    def test_loader_never_force_loads(self) -> None:
+        calls = [
+            line.strip()
+            for line in self.source.splitlines()
+            if "SYS_finit_module" in line
+        ]
+        self.assertEqual(len(calls), 1)
+        self.assertRegex(calls[0], r"SYS_finit_module, module_fd, arguments, 0\);")
+        self.assertNotIn("MODULE_INIT_IGNORE_", self.source)
+
+    def test_failure_evidence_precedes_marker_and_runtime(self) -> None:
+        source = self.source
+        main = source[source.index("int main(void)") :]
+        prepare = main.index("prepare_acm_evidence()")
+        marker = main.index("validate_and_announce_marker()")
+        runtime = main.index("execve(RUNTIME_PATH")
+        self.assertLess(prepare, marker)
+        self.assertLess(marker, runtime)
+        self.assertIn("if (acm_fd >= 0)", source)
+        self.assertIn("evidence=cdc-acm", source)
+        self.assertIn("ACM_TERMINAL_REPEATS 40", source)
+        self.assertIn('#define ACM_GADGET_ROOT "/config/usb_gadget/expose"', source)
+        self.assertNotIn("release_acm_evidence()", main)
+
+        runtime = (
+            REPOSITORY_ROOT
+            / "src/phase0/nothing-builtin-init/expose-init.c"
+        ).read_text(encoding="utf-8")
+        self.assertIn("stage0_adopt_prebound_acm_gadget", runtime)
+        self.assertIn("result=adopted_prebound", runtime)
+
+
 if __name__ == "__main__":
     unittest.main()

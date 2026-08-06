@@ -3,10 +3,11 @@
 **Date:** 2026-08-05
 **Lane:** N-SILVER (owner decision, LLP 0157 §Owner decisions — not the credited
 `N-CLEAR` lane)
-**Status:** **FROZEN** — cycle 4 returned unqualified **`READY`** for the third
-image tuple. This is a review-frozen build record, not a device execution or
-pass record; all attended re-attestation, fresh-identity, and ledger-closure
-gates remain live.
+**Status:** **FAILED HISTORICAL TUPLE — REBUILD/REBIND REQUIRED.** Cycle 4
+returned unqualified **`READY`** for the third image tuple, but the 2026-08-06
+attended boot returned to the bootloader in about 15 seconds without exposing
+CDC ACM. The source/image/profile freeze is reopened and independent profile
+review is **UNSATISFIED** pending a replacement tuple.
 
 This records the latest boot image assembled for [LLP 0157](../llp/0157-visceral-checkpoint-ladder.plan.md)
 rung 1, "tap the counter with a real finger." It was produced by
@@ -56,6 +57,17 @@ the first void tuple. After that operator-layer drift was repaired and a
 profile/runbook/build-record equality check was added, cycle 4 examined the
 exact third tuple and returned unqualified **`READY`**.
 
+The attended run exposed a deeper defect outside the payload branches cycle 4
+reviewed. `noncredit_init.c` traversed the recovered 171-entry D3 list once and
+returned to the bootloader on the first `finit_module` refusal. The D3 init
+that established the golden behavior traversed that same dependency-sensitive
+list in four retry passes. The list is therefore valid under supplier retry,
+not a strict dependency order. Because the shim also gated the runtime that
+created CDC ACM, its kmsg/pmsg-only terminal reason was invisible to the host.
+The replacement source uses conservative multi-pass loading and a shim-owned
+pre-validation ACM failure channel; this record cannot bind those new bytes
+until a replacement image exists.
+
 ## Frozen-candidate artifact
 
 | Field | Value |
@@ -81,7 +93,7 @@ exact third tuple and returned unqualified **`READY`**.
 | Comparison policy | `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
 | Ledger implementation | `89ade1cae60d6ebcfae55348580a80c2da045057d9163f6ac36aed6fec9eee80` |
 | Comparison result | `equivalent=false`; 193 explained; 13 unexplained; 0 unused |
-| Independent profile review | **SATISFIED — cycle 4 returned unqualified `READY` for Expose `76229b88365e80fa2e134c667df377c4638d9fcf` and image SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3`; transcript: [`tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md)** |
+| Independent profile review | **UNSATISFIED — cycle 4 remains the historical review of this failed tuple; the replacement loader/image/profile binding requires a new independent review. Transcript: [`tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md`](../tools/llp0151/n-silver-rung1-exact-touch-v1/reviews/cycle-4.md)** |
 
 ## Independent review record
 
@@ -175,7 +187,7 @@ Two properties of the report worth preserving:
 
 ## What the comparison caught
 
-Three defects that would have reached a device:
+Four defects that reached or would have reached a device:
 
 1. **Missing `/dev`, `/proc`, `/sys`.** Stage0 mounts devtmpfs, procfs and
    sysfs; mounting onto a nonexistent directory fails quietly. On device this
@@ -188,14 +200,20 @@ Three defects that would have reached a device:
 3. **The wrong signing certificate.** `acm-151`'s generated key was initially
    supplied where the stock trusted cert belongs. That builds cleanly and then
    refuses every vendor module on device.
+4. **Single-pass loading plus gated evidence.** The executed shim aborted on a
+   retryable supplier miss in a list proven only under multi-pass loading, then
+   wrote the reason solely to kmsg/pmsg while gating the runtime-owned ACM
+   endpoint. The phone returned to the bootloader with no host-readable reason.
 
 ## Limits
 
 - **N-SILVER, not credited.** LLP 0151 pixel credit requires `N-CLEAR`.
 - **No item-12 qualification claim.** The image asserts this positively in
   `/expose-noncredit-image.json` and in its own name.
-- **Not device-verified.** Nothing here proves the image boots, that `ft3683g`
-  binds, or that touch reports. That is what the attended run tests.
+- **Device attempt failed before handoff.** `fastboot boot` reported success,
+  then the phone returned to the bootloader in about 15 seconds. No ACM node
+  appeared, so the run produced no operator-readable reason and never reached
+  touch observation.
 - **Build provenance is `2603231635` against an installed `2601281407`**, the
   same transfer assumption carried by the FocalTech and haptics findings.
 - **The image bytes and structural-comparison report are off-repository.** A
@@ -205,10 +223,7 @@ Three defects that would have reached a device:
   aggregator for its device-lane `test-*.sh` scripts, so
   `scripts/test-n-silver-rung1-profile-pins.sh` is not wired into one. Cycle 4
   ran it directly and it passed.
-- **The LLP 0151 successor profile is frozen, not executed.** Its rejected
-  images, frozen tuple, safety, evidence, fresh-identity, and profile-only
-  closure bindings are recorded at
-  `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`. The attended
-  re-attestation, fresh runtime identities, bounded phone interaction, and
-  ledger closure remain live gates; this build record satisfies none of them
-  ahead of time.
+- **The LLP 0151 successor profile is no longer frozen for execution.** Its
+  old tuple remains historical evidence at
+  `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`; rebuild, identity
+  rebinding, structural comparison, and independent review are live gates.

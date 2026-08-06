@@ -932,6 +932,7 @@ leaf_body() {
         "-DEXPOSE_NONCREDIT_MODULE_LIST_SHA256=\"$d3_sha\"" \
         "-DEXPOSE_NONCREDIT_MODULE_COUNT=$d3_count" \
         "-DEXPOSE_NONCREDIT_MODULE_SIG_PROTECT=$module_sig_protect_int" \
+        -DEXPOSE_NONCREDIT_MODULE_LOAD_PASSES=4 \
         -o "$ARTIFACT_DIR/expose-init" \
         "$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_init.c"
 

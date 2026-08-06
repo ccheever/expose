@@ -4,11 +4,14 @@ This directory defines the LLP 0151 routine-successor profile
 `n-silver-rung1-exact-touch-v1` for one attended, noncredit rung-1 touch run.
 Three built images and their structural comparisons exist. The first two image
 tuples are **void** for distinct findings from two independent reviews. The
-third tuple incorporates the loader fix. The fourth independent review examined
-that exact tuple and returned unqualified **`READY`**, so this profile is now
-**frozen for the bounded attended procedure below**. Frozen means the reviewed
-profile, source, image identity, runbook, ledger, and claim ceiling may no
-longer drift; it does not mean the procedure has been executed or passed.
+third tuple incorporated the then-known loader fix. The fourth independent
+review examined that exact tuple and returned unqualified **`READY`**. The
+2026-08-06 attended boot then returned to the bootloader in about 15 seconds
+without ever exposing CDC ACM. Source diagnosis found that the PID-1 shim made
+one strict pass over a 171-entry list whose D3 predecessor required retry
+passes. That executed tuple is now a failed historical artifact, not a frozen
+candidate that may be reused. The profile must be rebound to a rebuilt image
+and independently reviewed again.
 Owner review of the comparison delta is a required semantic judgment, but it is
 not a substitute for LLP 0151's named machine-reviewed-profile gate.
 
@@ -20,8 +23,8 @@ panel event, or claims N-CLEAR credit.
 
 ## Frozen-candidate tuple
 
-These identities record the third built tuple. Cycle 4 approved only this
-tuple, which is now the frozen profile identity:
+These identities record the third built tuple and the exact failed attended
+artifact. They remain historical provenance while the successor is rebuilt:
 
 | Input | Bound identity |
 | --- | --- |
@@ -40,7 +43,7 @@ tuple, which is now the frozen profile identity:
 | Structural comparison policy | SHA-256 `f8b675ab66fed4a33bce112dd50672eea4d81578168034a1589542bc702a4aad` |
 | Comparison result | `equivalent=false`; 193 explained; 13 unexplained, with the same difference-ID set the owner reviewed and accepted; 0 unused explanations |
 | Profile ledger implementation in built source | `transaction_ledger.py`; SHA-256 `89ade1cae60d6ebcfae55348580a80c2da045057d9163f6ac36aed6fec9eee80` |
-| Independent profile review | **SATISFIED — cycle 4 returned unqualified `READY` for Expose `76229b88365e80fa2e134c667df377c4638d9fcf` and image SHA-256 `5b754197b4d1b8872c7f5d035513939d61294d17c7b57fab89475105e0a4fca3`; transcript: [`reviews/cycle-4.md`](./reviews/cycle-4.md)** |
+| Independent profile review | **UNSATISFIED — cycle 4's `READY` verdict applies only to the failed historical Expose/image tuple. The loader and pre-handoff evidence-channel changes require a rebuilt image, rebound source/image/runbook identities, and a new independent review. Historical transcript: [`reviews/cycle-4.md`](./reviews/cycle-4.md)** |
 
 The image digest binds every compiled-in runtime byte, including the rebuilt
 loader that reads the embedded 54-byte, three-entry load list. The attended
@@ -199,17 +202,20 @@ None of those roots, units, nonces, evidence, hours, or the consumed slot is
 reused. The N-SILVER D3 display run is technical precedent and a golden-image
 input, not a claimed accepted-Plan slot or a substitute acceptance record.
 
-### 2. Decision, profile, and source actually run — profile binding satisfied; live run pending
+### 2. Decision, profile, and source actually run — failed tuple recorded; rebinding pending
 
 LLP 0151, the named profile, Exact commit `fc8775a…`, the two rejected
 Expose/image tuples, and the third frozen-candidate tuple are recorded above.
-Cycle 4 returned unqualified **`READY`** for the exact third tuple and binds the
-profile, source identities, runbook, ledger, and claim ceiling together. The
+Cycle 4 returned unqualified **`READY`** for the exact third tuple and bound the
+then-current profile, source identities, runbook, ledger, and claim ceiling. The
 candidate report contains exactly the same 13 unexplained difference IDs the
 owner reviewed and accepted; none was added, removed, or changed. This freezes
-the intended source and image identities; it does not claim they have been run.
-The attended preflight must still prove that the source and image presented at
-the phone equal these frozen identities, and any mismatch aborts.
+the historical source and image identities. The image was run on 2026-08-06:
+`fastboot boot` returned success, then the unit returned to the bootloader in
+about 15 seconds with no ACM node and no owner tap. The exact pre-handoff reason
+was not recoverable because both existing sinks were inaccessible to the
+operator. The successor may not run until its new source and image identities
+replace these pins everywhere and receive a fresh independent review.
 
 ### 3. Inherited re-attestation — contract satisfied; live gate pending
 
@@ -255,22 +261,15 @@ closure, and appends one fsynced terminal record.
 It closes only the named transaction/profile. It cannot close or change the
 lifecycle status of LLP 0151 or LLP 0157.
 
-## Remaining freeze gate
+## Reopened freeze gate
 
-The source remediation is committed, rebuilt, and structurally compared in the
-tuple above. Cycle 4 bound that complete tuple, the profile-specific ledger
-tool, and the attended runbook and returned unqualified **`READY`**. The
-independent-review freeze gate is therefore satisfied, and this record is
-mechanically frozen to the cycle-4 tuple.
-
-That frozen state authorizes only use of the unchanged reviewed materials for
-the bounded attended procedure. It is not an execution result and does not
-satisfy the live gates in items 3–5 ahead of time. At the phone, the operator
-must still perform the attended inherited-input and safety re-attestation,
-create fresh runtime roots, nonce, evidence, and ledger identities, execute the
-one bounded temporary boot and owner tap, and close that transaction's ledger
-from the observed outcome. Any live-gate failure aborts or fails the fresh
-transaction; it cannot be converted into a passed result by this freeze.
+Cycle 4 and the `5b754197…` image remain historical review/execution evidence,
+but they no longer satisfy the freeze gate. The gate is **UNSATISFIED** until a
+new image containing the multi-pass loader and shim-owned pre-handoff ACM
+channel is built and structurally compared; the profile, runbook, and build
+record are rebound to that source/image tuple; and a new independent review
+returns unqualified `READY`. No further attended run is authorized by the old
+freeze.
 
 ## Owner handoff at the phone
 

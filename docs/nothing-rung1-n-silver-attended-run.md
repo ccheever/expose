@@ -4,10 +4,11 @@ This is the runbook for `n-silver-rung1-exact-touch-v1`: one real finger taps
 the Exact counter on N-SILVER. It is written now so the attended session is
 validation, not live authoring.
 
-**Do not schedule the phone session yet.** The separate noncredit image and
-its structural comparison against `acm-163` are complete, and the owner has
-accepted the 13 unexplained differences. The exact final tuple still needs the
-independent machine review required by LLP 0151. See
+**Do not schedule another phone session.** The `5b754197…` image was attempted
+on 2026-08-06 and returned to the bootloader before runtime handoff, with no
+CDC ACM endpoint. The replacement image must be rebuilt, structurally
+compared, rebound across this runbook/profile/build record, and independently
+reviewed under LLP 0151. See
 `docs/nothing-rung1-n-silver-build-manifest.md` and
 `tools/llp0151/n-silver-rung1-exact-touch-v1/README.md`.
 
@@ -186,6 +187,10 @@ the bootloader on success or ordinary failure.
 2. The operator watches terminal B for these milestones, in order:
 
    ```text
+   EXPOSE_NONCREDIT event=evidence_channel channel=cdc-acm result=ready runtime_handoff_required=0
+   EXPOSE_NONCREDIT event=marker_result result=ok ...
+   EXPOSE_NONCREDIT event=module_pass_done ... pending=0 ...
+   EXPOSE_NONCREDIT event=module_list_result result=ok count=<same-declared> ... force=0 ...
    event=payload_file_chunk ... label=noncredit_image_marker ... image_class ... noncredit-diagnostic ... llp_0137_item_12_qualified ... false ...
    event=payload_noncredit_module_list_result ... result=ok count=<same-declared> errno=0 force=0 item_12_qualified=false
    event=payload_wait_path_required_done ... label=drm_panel_ready ... exists=1
@@ -197,11 +202,9 @@ the bootloader on success or ordinary failure.
    EXACTPHONE touch=waiting ... wait_seconds=90 ...
    ```
 
-   Before CDC ACM exists, the PID-1 shim also writes
-   `EXPOSE_NONCREDIT event=marker_result result=ok ...` and
-   `event=module_list_result result=ok ...` to kmsg/pmsg. Those are required in
-   retained evidence, but they are not assumed to replay into the live ACM
-   terminal.
+   The first four records come from the shim-owned ACM gadget before runtime
+   handoff. The runtime adopts the same bound gadget and `ttyGS0`, so the
+   remaining milestones continue on the same uninterrupted host capture.
 
 3. Only after `touch=waiting`, confirm that `Count: 0` and the `INCREMENT`
    button are visibly stable. Tap once near the center of `INCREMENT` with a
@@ -267,8 +270,11 @@ lifecycle status.
 
 | Last trustworthy observation | Classification | Meaning / next evidence |
 | --- | --- | --- |
-| `EXPOSE_NONCREDIT event=marker_result result=failed ...` | `noncredit-marker-invalid` | The in-artifact positive claim ceiling did not match the PID-1 shim's compiled identities. No module insertion or ordinary stage0 runtime followed. Preserve kmsg/pmsg and reject the image. |
-| `EXPOSE_NONCREDIT event=module_result ... module=<name> result=failed errno=<n> force=0` | `d3-closure-module-refused` | The named declared D3 display/USB module was missing, malformed, or refused by the kernel. This is the acknowledged build/KMI risk becoming a result. Never force-load or skip the row. |
+| Shim ACM says `event=marker_result result=failed ...`, followed by `event=terminal ... reason=marker-invalid` | `noncredit-marker-invalid` | The in-artifact positive claim ceiling did not match the PID-1 shim's compiled identities. No module insertion or ordinary stage0 runtime followed. Preserve the ACM capture and reject the image. |
+| Shim ACM says `event=module_result ... result=deferred failure_class=missing-supplier errno=2 retryable=1` | Continue observing | This is the only retryable class: `finit_module` could not yet resolve a supplier. It is legitimate D3-style retry, not force-loading and not yet terminal. |
+| Shim ACM says `event=module_result ... result=failed failure_class=identity-refusal\|identity-or-parameter-refusal ... retryable=0` | `d3-closure-module-identity-refused` | Vermagic/signature/format or symbol-version/parameter identity was refused. The latter share an `EINVAL` syscall class, so the shim conservatively fails it immediately. Never retry it as a dependency or force-load it. |
+| Shim ACM says `event=module_list_result result=failed ... reason=no-progress` | `d3-closure-missing-supplier` | A complete pass resolved no additional modules. Preserve the preceding deferred rows; the closure/list cannot reach a fixed point. |
+| Shim ACM says `event=module_result ... result=failed ... retryable=0` | `d3-closure-module-refused` | The named declared module input was malformed/missing or the kernel returned a non-retryable refusal. Never force-load or skip the row. |
 | No ACM device within 90 s | `evidence-channel-absent` | The host cannot observe the same boot. Do not tap. Let the bounded image return; inspect USB enumeration and image ACM configuration before any new transaction. |
 | `msm_drm_ready ... exists=0`, `drm_card0_ready ... exists=0`, or `drm_panel_ready ... exists=0` | `display-prerequisite-timeout` | The D3 display chain did not materialize. `ft3683g` was not loaded, so this cannot become the confusing touch-probed-before-panel case. |
 | `payload_sgm_force_module_result ... failed` | `sgm-helper-load-failed` | Panel emission precondition is absent. `errno=2` means staging/path; module-load errors plus adjacent kernel text distinguish signature/KMI/symbol refusal. Do not infer touch from a dark panel. |

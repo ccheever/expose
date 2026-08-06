@@ -5894,6 +5894,35 @@ static int stage0_bind_control_gadget(const char *udc_name) {
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && \
         !EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+/*
+ * @ref LLP 0120#d3-display-up-per-lane — the noncredit PID-1 shim owns ACM
+ * before handoff so refusal evidence is observable. Adopt that exact gadget
+ * and ttyGS0 rather than disconnecting the operator's continuous capture.
+ */
+static int stage0_adopt_prebound_acm_gadget(const char *udc_name) {
+    char bound_udc[128];
+
+    if (read_small_file("/config/usb_gadget/expose/UDC", bound_udc,
+            sizeof(bound_udc)) != 0 || strcmp(bound_udc, udc_name) != 0 ||
+            access("/config/usb_gadget/expose/functions/acm.usb0", F_OK) != 0 ||
+            access("/config/usb_gadget/expose/configs/c.1/acm.usb0", F_OK) != 0 ||
+            access("/sys/class/tty/ttyGS0", F_OK) != 0) {
+        return 0;
+    }
+
+    stage0_usb_control_attempted = 1;
+    stage0_usb_control_bound = 1;
+    kmsgf("event=stage0_usb_bind udc=%s function=acm.usb0 result=adopted_prebound",
+        udc_name);
+    STAGE0_USB_PMSG_MARKER(
+        "event=usb_bind result=adopted_prebound udc=%s function=acm.usb0",
+        udc_name);
+    return 1;
+}
+#endif
+
+#if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND && !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && \
+        !EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
 static int stage0_usb_console_fd_cached = -1;
 
 static void stage0_usb_console_configure_fd(int fd, int tick) {
@@ -6536,6 +6565,11 @@ static int run_stage0_usb_control_probe(int tick) {
     }
 
 #if EXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND
+#if !EXPOSE_ENABLE_STAGE0_USB_GADGET_NCM && !EXPOSE_ENABLE_STAGE0_USB_GADGET_HID
+    if (!stage0_usb_control_attempted) {
+        (void)stage0_adopt_prebound_acm_gadget(udc_name);
+    }
+#endif
     if (!stage0_usb_control_attempted) {
         stage0_usb_control_attempted = 1;
         (void)stage0_bind_control_gadget(udc_name);
