@@ -25,7 +25,9 @@
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/types.h>
+#include <sys/uio.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef EXPOSE_NONCREDIT_ARTIFACT_NAME
@@ -71,13 +73,89 @@
 #define MODULE_MAX_BYTES (128U * 1024U * 1024U)
 #define MODULE_MAX_ROWS 4096U
 #define ACM_GADGET_ROOT "/config/usb_gadget/expose"
+#define ACM_READY_REPEATS 40
+#define ACM_READY_INTERVAL_US 250000
 #define ACM_TERMINAL_REPEATS 40
 #define ACM_TERMINAL_INTERVAL_US 250000
+#define ANDROID_LOGGER_MAGIC 'l'
+#define ANDROID_LOG_ID_MAIN 0
+#define ANDROID_LOG_INFO_PRIORITY 4
+#define PMSG_TAG "EXPOSE-NONCREDIT"
 
 static int kmsg_fd = -1;
 static int pmsg_fd = -1;
 static int acm_fd = -1;
 static int acm_configured = 0;
+
+struct android_pmsg_log_header {
+    uint8_t magic;
+    uint16_t len;
+    uint16_t uid;
+    uint16_t pid;
+} __attribute__((packed));
+
+struct android_log_time {
+    uint32_t tv_sec;
+    uint32_t tv_nsec;
+} __attribute__((packed));
+
+struct android_log_header {
+    uint8_t id;
+    uint16_t tid;
+    struct android_log_time realtime;
+} __attribute__((packed));
+
+/*
+ * Android's pmsg device does not accept plain text as a logcat record. Match
+ * the framing used by the working stage0 runtime so a refusal is recoverable
+ * after reboot with stock `adb logcat -L`, without a successful handoff.
+ */
+static void write_pmsg_record(const char *message) {
+    struct android_pmsg_log_header pmsg_header;
+    struct android_log_header log_header;
+    struct timespec now;
+    char priority = ANDROID_LOG_INFO_PRIORITY;
+    struct iovec vectors[5];
+    size_t tag_length = sizeof(PMSG_TAG);
+    size_t message_length = strlen(message) + 1;
+    size_t payload_length = sizeof(priority) + tag_length + message_length;
+    ssize_t expected_length;
+
+    if (pmsg_fd < 0 || payload_length > 4000U) {
+        return;
+    }
+    if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
+        now.tv_sec = 0;
+        now.tv_nsec = 0;
+    }
+
+    pmsg_header.magic = ANDROID_LOGGER_MAGIC;
+    pmsg_header.len = (uint16_t)(sizeof(pmsg_header) + sizeof(log_header) +
+        payload_length);
+    pmsg_header.uid = (uint16_t)getuid();
+    pmsg_header.pid = (uint16_t)getpid();
+    log_header.id = ANDROID_LOG_ID_MAIN;
+    log_header.tid = (uint16_t)syscall(SYS_gettid);
+    log_header.realtime.tv_sec = (uint32_t)now.tv_sec;
+    log_header.realtime.tv_nsec = (uint32_t)now.tv_nsec;
+
+    vectors[0].iov_base = &pmsg_header;
+    vectors[0].iov_len = sizeof(pmsg_header);
+    vectors[1].iov_base = &log_header;
+    vectors[1].iov_len = sizeof(log_header);
+    vectors[2].iov_base = &priority;
+    vectors[2].iov_len = sizeof(priority);
+    vectors[3].iov_base = (char *)PMSG_TAG;
+    vectors[3].iov_len = tag_length;
+    vectors[4].iov_base = (char *)message;
+    vectors[4].iov_len = message_length;
+
+    expected_length = (ssize_t)(sizeof(pmsg_header) + sizeof(log_header) +
+        payload_length);
+    if (writev(pmsg_fd, vectors, 5) == expected_length) {
+        (void)fsync(pmsg_fd);
+    }
+}
 
 static void emit(const char *format, ...) {
     char body[1536];
@@ -85,17 +163,20 @@ static void emit(const char *format, ...) {
     va_list args;
     int body_length;
     int record_length;
+    int saved_errno = errno;
 
     va_start(args, format);
     body_length = vsnprintf(body, sizeof(body), format, args);
     va_end(args);
     if (body_length < 0) {
+        errno = saved_errno;
         return;
     }
     body[sizeof(body) - 1] = '\0';
     record_length = snprintf(record, sizeof(record),
         "EXPOSE_NONCREDIT %s\n", body);
     if (record_length < 0) {
+        errno = saved_errno;
         return;
     }
     if ((size_t)record_length >= sizeof(record)) {
@@ -106,13 +187,12 @@ static void emit(const char *format, ...) {
     if (kmsg_fd >= 0) {
         (void)write(kmsg_fd, record, (size_t)record_length);
     }
-    if (pmsg_fd >= 0) {
-        (void)write(pmsg_fd, record, (size_t)record_length);
-    }
+    write_pmsg_record(body);
     if (acm_fd >= 0) {
         (void)write(acm_fd, record, (size_t)record_length);
     }
     (void)write(STDERR_FILENO, record, (size_t)record_length);
+    errno = saved_errno;
 }
 
 static void ensure_directory(const char *path, mode_t mode) {
@@ -129,6 +209,45 @@ static void mount_one(const char *source, const char *target,
     }
 }
 
+static void ensure_pmsg0_node(void) {
+    char device[64];
+    unsigned int major_number;
+    unsigned int minor_number;
+    ssize_t length;
+    int fd;
+
+    if (access("/dev/pmsg0", F_OK) == 0) {
+        return;
+    }
+    fd = open("/sys/class/pmsg/pmsg0/dev",
+        O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        emit("event=pmsg_node_result result=failed step=sysfs-open errno=%d",
+            errno);
+        return;
+    }
+    length = read(fd, device, sizeof(device) - 1);
+    (void)close(fd);
+    if (length <= 0) {
+        emit("event=pmsg_node_result result=failed step=sysfs-read errno=%d",
+            length < 0 ? errno : EIO);
+        return;
+    }
+    device[length] = '\0';
+    if (sscanf(device, "%u:%u", &major_number, &minor_number) != 2) {
+        emit("event=pmsg_node_result result=failed step=sysfs-parse errno=%d",
+            EINVAL);
+        return;
+    }
+    if (mknod("/dev/pmsg0", S_IFCHR | 0222,
+            makedev(major_number, minor_number)) != 0 && errno != EEXIST) {
+        emit("event=pmsg_node_result result=failed step=mknod errno=%d", errno);
+        return;
+    }
+    emit("event=pmsg_node_result result=ready major=%u minor=%u",
+        major_number, minor_number);
+}
+
 static void mount_runtime_filesystems(void) {
     ensure_directory("/proc", 0755);
     ensure_directory("/sys", 0755);
@@ -138,8 +257,13 @@ static void mount_runtime_filesystems(void) {
     mount_one("sysfs", "/sys", "sysfs", MS_NOSUID | MS_NODEV | MS_NOEXEC, "");
     mount_one("devtmpfs", "/dev", "devtmpfs", MS_NOSUID, "mode=0755");
     mount_one("tmpfs", "/tmp", "tmpfs", MS_NOSUID | MS_NODEV, "mode=0755");
+    if (access("/dev/kmsg", F_OK) != 0) {
+        (void)mknod("/dev/kmsg", S_IFCHR | 0600, makedev(1, 11));
+    }
     kmsg_fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
+    ensure_pmsg0_node();
     pmsg_fd = open("/dev/pmsg0", O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
+    emit("event=runtime_filesystems result=ready pmsg=%d", pmsg_fd >= 0 ? 1 : 0);
 }
 
 static int write_config(const char *path, const char *content) {
@@ -148,6 +272,8 @@ static int write_config(const char *path, const char *content) {
     int fd = open(path, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
 
     if (fd < 0) {
+        emit("event=acm_setup result=failed step=write-open path=%s errno=%d",
+            path, errno);
         return -1;
     }
     written = write(fd, content, length);
@@ -155,15 +281,24 @@ static int write_config(const char *path, const char *content) {
         int saved_errno = written < 0 ? errno : EIO;
         (void)close(fd);
         errno = saved_errno;
+        emit("event=acm_setup result=failed step=write path=%s errno=%d",
+            path, saved_errno);
         return -1;
     }
-    return close(fd);
+    if (close(fd) != 0) {
+        emit("event=acm_setup result=failed step=close path=%s errno=%d",
+            path, errno);
+        return -1;
+    }
+    return 0;
 }
 
 static int ensure_config_directory(const char *path) {
     if (mkdir(path, 0755) == 0 || errno == EEXIST) {
         return 0;
     }
+    emit("event=acm_setup result=failed step=mkdir path=%s errno=%d",
+        path, errno);
     return -1;
 }
 
@@ -173,6 +308,8 @@ static int first_directory_entry(const char *path, char *entry,
     DIR *directory = opendir(path);
 
     if (directory == 0) {
+        emit("event=acm_setup result=failed step=dir-open path=%s errno=%d",
+            path, errno);
         return -1;
     }
     while ((candidate = readdir(directory)) != 0) {
@@ -186,6 +323,8 @@ static int first_directory_entry(const char *path, char *entry,
         if (length == 0 || length >= entry_size) {
             (void)closedir(directory);
             errno = ENAMETOOLONG;
+            emit("event=acm_setup result=failed step=dir-entry path=%s errno=%d",
+                path, errno);
             return -1;
         }
         memcpy(entry, candidate->d_name, length + 1);
@@ -194,6 +333,8 @@ static int first_directory_entry(const char *path, char *entry,
     }
     (void)closedir(directory);
     errno = ENOENT;
+    emit("event=acm_setup result=pending step=dir-empty path=%s errno=%d",
+        path, errno);
     return -1;
 }
 
@@ -209,30 +350,38 @@ static int ensure_ttygs0_node(void) {
     }
     fd = open("/sys/class/tty/ttyGS0/dev", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
+        emit("event=acm_setup result=pending step=tty-dev-open path=/sys/class/tty/ttyGS0/dev errno=%d",
+            errno);
         return -1;
     }
     length = read(fd, device, sizeof(device) - 1);
     (void)close(fd);
     if (length <= 0) {
         errno = EIO;
+        emit("event=acm_setup result=failed step=tty-dev-read path=/sys/class/tty/ttyGS0/dev errno=%d",
+            errno);
         return -1;
     }
     device[length] = '\0';
     if (sscanf(device, "%u:%u", &major_number, &minor_number) != 2) {
         errno = EINVAL;
+        emit("event=acm_setup result=failed step=tty-dev-parse path=/sys/class/tty/ttyGS0/dev errno=%d",
+            errno);
         return -1;
     }
     if (mknod("/dev/ttyGS0", S_IFCHR | 0600,
             makedev(major_number, minor_number)) != 0 && errno != EEXIST) {
+        emit("event=acm_setup result=failed step=tty-mknod path=/dev/ttyGS0 errno=%d",
+            errno);
         return -1;
     }
     return 0;
 }
 
 /*
- * @ref LLP 0120#d3-display-up-per-lane — pre-handoff refusals need the same
- * host-visible ACM class as the attended D3 path, owned here by the shim
- * rather than by the runtime whose exec this shim gates.
+ * @ref LLP 0120#d3-display-up-per-lane — after validation and the recovered
+ * module sequence, the shim must wait for a UDC and bind the same host-visible
+ * ACM class as the attended D3 path before handing ownership to the runtime.
  */
 static int prepare_acm_evidence(void) {
     static const char function_path[] =
@@ -251,6 +400,12 @@ static int prepare_acm_evidence(void) {
     }
     if (mount("configfs", "/config", "configfs",
             MS_NOSUID | MS_NODEV | MS_NOEXEC, "") != 0 && errno != EBUSY) {
+        emit("event=acm_setup result=failed step=configfs-mount path=/config errno=%d",
+            errno);
+        return -1;
+    }
+    if (first_directory_entry("/sys/class/udc", udc_name,
+            sizeof(udc_name)) != 0) {
         return -1;
     }
     if (!acm_configured) {
@@ -270,18 +425,23 @@ static int prepare_acm_evidence(void) {
                     "Expose Stage0 Console\n") != 0 ||
                 ensure_config_directory(ACM_GADGET_ROOT "/configs") != 0 ||
                 ensure_config_directory(ACM_GADGET_ROOT "/configs/c.1") != 0 ||
+                ensure_config_directory(ACM_GADGET_ROOT
+                    "/configs/c.1/strings") != 0 ||
+                ensure_config_directory(ACM_GADGET_ROOT
+                    "/configs/c.1/strings/0x409") != 0 ||
+                write_config(ACM_GADGET_ROOT
+                    "/configs/c.1/strings/0x409/configuration",
+                    "Expose CDC ACM\n") != 0 ||
                 ensure_config_directory(ACM_GADGET_ROOT "/functions") != 0 ||
                 ensure_config_directory(function_path) != 0) {
             return -1;
         }
         if (symlink(function_path, function_link) != 0 && errno != EEXIST) {
+            emit("event=acm_setup result=failed step=symlink path=%s target=%s errno=%d",
+                function_link, function_path, errno);
             return -1;
         }
         acm_configured = 1;
-    }
-    if (first_directory_entry("/sys/class/udc", udc_name,
-            sizeof(udc_name)) != 0) {
-        return -1;
     }
     if (write_config(ACM_GADGET_ROOT "/UDC", udc_name) != 0 &&
             errno != EBUSY) {
@@ -293,6 +453,8 @@ static int prepare_acm_evidence(void) {
     fd = open("/dev/ttyGS0",
         O_RDWR | O_NONBLOCK | O_NOCTTY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
+        emit("event=acm_setup result=pending step=tty-open path=/dev/ttyGS0 errno=%d",
+            errno);
         return -1;
     }
     if (tcgetattr(fd, &options) == 0) {
@@ -303,6 +465,26 @@ static int prepare_acm_evidence(void) {
     }
     acm_fd = fd;
     return 0;
+}
+
+static int wait_for_acm_evidence(void) {
+    int attempt;
+    int saved_errno = ENOENT;
+
+    for (attempt = 0; attempt < ACM_READY_REPEATS; attempt++) {
+        if (prepare_acm_evidence() == 0) {
+            return 0;
+        }
+        saved_errno = errno;
+        if (attempt == 0 || (attempt + 1) % 4 == 0) {
+            emit("event=evidence_channel channel=cdc-acm result=pending "
+                 "errno=%d attempt=%d runtime_handoff_required=0",
+                 saved_errno, attempt + 1);
+        }
+        usleep(ACM_READY_INTERVAL_US);
+    }
+    errno = saved_errno;
+    return -1;
 }
 
 static int atom_valid(const char *value, int filename) {
@@ -681,7 +863,6 @@ static int load_modules(void) {
              "pending=%u force=0 item_12_qualified=false",
              pass, pass_progress, pass_deferred, resolved_count,
              (unsigned int)EXPOSE_NONCREDIT_MODULE_COUNT - resolved_count);
-        (void)prepare_acm_evidence();
         if (resolved_count == (unsigned int)EXPOSE_NONCREDIT_MODULE_COUNT) {
             break;
         }
@@ -727,18 +908,20 @@ int main(void) {
     char *const envp[] = {0};
 
     mount_runtime_filesystems();
-    if (prepare_acm_evidence() == 0) {
-        emit("event=evidence_channel channel=cdc-acm result=ready runtime_handoff_required=0");
-    } else {
-        emit("event=evidence_channel channel=cdc-acm result=pending errno=%d runtime_handoff_required=0",
-            errno);
-    }
     if (validate_and_announce_marker() != 0) {
         fail_to_bootloader("marker-invalid");
     }
     if (load_modules() != 0) {
         fail_to_bootloader("module-list-failed");
     }
+    if (wait_for_acm_evidence() != 0) {
+        emit("event=evidence_channel channel=cdc-acm result=failed errno=%d "
+             "runtime_handoff_required=0 fallback=android-pmsg",
+             errno);
+        fail_to_bootloader("acm-bind-failed");
+    }
+    emit("event=evidence_channel channel=cdc-acm result=ready "
+         "runtime_handoff_required=0");
     emit("event=handoff result=exec runtime=%s item_12_qualified=false", RUNTIME_PATH);
     execve(RUNTIME_PATH, argv, envp);
     emit("event=handoff result=failed runtime=%s errno=%d", RUNTIME_PATH, errno);

@@ -1032,17 +1032,22 @@ class NoncreditInitSourceContractTests(unittest.TestCase):
         self.assertRegex(calls[0], r"SYS_finit_module, module_fd, arguments, 0\);")
         self.assertNotIn("MODULE_INIT_IGNORE_", self.source)
 
-    def test_failure_evidence_precedes_marker_and_runtime(self) -> None:
+    def test_gadget_follows_its_module_prerequisite_and_precedes_runtime(self) -> None:
         source = self.source
         main = source[source.index("int main(void)") :]
-        prepare = main.index("prepare_acm_evidence()")
         marker = main.index("validate_and_announce_marker()")
+        modules = main.index("load_modules()")
+        prepare = main.index("wait_for_acm_evidence()")
         runtime = main.index("execve(RUNTIME_PATH")
-        self.assertLess(prepare, marker)
-        self.assertLess(marker, runtime)
+        self.assertLess(marker, modules)
+        self.assertLess(modules, prepare)
+        self.assertLess(prepare, runtime)
         self.assertIn("if (acm_fd >= 0)", source)
         self.assertIn("evidence=cdc-acm", source)
+        self.assertIn("fallback=android-pmsg", source)
         self.assertIn("ACM_TERMINAL_REPEATS 40", source)
+        self.assertIn("event=acm_setup result=failed step=", source)
+        self.assertIn("event=acm_setup result=pending step=", source)
         self.assertIn('#define ACM_GADGET_ROOT "/config/usb_gadget/expose"', source)
         self.assertNotIn("release_acm_evidence()", main)
 
@@ -1050,8 +1055,28 @@ class NoncreditInitSourceContractTests(unittest.TestCase):
             REPOSITORY_ROOT
             / "src/phase0/nothing-builtin-init/expose-init.c"
         ).read_text(encoding="utf-8")
+        for shared_setup in (
+            "/configs/c.1/strings/0x409",
+            "/configs/c.1/strings/0x409/configuration",
+            "Expose CDC ACM\\n",
+            "/functions/acm.usb0",
+            "/configs/c.1/acm.usb0",
+        ):
+            self.assertIn(shared_setup, source)
+            self.assertIn(shared_setup, runtime)
         self.assertIn("stage0_adopt_prebound_acm_gadget", runtime)
         self.assertIn("result=adopted_prebound", runtime)
+
+    def test_pre_module_refusals_use_android_pmsg_framing(self) -> None:
+        source = self.source
+        self.assertIn("struct android_pmsg_log_header", source)
+        self.assertIn("ANDROID_LOGGER_MAGIC", source)
+        self.assertIn('PMSG_TAG "EXPOSE-NONCREDIT"', source)
+        self.assertIn("writev(pmsg_fd, vectors, 5)", source)
+        self.assertIn("write_pmsg_record(body)", source)
+        self.assertIn('open("/sys/class/pmsg/pmsg0/dev"', source)
+        self.assertIn('mknod("/dev/pmsg0", S_IFCHR | 0222', source)
+        self.assertNotIn("(void)write(pmsg_fd, record", source)
 
 
 if __name__ == "__main__":

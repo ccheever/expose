@@ -44,15 +44,26 @@ expose.module_load_ordered_count=<decimal>
 The generated `noncredit-diagnostic-evidence.json` repeats the same facts and
 binds them to the final image digest; `declared-inputs.manifest.json` preserves
 the exact raw manifest bytes whose SHA is in the image. The dedicated
-`noncredit_init.c` PID-1 shim brings up its own CDC ACM evidence gadget before
-validation, validates/announces the compiled identities, loads the declared
-modules, then execs `/expose-init-runtime`. The runtime adopts that exact
-pre-bound gadget, so the operator keeps one continuous ACM capture across
-handoff. A pre-handoff refusal is repeated over the shim-owned endpoint before
-reboot, so failure evidence does not depend on the runtime being reached. The
-stage0 recipe re-emits the raw marker and module-list result over its evidence
-channel, and the Exact payload strictly parses the embedded JSON and prints the
-same claim ceiling before it opens DRM.
+`noncredit_init.c` PID-1 shim first mounts the runtime filesystems, then
+validates/announces the compiled identities and loads the declared modules.
+The working runtime treats the UDC as a polled readiness surface and reaches
+its successful bind only later in the boot. The shim now does the same bounded
+wait after its validated module sequence, creates and binds its CDC ACM
+evidence gadget using the same complete configfs sequence as
+`/expose-init-runtime`, and requires the endpoint to be ready before exec. The
+runtime adopts that exact pre-bound gadget, so the operator keeps one
+continuous ACM capture across handoff.
+
+A marker refusal necessarily precedes the validated module/readiness sequence,
+so ACM is not a reliable channel for that refusal. Those early records use
+Android's framed pmsg format and are fsynced before the bootloader return; after
+booting stock Android, the operator can recover them without root using
+`adb logcat -L` and the `EXPOSE-NONCREDIT` tag. Later refusals continue to retry
+the shim-owned ACM endpoint before reboot as well as writing pmsg, so failure
+evidence does not depend on the runtime being reached. The stage0 recipe
+re-emits the raw marker and module-list result over its evidence channel, and
+the Exact payload strictly parses the embedded JSON and prints the same claim
+ceiling before it opens DRM.
 
 ## Commands
 
@@ -188,8 +199,9 @@ PYTHONDONTWRITEBYTECODE=1 \
   python3 tools/noncredit-boot-assembler/test_noncredit_boot_assembler.py
 ```
 
-Fixtures cover the shim's multi-pass/errno/flags-zero and early-ACM source
-contract, raw and embedded-gzip initramfs extraction, comparison metadata
+Fixtures cover the shim's multi-pass/errno/flags-zero, post-module ACM
+ordering, and framed-pmsg fallback source contract, raw and embedded-gzip
+initramfs extraction, comparison metadata
 handling, exact and narrow scoped explanation accounting, required mount-point
 directory readback, duplicate-key rejection, the fixed
 modprobe-metadata allowlist (with arbitrary module-root files still rejected),

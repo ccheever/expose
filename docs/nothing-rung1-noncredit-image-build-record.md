@@ -64,8 +64,17 @@ that established the golden behavior traversed that same dependency-sensitive
 list in four retry passes. The list is therefore valid under supplier retry,
 not a strict dependency order. Because the shim also gated the runtime that
 created CDC ACM, its kmsg/pmsg-only terminal reason was invisible to the host.
-The replacement source uses conservative multi-pass loading and a shim-owned
-pre-validation ACM failure channel; this record cannot bind those new bytes
+The first replacement source added conservative multi-pass loading and tried
+to create ACM before marker validation, but source comparison against the
+working runtime found that the successful path treats the UDC as a later,
+polled readiness surface and uses a more complete configfs and `/dev` setup.
+The shim's pre-validation attempt did not reproduce that ordering or readiness
+contract. It also wrote plain text to `/dev/pmsg0`, unlike the Android-framed
+records the working runtime exposes through `adb logcat -L`.
+The current replacement source keeps validation before all module insertion,
+loads with the same conservative passes, then requires shim-owned ACM binding
+before runtime handoff. Pre-module refusals use fsynced Android pmsg framing as
+the no-handoff, no-root-stock fallback. This record cannot bind those new bytes
 until a replacement image exists.
 
 ## Frozen-candidate artifact
@@ -203,7 +212,12 @@ Four defects that reached or would have reached a device:
 4. **Single-pass loading plus gated evidence.** The executed shim aborted on a
    retryable supplier miss in a list proven only under multi-pass loading, then
    wrote the reason solely to kmsg/pmsg while gating the runtime-owned ACM
-   endpoint. The phone returned to the bootloader with no host-readable reason.
+   endpoint. The first source correction still placed ACM before the working
+   path's module/readiness sequence and wrote unframed pmsg bytes. The corrected
+   order is validation, conservative module passes, bounded UDC wait, required
+   shim ACM bind, then runtime adoption; Android-framed pmsg preserves reasons
+   that occur before ACM is reliable. The failed phone run had no host-readable
+   reason.
 
 ## Limits
 
