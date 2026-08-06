@@ -9,6 +9,8 @@ PRODUCERS = [
     ("opus",   "Claude Opus 5",   "xhigh",   bp.SIL,                                        "a", "100/100"),
     ("fable",  "Claude Fable 5",  "xhigh",   W / "emoji-fable/assets/emoji/silhouettes",    "f", "hands only"),
     ("opush",  "Opus 5 guided",   "xhigh",   W / "emoji-opus-hands/assets/emoji/silhouettes", "h", "hands only"),
+    ("fsimp",  "Fable simple",    "xhigh",   W / "emoji-fable-simple/assets/emoji/silhouettes", "f", "hands only"),
+    ("fmod",   "Fable moderate",  "xhigh",   W / "emoji-fable-moderate/assets/emoji/silhouettes", "h", "hands only"),
     ("codex",  "GPT-5.6-sol",     "xhigh",   W / "emoji-core100-codex/assets/emoji/silhouettes", "b", "76/100"),
     ("grok",   "Grok",            "default", W / "emoji-grok/assets/emoji/silhouettes",     "g", "100/100"),
     ("gemini", "Gemini Pro",      "latest",  W / "emoji-gemini/assets/emoji/silhouettes",   "m", "100/100"),
@@ -99,13 +101,13 @@ input[type=search]{background:var(--panel-2);border:1px solid var(--rule);color:
 .strip svg{width:16px;height:16px;flex:none;display:block}
 .strip.lg svg{width:30px;height:30px}
 /* hand cluster before/after */
-.hands{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.hands{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:12px}
 .hcard{background:var(--panel);border:1px solid var(--rule);border-radius:9px;padding:11px;
  display:flex;flex-direction:column;gap:8px}
-.ba{display:flex;gap:9px}
+.ba{display:flex;gap:5px}
 .ba>div{flex:1;display:flex;flex-direction:column;gap:4px;align-items:center}
 .ba .art{border-radius:6px;padding:7px;width:100%;display:flex;justify-content:center;align-items:center;gap:7px}
-.ba .art svg.lg{width:64px;height:64px}.ba .art svg.sm{width:16px;height:16px}
+.ba .art svg.lg{width:56px;height:56px}.ba .art svg.sm{width:16px;height:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--rule);border-radius:9px;padding:11px;
  display:flex;flex-direction:column;gap:8px}
@@ -136,7 +138,7 @@ const meta=Object.fromEntries(D.p.map(p=>[p.k,p]));
 
 function render(){
   // strips: one row per producer, canonical order
-  document.getElementById('strips').innerHTML = D.p.filter(p=>!['fable','opush'].includes(p.k)).map(p=>
+  document.getElementById('strips').innerHTML = D.p.filter(p=>!['fable','opush','fsimp','fmod'].includes(p.k)).map(p=>
     `<div class="striprow"><span class="who ${p.cls}">${p.name}</span>
      <div class="strip ${ground}" data-ground>${
        D.g.map(g=>g.by[p.k]?S(P(g.by[p.k])):'').join('')}</div></div>`).join('');
@@ -149,7 +151,11 @@ function render(){
       <div><div class="art ${ground}">${S(P(g.by.opush),'lg')}${S(P(g.by.opush),'sm')}</div>
         <span class="who h">Opus guided</span></div>
       <div><div class="art ${ground}">${S(P(g.by.fable),'lg')}${S(P(g.by.fable),'sm')}</div>
-        <span class="who f">Fable</span></div>
+        <span class="who f">Fable v1</span></div>
+      <div><div class="art ${ground}">${S(P(g.by.fsimp),'lg')}${S(P(g.by.fsimp),'sm')}</div>
+        <span class="who f">Fable simple</span></div>
+      <div><div class="art ${ground}">${S(P(g.by.fmod),'lg')}${S(P(g.by.fmod),'sm')}</div>
+        <span class="who h">Fable moderate</span></div>
      </div><div><div class="nm">${g.n}</div><div class="cp">U+${g.cp.replace(/ /g,' U+')}</div></div>
     </article>`).join('');
 
@@ -159,7 +165,7 @@ function render(){
   document.getElementById('grid').innerHTML = D.g.map(g=>{
     const hit=(!q||g.n.toLowerCase().includes(q)||g.cp.toLowerCase().includes(q))&&(!only||g.hand);
     if(hit)n++;
-    const cells=D.p.filter(p=>!['fable','opush'].includes(p.k)).map(p=>{
+    const cells=D.p.filter(p=>!['fable','opush','fsimp','fmod'].includes(p.k)).map(p=>{
       const src = (p.k==='opus' && g.hand && g.by.fable) ? g.by.fable : g.by[p.k];
       const lbl = (p.k==='opus' && g.hand) ? 'Opus+Fable' : p.name;
       return `<div><div class="art ${ground}">${
@@ -253,10 +259,21 @@ spec forbids. The fix is geometry and hue tags: hands overlapping the face becom
 family, and 🤫 gets a full-width mouth so the visible dash <em>beside</em> the finger is what says
 shush rather than nose.</p>
 <div class="hands" id="hands"></div>
-<p class="note">Honest grading at 16&nbsp;px: 🙏 🤝 🤗 😱 🫢 🫣 🤭 🤔 read strongly; 🤫 is adequate;
-🫡 is weakest and close to the ceiling of the concept — salute is weak at 16&nbsp;px in every
-vendor's set. The open question is coherence: hands that overlap a face are now a different colour
-from hands that don't, and that is the property the whole architecture exists to protect.</p>
+<p class="note"><b>Then the register went too far, and came back.</b> Guidance pushing anatomical
+detail — fingertip ratios, knuckle arcs, joint hints — produced long thin splayed digits that read
+as spidery at emoji scale. Two further passes tested the correction from opposite sides:
+<em>simple</em> (fewer, fatter, may drop below five digits) and <em>moderate</em> (five digits,
+properly formed, no fussiness). Moderate wins nearly across the board. Simple's own brief warned it
+about regressing to lumps, and on 🫢 and 🤭 it did — a hand with no digit definition is a featureless
+lobe no matter how well posed.</p>
+<p class="note">One confound worth stating: moderate changed <em>two</em> things, adopting orange
+over amber as well as the digit register, so its margin is not purely the register. The places the
+register alone is visible are 🫢 and 🤭, where simple keeps a plain lobe and moderate shows a hand —
+that difference is digits, not hue.</p>
+<p class="note">The line both passes converged on, from opposite directions: fat beats true. Digits
+around 2.5–3:1 length-to-width with one generous tip radius read as hands; past that, or the moment
+tips stagger into independent wavy curves, they read as spiders. 🫡 remains weakest at 16&nbsp;px in
+every version — salute is weak at 16&nbsp;px in every vendor's set.</p>
 
 <h2>At 16 px — the deciding view</h2>
 <div id="strips"></div>
