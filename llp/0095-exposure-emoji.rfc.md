@@ -132,6 +132,51 @@ These are pass/fail and machine-checkable:
    into the face. Those keep a shifted hue. Apple solves the same case with a soft contact shadow at
    the boundary, which rules 1 and 2 forbid us, so hue is our substitute for a contour line.
 
+<a id="declared-occlusion"></a>
+
+#### Rule 5 exception: declared occlusion
+
+Adopted 2026-08-06. The one loosening of a hard rule in this document, and it is
+narrower than it first appears — **a glyph still may not define its own light.** It may
+declare *topology*: that one region sits in front of another it overlaps or abuts. The
+kit paints the separation. Direction, falloff, depth and hue all remain kit-owned, so a
+glyph cannot make its crease darker, softer, or pointed a different way.
+
+That distinction is the whole rule. "This region is nearer" is a fact about the drawing;
+"this region casts a shadow like *so*" is authoring light, and is still forbidden.
+
+**It needs no filter.** The crease is a gradient-filled band clipped to the occluded
+region — the same primitive the occlusion rim already uses, and expressible in COLRv1 as
+`PaintGlyph` + `PaintComposite`. Rule 3 is untouched.
+
+**Scope it structurally, not semantically.** The temptation is to write "hands and
+hand-like forms," but that is a semantic gate nobody can enforce — is a paw a hand? a
+leaf? a folded wing? Instead: legal wherever one region overlaps or abuts another **of
+the same hue family**. That is machine-checkable, and it turns out to be true almost
+exclusively of hands, which is the point.
+
+**It is not a cast shadow** (rule 2 stands): the band lies strictly *inside* the occluded
+region, hugs the shared boundary, and never extends into empty space or onto the ground.
+**It is not an outline** (rule 1 stands): it appears on one side only, is soft, is
+hue-shifted toward the ramp's dark end rather than being a keyline, and is absent
+wherever nothing sits behind.
+
+**Why this is necessary and not merely nicer — the part that changes an ordering.** Cut
+gaps only separate same-hue sub-forms today because of the coordinate-space defect
+recorded above: every separately-drawn shape currently gets its own bounding-box ramp, so
+adjacent fingers are accidentally lit differently. Prototyped under a *single shared
+glyph-space light* — the behaviour this document specifies and COLRv1 will enforce — cut
+gaps produce **no separation whatsoever**; the fingers of a fist vanish into it entirely,
+because the gap between two fingers reveals the palm behind, which is the same colour.
+Declared occlusion under the same shared light reads clearly at 128 px and survives to
+20 px.
+
+So the two open items are coupled, and in one direction only:
+
+> **Declared occlusion must land before the coordinate-space fix.** Fixing the gradient
+> space first would silently remove the accidental separation that hands currently rely
+> on, and every articulated form in the set would flatten at once.
+
 <a id="what-apple-does-that-we-cannot"></a>
 
 #### What Apple does that this contract forbids — and what it leaves on the table
@@ -329,12 +374,12 @@ If the custom set cannot meet launch quality, coverage, or schedule requirements
 
 5. **Skin tone ramp authoring.** Five hand-authored ramps is the correct answer for quality, but it is five times the ramp-design work and needs review by someone other than the author. Who reviews?
 
-6. **Should the contract license an occlusion role?** The hand cluster is legible now, but only
-   because hue family is being spent on figure/ground separation — which is what a contour line would
-   normally do. A narrowly-scoped `data-role="occlude"` region, legal *only* where one region
-   genuinely overlaps another and explicitly not a cast shadow, would give hands back the mechanism
-   rule 2 takes away, and would let overlapping hands return to `yellow`. It is a real loosening of a
-   hard rule and should be argued on its own, not slipped in.
+6. **How far does declared occlusion let hue retreat?** The mechanism is adopted (see above), which
+   reopens a question rule 7 had closed by force: on-face hands currently spend a *hue family* on
+   figure/ground separation, which is what a contour line would normally do. With a crease available
+   at the hand/face boundary, some of those glyphs may be able to return to plain yellow and match
+   Apple exactly. Test per glyph before relaxing rule 7 — the earlier rebind test broke three, and
+   the crease may not carry all three back.
 
 7. **How far does the kit generalize?** The reference plate tests one non-round silhouette and one hue change (the red heart) and the light survives. It has not been tested on a mechanically complex object (bicycle) or a scene glyph (person surfing). Test before scoping the long tail.
 
