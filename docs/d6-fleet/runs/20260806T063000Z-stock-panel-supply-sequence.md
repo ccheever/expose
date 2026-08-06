@@ -50,20 +50,64 @@ a guess.
 
 ## Suggested next experiment
 
-Extend the force helper to take per-rail load and delay parameters, and drive
-the stock profile: enable in DT order, request the stock `enable_load` for
-each, and honour the pre-on/post-on sleeps. Compare panel behaviour against
-the current force-all-with-no-load run.
+Two separable pieces now:
 
-This does not require new artifacts — the helper already accepts `load_uA`,
-and `set_voltage` exists but is unused.
+1. **The DSI rails are stock-managed already.** `vddio`, `dvdd_en` and `vci`
+   are requested by the panel driver from PMIC LDOs and a GPIO regulator, so
+   stage0 does not need to force them and the load figures above describe what
+   the driver already does.
+2. **The SGM emission rails are the ones nobody enables.** Finding what stock
+   uses to turn them on is the real remaining question. Candidates to inspect:
+   the display HAL (`libsdmdal`/`libsdedrm`, now available at the exact build
+   inside `vendor`), an AMOLED-specific driver such as `qti_amoled_ecm.ko`, or
+   a board-level init path.
 
-## Still unresolved
+The force helper's `load_uA` parameter remains worth exercising, since it is
+currently 0 and `regulator_set_load()` is what moves a Qualcomm rail out of
+low-power mode — but it is a robustness question, not the mechanism.
 
-Which SGM rail backs which named supply. The panel node references its
-supplies by phandle; resolving those to `SGM_L1M`..`SGM_L7M` would give a
-direct name-to-rail map and let the helper drive the stock profile exactly
-rather than by inference from the observed enable order.
+## Resolved, and it corrects the assumption above
+
+The overlay's `__fixups__` and `__symbols__` resolve the supply targets, and
+**none of the DSI panel supplies come from the SGM38120.**
+
+```
+L8B   -> qcom,dsi-display-primary:vddio-supply     (PMIC LDO)
+L19B  -> qcom,dsi-display-primary:vci-supply       (PMIC LDO)
+dvdd_en -> a qti-regulator-fixed GPIO regulator, enable-active-high,
+           regulator-boot-on
+```
+
+The device-specific profile `dsi_panel_pwr_supply_amoled_froggerpro` has
+exactly three entries, in this order:
+
+| # | Supply | Voltage | enable_load | disable_load | pre-on | post-on | pre-off | post-off |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 0 | `vddio` | 1.80–1.98 V | 200,000 | 80 | 0 | 0 | 8 | 4 |
+| 1 | `dvdd_en` | 1.80 V | 200,000 | 0 | 2 | 0 | 5 | 2 |
+| 2 | `vci` | 3.00 V | 10,000 | 0 | 4 | 0 | 2 | 0 |
+
+So the DSI panel driver manages only the **logic and interface** rails, and it
+sources them from PMIC LDOs and a GPIO regulator.
+
+### Why this matters, and why it fits the observations
+
+An AMOLED additionally needs **emission** rails — the ELVDD/ELVSS-class
+supplies that make pixels emit — and those are **not** in
+`qcom,panel-supply-entries`. They come from the SGM38120 bias IC, which no
+part of the DSI path enables.
+
+That is a coherent account of the whole failure: stage0 brought up the DSI
+interface correctly, so the controller programmed, the engines reported ON,
+commits were accepted, and the timing generator ran at 120 Hz — while the
+emission rails were never touched by anything in that path, so no light. It
+also explains why forcing SGM directly lights the panel even though SGM
+appears nowhere in the panel's supply list.
+
+The open question is therefore **not** "which SGM rail is `vddio`" — none of
+them is. It is: what in the stock stack enables the SGM rails, and when? That
+is a display-HAL or board-level question, and the answer is not in
+`qcom,panel-supply-entries`.
 
 ## Note on `msm_drm.ko`
 
