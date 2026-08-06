@@ -1,7 +1,8 @@
 # Route A: reading `super` and `init_boot_a` off N-SILVER
 
-**Status:** ready to execute; blocked only on physical access to the Windows
-bench.
+**Status:** ready to execute. Not blocked — the tool is identified, reachable,
+and its vendor guide documents `super` as a readback checkbox. Needs only the
+phone physically at the bench.
 **Authority:** Route A authorized by Charlie 2026-08-04
 (`issues/20260731-device-sourced-2601281407-acquisition-probe.md`). Gate A-0
 signed 2026-08-04T14:37:47Z, `determination: affirmative`.
@@ -40,44 +41,69 @@ produced 36 partition images over the same Firehose route (LLP 0109). It
 omitted `init_boot_a` and `super` only because the operator's interactive GUI
 selection did not include them — an operator omission, not a tooling limit.
 
-## Open question to resolve at the bench
+## The bench machine, and the tool
 
-**Where is `NothingFlashTool.exe`?** As of 2026-08-05 it is *not* on
-`NucBox EVO-X2` (the Windows host reachable over SSH as user
-`charlie cheever`): no `NothingFlashTool.exe` anywhere on `C:\`, and no
-`C:\Users\cchee\projects\expose`. Every run doc references user `cchee` on a
-different machine. Identify which physical box that is before moving the phone.
+**Machine:** `DESKTOP-L4B2E3H` at `100.85.26.90`, SSH user `cchee`
+(reachable; Windows shell, so use `powershell -NoProfile -c`).
 
-The tool set is `NothingFlashTool.exe`, `flash.dll`, `imageChecker.dll`, and
-`25111Pro_release_user_20260204_221542.ntpi`, UI version
-`Nothing For Flash v2.19.0.0` (LLP 0109:51-66).
+**Tool set**, at
+`C:\Users\cchee\projects\expose\roms-etc\NothingPhoneUnbrickFiles\`:
 
-## Procedure
+| File | Bytes |
+|---|---:|
+| `NothingFlashTool.exe` | 28,429,824 |
+| `flash.dll` | 1,499,648 |
+| `imageChecker.dll` | 496,640 |
+| `25111Pro_release_user_20260204_221542.ntpi` | 7,910,777,584 |
+| `Nothing Flash Tool guide v1.5.pdf` | 5,795,375 |
 
-1. **Move N-SILVER to the Windows bench.** It is currently on the Minisforum
-   (`100.126.225.7`).
-2. **Capture pre-state over adb** — model, device, fingerprint, slot — as LLP
-   0109 did. Expect `2601281407` and `_a`.
-3. **`adb reboot edl`**, and confirm Windows enumerates the phone on the
-   Qualcomm 9008 path.
-4. **Run `Check Status`**, then **`ReadBack` only**. No `Flash`, no partition
-   write, no change-board/battery workflow.
-5. **Select `super` (LUN0) and `init_boot_a` (LUN4)** using the geometry
-   above. If the GUI cannot select them, that is the moment to try a
-   hand-authored `rawprogram` XML — the geometry is known, so this is
-   authoring, not reverse engineering.
-6. **Confirm the phone leaves EDL** and returns to normal adb.
-7. **Preserve the log directory under a dated name.** The tool reuses a
-   rolling log filename, which is how the Pink and Silver evidence nearly
-   overwrote each other in April (LLP 0109:95).
+## The manifest problem does not exist
 
-## Two unknowns that can only be answered at the bench
+This ticket previously recorded route A as blocked on reverse-engineering an
+opaque manifest surface. **That was wrong.** The vendor's own guide documents a
+`Readback` mode with an explicit partition checkbox list, and **`super` is in
+it** — visible in the guide's own screenshot alongside `frp`,
+`vbmeta_system_a`, `metadata`, `userdata`, and `PrimaryGPT`. The dialog also
+offers `Select All`, `UnSelect All`, `Slot A`, and `Slot B` shortcuts, so
+`init_boot_a` is reachable via **Slot A**.
 
-- Whether `NothingFlashTool` accepts a hand-authored manifest.
-- If not, whether the signed Firehose loader inside the `.ntpi` can drive a
-  direct readback. Public `edl` tooling previously failed with Sahara `0x29`
-  because its loader was unsigned; the signed one is in the package, so that
-  route is not closed.
+The April 2026 session omitted `super` and `init_boot_a` because the operator
+did not tick those boxes. Nothing about the tool prevented it.
+
+## Procedure (from the vendor guide, "Readback specific Partitions")
+
+1. Place `NothingFlashTool.exe` in the images-package folder, or the same
+   folder as the `.ntpi`, and run it.
+2. **`Partitions` > `Choose Partitions to ReadBack`** (or `Action` >
+   `Readback`).
+3. **Verify the dialog title reads "Choose Partition to ReadBack".**
+4. Tick **`super`**, and use the **`Slot A`** shortcut to include
+   **`init_boot_a`**. Confirm with 確定.
+5. Verify **`Current Mode: ReadBack`** on the main window.
+6. Connect USB, put the phone in EDL, and wait for `Status: Connected`.
+7. **`Start`**, wait for `Task Complete`.
+8. **`Directory` > `Open Readback Files Directory`** to collect the images.
+9. Preserve the log directory under a dated name before the next run — the
+   tool reuses a rolling log filename, which nearly destroyed the April
+   evidence (LLP 0109:95).
+
+### ⚠ The one real hazard
+
+The guide itself warns, in red: **"Please double-check if it shows the
+'Readback' option."** Its changelog shows this hint was added in v1.4
+specifically because people got it wrong. `Flash` and `Readback` share the same
+partition-selection UI and the same `Start` button — and the mode is shown only
+in small text as `Current Mode`.
+
+**Selecting `super` in Flash mode and pressing Start would overwrite it.**
+Confirm `Current Mode: ReadBack` before touching `Start`, every time.
+
+## Fallbacks, now unlikely to be needed
+
+If the GUI list somehow omits a partition on this build, the geometry above
+supports a hand-authored `rawprogram` entry, and the signed Firehose loader
+inside the `.ntpi` remains available. Public `edl` tooling previously failed
+with Sahara `0x29` on an unsigned loader; the signed one is in the package.
 
 ## Afterwards
 
