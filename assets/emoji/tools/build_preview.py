@@ -25,7 +25,12 @@ RAMPS = {
  "red":       ["FF9AA2","FF6B7A","F5455C","D81E3C","B00D2C"],
  "pink":      ["FFC2DA","FF93BE","F5619B","D93A79","B62260"],
  "brown":     ["C29070","A8734F","8A5A32","6E4525","55341A"],
- "skin":      ["FFD9BC","F5BE99","E8A176","D08355","B0653C"],
+ # Hands default to YELLOW, not to a skin tone. Apple's unmodified hands are the
+ # same yellow as its faces; peach and brown are what the Fitzpatrick modifiers
+ # produce, not the base. Binding this role to a peach ramp by default was a
+ # conflation between "the region tone modifiers remap" (which this is) and "the
+ # colour it renders as unmodified" (which is yellow). @ref LLP 0095#hard-rules
+ "skin":      ["FFE896","FFD65A","FCBC2F","F09E17","DD800B"],
  "green":     ["BDECB0","88D879","4FB84A","2E9636","1C7529"],
  "teal":      ["A9EDE4","6FD5C8","32B3A6","1B9187","0F7168"],
  "blue":      ["AEDBFF","74B9FF","3B8FF0","1E6BD1","1150A8"],
@@ -35,6 +40,16 @@ RAMPS = {
  "black":     ["4E3828","3A2A1D","2A1D14","1C130D","120B07"],
  "warm-grey": ["D8CFC2","B8AC9B","948877","6E6353","4C4335"],
  "cool-grey": ["D3DBE0","AEBAC2","8593A0","62707C","46525C"],
+}
+
+# The five Fitzpatrick tones. A glyph never authors these — the build substitutes
+# one for the `skin` ramp when a tone modifier is present on the sequence.
+TONE_RAMPS = {
+ "1F3FB": ["FFE0C4","F7CBA6","E8AE84","CE8D62","AE6C46"],
+ "1F3FC": ["F5D2A8","E8B683","D69A63","B87C48","96602F"],
+ "1F3FD": ["DDA97A","C68A58","AE7042","8E5730","70421F"],
+ "1F3FE": ["A9713F","8E5A2E","754622","5A3418","422410"],
+ "1F3FF": ["70472A","573620","412714","2E1B0E","1E1108"],
 }
 
 # Roles with a dedicated kit paint. Everything else takes its hue's ramp.

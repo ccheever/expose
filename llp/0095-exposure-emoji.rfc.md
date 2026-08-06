@@ -114,13 +114,41 @@ These are pass/fail and machine-checkable:
 4. **No strokes in shipped artwork.** COLRv1 has no stroking. Strokes are permitted in *authoring* (the reference kit uses them for mouths) but must be expanded to filled outlines at build time. The build must verify no stroke survives.
 5. **All shading comes from the kit.** A glyph may not define its own light. New material classes extend the kit by proposal, not by local override.
 6. **Shadow ramps shift hue toward saturation, never toward grey.** Validated numerically — see below.
-7. **A region overlapping another region of the same hue family must change hue family.** Signed off
-   2026-08-06. Hands drawn on a face are the case that forced this: at 16 px a same-hue hand inside
-   the face silhouette has no read at all, and no lighting change recovers it (see below). Hands that
-   overlap a face therefore take `orange`; hands that clear the silhouette stay `yellow` and are
-   separated by a background gap instead. This is a deliberate coherence cost — the same hand
-   primitive appears in two hue families across the set — accepted because the alternative is a glyph
-   that does not communicate.
+7. **Hands default to the face's own yellow. Hue shifts only where a hand overlaps the face.**
+   Amended 2026-08-06 after comparing all sixteen hand-bearing glyphs against Apple's set. Every
+   Apple hand — standalone and on-face alike — is the same yellow as its faces; peach and brown are
+   what the Fitzpatrick modifiers *produce*, never the base. We had shipped peach standalone hands
+   and orange on-face hands against yellow faces: three hand colours in one set, which reads as
+   disembodied flesh beside a cartoon head and is exactly the clip-art incoherence this document
+   exists to prevent.
+
+   The cause was a conflation in the authoring contract between *the region tone modifiers remap*
+   (which `data-hue="skin"` correctly marks) and *the colour it renders unmodified* (which is
+   yellow). The kit now binds `skin` to the yellow ramp and holds the five tone ramps separately for
+   substitution.
+
+   The overlap exception stands and is load-bearing: rebinding hands to yellow was tested across
+   twelve glyphs and fixed eight outright while breaking three — 🤭 🫣 🫡, where the hand dissolves
+   into the face. Those keep a shifted hue. Apple solves the same case with a soft contact shadow at
+   the boundary, which rules 1 and 2 forbid us, so hue is our substitute for a contour line.
+
+<a id="what-apple-does-that-we-cannot"></a>
+
+#### What Apple does that this contract forbids — and what it leaves on the table
+
+Two of Apple's three hand mechanisms are closed to us, and the third we simply had not used.
+
+**Closed: value-separated digits.** Apple divides the curled fingers of 👍 with soft shading and no
+gaps at all. Rule 5 forbids a glyph its own shading, so our only substitute is a cut gap — and a row
+of cut gaps is what produces the comb-or-spider silhouette that made the first hand passes read as
+nightmare fuel. This is the strongest argument for the licensed occlusion role in the open questions.
+
+**Closed: the contact shadow** at a hand/face boundary, per rule 2.
+
+**Open, and unused:** pose. Apple's hands are gestural — 🤝 is a diagonal clasp, 👍 is three-quarter
+with stacked curled fingers, 💪 carries a bicep bulge and forearm taper, 👋 has motion lines. Ours
+were frontal, flat and symmetric, which is why the handshake read as a bandage roll. **Nothing in
+this contract requires that.** Before proposing any loosening of rules 1, 2 or 5, exhaust pose.
 
 <a id="the-occlusion-bet"></a>
 
