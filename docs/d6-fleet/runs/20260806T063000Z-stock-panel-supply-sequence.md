@@ -115,3 +115,24 @@ The exact-build `msm_drm.ko` extracted tonight
 (`b40f4f88e1de5373b97f59b83aa8b3b2a9bfafd69551aa7b47c6e652bebc9556`) is
 byte-identical to the `2603231635` module every probe has loaded, so this
 device-tree reading applies to the driver already in use.
+
+## Lead: two candidate owners of the emission rails
+
+`vendor_dlkm` contains two AMOLED-specific drivers worth following:
+
+- **`qcom-amoled-regulator.ko`** — a PMIC AB/IBB driver
+  (`amoled_ab_ibb_regulator_get_mode`, `qcom,amoled-regulator`). AB and IBB
+  are the positive and negative AMOLED bias rails, i.e. the emission supplies
+  by another name.
+- **`qti_amoled_ecm.ko`** — AMOLED ECM with an explicit
+  `Failed to re-enable ECM for display UNBLANK` path, so it participates in
+  display blank/unblank.
+
+Note the earlier bind diagnostic (`…sgm38120-binddiag…`) recorded a forced
+bind of `qcom-amoled` returning `EINVAL`, which suggests it was tried and did
+not attach in the stage0 environment.
+
+So the emission path may be owned by the external SGM38120 bias IC, by the
+PMIC AB/IBB regulators, or by both in different roles. Forcing SGM lights the
+panel, which is evidence for SGM being sufficient — it is not yet evidence for
+SGM being what stock uses.
