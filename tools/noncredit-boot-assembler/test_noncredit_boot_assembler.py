@@ -1108,6 +1108,32 @@ class NoncreditInitSourceContractTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("-DEXPOSE_NONCREDIT_MODULE_LOAD_PASSES=4", build_runner)
 
+    def test_marker_reader_accepts_short_reads(self) -> None:
+        source = TOOL_PATH.with_name("test_noncredit_io.c")
+        with tempfile.TemporaryDirectory() as temporary:
+            executable = Path(temporary) / "test-noncredit-io"
+            try:
+                subprocess.run(
+                    [
+                        "cc",
+                        "-std=c11",
+                        "-Wall",
+                        "-Wextra",
+                        "-Werror",
+                        "-I",
+                        str(source.parent),
+                        str(source),
+                        "-o",
+                        str(executable),
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+            except FileNotFoundError:
+                self.skipTest("cc is unavailable")
+            subprocess.run([str(executable)], check=True)
+
     def test_loader_never_force_loads(self) -> None:
         calls = [
             line.strip()
@@ -1158,11 +1184,30 @@ class NoncreditInitSourceContractTests(unittest.TestCase):
         self.assertIn("struct android_pmsg_log_header", source)
         self.assertIn("ANDROID_LOGGER_MAGIC", source)
         self.assertIn('PMSG_TAG "EXPOSE-NONCREDIT"', source)
-        self.assertIn("writev(pmsg_fd, vectors, 5)", source)
+        self.assertIn("noncredit_writev_all(pmsg_fd, vectors, 5)", source)
         self.assertIn("write_pmsg_record(body)", source)
         self.assertIn('open("/sys/class/pmsg/pmsg0/dev"', source)
         self.assertIn('mknod("/dev/pmsg0", S_IFCHR | 0222', source)
         self.assertNotIn("(void)write(pmsg_fd, record", source)
+
+        main = source[source.index("int main(void)") :]
+        self.assertLess(
+            main.index("mount_runtime_filesystems()"),
+            main.index("validate_and_announce_marker()"),
+        )
+        terminal = source[source.index("static void fail_to_bootloader") :]
+        self.assertLess(
+            terminal.index("evidence=android-pmsg,kmsg channel=pre-handoff"),
+            terminal.index("prepare_acm_evidence()"),
+        )
+
+    def test_acm_failure_degrades_to_runtime_handoff(self) -> None:
+        main = self.source[self.source.index("int main(void)") :]
+        failure = main.index("result=degraded")
+        handoff = main.index("execve(RUNTIME_PATH")
+        self.assertLess(failure, handoff)
+        self.assertNotIn('fail_to_bootloader("acm-bind-failed")', main)
+        self.assertIn("runtime_handoff=proceeding", main)
 
 
 if __name__ == "__main__":

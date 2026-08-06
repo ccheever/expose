@@ -11,8 +11,99 @@
 
 #define _GNU_SOURCE
 
-#include <dirent.h>
 #include <errno.h>
+#include <stddef.h>
+#include <sys/types.h>
+#include <sys/uio.h>
+#include <unistd.h>
+
+typedef ssize_t (*noncredit_read_fn)(int, void *, size_t);
+
+static inline ssize_t noncredit_read_until_with(noncredit_read_fn read_fn,
+        int fd, void *buffer, size_t length) {
+    unsigned char *cursor = buffer;
+    size_t total = 0;
+
+    while (total < length) {
+        ssize_t result = read_fn(fd, cursor + total, length - total);
+
+        if (result > 0) {
+            total += (size_t)result;
+            continue;
+        }
+        if (result == 0) {
+            break;
+        }
+        if (errno == EINTR) {
+            continue;
+        }
+        return -1;
+    }
+    return (ssize_t)total;
+}
+
+static inline ssize_t noncredit_read_until(int fd, void *buffer,
+        size_t length) {
+    return noncredit_read_until_with(read, fd, buffer, length);
+}
+
+static inline int noncredit_write_all(int fd, const void *buffer,
+        size_t length) {
+    const unsigned char *cursor = buffer;
+    size_t total = 0;
+
+    while (total < length) {
+        ssize_t result = write(fd, cursor + total, length - total);
+
+        if (result > 0) {
+            total += (size_t)result;
+            continue;
+        }
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+        if (result == 0) {
+            errno = EIO;
+        }
+        return -1;
+    }
+    return 0;
+}
+
+static inline int noncredit_writev_all(int fd, struct iovec *vectors,
+        int vector_count) {
+    int index = 0;
+
+    while (index < vector_count) {
+        ssize_t result = writev(fd, vectors + index, vector_count - index);
+        size_t consumed;
+
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+        if (result <= 0) {
+            if (result == 0) {
+                errno = EIO;
+            }
+            return -1;
+        }
+        consumed = (size_t)result;
+        while (index < vector_count && consumed >= vectors[index].iov_len) {
+            consumed -= vectors[index].iov_len;
+            index++;
+        }
+        if (index < vector_count && consumed > 0) {
+            vectors[index].iov_base =
+                (unsigned char *)vectors[index].iov_base + consumed;
+            vectors[index].iov_len -= consumed;
+        }
+    }
+    return 0;
+}
+
+#ifndef EXPOSE_NONCREDIT_IO_TEST
+
+#include <dirent.h>
 #include <fcntl.h>
 #include <linux/reboot.h>
 #include <stdarg.h>
@@ -24,11 +115,8 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
-#include <sys/types.h>
-#include <sys/uio.h>
 #include <termios.h>
 #include <time.h>
-#include <unistd.h>
 
 #ifndef EXPOSE_NONCREDIT_ARTIFACT_NAME
 #error EXPOSE_NONCREDIT_ARTIFACT_NAME is required
@@ -119,7 +207,6 @@ static void write_pmsg_record(const char *message) {
     size_t tag_length = sizeof(PMSG_TAG);
     size_t message_length = strlen(message) + 1;
     size_t payload_length = sizeof(priority) + tag_length + message_length;
-    ssize_t expected_length;
 
     if (pmsg_fd < 0 || payload_length > 4000U) {
         return;
@@ -150,9 +237,7 @@ static void write_pmsg_record(const char *message) {
     vectors[4].iov_base = (char *)message;
     vectors[4].iov_len = message_length;
 
-    expected_length = (ssize_t)(sizeof(pmsg_header) + sizeof(log_header) +
-        payload_length);
-    if (writev(pmsg_fd, vectors, 5) == expected_length) {
+    if (noncredit_writev_all(pmsg_fd, vectors, 5) == 0) {
         (void)fsync(pmsg_fd);
     }
 }
@@ -185,13 +270,14 @@ static void emit(const char *format, ...) {
         record[record_length] = '\0';
     }
     if (kmsg_fd >= 0) {
-        (void)write(kmsg_fd, record, (size_t)record_length);
+        (void)noncredit_write_all(kmsg_fd, record, (size_t)record_length);
     }
     write_pmsg_record(body);
     if (acm_fd >= 0) {
-        (void)write(acm_fd, record, (size_t)record_length);
+        (void)noncredit_write_all(acm_fd, record, (size_t)record_length);
     }
-    (void)write(STDERR_FILENO, record, (size_t)record_length);
+    (void)noncredit_write_all(STDERR_FILENO, record,
+        (size_t)record_length);
     errno = saved_errno;
 }
 
@@ -214,6 +300,7 @@ static void ensure_pmsg0_node(void) {
     unsigned int major_number;
     unsigned int minor_number;
     ssize_t length;
+    int saved_errno = 0;
     int fd;
 
     if (access("/dev/pmsg0", F_OK) == 0) {
@@ -226,11 +313,14 @@ static void ensure_pmsg0_node(void) {
             errno);
         return;
     }
-    length = read(fd, device, sizeof(device) - 1);
+    length = noncredit_read_until(fd, device, sizeof(device) - 1);
+    if (length < 0) {
+        saved_errno = errno;
+    }
     (void)close(fd);
     if (length <= 0) {
         emit("event=pmsg_node_result result=failed step=sysfs-read errno=%d",
-            length < 0 ? errno : EIO);
+            length < 0 ? saved_errno : EIO);
         return;
     }
     device[length] = '\0';
@@ -268,7 +358,6 @@ static void mount_runtime_filesystems(void) {
 
 static int write_config(const char *path, const char *content) {
     size_t length = strlen(content);
-    ssize_t written;
     int fd = open(path, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
 
     if (fd < 0) {
@@ -276,9 +365,8 @@ static int write_config(const char *path, const char *content) {
             path, errno);
         return -1;
     }
-    written = write(fd, content, length);
-    if (written != (ssize_t)length) {
-        int saved_errno = written < 0 ? errno : EIO;
+    if (noncredit_write_all(fd, content, length) != 0) {
+        int saved_errno = errno;
         (void)close(fd);
         errno = saved_errno;
         emit("event=acm_setup result=failed step=write path=%s errno=%d",
@@ -343,6 +431,7 @@ static int ensure_ttygs0_node(void) {
     unsigned int major_number;
     unsigned int minor_number;
     ssize_t length;
+    int saved_errno = 0;
     int fd;
 
     if (access("/dev/ttyGS0", F_OK) == 0) {
@@ -354,10 +443,13 @@ static int ensure_ttygs0_node(void) {
             errno);
         return -1;
     }
-    length = read(fd, device, sizeof(device) - 1);
+    length = noncredit_read_until(fd, device, sizeof(device) - 1);
+    if (length < 0) {
+        saved_errno = errno;
+    }
     (void)close(fd);
     if (length <= 0) {
-        errno = EIO;
+        errno = length < 0 ? saved_errno : EIO;
         emit("event=acm_setup result=failed step=tty-dev-read path=/sys/class/tty/ttyGS0/dev errno=%d",
             errno);
         return -1;
@@ -567,6 +659,7 @@ static int validate_and_announce_marker(void) {
     struct stat before;
     struct stat after;
     ssize_t length;
+    int saved_errno = 0;
     int fd;
 
     fd = open(MARKER_PATH, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
@@ -587,14 +680,22 @@ static int validate_and_announce_marker(void) {
         emit("event=marker_result result=failed errno=%d", saved_errno);
         return -1;
     }
-    length = read(fd, marker, MARKER_MAX_BYTES + 1);
-    if (length != before.st_size || fstat(fd, &after) != 0 ||
-            before.st_dev != after.st_dev || before.st_ino != after.st_ino ||
-            before.st_size != after.st_size ||
-            before.st_mtime != after.st_mtime || memchr(marker, '\0',
-                length > 0 ? (size_t)length : 0) != 0) {
+    length = noncredit_read_until(fd, marker, (size_t)before.st_size);
+    if (length < 0) {
+        saved_errno = errno;
+    } else if (length != before.st_size) {
+        saved_errno = EIO;
+    } else if (fstat(fd, &after) != 0) {
+        saved_errno = errno;
+    } else if (before.st_dev != after.st_dev ||
+            before.st_ino != after.st_ino || before.st_size != after.st_size ||
+            before.st_mtime != after.st_mtime ||
+            memchr(marker, '\0', (size_t)length) != 0) {
+        saved_errno = EIO;
+    }
+    if (saved_errno != 0) {
         (void)close(fd);
-        emit("event=marker_result result=failed errno=%d", EIO);
+        emit("event=marker_result result=failed errno=%d", saved_errno);
         return -1;
     }
     (void)close(fd);
@@ -883,9 +984,17 @@ static int load_modules(void) {
     return 0;
 }
 
+/*
+ * @ref LLP 0137#stock-kmi-kernel-module-contract — refusal evidence must be
+ * retained before recovery and cannot depend on the rejected module closure.
+ */
 static void fail_to_bootloader(const char *reason) {
     int attempt;
 
+    /* Persist the refusal before trying the module-dependent USB channel. */
+    emit("event=terminal result=failed reason=%s action=bootloader "
+         "evidence=android-pmsg,kmsg channel=pre-handoff",
+         reason);
     /* Repeat long enough for a host watcher to enumerate and open ttyACM*. */
     for (attempt = 0; attempt < ACM_TERMINAL_REPEATS; attempt++) {
         (void)prepare_acm_evidence();
@@ -915,15 +1024,17 @@ int main(void) {
         fail_to_bootloader("module-list-failed");
     }
     if (wait_for_acm_evidence() != 0) {
-        emit("event=evidence_channel channel=cdc-acm result=failed errno=%d "
-             "runtime_handoff_required=0 fallback=android-pmsg",
+        emit("event=evidence_channel channel=cdc-acm result=degraded errno=%d "
+             "runtime_handoff=proceeding fallback=android-pmsg,kmsg",
              errno);
-        fail_to_bootloader("acm-bind-failed");
+    } else {
+        emit("event=evidence_channel channel=cdc-acm result=ready "
+             "runtime_handoff_required=0");
     }
-    emit("event=evidence_channel channel=cdc-acm result=ready "
-         "runtime_handoff_required=0");
     emit("event=handoff result=exec runtime=%s item_12_qualified=false", RUNTIME_PATH);
     execve(RUNTIME_PATH, argv, envp);
     emit("event=handoff result=failed runtime=%s errno=%d", RUNTIME_PATH, errno);
     fail_to_bootloader("runtime-exec-failed");
 }
+
+#endif
