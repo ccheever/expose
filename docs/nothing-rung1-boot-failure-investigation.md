@@ -29,7 +29,7 @@ normally (39,955 bytes) and reported its own embedded tag,
 both zero-byte rows are the same test run twice and `noncredit_init` was never
 bypassed. It remains a live suspect — now the leading one.
 
-## ROOT CAUSE LOCATED: the kernel dies unpacking the initramfs
+## Failure localized: the bootloader initrd overlay does not complete
 
 `adb bugreport` on stock Android includes `/data/misc/recovery/last_kmsg*`,
 which the shell cannot read directly but `dumpstate` collects privileged. That
@@ -42,8 +42,23 @@ and it **ends** at:
 [    0.251884][   T84] Trying to unpack rootfs image as initramfs...
 ```
 
-Nothing follows. Not an "unpacking failed" message, not a panic trace. The
-kernel hangs or dies mid-unpack at 0.25 s.
+Nothing follows. Not an "unpacking failed" message, not a panic trace.
+
+### The banner is the second pass
+
+This line does **not** introduce the compiled-in initramfs. In Linux
+`init/initramfs.c`, `do_populate_rootfs()` first calls `unpack_to_rootfs()` on
+`__initramfs_start` and panics on any returned error. Only after that call has
+completed does it print `Trying to unpack rootfs image as initramfs...` and call
+`unpack_to_rootfs()` on `initrd_start`. On this Android boot-header-v4 lane,
+`boot.img` has `ramdisk_size=0`; `initrd_start` is the bootloader-supplied
+installed `init_boot` generic ramdisk.
+
+Therefore the log proves that our compiled-in gzip/newc archive already passed
+the target kernel's parser. The non-returning operation is the second unpack,
+which overlays the installed generic ramdisk onto the rootfs state created by
+the built-in archive. The remaining fork is between a content-dependent overlay
+interaction and a kernel-build difference exposed during that second pass.
 
 **Userspace never runs.** Therefore:
 
@@ -67,10 +82,13 @@ seconds. Historical images boot; ours dies before init.
 | `noncredit_init` | Never executed |
 | Initramfs compression | Both `gzip` |
 | Bulk size | 45.7 MB vs golden 45.3 MB |
-| Archive parseability | Our own inspector decodes it, 195 entries vs 189 |
+| Built-in archive parseability | The target kernel returned successfully from its compiled-in `unpack_to_rootfs()` call before printing the surviving banner |
 
-The archive is well-formed enough for our tooling and unusable by the kernel.
-That gap is where the cause lives.
+The archive is not merely well-formed enough for our tooling; it was accepted
+by the running target kernel. GNU `cpio` versus kernel-parser differences,
+filename rejection, raw size-field parsing, and the `0444` modes cannot explain
+a stall in that already-completed first pass. Content can still matter by
+changing the rootfs state onto which the installed generic ramdisk is unpacked.
 
 ## The methodology defect, and what it invalidated
 
@@ -113,7 +131,7 @@ not, and re-measuring it is what exposed the whole problem.
 - one verdict file written by the script itself, so the result does not depend
   on when an operator polls.
 
-## The kernel is exonerated
+## The kernel configuration is exonerated
 
 Both kernels carry `CONFIG_IKCONFIG`, so their configurations were extracted
 and diffed directly, with no device involved. They are 7,751 lines each and
@@ -131,8 +149,9 @@ root-owned so `0` was already correct for it, while ours is built by an
 unprivileged user so `1000` is the value that maps our files to root. The
 structural comparison confirms our image's entries land at uid 0.
 
-**The `acm-151` config substitution is therefore sound**, and the kernel is not
-the cause. That was the leading hypothesis and the expensive one.
+**The `acm-151` config substitution is therefore sound.** This exonerates the
+configuration substitution, not every other build-generated kernel difference;
+the latter remains one side of the content-versus-build experiment.
 
 ## Superseded: where the evidence appeared to point
 
@@ -154,28 +173,42 @@ to exonerate the kernel. That exoneration was the contaminated result.
 
 ## Next
 
-Build the diagnostic-only gate-less variant and boot it under the method
-above. It is selected only with:
+Run the cheaper discriminator first: preserve our ordinary staged content and
+`noncredit_init`, but enable `CONFIG_INITRAMFS_FORCE=y`. That makes
+`do_populate_rootfs()` skip the bootloader-supplied installed `init_boot`
+ramdisk whose entry banner is the last surviving line. It is selected only
+with:
 
 ```sh
 tools/run-nothing-rung1-unattended-build.sh \
-  --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY
+  --DANGEROUSLY-BUILD-BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY
 ```
 
-That build installs the ordinary stage0 runtime directly at `/expose-init`;
-`noncredit_init` and the `/expose-init-runtime` handoff path are absent. Its
-artifact name/marker says `gateless-noncredit-init-diagnostic-only`, its final
-filename ends in `.GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img`, and its
-evidence records `noncredit_init_interposed=false`. It remains noncredit and
-cannot claim item-12 qualification or pixel credit.
+The artifact name and filename loudly say
+`builtin-only-no-installed-initboot-overlay-diagnostic-only`; its evidence must
+record `builtin_initramfs_force=true`, `bootloader_initrd_overlay=false`, and
+`noncredit_init_interposed=true`. It remains noncredit and cannot claim item-12
+qualification or pixel credit.
 
-- If it boots, `noncredit_init` is the discriminating fault.
-- If it remains silent, the fault is in the initramfs/runtime contents or boot
-  shape shared by both images, not in the already-exonerated kernel and not
-  specifically in the interposed gate.
+- If it boots, our kernel build and built-in content can reach userspace when
+  the installed generic ramdisk is skipped. The fault is in the second-pass
+  overlay or its interaction with pre-existing built-in paths; compare the two
+  path sets and instrument that pass before bisecting unrelated payload code.
+- If it does not boot, recover `last_kmsg` again. The absence of the second-pass
+  banner is expected in this mode; the new terminal line distinguishes a later
+  init-selection/runtime failure from a kernel failure.
 
-The checked-in ordinary and gate-less comparison policies remain separate.
-Neither may be broadened on the build machine to make a comparison pass.
+The owner's golden-content experiment remains the decisive next fork if the
+second pass itself must stay enabled: build our kernel with the golden's
+extracted initramfs tree as `CONFIG_INITRAMFS_SOURCE`, changing nothing else.
+If that boots, the content-created rootfs state discriminates; if it does not,
+the kernel build or generation path discriminates. The force diagnostic is
+cheaper because the current log already identifies the second pass as the
+operation that does not return.
+
+The checked-in ordinary, gate-less, and built-in-only comparison policies
+remain separate. None may be broadened on the build machine to make a
+comparison pass.
 
 ## `noncredit_init` observations from the gate-less build work
 

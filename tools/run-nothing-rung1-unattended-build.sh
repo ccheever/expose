@@ -31,6 +31,8 @@ Usage:
   tools/run-nothing-rung1-unattended-build.sh
   tools/run-nothing-rung1-unattended-build.sh \
     --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY
+  tools/run-nothing-rung1-unattended-build.sh \
+    --DANGEROUSLY-BUILD-BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY
   tools/run-nothing-rung1-unattended-build.sh --self-test
 
 This script has no interactive mode and accepts no positional arguments.
@@ -46,6 +48,11 @@ It must run as user ccheever on the Minisforum Linux build machine
 The loudly named gate-less option is diagnostic-only. It installs the ordinary
 stage0 runtime directly at /expose-init and produces a separately named image
 that cannot claim item-12 qualification, DeveloperPixelProof, or pixel credit.
+
+The loudly named built-in-only option is diagnostic-only. It preserves the
+ordinary staged payload set/path layout and noncredit_init path, but enables
+CONFIG_INITRAMFS_FORCE so the bootloader-supplied installed init_boot ramdisk is
+not overlaid. It also cannot claim qualification or pixel credit.
 EOF
 }
 
@@ -132,8 +139,8 @@ PY
 }
 
 BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY=0
-# @ref docs/nothing-rung1-boot-failure-investigation.md#next — an embedded
-# init-path experiment is required because this bootloader ignores --cmdline.
+BUILD_BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY=0
+# @ref docs/nothing-rung1-boot-failure-investigation.md#the-banner-is-the-second-pass — the terminal banner begins the bootloader initrd overlay.
 case "${1:-}" in
     -h|--help)
         usage
@@ -152,6 +159,9 @@ case "${1:-}" in
     --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY)
         BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY=1
         ;;
+    --DANGEROUSLY-BUILD-BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY)
+        BUILD_BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY=1
+        ;;
     '') ;;
     *)
         usage >&2
@@ -160,7 +170,18 @@ case "${1:-}" in
 esac
 
 readonly BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY
-if [ "$BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY" = "1" ]; then
+readonly BUILD_BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY
+if [ "$BUILD_BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then
+    readonly BUILD_MODE="builtin-only-no-installed-initboot-overlay-diagnostic-only"
+    readonly ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-builtin-only-no-installed-initboot-overlay-diagnostic-only-noncredit-diagnostic"
+    readonly PROBE_TAG="n-silver-rung1-exact-touch-v1-builtin-only-noncredit"
+    readonly IMAGE_CLASS="noncredit-diagnostic"
+    readonly ASSEMBLER_VALIDATE_COMMAND="validate-builtin-only-no-installed-initboot-overlay-diagnostic-only"
+    readonly ASSEMBLER_ASSEMBLE_COMMAND="assemble-builtin-only-no-installed-initboot-overlay-diagnostic-only"
+    readonly COMPARISON_POLICY_BASENAME="acm-163-builtin-only-no-installed-initboot-overlay-diagnostic-only-comparison-policy.json"
+    readonly OUTPUT_FILENAME="${ARTIFACT_NAME}.BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY.boot.img"
+    readonly DEFAULT_WORK_ROOT="/home/ccheever/n-silver-rung1/unattended-build-builtin-only-no-installed-initboot-overlay-diagnostic-only"
+elif [ "$BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY" = "1" ]; then
     readonly BUILD_MODE="gateless-noncredit-init-diagnostic-only"
     readonly ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-gateless-noncredit-init-diagnostic-only-noncredit-diagnostic"
     readonly PROBE_TAG="n-silver-rung1-exact-touch-v1-gateless-noncredit"
@@ -663,6 +684,10 @@ preflight_body() {
         printf 'build_mode=%s\n' "$BUILD_MODE"
         printf 'noncredit_init_interposed=%s\n' \
             "$([ "$BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY" = "1" ] && printf false || printf true)"
+        printf 'builtin_initramfs_force=%s\n' \
+            "$([ "$BUILD_BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ] && printf true || printf false)"
+        printf 'bootloader_initrd_overlay=%s\n' \
+            "$([ "$BUILD_BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ] && printf false || printf true)"
         printf 'started_at_utc=%s\n' "$(utc_now)"
         printf 'hostname=%s\n' "$observed_hostname"
         printf 'machine_id_sha256=%s\n' "$(sha256sum /etc/machine-id | awk '{print $1}')"

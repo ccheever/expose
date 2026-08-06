@@ -1029,6 +1029,101 @@ class AssemblerTests(unittest.TestCase):
             self.assertEqual(
                 gateless_evidence["contract"]["runtime_init_path"], "/expose-init"
             )
+
+            builtin_only_manifest = json.loads(json.dumps(manifest))
+            builtin_only_manifest["artifact"] = {
+                "name": (
+                    "fixture-rung-builtin-only-no-installed-initboot-overlay-"
+                    "diagnostic-only-noncredit-diagnostic"
+                ),
+                "probe_tag": "fixture-rung-builtin-only-noncredit",
+            }
+            builtin_only_manifest["boot"]["cmdline"] = [
+                "rdinit=/expose-init",
+                "init=/expose-init",
+                "expose.probe=fixture-rung-builtin-only-noncredit",
+                "panic=30",
+            ]
+            builtin_only_manifest_path = root / "builtin-only-manifest.json"
+            builtin_only_manifest_path.write_text(
+                json.dumps(builtin_only_manifest), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(
+                TOOL.ContractError, "requires its dedicated diagnostic command"
+            ):
+                TOOL.validate_manifest(builtin_only_manifest_path)
+            validated_builtin_only = TOOL.validate_manifest(
+                builtin_only_manifest_path,
+                builtin_only_no_installed_initboot_overlay_diagnostic=True,
+            )
+            self.assertTrue(
+                validated_builtin_only.builtin_only_no_installed_initboot_overlay_diagnostic
+            )
+            builder_env_output = root / "builtin-only-builder-env-output"
+            builder_env_output.mkdir()
+
+            def fake_subprocess_run(command, *, env, check):
+                self.assertFalse(check)
+                self.assertEqual(
+                    env[
+                        "BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY"
+                    ],
+                    "1",
+                )
+                builder_dir = builder_env_output / ".kernel-build"
+                builder_dir.mkdir()
+                (builder_dir / "boot.img").write_bytes(b"fixture")
+                return subprocess.CompletedProcess(command, 0)
+
+            with mock.patch.object(
+                TOOL.subprocess, "run", side_effect=fake_subprocess_run
+            ):
+                builder_image = TOOL.run_builder(
+                    validated_builtin_only,
+                    builder_env_output,
+                    output / ".initramfs-root",
+                )
+            self.assertEqual(builder_image.read_bytes(), b"fixture")
+            with self.assertRaisesRegex(TOOL.ContractError, "mutually exclusive"):
+                TOOL.validate_manifest(
+                    builtin_only_manifest_path,
+                    gateless_noncredit_init_diagnostic=True,
+                    builtin_only_no_installed_initboot_overlay_diagnostic=True,
+                )
+
+            builtin_only_output = root / "builtin-only-output"
+            with mock.patch.object(TOOL, "run_builder", side_effect=fake_builder):
+                builtin_only_image = TOOL.assemble(
+                    builtin_only_manifest_path,
+                    builtin_only_output,
+                    builtin_only_no_installed_initboot_overlay_diagnostic=True,
+                )
+            self.assertTrue(
+                builtin_only_image.name.endswith(
+                    ".BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-"
+                    "DIAGNOSTIC-ONLY.boot.img"
+                )
+            )
+            builtin_only_evidence = json.loads(
+                (
+                    builtin_only_output
+                    / "BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-"
+                    "DIAGNOSTIC-ONLY-evidence.json"
+                ).read_text()
+            )
+            self.assertTrue(
+                builtin_only_evidence["contract"]["builtin_initramfs_force"]
+            )
+            self.assertFalse(
+                builtin_only_evidence["contract"]["bootloader_initrd_overlay"]
+            )
+            self.assertTrue(
+                builtin_only_evidence["contract"]["noncredit_init_interposed"]
+            )
+            self.assertEqual(
+                builtin_only_evidence["contract"]["runtime_init_path"],
+                "/expose-init-runtime",
+            )
             missing_directory_inspection = json.loads(json.dumps(inspection))
             missing_directory_inspection["initramfs"]["entries"] = [
                 entry

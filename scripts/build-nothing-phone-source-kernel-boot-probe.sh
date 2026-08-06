@@ -43,6 +43,11 @@ Important optional environment:
   SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
   BOOT_RAMDISK_IMAGE         Optional ramdisk image to place in the repacked boot.img.
   BUILTIN_INITRAMFS_DIR      Optional directory to embed via CONFIG_INITRAMFS_SOURCE.
+  BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY
+                             Defaults to 0. Setting it to 1 requires a built-in
+                             initramfs and enables CONFIG_INITRAMFS_FORCE so the
+                             bootloader-supplied init_boot ramdisk is not overlaid.
+                             This is a diagnostic-only, non-qualification delta.
   BOOT_CMDLINE_APPEND        Optional token string appended to stock boot.img cmdline.
   BOOT_CMDLINE_OVERRIDE      Optional full replacement for boot.img cmdline.
   DISABLE_MODULE_SIG_PROTECT Defaults to 0. Setting it to 1 always produces a
@@ -363,6 +368,7 @@ KERNEL_WORKTREE_PARENT="$(dirname "$KERNEL_WORKTREE")"
 KERNEL_OUT_PARENT="$(dirname "$KERNEL_OUT")"
 DISABLE_MODULE_SIG_PROTECT="${DISABLE_MODULE_SIG_PROTECT:-0}"
 REQUIRE_STOCK_KMI_HARDENING="${REQUIRE_STOCK_KMI_HARDENING:-0}"
+BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY="${BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY:-0}"
 STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256="${STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256:-}"
 STOCK_KMI_EXPECTED_KMI_SHA256="${STOCK_KMI_EXPECTED_KMI_SHA256:-}"
 STOCK_KMI_EXPECTED_ABI_SHA256="${STOCK_KMI_EXPECTED_ABI_SHA256:-}"
@@ -405,6 +411,24 @@ STOCK_KMI_EMERGENCY_RECORD_PROVISIONING_SHA256=""
 STOCK_KMI_EMERGENCY_RECORD_CMDLINE_TOKEN=""
 KERNEL_SOURCE_ARCHIVE_SHA256=""
 KERNEL_SOURCE_SHA256=""
+
+case "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" in
+    0|1) ;;
+    *)
+        echo "ERROR: BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY must be 0 or 1" >&2
+        exit 1
+        ;;
+esac
+if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then
+    if [ -z "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+        echo "ERROR: built-in-only diagnostic requires BUILTIN_INITRAMFS_DIR" >&2
+        exit 1
+    fi
+    if [ "$REQUIRE_STOCK_KMI_HARDENING" != "0" ]; then
+        echo "ERROR: built-in-only diagnostic cannot claim Tier 3 hardening" >&2
+        exit 1
+    fi
+fi
 
 # @ref LLP 0137#stock-kmi-kernel-module-contract — the reviewed source
 # identity is the exact resolved commit, not a mutable ref or dirty checkout.
@@ -822,6 +846,12 @@ if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --set-val INITRAMFS_ROOT_GID "$BUILTIN_INITRAMFS_ROOT_GID"
 fi
 
+if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then
+    # @ref docs/nothing-rung1-boot-failure-investigation.md#the-banner-is-the-second-pass — skip the second pass that owns the terminal banner.
+    "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" \
+        --enable INITRAMFS_FORCE
+fi
+
 if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then
     "$KERNEL_WORKTREE/scripts/config" --file "$KERNEL_OUT/.config" --disable MODULE_SIG_PROTECT
 fi
@@ -878,6 +908,13 @@ if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
             exit 1
         fi
     done
+fi
+if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ] &&
+        ! grep -Fqx 'CONFIG_INITRAMFS_FORCE=y' "$KERNEL_OUT/.config"; then
+    echo "ERROR: built-in-only diagnostic requires final CONFIG_INITRAMFS_FORCE=y" >&2
+    sed -n '/^CONFIG_INITRAMFS_FORCE=/p;/^# CONFIG_INITRAMFS_FORCE is not set$/p' \
+        "$KERNEL_OUT/.config" >&2
+    exit 1
 fi
 
 echo "Kernel config summary:"
@@ -1270,6 +1307,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
     echo "require_stock_kmi_hardening=$REQUIRE_STOCK_KMI_HARDENING"
+    echo "builtin_only_no_installed_initboot_overlay_diagnostic_only=$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY"
     echo "stock_kmi_expected_kernel_config_sha256=$STOCK_KMI_EXPECTED_KERNEL_CONFIG_SHA256"
     echo "stock_kmi_expected_kmi_sha256=$STOCK_KMI_EXPECTED_KMI_SHA256"
     echo "stock_kmi_expected_abi_sha256=$STOCK_KMI_EXPECTED_ABI_SHA256"
@@ -1322,6 +1360,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kernel_source_diff_sha256=$KERNEL_SOURCE_DIFF_SHA256"
     echo "kernel_source_diff_stat=$KERNEL_DIFF_STAT"
     echo "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=$(if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then echo n; else echo preserved; fi)"
+    echo "builtin_initramfs_force=$(if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then echo y; else echo preserved; fi)"
+    echo "bootloader_initrd_overlay=$(if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then echo skipped; else echo preserved; fi)"
     echo "final_kernel_config_sha256=$FINAL_KERNEL_CONFIG_SHA256"
     echo "compiler_binary=$COMPILER_BINARY"
     echo "compiler_binary_sha256=$COMPILER_SHA256"

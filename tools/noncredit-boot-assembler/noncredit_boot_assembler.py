@@ -45,6 +45,13 @@ GATELESS_ARTIFACT_SUFFIX = (
     "-gateless-noncredit-init-diagnostic-only-noncredit-diagnostic"
 )
 GATELESS_OUTPUT_SUFFIX = ".GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img"
+# @ref docs/nothing-rung1-boot-failure-investigation.md#the-banner-is-the-second-pass — this artifact skips only the bootloader initrd overlay.
+BUILTIN_ONLY_ARTIFACT_SUFFIX = (
+    "-builtin-only-no-installed-initboot-overlay-diagnostic-only-noncredit-diagnostic"
+)
+BUILTIN_ONLY_OUTPUT_SUFFIX = (
+    ".BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY.boot.img"
+)
 DRIVER = "nothing-source-kernel-v1"
 MAX_JSON_BYTES = 1024 * 1024
 MAX_INPUT_BYTES = 1024 * 1024 * 1024
@@ -298,17 +305,22 @@ class ValidatedManifest:
     module_rows: tuple[ModuleLoadRow, ...]
     base_cmdline: tuple[str, ...]
     gateless_noncredit_init_diagnostic: bool
+    builtin_only_no_installed_initboot_overlay_diagnostic: bool
 
     @property
     def output_filename(self) -> str:
         if self.gateless_noncredit_init_diagnostic:
             return f"{self.artifact_name}{GATELESS_OUTPUT_SUFFIX}"
+        if self.builtin_only_no_installed_initboot_overlay_diagnostic:
+            return f"{self.artifact_name}{BUILTIN_ONLY_OUTPUT_SUFFIX}"
         return f"{self.artifact_name}.noncredit-diagnostic.boot.img"
 
     @property
     def evidence_filename(self) -> str:
         if self.gateless_noncredit_init_diagnostic:
             return "GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY-evidence.json"
+        if self.builtin_only_no_installed_initboot_overlay_diagnostic:
+            return "BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY-evidence.json"
         return "noncredit-diagnostic-evidence.json"
 
     def marker(self) -> dict[str, Any]:
@@ -454,8 +466,16 @@ def validate_cmdline(tokens: Any, probe_tag: str) -> tuple[str, ...]:
 
 
 def validate_manifest(
-    path: Path, *, gateless_noncredit_init_diagnostic: bool = False
+    path: Path,
+    *,
+    gateless_noncredit_init_diagnostic: bool = False,
+    builtin_only_no_installed_initboot_overlay_diagnostic: bool = False,
 ) -> ValidatedManifest:
+    if (
+        gateless_noncredit_init_diagnostic
+        and builtin_only_no_installed_initboot_overlay_diagnostic
+    ):
+        reject("gate-less and built-in-only diagnostic modes are mutually exclusive")
     obj, raw_bytes = load_json(path)
     exact_keys(
         obj,
@@ -479,11 +499,17 @@ def validate_manifest(
     artifact = require_dict(obj["artifact"], "artifact")
     exact_keys(artifact, {"name", "probe_tag"}, "artifact")
     artifact_name = require_string(artifact["name"], "artifact.name", maximum=128)
-    artifact_suffix = (
-        GATELESS_ARTIFACT_SUFFIX
-        if gateless_noncredit_init_diagnostic
-        else "-noncredit-diagnostic"
-    )
+    if (
+        not builtin_only_no_installed_initboot_overlay_diagnostic
+        and artifact_name.endswith(BUILTIN_ONLY_ARTIFACT_SUFFIX)
+    ):
+        reject("built-in-only artifact requires its dedicated diagnostic command")
+    if gateless_noncredit_init_diagnostic:
+        artifact_suffix = GATELESS_ARTIFACT_SUFFIX
+    elif builtin_only_no_installed_initboot_overlay_diagnostic:
+        artifact_suffix = BUILTIN_ONLY_ARTIFACT_SUFFIX
+    else:
+        artifact_suffix = "-noncredit-diagnostic"
     if NAME_RE.fullmatch(artifact_name) is None or not artifact_name.endswith(
         artifact_suffix
     ):
@@ -493,6 +519,14 @@ def validate_manifest(
         reject("artifact.probe_tag must be safe and positively contain noncredit")
     if gateless_noncredit_init_diagnostic and "gateless" not in probe_tag:
         reject("gate-less diagnostic artifact.probe_tag must positively contain gateless")
+    if (
+        builtin_only_no_installed_initboot_overlay_diagnostic
+        and "builtin-only" not in probe_tag
+    ):
+        reject(
+            "built-in-only diagnostic artifact.probe_tag must positively contain "
+            "builtin-only"
+        )
 
     claims = require_dict(obj["claims"], "claims")
     exact_keys(
@@ -827,6 +861,9 @@ def validate_manifest(
         module_rows=module_rows,
         base_cmdline=base_cmdline,
         gateless_noncredit_init_diagnostic=gateless_noncredit_init_diagnostic,
+        builtin_only_no_installed_initboot_overlay_diagnostic=(
+            builtin_only_no_installed_initboot_overlay_diagnostic
+        ),
     )
 
 
@@ -939,6 +976,11 @@ def run_builder(manifest: ValidatedManifest, output_dir: Path, initramfs_root: P
         # This is not the LLP 0137 qualification path.  Its separate contract
         # is the positive marker and evidence produced by this tool.
         "REQUIRE_STOCK_KMI_HARDENING": "0",
+        "BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY": (
+            "1"
+            if manifest.builtin_only_no_installed_initboot_overlay_diagnostic
+            else "0"
+        ),
         "KBUILD_BUILD_USER": manifest.build_user,
         "KBUILD_BUILD_HOST": manifest.build_host,
         "KBUILD_BUILD_TIMESTAMP": manifest.build_timestamp,
@@ -972,6 +1014,7 @@ def assemble(
     output_dir: Path,
     *,
     gateless_noncredit_init_diagnostic: bool = False,
+    builtin_only_no_installed_initboot_overlay_diagnostic: bool = False,
 ) -> Path:
     if not output_dir.is_absolute():
         reject("--output-dir must be absolute")
@@ -980,6 +1023,9 @@ def assemble(
     manifest = validate_manifest(
         manifest_path,
         gateless_noncredit_init_diagnostic=gateless_noncredit_init_diagnostic,
+        builtin_only_no_installed_initboot_overlay_diagnostic=(
+            builtin_only_no_installed_initboot_overlay_diagnostic
+        ),
     )
     output_dir.mkdir(mode=0o755, parents=False)
     try:
@@ -1051,6 +1097,12 @@ def assemble(
                 "qualification_builder_invoked": False,
                 "qualification_claim": False,
                 "force_load": False,
+                "builtin_initramfs_force": (
+                    manifest.builtin_only_no_installed_initboot_overlay_diagnostic
+                ),
+                "bootloader_initrd_overlay": (
+                    not manifest.builtin_only_no_installed_initboot_overlay_diagnostic
+                ),
                 "noncredit_init_interposed": not manifest.gateless_noncredit_init_diagnostic,
                 "runtime_init_path": (
                     "/expose-init"
@@ -2063,6 +2115,25 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     gateless_assemble_parser.add_argument("--manifest", type=Path, required=True)
     gateless_assemble_parser.add_argument("--output-dir", type=Path, required=True)
 
+    builtin_only_validate_parser = subparsers.add_parser(
+        "validate-builtin-only-no-installed-initboot-overlay-diagnostic-only",
+        help=(
+            "validate the explicit diagnostic contract that enables "
+            "CONFIG_INITRAMFS_FORCE"
+        ),
+    )
+    builtin_only_validate_parser.add_argument("--manifest", type=Path, required=True)
+
+    builtin_only_assemble_parser = subparsers.add_parser(
+        "assemble-builtin-only-no-installed-initboot-overlay-diagnostic-only",
+        help=(
+            "build the explicit diagnostic artifact that skips the bootloader "
+            "initrd overlay"
+        ),
+    )
+    builtin_only_assemble_parser.add_argument("--manifest", type=Path, required=True)
+    builtin_only_assemble_parser.add_argument("--output-dir", type=Path, required=True)
+
     inspect_parser = subparsers.add_parser("inspect", help="inspect a v4 built-in-initramfs image")
     inspect_parser.add_argument("--image", type=Path, required=True)
     inspect_parser.add_argument("--output", type=Path)
@@ -2146,6 +2217,44 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.manifest.resolve(strict=True),
                 args.output_dir,
                 gateless_noncredit_init_diagnostic=True,
+            )
+            print(image)
+            return 0
+        if (
+            args.command
+            == "validate-builtin-only-no-installed-initboot-overlay-diagnostic-only"
+        ):
+            manifest = validate_manifest(
+                args.manifest.resolve(strict=True),
+                builtin_only_no_installed_initboot_overlay_diagnostic=True,
+            )
+            print(
+                json.dumps(
+                    {
+                        "artifact_name": manifest.artifact_name,
+                        "bootloader_initrd_overlay": False,
+                        "builtin_initramfs_force": True,
+                        "image_class": IMAGE_CLASS,
+                        "llp_0137_item_12_qualified": False,
+                        "llp_0151_credit": False,
+                        "manifest_sha256": manifest.raw_sha256,
+                        "result": (
+                            "valid-builtin-only-no-installed-initboot-overlay-"
+                            "diagnostic-only"
+                        ),
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+        if (
+            args.command
+            == "assemble-builtin-only-no-installed-initboot-overlay-diagnostic-only"
+        ):
+            image = assemble(
+                args.manifest.resolve(strict=True),
+                args.output_dir,
+                builtin_only_no_installed_initboot_overlay_diagnostic=True,
             )
             print(image)
             return 0

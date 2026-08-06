@@ -67,8 +67,15 @@ ceiling before it opens DRM.
 
 ### Gate-less `noncredit_init` isolation mode
 
-One separately gated mode exists only to answer whether `noncredit_init` is
-causing a pre-telemetry boot failure. It is selected through the unattended
+**This mode cannot produce telemetry as originally specified.** It removes
+`noncredit_init`, which is the component that loads the declared module list,
+and installs `expose-init-runtime` at `/expose-init`; that runtime is compiled
+without `EXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES`. With neither loader in the
+boot path, the USB gadget and ACM endpoint cannot appear. A zero-byte capture
+from this mode does not test, exonerate, or implicate `noncredit_init`.
+
+The legacy mode remains separately gated to preserve its artifact identity and
+make accidental reuse conspicuous. It is selected through the unattended
 runner only with the full, case-sensitive option:
 
 ```sh
@@ -99,6 +106,34 @@ so the pinned Exact payload can parse the marker; the artifact name is the
 positive gate-less marker. Item-12 qualification, DeveloperPixelProof, and
 LLP 0151 credit remain false in the same marker and evidence.
 
+### Built-in-only, no-installed-`init_boot`-overlay diagnostic mode
+
+The kernel prints `Trying to unpack rootfs image as initramfs...` only after it
+has already unpacked the compiled-in `CONFIG_INITRAMFS_SOURCE` archive. That
+banner introduces the second pass over the bootloader-supplied initrd, which on
+this device is the installed `init_boot` generic ramdisk. A log ending at that
+banner therefore does not show the built-in archive parser hanging.
+
+The narrower diagnostic preserves the ordinary declared payload set and path
+layout, `noncredit_init`, module-list checks, marker contract, source pins,
+structural readback, and force-load prohibition. Its only functional kernel delta is
+`CONFIG_INITRAMFS_FORCE=y`, which skips the bootloader initrd overlay. Select it
+only with the full, case-sensitive runner option:
+
+```sh
+tools/run-nothing-rung1-unattended-build.sh \
+  --DANGEROUSLY-BUILD-BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY
+```
+
+The artifact name must end in
+`-builtin-only-no-installed-initboot-overlay-diagnostic-only-noncredit-diagnostic`;
+the final filename ends in
+`.BUILTIN-ONLY-NO-INSTALLED-INITBOOT-OVERLAY-DIAGNOSTIC-ONLY.boot.img`. Its
+separate evidence records `builtin_initramfs_force=true`,
+`bootloader_initrd_overlay=false`, and `noncredit_init_interposed=true`. It is
+still noncredit and cannot claim item-12 qualification, DeveloperPixelProof, or
+LLP 0151 credit.
+
 ## Commands
 
 ```sh
@@ -123,6 +158,15 @@ python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
   assemble-gateless-noncredit-init-diagnostic-only \
   --manifest /absolute/gateless-manifest.json \
   --output-dir /absolute/fresh-gateless-output-directory
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  validate-builtin-only-no-installed-initboot-overlay-diagnostic-only \
+  --manifest /absolute/builtin-only-manifest.json
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  assemble-builtin-only-no-installed-initboot-overlay-diagnostic-only \
+  --manifest /absolute/builtin-only-manifest.json \
+  --output-dir /absolute/fresh-builtin-only-output-directory
 
 python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
   inspect --image /absolute/image.boot.img \
