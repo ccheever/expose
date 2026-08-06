@@ -91,6 +91,57 @@ it extracting `Region Info`, `Metadata`, `Patch`, `RawProgram`, `KeyMap` and
 official artifact set exists for that build, which matters for any future
 decision to unify the fleet on one build.
 
+
+## Validation: the readback is real, and it is the right build
+
+`super` arrived as 7 raw extents. The LP (logical partition) metadata in
+`super_1.img` was parsed and gives the complete dynamic-partition layout,
+in 512-byte sectors:
+
+| Partition | Start sector | Sectors | Bytes |
+|---|---:|---:|---:|
+| `odm_a` | 2048 | 394,472 | 201,969,664 |
+| `product_a` | 397,312 | 4,437,928 | 2,272,219,136 |
+| `system_a` | 4,835,328 | 1,959,504 | 1,003,266,048 |
+| `system_dlkm_a` | 6,795,264 | 14,880 | **7,618,560** |
+| `system_ext_a` | 6,811,648 | 1,423,000 | 728,576,000 |
+| `vendor_a` | 8,235,008 | 6,628,928 | 3,394,011,136 |
+| `vendor_dlkm_a` | 14,864,384 | 113,264 | **57,991,168** |
+
+All B-slot entries are zero-length, consistent with a single-slot-populated
+A/B device.
+
+**`super_2.img` was extracted successfully** with `fsck.erofs` and is
+`odm_a`: 44 files including `etc/build.prop`, `etc/ueventd.rc`, `etc/vintf`,
+`etc/selinux`, regional `build_{JPN,EEA,TUR,IND}.prop`, and
+`overlayfs_origin/{vendor,system_ext}`.
+
+Its `build.prop` settles the provenance question:
+
+```
+ro.odm.build.date=Wed Jan 28 14:07:43 CST 2026
+ro.odm.build.date.utc=1769580463
+```
+
+Jan 28 2026, 14:07 — **build `2601281407`**. The captured bytes are the exact
+target build, and they are structurally valid, mountable filesystem data
+rather than a garbled read.
+
+## Open question for the extraction
+
+Only the `odm_a` chunk has its EROFS superblock at offset 0. The remaining
+chunks do not, so the readback extents are not all aligned to
+dynamic-partition boundaries — chunk sizes exceed their apparent partitions by
+79 MB, 250 KB, 22 MB and 510 MB respectively, while `odm_a` and
+`system_dlkm_a` match exactly.
+
+`vendor_dlkm_a` (57,991,168 bytes at sector 14,864,384) does not correspond to
+any chunk on its own and is expected to sit inside the tail of `super_7.img`,
+which also contains `vendor_a`.
+
+Locating each filesystem within the extents by scanning for the EROFS
+superblock magic is the next step, and requires the full transfer.
+
 ## Limits
 
 - The bytes are **N-SILVER's**, not N-CLEAR's. The owner's determination
@@ -98,6 +149,8 @@ decision to unify the fleet on one build.
   values must still come from N-CLEAR.
 - No hashes are recorded here yet. Hashing and the necessity audit are the
   next step and are separate work.
-- `super` arrived as 7 raw extents, not as neatly separated dynamic
-  partitions. Two are EROFS (`super_2`, `super_3`); the rest need
-  reconstruction before extraction.
+- `vendor_dlkm` and `system_dlkm` are not yet extracted. Their sizes and
+  sector offsets are known; locating them inside the readback extents is
+  pending the full local transfer.
+- No hashes of the captured partitions are recorded yet. The necessity audit
+  has not been run.
