@@ -12,7 +12,9 @@
 
 This RFC defines Expose's font rendering strategy and the baseline fallback font stack. The goal is iOS-quality text rendering on high-DPI mobile screens. The approach: adopt the Apple rendering philosophy (trust the outline, minimal hinting, grayscale antialiasing) on top of the standard open-source text stack (FreeType + HarfBuzz + Skia), and maintain a curated fallback stack that covers system UI, code, reading, emoji, and internationalization.
 
-The rendering configuration in this RFC remains current. The primary branded font-family direction is now defined in LLP 0092 (Exposure Sans), LLP 0093 (Exposure Mono), LLP 0094 (Exposure Serif), and LLP 0095 (Exposure Emoji). The older Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if that program slips or proves too ambitious.
+The rendering configuration in this RFC remains current. The primary branded font-family direction is now defined in LLP 0092 (Exposure Sans), LLP 0093 (Exposure Mono), LLP 0094 (Exposure Serif), LLP 0095 (Exposure Emoji), and LLP 0159 (Exciting, the display face). The older Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if that program slips or proves too ambitious.
+
+Exposure Sans is a modified version of Inter, copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font License 1.1. That credit is required wherever the font is named (LLP 0158).
 
 ## Motivation
 
@@ -48,9 +50,10 @@ These settings define Expose's rendering philosophy. They are system-wide defaul
 
 The primary direction for Expose's branded font families now lives in LLP 0092-0095. This section retains the fallback launch stack plus the international coverage strategy:
 
-- **System UI sans:** Exposure Sans (LLP 0092); fallback Inter
+- **System UI sans:** Exposure Sans (LLP 0092), a modified version of Inter, copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font License 1.1 (LLP 0158); fallback upstream Inter
 - **Monospace:** Exposure Mono (LLP 0093); fallback JetBrains Mono
 - **Serif:** Exposure Serif (LLP 0094); preferred placeholders Source Serif Pro or Lora, conservative fallback Literata
+- **Display:** Exciting (LLP 0159), for alerts, boot and recovery screens, and other attention moments; no fallback — the system uses Exposure Sans at a heavier weight until Exciting exists
 - **Emoji:** Exposure Emoji (LLP 0095); fallback Noto Color Emoji
 
 #### Fallback system UI font: Inter

@@ -1,0 +1,225 @@
+# LLP 0159: Exciting — Display Typeface
+
+**Type:** RFC
+**Status:** Draft
+**Systems:** Typography, System UI
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-08-05
+**Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160
+
+## Summary
+
+**Exciting** is Expose's display typeface: heavy, compact, confident, and built
+to be looked at. It is the counterpart to Exposure Sans (LLP 0092), which is
+designed for zero personality. Splitting the two is what lets each be good at
+one thing — the text face can disappear completely because Exciting is there to
+handle every moment the system genuinely needs attention.
+
+Exciting is **inspired by Chicago**, Susan Kare's 1984 bitmap system font for
+the original Macintosh. It is **not derived from Chicago**: no traced outlines,
+no cloned source, no Apple font data of any kind. Chicago is a reference for
+what to aim at, and the aim is deliberately at the bitmap original rather than
+at the later TrueType version.
+
+## Motivation
+
+### Chicago was lovely, and then it wasn't
+
+Chicago at 12px on a 512×342 one-bit screen was close to perfect. Every stem was
+exactly two pixels. Every curve resolved to the same small vocabulary of steps.
+Nothing was antialiased because nothing needed to be. It read as friendly and
+authoritative at once — the Kare signature — and it was *crisp* in the most
+literal available sense, because it was drawn directly on the pixel grid.
+
+The later outline version does not have this quality, and the reason is
+instructive. It inherited the bitmap's silhouette without the bitmap's grid: the
+flat spots that were exact at 12px became arbitrary flats at arbitrary sizes,
+the stair-steps became lumps, and the total absence of overshoot — correct and
+invisible on a one-bit grid — became a visible optical error once the letters
+were antialiased and scaled. Rendered large on a modern screen it looks
+approximate. What made Chicago beautiful was inseparable from its medium, and
+tracing it moved it to a medium where those decisions stopped paying off.
+
+So the brief is not "revive Chicago". It is: **take what Chicago was actually
+good at, and re-derive it for a 440ppi antialiased display.**
+
+### Why a second face at all
+
+An OS needs to raise its voice occasionally: a low-battery warning, a failed
+boot, an onboarding screen, a lock-screen clock, the one button on a dialog that
+matters. Handling these with weight and size alone means the text face has to
+carry expressive load it was not designed for, which drags it away from
+neutrality — the exact compromise LLP 0092 refuses.
+
+Rationing personality into a separate face used rarely and large is strictly
+better than distributing a little of it into every label in the system.
+
+## Design
+
+### What to keep from Chicago
+
+- **Heavy, near-monolinear stroke.** Presence comes from mass, not contrast.
+- **Compact, slightly wide letterforms.** Chicago's proportions are generous
+  horizontally and short vertically. This is what reads as sturdy rather than
+  shouty.
+- **Tight counters.** Small enclosed shapes give it density and the
+  characteristic dark, even texture.
+- **Squarish rounds.** `o`, `c`, `e` sit closer to a superellipse than a circle.
+  This is also, usefully, the crispness lever — long flat tangents at the
+  extrema rasterize into consistent-width columns.
+- **Flat horizontal terminals.** Cut on the horizontal, not perpendicular to the
+  stroke.
+- **The warmth.** Worth being precise about its source, because it is easy to
+  reach for the wrong thing: Kare's friendliness comes from *generosity and
+  regularity* — even rhythm, confident curves, nothing cramped or clever. It
+  does not come from quirk. Quirk is what a revival adds when it has
+  misdiagnosed the original.
+
+### What to fix
+
+- **Real overshoot.** Round letters overshoot flat ones by ~1.5% of cap height.
+  The bitmap had none because it could not have any.
+- **Real curves.** Drawn as curves with proper tangent continuity, not as a
+  smoothed tracing of pixel steps. No stair-step residue anywhere.
+- **Optical correction at joins.** At this weight, junctions clog. Where stems
+  meet bowls and diagonals meet stems, the interior needs relief so the joint
+  reads as a joint and not a blob.
+- **Spacing for antialiasing.** Chicago's spacing assumed a one-pixel gap could
+  do a lot of work. Antialiased rendering needs more air, especially between
+  round-flat pairs.
+- **A usable size floor.** Chicago's counters close up when scaled down.
+  Exciting is specified from 17px and is not to be used below it.
+
+### What to reject
+
+- **Nostalgia as a feature.** This is not a retro font, and it should not read as
+  a costume. Someone who has never seen a Macintosh should find it simply good.
+- **Pixel-font aesthetics.** No visible stair-stepping, no chunky-by-imitation
+  forms, no fake bitmap texture in the outlines.
+- **Any Chicago outline data.** See Legal.
+
+### Proportions
+
+Display faces want the opposite vertical strategy from text faces. Where
+Exposure Sans lowers its x-height to 0.527 for calm (LLP 0092), Exciting runs a
+**high x-height (~0.56–0.58)** with **short ascenders**, because it sets short
+strings at large sizes where filling the box is the point and word-shape
+legibility across paragraphs is irrelevant.
+
+**Cap height matches Exposure Sans at 0.7275**, so the two faces can sit in the
+same layout — a title in Exciting above a body in Exposure Sans — without
+optical misalignment.
+
+### Scope
+
+Deliberately small, and this is the main lever on whether it ever ships:
+
+- **Latin only** at launch. Uppercase, lowercase, digits, common punctuation,
+  currency, arrows. Roughly 200 glyphs.
+- **One weight** to start. A second, heavier weight if the first proves useful.
+- **No italic.** A display face used in short strings does not need one.
+- **No variable axes** initially.
+- **Digits are first-class.** The lock-screen clock is the most likely home for
+  this face, so tabular figures and a vertically centered colon are launch
+  requirements, not refinements.
+
+### Where it is used
+
+Rationed, and the list is part of the design. If Exciting shows up everywhere it
+stops working:
+
+- Critical alerts and failure states (low battery, thermal, storage full)
+- Boot, recovery, and bootloader screens
+- Onboarding and setup hero moments
+- The lock-screen clock (candidate, wants a real design review)
+- The single primary action in a dialog that has one
+- First-party branding and easter eggs
+
+Explicitly **not**: general headings, settings labels, notification bodies, list
+titles, or anything that appears more than a few times per session.
+
+### The bitmap strike
+
+An optional idea worth prototyping, because it is the one form of homage that is
+actually faithful: ship an **embedded bitmap strike** (`EBDT`/`EBLC`) at one or
+two exact pixel sizes, hand-tuned on the grid, used in contexts where we control
+the rendering size exactly — boot and recovery screens.
+
+That reproduces the thing that made Chicago good, rather than the thing it
+looked like. It is also genuinely practical: boot and recovery run before any
+sophisticated text stack exists, and a fixed-size bitmap is the simplest text
+rendering path available. Prototype after the outline face has a shape worth
+sampling.
+
+## Why this is the right font to draw from scratch
+
+Conventional instinct is to derive the display face from something existing and
+lavish original drawing on the text face. That is backwards.
+
+A text face needs nine weights, italics, wide Unicode coverage, small-size
+robustness, and subtlety that survives thousands of readings — thousands of
+glyphs where any error compounds. Deriving from Inter is correct precisely
+because that work is enormous and already done well.
+
+A display face needs ~200 glyphs, one weight, Latin only, and forgives — even
+rewards — character. It is small enough to actually finish, and it is where
+original work returns the most identity per hour spent.
+
+There is a second reason Exciting suits our tooling: a heavy, near-monolinear,
+geometric face is unusually amenable to **skeleton-and-stroke parametric
+construction**. Define the skeleton, apply a stroke profile, run optical
+corrections at the joins. That approach falls apart on a subtle text face, but
+here it is a good fit — which makes Exciting the best first real target for the
+pipeline in LLP 0160.
+
+## Legal
+
+**Chicago is Apple's, and is not open-licensed.** Exciting must be original
+drawing. Specifically forbidden:
+
+- Any Chicago outline or bitmap data, from any Apple OS, ROM, or font file.
+- Autotracing Chicago renders or screenshots.
+- **Charcoal** (Chicago's successor) as a source, on the same terms.
+- **ChicagoFLF** and similar clones — third-party redraws of Apple's design
+  whose provenance is murky and whose whole value is being a copy. Starting
+  there imports exactly the risk we are avoiding.
+- Any "temporary" derived starting point intended to be replaced later. It never
+  gets replaced, and the derivation becomes invisible once nobody remembers it.
+
+Permitted and expected: studying Chicago, measuring it, writing down what it
+does, and drawing something new that does those things well in a different
+medium. Typeface designs as such are not protected by US copyright, but font
+*files* are, and the point here is not to find the edge of what is allowed.
+
+Exciting therefore carries **no derivation claim**. It credits Chicago as
+inspiration, which per LLP 0158 is a different and lesser claim than derivation,
+and the distinction is stated wherever Exciting is described.
+
+## Risks and open questions
+
+1. **Original drawing is real work.** Even 200 glyphs at one weight is
+   substantial, and the skeleton-and-stroke approach reduces effort without
+   eliminating judgment. Commissioning Nico or a type designer is a legitimate
+   path and possibly the better one. Decide before starting, not halfway.
+2. **Homage curdles easily.** The failure mode is a font that reads as a
+   Macintosh tribute rather than as Expose's voice. The mitigation is the
+   rejection list, and a willingness to move further from Chicago whenever the
+   two goals conflict.
+3. **Heavy display faces clog at small sizes.** Enforced by a hard size floor in
+   the design system, not by hoping nobody sets it at 12px.
+4. **Two faces can fight.** Exciting and Exposure Sans need to be reviewed
+   together in real layouts early. If they compete rather than complement,
+   Exciting's proportions move, since the text face has the stricter brief.
+5. **Naming.** "Exciting" breaks the `Exposure *` convention used by Sans,
+   Serif, and Mono. That may be right — it is a different kind of thing and the
+   name says so. Flagged as an owner call, defaulting to "Exciting" as
+   specified.
+
+## Decision
+
+Adopt **Exciting** as Expose's display typeface: an original drawing inspired by
+Chicago, heavy and compact and built for attention, scoped to Latin, one weight,
+~200 glyphs, and a rationed list of use sites. It is the designated home for all
+typographic personality in the system, which is what allows Exposure Sans
+(LLP 0092) to have none. Construction method and evaluation are governed by
+LLP 0160.

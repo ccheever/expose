@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @ref LLP 0096#build-pipeline — build renamed Exposure Sans artifacts and validation reports from Inter-derived sources
-# @ref LLP 0096#variable-font-vs-static-instances-decision — keep the variable fonts primary and derive static fallback instances from them
+# @ref LLP 0096#variable-vs-static — keep the variable fonts primary and derive static fallback instances from them
 # @ref LLP 0006#rendering-configuration — keep hinting conservative and optional rather than forcing aggressive post-processing
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ WEIGHT_NAMES = [
 ]
 
 
-# @ref LLP 0158#name-table — Inter attribution is a build gate, not a courtesy.
+# @ref LLP 0158#required-surfaces — Inter attribution is a build gate, not a courtesy.
 #
 # Name records split into two classes and they are governed by opposite rules:
 #
@@ -145,7 +145,7 @@ def ensure_repo(url: str, refresh: bool = False) -> None:
 def replace_source_strings(text: str) -> str:
     # Family identity only. The copyright and trademark lines in the upstream
     # source are left exactly as The Inter Project Authors wrote them.
-    # @ref LLP 0158#name-table — never rewrite an upstream attribution string
+    # @ref LLP 0158#required-surfaces — never rewrite an upstream attribution string
     text = text.replace('"Inter Display"', '"Exposure Sans Display"')
     text = re.sub(r'=\s*Inter;', '= "Exposure Sans";', text)
     text = text.replace('"Inter"', '"Exposure Sans"')
@@ -260,7 +260,7 @@ def rename_font_names(font_path: Path, family_name: str, italic: bool, style_nam
     for record in name_table.names:
         # Attribution records are never transformed — they are replaced wholesale
         # below with strings that credit the upstream authors by name.
-        # @ref LLP 0158#name-table — identity renames must not touch credit
+        # @ref LLP 0158#required-surfaces — identity renames must not touch credit
         if record.nameID in ATTRIBUTION_NAME_IDS:
             continue
         text = record.toUnicode()
@@ -545,7 +545,7 @@ def build_all(config: dict, refresh_vendor: bool = False, force_source: bool = F
 
     # OFL 1.1 requires the license and its copyright notice to travel with every
     # copy of the font, including derivatives.
-    # @ref LLP 0158#bundled-license — the license ships next to the binaries
+    # @ref LLP 0158#required-surfaces — the license ships next to the binaries
     shutil.copyfile(INTER_VENDOR_DIR / "LICENSE.txt", BUILD_DIR / "OFL.txt")
 
     primary_variable = BUILD_DIR / "ExposureSansVariable.ttf"

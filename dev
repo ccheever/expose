@@ -122,6 +122,15 @@ check_c_builds() {
     name="c-phase0:$(basename "$f" .c)"
     check_c_file "$name" "$f" -DEXPOSE_HOST_SYNTAX_CHECK
   done
+  check_c_file "c-phase0:noncredit-init" \
+    tools/noncredit-boot-assembler/noncredit_init.c \
+    '-DEXPOSE_NONCREDIT_ARTIFACT_NAME="fixture"' \
+    '-DEXPOSE_NONCREDIT_MODULE_ARCHIVE_BUILD="fixture"' \
+    '-DEXPOSE_NONCREDIT_INSTALLED_BUILD="fixture"' \
+    '-DEXPOSE_NONCREDIT_BUILD_RELATION="fixture"' \
+    '-DEXPOSE_NONCREDIT_MODULE_LIST_SHA256="fixture"' \
+    -DEXPOSE_NONCREDIT_MODULE_COUNT=1 \
+    -DEXPOSE_NONCREDIT_MODULE_SIG_PROTECT=1
 }
 
 check_python_oracle() {
@@ -152,6 +161,15 @@ check_exact_developer_runner() {
     pass "python-exact-developer-runner"
   else
     fail "python-exact-developer-runner"
+  fi
+}
+
+check_module_list_contract() {
+  hdr "python: noncredit module-list contract"
+  if python3 tools/test_expose_module_load_list.py; then
+    pass "python-module-list-contract"
+  else
+    fail "python-module-list-contract"
   fi
 }
 
@@ -267,6 +285,7 @@ cmd_check() {
   check_c_builds
   check_python_oracle
   check_exact_developer_runner
+  check_module_list_contract
   check_script_tests
   check_stage0
   check_llp_refs

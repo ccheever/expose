@@ -9,7 +9,9 @@
 
 ## Summary
 
-Expose's system monospace font will be **Exposure Mono**, a new outline font inspired by the spirit and feel of the classic Unix **9x15 bitmap font** from the X Window System's misc-fixed family. Unlike Exposure Sans (LLP 0092), which starts from an existing high-quality outline font, Exposure Mono is more of a ground-up design effort using 9x15 as a reference point for character and personality rather than a direct source to modify.
+Expose's system monospace font will be **Exposure Mono**, a new outline font inspired by the spirit and feel of the classic Unix **9x15 bitmap font** from the X Window System's misc-fixed family. Unlike Exposure Sans (LLP 0092), which is a modified version of Inter — copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font License 1.1 (LLP 0158) — Exposure Mono is more of a ground-up design effort using 9x15 as a reference point for character and personality rather than a direct source to modify.
+
+Exposure Mono additionally **owns the disambiguation forms that Exposure Sans declines**. Per LLP 0092, the text face stays neutral and the OS renders serial numbers, 2FA codes, hashes, and identifiers in Exposure Mono instead. Tailed `l`, slashed or dotted zero, and clearly differentiated `I`/`l`/`1` and `0`/`O` are therefore launch requirements here, not options.
 
 ## Motivation
 

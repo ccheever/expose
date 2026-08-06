@@ -22207,6 +22207,19 @@ int main(int argc, char **argv) {
     int line_number = 0;
     int failures = 0;
 
+    // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the fixed
+    // real-touch runner and its surrounding evidence commands share this
+    // bounded volatile workspace.  The payload tool owns the precondition so
+    // it also works with the known-good acm-163 init, not only the later
+    // noncredit shim that happened to create the directory first.
+    if (mkdir("/tmp/expose-control", 0755) != 0 && errno != EEXIST) {
+        kmsgf("event=payload_workspace_failed path=/tmp/expose-control errno=%d",
+            errno);
+        payload_acm_markerf("event=payload_workspace_failed path=/tmp/expose-control errno=%d",
+            errno);
+        return 1;
+    }
+
     kmsgf("event=payload_enter script=%s argc=%d", script_path, argc);
     payload_acm_markerf("event=payload_enter script=%s argc=%d", script_path, argc);
 #if EXPOSE_ENABLE_PMSG_EVIDENCE

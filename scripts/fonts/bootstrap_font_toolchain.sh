@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# @ref LLP 0096#python-font-toolchain — keep the font toolchain isolated in a dedicated repo-local venv
+# @ref LLP 0096#build-pipeline — keep the font toolchain isolated in a dedicated repo-local venv
 
 set -euo pipefail
 

@@ -7,15 +7,23 @@
 //! bidirectional text, advanced ligatures, font fallback, or sophisticated
 //! small-size hinting.
 //!
+//! Exposure Sans is a modified version of Inter (<https://github.com/rsms/inter>),
+//! copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
+//! contributors and used under the SIL Open Font License 1.1. The outlines this
+//! module rasterizes are Inter's design. The license ships as
+//! `fonts/OFL.txt` next to the embedded binaries and must travel with them.
+//!
 //! @ref LLP 0157#2-real-text — CPU glyphs make the rung independently visible.
 //! @ref LLP 0006#rendering-configuration — grayscale AA, no subpixel AA, and
 //! trust the outline rather than full grid fitting.
 //! @ref LLP 0092#decision — Exposure Sans is Expose's system UI face.
+//! @ref LLP 0158#required-surfaces — embedding a face obliges crediting Inter.
 
 use std::cmp::Ordering;
 
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
+// @ref LLP 0158#required-surfaces — these bytes carry Inter's design; OFL.txt ships beside them
 const REGULAR_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Regular.ttf");
 const BOLD_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Bold.ttf");
 

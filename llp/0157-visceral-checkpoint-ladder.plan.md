@@ -5,8 +5,8 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-05 (owner decisions recorded; see §Owner decisions)
-**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md
+**Revised:** 2026-08-06 (rung 1 completed with a real N-SILVER finger tap)
+**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
 
@@ -27,6 +27,11 @@ The structural finding that drove the ordering: **rungs 1 through 4 are all
 unlocked by one piece of work.** Getting `fts_ts` to bind and an evdev decoder
 feeding `PointerEvent` opens tap, haptics-on-tap, and scroll — three of the
 best moments available — off a single investigation.
+
+**Rung 1 completed on 2026-08-06.** A real `fts_ts` ABS_MT contact from
+N-SILVER reached the Exact-issued handler through Expose's input router and
+exact-adapter, and the owner saw `Count: 0` become `Count: 1` under his finger.
+The synthetic activation used by the earlier pixel run was not involved.
 
 ## Why sequence this way
 
@@ -96,7 +101,7 @@ person in the room sees.
 
 | # | Rung | Observable | Cost | Governance |
 | --- | --- | --- | --- | --- |
-| 1 | Tap the counter with a real finger | Number increments under your thumb | days | routine + attended run, N-SILVER |
+| 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
 | 1b | It clicks back | Device buzzes on the same tap | days | routine + attended run |
 | 2 | Real text, CPU-rasterized | Actual glyphs, not rectangles | days–week | routine |
 | 3 | Glyph lights up | Nothing's Glyph responds to Expose | days after inventory | routine + attended run |
@@ -115,31 +120,26 @@ person in the room sees.
 
 ### 1. Tappable counter with haptic feedback
 
-The Exact side is a small patch: decode ABS_MT protocol B from
-`/dev/input/eventN` into `(x, y, phase)` and feed the existing
-`PointerEvent`. The real work is device-side — getting `fts_ts` to bind.
+Completed 2026-08-06 on N-SILVER. The exact-build `ft3683g.ko` registered
+`fts_ts` on `spi8.0`, read chip ID `0x5672`, registered IRQ 227 and the DRM
+panel notifier, and exposed protocol-B ABS_MT coordinates at
+`/dev/input/event1`. `product/input-evdev` converted the physical contact into
+an Expose `PointerEvent`; `product/exact-adapter` hit-tested it against the
+live Exact-produced button; the host cross-checked the routed handler against
+the handler Exact issued; and the receipt-gated Count:1 frame completed its
+strict DRM out-fence. The owner observed the increment under his finger.
 
-Known: FocalTech `fts_ts` on SPI (`spi8.0`), driver banner `FocalTech V4.2
-20240407`, chip ID `0x5672`, 10 touches, 1260x2800, IRQ GPIO 525, reset GPIO
-528 (LLP 0122). Recovery `modules.load.recovery` carries `spi-msm-geni.ko`,
-`q2spi-geni.ko`, `touchpanel_event_notify.ko`, and `panel_event_notifier.ko`.
+This run used the known-good `acm-163` kernel/root lineage, not the rung-1
+image that dies while unpacking its initramfs before userspace. The decisive
+telemetry was `touch=discovered device_name=fts_ts`, `touch=down
+logical_x=184.000 logical_y=72.000`, Count:1 accepted, and
+`execution=stage0-noncredit result=passed`. See
+`docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md`.
 
-Unknown, in likely order of risk:
-
-1. **Panel/touch notifier coupling.** The presence of
-   `touchpanel_event_notify.ko` and `panel_event_notifier.ko` suggests the
-   touch driver subscribes to display power events and may stay in a
-   low-power or gesture mode until it observes a panel-on notification. If
-   Expose's DRM path does not emit what the notifier expects, the driver binds
-   and the IRQ stays silent. This is the most plausible surprise.
-2. **Firmware upload at probe.** FocalTech drivers commonly push firmware from
-   `/vendor/firmware`. Mechanically easy; a provenance question under LLP 0118.
-3. **Touch power rails.** Touch has its own supplies. Same trap as SGM38120,
-   but now recognizable in an hour rather than four months.
-4. **Module availability.** `fts_ts.ko` was not found in the recovery load
-   list in repo docs; it may live in `vendor_dlkm` or be built in. The module
-   archive is also already build-mismatched (`2603231635` against an installed
-   `2601281407`).
+The panel notification and resident touch firmware were sufficient for this
+tap. The optional request for `focaltech_ts_fw_boe.bin` failed, but did not
+prevent input. The mismatched display-module archive remains a claim boundary,
+not a blocker to this N-SILVER developer result.
 
 Haptics rides along. The Nothing haptics part is **uninventoried** — LLP 0122
 records only "a later vendor haptics `bootargs:` echo" (Pixel's is identified
@@ -171,8 +171,10 @@ additive Exposure Sans renderer for `StyledGlyphBlocks`. The ordinary
 `HeadlessBackend::new()` path remains the byte-identical 5x7 fixture renderer;
 the Exact host selects real text explicitly with
 `EXPOSE_TEXT_RASTERIZER=exposure-sans`. The static stage0 payload embeds the
-Regular 400 and Bold 700 TTF instances (887,864 bytes total) and reads no font
-from the phone filesystem.
+Regular 400 and Bold 700 TTF instances (893,960 bytes total) and reads no font
+from the phone filesystem. Exposure Sans is a modified version of Inter,
+copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font
+License 1.1; the embedded faces ship with `OFL.txt` alongside them (LLP 0158).
 
 The interim dependency is `ttf-parser` with only its `std` feature: one
 pure-Rust, zero-transitive-dependency font parser feeding an in-tree
@@ -319,9 +321,8 @@ execution authority without an Accepted Plan. Two categories do not:
   boundary. It requires the S1b machinery and explicit owner authorization,
   not this Plan.
 
-`Draft` status is honest here: this Plan sequences work that is already
-authorized elsewhere. It does not need acceptance to be useful, and acceptance
-would not authorize rung 9.
+`Active` status is honest here: this Plan sequences work that is already
+authorized elsewhere. Its status does not independently authorize rung 9.
 
 ## What this Plan does not do
 
@@ -334,15 +335,11 @@ momentum, not a dependency proof, except where a rung names a real dependency.
 
 ## Open questions
 
-1. Does `fts_ts` bind under stage0 once the SPI/pinctrl chain is loaded, and
-   does it need a panel-on notification before it reports?
-2. Where does `fts_ts.ko` live, and does the build-mismatched module archive
-   block rungs 1 and 4?
-3. What haptics part is on the Nothing 4a Pro, and does it expose force
+1. What haptics part is on the Nothing 4a Pro, and does it expose force
    feedback through evdev?
-4. Is the Glyph an LED-class device, a simple I2C device, or a vendor
+2. Is the Glyph an LED-class device, a simple I2C device, or a vendor
    userspace dependency?
-5. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
-6. Does native ASoC produce usable PCM without vendor ACDB data?
-7. What is the stock SGM38120 power sequence — the open question rung 10
+3. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
+4. Does native ASoC produce usable PCM without vendor ACDB data?
+5. What is the stock SGM38120 power sequence — the open question rung 10
    inherits directly from the D3 record?

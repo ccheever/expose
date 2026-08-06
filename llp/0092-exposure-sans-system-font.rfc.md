@@ -5,113 +5,230 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-04-10
-**Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094
+**Revised:** 2026-08-05
+**Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
+
+## Attribution
+
+**Exposure Sans is a modified version of [Inter](https://github.com/rsms/inter),
+copyright (c) 2016 The Inter Project Authors, created by Rasmus Andersson and
+contributors, used under the SIL Open Font License 1.1.** The letterforms are
+Inter's. Expose's contribution is a set of refinements to proportions,
+apertures, spacing, and default character variants — meaningful for a system
+font, small next to the work of drawing the typeface in the first place. This
+credit is mandatory on every surface that names Exposure Sans and is enforced by
+the build. See [LLP 0158](./0158-derived-typeface-attribution.principle.md).
 
 ## Summary
 
-Expose's primary system sans-serif font will be **Exposure Sans**, a derivative of [Inter](https://rsms.me/inter/) customized for Expose's UI. Inter is licensed under the SIL Open Font License 1.1, which permits modification and redistribution under a new name.
+Exposure Sans is Expose's system sans-serif. The design goal is **maximum
+neutrality**: it should be the least noticeable typeface we can produce while
+remaining exceptionally crisp at UI sizes. It carries no personality by design.
+Everything expressive lives in **Exciting** (LLP 0159), a separate display face
+built for the moments when the system genuinely wants attention.
 
-The goal is not to clone San Francisco, but to take Inter — already one of the best open-source UI typefaces — and close the gaps that make SF feel more polished as a system font. The key areas of improvement are: grid-aligned metrics, refined tabular figures, opened-up letterforms at small sizes, and eventually optical sizing.
+The 2026-08-05 revision changes the design brief in three ways:
 
-This RFC supersedes LLP 0006's provisional choice of shipping upstream Inter as the long-term system UI font. Upstream Inter remains the conservative fallback if the customization plan slips.
+1. The personality budget is **zero**, not "subtle warmth". The former Phase 4
+   ("warmth and character") is deleted rather than deferred.
+2. The primary design targets are **vertical proportions**, stated numerically
+   below, not curve character.
+3. Crispness is treated as a joint property of the font **and the rasterizer**,
+   which we also control. Half the work is not in the font.
+
+This supersedes LLP 0006's provisional choice of shipping upstream Inter
+unmodified. Upstream Inter remains the fallback if the refinement work slips —
+it is a very good typeface and shipping it is not a failure.
 
 ## Motivation
 
-A system font is one of the most visible design decisions in an OS. Every screen, every notification, every settings label uses it. Android uses Roboto; iOS/macOS use San Francisco. Both are custom-designed for their respective platforms.
+### The real problem is not the gap to San Francisco
 
-The qualities that make San Francisco feel better than generic alternatives in a system UI context:
+The original version of this RFC framed the goal as closing the polish gap to
+SF. That framing is available but not the sharpest one. The sharper problem:
 
-1. **Optical sizing.** SF has separate Display and Text cuts with different letterforms optimized for each size range. Large text is tighter and more elegant; small text has wider apertures and more open counters for legibility.
-2. **Metric alignment.** SF's x-height, cap height, ascender/descender ratios, and spacing are tuned to Apple's layout grid and icon system. It feels "native" because the grid was co-designed with the font.
-3. **Tabular figures.** SF's monospaced number variants are exceptionally well-tuned for status bars, clocks, timers, and data tables.
-4. **Weight distribution.** SF offers finely-graded weights with smooth visual ramps between them, supporting clear typographic hierarchy without relying solely on size changes.
-5. **Humanist warmth.** SF has slightly more humanist proportions than Roboto or Inter, avoiding the "clinical" or "generic" feeling.
+**Inter is now the most recognizable typeface in software.** Figma, Linear,
+Vercel, Mozilla, GitHub's marketing, and a decade of startup landing pages. It
+has become the visual default of a particular industry aesthetic. Look at the
+rendered specimen in `docs/text-rasterization-samples/exposure-sans-specimen.png`
+— the Wi-Fi card with its blue Connect button reads as a web dashboard, and the
+typeface is a large part of why.
 
-Inter already handles many of these reasonably well — it has tabular figures, good language coverage, contextual alternates, and strong OpenType features. But it was designed to work everywhere, which means it doesn't feel native anywhere. By customizing it for Expose's specific UI grid and design language, we can close most of the gap.
+"Not attention-grabbing" does not mean generic. It means **unplaceable**. A
+system font should feel like it belongs to the device and to nothing else. Inter
+is extremely placeable, and shipping it unmodified means the OS wears someone
+else's house style.
 
-Starting from Inter rather than designing from scratch is pragmatic: type design from zero is a multi-year, specialist undertaking. Inter gives us a professional foundation with 9 weights, italic variants, and broad Unicode coverage on day one.
+### Why neutrality is the goal, not a compromise
+
+A system typeface is read millions of times and looked at almost never. It sets
+labels, timestamps, battery percentages, error messages. Anything memorable in a
+letterform becomes, at that frequency, a tic — the reader notices the `g` on the
+four-hundredth encounter and cannot stop noticing it. Personality in a UI face
+is a liability that compounds with use.
+
+The corollary is that suppressing personality does not make the design work
+easier or less interesting. Neutral is hard. It requires the proportions, the
+spacing, and the rasterization to all be right, because there is nothing else
+to look at.
+
+### Where the character goes instead
+
+Splitting expression into a second face (LLP 0159) is what makes zero
+personality affordable here. The system still needs to shout occasionally —
+alerts, onboarding, the lock screen, recovery mode, branding. Concentrating that
+into a display face used at large sizes and low frequency is better than
+smearing a little bit of character across every label in the OS.
 
 ## Design
 
-### Phased approach
+### Measured starting point
 
-Work on Exposure Sans is divided into phases, ordered by impact-to-effort ratio.
+Inter's proportions are outliers among screen grotesques. Measured from the
+actual binaries on hand (glyph bounds, not declared metrics):
 
-#### Phase 1: Metric alignment and grid tuning
+| | x-height/em | cap/em | x/cap | `l`-to-x gap | `o` overshoot |
+|---|---|---|---|---|---|
+| **Exposure Sans (= Inter today)** | **0.5459** | 0.7275 | **0.750** | **0.182** | **6.8**/1000 |
+| SF NS | 0.5078 | 0.7046 | 0.721 | 0.197 | 9.8 |
+| Helvetica | 0.5229 | 0.7173 | 0.729 | 0.194 | 15.1 |
+| Arial | 0.5186 | 0.7158 | 0.724 | 0.197 | 11.7 |
 
-Adjust Inter's vertical metrics (ascender, descender, x-height, cap height, line-gap) so that text aligns cleanly to Expose's spacing grid. This is the single highest-leverage change: a font that snaps to the grid looks intentional; one that doesn't looks borrowed.
+Inter is large on the body, short in the ascender gap, and almost flat in
+overshoot. That combination is what makes it feel dense and slightly insistent:
+a tall x-height with little clearance above it flattens word shapes, so every
+word tends toward the same rectangle and the reader loses the outline cues that
+make text scannable.
 
-Deliverables:
-- Defined vertical metric targets derived from the compositor's layout grid
-- Adjusted ascender/descender/line-gap values
-- Validated alignment at standard UI text sizes (12, 14, 16, 20, 24, 32 pt)
+Useful structural note: in all four faces, `l` and `H` are the same height. The
+ascender does not need to move. **The `l`-to-x gap opens by lowering the
+x-height alone**, which makes the primary change a single coordinated
+adjustment rather than a redraw of the ascending letters.
 
-#### Phase 2: Tabular figure and number refinement
+And conveniently: the proportions above are precisely where Inter's
+recognizability lives. The change that makes the face calmer is the same change
+that makes it stop looking like a SaaS product.
 
-Tune tabular (monospaced-width) figures for Expose's status bar, clock, notification badges, and data-dense UI. Adjust sidebearings so numbers align cleanly in columns and don't shift layout when values change (e.g. a clock ticking from 9:59 to 10:00).
+### Design targets
 
-Deliverables:
-- Refined tabular figure metrics for 0-9
-- Tested in status bar, clock, timer, and table contexts
-- Colon and decimal point spacing adjusted for clock/timer use
+| Property | Current | Target | Rationale |
+|---|---|---|---|
+| x-height / em | 0.5459 | **0.527** | Calmer color, better word shapes; stays well above SF's 0.508 so small-size legibility is preserved |
+| cap height / em | 0.7275 | **hold** | Ascender clearance comes from the x-height drop |
+| x / cap | 0.750 | **0.724** | Lands in the Arial/SF band |
+| `l`-to-x gap | 0.182 | **0.198** | Follows from the above; restores word-shape legibility |
+| `o` overshoot | 6.8/1000 | **10/1000** | Rounds currently sit optically small, most visible at title sizes |
+| Descender (`p`) | −0.2041 | **hold** | Already between SF and Helvetica |
+| Apertures on `c e s a g` | Inter default | **opened** | Buys back the legibility the x-height drop costs |
+| Flat tangent at round extrema | Inter default | **extended** | The crispness lever; see below |
 
-#### Phase 3: Small-size legibility
+The honest trade: lowering the x-height costs small-size legibility, which is
+exactly what the old Phase 3 wanted to increase. The resolution is to **buy
+legibility back with apertures rather than with size**. Inter's `c`, `e`, `s`,
+and `a` are fairly closed, which is what makes dense UI look spotty at 12–14px;
+opening them recovers more than the 3.5% body reduction costs.
 
-Open up apertures and counters on key glyphs (c, e, s, a, g) at text sizes (roughly 9-13 pt) to improve legibility. This can be done either as OpenType size-conditional alternates or as a separate Exposure Sans Text cut.
+Two consequences to handle rather than discover later:
 
-Deliverables:
-- Identified glyphs with legibility issues at small sizes
-- Modified letterforms with wider apertures
-- A/B tested against unmodified Inter at target sizes
+- Scaling lowercase vertically at constant advance width thins horizontal
+  strokes by ~3.5% while leaving vertical stems untouched. Stroke weight must be
+  compensated or the face gets subtly lighter and its stress goes wrong. This is
+  a parametric operation with a gate, not a one-line metric edit — see LLP 0160.
+- Shorter lowercase at unchanged widths makes letters relatively wider, so
+  spacing needs a compensating pass to keep the color even.
 
-#### Phase 4: Warmth and personality
+### Where crispness actually comes from
 
-Subtle curve adjustments to move the overall feel from Inter's geometric neutrality toward slightly more humanist proportions. This is taste-sensitive work that should be done in close collaboration with Nico and reviewed carefully — it's easy to make things worse.
+In rough order of contribution at UI sizes:
 
-Deliverables:
-- Identified specific glyphs/curves to adjust
-- Design review with Nico
-- Side-by-side comparisons at multiple sizes and weights
+1. **Grid fitting** — snapping baseline, x-height, and cap height to whole
+   pixels. This is a rasterizer property.
+2. **Gamma-correct coverage and stem darkening** — also the rasterizer.
+3. **Consistent stem widths** — font, and it is why the weight compensation
+   above matters.
+4. **Long flat tangents at round extrema** — font. The vertical extent over
+   which the outline stays within ~1% of its extremum determines whether a round
+   letter rasterizes as a consistent-width column or a smear. This is
+   measurable, so it is a target rather than a matter of taste.
+5. **Curve quality everywhere else** — font, and the least of the five.
 
-#### Phase 5: Optical sizing (Display vs Text cuts)
+The previous plan spent its largest phase on (5) under the name "warmth" and
+said nothing about (1) or (2). We ship our own rasterizer
+(`product/backend-headless/src/exposure_sans.rs`, per LLP 0157), so we control
+both halves — a position almost nobody designing a typeface is in. The
+rasterizer requirements now live in LLP 0096 Phase 0, and vertical-only grid
+fitting is expected to fix more of the observed 12px softness than any amount of
+outline editing.
 
-Create a true Display optical size for large text (headlines, titles, hero UI) with tighter spacing, sharper joins, and more refined details. This is the most ambitious phase — essentially designing a second font — and may be deferred past v1.
+### Character variants: default to Inter's defaults
 
-Deliverables:
-- Exposure Sans Display cut for sizes above ~20 pt
-- Tighter default tracking for Display
-- OpenType `opsz` axis if we want continuous optical sizing
+Inter ships an unusually large set of character variants — "Compact f",
+"Compact t", "Flat-top three", "Capital G with spur", "Alternate one",
+disambiguation sets. Curating these is the cheapest available source of
+identity, which is exactly why we mostly decline it.
 
-### Tooling
+The rule: **use Inter's default form unless a variant measurably reduces
+misreads without adding flavor.** Disambiguation forms — tailed `l`, slashed
+zero — are noticeable, and noticeable is disqualifying here. They belong in
+Exposure Mono (LLP 0093), where code, hashes, and identifiers actually live.
 
-Font modification will use the Python font toolchain:
-- **fontTools** for reading/writing font files and programmatic metric adjustments
-- **fontmake** for building from source
-- **glyphsLib** if working with Glyphs-format sources
+This implies a system decision worth stating plainly: **the OS renders serial
+numbers, 2FA codes, hashes, and identifiers in Exposure Mono, not Exposure
+Sans.** That is a better fix for character ambiguity than compromising the
+neutrality of the text face, and it removes the main argument for putting
+disambiguation forms in the Sans at all.
 
-Inter's source files are available in UFO and Glyphs formats, both of which integrate well with this toolchain.
+### Anti-goals
 
-### Naming
+Explicitly not doing these, and each is a thing a well-meaning revision might
+propose:
 
-The font must use a different name from Inter per the SIL OFL requirement. **Exposure Sans** works as a name that:
-- Connects to the Expose brand
-- Clearly signals it's the sans-serif system font
-- Leaves room for **Exposure Serif**, **Exposure Mono**, etc. if we later customize serif and monospace system fonts
+- No signature glyph. Nothing in the face should be identifiable in isolation.
+- No single-story `a`, no geometric `o`, no humanist calligraphic stress.
+- No ink traps or optical tricks visible below 20px.
+- No decorative alternates enabled by default.
+- No tightening toward a "designed" look; even color beats fashionable spacing.
+- No attempt to be distinctive at display sizes — that is Exciting's job, and
+  competing with it makes both faces worse.
 
-### Relationship to other system fonts
+## Relationship to other system fonts
 
-- **Serif:** Exposure Serif is the target system serif (LLP 0094). Until it is ready, Source Serif Pro or Lora are the preferred placeholders; the older Literata-based stack from LLP 0006 remains the conservative fallback. Exposure Sans's metrics should be checked first against Exposure Serif's target proportions and then against the placeholder serif we actually ship.
-- **Monospace:** Exposure Mono is the target system monospace (LLP 0093). JetBrains Mono remains the interim and fallback monospace until Exposure Mono is ready.
+- **Serif:** Exposure Serif (LLP 0094). Its x-height must match Exposure Sans's
+  *final* target of 0.527, not Inter's 0.5459 — a constraint that changes with
+  this revision and needs to reach LLP 0094 before serif work starts.
+- **Monospace:** Exposure Mono (LLP 0093), which additionally owns the
+  disambiguation forms this face declines. JetBrains Mono remains the interim.
+- **Display:** Exciting (LLP 0159). Complementary by construction: Exciting
+  holds all the personality, so this face can hold none.
 
 ## Risks and open questions
 
-1. **Taste risk in Phase 4.** Adjusting curves for "warmth" is subjective and easy to regress. Mitigated by keeping changes small and requiring design review.
-2. **Maintenance burden.** If Inter ships significant improvements upstream, we need a strategy for incorporating them. Keeping our modifications well-isolated (metric overrides, alternate glyphs) rather than forking the entire source makes this easier.
-3. **Phase 5 scope.** True optical sizing is essentially a second font. It may not be worth the effort for v1 — Phase 1-3 may be sufficient to feel polished at launch.
-4. **Font rendering differences.** FreeType (Linux/Android) renders differently than CoreText (Apple). Exposure Sans needs to look good under FreeType with our chosen hinting strategy, not just in macOS design tools.
-5. **Variable font vs static instances.** Inter ships as a variable font. We should decide whether Exposure Sans ships as variable (smaller total size, infinite weight/size interpolation) or static instances (simpler rendering, more predictable behavior). Variable is probably the right call but needs testing.
+1. **Neutrality is hard to evaluate.** "Did this get more invisible?" is a
+   harder judgment than "is this prettier?", and it inverts the instincts of
+   most evaluators, human and model alike. LLP 0160's tournament must ask the
+   right question — which candidate is *less* noticeable in running text — or it
+   will optimize toward attractive and away from correct.
+2. **Optimizing toward a model's preference regresses to a generic mean.**
+   Mitigated by anchor candidates (upstream Inter, SF, Helvetica) in every
+   tournament round: a change that loses to plain Inter is not shipped.
+3. **x-height reduction may not survive contact with 12px.** If apertures do not
+   recover the loss on real hardware, back off toward 0.535 rather than
+   abandoning the change. The direction is more important than the magnitude.
+4. **Maintenance against upstream.** Keeping modifications as a parametric
+   transform stack over Inter's masters (LLP 0160) rather than a hard fork keeps
+   upstream improvements mergeable.
+5. **Variable vs. static.** Ship variable as primary, statics as fallback. The
+   stage0 payload currently embeds two statics for size reasons (LLP 0157);
+   that is an interim constraint, not a decision against the variable font.
+6. **Rendering differences across backends.** Our rasterizer, FreeType, and
+   CoreText will not agree. Validation runs through the rasterizer we ship, and
+   the others are checked for absence of disasters, not for parity.
 
 ## Decision
 
-Adopt **Exposure Sans** — a derivative of Inter, customized for Expose — as the target system sans-serif font. This supersedes LLP 0006's provisional choice of shipping upstream Inter as the default UI font. Begin with Phase 1-2 (metrics and tabular figures) and evaluate further phases based on results and available design bandwidth. If later phases slip, ship upstream Inter or a minimally modified Exposure Sans build as the fallback launch path.
+Adopt **Exposure Sans** — a modified version of Inter, credited per LLP 0158 —
+as the system sans-serif, designed for **maximum neutrality and maximum
+crispness, with a personality budget of zero**. Pursue the numeric proportion
+targets above, treat rasterizer work as in-scope, and route all expressive
+typography to Exciting (LLP 0159). Implementation sequencing is in LLP 0096; the
+method for converging the numbers is in LLP 0160.

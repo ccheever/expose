@@ -169,7 +169,11 @@ Current working direction from LLP 0090. A strong on-device development story is
 
 ### Fonts and text rendering
 
-Current working direction from LLP 0006, LLP 0092, LLP 0093, LLP 0094, and LLP 0095. Rendering stays FreeType + HarfBuzz + Skia with slight hinting, grayscale AA, and gamma-correct blending. Typography direction is Exposure Sans, Exposure Mono, Exposure Serif, and Exposure Emoji. The earlier Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if the custom family slips or proves too ambitious, and the Noto family remains the internationalization coverage strategy.
+Current working direction from LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0095, LLP 0158, LLP 0159, and LLP 0160. Rendering stays FreeType + HarfBuzz + Skia with slight hinting, grayscale AA, and gamma-correct blending. Typography direction is Exposure Sans, Exposure Mono, Exposure Serif, Exposure Emoji, and Exciting. The earlier Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if the custom family slips or proves too ambitious, and the Noto family remains the internationalization coverage strategy.
+
+**Exposure Sans is a modified version of Inter**, copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font License 1.1. Crediting the Inter authors on every surface that names the font is a hard requirement enforced by the build (LLP 0158).
+
+Two typography decisions from 2026-08-05 worth logging here: Exposure Sans has a **personality budget of zero** — it is designed to be as unnoticeable as possible — and all typographic expression moves to **Exciting**, a separate display face inspired by (but not derived from) Susan Kare's Chicago, used only for alerts, boot and recovery screens, and other attention moments.
 
 ### Design philosophy
 

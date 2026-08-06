@@ -5,8 +5,19 @@
 **Systems:** Typography, System UI, AI Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-04-10
-**Related:** LLP 0006, LLP 0092, LLP 0093
+**Revised:** 2026-08-05
+**Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0158, LLP 0159, LLP 0160
+
+> **2026-08-05:** The generation pipeline in "AI generation pipeline" below is
+> **superseded by [LLP 0160](./0160-parametric-type-design-and-tournament-evaluation.plan.md)**,
+> which reframes the approach: models are used to *judge* rendered specimens in
+> blinded pairwise tournaments, not to generate outlines. Latent-space blending
+> of four references (Approach A) is specifically not the plan — it is the
+> approach most likely to produce the unresolved, incoherent result this
+> document's own risk 3 warns about. Serif work should adopt transform-stack
+> mode over a single chosen base, with the other three references as design
+> targets rather than as interpolation inputs. The reference analysis, design
+> constraints, and licensing sections below remain current.
 
 ## Summary
 
@@ -133,7 +144,7 @@ Convert selected glyph outlines into a production font:
 
 These are non-negotiable properties of the final font, regardless of what the AI generates:
 
-1. **x-height must match Exposure Sans.** The serif and sans-serif system fonts must pair well. Matching x-height is the minimum requirement for harmonious pairing.
+1. **x-height must match Exposure Sans.** The serif and sans-serif system fonts must pair well. Matching x-height is the minimum requirement for harmonious pairing. **The target is Exposure Sans's final value of 0.527 em, not Inter's 0.5459** — LLP 0092's 2026-08-05 revision lowers the x-height, and serif work must not be started against the old number.
 2. **Must render cleanly at 13-16px under FreeType.** This is the bread-and-butter size range for body text on phone screens. If a glyph looks good at 48px but falls apart at 14px, it fails.
 3. **Minimum stroke weight must survive screen rendering.** Hairline strokes that disappear on screen are a non-starter. Charter's approach (reduced contrast, no vanishing thins) takes priority over Garamond's approach (high contrast, delicate thins) when they conflict.
 4. **Four weights minimum at launch:** Regular, Italic, Bold, Bold Italic. Additional weights (Light, Medium, SemiBold) are desirable but not blocking.

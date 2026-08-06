@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @ref LLP 0096#step-11-define-target-vertical-metrics — search for grid-aligned vertical metrics instead of guessing them
+# @ref LLP 0096#14-metrics-grid-alignment-cross-weight — search for grid-aligned vertical metrics instead of guessing them
 
 from __future__ import annotations
 

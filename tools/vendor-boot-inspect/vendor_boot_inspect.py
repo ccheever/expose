@@ -6,7 +6,7 @@ ramdisks, ``newc``/CRC cpio archives, module load lists, ``modules.dep``, and
 ELF ``.modinfo`` sections.  Extraction is opt-in and intentionally refuses to
 write vendor-derived files into tracked areas of this repository.
 
-@ref LLP 0118#artifact-provenance-rules — vendor extraction stays local-only
+@ref LLP 0118#35-artifact-provenance-rules — vendor extraction stays local-only
 @ref LLP 0137#stock-kmi-kernel-module-contract — inventory roots and load order
 """
 

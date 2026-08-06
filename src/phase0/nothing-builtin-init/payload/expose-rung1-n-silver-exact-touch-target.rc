@@ -4,8 +4,10 @@
 # Emit the assembler-generated machine-readable claim ceiling before any
 # module insertion. Missing/malformed packaging is therefore a payload failure,
 # not a silent absence of qualification credit.
-read-file-chunks noncredit_image_marker /expose-noncredit-image.json 4096 512 /tmp/expose-control/noncredit-image-marker.json
-load-noncredit-module-list d3_display_closure /expose-modules.load /lib/modules
+read-file-chunks noncredit_image_marker /expose-noncredit-image.json 2048 120 /tmp/expose-control/noncredit-image-marker.json
+# The inherited acm-163 /expose-init has already loaded /expose-modules.load
+# before dispatching this payload. Do not feed that init-format filename list
+# to expose-tool's distinct qualification-format loader.
 log begin rung1 n-silver exact real-finger touch payload
 sleep 4
 read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
@@ -37,7 +39,7 @@ file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_sum
 # A KMI/vermagic/symbol refusal is a hard result; it is never force-loaded.
 load-focaltech-touch-chain focaltech_touch
 sleep 5
-list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-control/input-class-after-probe.txt event
+list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-control/input-class-after-probe.txt
 kmsg-grep-optional focaltech_probe_before FTS 16384 100 /tmp/expose-control/kmsg-fts-before-touch.txt
 kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-before-touch.txt
 
@@ -46,10 +48,10 @@ kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-
 # missing event nodes, probes a fresh live DRM profile, resolves the exact
 # sysfs device name fts_ts (never an event number), and gives the owner 90 s.
 optional:run-exact-drm-touch rung1_exact_touch fts_ts 90
-read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 160 /tmp/expose-control/drm-profile-readback.txt
-read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 160 /tmp/expose-control/drm-probe-stderr-readback.txt
-read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 160 /tmp/expose-control/exact-touch-output-readback.txt
-list-dir-optional input_class_after_exact /sys/class/input 128 /tmp/expose-control/input-class-after-exact.txt event
+read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
+read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
+read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 120 /tmp/expose-control/exact-touch-output-readback.txt
+list-dir-optional input_class_after_exact /sys/class/input 128 /tmp/expose-control/input-class-after-exact.txt
 kmsg-grep-optional focaltech_probe_after FTS 16384 120 /tmp/expose-control/kmsg-fts-after-touch.txt
 kmsg-grep-optional focaltech_module_after ft3683g 16384 80 /tmp/expose-control/kmsg-ft3683g-after-touch.txt
 kmsg-grep-optional panel_notifier_after panel_event 16384 80 /tmp/expose-control/kmsg-panel-event-after-touch.txt
