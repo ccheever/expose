@@ -65,6 +65,40 @@ re-emits the raw marker and module-list result over its evidence channel, and
 the Exact payload strictly parses the embedded JSON and prints the same claim
 ceiling before it opens DRM.
 
+### Gate-less `noncredit_init` isolation mode
+
+One separately gated mode exists only to answer whether `noncredit_init` is
+causing a pre-telemetry boot failure. It is selected through the unattended
+runner only with the full, case-sensitive option:
+
+```sh
+tools/run-nothing-rung1-unattended-build.sh \
+  --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY
+```
+
+There is no environment-variable alias and it is never the default. The
+runner uses a separate work root and calls the separately named assembler
+commands `validate-gateless-noncredit-init-diagnostic-only` and
+`assemble-gateless-noncredit-init-diagnostic-only`.
+
+That contract requires the leaf artifact named `expose-init-runtime` to be
+installed directly at `/expose-init` and forbids `/expose-init-runtime` in the
+same archive, so `noncredit_init` is genuinely absent rather than bypassed by
+an ignored boot argument. Module-list parsing, the exact module-root allowlist,
+root ownership, `finit_module(..., 0)`, marker-first recipe ordering, and the
+structural comparator remain enforced.
+
+The manifest marker's `artifact_name` must end in
+`-gateless-noncredit-init-diagnostic-only-noncredit-diagnostic`; the final
+filename ends in the conspicuous uppercase suffix
+`.GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img`. Its separate evidence file
+is `GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY-evidence.json` and records
+`noncredit_init_interposed=false` and `runtime_init_path=/expose-init`.
+The existing marker schema and `image_class=noncredit-diagnostic` are retained
+so the pinned Exact payload can parse the marker; the artifact name is the
+positive gate-less marker. Item-12 qualification, DeveloperPixelProof, and
+LLP 0151 credit remain false in the same marker and evidence.
+
 ## Commands
 
 ```sh
@@ -80,6 +114,15 @@ python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
 python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
   assemble --manifest /absolute/manifest.json \
   --output-dir /absolute/fresh-output-directory
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  validate-gateless-noncredit-init-diagnostic-only \
+  --manifest /absolute/gateless-manifest.json
+
+python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
+  assemble-gateless-noncredit-init-diagnostic-only \
+  --manifest /absolute/gateless-manifest.json \
+  --output-dir /absolute/fresh-gateless-output-directory
 
 python3 tools/noncredit-boot-assembler/noncredit_boot_assembler.py \
   inspect --image /absolute/image.boot.img \

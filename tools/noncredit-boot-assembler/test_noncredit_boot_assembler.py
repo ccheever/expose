@@ -943,6 +943,92 @@ class AssemblerTests(unittest.TestCase):
                 evidence["claims"]["module_load_manifest_sha256"],
                 hashlib.sha256(module_list.read_bytes()).hexdigest(),
             )
+
+            gateless_manifest = json.loads(json.dumps(manifest))
+            gateless_manifest["artifact"] = {
+                "name": "fixture-rung-gateless-noncredit-init-diagnostic-only-noncredit-diagnostic",
+                "probe_tag": "fixture-rung-gateless-noncredit",
+            }
+            gateless_manifest["boot"]["cmdline"] = [
+                "rdinit=/expose-init",
+                "init=/expose-init",
+                "expose.probe=fixture-rung-gateless-noncredit",
+                "panic=30",
+            ]
+            gateless_manifest["initramfs"]["entries"] = [
+                entry
+                for entry in gateless_manifest["initramfs"]["entries"]
+                if entry["destination"] != "/expose-init-runtime"
+            ]
+            gateless_init = next(
+                entry
+                for entry in gateless_manifest["initramfs"]["entries"]
+                if entry["destination"] == "/expose-init"
+            )
+            gateless_init["source"] = pinned(expose_init_runtime)
+            gateless_manifest_path = root / "gateless-manifest.json"
+            gateless_manifest_path.write_text(
+                json.dumps(gateless_manifest), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(
+                TOOL.ContractError, "omits required runtime path /expose-init-runtime"
+            ):
+                TOOL.validate_manifest(gateless_manifest_path)
+            validated_gateless = TOOL.validate_manifest(
+                gateless_manifest_path,
+                gateless_noncredit_init_diagnostic=True,
+            )
+            self.assertEqual(
+                validated_gateless.marker()["image_class"],
+                TOOL.IMAGE_CLASS,
+            )
+            self.assertIn(
+                "gateless-noncredit-init-diagnostic-only",
+                validated_gateless.marker()["artifact_name"],
+            )
+            self.assertFalse(validated_gateless.marker()["llp_0137_item_12_qualified"])
+            self.assertFalse(validated_gateless.marker()["llp_0151_credit"])
+            gateless_output = root / "gateless-output"
+            with mock.patch.object(TOOL, "run_builder", side_effect=fake_builder):
+                gateless_image = TOOL.assemble(
+                    gateless_manifest_path,
+                    gateless_output,
+                    gateless_noncredit_init_diagnostic=True,
+                )
+            self.assertTrue(
+                gateless_image.name.endswith(
+                    ".GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img"
+                )
+            )
+            gateless_inspection = TOOL.inspect_boot_image(gateless_image)
+            gateless_entries = TOOL.entry_map(gateless_inspection)
+            self.assertNotIn("/expose-init-runtime", gateless_entries)
+            self.assertEqual(
+                gateless_entries["/expose-init"]["sha256"],
+                hashlib.sha256(expose_init_runtime.read_bytes()).hexdigest(),
+            )
+            gateless_marker = json.loads(
+                (gateless_output / "noncredit-image-marker.json").read_text()
+            )
+            self.assertEqual(
+                gateless_marker["image_class"], TOOL.IMAGE_CLASS
+            )
+            self.assertTrue(
+                (
+                    gateless_output
+                    / "GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY-evidence.json"
+                ).is_file()
+            )
+            gateless_evidence = json.loads(
+                (
+                    gateless_output
+                    / "GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY-evidence.json"
+                ).read_text()
+            )
+            self.assertFalse(gateless_evidence["contract"]["noncredit_init_interposed"])
+            self.assertEqual(
+                gateless_evidence["contract"]["runtime_init_path"], "/expose-init"
+            )
             missing_directory_inspection = json.loads(json.dumps(inspection))
             missing_directory_inspection["initramfs"]["entries"] = [
                 entry

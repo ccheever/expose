@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "golden": {
+    "name": "bootimg-exactphone-n-silver-rust-drm-sgm-force-45s-acm-163",
+    "sha256": "0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee"
+  },
+  "scoped_explanations": [
+    {
+      "match": {
+        "kind": "initramfs-mode-transition",
+        "entry_kind": "file",
+        "path_prefix": "/lib/modules/",
+        "path_suffix": ".ko",
+        "before": "0644",
+        "after": "0444"
+      },
+      "reason": "The gate-less experiment retains the ordinary Rung 1 hardening of only module files under /lib/modules/ from mode 0644 to 0444."
+    }
+  ],
+  "explanations": [
+    {
+      "difference_id": "image.sha256",
+      "reason": "A kernel rebuild embeds the declared gate-less diagnostic initramfs and positive marker, so whole-image bytes must change."
+    },
+    {
+      "difference_id": "kernel.sha256",
+      "reason": "The compiled-in initramfs, Rung 1 payloads, and gate-less positive marker deliberately change the kernel bytes."
+    },
+    {
+      "difference_id": "kernel.size",
+      "reason": "Rung-1 touch inputs and the positive gate-less marker change the compiled-in initramfs size."
+    },
+    {
+      "difference_id": "kernel.banner",
+      "reason": "The image retains a build host containing noncredit so its provenance cannot resemble the D3 artifact."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.probe",
+      "reason": "The gate-less diagnostic has a fresh probe identity instead of reusing acm-163 evidence."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.image_class",
+      "reason": "The boot arguments preserve the established noncredit-diagnostic claim ceiling; the generated artifact_name marker separately says gateless-noncredit-init-diagnostic-only."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.llp_0137_item_12_qualified",
+      "reason": "The gate-less diagnostic positively announces that LLP 0137 item-12 qualification is false."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.module_archive_build",
+      "reason": "The module archive build identity remains a required runtime-visible declared input."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.installed_build",
+      "reason": "The installed device build identity remains a required runtime-visible declared input."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.archive_installed_build_relation",
+      "reason": "The archive/installed mismatch remains explicitly acknowledged instead of silently inferred."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.noncredit_manifest_sha256",
+      "reason": "The boot arguments bind the gate-less runtime identity to the exact declared-input manifest bytes."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.module_load_manifest_sha256",
+      "reason": "The gate-less image retains the ordered noncredit module-list identity."
+    },
+    {
+      "difference_id": "boot_cmdline.expose.module_load_ordered_count",
+      "reason": "The gate-less image retains the exact ordered module-decision count."
+    },
+    {
+      "difference_id": "initramfs.added:/expose-noncredit-image.json",
+      "reason": "The generated marker positively identifies the gate-less diagnostic and keeps every qualification and credit claim false."
+    },
+    {
+      "difference_id": "initramfs.changed:/expose-init:sha256",
+      "reason": "PID 1 is the ordinary no-handoff stage0 runtime installed directly at /expose-init; noncredit_init is deliberately absent for this one boot-isolation experiment."
+    },
+    {
+      "difference_id": "initramfs.changed:/expose-tool:sha256",
+      "reason": "The payload tool retains the bounded noncredit ordered-list loader whose finit_module flags are fixed at zero."
+    },
+    {
+      "difference_id": "initramfs.changed:/expose-rc:sha256",
+      "reason": "Rung 1 emits the positive marker, loads the declared D3 closure, and then executes the touch transaction."
+    },
+    {
+      "difference_id": "initramfs.added:/expose-focaltech-touch-modules.load",
+      "reason": "Rung 1 declares the fixed post-panel FocalTech dependency and driver load order as an additional input."
+    },
+    {
+      "difference_id": "initramfs.added:/expose-extra-modules/touchpanel_event_notify.ko",
+      "reason": "Rung 1 stages the touch event notifier dependency for the explicit post-panel touch chain."
+    },
+    {
+      "difference_id": "initramfs.added:/expose-extra-modules/spi-msm-geni.ko",
+      "reason": "Rung 1 stages the SE8 SPI supplier before attempting the FocalTech touch driver."
+    },
+    {
+      "difference_id": "initramfs.added:/expose-extra-modules/ft3683g.ko",
+      "reason": "Rung 1 adds the touch driver as the final post-panel module-load decision."
+    }
+  ]
+}

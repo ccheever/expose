@@ -111,17 +111,49 @@ to exonerate the kernel. That exoneration was the contaminated result.
 
 ## Next
 
-Build an image that reproduces the golden as closely as this pipeline allows —
-ordinary `expose-init`, D3-shaped payload, our kernel — and boot it under the
-method above.
+Build the diagnostic-only gate-less variant and boot it under the method
+above. It is selected only with:
 
-- If it boots, the pipeline and kernel are sound and the delta is in our
-  specific contents.
-- If it does not, the `acm-151` config substitution is the fault, which is a
-  larger problem than anything worked on 2026-08-05.
+```sh
+tools/run-nothing-rung1-unattended-build.sh \
+  --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY
+```
 
-A cheaper first check, if the golden kernel carries `CONFIG_IKCONFIG`: extract
-and diff its configuration against ours directly, with no device involved.
+That build installs the ordinary stage0 runtime directly at `/expose-init`;
+`noncredit_init` and the `/expose-init-runtime` handoff path are absent. Its
+artifact name/marker says `gateless-noncredit-init-diagnostic-only`, its final
+filename ends in `.GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img`, and its
+evidence records `noncredit_init_interposed=false`. It remains noncredit and
+cannot claim item-12 qualification or pixel credit.
+
+- If it boots, `noncredit_init` is the discriminating fault.
+- If it remains silent, the fault is in the initramfs/runtime contents or boot
+  shape shared by both images, not in the already-exonerated kernel and not
+  specifically in the interposed gate.
+
+The checked-in ordinary and gate-less comparison policies remain separate.
+Neither may be broadened on the build machine to make a comparison pass.
+
+## `noncredit_init` observations from the gate-less build work
+
+The shim has a large intentional blind interval that makes a zero-byte ACM
+capture compatible with several early failures:
+
+- it validates the marker and loads the complete module list before it creates
+  or binds the ACM gadget;
+- a marker or module refusal therefore depends on framed pmsg, but pmsg setup
+  itself occurs during the best-effort mount/device setup and its own failures
+  can only reach kmsg/stderr at that point; and
+- after module loading, inability to bind ACM is itself fatal and prevents the
+  ordinary runtime from running, even though that runtime has its own proven
+  UDC polling/adoption behavior.
+
+There is also a brittle short-read assumption in marker validation: one
+`read(2)` must return the marker's entire `st_size`, or the marker is rejected
+with `EIO`. A short read from a regular built-in-initramfs file is unusual, but
+POSIX permits it. None of these observations proves the fault; all are
+consistent with a silent early return through the gate and are cleanly removed
+from the diagnostic boot path by installing the ordinary runtime as PID 1.
 
 ## Standing caution
 

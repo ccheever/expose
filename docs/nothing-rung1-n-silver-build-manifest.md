@@ -352,6 +352,29 @@ that item-12 qualification and pixel credit are false.
 These are the remaining build-machine commands. They build only; they do not
 use ssh, adb, fastboot, or any attached device.
 
+### Diagnostic-only gate-less variant
+
+The ordinary instructions below remain the default. To isolate
+`noncredit_init`, and only for that experiment, invoke the unattended runner
+with the full case-sensitive option:
+
+```sh
+tools/run-nothing-rung1-unattended-build.sh \
+  --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY
+```
+
+This is not a cmdline bypass. The generated manifest maps the already-built
+ordinary `expose-init-runtime` leaf to `/expose-init`, omits
+`/expose-init-runtime`, and the special assembler validator rejects any other
+shape. The artifact marker name contains
+`gateless-noncredit-init-diagnostic-only`; the filename ends in
+`.GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img`; and its separate evidence
+records `noncredit_init_interposed=false`. Item-12 qualification,
+DeveloperPixelProof, and LLP 0151 credit remain false. It uses the separate
+exact comparison policy
+`acm-163-gateless-noncredit-init-diagnostic-only-comparison-policy.json`; the
+ordinary comparison policy is unchanged.
+
 ```sh
 export ASSEMBLER="$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py"
 export BUILDER_SCRIPT="$EXPOSE_ROOT/scripts/build-nothing-phone-source-kernel-boot-probe.sh"

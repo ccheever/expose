@@ -11,7 +11,6 @@
 set -Eeuo pipefail
 umask 022
 
-readonly SCRIPT_VERSION="nothing-rung1-unattended-v8"
 readonly EXPECTED_HOSTNAME="ccheever-minisforum-ai-series"
 readonly EXACT_COMMIT="fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
 readonly KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
@@ -30,6 +29,8 @@ usage() {
     cat <<'EOF'
 Usage:
   tools/run-nothing-rung1-unattended-build.sh
+  tools/run-nothing-rung1-unattended-build.sh \
+    --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY
   tools/run-nothing-rung1-unattended-build.sh --self-test
 
 This script has no interactive mode and accepts no positional arguments.
@@ -41,6 +42,10 @@ Required environment variables:
 
 It must run as user ccheever on the Minisforum Linux build machine
 (ccheever-minisforum-ai-series). It performs no SSH or device action.
+
+The loudly named gate-less option is diagnostic-only. It installs the ordinary
+stage0 runtime directly at /expose-init and produces a separately named image
+that cannot claim item-12 qualification, DeveloperPixelProof, or pixel credit.
 EOF
 }
 
@@ -126,6 +131,9 @@ PY
     printf 'unattended runner fail-closed self-test passed\n'
 }
 
+BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY=0
+# @ref docs/nothing-rung1-boot-failure-investigation.md#next — an embedded
+# init-path experiment is required because this bootloader ignores --cmdline.
 case "${1:-}" in
     -h|--help)
         usage
@@ -141,6 +149,9 @@ case "${1:-}" in
         printf 'self-test artifacts retained at %s\n' "$SELF_TEST_ROOT" >&2
         exit 1
         ;;
+    --DANGEROUSLY-BUILD-GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY)
+        BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY=1
+        ;;
     '') ;;
     *)
         usage >&2
@@ -148,9 +159,33 @@ case "${1:-}" in
         ;;
 esac
 
+readonly BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY
+if [ "$BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY" = "1" ]; then
+    readonly BUILD_MODE="gateless-noncredit-init-diagnostic-only"
+    readonly ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-gateless-noncredit-init-diagnostic-only-noncredit-diagnostic"
+    readonly PROBE_TAG="n-silver-rung1-exact-touch-v1-gateless-noncredit"
+    readonly IMAGE_CLASS="noncredit-diagnostic"
+    readonly ASSEMBLER_VALIDATE_COMMAND="validate-gateless-noncredit-init-diagnostic-only"
+    readonly ASSEMBLER_ASSEMBLE_COMMAND="assemble-gateless-noncredit-init-diagnostic-only"
+    readonly COMPARISON_POLICY_BASENAME="acm-163-gateless-noncredit-init-diagnostic-only-comparison-policy.json"
+    readonly OUTPUT_FILENAME="${ARTIFACT_NAME}.GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img"
+    readonly DEFAULT_WORK_ROOT="/home/ccheever/n-silver-rung1/unattended-build-gateless-noncredit-init-diagnostic-only"
+else
+    readonly BUILD_MODE="ordinary-noncredit-diagnostic"
+    readonly ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-noncredit-diagnostic"
+    readonly PROBE_TAG="n-silver-rung1-exact-touch-v1-noncredit"
+    readonly IMAGE_CLASS="noncredit-diagnostic"
+    readonly ASSEMBLER_VALIDATE_COMMAND="validate"
+    readonly ASSEMBLER_ASSEMBLE_COMMAND="assemble"
+    readonly COMPARISON_POLICY_BASENAME="acm-163-comparison-policy.json"
+    readonly OUTPUT_FILENAME="${ARTIFACT_NAME}.noncredit-diagnostic.boot.img"
+    readonly DEFAULT_WORK_ROOT="/home/ccheever/n-silver-rung1/unattended-build"
+fi
+readonly SCRIPT_VERSION="nothing-rung1-unattended-v9-${BUILD_MODE}"
+
 readonly SELF_TEST_CHILD="${RUNG1_SELF_TEST_CHILD:-0}"
 
-WORK_ROOT="${RUNG1_WORK_ROOT:-/home/ccheever/n-silver-rung1/unattended-build}"
+WORK_ROOT="${RUNG1_WORK_ROOT:-$DEFAULT_WORK_ROOT}"
 case "$WORK_ROOT" in
     /home/ccheever/*) ;;
     /tmp/expose-rung1-unattended-self-test.*/work)
@@ -202,7 +237,7 @@ readonly D3_MATERIALIZED_DIR="$LEAF_ROOT/d3-modules"
 readonly DECLARED_MANIFEST="$RUN_ROOT/noncredit-declared-inputs.json"
 readonly INPUT_PLAN="$RUN_ROOT/initramfs-inputs.tsv"
 readonly OUTPUT_DIR="$RUN_ROOT/noncredit-image-output"
-readonly CANDIDATE_IMAGE="$OUTPUT_DIR/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img"
+readonly CANDIDATE_IMAGE="$OUTPUT_DIR/$OUTPUT_FILENAME"
 readonly COMPARISON_JSON="$RUN_ROOT/acm-163-structural-comparison.json"
 
 mkdir -p "$LOG_DIR" "$STAGE_DIR" "$EVIDENCE_DIR" "$ATTEMPT_ROOT"
@@ -227,7 +262,7 @@ FINAL_EXIT=0
 ERROR_REPORTED=0
 FAILURE_DETAIL=""
 
-export REPORT_FILE RUN_ROOT STAGE_DIR EVIDENCE_DIR LOG_FILE SCRIPT_VERSION
+export REPORT_FILE RUN_ROOT STAGE_DIR EVIDENCE_DIR LOG_FILE SCRIPT_VERSION BUILD_MODE
 export CURRENT_STAGE FINAL_EXIT
 
 utc_now() {
@@ -424,6 +459,7 @@ if substitution_path.is_file():
 report = {
     "schema_version": 1,
     "script_version": os.environ["SCRIPT_VERSION"],
+    "build_mode": os.environ["BUILD_MODE"],
     "generated_at_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
     "current_stage": os.environ["CURRENT_STAGE"],
     "exit_code": int(os.environ["FINAL_EXIT"]),
@@ -624,6 +660,9 @@ preflight_body() {
 
     {
         printf 'script_version=%s\n' "$SCRIPT_VERSION"
+        printf 'build_mode=%s\n' "$BUILD_MODE"
+        printf 'noncredit_init_interposed=%s\n' \
+            "$([ "$BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY" = "1" ] && printf false || printf true)"
         printf 'started_at_utc=%s\n' "$(utc_now)"
         printf 'hostname=%s\n' "$observed_hostname"
         printf 'machine_id_sha256=%s\n' "$(sha256sum /etc/machine-id | awk '{print $1}')"
@@ -703,7 +742,7 @@ sources_body() {
     } >"$EVIDENCE_DIR/source-identities.txt"
     {
         sha256sum "$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py"
-        sha256sum "$EXPOSE_ROOT/tools/noncredit-boot-assembler/acm-163-comparison-policy.json"
+        sha256sum "$EXPOSE_ROOT/tools/noncredit-boot-assembler/$COMPARISON_POLICY_BASENAME"
         sha256sum "$EXPOSE_ROOT/scripts/build-nothing-phone-source-kernel-boot-probe.sh"
         sha256sum "$EXPOSE_ROOT/tools/exact-native-host/Cargo.lock"
     } >"$EVIDENCE_DIR/sources.sha256"
@@ -873,7 +912,7 @@ leaf_body() {
         -DEXPOSE_ENABLE_PMSG_EVIDENCE=1 -o "$ARTIFACT_DIR/expose-tool" \
         "$EXPOSE_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c"
     run_compiler aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
-        -DEXPOSE_INIT_TAG='"n-silver-rung1-exact-touch-v1-noncredit"' \
+        "-DEXPOSE_INIT_TAG=\"$PROBE_TAG\"" \
         -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 \
         -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1 \
         -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1 \
@@ -925,7 +964,7 @@ leaf_body() {
         *) die "MODULE_SIG_PROTECT must be true or false" ;;
     esac
     run_compiler aarch64-linux-gnu-gcc -static -Os -s -Wall -Wextra \
-        '-DEXPOSE_NONCREDIT_ARTIFACT_NAME="n-silver-rung1-exact-touch-v1-noncredit-diagnostic"' \
+        "-DEXPOSE_NONCREDIT_ARTIFACT_NAME=\"$ARTIFACT_NAME\"" \
         '-DEXPOSE_NONCREDIT_MODULE_ARCHIVE_BUILD="2603231635"' \
         '-DEXPOSE_NONCREDIT_INSTALLED_BUILD="2601281407"' \
         '-DEXPOSE_NONCREDIT_BUILD_RELATION="mismatch-acknowledged"' \
@@ -985,7 +1024,8 @@ assembly_check() {
     [ -s "$DECLARED_MANIFEST" ] || return 1
     [ -s "$INPUT_PLAN" ] || return 1
     (cd / && sha256sum -c "$RUN_ROOT/candidate-image.sha256") >/dev/null
-    python3 "$assembler" validate --manifest "$DECLARED_MANIFEST" >/dev/null
+    python3 "$assembler" "$ASSEMBLER_VALIDATE_COMMAND" \
+        --manifest "$DECLARED_MANIFEST" >/dev/null
     python3 "$assembler" inspect --image "$CANDIDATE_IMAGE" | python3 -c '
 import json
 import sys
@@ -1051,7 +1091,8 @@ generate_declared_manifest() {
     export MAKE_JOBS="$make_jobs"
     export MODULE_SIG_PROTECT="${MODULE_SIG_PROTECT:-true}"
     export KBUILD_BUILD_TIMESTAMP="${KBUILD_BUILD_TIMESTAMP:-Sat Aug 16 00:04:49 UTC 2025}"
-    export DECLARED_MANIFEST INPUT_PLAN
+    export DECLARED_MANIFEST INPUT_PLAN ARTIFACT_NAME PROBE_TAG IMAGE_CLASS
+    export BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY
 
     python3 - "$DECLARED_MANIFEST" "$INPUT_PLAN" "$ARTIFACT_DIR" "$MODULE_DIR" "$D3_MATERIALIZED_DIR" <<'PY'
 import hashlib
@@ -1099,8 +1140,6 @@ rows = [
     directory("/dev"),
     directory("/proc"),
     directory("/sys"),
-    row(artifact_text / "expose-init", "/expose-init", "0755"),
-    row(artifact_text / "expose-init-runtime", "/expose-init-runtime", "0755"),
     row(artifact_text / "expose-tool", "/expose-tool", "0755"),
     row(artifact_text / "expose-rc", "/expose-rc", "0644"),
     row(artifact_text / "expose-drm-probe", "/expose-drm-probe", "0755"),
@@ -1109,6 +1148,13 @@ rows = [
     row(artifact_text / "expose-focaltech-touch-modules.load", "/expose-focaltech-touch-modules.load", "0444"),
     row(module_text / "expose_sgm_force_regulators.ko", "/expose-extra-modules/expose_sgm_force_regulators.ko", "0444"),
 ]
+if os.environ["BUILD_GATELESS_NONCREDIT_INIT_DIAGNOSTIC_ONLY"] == "1":
+    rows.append(row(artifact_text / "expose-init-runtime", "/expose-init", "0755"))
+else:
+    rows.extend([
+        row(artifact_text / "expose-init", "/expose-init", "0755"),
+        row(artifact_text / "expose-init-runtime", "/expose-init-runtime", "0755"),
+    ])
 touch_modules = verify_loader_and_load_order(
     root / "src/phase0/nothing-builtin-init/payload/expose-tool.c",
     artifact_text / "expose-focaltech-touch-modules.load",
@@ -1159,8 +1205,8 @@ if sig_protect not in ("true", "false"):
     raise SystemExit("MODULE_SIG_PROTECT must be true or false")
 manifest = {
     "schema_version": 1,
-    "artifact": {"name": "n-silver-rung1-exact-touch-v1-noncredit-diagnostic", "probe_tag": "n-silver-rung1-exact-touch-v1-noncredit"},
-    "claims": {"image_class": "noncredit-diagnostic", "llp_0137_item_12_qualified": False, "llp_0147_developer_pixel_proof": False, "llp_0151_credit": False},
+    "artifact": {"name": os.environ["ARTIFACT_NAME"], "probe_tag": os.environ["PROBE_TAG"]},
+    "claims": {"image_class": os.environ["IMAGE_CLASS"], "llp_0137_item_12_qualified": False, "llp_0147_developer_pixel_proof": False, "llp_0151_credit": False},
     "build_identities": {"module_archive_build": "2603231635", "installed_build": "2601281407", "relation": "mismatch-acknowledged"},
     "kernel": {
         "source_dir": str(Path(os.environ["KERNEL_BASE_DIR"]).resolve(strict=True)),
@@ -1175,7 +1221,7 @@ manifest = {
     "builder": {"driver": "nothing-source-kernel-v1", "script": pin("BUILDER_SCRIPT"), "expose_build_root": str(Path(os.environ["NONCREDIT_BUILD_ROOT"]).resolve(strict=True)), "make_jobs": int(os.environ["MAKE_JOBS"])},
     "initramfs": {"entries": sorted(rows, key=lambda item: item["destination"])},
     "boot": {"header_version": 4, "ramdisk_size": 0, "cmdline": [
-        "rdinit=/expose-init", "init=/expose-init", "expose.probe=n-silver-rung1-exact-touch-v1-noncredit", "panic=30",
+        "rdinit=/expose-init", "init=/expose-init", f'expose.probe={os.environ["PROBE_TAG"]}', "panic=30",
         "ramoops.mem_address=0xaffbff000", "ramoops.mem_size=0x400000", "ramoops.record_size=0",
         "ramoops.console_size=0x200000", "ramoops.pmsg_size=0x200000", "ramoops.ftrace_size=0", "ramoops.mem_type=2",
     ]},
@@ -1194,11 +1240,12 @@ assembly_body() {
     archive_partial "$OUTPUT_DIR" assembly-output
     generate_declared_manifest
     local assembler="$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py"
-    python3 "$assembler" validate --manifest "$DECLARED_MANIFEST"
+    python3 "$assembler" "$ASSEMBLER_VALIDATE_COMMAND" --manifest "$DECLARED_MANIFEST"
     local attempt
     attempt="$RUN_ROOT/noncredit-image-output.attempt-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     local assembly_rc archived_attempt
-    if python3 "$assembler" assemble --manifest "$DECLARED_MANIFEST" --output-dir "$attempt"; then
+    if python3 "$assembler" "$ASSEMBLER_ASSEMBLE_COMMAND" \
+        --manifest "$DECLARED_MANIFEST" --output-dir "$attempt"; then
         assembly_rc=0
     else
         assembly_rc=$?
@@ -1212,7 +1259,7 @@ assembly_body() {
         fi
         return "$assembly_rc"
     fi
-    local attempt_candidate="$attempt/n-silver-rung1-exact-touch-v1-noncredit-diagnostic.noncredit-diagnostic.boot.img"
+    local attempt_candidate="$attempt/$OUTPUT_FILENAME"
     [ -s "$attempt_candidate" ] || die "assembler did not emit a non-empty candidate image"
     mv "$attempt" "$OUTPUT_DIR"
     sha256sum "$CANDIDATE_IMAGE" >"$RUN_ROOT/candidate-image.sha256"
@@ -1272,7 +1319,7 @@ PY
 
 comparison_body() {
     local assembler="$EXPOSE_ROOT/tools/noncredit-boot-assembler/noncredit_boot_assembler.py"
-    local policy="$EXPOSE_ROOT/tools/noncredit-boot-assembler/acm-163-comparison-policy.json"
+    local policy="$EXPOSE_ROOT/tools/noncredit-boot-assembler/$COMPARISON_POLICY_BASENAME"
     archive_partial "$RUN_ROOT/acm-163-structural.json" golden-inspection
     archive_partial "$RUN_ROOT/candidate-structural-readback.json" candidate-inspection
     archive_partial "$COMPARISON_JSON" comparison

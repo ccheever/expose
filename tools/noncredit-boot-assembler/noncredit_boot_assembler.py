@@ -39,6 +39,12 @@ from expose_module_load_list import MODULE_FILE_RE, parse_module_load_list_bytes
 SCHEMA_VERSION = 1
 MARKER_PATH = "/expose-noncredit-image.json"
 IMAGE_CLASS = "noncredit-diagnostic"
+# @ref docs/nothing-rung1-boot-failure-investigation.md#next — this separate
+# artifact class removes noncredit_init from PID 1 for exactly one experiment.
+GATELESS_ARTIFACT_SUFFIX = (
+    "-gateless-noncredit-init-diagnostic-only-noncredit-diagnostic"
+)
+GATELESS_OUTPUT_SUFFIX = ".GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY.boot.img"
 DRIVER = "nothing-source-kernel-v1"
 MAX_JSON_BYTES = 1024 * 1024
 MAX_INPUT_BYTES = 1024 * 1024 * 1024
@@ -291,10 +297,19 @@ class ValidatedManifest:
     module_list: PinnedFile
     module_rows: tuple[ModuleLoadRow, ...]
     base_cmdline: tuple[str, ...]
+    gateless_noncredit_init_diagnostic: bool
 
     @property
     def output_filename(self) -> str:
+        if self.gateless_noncredit_init_diagnostic:
+            return f"{self.artifact_name}{GATELESS_OUTPUT_SUFFIX}"
         return f"{self.artifact_name}.noncredit-diagnostic.boot.img"
+
+    @property
+    def evidence_filename(self) -> str:
+        if self.gateless_noncredit_init_diagnostic:
+            return "GATELESS-NONCREDIT-INIT-DIAGNOSTIC-ONLY-evidence.json"
+        return "noncredit-diagnostic-evidence.json"
 
     def marker(self) -> dict[str, Any]:
         return {
@@ -316,7 +331,7 @@ class ValidatedManifest:
 
     def cmdline(self) -> tuple[str, ...]:
         marker_tokens = (
-            "expose.image_class=noncredit-diagnostic",
+            f"expose.image_class={IMAGE_CLASS}",
             "expose.llp_0137_item_12_qualified=false",
             f"expose.module_archive_build={self.module_archive_build}",
             f"expose.installed_build={self.installed_build}",
@@ -438,7 +453,9 @@ def validate_cmdline(tokens: Any, probe_tag: str) -> tuple[str, ...]:
     return tuple(parsed)
 
 
-def validate_manifest(path: Path) -> ValidatedManifest:
+def validate_manifest(
+    path: Path, *, gateless_noncredit_init_diagnostic: bool = False
+) -> ValidatedManifest:
     obj, raw_bytes = load_json(path)
     exact_keys(
         obj,
@@ -462,13 +479,20 @@ def validate_manifest(path: Path) -> ValidatedManifest:
     artifact = require_dict(obj["artifact"], "artifact")
     exact_keys(artifact, {"name", "probe_tag"}, "artifact")
     artifact_name = require_string(artifact["name"], "artifact.name", maximum=128)
+    artifact_suffix = (
+        GATELESS_ARTIFACT_SUFFIX
+        if gateless_noncredit_init_diagnostic
+        else "-noncredit-diagnostic"
+    )
     if NAME_RE.fullmatch(artifact_name) is None or not artifact_name.endswith(
-        "-noncredit-diagnostic"
+        artifact_suffix
     ):
-        reject("artifact.name must be safe and end with -noncredit-diagnostic")
+        reject(f"artifact.name must be safe and end with {artifact_suffix}")
     probe_tag = require_string(artifact["probe_tag"], "artifact.probe_tag", maximum=128)
     if PROBE_RE.fullmatch(probe_tag) is None or "noncredit" not in probe_tag:
         reject("artifact.probe_tag must be safe and positively contain noncredit")
+    if gateless_noncredit_init_diagnostic and "gateless" not in probe_tag:
+        reject("gate-less diagnostic artifact.probe_tag must positively contain gateless")
 
     claims = require_dict(obj["claims"], "claims")
     exact_keys(
@@ -659,14 +683,26 @@ def validate_manifest(path: Path) -> ValidatedManifest:
                 f"required mount directory {required_directory} must be mode 0755, uid 0, gid 0"
             )
     input_destinations = {entry.destination for entry in inputs}
-    for required_path in (
-        "/expose-init",
-        "/expose-init-runtime",
-        "/expose-tool",
-        "/expose-rc",
-    ):
+    required_paths = ["/expose-init", "/expose-tool", "/expose-rc"]
+    if not gateless_noncredit_init_diagnostic:
+        required_paths.append("/expose-init-runtime")
+    for required_path in required_paths:
         if required_path not in input_destinations:
             reject(f"noncredit diagnostic initramfs omits required runtime path {required_path}")
+    if gateless_noncredit_init_diagnostic:
+        if "/expose-init-runtime" in input_destinations:
+            reject(
+                "gate-less diagnostic must install the ordinary runtime only at "
+                "/expose-init; /expose-init-runtime would make the boot path ambiguous"
+            )
+        diagnostic_init = next(
+            entry for entry in inputs if entry.destination == "/expose-init"
+        )
+        if diagnostic_init.source.path.name != "expose-init-runtime":
+            reject(
+                "gate-less diagnostic /expose-init source must be the leaf artifact "
+                "named expose-init-runtime"
+            )
     recipe = next(entry for entry in inputs if entry.destination == "/expose-rc")
     recipe_announcement = (
         "read-file-chunks noncredit_image_marker "
@@ -790,6 +826,7 @@ def validate_manifest(path: Path) -> ValidatedManifest:
         module_list=module_list_entry.source,
         module_rows=module_rows,
         base_cmdline=base_cmdline,
+        gateless_noncredit_init_diagnostic=gateless_noncredit_init_diagnostic,
     )
 
 
@@ -930,12 +967,20 @@ def run_builder(manifest: ValidatedManifest, output_dir: Path, initramfs_root: P
     return image
 
 
-def assemble(manifest_path: Path, output_dir: Path) -> Path:
+def assemble(
+    manifest_path: Path,
+    output_dir: Path,
+    *,
+    gateless_noncredit_init_diagnostic: bool = False,
+) -> Path:
     if not output_dir.is_absolute():
         reject("--output-dir must be absolute")
     if output_dir.exists() or output_dir.is_symlink():
         reject(f"output directory already exists: {output_dir}")
-    manifest = validate_manifest(manifest_path)
+    manifest = validate_manifest(
+        manifest_path,
+        gateless_noncredit_init_diagnostic=gateless_noncredit_init_diagnostic,
+    )
     output_dir.mkdir(mode=0o755, parents=False)
     try:
         initramfs_root = output_dir / ".initramfs-root"
@@ -1006,6 +1051,12 @@ def assemble(manifest_path: Path, output_dir: Path) -> Path:
                 "qualification_builder_invoked": False,
                 "qualification_claim": False,
                 "force_load": False,
+                "noncredit_init_interposed": not manifest.gateless_noncredit_init_diagnostic,
+                "runtime_init_path": (
+                    "/expose-init"
+                    if manifest.gateless_noncredit_init_diagnostic
+                    else "/expose-init-runtime"
+                ),
                 "module_load_manifest_sha256": manifest.module_list.sha256,
                 "module_load_ordered_count": len(manifest.module_rows),
                 "module_list_path": manifest.module_list_path,
@@ -1042,7 +1093,7 @@ def assemble(manifest_path: Path, output_dir: Path) -> Path:
             "structural_inspection_sha256": hashlib.sha256(inspection_bytes).hexdigest(),
         }
         write_new_file(
-            output_dir / "noncredit-diagnostic-evidence.json", canonical_json(evidence), 0o444
+            output_dir / manifest.evidence_filename, canonical_json(evidence), 0o444
         )
         return final_image
     except BaseException:
@@ -1999,6 +2050,19 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     assemble_parser.add_argument("--manifest", type=Path, required=True)
     assemble_parser.add_argument("--output-dir", type=Path, required=True)
 
+    gateless_validate_parser = subparsers.add_parser(
+        "validate-gateless-noncredit-init-diagnostic-only",
+        help="validate the explicit diagnostic contract that omits noncredit_init",
+    )
+    gateless_validate_parser.add_argument("--manifest", type=Path, required=True)
+
+    gateless_assemble_parser = subparsers.add_parser(
+        "assemble-gateless-noncredit-init-diagnostic-only",
+        help="build the explicit diagnostic artifact with ordinary stage0 as PID 1",
+    )
+    gateless_assemble_parser.add_argument("--manifest", type=Path, required=True)
+    gateless_assemble_parser.add_argument("--output-dir", type=Path, required=True)
+
     inspect_parser = subparsers.add_parser("inspect", help="inspect a v4 built-in-initramfs image")
     inspect_parser.add_argument("--image", type=Path, required=True)
     inspect_parser.add_argument("--output", type=Path)
@@ -2055,6 +2119,34 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command == "assemble":
             image = assemble(args.manifest.resolve(strict=True), args.output_dir)
+            print(image)
+            return 0
+        if args.command == "validate-gateless-noncredit-init-diagnostic-only":
+            manifest = validate_manifest(
+                args.manifest.resolve(strict=True),
+                gateless_noncredit_init_diagnostic=True,
+            )
+            print(
+                json.dumps(
+                    {
+                        "artifact_name": manifest.artifact_name,
+                        "image_class": IMAGE_CLASS,
+                        "llp_0137_item_12_qualified": False,
+                        "llp_0151_credit": False,
+                        "manifest_sha256": manifest.raw_sha256,
+                        "noncredit_init_interposed": False,
+                        "result": "valid-gateless-noncredit-init-diagnostic-only",
+                    },
+                    sort_keys=True,
+                )
+            )
+            return 0
+        if args.command == "assemble-gateless-noncredit-init-diagnostic-only":
+            image = assemble(
+                args.manifest.resolve(strict=True),
+                args.output_dir,
+                gateless_noncredit_init_diagnostic=True,
+            )
             print(image)
             return 0
         if args.command == "inspect":
