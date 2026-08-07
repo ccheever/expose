@@ -826,14 +826,16 @@ fn validate_scroll_replay(
     accepted_terminal_sequence: u64,
     projection: &NormalizedScrollProjection,
 ) -> Result<Vec<ReplayFrame>, AdapterError> {
+    let terminal_sequence_is_valid = if initial {
+        projection.terminal_producer_sequence == projection.observation_producer_sequence
+            || projection.observation_producer_sequence.checked_add(1)
+                == Some(projection.terminal_producer_sequence)
+    } else {
+        projection.terminal_producer_sequence == projection.observation_producer_sequence
+    };
     if initial != accepted.is_empty()
         || projection.observation_producer_sequence == 0
-        || projection.terminal_producer_sequence != projection.observation_producer_sequence
-            && !initial
-        || (initial
-            && projection.terminal_producer_sequence != projection.observation_producer_sequence
-            && projection.observation_producer_sequence.checked_add(1)
-                != Some(projection.terminal_producer_sequence))
+        || !terminal_sequence_is_valid
         || (initial && accepted_terminal_sequence != 0)
         || (!initial && accepted_terminal_sequence == 0)
         || (requires_protocol_update && candidate.is_empty())
