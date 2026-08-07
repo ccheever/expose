@@ -18,6 +18,9 @@ use expose_semantics::{
     Action as ExposeAction, Node as ExposeNode, NodeId, Role as ExposeRole, SemanticsTree,
 };
 
+mod scroll;
+pub use scroll::*;
+
 /// The accepted replay ceiling is part of the integration input identity.
 pub const MAX_REPLAY_FRAMES: usize = 64;
 

@@ -1,0 +1,1321 @@
+//! Exact-produced direct-manipulation scroll projection.
+//!
+//! This is additive to the pinned counter adapter. Exact supplies the final
+//! kernel-layout rectangles and authenticated interaction projections; Expose
+//! routes pointer input, validates the closed shape, and publishes pixels.
+
+use std::collections::BTreeSet;
+
+use expose_input::{InputEvent, InputRouter, InputSequence, PointerPhase};
+use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
+use expose_semantics::{Node as ExposeNode, NodeId, Role as ExposeRole, SemanticsTree};
+
+use super::{
+    count_semantic_nodes, validate_identity, validate_rect, validate_viewport, ActionReceipt,
+    ActivationSource, AdapterError, HandlerId, Lifecycle, NormalizedActionDispatch,
+    NormalizedSemanticNode, Ownership, ProjectionStage, ProtocolFrameKind, ReplayFrame,
+    ReplayUsage, SemanticRole, ViewId, Viewport, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
+    MAX_TEXT_BYTES, MAX_VIEWPORT_EXTENT,
+};
+
+pub const EXACT_SCROLL_ROOT_ID: &str = "exact.native.direct-scroll";
+pub const EXACT_SCROLL_ROOT_TEST_ID: &str = "rust-direct-scroll-root";
+pub const EXACT_SCROLL_REGION_TEST_ID: &str = "rust-direct-scroll-region";
+pub const EXACT_SCROLL_HANDLER_TEST_ID: &str = "rust-direct-scroll-drag";
+pub const SCROLL_ITEM_COUNT: usize = 8;
+pub const SCROLL_INITIAL_OFFSET: f32 = 48.0;
+pub const SCROLL_MIN_OFFSET: f32 = 0.0;
+pub const SCROLL_MAX_OFFSET: f32 = 96.0;
+
+const SCROLL_CONTENT_X: f32 = 16.0;
+const SCROLL_CONTENT_Y: f32 = 16.0;
+const SCROLL_ROW_HEIGHT: f32 = 36.0;
+const SCROLL_ROW_GAP: f32 = 8.0;
+const SCROLL_TEXT_INSET_X: f32 = 12.0;
+const SCROLL_TEXT_INSET_Y: f32 = 8.0;
+const SCROLL_TEXT_HEIGHT: f32 = 20.0;
+const SCROLL_BACKGROUND: Color = Color::rgb(17, 24, 39);
+const SCROLL_ROW_BACKGROUND: Color = Color::rgb(31, 41, 55);
+const SCROLL_TEXT_COLOR: Color = Color::rgb(249, 250, 251);
+const SCROLL_BACKGROUND_LAYER: LayerId = LayerId(10_000);
+const WINDOW_NODE_NAMESPACE: u64 = 1 << 63;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScrollItemProjection {
+    pub view_id: ViewId,
+    pub label: String,
+    /// Exact-kernel-produced row geometry in surface-local coordinates.
+    pub row_rect: Rect,
+    /// Exact-kernel-produced raw-text geometry.
+    pub text_rect: Rect,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct NormalizedScrollProjection {
+    pub ownership: Ownership,
+    pub stage: ProjectionStage,
+    pub offset: f32,
+    pub observation_producer_sequence: u64,
+    pub terminal_producer_sequence: u64,
+    pub acknowledged_host_sequence: u64,
+    pub root_view: ViewId,
+    pub region_view: ViewId,
+    pub region_rect: Rect,
+    pub handler: HandlerId,
+    pub items: Vec<ScrollItemProjection>,
+    pub semantics: Vec<NormalizedSemanticNode>,
+}
+
+/// Exact-free pointer payload for one authenticated drag action.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScrollActionIntent {
+    ownership: Ownership,
+    input_sequence: InputSequence,
+    handler: HandlerId,
+    phase: PointerPhase,
+    local_y: f32,
+    ordinal: u64,
+    correlation_id: String,
+}
+
+impl ScrollActionIntent {
+    pub const fn ownership(&self) -> Ownership {
+        self.ownership
+    }
+
+    pub const fn input_sequence(&self) -> InputSequence {
+        self.input_sequence
+    }
+
+    pub const fn handler(&self) -> HandlerId {
+        self.handler
+    }
+
+    pub const fn phase(&self) -> PointerPhase {
+        self.phase
+    }
+
+    pub const fn local_y(&self) -> f32 {
+        self.local_y
+    }
+
+    pub fn correlation_id(&self) -> &str {
+        &self.correlation_id
+    }
+}
+
+#[derive(Clone, Eq, PartialEq)]
+pub struct ScrollStageToken {
+    ownership: Ownership,
+    ordinal: u64,
+    terminal_producer_sequence: u64,
+}
+
+impl std::fmt::Debug for ScrollStageToken {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ScrollStageToken")
+            .field("ordinal", &self.ordinal)
+            .field(
+                "terminal_producer_sequence",
+                &self.terminal_producer_sequence,
+            )
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScrollUpdateStage {
+    token: ScrollStageToken,
+    receipt: ActionReceipt,
+}
+
+impl ScrollUpdateStage {
+    pub fn token(&self) -> ScrollStageToken {
+        self.token.clone()
+    }
+
+    pub const fn receipt(&self) -> &ActionReceipt {
+        &self.receipt
+    }
+
+    pub fn into_token(self) -> ScrollStageToken {
+        self.token
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScrollAdapterReadback {
+    pub lifecycle: Lifecycle,
+    pub visible_offset: Option<f32>,
+    pub dragging: bool,
+    pub surface_count: usize,
+    pub semantic_node_count: usize,
+    pub focused_surface: Option<SurfaceId>,
+    pub replay: ReplayUsage,
+    pub projection_pending: bool,
+    pub action_pending: bool,
+    pub poison_reason: Option<&'static str>,
+}
+
+#[derive(Clone, Debug)]
+struct VisibleScrollProjection {
+    scene: Scene,
+    semantics: SemanticsTree,
+    offset: f32,
+    observation_producer_sequence: u64,
+    terminal_producer_sequence: u64,
+    acknowledged_host_sequence: u64,
+    region_rect: Rect,
+    handler: HandlerId,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct DragState {
+    last_y: f32,
+    offset: f32,
+}
+
+#[derive(Clone, Debug)]
+struct InFlightScrollAction {
+    intent: ScrollActionIntent,
+    dispatch: Option<NormalizedActionDispatch>,
+}
+
+#[derive(Clone, Debug)]
+struct PendingScrollPublication {
+    token: ScrollStageToken,
+    visible: VisibleScrollProjection,
+    replay: Vec<ReplayFrame>,
+    receipt: Option<ActionReceipt>,
+    interaction: Option<(PointerPhase, f32)>,
+}
+
+/// Fail-closed adapter for one Exact-produced scroll root.
+///
+/// @ref LLP 0157#5-direct-manipulation-scroll — every Down/Moved/Up is bound
+/// to a routed sequence and an authenticated Exact observation; only Moved is
+/// permitted to change the producer-owned offset.
+pub struct ScrollAdapter {
+    ownership: Ownership,
+    viewport: Viewport,
+    lifecycle: Lifecycle,
+    visible: Option<VisibleScrollProjection>,
+    pending: Option<PendingScrollPublication>,
+    replay: Vec<ReplayFrame>,
+    action: Option<InFlightScrollAction>,
+    drag: Option<DragState>,
+    next_stage_ordinal: u64,
+    next_action_ordinal: u64,
+    router: InputRouter,
+    poison_reason: Option<&'static str>,
+}
+
+impl ScrollAdapter {
+    pub fn new(ownership: Ownership, viewport: Viewport) -> Result<Self, AdapterError> {
+        validate_identity(ownership)?;
+        validate_viewport(viewport)?;
+        Ok(Self {
+            ownership,
+            viewport,
+            lifecycle: Lifecycle::AwaitingInitial,
+            visible: None,
+            pending: None,
+            replay: Vec::new(),
+            action: None,
+            drag: None,
+            next_stage_ordinal: 1,
+            next_action_ordinal: 1,
+            router: InputRouter::new(),
+            poison_reason: None,
+        })
+    }
+
+    pub const fn ownership(&self) -> Ownership {
+        self.ownership
+    }
+
+    pub const fn lifecycle(&self) -> Lifecycle {
+        self.lifecycle
+    }
+
+    pub fn visible_scene(&self) -> Option<&Scene> {
+        self.visible.as_ref().map(|visible| &visible.scene)
+    }
+
+    pub fn visible_semantics(&self) -> Option<&SemanticsTree> {
+        self.visible.as_ref().map(|visible| &visible.semantics)
+    }
+
+    pub fn visible_offset(&self) -> Option<f32> {
+        self.visible.as_ref().map(|visible| visible.offset)
+    }
+
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    pub fn replay_frames(&self) -> &[ReplayFrame] {
+        &self.replay
+    }
+
+    pub fn stage_initial(
+        &mut self,
+        projection: NormalizedScrollProjection,
+        frames: Vec<ReplayFrame>,
+    ) -> Result<ScrollStageToken, AdapterError> {
+        if self.lifecycle != Lifecycle::AwaitingInitial {
+            return self.reject(AdapterError::WrongLifecycle);
+        }
+        if self.pending.is_some() {
+            return self.reject(AdapterError::ProjectionPending);
+        }
+        let replay = match validate_scroll_replay(&[], frames, true, None, 0, &projection) {
+            Ok(replay) => replay,
+            Err(error) => return self.reject(error),
+        };
+        if projection.stage != ProjectionStage::Ready || projection.offset != SCROLL_INITIAL_OFFSET
+        {
+            return self.reject(AdapterError::InvalidProtocolHistory);
+        }
+        let visible = match validate_and_build(
+            self.ownership,
+            self.ownership.surface,
+            self.viewport,
+            projection,
+        ) {
+            Ok(visible) => visible,
+            Err(error) => return self.reject(error),
+        };
+        let token = match self.mint_stage_token(visible.terminal_producer_sequence) {
+            Ok(token) => token,
+            Err(error) => return self.reject(error),
+        };
+        self.pending = Some(PendingScrollPublication {
+            token: token.clone(),
+            visible,
+            replay,
+            receipt: None,
+            interaction: None,
+        });
+        Ok(token)
+    }
+
+    pub fn begin_pointer_event(
+        &mut self,
+        event: InputEvent,
+    ) -> Result<ScrollActionIntent, AdapterError> {
+        if self.lifecycle != Lifecycle::Active {
+            return self.reject(AdapterError::WrongLifecycle);
+        }
+        if self.pending.is_some() || self.action.is_some() {
+            return self.reject(AdapterError::ActionAlreadyPending);
+        }
+        let visible = self
+            .visible
+            .as_ref()
+            .expect("active scroll lifecycle has visible state");
+        let routed = match self.router.route(&visible.scene, event) {
+            Some(routed) => routed,
+            None => return Err(AdapterError::NoActionTarget),
+        };
+        let pointer = match routed.event {
+            InputEvent::Pointer(pointer) => pointer,
+            _ => return Err(AdapterError::UnsupportedInput),
+        };
+        if routed.surface != self.ownership.surface {
+            return Err(AdapterError::NoActionTarget);
+        }
+        match pointer.phase {
+            PointerPhase::Down => {
+                if self.drag.is_some() || !rect_contains(visible.region_rect, pointer.x, pointer.y)
+                {
+                    return Err(AdapterError::NoActionTarget);
+                }
+            }
+            PointerPhase::Moved | PointerPhase::Up if self.drag.is_none() => {
+                return Err(AdapterError::UnsupportedInput)
+            }
+            PointerPhase::Moved | PointerPhase::Up => {}
+        }
+        let ordinal = self.next_action_ordinal;
+        let correlation_id =
+            scroll_correlation_id(self.ownership, routed.sequence, visible.handler, ordinal);
+        let intent = ScrollActionIntent {
+            ownership: self.ownership,
+            input_sequence: routed.sequence,
+            handler: visible.handler,
+            phase: pointer.phase,
+            local_y: pointer.y,
+            ordinal,
+            correlation_id,
+        };
+        self.next_action_ordinal = match self.next_action_ordinal.checked_add(1) {
+            Some(next) => next,
+            None => return self.reject(AdapterError::InvalidIdentity),
+        };
+        self.action = Some(InFlightScrollAction {
+            intent: intent.clone(),
+            dispatch: None,
+        });
+        Ok(intent)
+    }
+
+    pub fn mark_dispatched(
+        &mut self,
+        intent: &ScrollActionIntent,
+        dispatch: NormalizedActionDispatch,
+    ) -> Result<(), AdapterError> {
+        if self.lifecycle != Lifecycle::Active {
+            return self.reject(AdapterError::WrongLifecycle);
+        }
+        let matches = self
+            .action
+            .as_ref()
+            .is_some_and(|action| action.intent == *intent && action.dispatch.is_none());
+        if !matches {
+            return self.reject(AdapterError::StaleActionIntent);
+        }
+        if dispatch.host_sequence == 0 {
+            return self.reject(AdapterError::InvalidHostSequence);
+        }
+        if self
+            .visible
+            .as_ref()
+            .is_some_and(|visible| dispatch.host_sequence <= visible.acknowledged_host_sequence)
+        {
+            return self.reject(AdapterError::InvalidHostSequence);
+        }
+        if dispatch.root_id != EXACT_SCROLL_ROOT_ID
+            || dispatch.generation != self.ownership.generation.0
+            || dispatch.test_id != EXACT_SCROLL_HANDLER_TEST_ID
+            || dispatch.handler_id != intent.handler.0
+            || dispatch.handler_projection_ordinal == 0
+            || dispatch.correlation_id != intent.correlation_id
+        {
+            return self.reject(AdapterError::DispatchMismatch);
+        }
+        self.action
+            .as_mut()
+            .expect("matched scroll action")
+            .dispatch = Some(dispatch);
+        Ok(())
+    }
+
+    pub fn stage_update(
+        &mut self,
+        projection: NormalizedScrollProjection,
+        frames: Vec<ReplayFrame>,
+    ) -> Result<ScrollUpdateStage, AdapterError> {
+        if self.lifecycle != Lifecycle::Active {
+            return self.reject(AdapterError::WrongLifecycle);
+        }
+        if self.pending.is_some() {
+            return self.reject(AdapterError::ProjectionPending);
+        }
+        let (intent, dispatch) = match self.action.as_ref() {
+            Some(action) => match action.dispatch.as_ref() {
+                Some(dispatch) => (action.intent.clone(), dispatch.clone()),
+                None => return self.reject(AdapterError::UpdateWithoutDispatchedAction),
+            },
+            None => return self.reject(AdapterError::UpdateWithoutDispatchedAction),
+        };
+        let accepted = self
+            .visible
+            .as_ref()
+            .expect("active scroll lifecycle has visible state");
+        let expected_offset = match intent.phase {
+            PointerPhase::Down => {
+                if self.drag.is_some() {
+                    return self.reject(AdapterError::UnsupportedInput);
+                }
+                accepted.offset
+            }
+            PointerPhase::Moved => match self.drag {
+                Some(drag) => (drag.offset + intent.local_y - drag.last_y)
+                    .clamp(SCROLL_MIN_OFFSET, SCROLL_MAX_OFFSET),
+                None => return self.reject(AdapterError::UnsupportedInput),
+            },
+            PointerPhase::Up => match self.drag {
+                Some(_) => accepted.offset,
+                None => return self.reject(AdapterError::UnsupportedInput),
+            },
+        };
+        if projection.stage != ProjectionStage::Interactive
+            || (projection.offset - expected_offset).abs() > f32::EPSILON
+        {
+            return self.reject(AdapterError::InvalidProtocolHistory);
+        }
+        let replay = match validate_scroll_replay(
+            &self.replay,
+            frames,
+            false,
+            Some(intent.phase),
+            accepted.terminal_producer_sequence,
+            &projection,
+        ) {
+            Ok(replay) => replay,
+            Err(error) => return self.reject(error),
+        };
+        let visible = match validate_and_build(
+            self.ownership,
+            self.ownership.surface,
+            self.viewport,
+            projection,
+        ) {
+            Ok(visible) => visible,
+            Err(error) => return self.reject(error),
+        };
+        if visible.terminal_producer_sequence <= accepted.terminal_producer_sequence {
+            return self.reject(AdapterError::InvalidProtocolHistory);
+        }
+        let receipt = match scroll_receipt(
+            self.ownership,
+            &intent,
+            &dispatch,
+            accepted.terminal_producer_sequence,
+            &visible,
+        ) {
+            Ok(receipt) => receipt,
+            Err(error) => return self.reject(error),
+        };
+        let token = match self.mint_stage_token(visible.terminal_producer_sequence) {
+            Ok(token) => token,
+            Err(error) => return self.reject(error),
+        };
+        self.pending = Some(PendingScrollPublication {
+            token: token.clone(),
+            visible,
+            replay,
+            receipt: Some(receipt.clone()),
+            interaction: Some((intent.phase, intent.local_y)),
+        });
+        Ok(ScrollUpdateStage { token, receipt })
+    }
+
+    pub fn publish(&mut self, token: ScrollStageToken) -> Result<(), AdapterError> {
+        let matches = self
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.token == token)
+            && token.ownership == self.ownership;
+        if !matches {
+            return self.reject(AdapterError::StaleStageToken);
+        }
+        let pending = self.pending.take().expect("matched scroll publication");
+        if pending.interaction.is_some() && pending.receipt.is_none() {
+            self.pending = Some(pending);
+            return self.reject(AdapterError::PublicationNotReady);
+        }
+        let offset = pending.visible.offset;
+        match pending.interaction {
+            None => {}
+            Some((PointerPhase::Down | PointerPhase::Moved, y)) => {
+                self.drag = Some(DragState { last_y: y, offset });
+            }
+            Some((PointerPhase::Up, _)) => self.drag = None,
+        }
+        self.visible = Some(pending.visible);
+        self.replay = pending.replay;
+        self.lifecycle = Lifecycle::Active;
+        if pending.interaction.is_some() {
+            self.action = None;
+        }
+        Ok(())
+    }
+
+    pub fn teardown(&mut self) -> Result<(), AdapterError> {
+        if self.lifecycle != Lifecycle::Active {
+            return self.reject(AdapterError::WrongLifecycle);
+        }
+        if self.pending.is_some() || self.action.is_some() || self.drag.is_some() {
+            return self.reject(AdapterError::TeardownBlocked);
+        }
+        self.visible = None;
+        self.replay.clear();
+        self.router.set_focus(None);
+        self.lifecycle = Lifecycle::TornDown;
+        Ok(())
+    }
+
+    pub fn readback(&self) -> ScrollAdapterReadback {
+        ScrollAdapterReadback {
+            lifecycle: self.lifecycle,
+            visible_offset: self.visible_offset(),
+            dragging: self.drag.is_some(),
+            surface_count: self
+                .visible
+                .as_ref()
+                .map_or(0, |visible| visible.scene.surfaces().len()),
+            semantic_node_count: self
+                .visible
+                .as_ref()
+                .map_or(0, |visible| count_semantic_nodes(visible.semantics.root())),
+            focused_surface: self.router.focused_surface(),
+            replay: replay_usage(&self.replay),
+            projection_pending: self.pending.is_some(),
+            action_pending: self.action.is_some(),
+            poison_reason: self.poison_reason,
+        }
+    }
+
+    fn mint_stage_token(
+        &mut self,
+        terminal_producer_sequence: u64,
+    ) -> Result<ScrollStageToken, AdapterError> {
+        let token = ScrollStageToken {
+            ownership: self.ownership,
+            ordinal: self.next_stage_ordinal,
+            terminal_producer_sequence,
+        };
+        self.next_stage_ordinal = self
+            .next_stage_ordinal
+            .checked_add(1)
+            .ok_or(AdapterError::InvalidIdentity)?;
+        Ok(token)
+    }
+
+    fn reject<T>(&mut self, error: AdapterError) -> Result<T, AdapterError> {
+        self.poison(error.code());
+        Err(error)
+    }
+
+    fn poison(&mut self, reason: &'static str) {
+        if self.lifecycle == Lifecycle::TornDown {
+            return;
+        }
+        self.visible = None;
+        self.pending = None;
+        self.replay.clear();
+        self.action = None;
+        self.drag = None;
+        self.router.set_focus(None);
+        self.lifecycle = Lifecycle::Poisoned;
+        self.poison_reason = Some(reason);
+    }
+}
+
+fn validate_and_build(
+    ownership: Ownership,
+    surface: SurfaceId,
+    viewport: Viewport,
+    projection: NormalizedScrollProjection,
+) -> Result<VisibleScrollProjection, AdapterError> {
+    if projection.ownership != ownership {
+        return Err(AdapterError::WrongOwnership);
+    }
+    if projection.root_view.0 == 0
+        || projection.region_view.0 == 0
+        || projection.root_view == projection.region_view
+        || projection.handler.0 == 0
+        || !projection.offset.is_finite()
+        || !(SCROLL_MIN_OFFSET..=SCROLL_MAX_OFFSET).contains(&projection.offset)
+    {
+        return Err(AdapterError::InvalidIdentity);
+    }
+    validate_rect(projection.region_rect, viewport)?;
+    if projection.region_rect != Rect::new(0.0, 0.0, viewport.width, viewport.height)
+        || projection.items.len() != SCROLL_ITEM_COUNT
+    {
+        return Err(AdapterError::InvalidTopology);
+    }
+
+    let mut ids = BTreeSet::from([projection.root_view, projection.region_view]);
+    for (index, item) in projection.items.iter().enumerate() {
+        if item.view_id.0 == 0
+            || !ids.insert(item.view_id)
+            || item.label != format!("Item {}", index + 1)
+            || item.label.len() > MAX_TEXT_BYTES
+        {
+            return Err(AdapterError::InvalidTopology);
+        }
+        validate_scroll_content_rect(item.row_rect)?;
+        validate_scroll_content_rect(item.text_rect)?;
+        let expected_row = Rect::new(
+            SCROLL_CONTENT_X,
+            SCROLL_CONTENT_Y
+                + projection.offset
+                + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
+            viewport.width - SCROLL_CONTENT_X * 2.0,
+            SCROLL_ROW_HEIGHT,
+        );
+        let expected_text = Rect::new(
+            expected_row.x + SCROLL_TEXT_INSET_X,
+            expected_row.y + SCROLL_TEXT_INSET_Y,
+            expected_row.w - SCROLL_TEXT_INSET_X * 2.0,
+            SCROLL_TEXT_HEIGHT,
+        );
+        if item.row_rect != expected_row || item.text_rect != expected_text {
+            return Err(AdapterError::InvalidGeometry);
+        }
+    }
+    validate_scroll_semantics(&projection)?;
+
+    let mut transaction = Transaction::new()
+        .push(Op::CreateSurface {
+            surface,
+            rect: Rect::new(0.0, 0.0, viewport.width, viewport.height),
+        })
+        .push(Op::CreateLayer {
+            surface,
+            layer: SCROLL_BACKGROUND_LAYER,
+            rect: projection.region_rect,
+            content: Content::Solid(SCROLL_BACKGROUND),
+        });
+    for (index, item) in projection.items.iter().enumerate() {
+        let row_layer = LayerId(10_001 + index as u64 * 2);
+        let text_layer = LayerId(row_layer.0 + 1);
+        transaction = transaction
+            .push(Op::CreateLayer {
+                surface,
+                layer: row_layer,
+                rect: item.row_rect,
+                content: Content::RoundedRect {
+                    fill: SCROLL_ROW_BACKGROUND,
+                    border: None,
+                    border_width: 0.0,
+                    radius: 6.0,
+                },
+            })
+            .push(Op::SetClip {
+                layer: row_layer,
+                clip: Some(projection.region_rect),
+            })
+            .push(Op::CreateLayer {
+                surface,
+                layer: text_layer,
+                rect: item.text_rect,
+                content: Content::StyledGlyphBlocks {
+                    text: item.label.clone(),
+                    color: SCROLL_TEXT_COLOR,
+                    font_size: 16.0,
+                    font_weight: 400,
+                },
+            })
+            .push(Op::SetClip {
+                layer: text_layer,
+                clip: Some(projection.region_rect),
+            });
+    }
+    let mut scene = Scene::new();
+    scene.apply(&transaction)?;
+
+    let mut region = ExposeNode::new(
+        NodeId(u64::from(projection.region_view.0)),
+        ExposeRole::Group,
+    )
+    .label("Direct manipulation list");
+    for item in &projection.items {
+        region = region.child(
+            ExposeNode::new(NodeId(u64::from(item.view_id.0)), ExposeRole::Text).label(&item.label),
+        );
+    }
+    let semantics = SemanticsTree::new(
+        ExposeNode::new(
+            NodeId(WINDOW_NODE_NAMESPACE | surface.0),
+            ExposeRole::Window,
+        )
+        .label("Exact Native direct scroll")
+        .child(
+            ExposeNode::new(NodeId(u64::from(projection.root_view.0)), ExposeRole::Group)
+                .child(region),
+        ),
+    );
+    Ok(VisibleScrollProjection {
+        scene,
+        semantics,
+        offset: projection.offset,
+        observation_producer_sequence: projection.observation_producer_sequence,
+        terminal_producer_sequence: projection.terminal_producer_sequence,
+        acknowledged_host_sequence: projection.acknowledged_host_sequence,
+        region_rect: projection.region_rect,
+        handler: projection.handler,
+    })
+}
+
+/// Scroll children may extend beyond the viewport, but their Exact-produced
+/// geometry remains finite and bounded before clipping reaches presentation.
+fn validate_scroll_content_rect(rect: Rect) -> Result<(), AdapterError> {
+    if !rect.x.is_finite()
+        || !rect.y.is_finite()
+        || !rect.w.is_finite()
+        || !rect.h.is_finite()
+        || rect.w <= 0.0
+        || rect.h <= 0.0
+        || rect.x.abs() > MAX_VIEWPORT_EXTENT
+        || rect.y.abs() > MAX_VIEWPORT_EXTENT
+        || rect.w > MAX_VIEWPORT_EXTENT
+        || rect.h > MAX_VIEWPORT_EXTENT
+        || !(rect.x + rect.w).is_finite()
+        || !(rect.y + rect.h).is_finite()
+    {
+        return Err(AdapterError::InvalidGeometry);
+    }
+    Ok(())
+}
+
+fn validate_scroll_semantics(projection: &NormalizedScrollProjection) -> Result<(), AdapterError> {
+    if projection.semantics.len() != SCROLL_ITEM_COUNT + 2 {
+        return Err(AdapterError::SemanticMismatch);
+    }
+    let root = projection
+        .semantics
+        .iter()
+        .find(|node| node.view_id == projection.root_view)
+        .ok_or(AdapterError::SemanticMismatch)?;
+    let region = projection
+        .semantics
+        .iter()
+        .find(|node| node.view_id == projection.region_view)
+        .ok_or(AdapterError::SemanticMismatch)?;
+    if root.parent.is_some()
+        || root.role != SemanticRole::Group
+        || root.handler.is_some()
+        || region.parent != Some(root.view_id)
+        || region.role != SemanticRole::Group
+        || region.handler != Some(projection.handler)
+    {
+        return Err(AdapterError::SemanticMismatch);
+    }
+    let mut ids = BTreeSet::new();
+    for semantic in &projection.semantics {
+        if !ids.insert(semantic.view_id) || !semantic.actions.is_empty() {
+            return Err(AdapterError::SemanticMismatch);
+        }
+    }
+    for item in &projection.items {
+        let semantic = projection
+            .semantics
+            .iter()
+            .find(|node| node.view_id == item.view_id)
+            .ok_or(AdapterError::SemanticMismatch)?;
+        if semantic.parent != Some(region.view_id)
+            || semantic.role != SemanticRole::Text
+            || semantic.label.as_deref() != Some(item.label.as_str())
+            || semantic.handler.is_some()
+        {
+            return Err(AdapterError::SemanticMismatch);
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_scroll_replay(
+    accepted: &[ReplayFrame],
+    candidate: Vec<ReplayFrame>,
+    initial: bool,
+    phase: Option<PointerPhase>,
+    accepted_terminal_sequence: u64,
+    projection: &NormalizedScrollProjection,
+) -> Result<Vec<ReplayFrame>, AdapterError> {
+    if initial != accepted.is_empty()
+        || projection.observation_producer_sequence == 0
+        || projection.terminal_producer_sequence != projection.observation_producer_sequence
+            && !initial
+        || (initial
+            && projection.terminal_producer_sequence != projection.observation_producer_sequence
+            && projection.observation_producer_sequence.checked_add(1)
+                != Some(projection.terminal_producer_sequence))
+        || (initial && accepted_terminal_sequence != 0)
+        || (!initial && accepted_terminal_sequence == 0)
+        || (phase == Some(PointerPhase::Moved) && candidate.is_empty())
+    {
+        return Err(AdapterError::InvalidProtocolHistory);
+    }
+    if initial {
+        if candidate.first().map(|frame| frame.kind) != Some(ProtocolFrameKind::FullSnapshot)
+            || candidate
+                .iter()
+                .skip(1)
+                .any(|frame| frame.kind != ProtocolFrameKind::Incremental)
+        {
+            return Err(AdapterError::InvalidProtocolHistory);
+        }
+    } else if candidate
+        .iter()
+        .any(|frame| frame.kind != ProtocolFrameKind::Incremental)
+    {
+        return Err(AdapterError::InvalidProtocolHistory);
+    }
+
+    let mut previous_sequence = accepted_terminal_sequence;
+    let mut previous_ack = accepted
+        .last()
+        .map_or(0, |frame| frame.acknowledged_host_sequence);
+    let mut usage = replay_usage(accepted);
+    for frame in &candidate {
+        previous_sequence = previous_sequence
+            .checked_add(1)
+            .ok_or(AdapterError::InvalidProtocolHistory)?;
+        if frame.generation != projection.ownership.generation
+            || frame.producer_sequence != previous_sequence
+            || frame.acknowledged_host_sequence < previous_ack
+            || frame.acknowledged_host_sequence > projection.acknowledged_host_sequence
+            || frame.payload_schema.is_empty()
+            || frame.payload.is_empty()
+        {
+            return Err(AdapterError::InvalidProtocolHistory);
+        }
+        previous_ack = frame.acknowledged_host_sequence;
+        usage.frames = usage
+            .frames
+            .checked_add(1)
+            .ok_or(AdapterError::ReplayOverflow)?;
+        usage.bytes = usage
+            .bytes
+            .checked_add(frame.payload.len())
+            .ok_or(AdapterError::ReplayOverflow)?;
+        if usage.frames > MAX_REPLAY_FRAMES || usage.bytes > MAX_REPLAY_BYTES {
+            return Err(AdapterError::ReplayOverflow);
+        }
+    }
+    if previous_sequence
+        .checked_add(1)
+        .is_none_or(|sequence| sequence != projection.observation_producer_sequence)
+    {
+        return Err(AdapterError::InvalidProtocolHistory);
+    }
+    let mut replay = Vec::with_capacity(usage.frames);
+    replay.extend_from_slice(accepted);
+    replay.extend(candidate);
+    Ok(replay)
+}
+
+fn scroll_receipt(
+    ownership: Ownership,
+    intent: &ScrollActionIntent,
+    dispatch: &NormalizedActionDispatch,
+    accepted_terminal_sequence: u64,
+    visible: &VisibleScrollProjection,
+) -> Result<ActionReceipt, AdapterError> {
+    if visible.observation_producer_sequence <= accepted_terminal_sequence
+        || visible.terminal_producer_sequence < visible.observation_producer_sequence
+        || visible.acknowledged_host_sequence < dispatch.host_sequence
+        || dispatch.host_sequence == 0
+    {
+        return Err(AdapterError::ReceiptMismatch);
+    }
+    Ok(ActionReceipt {
+        ownership,
+        input_sequence: intent.input_sequence,
+        source: ActivationSource::Pointer,
+        root_id: dispatch.root_id.clone(),
+        generation: dispatch.generation,
+        test_id: dispatch.test_id.clone(),
+        handler_id: dispatch.handler_id,
+        handler_projection_ordinal: dispatch.handler_projection_ordinal,
+        correlation_id: dispatch.correlation_id.clone(),
+        host_sequence: dispatch.host_sequence,
+        acknowledged_host_sequence: visible.acknowledged_host_sequence,
+        observation_producer_sequence: visible.observation_producer_sequence,
+        terminal_producer_sequence: visible.terminal_producer_sequence,
+    })
+}
+
+fn replay_usage(frames: &[ReplayFrame]) -> ReplayUsage {
+    ReplayUsage {
+        frames: frames.len(),
+        bytes: frames.iter().map(|frame| frame.payload.len()).sum(),
+    }
+}
+
+fn rect_contains(rect: Rect, x: f32, y: f32) -> bool {
+    x.is_finite()
+        && y.is_finite()
+        && x >= rect.x
+        && y >= rect.y
+        && x < rect.x + rect.w
+        && y < rect.y + rect.h
+}
+
+fn scroll_correlation_id(
+    ownership: Ownership,
+    input_sequence: InputSequence,
+    handler: HandlerId,
+    ordinal: u64,
+) -> String {
+    format!(
+        "expose-scroll:{:016x}:{:016x}:{:016x}:{:016x}:{:016x}:{:08x}:{:016x}",
+        ownership.app.0,
+        ownership.root.0,
+        ownership.surface.0,
+        ownership.generation.0,
+        input_sequence.0,
+        handler.0,
+        ordinal
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use expose_input::PointerEvent;
+
+    use super::*;
+    use crate::{AppOwnerId, Generation, RootId, SemanticAction, MAX_REPLAY_FRAMES};
+
+    fn ownership() -> Ownership {
+        Ownership {
+            app: AppOwnerId(10),
+            root: RootId(20),
+            surface: SurfaceId(30),
+            generation: Generation(40),
+        }
+    }
+
+    fn projection(
+        offset: f32,
+        observation: u64,
+        terminal: u64,
+        acknowledged: u64,
+    ) -> NormalizedScrollProjection {
+        let root_view = ViewId(1);
+        let region_view = ViewId(2);
+        let items = (0..SCROLL_ITEM_COUNT)
+            .map(|index| {
+                let row_rect = Rect::new(
+                    SCROLL_CONTENT_X,
+                    SCROLL_CONTENT_Y + offset + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
+                    288.0,
+                    SCROLL_ROW_HEIGHT,
+                );
+                ScrollItemProjection {
+                    view_id: ViewId(10 + index as u32),
+                    label: format!("Item {}", index + 1),
+                    row_rect,
+                    text_rect: Rect::new(
+                        row_rect.x + SCROLL_TEXT_INSET_X,
+                        row_rect.y + SCROLL_TEXT_INSET_Y,
+                        row_rect.w - SCROLL_TEXT_INSET_X * 2.0,
+                        SCROLL_TEXT_HEIGHT,
+                    ),
+                }
+            })
+            .collect::<Vec<_>>();
+        let mut semantics = vec![
+            NormalizedSemanticNode {
+                view_id: root_view,
+                parent: None,
+                role: SemanticRole::Group,
+                label: None,
+                actions: Vec::new(),
+                handler: None,
+            },
+            NormalizedSemanticNode {
+                view_id: region_view,
+                parent: Some(root_view),
+                role: SemanticRole::Group,
+                label: Some("Direct manipulation list".into()),
+                actions: Vec::new(),
+                handler: Some(HandlerId(77)),
+            },
+        ];
+        semantics.extend(items.iter().map(|item| NormalizedSemanticNode {
+            view_id: item.view_id,
+            parent: Some(region_view),
+            role: SemanticRole::Text,
+            label: Some(item.label.clone()),
+            actions: Vec::new(),
+            handler: None,
+        }));
+        NormalizedScrollProjection {
+            ownership: ownership(),
+            stage: if acknowledged == 0 {
+                ProjectionStage::Ready
+            } else {
+                ProjectionStage::Interactive
+            },
+            offset,
+            observation_producer_sequence: observation,
+            terminal_producer_sequence: terminal,
+            acknowledged_host_sequence: acknowledged,
+            root_view,
+            region_view,
+            region_rect: Rect::new(0.0, 0.0, 320.0, 240.0),
+            handler: HandlerId(77),
+            items,
+            semantics,
+        }
+    }
+
+    fn frame(kind: ProtocolFrameKind, sequence: u64, ack: u64) -> ReplayFrame {
+        ReplayFrame {
+            kind,
+            generation: ownership().generation,
+            producer_sequence: sequence,
+            acknowledged_host_sequence: ack,
+            payload_schema: "exact.protocol.v0".into(),
+            payload: vec![sequence as u8, 0xaa],
+        }
+    }
+
+    fn mounted() -> ScrollAdapter {
+        let mut adapter = ScrollAdapter::new(ownership(), Viewport::new(320.0, 240.0)).unwrap();
+        let token = adapter
+            .stage_initial(
+                projection(SCROLL_INITIAL_OFFSET, 2, 3, 0),
+                vec![frame(ProtocolFrameKind::FullSnapshot, 1, 0)],
+            )
+            .unwrap();
+        adapter.publish(token).unwrap();
+        adapter
+    }
+
+    fn pointer(y: f32, phase: PointerPhase) -> InputEvent {
+        InputEvent::Pointer(PointerEvent { x: 40.0, y, phase })
+    }
+
+    fn dispatch(intent: &ScrollActionIntent, host_sequence: u64) -> NormalizedActionDispatch {
+        NormalizedActionDispatch {
+            root_id: EXACT_SCROLL_ROOT_ID.into(),
+            generation: ownership().generation.0,
+            test_id: EXACT_SCROLL_HANDLER_TEST_ID.into(),
+            handler_id: intent.handler().0,
+            handler_projection_ordinal: 1,
+            correlation_id: intent.correlation_id().into(),
+            host_sequence,
+        }
+    }
+
+    #[test]
+    fn moved_updates_follow_finger_without_jumps_and_keep_receipts_live() {
+        let mut adapter = mounted();
+        assert_eq!(
+            adapter
+                .visible_scene()
+                .unwrap()
+                .layer(LayerId(10_001))
+                .unwrap()
+                .rect
+                .y,
+            64.0
+        );
+
+        let down = adapter
+            .begin_pointer_event(pointer(60.0, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .unwrap();
+        assert_eq!(
+            staged.receipt(),
+            &ActionReceipt {
+                ownership: ownership(),
+                input_sequence: InputSequence(1),
+                source: ActivationSource::Pointer,
+                root_id: EXACT_SCROLL_ROOT_ID.into(),
+                generation: ownership().generation.0,
+                test_id: EXACT_SCROLL_HANDLER_TEST_ID.into(),
+                handler_id: 77,
+                handler_projection_ordinal: 1,
+                correlation_id: down.correlation_id().into(),
+                host_sequence: 11,
+                acknowledged_host_sequence: 11,
+                observation_producer_sequence: 4,
+                terminal_producer_sequence: 4,
+            }
+        );
+        adapter.publish(staged.into_token()).unwrap();
+        assert!(adapter.is_dragging());
+
+        let moved_down = adapter
+            .begin_pointer_event(pointer(90.0, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&moved_down, dispatch(&moved_down, 12))
+            .unwrap();
+        let staged = adapter
+            .stage_update(
+                projection(78.0, 6, 6, 12),
+                vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
+            )
+            .unwrap();
+        assert_eq!(staged.receipt().input_sequence, InputSequence(2));
+        assert_eq!(staged.receipt().host_sequence, 12);
+        assert_eq!(staged.receipt().acknowledged_host_sequence, 12);
+        assert_eq!(staged.receipt().observation_producer_sequence, 6);
+        adapter.publish(staged.into_token()).unwrap();
+        assert_eq!(adapter.visible_offset(), Some(78.0));
+        assert_eq!(
+            adapter
+                .visible_scene()
+                .unwrap()
+                .layer(LayerId(10_001))
+                .unwrap()
+                .rect
+                .y,
+            94.0
+        );
+
+        let moved_up = adapter
+            .begin_pointer_event(pointer(70.0, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&moved_up, dispatch(&moved_up, 13))
+            .unwrap();
+        let staged = adapter
+            .stage_update(
+                projection(58.0, 8, 8, 13),
+                vec![frame(ProtocolFrameKind::Incremental, 7, 13)],
+            )
+            .unwrap();
+        assert_eq!(staged.receipt().input_sequence, InputSequence(3));
+        assert_eq!(staged.receipt().acknowledged_host_sequence, 13);
+        assert_eq!(staged.receipt().observation_producer_sequence, 8);
+        adapter.publish(staged.into_token()).unwrap();
+        assert_eq!(adapter.visible_offset(), Some(58.0));
+        assert_eq!(
+            adapter
+                .visible_scene()
+                .unwrap()
+                .layer(LayerId(10_001))
+                .unwrap()
+                .rect
+                .y,
+            74.0
+        );
+        assert_eq!(adapter.replay_frames().len(), 3);
+        assert!(adapter.replay_frames().len() < MAX_REPLAY_FRAMES);
+    }
+
+    #[test]
+    fn unacknowledged_or_replayed_host_update_fails_closed() {
+        let mut adapter = mounted();
+        let down = adapter
+            .begin_pointer_event(pointer(60.0, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        let moved = adapter
+            .begin_pointer_event(pointer(90.0, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&moved, dispatch(&moved, 12))
+            .unwrap();
+        assert_eq!(
+            adapter.stage_update(
+                projection(78.0, 6, 6, 11),
+                vec![frame(ProtocolFrameKind::Incremental, 5, 11)],
+            ),
+            Err(AdapterError::ReceiptMismatch)
+        );
+        assert_eq!(adapter.lifecycle(), Lifecycle::Poisoned);
+        assert!(adapter.visible_scene().is_none());
+
+        let mut replayed = mounted();
+        let down = replayed
+            .begin_pointer_event(pointer(60.0, PointerPhase::Down))
+            .unwrap();
+        replayed
+            .mark_dispatched(&down, dispatch(&down, 11))
+            .unwrap();
+        let staged = replayed
+            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .unwrap();
+        replayed.publish(staged.into_token()).unwrap();
+        let moved = replayed
+            .begin_pointer_event(pointer(90.0, PointerPhase::Moved))
+            .unwrap();
+        assert_eq!(
+            replayed.mark_dispatched(&moved, dispatch(&moved, 11)),
+            Err(AdapterError::InvalidHostSequence)
+        );
+        assert_eq!(replayed.lifecycle(), Lifecycle::Poisoned);
+    }
+
+    #[test]
+    fn missed_down_is_retryable_and_release_starts_a_fresh_drag() {
+        let mut adapter = mounted();
+        assert_eq!(
+            adapter.begin_pointer_event(InputEvent::Pointer(PointerEvent {
+                x: 500.0,
+                y: 500.0,
+                phase: PointerPhase::Down,
+            })),
+            Err(AdapterError::NoActionTarget)
+        );
+        assert_eq!(adapter.lifecycle(), Lifecycle::Active);
+
+        let down = adapter
+            .begin_pointer_event(pointer(60.0, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        let up = adapter
+            .begin_pointer_event(pointer(100.0, PointerPhase::Up))
+            .unwrap();
+        adapter.mark_dispatched(&up, dispatch(&up, 12)).unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 5, 5, 12), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+        assert!(!adapter.is_dragging());
+
+        let fresh = adapter
+            .begin_pointer_event(pointer(20.0, PointerPhase::Down))
+            .unwrap();
+        assert_eq!(fresh.input_sequence(), InputSequence(3));
+        adapter
+            .mark_dispatched(&fresh, dispatch(&fresh, 13))
+            .unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 6, 6, 13), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+        assert!(adapter.is_dragging());
+    }
+
+    #[test]
+    fn jump_or_receipt_mismatch_fails_closed() {
+        let mut adapter = mounted();
+        let down = adapter
+            .begin_pointer_event(pointer(60.0, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        let moved = adapter
+            .begin_pointer_event(pointer(90.0, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&moved, dispatch(&moved, 12))
+            .unwrap();
+        assert_eq!(
+            adapter.stage_update(
+                projection(79.0, 6, 6, 12),
+                vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
+            ),
+            Err(AdapterError::InvalidProtocolHistory)
+        );
+        assert_eq!(adapter.lifecycle(), Lifecycle::Poisoned);
+        assert!(adapter.visible_scene().is_none());
+    }
+
+    #[test]
+    fn semantic_drift_is_rejected_before_publication() {
+        let mut adapter = ScrollAdapter::new(ownership(), Viewport::new(320.0, 240.0)).unwrap();
+        let mut candidate = projection(SCROLL_INITIAL_OFFSET, 2, 3, 0);
+        candidate.semantics[2]
+            .actions
+            .push(SemanticAction::Activate);
+        assert_eq!(
+            adapter.stage_initial(
+                candidate,
+                vec![frame(ProtocolFrameKind::FullSnapshot, 1, 0)]
+            ),
+            Err(AdapterError::SemanticMismatch)
+        );
+    }
+}
