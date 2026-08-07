@@ -5,6 +5,8 @@
 // backend feeds touch/key hardware events into the same router, so scene and
 // application fixtures run unchanged on host and device.
 
+use std::collections::VecDeque;
+
 use expose_scene::{Scene, SurfaceId};
 
 /// Logical (layout-independent) keys. Extended as the slice grows.
@@ -52,6 +54,49 @@ pub struct PointerEvent {
 pub enum InputEvent {
     Key(KeyEvent),
     Pointer(PointerEvent),
+}
+
+/// Pointer queue with projection-oriented move coalescing.
+///
+/// Down and Up are ordering barriers. Consecutive Moved samples collapse to
+/// the newest hardware coordinate so a slow projection does not make rendered
+/// content chase stale positions.
+#[derive(Clone, Debug, Default)]
+pub struct PointerEventQueue {
+    events: VecDeque<PointerEvent>,
+}
+
+impl PointerEventQueue {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn push(&mut self, event: PointerEvent) {
+        // @ref LLP 0157#5-direct-manipulation-scroll — coalesce only adjacent
+        // move samples; Down/Up remain lossless ordered interaction barriers.
+        if event.phase == PointerPhase::Moved
+            && self
+                .events
+                .back()
+                .is_some_and(|queued| queued.phase == PointerPhase::Moved)
+        {
+            *self.events.back_mut().expect("checked queued move") = event;
+        } else {
+            self.events.push_back(event);
+        }
+    }
+
+    pub fn pop_front(&mut self) -> Option<PointerEvent> {
+        self.events.pop_front()
+    }
+
+    pub fn len(&self) -> usize {
+        self.events.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
 }
 
 /// Monotonic identity assigned before an event crosses the routing boundary.
@@ -326,5 +371,29 @@ mod tests {
                 .surface,
             SurfaceId(1)
         );
+    }
+
+    #[test]
+    fn queued_moves_coalesce_without_crossing_down_or_up() {
+        let mut queue = PointerEventQueue::new();
+        let event = |y, phase| PointerEvent { x: 12.0, y, phase };
+
+        queue.push(event(10.0, PointerPhase::Down));
+        queue.push(event(11.0, PointerPhase::Moved));
+        queue.push(event(19.0, PointerPhase::Moved));
+        queue.push(event(20.0, PointerPhase::Up));
+        queue.push(event(30.0, PointerPhase::Down));
+        queue.push(event(31.0, PointerPhase::Moved));
+        queue.push(event(39.0, PointerPhase::Moved));
+        queue.push(event(40.0, PointerPhase::Up));
+
+        assert_eq!(queue.len(), 6);
+        assert_eq!(queue.pop_front(), Some(event(10.0, PointerPhase::Down)));
+        assert_eq!(queue.pop_front(), Some(event(19.0, PointerPhase::Moved)));
+        assert_eq!(queue.pop_front(), Some(event(20.0, PointerPhase::Up)));
+        assert_eq!(queue.pop_front(), Some(event(30.0, PointerPhase::Down)));
+        assert_eq!(queue.pop_front(), Some(event(39.0, PointerPhase::Moved)));
+        assert_eq!(queue.pop_front(), Some(event(40.0, PointerPhase::Up)));
+        assert!(queue.is_empty());
     }
 }
