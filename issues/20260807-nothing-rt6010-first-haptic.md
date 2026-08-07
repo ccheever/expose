@@ -50,6 +50,7 @@ vendor userspace.
 - `docs/exact-drm-pixel-runs/20260807T102535Z-n-silver-rt6010-native-haptic-prep.md`
 - `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`
 - `docs/exact-drm-pixel-runs/20260807T112055Z-n-silver-rt6010-stock-gain-prep.md`
+- `docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -101,4 +102,13 @@ Its SHA-256 is
 The clean build at Expose commit `f6d464688dcb4d902bc8895e00f96eb055116be7`
 passed all pinned integration-input hashes and produced an empty kernel source
 diff. The serial-pinned attended runner requires both nonzero start readback
-and zero stopped readback. No physical result is claimed yet.
+and zero stopped readback.
+
+The attended image-183 run at `20260807T112308Z` accepted 50 genuine Exact
+taps. All 50 reported `play=1` immediately after GO at gain 128 and `play=0`
+after the 20 ms explicit STOP. The owner reported, “no haptics.” This closes
+the remaining command-gain and active-status ambiguities, but the driver's
+play bit is not proof of mechanical actuator motion. Do not increase gain,
+duration, or invent waveform data. The next discriminator is a same-unit
+stock Android haptic-positive control and comparison of its bounded stock
+effect/driver transition with the index-1 path. The issue remains open.

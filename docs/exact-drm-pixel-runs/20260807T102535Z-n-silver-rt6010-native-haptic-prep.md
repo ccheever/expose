@@ -98,7 +98,7 @@ and retain its 171-row module closure.
 | 181 | `067646b892f7804d3a13f0d572ba15b7bbf7a05996a0c7f87c5348bbf0a6bfb9` | `20260807T095751Z` | Armed at F0 1723, but the inherited 180-second outer supervisor killed the still-waiting 300-second UI; zero taps and no pulse. |
 | 182 | `30ae8cbc9b6ef69ed69a639e3582215a15a2ed7023a24a7f91be0989c05baa15` | `20260807T102535Z` | Armed at F0 1726; complete 300-second window; zero input bytes, zero taps, and no pulse; orderly exit. |
 | 182 attended reuse | same image | `20260807T104320Z` | Ten real taps reached Count 10 and ran ten index/write/STOP sequences; all ended at `play=0`, but the owner felt no click or buzz. |
-| 183 | `794315c3f6c8795d696c7509e055ebb0a86bfdb5429b69ae093dd0564186da2c` | prepared `20260807T112055Z` | Restores exact DT gain 128 and fails closed unless hardware-backed play status is nonzero after GO and zero after STOP; attended result pending. |
+| 183 | `794315c3f6c8795d696c7509e055ebb0a86bfdb5429b69ae093dd0564186da2c` | `20260807T112308Z` | Fifty real taps each reported hardware-backed start 1 and stop 0 at exact DT gain 128, but the owner felt no haptics. |
 
 Images 177 through 181 are useful ABI evidence, not haptic negatives: every
 one failed before the image-182 RT6010 command sequence.

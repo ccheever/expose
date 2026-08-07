@@ -356,6 +356,16 @@ the 20 ms explicit STOP, and requires `play_show == 0` afterward. Telemetry
 names those boundaries `playback-started` and `playback-confirmed-stopped` so
 command completion is no longer represented as confirmed actuation.
 
+Image 183 executed that successor path on 50 genuine Exact taps. Every action
+read `play=1` immediately after GO at gain 128 and `play=0` after the explicit
+20 ms STOP, while the counter reached 50 and the overall stage0 diagnostic
+passed. The owner nevertheless reported, “no haptics.” This is a physical
+negative for the exact-DT-gain/index-1 path even with driver/hardware play
+status observed; the status bit is not proof that the LRA moved. Further gain,
+duration, or waveform guessing is not justified. Establish a same-unit stock
+Android haptic-positive control next, then compare its stock effect identity
+and driver transition with this path.
+
 ## Q1 Assessment
 
 | Conclusion | Confidence | Limitation |

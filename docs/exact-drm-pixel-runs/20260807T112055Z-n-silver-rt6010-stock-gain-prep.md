@@ -61,7 +61,10 @@ The verified image and serial-pinned runner are staged on the Minisforum at
 rechecked. Preflight found N-SILVER on stock incremental `2601281407`, boot
 complete, and `/home/ccheever/n-silver-phone.lock` free.
 
-The attended discriminator remains pending. A machine-positive tap must show
+The attended discriminator subsequently ran at `20260807T112308Z`. A machine-
+positive tap was required to show
 both `haptic=playback-started ... gain=128 play_readback=N` for nonzero `N`
 and `haptic=pulse-complete ... play_start_readback=N play_stop_readback=0`.
-Rung 1b remains open until the owner also feels a short click or buzz.
+All 50 accepted taps showed `N=1` followed by stopped zero, but the owner felt
+no haptics. Rung 1b remains open. See
+`docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`.

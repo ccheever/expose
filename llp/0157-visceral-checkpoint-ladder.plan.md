@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (RT6010 stock-gain active-readback discriminator prepared)
+**Revised:** 2026-08-07 (RT6010 stock-gain confirmed-playback path physically negative)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -212,9 +212,14 @@ backed `play_show` is nonzero immediately after GO and zero after STOP. This is
 a stock-configuration discriminator, not guessed waveform or duration tuning.
 Rung 1b remains incomplete pending its attended physical result. See
 `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`.
-ACM-163-derived image 183, SHA-256 `794315c3...`, is built and staged with
-those exact active/stopped readback gates; it has not yet crossed the attended
-physical boundary.
+ACM-163-derived image 183, SHA-256 `794315c3...`, then crossed those machine
+gates on 50 genuine taps: every action read active `play=1` after GO and
+stopped `play=0` after 20 ms, but the owner felt no haptics. This physically
+rejects the exact-DT-gain/index-1 path while leaving mechanical actuator motion
+unproven. The next discriminator is a same-unit stock Android haptic-positive
+control and a comparison with its bounded stock effect/driver transition; do
+not guess higher gain, longer duration, or waveform bytes. See
+`docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`.
 
 ### 2. Real text
 
