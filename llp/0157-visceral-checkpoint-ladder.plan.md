@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (rung 1b complete: genuine Exact taps felt through RT6010)
+**Revised:** 2026-08-07 (one flexible track mixing product moments and platform viability)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -17,16 +17,20 @@ After Exact rendered `Count: 0` and `Count: 1` on the Nothing Phone's panel on
 > magical moments on the journey, the way that getting Exact running enough to
 > make pixels did.
 
-This Plan records that ladder. It is a **sequencing plan, not a scope
-expansion** — every rung already belongs to some existing LLP. What it adds is
-an ordering chosen for momentum and for cheap falsification, plus an honest
-per-rung statement of what is known, what is unknown, and what the first
-action is.
+This Plan records one owner-facing working track. It is a **prioritized todo
+list, not a scope expansion or strict dependency chain** — every rung already
+belongs to some existing LLP. The numbers are focus aids and stable handles,
+not gates. The next incomplete rung is the default focus, but a blocked or
+low-leverage rung may be skipped, and independent rungs may proceed in
+parallel. Their status and evidence still return to this one list rather than
+forming a second owner-facing roadmap.
 
-The structural finding that drove the ordering: **rungs 1 through 4 are all
-unlocked by one piece of work.** Getting `fts_ts` to bind and an evdev decoder
-feeding `PointerEvent` opens tap, haptics-on-tap, and scroll — three of the
-best moments available — off a single investigation.
+The early structural finding remains valuable: getting `fts_ts` to bind and
+feeding real evdev input into Exact unlocked tap, haptics-on-tap, and the
+continuous-input work needed for scrolling. The revised track now deliberately
+mixes those product moments with build reproducibility, persistence, power,
+and suspend work so personal focus does not have to alternate between separate
+plans.
 
 **Rung 1 completed on 2026-08-06.** A real `fts_ts` ABS_MT contact from
 N-SILVER reached the Exact-issued handler through Expose's input router and
@@ -65,6 +69,23 @@ So the selection criteria for a rung are:
 Under LLP 0155, bring-up speed is now a product requirement rather than a
 preference. Rungs that shorten the diagnostic loop are therefore worth more
 than their feature value alone.
+
+## How to use the track
+
+1. The first incomplete item is the default next focus, not a mandatory gate.
+2. Skip an item when it is externally blocked, when a later item offers a
+   cheaper discriminator, or when another item is ready for an attended run.
+   Record the reason rather than silently changing priority.
+3. Parallel work is welcome when it does not create device-ownership or merge
+   conflicts. It advances items on this same list; there is no separate
+   viability ladder to monitor.
+4. A rung completes only against its own machine and physical evidence. Work
+   on a later rung does not waive an earlier rung's acceptance boundary.
+5. Re-estimate and reorder unfinished items after every one or two physical
+   checkpoints. Cost labels are current bets, not commitments.
+6. Ordering never broadens execution authority. Attended, destructive, and
+   credited-device boundaries remain exactly where their governing LLPs put
+   them.
 
 ## What is already built
 
@@ -109,17 +130,21 @@ person in the room sees.
 | 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
 | 1b | It clicks back — **complete 2026-08-07** | Device buzzes on the same tap | complete | routine + attended run |
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
-| 3 | Glyph lights up | Nothing's Glyph responds to Expose | days after inventory | routine + attended run |
-| 4 | Fling scroll at 120 Hz with real physics | A list tracks your finger and decelerates correctly | week–weeks | routine + attended run |
-| 5 | Wi-Fi | Device is on the network | weeks | routine |
-| 6 | On-screen keyboard | You type your name | week | routine |
-| 7 | Sound | Audio plays from the speaker | weeks | routine + attended run |
-| 8 | Something that feels like a real app | Live data, touch, text, in one surface | capstone | routine |
-| 9 | Cold boot into Expose, no tether | Power on; it comes up in Expose | — | **LLP 0120 S1b; owner-authorized flash** |
-| 10 | Suspend and wake | Power off, power on, state intact | weeks | routine + attended run |
-| 11 | GPU-composited at 120 Hz | The same UI, now accelerated | months | routine |
-| 12 | Camera preview | A viewfinder frame | later trophy | Bar B native-only |
-| 13 | Modem | A call | deliberately last | see LLP 0019 |
+| 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | days after exact-module acquisition | routine + attended run |
+| 4 | Reproducible known-good build | A clean pinned build boots and repeats tap, text, and haptic proof | days | routine + attended spot-check |
+| 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
+| 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
+| 7 | Cold boot and persistent rootfs | Power on reaches Expose without the tether and state survives | — | **LLP 0120 S1b; owner-authorized flash** |
+| 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | week | routine + attended run |
+| 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
+| 10 | Suspend and wake | Screen off/on returns with state intact | weeks | routine + attended run |
+| 11 | Sound | Audio plays from the speaker | weeks | routine + attended run |
+| 12 | On-screen keyboard | You focus a field and type your name | week–weeks | routine + attended run |
+| 13 | Wi-Fi with visible data | Exact renders a changing value fetched over Wi-Fi | weeks | routine + attended run |
+| 14 | One named real-app surface | Persistent state, touch, text, and live data work together | capstone | routine + attended run |
+| 15 | GPU-composited UI | The same accepted interaction is GPU-accelerated | months | routine |
+| 16 | Camera preview | A viewfinder frame | later trophy | Bar B native-only |
+| 17 | Modem | A call | deliberately last | see LLP 0019 |
 
 ## Per-rung notes
 
@@ -269,7 +294,7 @@ one-week win into a multi-month one — while leaving nothing on screen that
 looks like a UI in the meantime.
 
 A CPU glyph rasterizer into the existing `backend-headless` RGBA8 path lands
-in days and looks real immediately. GPU acceleration then becomes rung 11, and
+in days and looks real immediately. GPU acceleration then becomes rung 15, and
 is a substantially better moment arriving *after* there is a UI worth
 accelerating. Two moments instead of one, cheap one first.
 
@@ -316,47 +341,58 @@ nonzero/zero level. If uniform brightness does not expose a useful visible
 segment, map one low-brightness slot at a time; do not expand the rung into
 Nothing animation reproduction or `/dev/led_strips` streaming.
 
-### 4. Fling scroll
+### 4. Reproducible known-good build
 
-The most convincing rung on the ladder. A tap proves input is wired; a list
-that tracks a finger at 120 Hz and decelerates correctly is what people
-actually judge a phone by. It is also the first rung where **latency becomes
-visible**, making it the first real test of the performance thesis rather than
-an assertion of it. LLP 0034 specifies the physics; the 120.3 Hz timing
-generator is already measured.
+ACM-163 was the correct regression oracle for touch, text, and haptics. The
+independent rung-1 image still dies in the kernel at about 0.25 seconds while
+trying to unpack its initramfs, before userspace can execute. The successful
+successor images also retain an explicit noncredit module-archive mismatch.
+Neither fact invalidates the completed physical checkpoints, but extending
+the workaround forever would turn a safe recovery decision into foundational
+debt.
 
-### 5. Wi-Fi
+This rung succeeds when a clean, pinned, documented build path reproduces the
+known-good boot and can repeat one genuine tap, Exposure Sans text, and one
+felt RT6010 response. It must either fix the initramfs regression or explicitly
+retire that broken construction path in favor of a reproducible ACM-163-derived
+one. Each exercised hardware boundary must use exact-build inputs or preserve
+an explicit mismatch and noncredit claim ceiling. It does not require solving
+every future module before later rungs may start.
 
-Promoted above the modem deliberately. Per LLP 0156 this is dependency shape
-1+2 — firmware plus a kernel driver — not a vendor-userspace problem. Stock
-shows CNSS + `qca_cld3`, `bluetooth.ko`/`btqca.ko`, and firmware at
-`/vendor/bt_firmware`. Whether the WLAN path maps to `ath11k`, `ath12k`, or a
-downstream-only host driver is an open question carried from
-`docs/driver-study-initial-notes.md`.
+### 5. Direct-manipulation scroll
 
-Wi-Fi is also the cheapest unlock for rung 8: an app that cannot reach the
-network is not one.
+A tap proves discrete input. This rung proves continuous interaction: a list
+must remain attached to a held finger as genuine FocalTech move events pass
+through `product/input` and the exact-adapter. The first acceptance target is
+correct motion at a measured stable refresh rate, even if that is 60 Hz. It
+requires persistent contact state, move routing, event coalescing, repeated
+Exact projections, and bounded frame-latency telemetry.
 
-### 7. Sound
+The physical oracle is simple: while the finger moves, the list follows it in
+the same direction without jumps or disappearing. The machine chain must bind
+each projection to live ABS_MT input; replayed coordinates or a host animation
+do not complete the rung.
 
-Basic PCM should be native through ASoC. The open question from LLP 0156 is
-whether vendor ACDB calibration is load-bearing for plain output or only for
-tuned paths. Audio's usecase-to-topology policy is the other genuinely
-island-eligible subsystem, but that only matters for quality, not for
-first sound.
+### 6. Fling physics
 
-### 9. Cold boot into Expose
+Once direct manipulation is correct, finger release should transfer velocity
+into deterministic deceleration and a stable stop. LLP 0034 specifies the
+physics. This is deliberately separate from direct manipulation and 120 Hz so
+a failure can be localized to release velocity, integration, bounds, or frame
+pacing rather than treated as one large “scrolling failed” result.
 
-Every run so far is `fastboot boot` — temporary, tethered, returning to stock.
-The first cold power-on into Expose is the ownership moment, and it deserves
-to be named rather than stumbled into.
+### 7. Cold boot and persistent rootfs
+
+Every phone integration run so far is `fastboot boot` — temporary, tethered,
+and restored to stock. The first cold power-on into Expose is the ownership
+moment, and persistent state makes it more than a demo.
 
 This is **LLP 0120 S1a/S1b**, not LLP 0137's Gate A. Gate A is the
 vendor-island ladder (Gate A authorizes building an island from static
 analysis; Gate B0 is the first gate permitting any vendor-island userspace to
 execute; B1 authorizes creditable execution). Gate A-0 is a separate
-determination covering lawful provenance of device-sourced artifacts and flash
-authority. Neither governs this rung.
+determination covering lawful provenance of device-sourced artifacts and
+flash authority. Neither governs this rung.
 
 What governs it: S1a's rootfs target decision record, S1b's destructive write
 and persistence proof, LLP 0107's persistent-write evidence discipline, LLP
@@ -371,26 +407,98 @@ write and readback passed for the rootfs seed. S1 remains incomplete until a
 marker is written and read back from a visible Expose shell after reboot and a
 physical power cycle.
 
+### 8. Measured 120 Hz interaction
+
+The accepted scroll interaction now becomes the first visible performance
+test. The 120.3 Hz timing generator is already measured, but a mode label is
+not proof of presentation rate. Completion requires the direct-manipulation
+and fling behavior to remain correct while frame timestamps demonstrate the
+target cadence and expose dropped or repeated frames. GPU acceleration is not
+part of this rung unless measurement shows it is required.
+
+### 9. Power and thermal sanity
+
+The current panel result forces SGM rails as a diagnostic. That is suitable
+for a bounded attended experiment, not an extended phone session. This rung
+recovers the stock-equivalent rail transition or another reviewed native
+sequence, removes always-on diagnostic forcing from the ordinary path, and
+runs a bounded extended display/input session with recorded power and thermal
+state. Unexpected heat, uncontrolled charging behavior, or a rail that cannot
+close fails the rung even if the screen remains visible.
+
 ### 10. Suspend and wake
 
-The least glamorous rung and strategically the most valuable. Power management
-is the classic reason alt-OS phones are unusable as daily drivers, and the
-current position is explicitly weak: the D3 record states that rail forcing is
-a diagnostic and "what stock does to open these rails, and when, remains
-unknown." Finding out early beats finding out at LLP 0136 Rung 1.
+The least glamorous checkpoint is strategically one of the most valuable.
+Screen off must quiesce display, touch, and haptic state; wake must restore the
+same Exact state and accept the next real input. Power management is a classic
+reason alternative phone systems become unusable, so this stays ahead of the
+app capstone even though the flexible track permits earlier work elsewhere.
 
-### 12–13. Camera and modem
+### 11. Sound
+
+Basic PCM should be native through ASoC. The open question from LLP 0156 is
+whether vendor ACDB calibration is load-bearing for plain output or only for
+tuned paths. Audio's usecase-to-topology policy is the other genuinely
+island-eligible subsystem, but that only matters for quality, not for first
+sound. The first success condition is one bounded speaker tone or sample with
+an explicit stop, not tuned media playback.
+
+### 12. On-screen keyboard
+
+The first keyboard target is intentionally narrow: focus one Exact text field,
+show a touch keyboard, and type a short Latin name into the field. It requires
+focus, key intent, insertion, deletion, and visible caret/state updates. It
+does not require international IME policy, predictive text, autocorrection,
+selection handles, or a production keyboard layout.
+
+### 13. Wi-Fi with visible data
+
+Per LLP 0156, Wi-Fi appears to be dependency shape 1+2 — firmware plus a
+kernel driver — rather than a vendor-userspace problem. Stock shows CNSS plus
+`qca_cld3`, while whether the host path maps to `ath11k`, `ath12k`, or a
+downstream-only driver remains open.
+
+Association or a successful ping is useful machine evidence but not the
+visceral checkpoint. Completion requires Exact to render a changing value
+fetched over the connection, with the network identity and request recorded.
+That makes the result visible and directly feeds the app surface.
+
+### 14. One named real-app surface
+
+Do not begin this rung while its product is still called “something that feels
+like a real app.” Choose one surface and freeze a small acceptance story first.
+It should combine persisted local state, touch, real text, and at least one
+live value in a coherent interaction. This is a capstone over earlier rungs,
+not permission to invent a general application framework inside the demo.
+
+### 15. GPU-composited UI
+
+Run the same already accepted surface through the selected GPU path and
+compare pixels, latency, cadence, and power against the CPU path. GPU work
+remains late because Skia/Vello/Adreno integration can consume months while
+producing no new human capability. Measurement may move it earlier if the CPU
+path cannot sustain rung 8, but prestige alone does not.
+
+### 16–17. Camera and modem
 
 Named for completeness and deliberately last. Both are Bar B native-only per
 LLP 0104's authority note, both are shape-4-heavy per LLP 0156, and neither
 offers a payoff proportional to its cost at this stage. A successful modem
 registration is not a magical moment; a phone call is, and it is much further
-away than the ladder above.
+away than the track above.
 
 ## Owner decisions
 
-Recorded 2026-08-05 from Charlie's direct instruction in the retained project
-conversation. These are what moved this Plan from `Draft` to `Active`.
+Recorded from Charlie's direct instructions in the retained project
+conversation on 2026-08-05 and 2026-08-07. The initial decisions moved this
+Plan from `Draft` to `Active`; the latest one defines how to operate it.
+
+**One flexible owner-facing track.** Product moments and platform-viability
+work share this list so Charlie can keep one focus model. The first incomplete
+rung is the default, not a gate. Work may skip blocked or lower-leverage rungs
+and may advance independent rungs in parallel, but all status returns here;
+there is no second viability spine for the owner to manage. This changes
+sequencing semantics, not evidence or authorization boundaries.
 
 **Rung 1 runs on N-SILVER first.** Not the credited `N-CLEAR` lane. The
 FocalTech findings are high-confidence but rest on a build transfer assumption
@@ -401,10 +509,9 @@ the wrong thing to spend the credited lane on.
 Plan bundled them. Splitting keeps the first run's success condition single
 and unambiguous — a run that half-works is a run you have to argue about —
 while keeping the click close enough behind it that the combined moment still
-lands. Haptics inventory (open question 3) should complete before 1b is
-scheduled, not before rung 1.
+lands. The haptics inventory that was a prerequisite to 1b is now resolved.
 
-**Rung 9's flash is authorized in principle.** Charlie: "It's fine whenever
+**Rung 7's flash is authorized in principle.** Charlie: "It's fine whenever
 you want to do it. I got these phones for this purpose." This lifts the
 *owner-approval* half of LLP 0151's stop boundary for the Nothing persistence
 path. It does **not** relax how: LLP 0120 S1a/S1b, the `metadata` target
@@ -438,12 +545,12 @@ execution authority without an Accepted Plan. Two categories do not:
   saw it" needs Charlie present, which is a hard rate limit on iteration.
   Agents should bring each to a concise, reviewed, host-validated procedure
   before asking for that time, per LLP 0151.
-- **Rung 9's flash.** Materially modifying a physical device is a human stop
+- **Rung 7's flash.** Materially modifying a physical device is a human stop
   boundary. It requires the S1b machinery and explicit owner authorization,
   not this Plan.
 
 `Active` status is honest here: this Plan sequences work that is already
-authorized elsewhere. Its status does not independently authorize rung 9.
+authorized elsewhere. Its status does not independently authorize rung 7.
 
 ## What this Plan does not do
 
@@ -453,14 +560,31 @@ LLP 0136 launch ladder. It does not authorize any device action. It does not
 decide the 2D graphics API (LLP 0003) or the system-UI architecture (LLP
 0144). Rungs may be reordered as evidence arrives; the ordering is a bet on
 momentum, not a dependency proof, except where a rung names a real dependency.
+Skipping or parallelizing a rung changes only work order: it does not reduce
+that rung's acceptance evidence, transfer success between devices, or grant
+authority for a physical action.
+
+## Resolved questions
+
+1. **Haptics identity and command path.** The actuator is an ICSense RT6010 at
+   I2C address `0x5f`, driven by `hapticdrv.ko`; it does not expose evdev force
+   feedback. A stock-AAC-produced Richtap RTP payload, issued only after an
+   authenticated Exact tap, produced felt haptics on N-SILVER.
+2. **Glyph hardware shape.** The Glyph is two Awinic AW20144 I2C LED-matrix
+   controllers at `0x20` and `0x21`, driven by `leds-aw20144.ko`. It exposes
+   LED-class whole-bank brightness and a frame-like PWM map; it is not a DRM
+   framebuffer. Exact-build module acquisition remains open below.
 
 ## Open questions
 
-1. What haptics part is on the Nothing 4a Pro, and does it expose force
-   feedback through evdev?
-2. Is the Glyph an LED-class device, a simple I2C device, or a vendor
-   userspace dependency?
+1. Should the rung-1 initramfs construction be fixed, or explicitly retired in
+   favor of a clean, pinned ACM-163-derived path?
+2. Where can the exact `2601281407` `leds-aw20144.ko` be acquired and packaged
+   for the bounded Glyph run?
 3. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
 4. Does native ASoC produce usable PCM without vendor ACDB data?
-5. What is the stock SGM38120 power sequence — the open question rung 10
-   inherits directly from the D3 record?
+5. What is the stock SGM38120 power sequence that rung 9 inherits directly
+   from the D3 record?
+6. What specific small surface will define the real-app acceptance story?
+7. At what checkpoint should N-SILVER's noncredit diagnostics transfer to the
+   credited N-CLEAR lane?
