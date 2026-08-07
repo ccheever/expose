@@ -80,10 +80,16 @@ that the RT6010 actuator itself is absent or defective.
 
 The current telemetry overstates the boundary: `pulse-complete` means the
 userspace write/sleep/STOP sequence completed, while `play_readback=0` proves
-only the final idle state. The implementation writes `index=1` but never
-observes a nonzero `play` state. Before another attended run, inspect the exact
-driver's `index`, `playlist`, and `play` store semantics and change the marker
-to distinguish “command sequence complete” from confirmed hardware playback.
-Use a driver-proven bounded start command or a reviewed stock effect; do not
-increase duration/gain or guess a waveform merely to force sensation. The
-issue and rung 1b remain open.
+only the final idle state. Exact-build disassembly now closes the command-
+semantics question. `index_store` synchronously installs the six-byte stock
+playlist entry, selects play mode 1, and invokes GO; image 182's kernel log
+records `play go enter` ten times. `play_store` is a no-op, while `play_show`
+calls the hardware-backed play-status operation.
+
+The next ACM-163-derived successor therefore keeps stock index 1 and the 20 ms
+explicit STOP. It restores the exact DT-provided boot gain `0x0080` (128)
+instead of image 182's conservative 32, verifies that gain through the sysfs
+shadow, and fails closed unless `play_show` is nonzero immediately after GO
+and zero after STOP. This is a bounded stock-configuration discriminator, not
+an arbitrary gain/duration escalation. The issue and rung 1b remain open
+pending the attended physical result.

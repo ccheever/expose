@@ -143,10 +143,16 @@ The image was temporarily booted, never flashed. The runner returned N-SILVER
 to stock Android and verified ADB state `device`, incremental `2601281407`,
 `sys.boot_completed=1`, and a free serial-pinned phone lock.
 
-Do not retry image 182 unchanged and do not treat a longer or stronger guessed
-pulse as the next step. First inspect the exact-build driver's `index`,
-`playlist`, and `play` store handlers. The implementation currently writes
-`index=1` but never demonstrates a nonzero `play` state; `play_readback=0`
-proves only that the device is idle after STOP. A successor must use a
-driver-proven bounded start command and make telemetry distinguish command
-completion from confirmed playback before asking for another physical check.
+Do not retry image 182 unchanged, lengthen its command, or guess waveform
+bytes. Subsequent exact-build disassembly established that `index_store`
+already installs the six-byte stock playlist entry, selects play mode 1, and
+invokes GO; the image-182 kernel log independently records `play go enter` for
+all ten accepted taps. `play_store` is a no-op, and `play_show` calls the
+hardware-backed status operation.
+
+The remaining bounded discriminator is the mismatch between image 182's gain
+32 and the exact driver's DT-provided boot gain `0x0080` (128), together with
+the missing active-state sample. The prepared successor uses sysfs gain 128
+with shadow readback, retains stock index 1 and the 20 ms explicit STOP, and
+requires nonzero `play_show` immediately after GO followed by zero after STOP.
+It fails closed if either status boundary is absent.

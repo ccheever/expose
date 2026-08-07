@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (RT6010 index-1 command physically negative; playback semantics next)
+**Revised:** 2026-08-07 (RT6010 stock-gain active-readback discriminator prepared)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -198,13 +198,19 @@ index/write/20 ms/STOP sequences with final `play=0`; the owner felt no click
 or buzz. This physically rejects the implemented command sequence, not the
 RT6010 hardware itself.
 
-The next discriminator is below the UI and Exact boundaries. The current host
-writes `index=1` but does not observe the `play` attribute become nonzero, so
-its `haptic=pulse-complete` marker proves only userspace command completion and
-final idle state. Inspect the exact driver's `index`, `playlist`, and `play`
-store semantics, then use a driver-proven bounded start path and record active
-playback separately from STOP readback. Do not guess higher gain, longer
-duration, or arbitrary waveform bytes. Rung 1b remains incomplete. See
+The next discriminator is below the UI and Exact boundaries. Exact-build
+handler inspection established that `index_store` already installs the
+six-byte stock playlist entry, selects play mode 1, and invokes GO; image 182's
+kernel log records `play go enter` for each accepted tap. `play_store` is a
+no-op, and `play_show` calls the hardware-backed status operation. The missing
+evidence was an active-state sample, not another start command.
+
+The bounded successor restores the exact DT-provided boot gain `0x0080` (128)
+instead of image 182's conservative 32, with sysfs shadow readback. It keeps
+stock index 1 and the 20 ms explicit STOP and fails closed unless hardware-
+backed `play_show` is nonzero immediately after GO and zero after STOP. This is
+a stock-configuration discriminator, not guessed waveform or duration tuning.
+Rung 1b remains incomplete pending its attended physical result. See
 `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`.
 
 ### 2. Real text

@@ -335,10 +335,26 @@ Image 182 first armed all checks without touch input. Its attended reuse at
 sequences, but the owner felt no click or buzz. The present
 `haptic=pulse-complete` marker is therefore only userspace-sequence evidence:
 the host never observes a nonzero `play` state, and final `play=0` does not
-prove playback occurred. Physical actuation through this index-1 sequence is
-negative; RT6010 actuation through the correct driver start semantics remains
-unanswered. The attended record is
+prove playback occurred. Physical actuation through this gain-32/index-1
+sequence is negative. The attended record is
 `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`.
+
+Subsequent static inspection of the exact unstripped AArch64 module resolves
+the start semantics. `index_store` at text offset `0x2494` parses the index,
+constructs the six-byte playlist record, dispatches the driver's set-playlist
+operation, selects play mode 1, and dispatches GO before returning. The image-
+182 kernel log corroborates that path with ten `play go enter` messages.
+`play_store` does not command hardware; `play_show` dispatches the driver's
+hardware-backed get-play-status operation. The exact boot log also records the
+DT-provided gain as `0x0080` (128), four times image 182's deliberately
+conservative gain 32.
+
+The reviewed successor therefore makes no new waveform or duration choice. It
+sets gain 128 through sysfs and requires its shadow readback, writes the same
+stock index 1, immediately requires hardware-backed `play_show != 0`, retains
+the 20 ms explicit STOP, and requires `play_show == 0` afterward. Telemetry
+names those boundaries `playback-started` and `playback-confirmed-stopped` so
+command completion is no longer represented as confirmed actuation.
 
 ## Q1 Assessment
 

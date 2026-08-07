@@ -49,8 +49,17 @@ The image was temporarily booted, never flashed. The runner restored stock
 Android and verified ADB state `device`, incremental `2601281407`,
 `sys.boot_completed=1`, and a free serial-pinned phone lock.
 
-Do not retry image 182 unchanged, raise gain, lengthen the command, or guess
-waveform bytes. First inspect the exact-build `hapticdrv.ko` handlers for
-`index`, `playlist`, and `play`. A successor should use a driver-proven bounded
-start operation and expose separate evidence for command acceptance, active
-playback, explicit STOP, and stopped readback before another attended run.
+Do not retry image 182 unchanged, lengthen the command, or guess waveform
+bytes. The exact-build handler inspection performed after this run corrected
+the initial interpretation: `index_store` synchronously installs the six-byte
+stock playlist entry, selects play mode 1, and invokes GO; image 182's kernel
+log contains `play go enter` after every accepted tap. `play_store` is a no-op,
+while `play_show` calls the hardware-backed play-status operation.
+
+Image 182 therefore did use the driver's start operation. What it did not do
+was sample active status or preserve the exact DT default gain: it selected
+gain 32 while the exact boot configuration reports `gain = 0x0080` (128). The
+reviewed successor keeps stock index 1 and the 20 ms explicit STOP, uses gain
+128 through sysfs with shadow readback, and fails closed unless `play_show`
+reports nonzero immediately after GO and zero after STOP. This is a bounded
+stock-configuration discriminator, not an arbitrary increase.
