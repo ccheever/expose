@@ -1078,6 +1078,24 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "load-glyph-led-module": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "loads only fixed /expose-extra-modules/leds-aw20144.ko with flags=0 and verifies its module node",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "load-noncredit-module-list": {
       "arity": {
         "kind": "exact",
@@ -1458,14 +1476,15 @@
         "values": [
           3,
           4,
-          5
+          5,
+          6
         ]
       },
       "dest_arg": null,
       "dest_kind": "write",
       "hidden_dest": true,
       "length_arg": null,
-      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text and haptic modes add volatile device mutation",
+      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph modes add volatile device mutation",
       "numeric_args": [
         2
       ],

@@ -1,0 +1,93 @@
+# Expose rung 3 attended Glyph payload for N-SILVER.
+# Interpreted by /expose-tool, not by a shell.
+# @ref LLP 0157#3-glyph - one whole-bank Glyph pulse fires only after a
+# genuine fts_ts tap is accepted by Exact; a zero-input window writes no
+# brightness value because arming is read-only.
+# @ref LLP 0157#1-tappable-counter-with-haptic-feedback - the proven RT6010
+# pulse remains gated by that same accepted Exact tap.
+# @ref LLP 0157#2-real-text - the phone path explicitly selects the embedded
+# Exposure Sans CPU rasterizer; no phone-filesystem font is consumed.
+read-file-chunks noncredit_image_marker /expose-noncredit-image.json 2048 120 /tmp/expose-control/noncredit-image-marker.json
+log begin rung3 n-silver exact haptic real-text glyph payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+optional:mount-debugfs debugfs /sys/kernel/debug
+
+# Preserve all prerequisites proven by the real-touch run. The inherited
+# acm-163 init has already loaded the base list, with hapticdrv replaced by the
+# module from N-SILVER's exact installed build. No QPNP fallback is appended.
+wait-path-required msm_drm_ready /sys/module/msm_drm 30
+wait-path-required drm_card0_ready /dev/dri/card0 30
+wait-path-required drm_panel_ready /sys/class/drm/card0-DSI-1 30
+read-file-chunks-optional drm_modes /sys/class/drm/card0-DSI-1/modes 320 64 /tmp/expose-control/dsi1-modes.txt
+read-file-chunks-optional msm_dsi_selector /sys/module/msm_drm/parameters/dsi_display0 192 64 /tmp/expose-control/msm-drm-dsi0.txt
+
+read-file-chunks-optional regulator_before /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-before-force.txt
+file-grep-optional regulator_sgm_before /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-before-sgm.txt
+load-sgm-force-module sgm_force /expose-extra-modules/expose_sgm_force_regulators.ko 0 0
+read-file-chunks-optional regulator_after /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-after-force.txt
+file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
+
+load-focaltech-touch-chain focaltech_touch
+sleep 5
+list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-control/input-class-after-probe.txt
+kmsg-grep-optional focaltech_probe_before FTS 16384 100 /tmp/expose-control/kmsg-fts-before-touch.txt
+kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-before-touch.txt
+
+# Load only the packaged AW20144 module, then inventory both bound I2C clients
+# and their dynamically named LED-class nodes. Exact class-node names cannot
+# be fixed in this recipe, so the native host verifies identity, max/current
+# brightness, and records both discovered paths without writing while arming.
+# @ref LLP 0157#3-glyph - no /dev/led_strips, effect bins, animation, or
+# per-slot mapping belongs to this whole-bank light/off discriminator.
+load-glyph-led-module glyph_leds
+list-dir-optional glyph_led_class_before /sys/class/leds 256 /tmp/expose-control/glyph-led-class-before.txt
+kmsg-grep-optional glyph_probe_before aw20144 16384 120 /tmp/expose-control/kmsg-aw20144-before-touch.txt
+list-dir-optional glyph_i2c_driver_before /sys/bus/i2c/drivers/leds_aw20144 128 /tmp/expose-control/glyph-i2c-driver-before.txt
+
+# Read-only haptic inventory precedes the only possible actuation. The exact
+# 357-byte stock config was acquired from N-SILVER vendor_a through a bounded,
+# read-only logical-partition mount and is embedded at hapticdrv's request path.
+# The native host independently verifies its length and SHA-256 before arming.
+# @ref LLP 0157#1-tappable-counter-with-haptic-feedback - accepted Exact taps
+# may play one stock RT6010 RAM waveform, followed by an explicit STOP ioctl.
+list-dir-optional hapticdrv_module /sys/module/hapticdrv 128 /tmp/expose-control/hapticdrv-module.txt
+list-dir-optional led_class_before /sys/class/leds 256 /tmp/expose-control/led-class-before.txt
+list-dir-optional rt6010_driver /sys/bus/i2c/drivers/haptic_rt 128 /tmp/expose-control/rt6010-driver.txt
+list-dir-optional rt6010_device /sys/bus/i2c/devices/2-005f 256 /tmp/expose-control/rt6010-device.txt
+wait-path-required stock_haptic_config /lib/firmware/haptic_config.bin 5
+read-file-hex stock_haptic_config /lib/firmware/haptic_config.bin 512 48 /tmp/expose-control/haptic-config.bin
+wait-path-required rt6010_led_control /sys/class/leds/vibrator_nt 10
+wait-path-required rt6010_richtap_registration /sys/class/misc/aw86927_haptic/dev 10
+read-file rt6010_richtap_dev /sys/class/misc/aw86927_haptic/dev 64 /tmp/expose-control/rt6010-richtap-dev.txt
+create-rt6010-richtap-node rt6010_richtap
+wait-path-required rt6010_richtap_node /dev/aw86927_haptic 5
+readlink rt6010_led_device /sys/class/leds/vibrator_nt/device /tmp/expose-control/rt6010-led-device.txt 192
+readlink rt6010_led_module /sys/class/leds/vibrator_nt/device/driver/module /tmp/expose-control/rt6010-led-module.txt 192
+read-file-chunks-optional rt6010_index_before /sys/class/leds/vibrator_nt/index 128 64 /tmp/expose-control/rt6010-index-before.txt
+read-file-chunks-optional rt6010_duration_before /sys/class/leds/vibrator_nt/duration 128 64 /tmp/expose-control/rt6010-duration-before.txt
+read-file-chunks-optional rt6010_activate_before /sys/class/leds/vibrator_nt/activate 128 64 /tmp/expose-control/rt6010-activate-before.txt
+read-file-chunks-optional rt6010_gain_before /sys/class/leds/vibrator_nt/gain 128 64 /tmp/expose-control/rt6010-gain-before.txt
+read-file-chunks-optional rt6010_play_before /sys/class/leds/vibrator_nt/play 128 64 /tmp/expose-control/rt6010-play-before.txt
+kmsg-grep-optional haptic_probe_before ics_haptic 16384 120 /tmp/expose-control/kmsg-haptic-before-touch.txt
+kmsg-grep-optional haptic_config_before haptic_config 16384 80 /tmp/expose-control/kmsg-haptic-config-before-touch.txt
+
+# The UI is interactive immediately and stays up for five minutes. Repeated
+# real taps advance Exact's counter, play the proven RT6010 pulse, and then
+# light/off both verified AW20144 banks. The stage0 DONE control ends the run
+# cleanly without manufacturing an Exact action.
+optional:run-exact-drm-touch rung3_glyph_exact_touch fts_ts 300 exposure-sans rt6010-stock-rtp glyph-aw20144
+read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
+read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
+read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 120 /tmp/expose-control/exact-touch-output-readback.txt
+list-dir-optional glyph_led_class_after /sys/class/leds 256 /tmp/expose-control/glyph-led-class-after.txt
+kmsg-grep-optional glyph_probe_after aw20144 16384 160 /tmp/expose-control/kmsg-aw20144-after-touch.txt
+list-dir-optional led_class_after /sys/class/leds 256 /tmp/expose-control/led-class-after.txt
+read-file-chunks-optional rt6010_play_after /sys/class/leds/vibrator_nt/play 128 64 /tmp/expose-control/rt6010-play-after.txt
+kmsg-grep-optional haptic_probe_after ics_haptic 16384 160 /tmp/expose-control/kmsg-haptic-after-touch.txt
+kmsg-grep-optional haptic_config_after haptic_config 16384 80 /tmp/expose-control/kmsg-haptic-config-after-touch.txt
+kmsg-grep-optional focaltech_probe_after FTS 16384 120 /tmp/expose-control/kmsg-fts-after-touch.txt
+kmsg-grep-optional regulator_force_after expose_sgm_force 16384 80 /tmp/expose-control/kmsg-sgm-force-after-touch.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done rung3 n-silver exact haptic real-text glyph payload
