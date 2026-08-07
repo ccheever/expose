@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (one flexible track mixing product moments and platform viability)
+**Revised:** 2026-08-07 (rung 3 unblocked: exact Glyph module found locally, image 186 staged)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -130,7 +130,7 @@ person in the room sees.
 | 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
 | 1b | It clicks back — **complete 2026-08-07** | Device buzzes on the same tap | complete | routine + attended run |
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
-| 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | days after exact-module acquisition | routine + attended run |
+| 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | staged (image 186); one attended run | routine + attended run |
 | 4 | Reproducible known-good build | A clean pinned build boots and repeats tap, text, and haptic proof | days | routine + attended spot-check |
 | 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
@@ -335,11 +335,27 @@ frame-like brightness map. It is not a DRM framebuffer. Vendor userspace and
 the five external stock-effect files are unnecessary for the rung-3 success
 condition, which is only to make the Glyph visibly light and then turn it off.
 
-The next bounded experiment is to acquire the exact `2601281407` module,
-bind both clients, inventory their LED-class nodes, and write one conservative
-nonzero/zero level. If uniform brightness does not expose a useful visible
-segment, map one low-brightness slot at a time; do not expand the rung into
-Nothing animation reproduction or `/dev/led_strips` streaming.
+The module-acquisition blocker is resolved. The exact `2601281407`
+`leds-aw20144.ko` (SHA-256 `53df141e...`, byte-identical to the `2603231635`
+OTA module) is present in the local N-SILVER `vendor_dlkm` recovery archive
+and covered by
+`docs/d6-fleet/manifests/20260806-n-silver-2601281407-vendor_dlkm-modules-sha256.txt`.
+It has no module dependencies; `i2c-msm-geni.ko` (row 123 of the inherited
+171-row closure) is its only supplier ordering constraint.
+
+ACM-163-derived image 186
+(`bootimg-exactphone-n-silver-glyph-aw20144-from-acm163-186`) packages that
+module and a tap-gated whole-bank discriminator mirroring the proven image-185
+RT6010 integration: stage0 loads the module through a fixed
+`load-glyph-led-module` command, the host arms only after identifying exactly
+two LED-class nodes whose sysfs driver module is `leds_aw20144` on I2C clients
+`0x20` and `0x21` with idle-zero brightness, and each accepted genuine
+`fts_ts` tap then produces the RT6010 pulse plus one bounded brightness-64
+light / 400 ms hold / zero-off sequence with readbacks on both banks. Arming
+is read-only, so a zero-input window writes nothing. If uniform brightness
+does not expose a useful visible segment, map one low-brightness slot at a
+time; do not expand the rung into Nothing animation reproduction or
+`/dev/led_strips` streaming.
 
 ### 4. Reproducible known-good build
 
@@ -573,14 +589,17 @@ authority for a physical action.
 2. **Glyph hardware shape.** The Glyph is two Awinic AW20144 I2C LED-matrix
    controllers at `0x20` and `0x21`, driven by `leds-aw20144.ko`. It exposes
    LED-class whole-bank brightness and a frame-like PWM map; it is not a DRM
-   framebuffer. Exact-build module acquisition remains open below.
+   framebuffer. The exact `2601281407` module was found in the local N-SILVER
+   recovery archive and is packaged in image 186.
 
 ## Open questions
 
 1. Should the rung-1 initramfs construction be fixed, or explicitly retired in
    favor of a clean, pinned ACM-163-derived path?
-2. Where can the exact `2601281407` `leds-aw20144.ko` be acquired and packaged
-   for the bounded Glyph run?
+2. ~~Where can the exact `2601281407` `leds-aw20144.ko` be acquired and
+   packaged for the bounded Glyph run?~~ Resolved 2026-08-07: it was already
+   present in the local `vendor_dlkm` recovery archive, manifest-verified, and
+   is packaged in image 186 (see the rung-3 note).
 3. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
 4. Does native ASoC produce usable PCM without vendor ACDB data?
 5. What is the stock SGM38120 power sequence that rung 9 inherits directly
