@@ -17,20 +17,26 @@ BASE_ROOT_MANIFEST_SHA256="74287756d0e62cd4e8ea1900181e09818e22a7efd66621c2433c7
 BASE_KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
 BASE_KERNEL_IMAGE_SHA256="f0e0a8bd1dd8ded9ce5ebe532054730ad71f333fbbcc3a95efb4f703e3b32cdd"
 BASE_HAPTICDRV_SHA256="1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b17d4799a"
-EXACT_HOST_SHA256="7bb5b4beea9410d6df3d2f178d731afa9a544ef5ab1518832ed0cd232f7ba6db"
-EXPOSE_TOOL_SHA256="0f63e6aea773f7e3fccc226b23a41839a1afb632ac82f2275165fd00cb28245e"
+BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
+BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
+BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
+EXPOSE_INIT_TAG="exactphone-n-silver-rt6010-stock-config-from-acm163-182"
+EXPOSE_INIT_SHA256="077f2298babbc220fd2a841952a174b69dc298cf2f4738abe4b3dd03c30eef99"
+EXACT_HOST_SHA256="5a7b8f53b5e2e4f0ddefd0e6c2b4df9871714ccc453174705f82e92511b354f8"
+EXPOSE_TOOL_SHA256="fad9533c6c8ba62682faea2f2255f5abdcbf4092c861760b89175f45dc2cb69b"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
 HAPTICDRV_SHA256="038b74b8c288d111fe7520e970e3c77d0661b7e0cb79a04f3be6070bab2d0992"
-QPNP_VIBRATOR_SHA256="03f9238b636efb64fe0594f15b6f5c07b02d5060cae36f1b8bf3504311937e58"
-PAYLOAD_SHA256="5c9bf55f4d078e40617e5fa0c4a397efce257fb1b0194010abb53f2cd7e31641"
+HAPTIC_CONFIG_SHA256="3e36b3f455f0d67135e94312533c4f70685d68d881e89406194b6c82540d815d"
+PAYLOAD_SHA256="13789179736c1cca555a4356c92feb83a9721e32aadcaebff83690e0b3a2666c"
 TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-haptic-text-from-acm163-173}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rt6010-stock-config-from-acm163-182}"
 INPUT_DIR="${EXACT_RUNG1B2_INPUT_DIR:?set EXACT_RUNG1B2_INPUT_DIR to the staged input directory}"
+AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 BASE_ARTIFACT="$BUILD_ROOT/probes/nothing-4a-pro/$BASE_LABEL"
 BASE_ROOT="$BUILD_ROOT/initramfs/nothing-$BASE_LABEL/root"
@@ -70,8 +76,14 @@ git -C "$REPO_ROOT" merge-base --is-ancestor \
     die "Expose checkout predates the real evdev-to-Exact implementation"
 [ "$(git -C "$KERNEL_BASE" rev-parse "$BASE_KERNEL_COMMIT^{commit}")" = "$BASE_KERNEL_COMMIT" ] ||
     die "known-good kernel commit is unavailable"
+[ "$(git -C "$REPO_ROOT" rev-parse "$BASE_INIT_SOURCE_COMMIT^{commit}")" = "$BASE_INIT_SOURCE_COMMIT" ] ||
+    die "known-good acm-163 init source commit is unavailable"
+[ "$(git -C "$REPO_ROOT" show "$BASE_INIT_SOURCE_COMMIT:src/phase0/nothing-builtin-init/expose-init.c" |
+        sha256sum | awk '{ print $1 }')" = "$BASE_INIT_SOURCE_SHA256" ] ||
+    die "known-good acm-163 init source no longer has its recorded identity"
 require_sha256 "$BASE_ARTIFACT/boot.img" "$BASE_BOOT_SHA256"
 require_sha256 "$BASE_KERNEL_OUT/arch/arm64/boot/Image" "$BASE_KERNEL_IMAGE_SHA256"
+require_sha256 "$BASE_ROOT/expose-init" "$BASE_INIT_BINARY_SHA256"
 require_sha256 "$BASE_ROOT/expose-modules.load" "$BASE_MODULE_LIST_SHA256"
 require_sha256 "$BASE_ROOT/lib/modules/hapticdrv.ko" "$BASE_HAPTICDRV_SHA256"
 require_sha256 "$PAYLOAD" "$PAYLOAD_SHA256"
@@ -82,10 +94,13 @@ require_sha256 "$INPUT_DIR/touchpanel_event_notify.ko" "$TOUCH_NOTIFY_SHA256"
 require_sha256 "$INPUT_DIR/spi-msm-geni.ko" "$TOUCH_SPI_SHA256"
 require_sha256 "$INPUT_DIR/ft3683g.ko" "$TOUCH_FT3683G_SHA256"
 require_sha256 "$INPUT_DIR/hapticdrv.ko" "$HAPTICDRV_SHA256"
-require_sha256 "$INPUT_DIR/leds-qpnp-vibrator-ldo.ko" "$QPNP_VIBRATOR_SHA256"
+require_sha256 "$INPUT_DIR/haptic_config.bin" "$HAPTIC_CONFIG_SHA256"
+[ "$(stat -c %s "$INPUT_DIR/haptic_config.bin")" -eq 357 ] ||
+    die "the exact stock RT6010 config is not exactly 357 bytes"
 
 tmp_manifest="$(mktemp)"
-trap 'rm -f "$tmp_manifest"' EXIT
+tmp_init_source="$(mktemp --suffix=.c)"
+trap 'rm -f "$tmp_manifest" "$tmp_init_source"' EXIT
 {
     echo "builtin_initramfs_manifest_version=2"
     echo "builtin_initramfs_dir=<normalized>"
@@ -103,6 +118,34 @@ trap 'rm -f "$tmp_manifest"' EXIT
 mkdir -p "$(dirname "$NEW_ROOT")" "$OUTPUT_DIR/integration-evidence"
 cp -a "$BASE_ROOT" "$NEW_ROOT"
 
+git -C "$REPO_ROOT" show \
+    "$BASE_INIT_SOURCE_COMMIT:src/phase0/nothing-builtin-init/expose-init.c" \
+    >"$tmp_init_source"
+"$AARCH64_CC" -x c -static -Os -s -Wall -Wextra \
+    "-DEXPOSE_INIT_TAG=\"$EXPOSE_INIT_TAG\"" \
+    -DEXPOSE_ENABLE_STAGE0_POLL_NO_HANDOFF=1 \
+    -DEXPOSE_STAGE0_DWELL_SECONDS=10 \
+    -DEXPOSE_ENABLE_STAGE0_EXIT_BOOTLOADER=1 \
+    -DEXPOSE_ENABLE_STAGE0_DURABLE_EVIDENCE=1 \
+    -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1 \
+    -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1 \
+    -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 \
+    -DEXPOSE_MODULE_LOAD_PASSES=1 \
+    '-DEXPOSE_EXTRA_MODULE_BASE_DIR="/expose-extra-modules"' \
+    -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1 \
+    -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 \
+    -DEXPOSE_STAGE0_CONTROL_SECONDS=420 \
+    -DEXPOSE_STAGE0_PAYLOAD_DISPATCH_DELAY_SECONDS=0 \
+    -DEXPOSE_ENABLE_STAGE0_USB_CONTROL=1 \
+    -DEXPOSE_ENABLE_STAGE0_USB_CONTROL_BIND=1 \
+    -DEXPOSE_ENABLE_STAGE0_USB_ROLE_FORCE=1 \
+    -DEXPOSE_STAGE0_USB_ROLE_FORCE_INTERVAL_TICKS=5 \
+    -DEXPOSE_ENABLE_STAGE0_USB_DRIVER_DIAG=1 \
+    -DEXPOSE_ENABLE_STAGE0_PRE_KEYBOARD_STATUS=1 \
+    -DEXPOSE_ENABLE_STAGE0_PAYLOAD=1 \
+    -o "$NEW_ROOT/expose-init" \
+    "$tmp_init_source"
+require_sha256 "$NEW_ROOT/expose-init" "$EXPOSE_INIT_SHA256"
 install -m 0755 "$INPUT_DIR/expose-tool" "$NEW_ROOT/expose-tool"
 install -m 0755 "$INPUT_DIR/expose-exact-native-host-gate" \
     "$NEW_ROOT/expose-exact-native-host-gate"
@@ -117,18 +160,17 @@ install -m 0644 "$INPUT_DIR/ft3683g.ko" \
     "$NEW_ROOT/expose-extra-modules/ft3683g.ko"
 install -m 0644 "$INPUT_DIR/hapticdrv.ko" \
     "$NEW_ROOT/lib/modules/hapticdrv.ko"
-install -m 0644 "$INPUT_DIR/leds-qpnp-vibrator-ldo.ko" \
-    "$NEW_ROOT/lib/modules/leds-qpnp-vibrator-ldo.ko"
+install -D -m 0644 "$INPUT_DIR/haptic_config.bin" \
+    "$NEW_ROOT/lib/firmware/haptic_config.bin"
 
 grep -Fqx "hapticdrv.ko" "$NEW_ROOT/expose-modules.load" ||
     die "the inherited ordered closure no longer loads hapticdrv.ko"
 if grep -Fqx "leds-qpnp-vibrator-ldo.ko" "$NEW_ROOT/expose-modules.load"; then
     die "the inherited ordered closure unexpectedly contains the QPNP fallback"
 fi
-echo "leds-qpnp-vibrator-ldo.ko" >>"$NEW_ROOT/expose-modules.load"
 module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $1 }')"
-[ "$(wc -l <"$NEW_ROOT/expose-modules.load")" -eq 172 ] ||
-    die "integrated module closure is not exactly 172 rows"
+[ "$(wc -l <"$NEW_ROOT/expose-modules.load")" -eq 171 ] ||
+    die "integrated module closure is not exactly 171 rows"
 
 {
     sha256sum \
@@ -136,6 +178,7 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
         "$BASE_ROOT/expose-init" \
         "$BASE_ROOT/expose-modules.load" \
         "$BASE_ROOT/drm-probe" \
+        "$NEW_ROOT/expose-init" \
         "$PAYLOAD" \
         "$TOUCH_LIST" \
         "$INPUT_DIR/expose-tool" \
@@ -144,9 +187,16 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
         "$INPUT_DIR/spi-msm-geni.ko" \
         "$INPUT_DIR/ft3683g.ko" \
         "$INPUT_DIR/hapticdrv.ko" \
-        "$INPUT_DIR/leds-qpnp-vibrator-ldo.ko" \
+        "$INPUT_DIR/haptic_config.bin" \
         "$NEW_ROOT/expose-modules.load"
 } >"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+{
+    echo "source_commit=$BASE_INIT_SOURCE_COMMIT"
+    echo "source_sha256=$BASE_INIT_SOURCE_SHA256"
+    echo "reproduced_acm163_binary_sha256=$BASE_INIT_BINARY_SHA256"
+    echo "integrated_binary_sha256=$EXPOSE_INIT_SHA256"
+    echo "delta=artifact-tag,stage0-control-seconds:180-to-420,stage0-dwell-seconds:180-to-10"
+} >"$OUTPUT_DIR/integration-evidence/expose-init-timing-delta.txt"
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |
         awk '{ print $1 }'
@@ -165,10 +215,10 @@ jq -cn \
         llp_0147_developer_pixel_proof: false,
         llp_0151_credit: false,
         manifest_sha256: $manifest_sha256,
-        module_archive_build: "2603231635-plus-exact-2601281407-haptics",
+        module_archive_build: "2603231635-plus-exact-2601281407-touch-haptics-config",
         module_load_force: false,
         module_load_manifest_sha256: $module_manifest_sha256,
-        module_load_ordered_count: 172,
+        module_load_ordered_count: 171,
         module_sig_protect: false,
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"

@@ -47,5 +47,26 @@ vendor userspace.
 ## Evidence
 
 - `docs/exact-drm-pixel-runs/20260807T071341Z-n-silver-multitap-haptic-text.md`
+- `docs/exact-drm-pixel-runs/20260807T102535Z-n-silver-rt6010-native-haptic-prep.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
+
+## Progress — 2026-08-07
+
+The exact installed-build `haptic_config.bin` was acquired through a bounded
+read-only `vendor_a` mount: 357 bytes, SHA-256
+`3e36b3f455f0d67135e94312533c4f70685d68d881e89406194b6c82540d815d`.
+The native Exact host now binds the config, `2-005f`, `vibrator_nt`, driver
+`haptic_rt`, module `hapticdrv`, and `/dev/aw86927_haptic`; checks hardware
+info 7 and calibrated F0 range 1600–1800; and prepares stock playlist 1 at
+gain 32 with a 20 ms ceiling, explicit STOP ioctl `0x5212`, stopped-state
+readback, and unwind stop guard. The misc node is created only from the
+kernel-registered major/minor by a fixed-purpose stage0 command.
+
+ACM-163-derived image 182, SHA-256
+`30ae8cbc9b6ef69ed69a639e3582215a15a2ed7023a24a7f91be0989c05baa15`,
+proved the complete arm path and the corrected five-minute supervisor window.
+That run received zero input bytes, so it intentionally issued no pulse. The
+acceptance boundary remains open: reuse image 182 for one attended real tap,
+then require both `haptic=pulse-complete ... play_readback=0` and the owner's
+felt click/buzz. No rebuild is required for that retry.

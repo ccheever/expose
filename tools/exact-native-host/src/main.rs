@@ -1,11 +1,13 @@
 //! Developer-only Exact → Expose pixel proof.
 
-use std::collections::{BTreeMap, BTreeSet};
 #[cfg(target_os = "linux")]
 use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
+#[cfg(target_os = "linux")]
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
 #[cfg(target_os = "linux")]
 use std::path::Path;
@@ -42,8 +44,7 @@ use expose_input::{InputEvent, PointerEvent, PointerPhase};
 use expose_input_evdev::{
     discover_evdev_by_name, parse_boolean_flag, parse_touch_wait_seconds, AbsoluteAxis,
     EvdevDecoder, EvdevDevice, EvdevReader, RawAxisRange, ReadBatch, TargetViewport,
-    TouchTransformConfig,
-    TouchWaitDiagnostics, TransformOptions,
+    TouchTransformConfig, TouchWaitDiagnostics, TransformOptions,
 };
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Rect, SurfaceId};
@@ -70,6 +71,46 @@ const QPNP_VIBRATOR_LDO_MODE: &str = "qpnp-vibrator-ldo";
 const QPNP_VIBRATOR_LDO_MODULE: &str = "leds_qpnp_vibrator_ldo";
 #[cfg(target_os = "linux")]
 const QPNP_VIBRATOR_PULSE_MS: u64 = 20;
+#[cfg(target_os = "linux")]
+const RT6010_STOCK_CONFIG_MODE: &str = "rt6010-stock-config";
+#[cfg(target_os = "linux")]
+const RT6010_DRIVER_MODULE: &str = "hapticdrv";
+#[cfg(target_os = "linux")]
+const RT6010_DRIVER_NAME: &str = "haptic_rt";
+#[cfg(target_os = "linux")]
+const RT6010_I2C_NODE: &str = "/sys/bus/i2c/devices/2-005f";
+#[cfg(target_os = "linux")]
+const RT6010_LED_CONTROL_NODE: &str = "/sys/class/leds/vibrator_nt";
+#[cfg(target_os = "linux")]
+const RT6010_MISC_DEVICE: &str = "/dev/aw86927_haptic";
+#[cfg(target_os = "linux")]
+const RT6010_CONFIG_PATH: &str = "/lib/firmware/haptic_config.bin";
+#[cfg(target_os = "linux")]
+const RT6010_CONFIG_BYTES: usize = 357;
+#[cfg(target_os = "linux")]
+const RT6010_CONFIG_SHA256: &str =
+    "3e36b3f455f0d67135e94312533c4f70685d68d881e89406194b6c82540d815d";
+#[cfg(target_os = "linux")]
+const RT6010_GET_HWINFO_IOCTL: std::os::raw::c_ulong = 0x5203;
+#[cfg(target_os = "linux")]
+const RT6010_SET_GAIN_IOCTL: std::os::raw::c_ulong = 0x5205;
+#[cfg(target_os = "linux")]
+const RT6010_GET_F0_IOCTL: std::os::raw::c_ulong = 0x5211;
+#[cfg(target_os = "linux")]
+const RT6010_STOP_IOCTL: std::os::raw::c_ulong = 0x5212;
+#[cfg(target_os = "linux")]
+const RT6010_EXPECTED_HWINFO: i32 = 7;
+#[cfg(target_os = "linux")]
+const RT6010_MIN_F0: i32 = 1600;
+
+#[cfg(target_os = "linux")]
+const RT6010_MAX_F0: i32 = 1800;
+#[cfg(target_os = "linux")]
+const RT6010_STOCK_PLAYLIST_INDEX: u32 = 1;
+#[cfg(target_os = "linux")]
+const RT6010_CONSERVATIVE_GAIN: u32 = 32;
+#[cfg(target_os = "linux")]
+const RT6010_STOP_AFTER_MS: u64 = 20;
 // @ref LLP 0157#2-real-text — the stage0 phone composition is deliberately
 // large enough to read and tap while preserving Exact's logical geometry.
 const STAGE0_PHONE_SCALE: u32 = 3;
@@ -801,11 +842,11 @@ fn touch_wait_seconds() -> Result<u64> {
         .map_err(|error| format!("{TOUCH_WAIT_SECONDS_ENV} {error}"))
 }
 
-// The selected RT6010 path has no evdev force-feedback node. Rung 1b starts
-// with the board's separately described QPNP vibrator-LDO as a conservative
-// discriminator: one low-valued, 20 ms LED-class pulse, only after Exact has
-// accepted the real pointer action. The exact driver module is verified from
-// the sysfs driver symlink before any write.
+// The selected RT6010 path has no evdev force-feedback node. The first native
+// rung uses only the exact installed-build module and exact stock config: one
+// low-gain stock RAM playlist entry followed by the driver's explicit STOP
+// ioctl and stopped-state readback. The earlier QPNP discriminator remains
+// available for reproducing its already-recorded physical-negative result.
 // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — feedback fires only
 // after the same real tap has crossed Exact's authenticated acceptance barrier.
 #[cfg(target_os = "linux")]
@@ -813,12 +854,22 @@ fn touch_wait_seconds() -> Result<u64> {
 enum Stage0Haptic {
     Disabled,
     Unavailable {
+        mode: &'static str,
         reason: String,
     },
-    Armed {
+    QpnpArmed {
         led_name: String,
         brightness_path: PathBuf,
         pulse_count: u32,
+    },
+    Rt6010Armed {
+        i2c_node: PathBuf,
+        index_path: PathBuf,
+        play_path: PathBuf,
+        misc_path: PathBuf,
+        misc_device: fs::File,
+        pulse_count: u32,
+        stop_readback: Option<u32>,
     },
 }
 
@@ -833,12 +884,19 @@ impl Stage0Haptic {
                 "{HAPTIC_MODE_ENV} is restricted to stage0 noncredit runs"
             ));
         }
-        if mode != QPNP_VIBRATOR_LDO_MODE {
-            return Err(format!(
-                "{HAPTIC_MODE_ENV} must be {QPNP_VIBRATOR_LDO_MODE}, got {mode:?}"
-            ));
+        let mode = mode
+            .to_str()
+            .ok_or_else(|| format!("{HAPTIC_MODE_ENV} is not UTF-8"))?;
+        match mode {
+            QPNP_VIBRATOR_LDO_MODE => Self::prepare_qpnp(),
+            RT6010_STOCK_CONFIG_MODE => Self::prepare_rt6010(),
+            _ => Err(format!(
+                "{HAPTIC_MODE_ENV} must be {QPNP_VIBRATOR_LDO_MODE} or {RT6010_STOCK_CONFIG_MODE}, got {mode:?}"
+            )),
         }
+    }
 
+    fn prepare_qpnp() -> Result<Self> {
         let leds_root = Path::new("/sys/class/leds");
         let entries = match fs::read_dir(leds_root) {
             Ok(entries) => entries,
@@ -847,7 +905,10 @@ impl Stage0Haptic {
                 emit_stage0_marker(&format!(
                     "haptic=unavailable mode={QPNP_VIBRATOR_LDO_MODE} reason={reason}"
                 ));
-                return Ok(Self::Unavailable { reason });
+                return Ok(Self::Unavailable {
+                    mode: QPNP_VIBRATOR_LDO_MODE,
+                    reason,
+                });
             }
             Err(error) => return Err(format!("cannot enumerate {}: {error}", leds_root.display())),
         };
@@ -881,7 +942,10 @@ impl Stage0Haptic {
             emit_stage0_marker(&format!(
                 "haptic=unavailable mode={QPNP_VIBRATOR_LDO_MODE} reason={reason}"
             ));
-            return Ok(Self::Unavailable { reason });
+            return Ok(Self::Unavailable {
+                mode: QPNP_VIBRATOR_LDO_MODE,
+                reason,
+            });
         }
         if candidates.len() != 1 {
             return Err(format!(
@@ -916,22 +980,166 @@ impl Stage0Haptic {
             "haptic=armed mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1 max_brightness={max_brightness}",
             compact_marker_text(&led_name),
         ));
-        Ok(Self::Armed {
+        Ok(Self::QpnpArmed {
             led_name,
             brightness_path,
             pulse_count: 0,
         })
     }
 
-    fn pulse_after_commit(&mut self) -> Result<()> {
-        let Self::Armed {
-            led_name,
-            brightness_path,
-            pulse_count,
-        } = self
-        else {
-            return Ok(());
+    fn prepare_rt6010() -> Result<Self> {
+        let config = match fs::read(RT6010_CONFIG_PATH) {
+            Ok(config) => config,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self::rt6010_unavailable("exact-stock-config-absent"));
+            }
+            Err(error) => {
+                return Err(format!(
+                    "cannot read exact RT6010 config {RT6010_CONFIG_PATH}: {error}"
+                ));
+            }
         };
+        let config_sha256 = hex_digest(Sha256::digest(&config));
+        if config.len() != RT6010_CONFIG_BYTES || config_sha256 != RT6010_CONFIG_SHA256 {
+            return Err(format!(
+                "exact RT6010 config mismatch: bytes={} sha256={config_sha256}",
+                config.len()
+            ));
+        }
+
+        let i2c_node = PathBuf::from(RT6010_I2C_NODE);
+        if !i2c_node.is_dir() {
+            return Ok(Self::rt6010_unavailable("exact-i2c-node-absent"));
+        }
+        let control_node = PathBuf::from(RT6010_LED_CONTROL_NODE);
+        if !control_node.is_dir() {
+            return Ok(Self::rt6010_unavailable("rt6010-led-control-node-absent"));
+        }
+        let control_device = fs::canonicalize(control_node.join("device"))
+            .map_err(|error| format!("cannot resolve RT6010 LED device symlink: {error}"))?;
+        let exact_i2c_node = fs::canonicalize(&i2c_node)
+            .map_err(|error| format!("cannot resolve exact RT6010 I2C node: {error}"))?;
+        if control_device != exact_i2c_node {
+            return Err(format!(
+                "RT6010 LED control belongs to unexpected device {}",
+                control_device.display()
+            ));
+        }
+        let driver = fs::canonicalize(control_node.join("device/driver"))
+            .map_err(|error| format!("cannot resolve RT6010 driver symlink: {error}"))?;
+        if driver.file_name().and_then(|name| name.to_str()) != Some(RT6010_DRIVER_NAME) {
+            return Err(format!(
+                "RT6010 I2C node is bound to unexpected driver {}",
+                driver.display()
+            ));
+        }
+        let module = fs::canonicalize(control_node.join("device/driver/module"))
+            .map_err(|error| format!("cannot resolve RT6010 module symlink: {error}"))?;
+        if module.file_name().and_then(|name| name.to_str()) != Some(RT6010_DRIVER_MODULE) {
+            return Err(format!(
+                "RT6010 I2C node is bound to unexpected module {}",
+                module.display()
+            ));
+        }
+
+        let index_path = control_node.join("index");
+        let play_path = control_node.join("play");
+        if !index_path.is_file() || !play_path.is_file() {
+            return Ok(Self::rt6010_unavailable("stock-playlist-sysfs-absent"));
+        }
+        let play = read_stage0_sysfs_u32(&play_path, "RT6010 play state")?;
+        if play != 0 {
+            return Err(format!(
+                "RT6010 must be idle before arming, got play state {play}"
+            ));
+        }
+
+        let misc_path = PathBuf::from(RT6010_MISC_DEVICE);
+        let misc_device = match fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&misc_path)
+        {
+            Ok(device) => device,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self::rt6010_unavailable("richtap-misc-node-absent"));
+            }
+            Err(error) => {
+                return Err(format!(
+                    "cannot open RT6010 misc node {}: {error}",
+                    misc_path.display()
+                ));
+            }
+        };
+        let hwinfo =
+            rt6010_ioctl_get_i32(&misc_device, RT6010_GET_HWINFO_IOCTL, "get hardware info")?;
+        if hwinfo != RT6010_EXPECTED_HWINFO {
+            return Err(format!(
+                "RT6010 misc node reported unexpected hardware info {hwinfo}"
+            ));
+        }
+        let f0 = rt6010_ioctl_get_i32(&misc_device, RT6010_GET_F0_IOCTL, "get calibrated f0")?;
+        if !(RT6010_MIN_F0..=RT6010_MAX_F0).contains(&f0) {
+            return Err(format!(
+                "RT6010 calibrated f0 {f0} is outside {RT6010_MIN_F0}..={RT6010_MAX_F0}"
+            ));
+        }
+
+        emit_stage0_marker(&format!(
+            "haptic=armed mode={RT6010_STOCK_CONFIG_MODE} i2c=2-005f control={} driver={RT6010_DRIVER_NAME} module={RT6010_DRIVER_MODULE} misc={} config_bytes={RT6010_CONFIG_BYTES} config_sha256={RT6010_CONFIG_SHA256} hwinfo={hwinfo} calibrated_f0={f0} calibrated_f0_range={RT6010_MIN_F0}..={RT6010_MAX_F0} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={RT6010_CONSERVATIVE_GAIN} stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x}",
+            control_node.display(),
+            misc_path.display(),
+        ));
+        Ok(Self::Rt6010Armed {
+            i2c_node,
+            index_path,
+            play_path,
+            misc_path,
+            misc_device,
+            pulse_count: 0,
+            stop_readback: None,
+        })
+    }
+
+    fn rt6010_unavailable(reason: &str) -> Self {
+        emit_stage0_marker(&format!(
+            "haptic=unavailable mode={RT6010_STOCK_CONFIG_MODE} reason={reason}"
+        ));
+        Self::Unavailable {
+            mode: RT6010_STOCK_CONFIG_MODE,
+            reason: reason.to_owned(),
+        }
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<()> {
+        match self {
+            Self::Disabled | Self::Unavailable { .. } => Ok(()),
+            Self::QpnpArmed {
+                led_name,
+                brightness_path,
+                pulse_count,
+            } => Self::pulse_qpnp(led_name, brightness_path, pulse_count),
+            Self::Rt6010Armed {
+                i2c_node,
+                index_path,
+                play_path,
+                misc_path,
+                misc_device,
+                pulse_count,
+                stop_readback,
+            } => Self::pulse_rt6010(
+                i2c_node,
+                index_path,
+                play_path,
+                misc_path,
+                misc_device,
+                pulse_count,
+                stop_readback,
+            ),
+        }
+    }
+
+    fn pulse_qpnp(led_name: &str, brightness_path: &Path, pulse_count: &mut u32) -> Result<()> {
         emit_stage0_marker(&format!(
             "haptic=pulse-begin mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1",
             compact_marker_text(led_name),
@@ -961,15 +1169,69 @@ impl Stage0Haptic {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn pulse_rt6010(
+        i2c_node: &Path,
+        index_path: &Path,
+        play_path: &Path,
+        misc_path: &Path,
+        misc_device: &fs::File,
+        pulse_count: &mut u32,
+        stop_readback: &mut Option<u32>,
+    ) -> Result<()> {
+        emit_stage0_marker(&format!(
+            "haptic=pulse-begin mode={RT6010_STOCK_CONFIG_MODE} i2c={} misc={} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={RT6010_CONSERVATIVE_GAIN} stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x}",
+            i2c_node.display(),
+            misc_path.display(),
+        ));
+        rt6010_ioctl(
+            misc_device,
+            RT6010_SET_GAIN_IOCTL,
+            RT6010_CONSERVATIVE_GAIN as std::os::raw::c_ulong,
+            "set conservative gain",
+        )?;
+        let mut stop_guard = Rt6010StopGuard::new(misc_device);
+        fs::write(index_path, format!("{RT6010_STOCK_PLAYLIST_INDEX}\n"))
+            .map_err(|error| format!("cannot start RT6010 stock playlist: {error}"))?;
+        stop_guard.mark_started();
+        thread::sleep(Duration::from_millis(RT6010_STOP_AFTER_MS));
+        stop_guard.stop()?;
+
+        let mut play = read_stage0_sysfs_u32(play_path, "RT6010 stopped play state")?;
+        for _ in 0..5 {
+            if play == 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(2));
+            play = read_stage0_sysfs_u32(play_path, "RT6010 stopped play state")?;
+        }
+        if play != 0 {
+            return Err(format!(
+                "RT6010 STOP readback remained active with play state {play}"
+            ));
+        }
+        *stop_readback = Some(play);
+        *pulse_count = pulse_count
+            .checked_add(1)
+            .ok_or_else(|| "RT6010 pulse count overflowed".to_owned())?;
+        emit_stage0_marker(&format!(
+            "haptic=pulse-complete mode={RT6010_STOCK_CONFIG_MODE} i2c={} misc={} pulse_index={} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={RT6010_CONSERVATIVE_GAIN} stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x} play_readback={play}",
+            i2c_node.display(),
+            misc_path.display(),
+            *pulse_count,
+        ));
+        Ok(())
+    }
+
     fn report(&self) -> Value {
         match self {
             Self::Disabled => json!({"mode": "off", "status": "disabled"}),
-            Self::Unavailable { reason } => json!({
-                "mode": QPNP_VIBRATOR_LDO_MODE,
+            Self::Unavailable { mode, reason } => json!({
+                "mode": mode,
                 "reason": reason,
                 "status": "unavailable"
             }),
-            Self::Armed {
+            Self::QpnpArmed {
                 led_name,
                 brightness_path,
                 pulse_count,
@@ -983,6 +1245,126 @@ impl Stage0Haptic {
                 "status": if *pulse_count == 0 { "armed-no-pulse" } else { "pulse-complete" },
                 "stop_readback": (*pulse_count != 0).then_some(0)
             }),
+            Self::Rt6010Armed {
+                i2c_node,
+                misc_path,
+                pulse_count,
+                stop_readback,
+                ..
+            } => json!({
+                "config_bytes": RT6010_CONFIG_BYTES,
+                "config_sha256": RT6010_CONFIG_SHA256,
+                "gain": RT6010_CONSERVATIVE_GAIN,
+                "i2c_node": i2c_node,
+                "misc_device": misc_path,
+                "mode": RT6010_STOCK_CONFIG_MODE,
+                "playlist_index": RT6010_STOCK_PLAYLIST_INDEX,
+                "pulse_count": pulse_count,
+                "status": if *pulse_count == 0 { "armed-no-pulse" } else { "pulse-complete" },
+                "stop_after_ms": RT6010_STOP_AFTER_MS,
+                "stop_ioctl": format!("0x{RT6010_STOP_IOCTL:x}"),
+                "stop_readback": stop_readback,
+            }),
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn read_stage0_sysfs_u32(path: &Path, label: &str) -> Result<u32> {
+    fs::read_to_string(path)
+        .map_err(|error| format!("cannot read {label} from {}: {error}", path.display()))?
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| format!("{label} at {} is not an integer", path.display()))
+}
+
+#[cfg(target_os = "linux")]
+fn rt6010_ioctl(
+    device: &fs::File,
+    request: std::os::raw::c_ulong,
+    argument: std::os::raw::c_ulong,
+    operation: &str,
+) -> Result<i32> {
+    unsafe extern "C" {
+        fn ioctl(
+            fd: std::os::raw::c_int,
+            request: std::os::raw::c_ulong,
+            ...
+        ) -> std::os::raw::c_int;
+    }
+
+    // SAFETY: the file is an owned descriptor for the exact, identity-checked
+    // RT6010 misc node. These raw request values and scalar arguments are the
+    // ABI implemented by exact-build hapticdrv.ko.
+    let result = unsafe { ioctl(device.as_raw_fd(), request, argument) };
+    if result < 0 {
+        return Err(format!(
+            "RT6010 {operation} ioctl 0x{request:x} failed: {}",
+            io::Error::last_os_error()
+        ));
+    }
+    Ok(result)
+}
+
+#[cfg(target_os = "linux")]
+fn rt6010_ioctl_get_i32(
+    device: &fs::File,
+    request: std::os::raw::c_ulong,
+    operation: &str,
+) -> Result<i32> {
+    unsafe extern "C" {
+        fn ioctl(
+            fd: std::os::raw::c_int,
+            request: std::os::raw::c_ulong,
+            ...
+        ) -> std::os::raw::c_int;
+    }
+
+    let mut value = 0i32;
+    // SAFETY: exact-build hapticdrv.ko implements both identity queries as a
+    // four-byte copy_to_user into the supplied pointer. `value` remains live
+    // and uniquely borrowed for the duration of this synchronous ioctl.
+    let result = unsafe { ioctl(device.as_raw_fd(), request, &mut value as *mut i32) };
+    if result < 0 {
+        return Err(format!(
+            "RT6010 {operation} ioctl 0x{request:x} failed: {}",
+            io::Error::last_os_error()
+        ));
+    }
+    Ok(value)
+}
+
+#[cfg(target_os = "linux")]
+struct Rt6010StopGuard<'a> {
+    device: &'a fs::File,
+    started: bool,
+}
+
+#[cfg(target_os = "linux")]
+impl<'a> Rt6010StopGuard<'a> {
+    fn new(device: &'a fs::File) -> Self {
+        Self {
+            device,
+            started: false,
+        }
+    }
+
+    fn mark_started(&mut self) {
+        self.started = true;
+    }
+
+    fn stop(&mut self) -> Result<()> {
+        rt6010_ioctl(self.device, RT6010_STOP_IOCTL, 0, "explicit stop")?;
+        self.started = false;
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Rt6010StopGuard<'_> {
+    fn drop(&mut self) {
+        if self.started {
+            let _ = rt6010_ioctl(self.device, RT6010_STOP_IOCTL, 0, "drop-guard stop");
         }
     }
 }
@@ -1018,11 +1400,7 @@ struct RealTouchStream {
 
 #[cfg(target_os = "linux")]
 impl RealTouchStream {
-    fn open(
-        path: PathBuf,
-        drm: Option<&dyn DrmFrameProof>,
-        source: &Frame,
-    ) -> Result<Self> {
+    fn open(path: PathBuf, drm: Option<&dyn DrmFrameProof>, source: &Frame) -> Result<Self> {
         let device = EvdevDevice::open(&path)
             .map_err(|error| format!("cannot open touch evdev {}: {error}", path.display()))?;
         let raw_x = device

@@ -307,11 +307,37 @@ problem. Closed-loop tuning, effect selection policy, and matching the stock
 feel are the Tier 4 island-eligible refinement described by LLP 0156. The
 island is unnecessary for rung 1b itself.
 
+### Exact-build config and native arm result
+
+The installed N-SILVER build closes the config-acquisition gap. A bounded
+read-only mount of its `vendor_a` range yielded `haptic_config.bin`, exactly
+357 bytes with SHA-256
+`3e36b3f455f0d67135e94312533c4f70685d68d881e89406194b6c82540d815d`.
+The file remains outside Git; only its identity and behavioral result are
+recorded here.
+
+The exact runtime ABI is now observed rather than inferred. `hapticdrv.ko`
+registered `2-005f`, LED-class node `vibrator_nt`, and misc class device
+`aw86927_haptic` with device number `10:118` in the recorded runs. Richtap
+ioctl `0x5203` copies four-byte hardware-info value 7 to the supplied userspace
+pointer. Ioctl `0x5211` similarly returns calibrated F0; values 1723, 1725, and
+1726 occurred across boots, so identity must use a reviewed 1600–1800 range
+rather than brittle equality. The `aw86927_haptic` spelling remains an ABI
+compatibility name, not the silicon identity.
+
+The native backend binds those identities, requires idle `play=0`, and is
+prepared to use stock RAM playlist index 1 at gain 32 for at most 20 ms,
+followed by STOP ioctl `0x5212` and `play=0` readback. Its drop guard attempts
+the same STOP if an error unwinds after playback starts. Image 182 armed all
+of these checks and completed its 300-second window, but no touch input arrived
+and therefore no RT6010 start command was issued. Physical actuation remains
+unanswered; an `armed-no-pulse` result is not a successful buzz.
+
 ## Q1 Assessment
 
 | Conclusion | Confidence | Limitation |
 |------------|------------|------------|
-| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding was observed; physical actuation still awaits the native backend |
+| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding and native arming were observed; physical actuation still awaits an accepted tap |
 | RT6010 path is QUPv3 SE2 I2C `0x5f`, reset GPIO 30, IRQ GPIO 116 | High across the OTA and N-SILVER selected-entry artifacts | Assumes the retained `dtb_idx=2` / `dtbo_idx=49` selector remains active |
 | No separately managed regulator is described | High for inspected DT/module interface | Physical rail implementation is not determined |
 | RT6010 exposes no evdev force feedback | High for the OTA, recovery, and exact `2601281407` module copies | A userspace-created virtual input node would be a different mechanism |
@@ -445,13 +471,13 @@ userspace and should not be dropped.**
 
 The current plan's evdev shortcut is closed. `product/input-evdev` can still
 deliver the tap trigger, but it cannot send `FF_RUMBLE` to the selected haptic
-driver. Schedule rung 1b as a separate moderate implementation:
+driver. Rung 1b is a separate moderate implementation:
 
 1. use the acquired exact-build `hapticdrv.ko` and its bus suppliers;
 2. inventory the bound RT6010 sysfs/misc nodes;
-3. add a narrow native RT6010 control backend; and
-4. validate one short waveform or a stock preset/config combination in an
-   attended run, then trigger it on the same rung-1 tap.
+3. use the implemented narrow native RT6010 control backend; and
+4. validate its bounded stock-config/playlist pulse in an attended run on the
+   same rung-1 tap.
 
 The acm-163-derived image-172 artifact completed the cheap discriminator. It
 installed the exact-build RT6010 and QPNP fallback modules and attempted one
@@ -459,6 +485,13 @@ installed the exact-build RT6010 and QPNP fallback modules and attempted one
 writes completed, but the owner felt no movement. The QPNP branch is closed;
 the next implementation is RT6010-native. The run did not call the RT6010
 `activate=101` diagnostic, which forces an unsuitable five-second activation.
+
+The RT6010-native implementation is now frozen in acm-163-derived image 182.
+It armed the exact config, device, driver, module, misc ABI, calibrated F0,
+playlist, gain, duration, and STOP/readback envelope. Its first complete
+five-minute run received zero input bytes, so it made no actuation write.
+Reuse that image for the remaining physical
+discriminator; do not rebuild or reinterpret `haptic=armed` as a buzz.
 
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
@@ -487,9 +520,10 @@ Static collection, highest value first:
    high-value closure is `leds-aw20144.ko`, image provenance, `.modinfo`,
    `modules.dep`, and the two modules' load positions.
 2. Metadata-only inventory of the matching vendor filesystem for
-   `haptic_config.bin`, `100_Haptic.bin` through `105_Haptic.bin`, and the five
-   AW20144 effect filenames: paths, sizes, hashes, labels, and firmware request
-   policy, without copying payloads into tracked paths.
+   `100_Haptic.bin` through `105_Haptic.bin` and the five AW20144 effect
+   filenames: paths, sizes, hashes, labels, and firmware request policy,
+   without copying payloads into tracked paths. The exact `haptic_config.bin`
+   identity is already acquired and bound above.
 3. An exact current flattened DT capture, or retained selector plus matching
    DT artifact, to eliminate the remaining selected-entry transfer assumption.
 

@@ -29,6 +29,7 @@
 #include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
+#include <linux/loop.h>
 #include <drm/drm.h>
 #include <drm/drm_fourcc.h>
 #include <drm/drm_mode.h>
@@ -145,6 +146,7 @@ static void drm_log_object_properties(int fd, const char *phase,
 static void drm_log_mode(const char *phase, uint32_t connector_id, uint32_t index,
         const struct drm_mode_modeinfo *mode);
 static void drm_format_name(uint32_t format, char out[5]);
+static void payload_acm_markerf(const char *format, ...);
 
 struct expose_drm_mode_get_blob {
     uint32_t blob_id;
@@ -907,6 +909,63 @@ static int path_exists_quiet(const char *path) {
     struct stat st;
 
     return stat(path, &st) == 0;
+}
+
+// @ref LLP 0157#1-tappable-counter-with-haptic-feedback - hapticdrv registers
+// the RichTap misc device, but this minimal initramfs has no device manager to
+// materialize its /dev node. Keep that mutation bound to the one reviewed
+// RT6010 interface instead of exposing a recipe-level arbitrary mknod.
+static int cmd_create_rt6010_richtap_node(int line_number, char **argv) {
+    static const char sysfs_path[] =
+        "/sys/class/misc/aw86927_haptic/dev";
+    static const char node_path[] = "/dev/aw86927_haptic";
+    const char *label = argv[0];
+    char dev_text[64];
+    unsigned int major_number;
+    unsigned int minor_number;
+    char trailing;
+    dev_t expected_dev;
+    struct stat st;
+    int saved_errno = 0;
+
+    if (read_trimmed_file(sysfs_path, dev_text, sizeof(dev_text)) != 0 ||
+            sscanf(dev_text, "%u:%u%c", &major_number, &minor_number,
+                &trailing) != 2) {
+        saved_errno = errno != 0 ? errno : EINVAL;
+        goto failed;
+    }
+    expected_dev = makedev(major_number, minor_number);
+    if (stat(node_path, &st) == 0) {
+        if (!S_ISCHR(st.st_mode) || st.st_rdev != expected_dev) {
+            saved_errno = EEXIST;
+            goto failed;
+        }
+    } else if (errno != ENOENT) {
+        saved_errno = errno;
+        goto failed;
+    } else if (mknod(node_path, S_IFCHR | 0600, expected_dev) != 0) {
+        saved_errno = errno;
+        goto failed;
+    }
+    if (stat(node_path, &st) != 0 || !S_ISCHR(st.st_mode) ||
+            st.st_rdev != expected_dev) {
+        saved_errno = errno != 0 ? errno : EIO;
+        goto failed;
+    }
+
+    kmsgf("event=payload_rt6010_richtap_node line=%d label=%s sysfs=%s node=%s dev=%u:%u result=ok",
+        line_number, label, sysfs_path, node_path, major_number, minor_number);
+    payload_acm_markerf("event=payload_rt6010_richtap_node label=%s node=%s dev=%u:%u result=ok",
+        label, node_path, major_number, minor_number);
+    return 0;
+
+failed:
+    errno = saved_errno;
+    kmsgf("event=payload_rt6010_richtap_node line=%d label=%s sysfs=%s node=%s result=failed errno=%d",
+        line_number, label, sysfs_path, node_path, saved_errno);
+    payload_acm_markerf("event=payload_rt6010_richtap_node label=%s node=%s result=failed errno=%d",
+        label, node_path, saved_errno);
+    return -1;
 }
 
 static int payload_acm_create_node(void) {
@@ -3400,6 +3459,140 @@ out:
     return result;
 }
 
+// Map one reviewed byte range of a physical partition through a read-only,
+// autoclearing loop device, then mount that exact range as EROFS. This is for
+// observing Android logical partitions before first-stage init has created
+// device-mapper nodes; the backing block device is never opened writable.
+// @ref LLP 0157#1-tappable-counter-with-haptic-feedback - acquire the exact
+// stock RT6010 config without booting stock userspace or writing storage.
+static int cmd_mount_block_range_erofs_ro(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *source = argv[1];
+    const char *loop_path = argv[4];
+    const char *target = argv[5];
+    struct loop_info64 info;
+    struct loop_info64 existing;
+    struct stat source_stat;
+    struct stat loop_stat;
+    off_t offset = 0;
+    off_t size = 0;
+    int source_fd = -1;
+    int loop_fd = -1;
+    int loop_attached = 0;
+    int loop_status;
+    int result = -1;
+    int saved_errno = 0;
+    const char *status = "invalid";
+    size_t loop_prefix_len = strlen("/dev/block/loop");
+    size_t index;
+    unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC;
+
+    if (parse_offset(argv[2], &offset) != 0 || offset < 0 ||
+            parse_offset(argv[3], &size) != 0 || size <= 0 ||
+            (offset % 512) != 0 || (size % 512) != 0 ||
+            strncmp(loop_path, "/dev/block/loop", loop_prefix_len) != 0 ||
+            loop_path[loop_prefix_len] == '\0') {
+        errno = EINVAL;
+        saved_errno = errno;
+        goto out;
+    }
+    for (index = loop_prefix_len; loop_path[index] != '\0'; index++) {
+        if (loop_path[index] < '0' || loop_path[index] > '9') {
+            errno = EINVAL;
+            saved_errno = errno;
+            goto out;
+        }
+    }
+    if (mkdir(target, 0755) != 0 && errno != EEXIST) {
+        saved_errno = errno;
+        status = "mkdir_failed";
+        goto out;
+    }
+
+    source_fd = open(source, O_RDONLY | O_CLOEXEC);
+    if (source_fd < 0) {
+        saved_errno = errno;
+        status = "source_open_failed";
+        goto out;
+    }
+    if (fstat(source_fd, &source_stat) != 0) {
+        saved_errno = errno;
+        status = "source_stat_failed";
+        goto out;
+    }
+    if (!S_ISBLK(source_stat.st_mode)) {
+        saved_errno = ENOTBLK;
+        status = "source_not_block";
+        goto out;
+    }
+    loop_fd = open(loop_path, O_RDWR | O_CLOEXEC);
+    if (loop_fd < 0) {
+        saved_errno = errno;
+        status = "loop_open_failed";
+        goto out;
+    }
+    if (fstat(loop_fd, &loop_stat) != 0) {
+        saved_errno = errno;
+        status = "loop_stat_failed";
+        goto out;
+    }
+    if (!S_ISBLK(loop_stat.st_mode)) {
+        saved_errno = ENOTBLK;
+        status = "loop_not_block";
+        goto out;
+    }
+    memset(&existing, 0, sizeof(existing));
+    errno = 0;
+    loop_status = ioctl(loop_fd, LOOP_GET_STATUS64, &existing);
+    if (loop_status == 0 || errno != ENXIO) {
+        saved_errno = loop_status == 0 ? EBUSY : errno;
+        status = "loop_not_free";
+        goto out;
+    }
+    if (ioctl(loop_fd, LOOP_SET_FD, source_fd) != 0) {
+        saved_errno = errno;
+        status = "loop_set_fd_failed";
+        goto out;
+    }
+    loop_attached = 1;
+
+    memset(&info, 0, sizeof(info));
+    info.lo_offset = (uint64_t)offset;
+    info.lo_sizelimit = (uint64_t)size;
+    info.lo_flags = LO_FLAGS_READ_ONLY | LO_FLAGS_AUTOCLEAR;
+    (void)snprintf((char *)info.lo_file_name, LO_NAME_SIZE, "%s", source);
+    if (ioctl(loop_fd, LOOP_SET_STATUS64, &info) != 0) {
+        saved_errno = errno;
+        status = "loop_set_status_failed";
+        goto out;
+    }
+    if (mount(loop_path, target, "erofs", flags, "") != 0) {
+        saved_errno = errno;
+        status = "mount_failed";
+        goto out;
+    }
+    status = "ok";
+    result = 0;
+
+out:
+    if (result != 0 && loop_attached && loop_fd >= 0) {
+        (void)ioctl(loop_fd, LOOP_CLR_FD, 0);
+    }
+    if (loop_fd >= 0) {
+        (void)close(loop_fd);
+    }
+    if (source_fd >= 0) {
+        (void)close(source_fd);
+    }
+    kmsgf("event=payload_mount_block_range_erofs_ro line=%d label=%s source=%s offset=%lld size=%lld loop=%s target=%s result=%s errno=%d",
+        line_number, label, source, (long long)offset, (long long)size,
+        loop_path, target, status, saved_errno);
+    payload_acm_markerf("event=payload_mount_block_range_erofs_ro label=%s source=%s offset=%lld size=%lld loop=%s result=%s errno=%d",
+        label, source, (long long)offset, (long long)size, loop_path,
+        status, saved_errno);
+    return result;
+}
+
 // @ref LLP 0120#evidence-channel - cmd_write_file_text writes via O_WRONLY|O_TRUNC for sysfs nodes; this variant creates the file with O_CREAT for evidence files on real filesystems.
 static int cmd_write_file_create_text(int line_number, char **argv) {
     const char *label = argv[0];
@@ -5440,7 +5633,8 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
         return -1;
     }
     if (haptic_mode != 0 &&
-            strcmp(haptic_mode, "qpnp-vibrator-ldo") != 0) {
+            strcmp(haptic_mode, "qpnp-vibrator-ldo") != 0 &&
+            strcmp(haptic_mode, "rt6010-stock-config") != 0) {
         kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=haptic_mode",
             line_number);
         return -1;
@@ -21977,6 +22171,9 @@ static int run_command(int line_number, char *line) {
             (argc == 3 || argc == 4 || argc == 5)) {
         return cmd_run_exact_drm_touch(line_number, argc, argv);
     }
+    if (strcmp(command, "create-rt6010-richtap-node") == 0 && argc == 1) {
+        return cmd_create_rt6010_richtap_node(line_number, argv);
+    }
     if (strcmp(command, "write-file-text") == 0 && argc == 3) {
         return cmd_write_file_text(line_number, argv);
     }
@@ -22028,6 +22225,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "mount-block-ro-optional") == 0 && argc == 5) {
         return cmd_mount_block_ro(line_number, argv, 1);
+    }
+    if (strcmp(command, "mount-block-range-erofs-ro") == 0 && argc == 6) {
+        return cmd_mount_block_range_erofs_ro(line_number, argv);
     }
     if (strcmp(command, "mount-block-rw") == 0 && argc == 5) {
         return cmd_mount_block_rw(line_number, argv, 0);

@@ -51,7 +51,7 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (99)", len(registry["commands"]) == 99,
+    check("all commands classified (101)", len(registry["commands"]) == 101,
           "got %d" % len(registry["commands"]))
 
     m = run_fixture("ok_noncredit_module_list.rc", registry, dispatch)

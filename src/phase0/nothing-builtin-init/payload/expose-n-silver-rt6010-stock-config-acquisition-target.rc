@@ -1,0 +1,34 @@
+# Expose N-SILVER exact-stock RT6010 config acquisition payload.
+# Interpreted by /expose-tool, not by a shell. It never starts Exact or writes
+# an actuator interface; the super backing partition is opened read-only.
+# @ref LLP 0157#1-tappable-counter-with-haptic-feedback - bind the first
+# native haptic pulse to the exact stock config instead of a guessed waveform.
+read-file-chunks noncredit_image_marker /expose-noncredit-image.json 2048 120 /tmp/expose-control/noncredit-image-marker.json
+log begin n-silver rt6010 stock config acquisition payload
+sleep 4
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+list-dir by_name /dev/block/by-name 256 /tmp/expose-control/by-name.txt
+readlink super_link /dev/block/by-name/super /tmp/expose-control/super-link.txt 240
+list-dir-optional loop_class /sys/class/block 256 /tmp/expose-control/block-class.txt 8
+
+# LP metadata captured from this same 2601281407 unit fixes vendor_a at
+# sector 8,235,008 for 6,628,928 sectors within super. The loop is read-only
+# and autoclears after this EROFS mount is released.
+mount-block-range-erofs-ro vendor_a /dev/block/by-name/super 4216324096 3394011136 /dev/block/loop15 /expose-vendor
+list-dir vendor_root /expose-vendor 256 /tmp/expose-control/vendor-root.txt
+list-dir vendor_firmware /expose-vendor/firmware 512 /tmp/expose-control/vendor-firmware.txt
+wait-path-required stock_haptic_config /expose-vendor/firmware/haptic_config.bin 5
+read-file-hex stock_haptic_config /expose-vendor/firmware/haptic_config.bin 512 48 /tmp/expose-control/haptic-config.bin
+umount-path vendor_done /expose-vendor
+
+list-dir-optional rt6010_led /sys/class/leds/vibrator_nt 256 /tmp/expose-control/rt6010-led.txt
+readlink-optional rt6010_led_device /sys/class/leds/vibrator_nt/device /tmp/expose-control/rt6010-led-device.txt 240
+readlink-optional rt6010_led_module /sys/class/leds/vibrator_nt/device/driver/module /tmp/expose-control/rt6010-led-module.txt 240
+read-file-chunks-optional rt6010_index /sys/class/leds/vibrator_nt/index 128 64 /tmp/expose-control/rt6010-index.txt
+read-file-chunks-optional rt6010_duration /sys/class/leds/vibrator_nt/duration 128 64 /tmp/expose-control/rt6010-duration.txt
+read-file-chunks-optional rt6010_activate /sys/class/leds/vibrator_nt/activate 128 64 /tmp/expose-control/rt6010-activate.txt
+read-file-chunks-optional rt6010_gain /sys/class/leds/vibrator_nt/gain 128 64 /tmp/expose-control/rt6010-gain.txt
+read-file-chunks-optional rt6010_play /sys/class/leds/vibrator_nt/play 128 64 /tmp/expose-control/rt6010-play.txt
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log done n-silver rt6010 stock config acquisition payload

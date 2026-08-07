@@ -12,8 +12,8 @@ read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
 optional:mount-debugfs debugfs /sys/kernel/debug
 
 # Preserve all prerequisites proven by the real-touch run. The inherited
-# acm-163 init has already loaded the base list, including exact-build
-# hapticdrv plus the appended exact-build QPNP vibrator-LDO discriminator.
+# acm-163 init has already loaded the base list, with hapticdrv replaced by the
+# module from N-SILVER's exact installed build. No QPNP fallback is appended.
 wait-path-required msm_drm_ready /sys/module/msm_drm 30
 wait-path-required drm_card0_ready /dev/dri/card0 30
 wait-path-required drm_panel_ready /sys/class/drm/card0-DSI-1 30
@@ -32,26 +32,44 @@ list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-contr
 kmsg-grep-optional focaltech_probe_before FTS 16384 100 /tmp/expose-control/kmsg-fts-before-touch.txt
 kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-before-touch.txt
 
-# Read-mostly haptic inventory precedes the only write. The Exact host itself
-# verifies the LED node's driver-module symlink, requires idle brightness 0,
-# and writes 1 for 20 ms then 0 after each authenticated counter acceptance.
+# Read-only haptic inventory precedes the only possible actuation. The exact
+# 357-byte stock config was acquired from N-SILVER vendor_a through a bounded,
+# read-only logical-partition mount and is embedded at hapticdrv's request path.
+# The native host independently verifies its length and SHA-256 before arming.
+# @ref LLP 0157#1-tappable-counter-with-haptic-feedback - accepted Exact taps
+# may play one stock RT6010 RAM waveform, followed by an explicit STOP ioctl.
 list-dir-optional hapticdrv_module /sys/module/hapticdrv 128 /tmp/expose-control/hapticdrv-module.txt
-list-dir-optional qpnp_vibrator_module /sys/module/leds_qpnp_vibrator_ldo 128 /tmp/expose-control/qpnp-vibrator-module.txt
 list-dir-optional led_class_before /sys/class/leds 256 /tmp/expose-control/led-class-before.txt
 list-dir-optional rt6010_driver /sys/bus/i2c/drivers/haptic_rt 128 /tmp/expose-control/rt6010-driver.txt
+list-dir-optional rt6010_device /sys/bus/i2c/devices/2-005f 256 /tmp/expose-control/rt6010-device.txt
+wait-path-required stock_haptic_config /lib/firmware/haptic_config.bin 5
+read-file-hex stock_haptic_config /lib/firmware/haptic_config.bin 512 48 /tmp/expose-control/haptic-config.bin
+wait-path-required rt6010_led_control /sys/class/leds/vibrator_nt 10
+wait-path-required rt6010_richtap_registration /sys/class/misc/aw86927_haptic/dev 10
+read-file rt6010_richtap_dev /sys/class/misc/aw86927_haptic/dev 64 /tmp/expose-control/rt6010-richtap-dev.txt
+create-rt6010-richtap-node rt6010_richtap
+wait-path-required rt6010_richtap_node /dev/aw86927_haptic 5
+readlink rt6010_led_device /sys/class/leds/vibrator_nt/device /tmp/expose-control/rt6010-led-device.txt 192
+readlink rt6010_led_module /sys/class/leds/vibrator_nt/device/driver/module /tmp/expose-control/rt6010-led-module.txt 192
+read-file-chunks-optional rt6010_index_before /sys/class/leds/vibrator_nt/index 128 64 /tmp/expose-control/rt6010-index-before.txt
+read-file-chunks-optional rt6010_duration_before /sys/class/leds/vibrator_nt/duration 128 64 /tmp/expose-control/rt6010-duration-before.txt
+read-file-chunks-optional rt6010_activate_before /sys/class/leds/vibrator_nt/activate 128 64 /tmp/expose-control/rt6010-activate-before.txt
+read-file-chunks-optional rt6010_gain_before /sys/class/leds/vibrator_nt/gain 128 64 /tmp/expose-control/rt6010-gain-before.txt
+read-file-chunks-optional rt6010_play_before /sys/class/leds/vibrator_nt/play 128 64 /tmp/expose-control/rt6010-play-before.txt
 kmsg-grep-optional haptic_probe_before ics_haptic 16384 120 /tmp/expose-control/kmsg-haptic-before-touch.txt
-kmsg-grep-optional qpnp_vibrator_before Vibrator_LDO 16384 80 /tmp/expose-control/kmsg-qpnp-vibrator-before-touch.txt
+kmsg-grep-optional haptic_config_before haptic_config 16384 80 /tmp/expose-control/kmsg-haptic-config-before-touch.txt
 
 # The UI is interactive immediately and stays up for five minutes. Repeated
 # real taps advance Exact's counter; the separate stage0 DONE control ends the
 # run cleanly without manufacturing an Exact action.
-optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 300 exposure-sans qpnp-vibrator-ldo
+optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 300 exposure-sans rt6010-stock-config
 read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
 read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
-read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 4096 120 /tmp/expose-control/exact-touch-output-readback.txt
+read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 120 /tmp/expose-control/exact-touch-output-readback.txt
 list-dir-optional led_class_after /sys/class/leds 256 /tmp/expose-control/led-class-after.txt
+read-file-chunks-optional rt6010_play_after /sys/class/leds/vibrator_nt/play 128 64 /tmp/expose-control/rt6010-play-after.txt
 kmsg-grep-optional haptic_probe_after ics_haptic 16384 160 /tmp/expose-control/kmsg-haptic-after-touch.txt
-kmsg-grep-optional qpnp_vibrator_after vibrator 16384 120 /tmp/expose-control/kmsg-qpnp-vibrator-after-touch.txt
+kmsg-grep-optional haptic_config_after haptic_config 16384 80 /tmp/expose-control/kmsg-haptic-config-after-touch.txt
 kmsg-grep-optional focaltech_probe_after FTS 16384 120 /tmp/expose-control/kmsg-fts-after-touch.txt
 kmsg-grep-optional regulator_force_after expose_sgm_force 16384 80 /tmp/expose-control/kmsg-sgm-force-after-touch.txt
 read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
