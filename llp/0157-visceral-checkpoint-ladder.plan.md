@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-06 (rung 1 complete; combined rungs 1b/2 attended artifact prepared)
+**Revised:** 2026-08-07 (rungs 1 and 2 complete; QPNP haptic shortcut physically rejected)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -103,7 +103,7 @@ person in the room sees.
 | --- | --- | --- | --- | --- |
 | 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
 | 1b | It clicks back | Device buzzes on the same tap | days | routine + attended run |
-| 2 | Real text, CPU-rasterized | Actual glyphs, not rectangles | days–week | routine |
+| 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up | Nothing's Glyph responds to Expose | days after inventory | routine + attended run |
 | 4 | Fling scroll at 120 Hz with real physics | A list tracks your finger and decelerates correctly | week–weeks | routine + attended run |
 | 5 | Wi-Fi | Device is on the network | weeks | routine |
@@ -146,18 +146,44 @@ discriminator. The selected actuator is an ICSense RT6010 at I2C address
 `0x5f`, driven by `hapticdrv.ko`; it does not expose evdev force feedback. The
 exact `2601281407` module is available. The same DT also describes a generic
 QPNP vibrator-LDO fallback whose exact-build module exposes a kernel LED-class
-brightness path, but whether that fallback is physically routed to the
-actuator is unproved.
+brightness path. The image-172 attended result below proves that successful
+writes to that fallback do not produce perceptible actuation on N-SILVER.
 
-**Rung 1b artifact prepared 2026-08-06.** The combined acm-163-derived image
-`bootimg-exactphone-n-silver-haptic-text-from-acm163-170` installs both
-exact-build haptic modules. After and only after the real tap is committed by
-Exact, the host attempts one bounded 20 ms QPNP LED-class pulse. It verifies
-the sysfs node belongs to `leds_qpnp_vibrator_ldo`, requires an idle zero
-readback before arming, and requires a zero stop readback. If the exact node is
-absent, it emits `haptic=unavailable` rather than claiming success. Rung 1b
-remains incomplete until the owner attends the run and physically feels a
-short click or buzz; a software `pulse-complete` marker alone is not credit.
+**The first rung 1b attended attempt did not reach the haptic action.** Image
+171 armed the exact QPNP driver path, but the owner's first touch landed
+outside the small Exact button. The old adapter treated that ordinary miss as
+terminal, removed the frame, and therefore never issued a haptic write. The
+absence of a felt buzz in that attempt is not a negative actuator result.
+
+**The second rung 1b attended attempt physically rejected the QPNP
+shortcut.** Image 172 installed both exact-build haptic modules. After and
+only after each real tap committed through Exact, the host attempted one
+bounded 20 ms QPNP LED-class pulse. It verified that the sysfs node belonged
+to `leds_qpnp_vibrator_ldo`, required idle zero before arming, and observed
+zero after every stop. Sixty-three taps committed and all 63 pulse writes
+reported complete, but the owner felt no haptics. Machine success at the
+sysfs boundary cannot overrule that physical negative. The intended RT6010
+path was not commanded, so rung 1b remains incomplete and its next action is
+the bounded native `hapticdrv` backend described in the driver findings.
+
+The retry UI is a stage0 usability envelope around the unchanged Exact action
+path: the complete 320×240 Exact frame is nearest-neighbor scaled 3× for the
+phone; DRM commits have no pre-input hold; off-target pointer downs are
+retryable and do not poison authenticated state; each accepted `fts_ts` tap
+dispatches the currently issued Exact handler and must receive a fresh
+authenticated counter projection; and the session stays live for five minutes.
+An orange, explicitly host-owned `DONE` control at the bottom ends the attended
+session without dispatching an Exact action. It is not represented as Exact UI
+or evidence that Exact produced a second handler.
+
+The attended stress run reached Count 63. The initial snapshot plus those 63
+deltas filled the reviewed 64-frame replay ceiling; attempting Count 64 made
+the overall diagnostic end failed even though the first 63 actions had each
+committed. The acm-163-derived image-173 successor finishes orderly at that
+ceiling. It also keeps one persistent evdev file and queues all pointer-downs
+from a read batch,
+instead of reopening `fts_ts` after every synchronous Exact/DRM transaction
+and dropping extra downs. There is no intentional tap debounce.
 
 ### 2. Real text
 
@@ -190,24 +216,29 @@ OpenType shaping, bidirectional layout, advanced ligatures, font fallback, or
 TrueType hint execution. It is suitable only for the rung's embedded,
 trusted-font Latin UI target and does not revise LLP 0006's eventual
 FreeType/HarfBuzz/Skia direction. Host specimens live under
-`docs/text-rasterization-samples/`. Rung 2 remains unobserved on a phone until
-an attended run shows that output on the panel.
+`docs/text-rasterization-samples/`.
 
-**Rung 2 artifact prepared 2026-08-06.** The same acm-163-derived image selects
+**Rung 2 completed 2026-08-06.** Image 171 selected
 `EXPOSE_TEXT_RASTERIZER=exposure-sans` for the Exact child and emits the
 selected mode plus embedded-font byte count before presenting Count:0. The
-attended runner checks the machine marker, while the owner still confirms the
-visible labels are ordinary curved glyphs. No phone was contacted during
-preparation.
+machine marker was present and the owner reported that `Count: 0` looked
+curved. The text was too small for comfortable use, which motivated the 3×
+phone composition above, but size does not negate the real-glyph observation.
 
 ### 3. Glyph
 
-Uninventoried. The repo shows only the product-level `GlyphPocketMode` sensor
-in `dumpsys sensorservice` output — no driver evidence. Included because the
-payoff-to-effort ratio is potentially excellent and it is uniquely Nothing: no
-generic Linux-phone demo can produce it. If the inventory shows a vendor
-userspace dependency rather than an LED or simple I2C device, drop it rather
-than growing it.
+Inventory now identifies two Awinic AW20144 I2C LED-matrix controllers at
+addresses `0x20` and `0x21`, both driven by `leds-aw20144.ko`. Each has 144 PWM
+slots, a functional LED-class whole-bank brightness control, and a direct
+frame-like brightness map. It is not a DRM framebuffer. Vendor userspace and
+the five external stock-effect files are unnecessary for the rung-3 success
+condition, which is only to make the Glyph visibly light and then turn it off.
+
+The next bounded experiment is to acquire the exact `2601281407` module,
+bind both clients, inventory their LED-class nodes, and write one conservative
+nonzero/zero level. If uniform brightness does not expose a useful visible
+segment, map one low-brightness slot at a time; do not expand the rung into
+Nothing animation reproduction or `/dev/led_strips` streaming.
 
 ### 4. Fling scroll
 

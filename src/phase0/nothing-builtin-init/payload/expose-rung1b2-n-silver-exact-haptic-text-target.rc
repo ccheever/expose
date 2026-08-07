@@ -34,7 +34,7 @@ kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-
 
 # Read-mostly haptic inventory precedes the only write. The Exact host itself
 # verifies the LED node's driver-module symlink, requires idle brightness 0,
-# and writes 1 for 20 ms then 0 only after authenticated Count:1 acceptance.
+# and writes 1 for 20 ms then 0 after each authenticated counter acceptance.
 list-dir-optional hapticdrv_module /sys/module/hapticdrv 128 /tmp/expose-control/hapticdrv-module.txt
 list-dir-optional qpnp_vibrator_module /sys/module/leds_qpnp_vibrator_ldo 128 /tmp/expose-control/qpnp-vibrator-module.txt
 list-dir-optional led_class_before /sys/class/leds 256 /tmp/expose-control/led-class-before.txt
@@ -42,10 +42,10 @@ list-dir-optional rt6010_driver /sys/bus/i2c/drivers/haptic_rt 128 /tmp/expose-c
 kmsg-grep-optional haptic_probe_before ics_haptic 16384 120 /tmp/expose-control/kmsg-haptic-before-touch.txt
 kmsg-grep-optional qpnp_vibrator_before Vibrator_LDO 16384 80 /tmp/expose-control/kmsg-qpnp-vibrator-before-touch.txt
 
-# One real tap drives both requested rungs: Exposure Sans is visible in Count:0
-# before the wait, then the accepted tap requests the conservative haptic pulse
-# immediately before the strict Count:1 DRM commit.
-optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 90 exposure-sans qpnp-vibrator-ldo
+# The UI is interactive immediately and stays up for five minutes. Repeated
+# real taps advance Exact's counter; the separate stage0 DONE control ends the
+# run cleanly without manufacturing an Exact action.
+optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 300 exposure-sans qpnp-vibrator-ldo
 read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
 read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
 read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 4096 120 /tmp/expose-control/exact-touch-output-readback.txt

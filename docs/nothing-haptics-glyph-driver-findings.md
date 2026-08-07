@@ -161,6 +161,24 @@ to an actuator on this product. It is a useful cheap-shortcut discriminator for
 an attended run, but the detailed `vibrator_nt` RT6010 node is the
 high-confidence intended Nothing haptics path.
 
+The 2026-08-06 image-171 attended run loaded both exact-build drivers and
+proved the QPNP path registered exactly one driver-verified LED node named
+`vibrator`; the host emitted `haptic=armed` with idle brightness zero. The
+owner’s touch missed the then-small Exact button, so the authenticated action
+never committed and the host correctly issued no brightness write. The owner
+felt no movement, but that is not a physical negative for either QPNP or
+RT6010 because neither was commanded in that attempt.
+
+The 2026-08-07 image-172 attended run closes that discriminator. Sixty-three
+genuine `fts_ts` actions committed and the QPNP path reported 63 complete
+20 ms brightness pulses with zero stop readback. The owner reported no felt
+haptics. This is a physical negative for the generic QPNP vibrator-LDO
+shortcut despite successful sysfs writes. It is not a negative for the
+intended RT6010 actuator path because the run did not send an RT6010 command.
+Rung 1b must proceed through a bounded native `hapticdrv` control rather than
+retrying the QPNP LED interface. Evidence is recorded in
+`docs/exact-drm-pixel-runs/20260807T071341Z-n-silver-multitap-haptic-text.md`.
+
 ### Dependency closure and supplier order
 
 `hapticdrv.ko` has no direct `.modinfo` dependency. The `hapticdrv` edge found
@@ -293,13 +311,13 @@ island is unnecessary for rung 1b itself.
 
 | Conclusion | Confidence | Limitation |
 |------------|------------|------------|
-| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding still awaits the attended run |
+| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding was observed; physical actuation still awaits the native backend |
 | RT6010 path is QUPv3 SE2 I2C `0x5f`, reset GPIO 30, IRQ GPIO 116 | High across the OTA and N-SILVER selected-entry artifacts | Assumes the retained `dtb_idx=2` / `dtbo_idx=49` selector remains active |
 | No separately managed regulator is described | High for inspected DT/module interface | Physical rail implementation is not determined |
 | RT6010 exposes no evdev force feedback | High for the OTA, recovery, and exact `2601281407` module copies | A userspace-created virtual input node would be a different mechanism |
 | Basic actuation need not use stock per-effect waveform files | Medium-high | Safe human-facing waveform and behavior without `haptic_config.bin` require an attended test |
-| Generic PMIC vibrator-LDO could be a cheap fallback | Low/unknown | DT and driver exist, but physical population/routing is not proven |
-| Rung 1b cost is moderate | Medium-high | Becomes complete cheaply if the prepared PMIC LED-class pulse moves the intended actuator; otherwise needs the narrow RT6010 backend |
+| Generic PMIC vibrator-LDO is not a physical fallback on N-SILVER | High for the attended image-172 path | Sysfs writes completed but the owner felt none of 63 pulses |
+| Rung 1b cost is moderate | High | The attended discriminator selected the narrow RT6010 backend |
 
 ## Q2 Observed Evidence — Glyph
 
@@ -430,20 +448,17 @@ deliver the tap trigger, but it cannot send `FF_RUMBLE` to the selected haptic
 driver. Schedule rung 1b as a separate moderate implementation:
 
 1. use the acquired exact-build `hapticdrv.ko` and its bus suppliers;
-2. inventory the bound RT6010 sysfs/misc nodes and the generic PMIC `vibrator`
-   LED-class node;
-3. test whether the generic PMIC node moves the intended actuator;
-4. otherwise add a narrow native RT6010 control backend; and
-5. validate one short waveform or a stock preset/config combination in an
+2. inventory the bound RT6010 sysfs/misc nodes;
+3. add a narrow native RT6010 control backend; and
+4. validate one short waveform or a stock preset/config combination in an
    attended run, then trigger it on the same rung-1 tap.
 
-The acm-163-derived artifact
-`bootimg-exactphone-n-silver-haptic-text-from-acm163-170` implements steps
-1–3 as one attended discriminator: it installs the exact-build RT6010 and QPNP
-fallback modules, inventories both interfaces, and attempts one 20 ms fallback
-pulse only after the genuine tap commits. It does not call the RT6010
+The acm-163-derived image-172 artifact completed the cheap discriminator. It
+installed the exact-build RT6010 and QPNP fallback modules and attempted one
+20 ms fallback pulse after each of 63 genuine Exact commits. All software
+writes completed, but the owner felt no movement. The QPNP branch is closed;
+the next implementation is RT6010-native. The run did not call the RT6010
 `activate=101` diagnostic, which forces an unsuitable five-second activation.
-A physical click still has to be observed.
 
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
@@ -482,16 +497,15 @@ Attended, read-mostly runtime collection:
 
 1. `ls -l /sys/bus/i2c/devices`, driver symlinks, and modaliases for
    `0-0020`, `0-0021`, and `2-005f` (bus numbers subject to runtime numbering).
-2. `ls -l /sys/class/leds`, each node's `name`, `max_brightness`, and driver
-   symlink; enumerate haptic sysfs attributes and `/dev` misc nodes without
-   writing them.
+2. Enumerate RT6010 sysfs attributes and `/dev` misc nodes without writing
+   them; for Glyph, collect each LED node's name, maximum, and driver symlink.
 3. `evtest --list-devices` plus `EVIOCGBIT(EV_FF)` for every input node, to
    confirm the static no-FF conclusion on the exact running build.
 4. Firmware-request and probe logs for `hapticdrv` and `leds-aw20144`, including
    missing-file errors and both chip IDs.
-5. One conservative PMIC-vibrator LED-class pulse. If it does not move the
-   intended actuator, one RT6010 pulse using either a known stock preset with
-   its exact config or a reviewed minimal waveform.
+5. One bounded RT6010 pulse using either a known stock preset with its exact
+   config or a reviewed minimal waveform. The PMIC LED-class alternative has
+   already produced a physical negative.
 6. Conservative nonzero/zero LED-class writes to both AW20144 instances, then
    a one-slot-at-a-time low-brightness frame probe to map visible Glyph
    segments.

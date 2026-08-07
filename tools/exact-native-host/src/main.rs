@@ -1,11 +1,15 @@
 //! Developer-only Exact → Expose pixel proof.
 
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(target_os = "linux")]
+use std::collections::VecDeque;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -24,19 +28,21 @@ use expose_backend_headless::{HeadlessBackend, TextRasterizer, EXPOSURE_SANS_EMB
 #[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
 use expose_exact_adapter::{
-    ActionReceipt, ActivationSource, AdapterReadback, AppOwnerId, CounterState, ExactAdapter,
-    Generation, HandlerId, Lifecycle, NodeKind, NormalizedActionDispatch, NormalizedDimension,
-    NormalizedDirection, NormalizedEdges, NormalizedFlexDirection, NormalizedNode,
-    NormalizedProjection, NormalizedSemanticNode, NormalizedStyle, NormalizedWritingMode,
-    Ownership, ProjectionStage, ProtocolFrameKind, ReplayFrame, RootId, SemanticAction,
-    SemanticRole, ViewId, Viewport, EXACT_COUNTER_COUNT_TEST_ID, EXACT_COUNTER_HANDLER_TEST_ID,
-    EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
+    ActionReceipt, ActivationSource, AdapterError, AdapterReadback, AppOwnerId, CounterState,
+    ExactAdapter, Generation, HandlerId, Lifecycle, NodeKind, NormalizedActionDispatch,
+    NormalizedDimension, NormalizedDirection, NormalizedEdges, NormalizedFlexDirection,
+    NormalizedNode, NormalizedProjection, NormalizedSemanticNode, NormalizedStyle,
+    NormalizedWritingMode, Ownership, ProjectionStage, ProtocolFrameKind, ReplayFrame, RootId,
+    SemanticAction, SemanticRole, ViewId, Viewport, EXACT_COUNTER_COUNT_TEST_ID,
+    EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID,
+    MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
 };
 use expose_input::{InputEvent, PointerEvent, PointerPhase};
 #[cfg(target_os = "linux")]
 use expose_input_evdev::{
     discover_evdev_by_name, parse_boolean_flag, parse_touch_wait_seconds, AbsoluteAxis,
-    EvdevDecoder, EvdevDevice, ReadBatch, TargetViewport, TouchTransformConfig,
+    EvdevDecoder, EvdevDevice, EvdevReader, RawAxisRange, ReadBatch, TargetViewport,
+    TouchTransformConfig,
     TouchWaitDiagnostics, TransformOptions,
 };
 use expose_scene::backend::{Frame, RenderBackend};
@@ -64,6 +70,14 @@ const QPNP_VIBRATOR_LDO_MODE: &str = "qpnp-vibrator-ldo";
 const QPNP_VIBRATOR_LDO_MODULE: &str = "leds_qpnp_vibrator_ldo";
 #[cfg(target_os = "linux")]
 const QPNP_VIBRATOR_PULSE_MS: u64 = 20;
+// @ref LLP 0157#2-real-text — the stage0 phone composition is deliberately
+// large enough to read and tap while preserving Exact's logical geometry.
+const STAGE0_PHONE_SCALE: u32 = 3;
+const STAGE0_ATTENDED_SECONDS: u64 = 5 * 60;
+const STAGE0_DONE_X: u32 = 92;
+const STAGE0_DONE_Y: u32 = 184;
+const STAGE0_DONE_WIDTH: u32 = 136;
+const STAGE0_DONE_HEIGHT: u32 = 44;
 #[cfg(target_os = "linux")]
 const TOUCH_SWAP_AXES_ENV: &str = "EXPOSE_TOUCH_SWAP_AXES";
 #[cfg(target_os = "linux")]
@@ -363,6 +377,7 @@ struct DrmProof {
     capture_dir: Option<PathBuf>,
     writeback_enabled: bool,
     hold_seconds: u64,
+    scale: u32,
 }
 
 #[cfg(target_os = "linux")]
@@ -431,9 +446,15 @@ impl DrmProof {
                 format!("cannot create DRM capture directory {capture_dir}: {error}")
             })?;
         }
+        let scale = if require_phone_route {
+            STAGE0_PHONE_SCALE
+        } else {
+            1
+        };
+        let hold_seconds = if require_phone_route { 0 } else { hold_seconds };
         match writeback {
             Some(writeback) => println!(
-                "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} writeback={} exact_viewport={}x{} hold_seconds={hold_seconds}",
+                "Exact DRM proof node={node} mode={}x{} connector={} crtc={} plane={} writeback={} exact_viewport={}x{} scale={scale} hold_seconds={hold_seconds}",
                 route.width(),
                 route.height(),
                 route.connector_id(),
@@ -444,7 +465,7 @@ impl DrmProof {
                 HEIGHT,
             ),
             None => println!(
-                "Exact DRM presentation node={node} mode={}x{} connector={} crtc={} plane={} writeback=disabled exact_viewport={}x{} hold_seconds={hold_seconds}",
+                "Exact DRM presentation node={node} mode={}x{} connector={} crtc={} plane={} writeback=disabled exact_viewport={}x{} scale={scale} hold_seconds={hold_seconds}",
                 route.width(),
                 route.height(),
                 route.connector_id(),
@@ -459,6 +480,7 @@ impl DrmProof {
             capture_dir: capture_dir.map(PathBuf::from),
             writeback_enabled: writeback.is_some(),
             hold_seconds,
+            scale,
         })
     }
 
@@ -474,12 +496,17 @@ impl DrmProof {
             source,
             presenter.config().mode_width(),
             presenter.config().mode_height(),
+            self.scale,
         )?;
         let expected = prepare_xrgb8888(presenter.config(), &scanout)
             .map_err(|error| format!("DRM XR24 preparation failed: {error}"))?;
         emit_stage0_marker(&format!(
-            "frame={label} atomic_submit=begin viewport={}x{} offset={offset_x},{offset_y}",
-            source.width, source.height,
+            "frame={label} atomic_submit=begin viewport={}x{} logical={}x{} scale={} offset={offset_x},{offset_y}",
+            source.width * self.scale,
+            source.height * self.scale,
+            source.width,
+            source.height,
+            self.scale,
         ));
         if let Err(error) = presenter.present(&scanout) {
             emit_stage0_marker(&format!(
@@ -613,6 +640,9 @@ fn emit_stage0_marker(message: &str) {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
+fn emit_stage0_marker(_message: &str) {}
+
 #[cfg(target_os = "linux")]
 impl DrmFrameProof for DrmProof {
     fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
@@ -629,35 +659,57 @@ impl DrmFrameProof for DrmProof {
         TargetViewport::centered(
             mode_width as f32,
             mode_height as f32,
-            source.width as f32,
-            source.height as f32,
+            (source.width * self.scale) as f32,
+            (source.height * self.scale) as f32,
         )
         .map_err(|error| format!("invalid centered DRM touch viewport: {error}"))
     }
 }
 
 #[cfg(target_os = "linux")]
-fn centered_letterbox(source: &Frame, width: u32, height: u32) -> Result<(Frame, u32, u32)> {
-    if source.width > width || source.height > height {
+fn centered_letterbox(
+    source: &Frame,
+    width: u32,
+    height: u32,
+    scale: u32,
+) -> Result<(Frame, u32, u32)> {
+    if scale == 0 {
+        return Err("Exact DRM scale must be nonzero".into());
+    }
+    let scaled_width = source
+        .width
+        .checked_mul(scale)
+        .ok_or_else(|| "Exact scaled width overflowed".to_owned())?;
+    let scaled_height = source
+        .height
+        .checked_mul(scale)
+        .ok_or_else(|| "Exact scaled height overflowed".to_owned())?;
+    if scaled_width > width || scaled_height > height {
         return Err(format!(
-            "Exact {}x{} frame does not fit DRM mode {width}x{height}",
-            source.width, source.height
+            "Exact {}x{} frame at {scale}x does not fit DRM mode {width}x{height}",
+            source.width, source.height,
         ));
     }
-    let offset_x = (width - source.width) / 2;
-    let offset_y = (height - source.height) / 2;
+    let offset_x = (width - scaled_width) / 2;
+    let offset_y = (height - scaled_height) / 2;
     let mut scanout = Frame::new(width, height);
     for pixel in scanout.pixels.chunks_exact_mut(4) {
         pixel[3] = 0xff;
     }
-    let source_stride = source.width as usize * 4;
     let destination_stride = width as usize * 4;
-    for row in 0..source.height as usize {
-        let source_start = row * source_stride;
-        let destination_start =
-            (offset_y as usize + row) * destination_stride + offset_x as usize * 4;
-        scanout.pixels[destination_start..destination_start + source_stride]
-            .copy_from_slice(&source.pixels[source_start..source_start + source_stride]);
+    for source_y in 0..source.height as usize {
+        for source_x in 0..source.width as usize {
+            let source_start = (source_y * source.width as usize + source_x) * 4;
+            let pixel = &source.pixels[source_start..source_start + 4];
+            for scale_y in 0..scale as usize {
+                let destination_y = offset_y as usize + source_y * scale as usize + scale_y;
+                for scale_x in 0..scale as usize {
+                    let destination_x = offset_x as usize + source_x * scale as usize + scale_x;
+                    let destination_start = destination_y * destination_stride + destination_x * 4;
+                    scanout.pixels[destination_start..destination_start + 4].copy_from_slice(pixel);
+                }
+            }
+        }
     }
     Ok((scanout, offset_x, offset_y))
 }
@@ -730,8 +782,8 @@ fn parse_stage0_hold(value: &str) -> Result<u64> {
     let seconds = value
         .parse::<u64>()
         .map_err(|_| "stage0 DRM hold must be an integer".to_owned())?;
-    if !(45..=120).contains(&seconds) {
-        return Err("stage0 DRM hold must be between 45 and 120 seconds".into());
+    if seconds > 120 {
+        return Err("stage0 DRM hold must be between 0 and 120 seconds".into());
     }
     Ok(seconds)
 }
@@ -747,13 +799,6 @@ fn touch_wait_seconds() -> Result<u64> {
     let value = env::var_os(TOUCH_WAIT_SECONDS_ENV);
     parse_touch_wait_seconds(value.as_deref())
         .map_err(|error| format!("{TOUCH_WAIT_SECONDS_ENV} {error}"))
-}
-
-#[cfg(target_os = "linux")]
-fn touch_timeout_failure(diagnostics: &TouchWaitDiagnostics, started: Instant) -> String {
-    let marker = diagnostics.timeout_marker(started.elapsed());
-    emit_stage0_marker(&marker);
-    format!("touch evdev wait timed out; {marker}")
 }
 
 // The selected RT6010 path has no evdev force-feedback node. Rung 1b starts
@@ -773,10 +818,7 @@ enum Stage0Haptic {
     Armed {
         led_name: String,
         brightness_path: PathBuf,
-    },
-    PulseComplete {
-        led_name: String,
-        brightness_path: PathBuf,
+        pulse_count: u32,
     },
 }
 
@@ -877,6 +919,7 @@ impl Stage0Haptic {
         Ok(Self::Armed {
             led_name,
             brightness_path,
+            pulse_count: 0,
         })
     }
 
@@ -884,6 +927,7 @@ impl Stage0Haptic {
         let Self::Armed {
             led_name,
             brightness_path,
+            pulse_count,
         } = self
         else {
             return Ok(());
@@ -906,14 +950,14 @@ impl Stage0Haptic {
             ));
         }
 
+        *pulse_count = pulse_count
+            .checked_add(1)
+            .ok_or_else(|| "QPNP vibrator pulse count overflowed".to_owned())?;
         emit_stage0_marker(&format!(
-            "haptic=pulse-complete mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1 stop_readback=0",
+            "haptic=pulse-complete mode={QPNP_VIBRATOR_LDO_MODE} led={} pulse_index={} pulse_ms={QPNP_VIBRATOR_PULSE_MS} brightness=1 stop_readback=0",
             compact_marker_text(led_name),
+            *pulse_count,
         ));
-        *self = Self::PulseComplete {
-            led_name: led_name.clone(),
-            brightness_path: brightness_path.clone(),
-        };
         Ok(())
     }
 
@@ -928,24 +972,16 @@ impl Stage0Haptic {
             Self::Armed {
                 led_name,
                 brightness_path,
+                pulse_count,
             } => json!({
+                "brightness": (*pulse_count != 0).then_some(1),
                 "brightness_path": brightness_path,
                 "led_name": led_name,
                 "mode": QPNP_VIBRATOR_LDO_MODE,
+                "pulse_count": pulse_count,
                 "pulse_ms": QPNP_VIBRATOR_PULSE_MS,
-                "status": "armed-no-pulse"
-            }),
-            Self::PulseComplete {
-                led_name,
-                brightness_path,
-            } => json!({
-                "brightness": 1,
-                "brightness_path": brightness_path,
-                "led_name": led_name,
-                "mode": QPNP_VIBRATOR_LDO_MODE,
-                "pulse_ms": QPNP_VIBRATOR_PULSE_MS,
-                "status": "pulse-complete",
-                "stop_readback": 0
+                "status": if *pulse_count == 0 { "armed-no-pulse" } else { "pulse-complete" },
+                "stop_readback": (*pulse_count != 0).then_some(0)
             }),
         }
     }
@@ -971,129 +1007,168 @@ impl Stage0Haptic {
 }
 
 #[cfg(target_os = "linux")]
-fn read_real_touch_down(
+struct RealTouchStream {
     path: PathBuf,
-    drm: Option<&dyn DrmFrameProof>,
-    source: &Frame,
-) -> Result<InputEvent> {
-    let device = EvdevDevice::open(&path)
-        .map_err(|error| format!("cannot open touch evdev {}: {error}", path.display()))?;
-    let raw_x = device
-        .query_axis_range(AbsoluteAxis::MultitouchX)
-        .map_err(|error| {
-            format!(
-                "cannot query ABS_MT_POSITION_X range from {}: {error}",
-                path.display()
-            )
-        })?;
-    let raw_y = device
-        .query_axis_range(AbsoluteAxis::MultitouchY)
-        .map_err(|error| {
-            format!(
-                "cannot query ABS_MT_POSITION_Y range from {}: {error}",
-                path.display()
-            )
-        })?;
-    let options = TransformOptions {
-        swap_axes: touch_transform_flag(TOUCH_SWAP_AXES_ENV)?,
-        invert_x: touch_transform_flag(TOUCH_INVERT_X_ENV)?,
-        invert_y: touch_transform_flag(TOUCH_INVERT_Y_ENV)?,
-    };
-    let viewport = drm.map(|proof| proof.touch_viewport(source)).transpose()?;
-    let transform = TouchTransformConfig {
-        raw_x,
-        raw_y,
-        logical_width: WIDTH as f32,
-        logical_height: HEIGHT as f32,
-        options,
-        viewport,
-    }
-    .build()
-    .map_err(|error| format!("invalid touch coordinate transform: {error}"))?;
-    let wait_seconds = touch_wait_seconds()?;
-    let wait_limit = Duration::from_secs(wait_seconds);
-    let mut reader = device.into_reader(EvdevDecoder::new(transform));
-    emit_stage0_marker(&format!(
-        "touch=waiting evdev={} wait_seconds={} raw_x={}..{} raw_y={}..{} swap_axes={} invert_x={} invert_y={}",
-        compact_marker_text(&path.display().to_string()),
-        wait_seconds,
-        raw_x.min,
-        raw_x.max,
-        raw_y.min,
-        raw_y.max,
-        options.swap_axes,
-        options.invert_x,
-        options.invert_y,
-    ));
+    reader: EvdevReader<fs::File>,
+    raw_x: RawAxisRange,
+    raw_y: RawAxisRange,
+    options: TransformOptions,
+    pending_downs: VecDeque<PointerEvent>,
+}
 
-    let started = Instant::now();
-    let deadline = started
-        .checked_add(wait_limit)
-        .ok_or_else(|| "touch wait deadline overflowed".to_owned())?;
-    let mut diagnostics = TouchWaitDiagnostics::default();
-    loop {
-        let mut pointer_down = None;
-        let batch = match reader.read_once_until(deadline, |event| {
-            if diagnostics.observe_pointer_event(event, WIDTH as f32, HEIGHT as f32)
-                && pointer_down.is_none()
-            {
-                pointer_down = Some(event);
-            }
-        }) {
-            Ok(batch) => batch,
-            Err(error) if error.kind() == io::ErrorKind::TimedOut => {
-                return Err(touch_timeout_failure(&diagnostics, started));
-            }
-            Err(error) => return Err(format!("touch evdev wait/read failed: {error}")),
+#[cfg(target_os = "linux")]
+impl RealTouchStream {
+    fn open(
+        path: PathBuf,
+        drm: Option<&dyn DrmFrameProof>,
+        source: &Frame,
+    ) -> Result<Self> {
+        let device = EvdevDevice::open(&path)
+            .map_err(|error| format!("cannot open touch evdev {}: {error}", path.display()))?;
+        let raw_x = device
+            .query_axis_range(AbsoluteAxis::MultitouchX)
+            .map_err(|error| {
+                format!(
+                    "cannot query ABS_MT_POSITION_X range from {}: {error}",
+                    path.display()
+                )
+            })?;
+        let raw_y = device
+            .query_axis_range(AbsoluteAxis::MultitouchY)
+            .map_err(|error| {
+                format!(
+                    "cannot query ABS_MT_POSITION_Y range from {}: {error}",
+                    path.display()
+                )
+            })?;
+        let options = TransformOptions {
+            swap_axes: touch_transform_flag(TOUCH_SWAP_AXES_ENV)?,
+            invert_x: touch_transform_flag(TOUCH_INVERT_X_ENV)?,
+            invert_y: touch_transform_flag(TOUCH_INVERT_Y_ENV)?,
         };
-        match batch {
-            ReadBatch::Data(summary) => {
-                diagnostics.observe_feed(summary);
-                if summary.resync_required {
-                    if !reader.stream().decoder().can_resynchronize() {
+        let viewport = drm.map(|proof| proof.touch_viewport(source)).transpose()?;
+        let transform = TouchTransformConfig {
+            raw_x,
+            raw_y,
+            logical_width: WIDTH as f32,
+            logical_height: HEIGHT as f32,
+            options,
+            viewport,
+        }
+        .build()
+        .map_err(|error| format!("invalid touch coordinate transform: {error}"))?;
+        Ok(Self {
+            path,
+            reader: device.into_reader(EvdevDecoder::new(transform)),
+            raw_x,
+            raw_y,
+            options,
+            pending_downs: VecDeque::new(),
+        })
+    }
+
+    fn read_down(&mut self, wait_limit: Duration) -> Result<Option<InputEvent>> {
+        if let Some(pointer) = self.pending_downs.pop_front() {
+            emit_stage0_marker(&format!(
+                "touch=down logical_x={:.3} logical_y={:.3} source=queued queued_remaining={}",
+                pointer.x,
+                pointer.y,
+                self.pending_downs.len(),
+            ));
+            return Ok(Some(InputEvent::Pointer(pointer)));
+        }
+
+        emit_stage0_marker(&format!(
+            "touch=waiting evdev={} wait_seconds={} raw_x={}..{} raw_y={}..{} swap_axes={} invert_x={} invert_y={}",
+            compact_marker_text(&self.path.display().to_string()),
+            wait_limit.as_secs(),
+            self.raw_x.min,
+            self.raw_x.max,
+            self.raw_y.min,
+            self.raw_y.max,
+            self.options.swap_axes,
+            self.options.invert_x,
+            self.options.invert_y,
+        ));
+
+        let started = Instant::now();
+        let deadline = started
+            .checked_add(wait_limit)
+            .ok_or_else(|| "touch wait deadline overflowed".to_owned())?;
+        let mut diagnostics = TouchWaitDiagnostics::default();
+        loop {
+            let batch = match self.reader.read_once_until(deadline, |event| {
+                if diagnostics.observe_pointer_event(event, WIDTH as f32, HEIGHT as f32) {
+                    self.pending_downs.push_back(event);
+                }
+            }) {
+                Ok(batch) => batch,
+                Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                    let marker = diagnostics.timeout_marker(started.elapsed());
+                    emit_stage0_marker(&marker);
+                    return Ok(None);
+                }
+                Err(error) => return Err(format!("touch evdev wait/read failed: {error}")),
+            };
+            match batch {
+                ReadBatch::Data(summary) => {
+                    diagnostics.observe_feed(summary);
+                    if summary.resync_required {
+                        self.pending_downs.clear();
+                        if !self.reader.stream().decoder().can_resynchronize() {
+                            continue;
+                        }
+                        let active_contacts =
+                            match self.reader.resynchronize_from_device_until(deadline) {
+                                Ok(active_contacts) => active_contacts,
+                                Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                                    let marker = diagnostics.timeout_marker(started.elapsed());
+                                    emit_stage0_marker(&marker);
+                                    return Ok(None);
+                                }
+                                Err(error) => {
+                                    return Err(format!(
+                                        "touch evdev SYN_DROPPED resync failed: {error}"
+                                    ));
+                                }
+                            };
+                        diagnostics.observe_resynchronization(active_contacts);
+                        emit_stage0_marker(&format!(
+                            "touch=resynchronized active_contacts={active_contacts}",
+                        ));
                         continue;
                     }
-                    let active_contacts = match reader.resynchronize_from_device_until(deadline) {
-                        Ok(active_contacts) => active_contacts,
-                        Err(error) if error.kind() == io::ErrorKind::TimedOut => {
-                            return Err(touch_timeout_failure(&diagnostics, started));
-                        }
-                        Err(error) => {
-                            return Err(format!("touch evdev SYN_DROPPED resync failed: {error}"));
-                        }
-                    };
-                    diagnostics.observe_resynchronization(active_contacts);
-                    emit_stage0_marker(&format!(
-                        "touch=resynchronized active_contacts={active_contacts}",
-                    ));
-                    continue;
+                    if summary.protocol_a_fallback {
+                        emit_stage0_marker(
+                            "touch=protocol-a-fallback primary_contact=first-reported",
+                        );
+                    }
+                    if summary.malformed_events != 0 {
+                        emit_stage0_marker(&format!(
+                            "touch=malformed-events count={} total={} action=ignored",
+                            summary.malformed_events, diagnostics.malformed_events,
+                        ));
+                    }
                 }
-                if summary.protocol_a_fallback {
-                    emit_stage0_marker("touch=protocol-a-fallback primary_contact=first-reported");
-                }
-                if summary.malformed_events != 0 {
-                    emit_stage0_marker(&format!(
-                        "touch=malformed-events count={} total={} action=ignored",
-                        summary.malformed_events, diagnostics.malformed_events,
-                    ));
+                ReadBatch::EndOfFile { trailing_bytes } => {
+                    return Err(if trailing_bytes == 0 {
+                        "touch evdev reached EOF before a pointer-down frame".into()
+                    } else {
+                        format!(
+                            "touch evdev reached EOF with {trailing_bytes} byte(s) of a partial input_event"
+                        )
+                    });
                 }
             }
-            ReadBatch::EndOfFile { trailing_bytes } => {
-                return Err(if trailing_bytes == 0 {
-                    "touch evdev reached EOF before a pointer-down frame".into()
-                } else {
-                    format!(
-                        "touch evdev reached EOF with {trailing_bytes} byte(s) of a partial input_event"
-                    )
-                });
+            if let Some(pointer) = self.pending_downs.pop_front() {
+                emit_stage0_marker(&format!(
+                    "touch=down logical_x={:.3} logical_y={:.3} source=live queued_remaining={}",
+                    pointer.x,
+                    pointer.y,
+                    self.pending_downs.len(),
+                ));
+                return Ok(Some(InputEvent::Pointer(pointer)));
             }
-        }
-        if let Some(pointer) = pointer_down {
-            emit_stage0_marker(&format!(
-                "touch=down logical_x={:.3} logical_y={:.3}",
-                pointer.x, pointer.y,
-            ));
-            return Ok(InputEvent::Pointer(pointer));
         }
     }
 }
@@ -1103,8 +1178,105 @@ fn read_real_touch_down(
     _path: PathBuf,
     _drm: Option<&dyn DrmFrameProof>,
     _source: &Frame,
-) -> Result<InputEvent> {
+    _wait_limit: Duration,
+) -> Result<Option<InputEvent>> {
     Err("EXPOSE_TOUCH_EVDEV is available only on Linux".into())
+}
+
+fn stage0_done_rect() -> Rect {
+    Rect::new(
+        STAGE0_DONE_X as f32,
+        STAGE0_DONE_Y as f32,
+        STAGE0_DONE_WIDTH as f32,
+        STAGE0_DONE_HEIGHT as f32,
+    )
+}
+
+// This is an explicitly host-owned attended-run control, not an Exact node.
+// It terminates the stage0 session and never manufactures a product action.
+// @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the genuine Exact
+// Increment path remains receipt-gated while ordinary misses remain retryable.
+fn stage0_frame_with_done(source: &Frame, enabled: bool) -> Frame {
+    if !enabled {
+        return source.clone();
+    }
+    let mut frame = source.clone();
+    fill_frame_rect(
+        &mut frame,
+        STAGE0_DONE_X,
+        STAGE0_DONE_Y,
+        STAGE0_DONE_WIDTH,
+        STAGE0_DONE_HEIGHT,
+        [245, 158, 11, 255],
+    );
+    for inset in 0..2 {
+        stroke_frame_rect(
+            &mut frame,
+            STAGE0_DONE_X + inset,
+            STAGE0_DONE_Y + inset,
+            STAGE0_DONE_WIDTH - inset * 2,
+            STAGE0_DONE_HEIGHT - inset * 2,
+            [255, 255, 255, 255],
+        );
+    }
+    const DONE: [[u8; 7]; 4] = [
+        [
+            0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110,
+        ],
+        [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        [
+            0b10001, 0b11001, 0b11001, 0b10101, 0b10011, 0b10011, 0b10001,
+        ],
+        [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
+        ],
+    ];
+    const GLYPH_SCALE: u32 = 4;
+    const GLYPH_ADVANCE: u32 = 6 * GLYPH_SCALE;
+    let label_width = GLYPH_ADVANCE * DONE.len() as u32 - GLYPH_SCALE;
+    let label_x = STAGE0_DONE_X + (STAGE0_DONE_WIDTH - label_width) / 2;
+    let label_y = STAGE0_DONE_Y + (STAGE0_DONE_HEIGHT - 7 * GLYPH_SCALE) / 2;
+    for (glyph_index, rows) in DONE.iter().enumerate() {
+        for (row, bits) in rows.iter().enumerate() {
+            for column in 0..5u32 {
+                if bits & (1 << (4 - column)) == 0 {
+                    continue;
+                }
+                fill_frame_rect(
+                    &mut frame,
+                    label_x + glyph_index as u32 * GLYPH_ADVANCE + column * GLYPH_SCALE,
+                    label_y + row as u32 * GLYPH_SCALE,
+                    GLYPH_SCALE,
+                    GLYPH_SCALE,
+                    [17, 24, 39, 255],
+                );
+            }
+        }
+    }
+    frame
+}
+
+fn fill_frame_rect(frame: &mut Frame, x: u32, y: u32, width: u32, height: u32, color: [u8; 4]) {
+    let max_x = x.saturating_add(width).min(frame.width);
+    let max_y = y.saturating_add(height).min(frame.height);
+    for pixel_y in y.min(frame.height)..max_y {
+        for pixel_x in x.min(frame.width)..max_x {
+            let start = (pixel_y as usize * frame.width as usize + pixel_x as usize) * 4;
+            frame.pixels[start..start + 4].copy_from_slice(&color);
+        }
+    }
+}
+
+fn stroke_frame_rect(frame: &mut Frame, x: u32, y: u32, width: u32, height: u32, color: [u8; 4]) {
+    if width == 0 || height == 0 {
+        return;
+    }
+    fill_frame_rect(frame, x, y, width, 1, color);
+    fill_frame_rect(frame, x, y + height - 1, width, 1, color);
+    fill_frame_rect(frame, x, y, 1, height, color);
+    fill_frame_rect(frame, x + width - 1, y, 1, height, color);
 }
 
 #[cfg(not(target_env = "musl"))]
@@ -1145,7 +1317,7 @@ fn run_self_checks() -> Result<()> {
     checks.push("positive-ready-allowlist");
     require_counter_operations(
         &counter_interactive_operation_fixture(),
-        CounterFrame::Interactive,
+        CounterFrame::Interactive(1),
         HANDLER_ID,
     )
     .map_err(|error| format!("positive interactive allowlist self-check failed: {error}"))?;
@@ -1390,7 +1562,11 @@ fn run_self_checks() -> Result<()> {
     };
     require_self_check_rejection(
         "unsupported layout",
-        require_counter_operations(&unsupported_layout, CounterFrame::Interactive, HANDLER_ID),
+        require_counter_operations(
+            &unsupported_layout,
+            CounterFrame::Interactive(1),
+            HANDLER_ID,
+        ),
     )?;
     checks.push("unsupported-layout");
 
@@ -2622,8 +2798,9 @@ fn run_automated_transaction(
         .accept_projection(initial.acceptance_token())
         .map_err(|error| format!("initial Exact acceptance failed: {error}"))?;
 
-    let initial_frame = require_backend_parity_frame(adapter)?;
-    let initial_hash = initial_frame.sha256_hex();
+    let initial_exact_frame = require_backend_parity_frame(adapter)?;
+    let initial_hash = initial_exact_frame.sha256_hex();
+    let initial_frame = stage0_frame_with_done(&initial_exact_frame, stage0_noncredit);
     if let Some(proof) = drm.as_deref_mut() {
         proof.present_and_prove("count-0", &initial_frame)?;
     }
@@ -2632,124 +2809,253 @@ fn run_automated_transaction(
         .ok_or_else(|| "initial semantics disappeared after publication".to_owned())?
         .dump();
 
-    let button = initial_candidate.button_rect;
-    let input = match env::var_os(TOUCH_EVDEV_ENV) {
-        Some(path) => read_real_touch_down(PathBuf::from(path), drm.as_deref(), &initial_frame)?,
-        None => {
-            #[cfg(target_os = "linux")]
-            if let Some(expected_name) = env::var_os(TOUCH_EVDEV_NAME_ENV) {
-                let expected_name = expected_name
-                    .to_str()
-                    .ok_or_else(|| format!("{TOUCH_EVDEV_NAME_ENV} is not valid UTF-8"))?;
-                let discovered = discover_evdev_by_name(
-                    std::path::Path::new("/sys/class/input"),
-                    std::path::Path::new("/dev/input"),
-                    expected_name,
-                )
-                .map_err(|error| {
-                    format!("cannot resolve {TOUCH_EVDEV_NAME_ENV}={expected_name:?}: {error}")
-                })?;
-                emit_stage0_marker(&format!(
-                    "touch=discovered device_name={} evdev={}",
-                    compact_marker_text(&discovered.device_name),
-                    compact_marker_text(&discovered.path.display().to_string()),
-                ));
-                read_real_touch_down(discovered.path, drm.as_deref(), &initial_frame)?
-            } else {
-                InputEvent::Pointer(PointerEvent {
-                    x: button.x + button.w / 2.0,
-                    y: button.y + button.h / 2.0,
-                    phase: PointerPhase::Down,
-                })
-            }
-            #[cfg(not(target_os = "linux"))]
-            {
-                InputEvent::Pointer(PointerEvent {
-                    x: button.x + button.w / 2.0,
-                    y: button.y + button.h / 2.0,
-                    phase: PointerPhase::Down,
-                })
-            }
+    #[allow(unused_mut)]
+    let mut touch_path = env::var_os(TOUCH_EVDEV_ENV).map(PathBuf::from);
+    #[cfg(target_os = "linux")]
+    if touch_path.is_none() {
+        if let Some(expected_name) = env::var_os(TOUCH_EVDEV_NAME_ENV) {
+            let expected_name = expected_name
+                .to_str()
+                .ok_or_else(|| format!("{TOUCH_EVDEV_NAME_ENV} is not valid UTF-8"))?;
+            let discovered = discover_evdev_by_name(
+                Path::new("/sys/class/input"),
+                Path::new("/dev/input"),
+                expected_name,
+            )
+            .map_err(|error| {
+                format!("cannot resolve {TOUCH_EVDEV_NAME_ENV}={expected_name:?}: {error}")
+            })?;
+            emit_stage0_marker(&format!(
+                "touch=discovered device_name={} evdev={}",
+                compact_marker_text(&discovered.device_name),
+                compact_marker_text(&discovered.path.display().to_string()),
+            ));
+            touch_path = Some(discovered.path);
         }
+    }
+    let real_touch = touch_path.is_some();
+    #[cfg(target_os = "linux")]
+    let wait_seconds = if stage0_noncredit {
+        STAGE0_ATTENDED_SECONDS
+    } else {
+        touch_wait_seconds()?
     };
-    let intent = adapter
-        .begin_pointer_activation(input)
-        .map_err(|error| format!("Expose pointer routing failed: {error}"))?;
-    let issued_handler = initial
-        .handler(EXACT_COUNTER_HANDLER_TEST_ID)
-        .cloned()
-        .ok_or_else(|| "initial Exact projection omitted its increment handler".to_owned())?;
-    if issued_handler.handler_id() != intent.handler().0 {
-        return Err("Expose-routed handler differs from Exact-issued handler".into());
-    }
-    let exact_dispatch = exact
-        .dispatch_action(ExternalRootAction::new(
-            EXACT_COUNTER_ROOT_ID,
-            intent.ownership().generation.0,
-            issued_handler,
-            intent.correlation_id(),
-            Instant::now() + Duration::from_secs(10),
-        ))
-        .map_err(|error| format!("Exact action dispatch failed: {error}"))?;
-    let dispatch = NormalizedActionDispatch {
-        root_id: exact_dispatch.root_id,
-        generation: exact_dispatch.generation,
-        test_id: exact_dispatch.test_id,
-        handler_id: exact_dispatch.handler_id,
-        handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
-        correlation_id: exact_dispatch.correlation_id,
-        host_sequence: exact_dispatch.host_sequence,
-    };
-    adapter
-        .mark_dispatched(&intent, dispatch.clone())
-        .map_err(|error| format!("dispatch binding failed: {error}"))?;
-
-    let update = exact
-        .receive_projection()
-        .map_err(|error| format!("Exact update receive failed: {error}"))?;
-    let update_candidate =
-        normalize_projection(SESSION_A_OWNER, &initial_candidate.frames, &update)?;
-    if update_candidate.projection.ownership != SESSION_A_OWNER
-        || update_candidate.projection.state != CounterState::Count1
-    {
-        return Err("automated update crossed session identity or state".into());
-    }
-    let update_projection_identity = update_candidate.projection_identity.clone();
-    let update_exact_semantics = update_candidate.exact_semantics.clone();
-    let staged = adapter
-        .stage_update(update_candidate.projection, update_candidate.frames.clone())
-        .map_err(|error| format!("receipt-gated update stage failed: {error}"))?;
-    let receipt = staged.receipt().clone();
-    if receipt.host_sequence != dispatch.host_sequence
-        || receipt.acknowledged_host_sequence < dispatch.host_sequence
-    {
-        return Err("authenticated update did not receipt the dispatched host sequence".into());
+    #[cfg(not(target_os = "linux"))]
+    let wait_seconds = STAGE0_ATTENDED_SECONDS;
+    let deadline = Instant::now()
+        .checked_add(Duration::from_secs(wait_seconds))
+        .ok_or_else(|| "attended session deadline overflowed".to_owned())?;
+    if stage0_noncredit {
+        emit_stage0_marker(&format!(
+            "session=interactive-ready wait_seconds={wait_seconds} scale={STAGE0_PHONE_SCALE} done_rect={STAGE0_DONE_X},{STAGE0_DONE_Y},{STAGE0_DONE_WIDTH},{STAGE0_DONE_HEIGHT}"
+        ));
     }
 
-    // @ref LLP 0147#admitted-pixel-transaction — output cannot be presented
-    // until the authenticated Interactive receipt is bound and published.
-    adapter
-        .publish(staged.into_token())
-        .map_err(|error| format!("update atomic publication failed: {error}"))?;
-    exact
-        .accept_projection(update.acceptance_token())
-        .map_err(|error| format!("update Exact acceptance failed: {error}"))?;
+    let mut current_external = initial;
+    let mut current_frame = initial_frame;
+    let mut current_button = initial_candidate.button_rect;
+    #[cfg(target_os = "linux")]
+    let mut touch_stream = touch_path
+        .as_ref()
+        .map(|path| RealTouchStream::open(path.clone(), drm.as_deref(), &current_frame))
+        .transpose()?;
+    let mut accepted_taps = 0u32;
+    let mut missed_taps = 0u32;
+    let mut completion = "single-action";
+    let mut receipts = Vec::new();
+    let mut updates = Vec::new();
+    let mut last_update_hash = None;
+    let mut last_update_exact_semantics = None;
+    let mut last_update_projection = None;
+    let mut last_update_semantics = None;
 
-    let update_frame = require_backend_parity_frame(adapter)?;
-    let update_hash = update_frame.sha256_hex();
-    haptic.pulse_after_commit()?;
-    if let Some(proof) = drm.as_deref_mut() {
-        proof.present_and_prove("count-1", &update_frame)?;
-    }
-    if initial_hash == update_hash {
-        return Err("Count:0 and Count:1 rendered to the same pixel hash".into());
-    }
-    let semantics_update = adapter
-        .visible_semantics()
-        .ok_or_else(|| "updated semantics disappeared after publication".to_owned())?
-        .dump();
-    if !semantics_initial.contains("Count: 0") || !semantics_update.contains("Count: 1") {
-        return Err("visible semantics did not advance from Count: 0 to Count: 1".into());
+    loop {
+        if adapter.replay_usage().frames >= MAX_REPLAY_FRAMES {
+            completion = "reviewed-replay-bound";
+            emit_stage0_marker(&format!(
+                "session=reviewed-replay-bound accepted_taps={accepted_taps} replay_frames={} action=orderly-finish",
+                adapter.replay_usage().frames,
+            ));
+            break;
+        }
+        let input = if touch_path.is_some() {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                completion = "timeout";
+                break;
+            }
+            #[cfg(target_os = "linux")]
+            let next_touch = touch_stream
+                .as_mut()
+                .expect("Linux touch path has a persistent reader")
+                .read_down(remaining)?;
+            #[cfg(not(target_os = "linux"))]
+            let next_touch = read_real_touch_down(
+                touch_path
+                    .as_ref()
+                    .expect("non-Linux touch path remains present")
+                    .clone(),
+                drm.as_deref(),
+                &current_frame,
+                remaining,
+            )?;
+            match next_touch {
+                Some(input) => input,
+                None if stage0_noncredit => {
+                    completion = "timeout";
+                    break;
+                }
+                None => return Err("touch evdev wait timed out".into()),
+            }
+        } else {
+            if accepted_taps != 0 {
+                break;
+            }
+            InputEvent::Pointer(PointerEvent {
+                x: current_button.x + current_button.w / 2.0,
+                y: current_button.y + current_button.h / 2.0,
+                phase: PointerPhase::Down,
+            })
+        };
+        let pointer = match input {
+            InputEvent::Pointer(pointer) => pointer,
+            _ => return Err("touch reader returned a non-pointer event".into()),
+        };
+        if stage0_noncredit && stage0_done_rect().contains(pointer.x, pointer.y) {
+            completion = "done-button";
+            emit_stage0_marker(&format!(
+                "session=done-button accepted_taps={accepted_taps} missed_taps={missed_taps}"
+            ));
+            break;
+        }
+        let intent = match adapter.begin_pointer_activation(InputEvent::Pointer(pointer)) {
+            Ok(intent) => intent,
+            Err(AdapterError::NoActionTarget) => {
+                missed_taps = missed_taps
+                    .checked_add(1)
+                    .ok_or_else(|| "missed tap count overflowed".to_owned())?;
+                emit_stage0_marker(&format!(
+                    "touch=miss logical_x={:.3} logical_y={:.3} missed_taps={missed_taps} action=wait-for-next",
+                    pointer.x, pointer.y,
+                ));
+                continue;
+            }
+            Err(error) => return Err(format!("Expose pointer routing failed: {error}")),
+        };
+        let issued_handler = current_external
+            .handler(EXACT_COUNTER_HANDLER_TEST_ID)
+            .cloned()
+            .ok_or_else(|| "Exact projection omitted its increment handler".to_owned())?;
+        if issued_handler.handler_id() != intent.handler().0 {
+            return Err("Expose-routed handler differs from Exact-issued handler".into());
+        }
+        let exact_dispatch = exact
+            .dispatch_action(ExternalRootAction::new(
+                EXACT_COUNTER_ROOT_ID,
+                intent.ownership().generation.0,
+                issued_handler,
+                intent.correlation_id(),
+                Instant::now() + Duration::from_secs(10),
+            ))
+            .map_err(|error| format!("Exact action dispatch failed: {error}"))?;
+        let dispatch = NormalizedActionDispatch {
+            root_id: exact_dispatch.root_id,
+            generation: exact_dispatch.generation,
+            test_id: exact_dispatch.test_id,
+            handler_id: exact_dispatch.handler_id,
+            handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
+            correlation_id: exact_dispatch.correlation_id,
+            host_sequence: exact_dispatch.host_sequence,
+        };
+        adapter
+            .mark_dispatched(&intent, dispatch.clone())
+            .map_err(|error| format!("dispatch binding failed: {error}"))?;
+
+        let update = exact
+            .receive_projection()
+            .map_err(|error| format!("Exact update receive failed: {error}"))?;
+        let update_candidate =
+            normalize_projection(SESSION_A_OWNER, adapter.replay_frames(), &update)?;
+        let expected_state = CounterState::new(
+            accepted_taps
+                .checked_add(1)
+                .ok_or_else(|| "accepted tap count overflowed".to_owned())?,
+        );
+        if update_candidate.projection.ownership != SESSION_A_OWNER
+            || update_candidate.projection.state != expected_state
+        {
+            return Err(format!(
+                "automated update crossed session identity or expected state {}",
+                expected_state.count_text()
+            ));
+        }
+        let update_projection_identity = update_candidate.projection_identity.clone();
+        let update_exact_semantics = update_candidate.exact_semantics.clone();
+        current_button = update_candidate.button_rect;
+        let staged = adapter
+            .stage_update(update_candidate.projection, update_candidate.frames.clone())
+            .map_err(|error| format!("receipt-gated update stage failed: {error}"))?;
+        let receipt = staged.receipt().clone();
+        if receipt.host_sequence != dispatch.host_sequence
+            || receipt.acknowledged_host_sequence < dispatch.host_sequence
+        {
+            return Err("authenticated update did not receipt the dispatched host sequence".into());
+        }
+
+        // @ref LLP 0147#admitted-pixel-transaction — each repeated output
+        // remains hidden until its own authenticated receipt is published.
+        adapter
+            .publish(staged.into_token())
+            .map_err(|error| format!("update atomic publication failed: {error}"))?;
+        exact
+            .accept_projection(update.acceptance_token())
+            .map_err(|error| format!("update Exact acceptance failed: {error}"))?;
+
+        let update_exact_frame = require_backend_parity_frame(adapter)?;
+        let update_hash = update_exact_frame.sha256_hex();
+        if accepted_taps == 0 && initial_hash == update_hash {
+            return Err("Count:0 and Count:1 rendered to the same pixel hash".into());
+        }
+        let semantics_update = adapter
+            .visible_semantics()
+            .ok_or_else(|| "updated semantics disappeared after publication".to_owned())?
+            .dump();
+        let expected_text = expected_state.count_text();
+        if !semantics_initial.contains("Count: 0")
+            || !semantics_update.contains(expected_text.as_str())
+        {
+            return Err(format!(
+                "visible semantics did not advance to {expected_text}"
+            ));
+        }
+        haptic.pulse_after_commit()?;
+        current_frame = stage0_frame_with_done(&update_exact_frame, stage0_noncredit);
+        if let Some(proof) = drm.as_deref_mut() {
+            proof
+                .present_and_prove(&format!("count-{}", expected_state.value()), &current_frame)?;
+        }
+        accepted_taps = expected_state.value();
+        emit_stage0_marker(&format!(
+            "touch=accepted count={} host_sequence={} action=wait-for-next",
+            accepted_taps, dispatch.host_sequence,
+        ));
+        receipts.push(action_receipt_json(&receipt));
+        updates.push(json!({
+            "exact_semantics": update_exact_semantics,
+            "expose_semantics_sha256": hex_digest(Sha256::digest(semantics_update.as_bytes())),
+            "frame_sha256": update_hash,
+            "projection": update_projection_identity,
+            "semantics": semantics_update,
+            "state": expected_text,
+        }));
+        last_update_hash = Some(update_hash);
+        last_update_exact_semantics = Some(update_exact_semantics);
+        last_update_projection = Some(update_projection_identity);
+        last_update_semantics = Some(semantics_update);
+        current_external = update;
+        if !stage0_noncredit || !real_touch {
+            break;
+        }
     }
 
     // @ref LLP 0147#admitted-pixel-transaction — authenticated Close,
@@ -2793,7 +3099,16 @@ fn run_automated_transaction(
             "mode": text_rasterizer_name
         },
         "session": {
-            "action_receipt": action_receipt_json(&receipt),
+            "accepted_taps": accepted_taps,
+            "action_receipt": receipts.first().cloned(),
+            "action_receipts": receipts,
+            "attended_completion": completion,
+            "attended_timeout_seconds": if stage0_noncredit { Some(STAGE0_ATTENDED_SECONDS) } else { None },
+            "done_control": stage0_noncredit.then(|| json!({
+                "label": "DONE",
+                "ownership": "stage0-host-control",
+                "rect": [STAGE0_DONE_X, STAGE0_DONE_Y, STAGE0_DONE_WIDTH, STAGE0_DONE_HEIGHT]
+            })),
             "executable": worker_program,
             "host_process": process_identity_json(host_identity),
             "initial_exact_semantics": initial_exact_semantics,
@@ -2801,6 +3116,7 @@ fn run_automated_transaction(
             "initial_frame_sha256": initial_hash,
             "initial_projection": initial_projection_identity,
             "initial_semantics": semantics_initial,
+            "missed_taps": missed_taps,
             "name": "DeveloperExactRoundTrip",
             "teardown": {
                 "acknowledged_host_sequence": shutdown.acknowledged_host_sequence,
@@ -2817,11 +3133,12 @@ fn run_automated_transaction(
                 "shutdown_host_sequence": shutdown.shutdown_host_sequence,
                 "worker_reaped": true
             },
-            "update_frame_sha256": update_hash,
-            "update_exact_semantics": update_exact_semantics,
-            "update_expose_semantics_sha256": hex_digest(Sha256::digest(semantics_update.as_bytes())),
-            "update_projection": update_projection_identity,
-            "update_semantics": semantics_update,
+            "update_frame_sha256": last_update_hash,
+            "update_exact_semantics": last_update_exact_semantics,
+            "update_expose_semantics_sha256": last_update_semantics.as_ref().map(|semantics| hex_digest(Sha256::digest(semantics.as_bytes()))),
+            "update_projection": last_update_projection,
+            "update_semantics": last_update_semantics,
+            "updates": updates,
             "window_backend_parity": cfg!(not(target_env = "musl")),
             "worker_process": process_identity_json(worker_identity)
         },
@@ -2979,8 +3296,11 @@ fn normalize_projection(
     let frame_shape_ok = if accepted_history.is_empty() {
         candidate_frames.len() == 1 && candidate_frames[0].kind == ProtocolFrameKind::FullSnapshot
     } else {
-        accepted_history.len() == 1
-            && accepted_history[0].kind == ProtocolFrameKind::FullSnapshot
+        accepted_history.first().map(|frame| frame.kind) == Some(ProtocolFrameKind::FullSnapshot)
+            && accepted_history
+                .iter()
+                .skip(1)
+                .all(|frame| frame.kind == ProtocolFrameKind::Incremental)
             && candidate_frames.len() == 1
             && candidate_frames[0].kind == ProtocolFrameKind::Incremental
     };
@@ -3012,15 +3332,15 @@ fn normalize_projection(
             decoded.operations().len(),
             decoded.root_id(),
         )?;
-        require_counter_operations(
-            decoded.operations(),
-            if frame_index == 0 {
-                CounterFrame::Ready
-            } else {
-                CounterFrame::Interactive
-            },
-            handler.handler_id(),
-        )?;
+        let counter_frame = if frame_index == 0 {
+            CounterFrame::Ready
+        } else {
+            CounterFrame::Interactive(
+                u32::try_from(frame_index)
+                    .map_err(|_| "counter replay index exceeded u32".to_owned())?,
+            )
+        };
+        require_counter_operations(decoded.operations(), counter_frame, handler.handler_id())?;
         let applied = decoded
             .apply(&mut kernel)
             .map_err(|error| format!("Exact transactional replay failed: {error}"))?;
@@ -3163,10 +3483,7 @@ fn projection_identity(
             ExternalProjectionStage::Ready => "ready",
             ExternalProjectionStage::Interactive => "interactive",
         },
-        "state": match state {
-            CounterState::Count0 => "count-0",
-            CounterState::Count1 => "count-1",
-        },
+        "state": format!("count-{}", state.value()),
         "terminal_producer_sequence": external.terminal_producer_sequence
     })
 }
@@ -3174,7 +3491,7 @@ fn projection_identity(
 #[derive(Clone, Copy, Debug)]
 enum CounterFrame {
     Ready,
-    Interactive,
+    Interactive(u32),
 }
 
 fn require_protocol_header(
@@ -3546,8 +3863,8 @@ fn require_counter_operations(
         .into_iter()
         .enumerate()
         .find_map(|(index, ok)| (!ok).then_some(index)),
-        CounterFrame::Interactive if operations.len() == 2 => [
-            is_prop_string(&operations[0], 3, "text", "Count: 1"),
+        CounterFrame::Interactive(value) if operations.len() == 2 => [
+            is_prop_string(&operations[0], 3, "text", &format!("Count: {value}")),
             is_layout(&operations[1], 0, WIDTH as f32, HEIGHT as f32),
         ]
         .into_iter()
@@ -3949,20 +4266,19 @@ fn counter_state(rows: &[SemanticRow]) -> Result<CounterState> {
         .get(1)
         .and_then(|row| row.text.as_deref())
         .ok_or_else(|| "counter semantics omitted aggregate count text".to_owned())?;
-    let state = match text {
-        "Count: 0" => CounterState::Count0,
-        "Count: 1" => CounterState::Count1,
-        _ => return Err("counter semantics exceeded the admitted Count:0/Count:1 states".into()),
-    };
-    if rows[2].text.as_deref() != Some(state.count_text())
+    let value = text
+        .strip_prefix("Count: ")
+        .ok_or_else(|| "counter semantics omitted the admitted Count prefix".to_owned())?
+        .parse::<u32>()
+        .map_err(|_| "counter semantics count is not an admitted u32".to_owned())?;
+    let state = CounterState::new(value);
+    let count_text = state.count_text();
+    let aggregate_text = format!("{count_text}Increment");
+    if rows[2].text.as_deref() != Some(count_text.as_str())
         || rows[3].text.as_deref() != Some("Increment")
         || rows[4].text.as_deref() != Some("Increment")
         || rows[5].text.as_deref() != Some("Increment")
-        || rows[0].text.as_deref()
-            != Some(match state {
-                CounterState::Count0 => "Count: 0Increment",
-                CounterState::Count1 => "Count: 1Increment",
-            })
+        || rows[0].text.as_deref() != Some(aggregate_text.as_str())
     {
         return Err("counter semantic text join drifted".into());
     }

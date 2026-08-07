@@ -5402,7 +5402,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
         (char *)"--profile",
         (char *)profile_path,
         (char *)"--hold-seconds",
-        (char *)"45",
+        (char *)"0",
         0,
     };
     struct expose_child_outcome probe_outcome;
@@ -5445,11 +5445,11 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             line_number);
         return -1;
     }
-    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=45 force=0 text_rasterizer=%s haptic_mode=%s",
+    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s",
         line_number, label, touch_name, touch_wait,
         text_rasterizer != 0 ? text_rasterizer : "default",
         haptic_mode != 0 ? haptic_mode : "off");
-    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=45 force=0 text_rasterizer=%s haptic_mode=%s",
+    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s",
         label, touch_name, touch_wait,
         text_rasterizer != 0 ? text_rasterizer : "default",
         haptic_mode != 0 ? haptic_mode : "off");

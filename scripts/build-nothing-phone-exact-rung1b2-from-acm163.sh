@@ -17,19 +17,19 @@ BASE_ROOT_MANIFEST_SHA256="74287756d0e62cd4e8ea1900181e09818e22a7efd66621c2433c7
 BASE_KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
 BASE_KERNEL_IMAGE_SHA256="f0e0a8bd1dd8ded9ce5ebe532054730ad71f333fbbcc3a95efb4f703e3b32cdd"
 BASE_HAPTICDRV_SHA256="1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b17d4799a"
-EXACT_HOST_SHA256="ac0fe26b3dede8e4dd0b49ac77dff2725cb3d11eae3be05daa04a87e9c4ccf38"
-EXPOSE_TOOL_SHA256="5355b3f796b75eac8087998a8bfd4b1bf91ec651db6b1c1044fb69531e1d5205"
+EXACT_HOST_SHA256="7bb5b4beea9410d6df3d2f178d731afa9a544ef5ab1518832ed0cd232f7ba6db"
+EXPOSE_TOOL_SHA256="0f63e6aea773f7e3fccc226b23a41839a1afb632ac82f2275165fd00cb28245e"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
 HAPTICDRV_SHA256="038b74b8c288d111fe7520e970e3c77d0661b7e0cb79a04f3be6070bab2d0992"
 QPNP_VIBRATOR_SHA256="03f9238b636efb64fe0594f15b6f5c07b02d5060cae36f1b8bf3504311937e58"
-PAYLOAD_SHA256="b0009ab9a98aab691d893880724d85068ea3e86f84c5bce5cb7282a6890fd4ad"
+PAYLOAD_SHA256="5c9bf55f4d078e40617e5fa0c4a397efce257fb1b0194010abb53f2cd7e31641"
 TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-haptic-text-from-acm163-170}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-haptic-text-from-acm163-173}"
 INPUT_DIR="${EXACT_RUNG1B2_INPUT_DIR:?set EXACT_RUNG1B2_INPUT_DIR to the staged input directory}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 BASE_ARTIFACT="$BUILD_ROOT/probes/nothing-4a-pro/$BASE_LABEL"
@@ -157,7 +157,7 @@ jq -cn \
     --arg manifest_sha256 "$integration_manifest_sha256" \
     --arg module_manifest_sha256 "$module_list_sha256" \
     '{
-        archive_installed_build_relation: "mixed-exact-haptics",
+        archive_installed_build_relation: "mismatch-acknowledged",
         artifact_name: $artifact_name,
         image_class: "noncredit-diagnostic",
         installed_build: "2601281407",

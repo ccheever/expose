@@ -4,7 +4,8 @@
 
 **Device contact during preparation:** none
 
-**Acceptance state:** prepared, not yet attended
+**Acceptance state:** attended 2026-08-07; real text accepted, QPNP haptic
+shortcut physically negative
 
 **Lineage:** known-good `acm-163`, never the failed rung-1 image
 
@@ -12,13 +13,13 @@
 
 A combined temporary-boot artifact is ready for one attended N-SILVER run:
 
-`bootimg-exactphone-n-silver-haptic-text-from-acm163-170`
+`bootimg-exactphone-n-silver-haptic-text-from-acm163-172`
 
 Its `boot.img` is 100,663,296 bytes with SHA-256
-`91b493fd661b300ed2319a5b61572356d63641f04ccafd9c487ddefcf4958eab`.
+`b1d8aa14a562780fbfc3970158dc127a1147fefd53f98a3e43100520bd87d584`.
 It was built on `expose-builder-nothing` at:
 
-`/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-exactphone-n-silver-haptic-text-from-acm163-170/`
+`/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-exactphone-n-silver-haptic-text-from-acm163-172/`
 
 The image derives from the proven `acm-163` boot artifact, SHA-256
 `0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee`.
@@ -63,12 +64,12 @@ files with no interpreter:
 
 | Runtime input | SHA-256 |
 | --- | --- |
-| `expose-exact-native-host-gate` | `ac0fe26b3dede8e4dd0b49ac77dff2725cb3d11eae3be05daa04a87e9c4ccf38` |
-| `expose-tool` | `5355b3f796b75eac8087998a8bfd4b1bf91ec651db6b1c1044fb69531e1d5205` |
-| combined payload | `b0009ab9a98aab691d893880724d85068ea3e86f84c5bce5cb7282a6890fd4ad` |
+| `expose-exact-native-host-gate` | `d7714171812efeb471952693490faa99a3f80314711b288aeeebb2ea83a6b2e9` |
+| `expose-tool` | `0f63e6aea773f7e3fccc226b23a41839a1afb632ac82f2275165fd00cb28245e` |
+| combined payload | `5c9bf55f4d078e40617e5fa0c4a397efce257fb1b0194010abb53f2cd7e31641` |
 
 The final built-in initramfs manifest hash is
-`f2f769ea6b7af11ec2232a19378a10f0e57826f02da51b668bd64436001a6e9c`.
+`76948394cef5c00a16d82d1354228eaad6a03c02836a997394cd9380e7449b18`.
 The full build script, known-good script/hash, input ledger, kernel log, final
 manifest, and root manifest are stored beside the artifact. The isolated
 builder checkout recorded `repo_dirty=yes` because the not-yet-committed
@@ -92,7 +93,14 @@ It pins N-SILVER serial `00339362A000940`, installed build `2601281407`, slot
 with the prior touch runner, streams ACM telemetry to the operator, and
 returns the phone to stock after the temporary boot.
 
-Completion requires the owner to report both physical observations:
+The attended result is recorded in
+`20260807T071341Z-n-silver-multitap-haptic-text.md`. The owner accepted the
+Exposure Sans appearance and the enlarged composition. Sixty-three genuine
+Exact actions committed, but none of the 63 software-complete QPNP pulses was
+felt. Rung 1b therefore remains incomplete and moves to the RT6010-native
+backend.
+
+The original completion boundary required both physical observations:
 
 1. the Count label uses ordinary curved font glyphs; and
 2. the accepted finger tap produces one short physical click or buzz.

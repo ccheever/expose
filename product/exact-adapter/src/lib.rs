@@ -119,16 +119,31 @@ impl Viewport {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CounterState {
-    Count0,
-    Count1,
-}
+pub struct CounterState(u32);
 
 impl CounterState {
-    pub const fn count_text(self) -> &'static str {
-        match self {
-            Self::Count0 => "Count: 0",
-            Self::Count1 => "Count: 1",
+    #[allow(non_upper_case_globals)]
+    pub const Count0: Self = Self(0);
+    #[allow(non_upper_case_globals)]
+    pub const Count1: Self = Self(1);
+
+    pub const fn new(value: u32) -> Self {
+        Self(value)
+    }
+
+    pub const fn value(self) -> u32 {
+        self.0
+    }
+
+    pub fn count_text(self) -> String {
+        format!("Count: {}", self.0)
+    }
+
+    const fn projection_stage(self) -> ProjectionStage {
+        if self.0 == 0 {
+            ProjectionStage::Ready
+        } else {
+            ProjectionStage::Interactive
         }
     }
 }
@@ -696,7 +711,6 @@ pub struct ExactAdapter {
     pending: Option<PendingPublication>,
     replay: Vec<ReplayFrame>,
     action: Option<InFlightAction>,
-    action_completed: bool,
     next_stage_ordinal: u64,
     next_action_ordinal: u64,
     next_semantic_sequence: u64,
@@ -717,7 +731,6 @@ impl ExactAdapter {
             pending: None,
             replay: Vec::new(),
             action: None,
-            action_completed: false,
             next_stage_ordinal: 1,
             next_action_ordinal: 1,
             next_semantic_sequence: 1,
@@ -793,7 +806,7 @@ impl ExactAdapter {
         Ok(token)
     }
 
-    /// Privately stage Count:1 and its candidate replay history.
+    /// Privately stage the next counter value and its candidate replay history.
     ///
     /// @ref LLP 0143#fail-closed-transaction — Exact's terminal authenticated
     /// Interactive observation is the receipt: it must acknowledge the exact
@@ -830,7 +843,15 @@ impl ExactAdapter {
             Ok(replay) => replay,
             Err(error) => return self.reject(error),
         };
-        let validated = match self.validate_projection(projection, CounterState::Count1) {
+        let expected_state = match self
+            .visible_state()
+            .and_then(|state| state.value().checked_add(1))
+            .map(CounterState::new)
+        {
+            Some(state) => state,
+            None => return self.reject(AdapterError::InvalidProtocolHistory),
+        };
+        let validated = match self.validate_projection(projection, expected_state) {
             Ok(validated) => validated,
             Err(error) => return self.reject(error),
         };
@@ -876,17 +897,16 @@ impl ExactAdapter {
             return self.reject(AdapterError::StaleStageToken);
         }
         let pending = self.pending.take().expect("matched pending publication");
-        if pending.visible.state == CounterState::Count1 && pending.receipt.is_none() {
+        if pending.visible.state != CounterState::Count0 && pending.receipt.is_none() {
             self.pending = Some(pending);
             return self.reject(AdapterError::PublicationNotReady);
         }
-        let updated = pending.visible.state == CounterState::Count1;
+        let updated = pending.receipt.is_some();
         self.visible = Some(pending.visible);
         self.replay = pending.replay;
         self.lifecycle = Lifecycle::Active;
         if updated {
             self.action = None;
-            self.action_completed = true;
         }
         Ok(())
     }
@@ -907,16 +927,16 @@ impl ExactAdapter {
             .expect("active lifecycle has visible state");
         let routed = match self.router.route(&visible.scene, event) {
             Some(routed) => routed,
-            None => return self.reject(AdapterError::NoActionTarget),
+            None => return Err(AdapterError::NoActionTarget),
         };
         let pointer = match routed.event {
             InputEvent::Pointer(pointer) if pointer.phase == PointerPhase::Down => pointer,
-            _ => return self.reject(AdapterError::UnsupportedInput),
+            _ => return Err(AdapterError::UnsupportedInput),
         };
         if routed.surface != self.ownership.surface
             || !rect_contains(visible.button_rect, pointer.x, pointer.y)
         {
-            return self.reject(AdapterError::NoActionTarget);
+            return Err(AdapterError::NoActionTarget);
         }
         self.begin_action(routed.sequence, visible.handler, ActivationSource::Pointer)
     }
@@ -1051,10 +1071,8 @@ impl ExactAdapter {
         if projection.ownership != self.ownership {
             return Err(AdapterError::WrongOwnership);
         }
-        let expected_stage = match expected_state {
-            CounterState::Count0 => ProjectionStage::Ready,
-            CounterState::Count1 => ProjectionStage::Interactive,
-        };
+        let expected_stage = expected_state.projection_stage();
+        let expected_count_text = expected_state.count_text();
         if projection.state != expected_state
             || projection.stage != expected_stage
             || projection.observation_producer_sequence == 0
@@ -1118,7 +1136,7 @@ impl ExactAdapter {
             .find(|node| {
                 node.parent == Some(column.id)
                     && node.test_id.as_deref() == Some(EXACT_COUNTER_COUNT_TEST_ID)
-                    && node.text.as_deref() == Some(expected_state.count_text())
+                    && node.text.as_deref() == Some(expected_count_text.as_str())
             })
             .map(|node| (**node).clone())
             .ok_or(AdapterError::InvalidTopology)?;
@@ -1136,7 +1154,7 @@ impl ExactAdapter {
             .find(|node| {
                 node.parent == Some(count_wrapper.id)
                     && node.test_id.is_none()
-                    && node.text.as_deref() == Some(expected_state.count_text())
+                    && node.text.as_deref() == Some(expected_count_text.as_str())
             })
             .map(|node| (**node).clone())
             .ok_or(AdapterError::InvalidTopology)?;
@@ -1149,7 +1167,7 @@ impl ExactAdapter {
             })
             .map(|node| (**node).clone())
             .ok_or(AdapterError::InvalidTopology)?;
-        let aggregate_text = format!("{}Increment", expected_state.count_text());
+        let aggregate_text = format!("{expected_count_text}Increment");
         if column.parent.is_some()
             || count_wrapper.parent != Some(column.id)
             || count_raw.parent != Some(count_wrapper.id)
@@ -1163,8 +1181,8 @@ impl ExactAdapter {
             || label_wrapper.test_id.is_some()
             || label_raw.test_id.is_some()
             || column.text.as_deref() != Some(aggregate_text.as_str())
-            || count_wrapper.text.as_deref() != Some(expected_state.count_text())
-            || count_raw.text.as_deref() != Some(expected_state.count_text())
+            || count_wrapper.text.as_deref() != Some(expected_count_text.as_str())
+            || count_raw.text.as_deref() != Some(expected_count_text.as_str())
             || button.text.as_deref() != Some("Increment")
             || label_wrapper.text.as_deref() != Some("Increment")
             || label_raw.text.as_deref() != Some("Increment")
@@ -1227,13 +1245,10 @@ impl ExactAdapter {
     }
 
     fn require_action_slot(&mut self) -> Result<(), AdapterError> {
-        if self.action_completed {
-            return self.reject(AdapterError::ActionAlreadyCompleted);
-        }
         if self.pending.is_some() || self.action.is_some() {
             return self.reject(AdapterError::ActionAlreadyPending);
         }
-        if self.visible_state() != Some(CounterState::Count0) {
+        if self.visible_state().is_none() {
             return self.reject(AdapterError::WrongLifecycle);
         }
         Ok(())
@@ -1933,10 +1948,7 @@ mod tests {
     ) -> NormalizedProjection {
         NormalizedProjection {
             ownership: OWNER,
-            stage: match state {
-                CounterState::Count0 => ProjectionStage::Ready,
-                CounterState::Count1 => ProjectionStage::Interactive,
-            },
+            stage: state.projection_stage(),
             state,
             observation_producer_sequence,
             terminal_producer_sequence,
@@ -2236,6 +2248,58 @@ mod tests {
             Err(AdapterError::WrongLifecycle)
         );
         assert_eq!(adapter.lifecycle(), Lifecycle::TornDown);
+    }
+
+    #[test]
+    fn pointer_miss_is_retryable_and_multiple_receipted_actions_advance() {
+        let mut adapter = mounted();
+        assert_eq!(
+            adapter.begin_pointer_activation(pointer_down(250.0, 200.0)),
+            Err(AdapterError::NoActionTarget)
+        );
+        assert_eq!(adapter.lifecycle(), Lifecycle::Active);
+        assert_eq!(adapter.visible_state(), Some(CounterState::Count0));
+        assert_eq!(adapter.readback().surface_count, 1);
+
+        let first = adapter
+            .begin_pointer_activation(pointer_down(30.0, 80.0))
+            .unwrap();
+        adapter
+            .mark_dispatched(&first, dispatch(&first, 11))
+            .unwrap();
+        let first_stage = adapter
+            .stage_update(
+                projection(CounterState::Count1, 5, 5, 11),
+                vec![update_frame()],
+            )
+            .unwrap();
+        adapter.publish(first_stage.into_token()).unwrap();
+        assert_eq!(adapter.visible_state(), Some(CounterState::Count1));
+
+        let second = adapter
+            .begin_pointer_activation(pointer_down(30.0, 80.0))
+            .unwrap();
+        adapter
+            .mark_dispatched(&second, dispatch(&second, 12))
+            .unwrap();
+        let mut second_frame = update_frame();
+        second_frame.producer_sequence = 6;
+        second_frame.acknowledged_host_sequence = 12;
+        let second_stage = adapter
+            .stage_update(
+                projection(CounterState::new(2), 7, 7, 12),
+                vec![second_frame],
+            )
+            .unwrap();
+        assert_eq!(second_stage.receipt().host_sequence, 12);
+        adapter.publish(second_stage.into_token()).unwrap();
+        assert_eq!(adapter.visible_state(), Some(CounterState::new(2)));
+        assert!(adapter
+            .visible_semantics()
+            .unwrap()
+            .dump()
+            .contains("Count: 2"));
+        assert_eq!(adapter.replay_usage().frames, 3);
     }
 
     #[test]

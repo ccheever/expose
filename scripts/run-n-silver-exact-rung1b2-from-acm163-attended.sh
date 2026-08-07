@@ -4,7 +4,7 @@
 # @ref LLP 0126#nothing-phone-fleet — every phone command is pinned to
 # N-SILVER's immutable serial and all runners share one filesystem lock.
 # @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the owner supplies
-# exactly one bare-finger tap and reports whether the phone physically clicks.
+# repeated bare-finger taps and reports whether the phone physically clicks.
 # @ref LLP 0157#2-real-text — the owner confirms the Count labels are real glyphs.
 
 set -euo pipefail
@@ -13,7 +13,7 @@ SERIAL="00339362A000940"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_BUILD="2601281407"
 EXPECTED_SLOT="_a"
-EXPECTED_IMAGE_SHA256="91b493fd661b300ed2319a5b61572356d63641f04ccafd9c487ddefcf4958eab"
+EXPECTED_IMAGE_SHA256="f4a3cf633439b4d9a7c5f8fcac044f6656eae470de6f021a5f1a17a236b8f4af"
 RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rung1b2}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
@@ -74,9 +74,10 @@ cat <<'INSTRUCTIONS'
 Attended observations for rungs 1b and 2:
   1. Watch this terminal for text=rasterizer-selected and touch=waiting.
   2. Confirm the phone shows Count: 0 with ordinary curved font glyphs.
-  3. Tap the counter exactly once with a bare finger.
-  4. Notice whether the phone gives one short physical click/buzz.
-  5. Confirm the display advances to Count: 1.
+  3. Tap Increment several times with a bare finger.
+  4. Notice whether each accepted tap gives one short physical click/buzz.
+  5. Confirm the display advances Count: 0 -> 1 -> 2 -> 3, etc.
+  6. Tap the orange DONE button to finish; otherwise it times out after 5 min.
 
 The runner records software evidence, but only your physical observations can
 complete the haptic and visible-text acceptance boundaries.
@@ -105,14 +106,14 @@ grep -Fq "unlocked: yes" "$EVIDENCE_ROOT/fastboot-vars.txt" ||
     die "N-SILVER bootloader is not unlocked"
 
 (
-    deadline=$((SECONDS + 300))
+    deadline=$((SECONDS + 600))
     active=""
     while [ "$SECONDS" -lt "$deadline" ]; do
         for device in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
             if [ -e "$device" ] && [ "$device" != "$active" ]; then
                 active="$device"
                 echo "event=acm_open device=$device timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
-                timeout 280 stdbuf -o0 cat "$device" || true
+                timeout 580 stdbuf -o0 cat "$device" || true
                 active=""
             fi
         done
@@ -129,8 +130,16 @@ echo "event=fastboot_boot_returned timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" \
     >>"$EVIDENCE_ROOT/timeline.txt"
 
 fastboot_was_absent=0
+stock_returned_directly=0
 # The inherited acm-163 image has a payload dwell and a later control dwell.
 for _ in $(seq 1 520); do
+    if [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ] &&
+        [ "$(adb -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r')" = "$EXPECTED_BUILD" ]; then
+        stock_returned_directly=1
+        echo "event=temporary_os_returned_directly_to_stock timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" \
+            >>"$EVIDENCE_ROOT/timeline.txt"
+        break
+    fi
     if fastboot devices | awk -v serial="$SERIAL" '$1 == serial { found = 1 } END { exit !found }'; then
         if [ "$fastboot_was_absent" -ne 1 ]; then
             sleep 1
@@ -145,7 +154,8 @@ for _ in $(seq 1 520); do
 done
 
 sleep 3
-if fastboot devices | awk -v serial="$SERIAL" '$1 == serial { found = 1 } END { exit !found }'; then
+if [ "$stock_returned_directly" -ne 1 ] &&
+    fastboot devices | awk -v serial="$SERIAL" '$1 == serial { found = 1 } END { exit !found }'; then
     fastboot -s "$SERIAL" reboot >"$EVIDENCE_ROOT/fastboot-reboot.txt" 2>&1
     echo "event=stock_reboot_requested timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" \
         >>"$EVIDENCE_ROOT/timeline.txt"
@@ -187,10 +197,14 @@ ACM_PID=""
     else
         echo "haptic_software_pulse=no-terminal-marker"
     fi
+    accepted_exact_taps="$(grep -Fc 'EXACTPHONE touch=accepted' "$EVIDENCE_ROOT/acm.log" || true)"
+    missed_pointer_taps="$(grep -Fc 'EXACTPHONE touch=miss' "$EVIDENCE_ROOT/acm.log" || true)"
+    echo "accepted_exact_taps=$accepted_exact_taps"
+    echo "missed_pointer_taps=$missed_pointer_taps"
     echo "haptic_physical_observation=owner-required"
     echo "text_visual_observation=owner-required"
 } | tee "$EVIDENCE_ROOT/review.txt"
 
 echo
 echo "Evidence: $EVIDENCE_ROOT"
-echo "Please report: (a) short click/buzz yes/no, (b) real curved text yes/no."
+echo "Please report: (a) click/buzz on each accepted tap yes/no, (b) real curved text yes/no."
