@@ -62,7 +62,7 @@ kmsg-grep-optional haptic_config_before haptic_config 16384 80 /tmp/expose-contr
 # The UI is interactive immediately and stays up for five minutes. Repeated
 # real taps advance Exact's counter; the separate stage0 DONE control ends the
 # run cleanly without manufacturing an Exact action.
-optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 300 exposure-sans rt6010-stock-config
+optional:run-exact-drm-touch rung1b2_exact_touch fts_ts 300 exposure-sans rt6010-stock-rtp
 read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
 read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
 read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 120 /tmp/expose-control/exact-touch-output-readback.txt
