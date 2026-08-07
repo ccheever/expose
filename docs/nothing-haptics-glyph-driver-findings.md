@@ -366,6 +366,13 @@ duration, or waveform guessing is not justified. Establish a same-unit stock
 Android haptic-positive control next, then compare its stock effect identity
 and driver transition with this path.
 
+The immediate stock-framework probe does not yet supply that physical control.
+Android's service rejected three advertised CLICK primitives as unsupported
+and reported three bounded 50 ms one-shots as finished, but the owner was not
+at the phone. Treat those one-shots as framework/HAL completion evidence only;
+repeat them attended before drawing either an actuator-positive or actuator-
+negative conclusion.
+
 ## Q1 Assessment
 
 | Conclusion | Confidence | Limitation |

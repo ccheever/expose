@@ -51,6 +51,7 @@ vendor userspace.
 - `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`
 - `docs/exact-drm-pixel-runs/20260807T112055Z-n-silver-rt6010-stock-gain-prep.md`
 - `docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`
+- `docs/exact-drm-pixel-runs/20260807T112705Z-n-silver-stock-haptic-control-unattended.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -112,3 +113,10 @@ play bit is not proof of mechanical actuator motion. Do not increase gain,
 duration, or invent waveform data. The next discriminator is a same-unit
 stock Android haptic-positive control and comparison of its bounded stock
 effect/driver transition with the index-1 path. The issue remains open.
+
+An immediate stock Android follow-up remained unattended and therefore cannot
+serve as that physical control. The framework rejected three CLICK primitives
+as unsupported, then reported three 50 ms default-amplitude one-shots as
+`finished`. The owner was not at the phone, so no sensation is claimed. Repeat
+only the bounded one-shot control with the owner physically present before
+another image build.

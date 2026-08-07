@@ -62,3 +62,9 @@ path with this driver-started index-1 path. If stock Android also produces no
 felt haptic, investigate device/settings/hardware state before Expose. If the
 stock control is perceptible, acquire the bounded stock effect identity and
 driver transition it uses rather than escalating this arbitrary first preset.
+
+A stock-framework follow-up at `20260807T112705Z` cannot close that boundary:
+the owner was not at the phone. Three CLICK primitives were machine-rejected as
+unsupported; three bounded 50 ms one-shots were reported `finished`, but had no
+physical observer. See
+`docs/exact-drm-pixel-runs/20260807T112705Z-n-silver-stock-haptic-control-unattended.md`.

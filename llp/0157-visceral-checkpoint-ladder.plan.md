@@ -220,6 +220,10 @@ unproven. The next discriminator is a same-unit stock Android haptic-positive
 control and a comparison with its bounded stock effect/driver transition; do
 not guess higher gain, longer duration, or waveform bytes. See
 `docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`.
+The first stock Android control attempt was unattended: three bounded 50 ms
+one-shots were machine-reported finished, but the owner was not at the phone.
+It must be repeated with a physical observer before it can select the next
+branch.
 
 ### 2. Real text
 
