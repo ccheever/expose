@@ -13,8 +13,8 @@ SERIAL="00339362A000940"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_BUILD="2601281407"
 EXPECTED_SLOT="_a"
-EXPECTED_IMAGE_SHA256="30ae8cbc9b6ef69ed69a639e3582215a15a2ed7023a24a7f91be0989c05baa15"
-RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rt6010-stock-config-182}"
+EXPECTED_IMAGE_SHA256="794315c3f6c8795d696c7509e055ebb0a86bfdb5429b69ae093dd0564186da2c"
+RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rt6010-stock-gain-183}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -131,7 +131,7 @@ echo "event=fastboot_boot_returned timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" \
 
 fastboot_was_absent=0
 stock_returned_directly=0
-# Image 182 gives the payload a 420-second outer ceiling and uses a bounded
+# Image 183 gives the payload a 420-second outer ceiling and uses a bounded
 # 10-second no-handoff dwell after DONE or the host's five-minute timeout.
 for _ in $(seq 1 520); do
     if [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ] &&
@@ -196,9 +196,9 @@ ACM_PID=""
     else
         echo "rt6010_stock_config_armed=no"
     fi
-    if grep -Fq "haptic=pulse-complete mode=rt6010-stock-config" "$EVIDENCE_ROOT/acm.log" &&
-        grep -Fq "stop_ioctl=0x5212 play_readback=0" "$EVIDENCE_ROOT/acm.log"; then
-        echo "haptic_software_pulse=rt6010-complete-stopped"
+    if grep -Eq "haptic=playback-started mode=rt6010-stock-config .* gain=128 play_readback=[1-9][0-9]*" "$EVIDENCE_ROOT/acm.log" &&
+        grep -Eq "haptic=pulse-complete mode=rt6010-stock-config .* gain=128 .*play_start_readback=[1-9][0-9]* play_stop_readback=0" "$EVIDENCE_ROOT/acm.log"; then
+        echo "haptic_software_pulse=rt6010-playback-confirmed-stopped"
     elif grep -Fq "haptic=unavailable" "$EVIDENCE_ROOT/acm.log"; then
         echo "haptic_software_pulse=unavailable"
     else

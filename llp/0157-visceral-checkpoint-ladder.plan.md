@@ -212,6 +212,9 @@ backed `play_show` is nonzero immediately after GO and zero after STOP. This is
 a stock-configuration discriminator, not guessed waveform or duration tuning.
 Rung 1b remains incomplete pending its attended physical result. See
 `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`.
+ACM-163-derived image 183, SHA-256 `794315c3...`, is built and staged with
+those exact active/stopped readback gates; it has not yet crossed the attended
+physical boundary.
 
 ### 2. Real text
 

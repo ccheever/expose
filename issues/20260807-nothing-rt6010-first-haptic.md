@@ -49,6 +49,7 @@ vendor userspace.
 - `docs/exact-drm-pixel-runs/20260807T071341Z-n-silver-multitap-haptic-text.md`
 - `docs/exact-drm-pixel-runs/20260807T102535Z-n-silver-rt6010-native-haptic-prep.md`
 - `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`
+- `docs/exact-drm-pixel-runs/20260807T112055Z-n-silver-rt6010-stock-gain-prep.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -93,3 +94,11 @@ shadow, and fails closed unless `play_show` is nonzero immediately after GO
 and zero after STOP. This is a bounded stock-configuration discriminator, not
 an arbitrary gain/duration escalation. The issue and rung 1b remain open
 pending the attended physical result.
+
+ACM-163-derived image 183 is now built and staged for that discriminator.
+Its SHA-256 is
+`794315c3f6c8795d696c7509e055ebb0a86bfdb5429b69ae093dd0564186da2c`.
+The clean build at Expose commit `f6d464688dcb4d902bc8895e00f96eb055116be7`
+passed all pinned integration-input hashes and produced an empty kernel source
+diff. The serial-pinned attended runner requires both nonzero start readback
+and zero stopped readback. No physical result is claimed yet.
