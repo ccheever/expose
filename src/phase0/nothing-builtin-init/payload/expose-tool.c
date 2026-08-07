@@ -5632,9 +5632,12 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             line_number);
         return -1;
     }
+    // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the bounded
+    // stock-generated RTP backend is a distinct attended discriminator.
     if (haptic_mode != 0 &&
             strcmp(haptic_mode, "qpnp-vibrator-ldo") != 0 &&
-            strcmp(haptic_mode, "rt6010-stock-config") != 0) {
+            strcmp(haptic_mode, "rt6010-stock-config") != 0 &&
+            strcmp(haptic_mode, "rt6010-stock-rtp") != 0) {
         kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=haptic_mode",
             line_number);
         return -1;
