@@ -25,7 +25,8 @@ button, and the owner ended the session with DONE.
 
 This is a physical negative for the implemented stock-config/index-1 command
 sequence. It is not evidence that the RT6010 actuator is absent or defective.
-Rung 1b and `issues/20260807-nothing-rt6010-first-haptic.md` remain open.
+Rung 1b and `issues/closed/20260807-nothing-rt6010-first-haptic.md` remained
+open at this point in the investigation.
 
 ## Decisive evidence
 

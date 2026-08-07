@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (RT6010 stock-RTP candidate armed; genuine-tap verdict pending)
+**Revised:** 2026-08-07 (rung 1b complete: genuine Exact taps felt through RT6010)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -32,6 +32,11 @@ best moments available — off a single investigation.
 N-SILVER reached the Exact-issued handler through Expose's input router and
 exact-adapter, and the owner saw `Count: 0` become `Count: 1` under his finger.
 The synthetic activation used by the earlier pixel run was not involved.
+
+**Rung 1b completed on 2026-08-07.** Fourteen live `fts_ts` taps committed
+through Exact, advanced Count 0 through Count 14, and each issued one bounded
+stock-AAC-produced RT6010 RTP pulse. All 14 starts read active and all 14
+explicit stops read idle; the owner felt the haptics.
 
 ## Why sequence this way
 
@@ -102,7 +107,7 @@ person in the room sees.
 | # | Rung | Observable | Cost | Governance |
 | --- | --- | --- | --- | --- |
 | 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
-| 1b | It clicks back | Device buzzes on the same tap | days | routine + attended run |
+| 1b | It clicks back — **complete 2026-08-07** | Device buzzes on the same tap | complete | routine + attended run |
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up | Nothing's Glyph responds to Expose | days after inventory | routine + attended run |
 | 4 | Fling scroll at 120 Hz with real physics | A list tracks your finger and decelerates correctly | week–weeks | routine + attended run |
@@ -248,9 +253,13 @@ haptic verdict. Corrected image 185 arms the fixed candidate and renders the
 five-minute Exact UI, but its first two attended windows each received zero
 input bytes and therefore issued zero RTP pulses. A felt report near the first
 window cannot be assigned to Exact without a corresponding genuine `fts_ts`
-action. Rung 1b remains incomplete; reuse image 185 and require the real-touch,
-counter-commit, RTP start/stop, and physical-sensation chain in one run. See
-`docs/exact-drm-pixel-runs/20260807T130734Z-n-silver-rt6010-stock-rtp-zero-input.md`.
+action. The attended reuse at `20260807T190921Z` then completed the chain:
+14 live taps committed through Exact, Count advanced to 14, all 14 RTP starts
+read active, all 14 explicit stops read idle, and the owner felt the haptics.
+Rung 1b is complete. See
+`docs/exact-drm-pixel-runs/20260807T130734Z-n-silver-rt6010-stock-rtp-zero-input.md`
+and
+`docs/exact-drm-pixel-runs/20260807T190921Z-n-silver-rt6010-stock-rtp-attended.md`.
 
 ### 2. Real text
 

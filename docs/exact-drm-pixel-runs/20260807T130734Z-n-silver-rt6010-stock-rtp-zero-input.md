@@ -65,3 +65,7 @@ and `accepted_exact_taps=0`. Its evidence is at:
 Stock ADB returned at 2026-08-07T13:20:38Z; state, build, boot-complete, and
 slot were again `device`, `2601281407`, `1`, and `_a`. The two no-input windows
 do not weaken the candidate and do not complete rung 1b.
+
+A later attended reuse at `20260807T190921Z` supplied the missing genuine
+input and completed rung 1b with 14 felt, machine-confirmed pulses. See
+`docs/exact-drm-pixel-runs/20260807T190921Z-n-silver-rt6010-stock-rtp-attended.md`.

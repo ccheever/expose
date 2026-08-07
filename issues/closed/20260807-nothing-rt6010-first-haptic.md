@@ -2,7 +2,9 @@
 
 **Opened:** 2026-08-07
 
-**Status:** Open
+**Status:** Closed
+
+**Closed:** 2026-08-07
 
 **Systems:** Haptics, Nothing Phone stage0
 
@@ -57,6 +59,7 @@ needed for this acceptance boundary is in scope.
 - `docs/exact-drm-pixel-runs/20260807T114936Z-n-silver-stock-haptic-backend-trace.md`
 - `docs/exact-drm-pixel-runs/20260807T125228Z-n-silver-rt6010-stock-rtp-stage0-rejection.md`
 - `docs/exact-drm-pixel-runs/20260807T130734Z-n-silver-rt6010-stock-rtp-zero-input.md`
+- `docs/exact-drm-pixel-runs/20260807T190921Z-n-silver-rt6010-stock-rtp-attended.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -166,3 +169,20 @@ open for an image-185 retry in which genuine `fts_ts` taps advance the Exact
 counter and produce matching bounded RTP markers. The immediate second window
 at `20260807T131419Z` was also node-silent with zero input bytes, accepted
 taps, and pulses. Stock was restored after both attempts.
+
+## Resolution — 2026-08-07
+
+The attended image-185 run at `20260807T190921Z` completed every acceptance
+boundary in one execution. Fourteen genuine live `fts_ts` taps committed
+through Exact and advanced the displayed counter from 0 to 14. Each accepted
+action produced one `0x5209` playback-start marker with active readback 1 and
+one bounded 20 ms `0x5212` STOP marker with stopped readback 0, using the fixed
+stock-AAC-produced 100-byte waveform at gain 127. The owner reported, “i felt
+the haptics.”
+
+The successful artifact derives from known-good ACM-163 and has an empty
+kernel source diff. It is not based on the rung-1 image that fails while
+unpacking its initramfs, and it does not use the earlier synthetic pointer
+activation. The temporary image was never flashed; the runner restored stock
+build `2601281407`, boot complete, slot `_a`. Acceptance is met and the issue
+is closed. General haptic policy and feel tuning are separate future work.

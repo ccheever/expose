@@ -29,7 +29,8 @@ identified machine-evidence gaps: the command used the driver's exact boot
 gain and the host observed active then stopped state for every action. It does
 not prove mechanical actuator motion; the driver's play-status bit can only
 establish its own hardware/control state. Rung 1b and
-`issues/20260807-nothing-rt6010-first-haptic.md` remain open.
+`issues/closed/20260807-nothing-rt6010-first-haptic.md` remained open at this
+point in the investigation.
 
 ## Decisive evidence
 

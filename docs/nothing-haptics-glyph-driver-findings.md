@@ -44,13 +44,18 @@ would normally live. Missing stock `100_Haptic.bin` through `105_Haptic.bin`
 loses the stock effect envelopes, calibrated feel, and preset selection; it
 does not turn first actuation into a vendor-userspace problem.
 
-**Rung 1b is therefore moderate, not cheap and not a real project.** It cannot
-ride the existing evdev decoder. It needs a small native RT6010 control backend
-and one validated waveform or preset, plus an attended safety/feel check. It
-does not need a new kernel driver or an Android vendor daemon. LLP 0156's Tier
-4 classification applies to tuned waveform/effect policy and refinement, not
-to the first buzz. External configuration or waveform files, if retained, are
-shape-1 data; the kernel module is shape 2.
+**Rung 1b was therefore moderate, not cheap and not a real project.** It could
+not ride the existing evdev decoder. It needed a small native RT6010 control
+backend and one validated waveform or preset, plus an attended safety/feel
+check. It did not need a new kernel driver or an Android vendor daemon. LLP
+0156's Tier 4 classification applies to tuned waveform/effect policy and
+refinement, not to the first buzz. External configuration or waveform files,
+if retained, are shape-1 data; the kernel module is shape 2.
+
+Rung 1b completed on N-SILVER on 2026-08-07. Fourteen genuine Exact counter
+actions each submitted the fixed stock-AAC-produced 100-byte RTP payload with
+active/stopped readbacks, and the owner felt the haptics. See
+`docs/exact-drm-pixel-runs/20260807T190921Z-n-silver-rt6010-stock-rtp-attended.md`.
 
 **Q2 — Glyph.** The Glyph is implemented by **two Awinic AW20144 I2C LED-matrix
 controllers**, at addresses `0x20` and `0x21`, both bound by
@@ -396,13 +401,13 @@ separate five-second `activate=101` diagnostic. See
 
 | Conclusion | Confidence | Limitation |
 |------------|------------|------------|
-| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding and native arming were observed; physical actuation still awaits an accepted tap |
+| Intended part is ICSense RT6010, driven by `hapticdrv.ko` | High for `2603231635` and exact-build `2601281407` module identity | Exact-build runtime binding and felt RTP actuation were observed on N-SILVER; the run remains noncredit developer evidence |
 | RT6010 path is QUPv3 SE2 I2C `0x5f`, reset GPIO 30, IRQ GPIO 116 | High across the OTA and N-SILVER selected-entry artifacts | Assumes the retained `dtb_idx=2` / `dtbo_idx=49` selector remains active |
 | No separately managed regulator is described | High for inspected DT/module interface | Physical rail implementation is not determined |
 | RT6010 exposes no evdev force feedback | High for the OTA, recovery, and exact `2601281407` module copies | A userspace-created virtual input node would be a different mechanism |
-| Basic actuation need not use stock per-effect waveform files | Medium-high | Safe human-facing waveform and behavior without `haptic_config.bin` require an attended test |
+| Basic actuation need not use stock per-effect waveform files | High for the fixed captured stock-AAC payload with `haptic_config.bin` present | No claim is made for operation without `haptic_config.bin` or for general effect policy |
 | Generic PMIC vibrator-LDO is not a physical fallback on N-SILVER | High for the attended image-172 path | Sysfs writes completed but the owner felt none of 63 pulses |
-| Rung 1b cost is moderate | High | The attended discriminator selected the narrow RT6010 backend |
+| Rung 1b is complete | High | Fourteen genuine Exact taps produced machine-confirmed bounded pulses and owner-felt haptics on N-SILVER |
 
 ## Q2 Observed Evidence — Glyph
 
@@ -562,7 +567,10 @@ arms the candidate at gain 127 with bounded STOP, but its first two attended
 windows were both node-silent: zero input bytes, Exact commits, and RTP pulses.
 They are no-input results, not haptic negatives. Do not conflate an armed
 backend or a nearby stock-control sensation with a genuine-tap pulse; reuse
-image 185 and require all of those markers in one attended execution.
+image 185 and require all of those markers in one attended execution. The
+`20260807T190921Z` attended reuse did exactly that: 14 genuine Exact taps,
+14 active/stopped RTP pulse pairs, and owner-felt haptics. Rung 1b is complete;
+future work here is feel/effect policy, not first actuation.
 
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
