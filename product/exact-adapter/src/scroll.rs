@@ -20,8 +20,8 @@ use super::{
 
 pub const EXACT_SCROLL_ROOT_ID: &str = "exact.native.direct-scroll";
 pub const EXACT_SCROLL_ROOT_TEST_ID: &str = "rust-direct-scroll-root";
-pub const EXACT_SCROLL_REGION_TEST_ID: &str = "rust-direct-scroll-region";
 pub const EXACT_SCROLL_HANDLER_TEST_ID: &str = "rust-direct-scroll-drag";
+pub const EXACT_SCROLL_REGION_TEST_ID: &str = EXACT_SCROLL_HANDLER_TEST_ID;
 pub const SCROLL_ITEM_COUNT: usize = 8;
 pub const SCROLL_INITIAL_OFFSET: f32 = 48.0;
 pub const SCROLL_MIN_OFFSET: f32 = 0.0;
@@ -31,7 +31,7 @@ const SCROLL_CONTENT_X: f32 = 16.0;
 const SCROLL_CONTENT_Y: f32 = 16.0;
 const SCROLL_ROW_HEIGHT: f32 = 36.0;
 const SCROLL_ROW_GAP: f32 = 8.0;
-const SCROLL_TEXT_INSET_X: f32 = 12.0;
+const SCROLL_TEXT_INSET_X: f32 = 8.0;
 const SCROLL_TEXT_INSET_Y: f32 = 8.0;
 const SCROLL_TEXT_HEIGHT: f32 = 20.0;
 const SCROLL_BACKGROUND: Color = Color::rgb(17, 24, 39);
@@ -42,7 +42,8 @@ const WINDOW_NODE_NAMESPACE: u64 = 1 << 63;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScrollItemProjection {
-    pub view_id: ViewId,
+    pub row_view: ViewId,
+    pub text_view: ViewId,
     pub label: String,
     /// Exact-kernel-produced row geometry in surface-local coordinates.
     pub row_rect: Rect,
@@ -270,7 +271,7 @@ impl ScrollAdapter {
         if self.pending.is_some() {
             return self.reject(AdapterError::ProjectionPending);
         }
-        let replay = match validate_scroll_replay(&[], frames, true, None, 0, &projection) {
+        let replay = match validate_scroll_replay(&[], frames, true, false, 0, &projection) {
             Ok(replay) => replay,
             Err(error) => return self.reject(error),
         };
@@ -450,7 +451,8 @@ impl ScrollAdapter {
             &self.replay,
             frames,
             false,
-            Some(intent.phase),
+            intent.phase == PointerPhase::Moved
+                && (expected_offset - accepted.offset).abs() > f32::EPSILON,
             accepted.terminal_producer_sequence,
             &projection,
         ) {
@@ -622,8 +624,11 @@ fn validate_and_build(
 
     let mut ids = BTreeSet::from([projection.root_view, projection.region_view]);
     for (index, item) in projection.items.iter().enumerate() {
-        if item.view_id.0 == 0
-            || !ids.insert(item.view_id)
+        if item.row_view.0 == 0
+            || item.text_view.0 == 0
+            || item.row_view == item.text_view
+            || !ids.insert(item.row_view)
+            || !ids.insert(item.text_view)
             || item.label != format!("Item {}", index + 1)
             || item.label.len() > MAX_TEXT_BYTES
         {
@@ -707,7 +712,10 @@ fn validate_and_build(
     .label("Direct manipulation list");
     for item in &projection.items {
         region = region.child(
-            ExposeNode::new(NodeId(u64::from(item.view_id.0)), ExposeRole::Text).label(&item.label),
+            ExposeNode::new(NodeId(u64::from(item.row_view.0)), ExposeRole::Group).child(
+                ExposeNode::new(NodeId(u64::from(item.text_view.0)), ExposeRole::Text)
+                    .label(&item.label),
+            ),
         );
     }
     let semantics = SemanticsTree::new(
@@ -755,7 +763,7 @@ fn validate_scroll_content_rect(rect: Rect) -> Result<(), AdapterError> {
 }
 
 fn validate_scroll_semantics(projection: &NormalizedScrollProjection) -> Result<(), AdapterError> {
-    if projection.semantics.len() != SCROLL_ITEM_COUNT + 2 {
+    if projection.semantics.len() != SCROLL_ITEM_COUNT * 2 + 2 {
         return Err(AdapterError::SemanticMismatch);
     }
     let root = projection
@@ -784,15 +792,24 @@ fn validate_scroll_semantics(projection: &NormalizedScrollProjection) -> Result<
         }
     }
     for item in &projection.items {
-        let semantic = projection
+        let row = projection
             .semantics
             .iter()
-            .find(|node| node.view_id == item.view_id)
+            .find(|node| node.view_id == item.row_view)
             .ok_or(AdapterError::SemanticMismatch)?;
-        if semantic.parent != Some(region.view_id)
-            || semantic.role != SemanticRole::Text
-            || semantic.label.as_deref() != Some(item.label.as_str())
-            || semantic.handler.is_some()
+        let text = projection
+            .semantics
+            .iter()
+            .find(|node| node.view_id == item.text_view)
+            .ok_or(AdapterError::SemanticMismatch)?;
+        if row.parent != Some(region.view_id)
+            || row.role != SemanticRole::Group
+            || row.label.is_some()
+            || row.handler.is_some()
+            || text.parent != Some(row.view_id)
+            || text.role != SemanticRole::Text
+            || text.label.as_deref() != Some(item.label.as_str())
+            || text.handler.is_some()
         {
             return Err(AdapterError::SemanticMismatch);
         }
@@ -805,7 +822,7 @@ fn validate_scroll_replay(
     accepted: &[ReplayFrame],
     candidate: Vec<ReplayFrame>,
     initial: bool,
-    phase: Option<PointerPhase>,
+    requires_protocol_update: bool,
     accepted_terminal_sequence: u64,
     projection: &NormalizedScrollProjection,
 ) -> Result<Vec<ReplayFrame>, AdapterError> {
@@ -819,7 +836,7 @@ fn validate_scroll_replay(
                 != Some(projection.terminal_producer_sequence))
         || (initial && accepted_terminal_sequence != 0)
         || (!initial && accepted_terminal_sequence == 0)
-        || (phase == Some(PointerPhase::Moved) && candidate.is_empty())
+        || (requires_protocol_update && candidate.is_empty())
     {
         return Err(AdapterError::InvalidProtocolHistory);
     }
@@ -980,7 +997,8 @@ mod tests {
                     SCROLL_ROW_HEIGHT,
                 );
                 ScrollItemProjection {
-                    view_id: ViewId(10 + index as u32),
+                    row_view: ViewId(10 + index as u32 * 2),
+                    text_view: ViewId(11 + index as u32 * 2),
                     label: format!("Item {}", index + 1),
                     row_rect,
                     text_rect: Rect::new(
@@ -1010,14 +1028,24 @@ mod tests {
                 handler: Some(HandlerId(77)),
             },
         ];
-        semantics.extend(items.iter().map(|item| NormalizedSemanticNode {
-            view_id: item.view_id,
-            parent: Some(region_view),
-            role: SemanticRole::Text,
-            label: Some(item.label.clone()),
-            actions: Vec::new(),
-            handler: None,
-        }));
+        for item in &items {
+            semantics.push(NormalizedSemanticNode {
+                view_id: item.row_view,
+                parent: Some(region_view),
+                role: SemanticRole::Group,
+                label: None,
+                actions: Vec::new(),
+                handler: None,
+            });
+            semantics.push(NormalizedSemanticNode {
+                view_id: item.text_view,
+                parent: Some(item.row_view),
+                role: SemanticRole::Text,
+                label: Some(item.label.clone()),
+                actions: Vec::new(),
+                handler: None,
+            });
+        }
         NormalizedScrollProjection {
             ownership: ownership(),
             stage: if acknowledged == 0 {
@@ -1226,6 +1254,48 @@ mod tests {
             Err(AdapterError::InvalidHostSequence)
         );
         assert_eq!(replayed.lifecycle(), Lifecycle::Poisoned);
+    }
+
+    #[test]
+    fn clamped_move_still_gets_a_receipt_without_inventing_protocol() {
+        let mut adapter = mounted();
+        let down = adapter
+            .begin_pointer_event(pointer(60.0, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(48.0, 4, 4, 11), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        let moved = adapter
+            .begin_pointer_event(pointer(200.0, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&moved, dispatch(&moved, 12))
+            .unwrap();
+        let staged = adapter
+            .stage_update(
+                projection(SCROLL_MAX_OFFSET, 6, 6, 12),
+                vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
+            )
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        let clamped = adapter
+            .begin_pointer_event(pointer(220.0, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&clamped, dispatch(&clamped, 13))
+            .unwrap();
+        let staged = adapter
+            .stage_update(projection(SCROLL_MAX_OFFSET, 7, 7, 13), Vec::new())
+            .unwrap();
+        assert_eq!(staged.receipt().input_sequence, InputSequence(3));
+        assert_eq!(staged.receipt().acknowledged_host_sequence, 13);
+        adapter.publish(staged.into_token()).unwrap();
+        assert_eq!(adapter.visible_offset(), Some(SCROLL_MAX_OFFSET));
+        assert!(adapter.is_dragging());
     }
 
     #[test]
