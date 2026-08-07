@@ -22,12 +22,14 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 EXPOSE_INIT_TAG="exactphone-n-silver-glyph-aw20144-from-acm163-186"
-# PIN-BUMP REQUIRED before build: compile expose-init with the image-186 tag.
-EXPOSE_INIT_SHA256="d4144569c1231972674d9784265b2d0a818b333660b1574b63a274756be737df"
-# PIN-BUMP REQUIRED before build: compile the updated Exact native host.
-EXACT_HOST_SHA256="243398a566b68ac122b3c76db1a03f80042218258f4028bea4aa3856318ee11c"
-# PIN-BUMP REQUIRED before build: compile expose-tool with Glyph plumbing.
-EXPOSE_TOOL_SHA256="eae420418b0efa0e77d45e7e9c19657b47c95c7928e5803be830c0a215345e84"
+# expose-init compiled from the acm-163 source with the image-186 tag
+# (aarch64-linux-gnu-gcc 13.3.0 on expose-builder-nothing).
+EXPOSE_INIT_SHA256="14fac4a6b1a950fdb767d590189af0988bedc4aabaeb413d2a170b4938064f01"
+# Exact native host with Stage0Glyph, Rust 1.93.1 static
+# aarch64-unknown-linux-musl against immutable Exact fc8775a9.
+EXACT_HOST_SHA256="dc5ea0a708a1a64e0e2816dbe7a6b79bb58799845813c5c824201a6d675ed8e9"
+# expose-tool with Glyph mode/loader plumbing (same builder gcc).
+EXPOSE_TOOL_SHA256="34b38cedb2a3e193913ccd603c74788254bdd7c0a2a9e1d0f0cc5c7b6d29f873"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
