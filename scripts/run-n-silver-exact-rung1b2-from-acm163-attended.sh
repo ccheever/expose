@@ -13,8 +13,8 @@ SERIAL="00339362A000940"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_BUILD="2601281407"
 EXPECTED_SLOT="_a"
-EXPECTED_IMAGE_SHA256="a95959f11e65d11fca1f0c652eaa9d44221909e013d87b9b72ae17f398d41512"
-RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rt6010-stock-rtp-184}"
+EXPECTED_IMAGE_SHA256="17c5c9410e67e8b5ffea165c7a5bcefcf5906b123f5630908c8f63d837cdf816"
+RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-rt6010-stock-rtp-185}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -131,7 +131,7 @@ echo "event=fastboot_boot_returned timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" \
 
 fastboot_was_absent=0
 stock_returned_directly=0
-# Image 184 gives the payload a 420-second outer ceiling and uses a bounded
+# Image 185 gives the payload a 420-second outer ceiling and uses a bounded
 # 10-second no-handoff dwell after DONE or the host's five-minute timeout.
 for _ in $(seq 1 520); do
     if [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ] &&
