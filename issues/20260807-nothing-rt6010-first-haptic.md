@@ -52,6 +52,7 @@ vendor userspace.
 - `docs/exact-drm-pixel-runs/20260807T112055Z-n-silver-rt6010-stock-gain-prep.md`
 - `docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`
 - `docs/exact-drm-pixel-runs/20260807T112705Z-n-silver-stock-haptic-control-unattended.md`
+- `docs/exact-drm-pixel-runs/20260807T113852Z-n-silver-stock-haptic-control-attended.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -120,3 +121,13 @@ as unsupported, then reported three 50 ms default-amplitude one-shots as
 `finished`. The owner was not at the phone, so no sensation is claimed. Repeat
 only the bounded one-shot control with the owner physically present before
 another image build.
+
+The attended retry at `20260807T113852Z` closed that control. Android reported
+three 50 ms default-amplitude one-shots as `finished`, and the owner reported,
+“yes felt them.” N-SILVER's actuator is therefore mechanically healthy and
+perceptible through stock Android. The remaining failure is specific to
+Expose's direct index-1 playlist/GO path. Inspect and reproduce the exact
+driver operation behind stock Android's bounded timed one-shot—likely the
+ordinary duration/activate path, but not yet assumed. Continue to prohibit the
+five-second `activate=101` diagnostic. The issue remains open until a genuine
+Exact tap uses the proven bounded path and is felt.

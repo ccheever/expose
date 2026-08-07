@@ -46,3 +46,7 @@ physically holding N-SILVER. If it is felt, compare that stock on/off driver
 path with Expose's playlist/GO path. If it is not felt, investigate the same-
 unit Android settings, HAL, and physical actuator state before building
 another Expose image.
+
+The attended retry at `20260807T113852Z` subsequently supplied the missing
+physical boundary: the owner felt all three repeated 50 ms one-shots. See
+`docs/exact-drm-pixel-runs/20260807T113852Z-n-silver-stock-haptic-control-attended.md`.

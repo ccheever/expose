@@ -68,3 +68,9 @@ the owner was not at the phone. Three CLICK primitives were machine-rejected as
 unsupported; three bounded 50 ms one-shots were reported `finished`, but had no
 physical observer. See
 `docs/exact-drm-pixel-runs/20260807T112705Z-n-silver-stock-haptic-control-unattended.md`.
+
+The attended retry at `20260807T113852Z` is physically positive: Android
+reported three repeated 50 ms one-shots finished, and the owner felt them.
+That localizes the remaining problem to Expose's playlist/GO path rather than
+the phone's actuator. See
+`docs/exact-drm-pixel-runs/20260807T113852Z-n-silver-stock-haptic-control-attended.md`.

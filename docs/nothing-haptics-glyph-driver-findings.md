@@ -373,6 +373,14 @@ at the phone. Treat those one-shots as framework/HAL completion evidence only;
 repeat them attended before drawing either an actuator-positive or actuator-
 negative conclusion.
 
+The attended retry supplies the missing positive control. Stock Android
+completed three 50 ms default-amplitude one-shots on N-SILVER, and the owner
+felt them. The physical actuator is therefore healthy and perceptible on this
+exact unit. The differential now lies between Android's bounded timed-on path
+and Expose's direct index-1 playlist/GO path. Inspect the exact driver's
+ordinary duration/activate handlers and the stock vibrator service before the
+next image; do not use the separate five-second `activate=101` diagnostic.
+
 ## Q1 Assessment
 
 | Conclusion | Confidence | Limitation |

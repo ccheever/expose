@@ -224,6 +224,11 @@ The first stock Android control attempt was unattended: three bounded 50 ms
 one-shots were machine-reported finished, but the owner was not at the phone.
 It must be repeated with a physical observer before it can select the next
 branch.
+The attended retry then selected the branch: Android completed three bounded
+50 ms one-shots and the owner felt them. The actuator is healthy; the current
+Expose playlist/GO command is the failed variable. The next image must use the
+exact-driver operation proven to underlie stock's timed one-shot, while
+continuing to forbid the five-second `activate=101` diagnostic.
 
 ### 2. Real text
 
