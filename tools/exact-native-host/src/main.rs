@@ -123,6 +123,16 @@ const RT6010_STOCK_RTP: [u8; 100] = [
 ];
 #[cfg(target_os = "linux")]
 const RT6010_STOP_AFTER_MS: u64 = 20;
+#[cfg(target_os = "linux")]
+const GLYPH_MODE_ENV: &str = "EXPOSE_GLYPH_MODE";
+#[cfg(target_os = "linux")]
+const AW20144_GLYPH_MODE: &str = "glyph-aw20144";
+#[cfg(target_os = "linux")]
+const AW20144_DRIVER_MODULE: &str = "leds_aw20144";
+#[cfg(target_os = "linux")]
+const AW20144_GLYPH_LEVEL: u32 = 64;
+#[cfg(target_os = "linux")]
+const AW20144_GLYPH_HOLD_MS: u64 = 400;
 // @ref LLP 0157#2-real-text — the stage0 phone composition is deliberately
 // large enough to read and tap while preserving Exact's logical geometry.
 const STAGE0_PHONE_SCALE: u32 = 3;
@@ -1329,6 +1339,283 @@ impl Stage0Haptic {
     }
 }
 
+// @ref LLP 0157#3-glyph — whole-bank light/off is the entire rung-3 surface.
+// Arming identifies both AW20144 clients and proves they are dark without
+// writing brightness. Only an authenticated Exact tap may enter pulse().
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+struct Stage0GlyphNode {
+    led_name: String,
+    brightness_path: PathBuf,
+    i2c_device: String,
+    max_brightness: u32,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+enum Stage0Glyph {
+    Disabled,
+    Aw20144Armed {
+        nodes: Vec<Stage0GlyphNode>,
+        pulse_count: u32,
+        on_readback: Option<Vec<u32>>,
+        off_readback: Option<Vec<u32>>,
+    },
+}
+
+#[cfg(target_os = "linux")]
+impl Stage0Glyph {
+    fn prepare(stage0_noncredit: bool) -> Result<Self> {
+        let Some(mode) = env::var_os(GLYPH_MODE_ENV) else {
+            return Ok(Self::Disabled);
+        };
+        if !stage0_noncredit {
+            return Err(format!(
+                "{GLYPH_MODE_ENV} is restricted to stage0 noncredit runs"
+            ));
+        }
+        let mode = mode
+            .to_str()
+            .ok_or_else(|| format!("{GLYPH_MODE_ENV} is not UTF-8"))?;
+        if mode != AW20144_GLYPH_MODE {
+            return Err(format!(
+                "{GLYPH_MODE_ENV} must be {AW20144_GLYPH_MODE}, got {mode:?}"
+            ));
+        }
+
+        match Self::prepare_aw20144() {
+            Ok(glyph) => Ok(glyph),
+            Err(reason) => {
+                emit_stage0_marker(&format!(
+                    "glyph=unavailable mode={AW20144_GLYPH_MODE} reason={}",
+                    compact_marker_text(&reason),
+                ));
+                Err(format!("AW20144 Glyph unavailable: {reason}"))
+            }
+        }
+    }
+
+    fn prepare_aw20144() -> Result<Self> {
+        let leds_root = Path::new("/sys/class/leds");
+        let entries = fs::read_dir(leds_root)
+            .map_err(|error| format!("cannot enumerate {}: {error}", leds_root.display()))?;
+        let mut nodes = Vec::new();
+
+        for entry in entries {
+            let entry = entry.map_err(|error| format!("cannot enumerate LED class: {error}"))?;
+            let led_root = entry.path();
+            let module_path = match fs::canonicalize(led_root.join("device/driver/module")) {
+                Ok(path) => path,
+                Err(_) => continue,
+            };
+            if module_path.file_name().and_then(|name| name.to_str()) != Some(AW20144_DRIVER_MODULE)
+            {
+                continue;
+            }
+
+            let led_name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "AW20144 LED class name is not UTF-8".to_owned())?;
+            let device_path = fs::canonicalize(led_root.join("device")).map_err(|error| {
+                format!("cannot resolve AW20144 LED device for {led_name}: {error}")
+            })?;
+            let i2c_device = device_path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or_else(|| format!("AW20144 device for {led_name} has no UTF-8 identity"))?
+                .to_owned();
+            if !i2c_device.ends_with("-0020") && !i2c_device.ends_with("-0021") {
+                return Err(format!(
+                    "AW20144 LED {led_name} belongs to unexpected I2C device {i2c_device}"
+                ));
+            }
+
+            let brightness_path = led_root.join("brightness");
+            if !brightness_path.is_file() {
+                return Err(format!(
+                    "AW20144 LED {led_name} has no brightness attribute"
+                ));
+            }
+            let max_brightness =
+                read_stage0_sysfs_u32(&led_root.join("max_brightness"), "AW20144 max_brightness")?;
+            if max_brightness < AW20144_GLYPH_LEVEL {
+                return Err(format!(
+                    "AW20144 LED {led_name} max_brightness {max_brightness} is below {AW20144_GLYPH_LEVEL}"
+                ));
+            }
+            let brightness = read_stage0_sysfs_u32(&brightness_path, "AW20144 brightness")?;
+            if brightness != 0 {
+                return Err(format!(
+                    "AW20144 LED {led_name} must be off before arming, got brightness {brightness}"
+                ));
+            }
+            nodes.push(Stage0GlyphNode {
+                led_name,
+                brightness_path,
+                i2c_device,
+                max_brightness,
+            });
+        }
+
+        if nodes.len() != 2 {
+            return Err(format!(
+                "expected exactly two AW20144 LED-class nodes, found {}",
+                nodes.len()
+            ));
+        }
+        nodes.sort_by(|left, right| left.i2c_device.cmp(&right.i2c_device));
+        if !nodes[0].i2c_device.ends_with("-0020") || !nodes[1].i2c_device.ends_with("-0021") {
+            return Err(format!(
+                "AW20144 clients are not distinct 0x20/0x21 devices: {},{}",
+                nodes[0].i2c_device, nodes[1].i2c_device
+            ));
+        }
+
+        emit_stage0_marker(&format!(
+            "glyph=armed mode={AW20144_GLYPH_MODE} nodes={},{} i2c={},{} max_brightness={},{} level={AW20144_GLYPH_LEVEL} hold_ms={AW20144_GLYPH_HOLD_MS}",
+            compact_marker_text(&nodes[0].led_name),
+            compact_marker_text(&nodes[1].led_name),
+            compact_marker_text(&nodes[0].i2c_device),
+            compact_marker_text(&nodes[1].i2c_device),
+            nodes[0].max_brightness,
+            nodes[1].max_brightness,
+        ));
+        Ok(Self::Aw20144Armed {
+            nodes,
+            pulse_count: 0,
+            on_readback: None,
+            off_readback: None,
+        })
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<()> {
+        let Self::Aw20144Armed {
+            nodes,
+            pulse_count,
+            on_readback,
+            off_readback,
+        } = self
+        else {
+            return Ok(());
+        };
+
+        emit_stage0_marker(&format!(
+            "glyph=pulse-begin mode={AW20144_GLYPH_MODE} nodes={},{} i2c={},{} level={AW20144_GLYPH_LEVEL} hold_ms={AW20144_GLYPH_HOLD_MS}",
+            compact_marker_text(&nodes[0].led_name),
+            compact_marker_text(&nodes[1].led_name),
+            compact_marker_text(&nodes[0].i2c_device),
+            compact_marker_text(&nodes[1].i2c_device),
+        ));
+
+        let pulse_result = (|| -> Result<(Vec<u32>, Vec<u32>)> {
+            for node in nodes.iter() {
+                fs::write(&node.brightness_path, format!("{AW20144_GLYPH_LEVEL}\n")).map_err(
+                    |error| format!("cannot light AW20144 LED {}: {error}", node.led_name),
+                )?;
+            }
+            let on = nodes
+                .iter()
+                .map(|node| read_stage0_sysfs_u32(&node.brightness_path, "AW20144 on readback"))
+                .collect::<Result<Vec<_>>>()?;
+            if on.iter().any(|value| *value != AW20144_GLYPH_LEVEL) {
+                return Err(format!(
+                    "AW20144 on readback is {},{}, expected {AW20144_GLYPH_LEVEL},{AW20144_GLYPH_LEVEL}",
+                    on[0], on[1]
+                ));
+            }
+            thread::sleep(Duration::from_millis(AW20144_GLYPH_HOLD_MS));
+            for node in nodes.iter() {
+                fs::write(&node.brightness_path, b"0\n").map_err(|error| {
+                    format!("cannot turn off AW20144 LED {}: {error}", node.led_name)
+                })?;
+            }
+            let off = nodes
+                .iter()
+                .map(|node| read_stage0_sysfs_u32(&node.brightness_path, "AW20144 off readback"))
+                .collect::<Result<Vec<_>>>()?;
+            if off.iter().any(|value| *value != 0) {
+                return Err(format!(
+                    "AW20144 off readback is {},{}, expected 0,0",
+                    off[0], off[1]
+                ));
+            }
+            Ok((on, off))
+        })();
+
+        let (on, off) = match pulse_result {
+            Ok(readbacks) => readbacks,
+            Err(error) => {
+                let cleanup_error = Self::force_off(nodes);
+                let reason = match cleanup_error {
+                    Some(cleanup) => format!("{error}; cleanup failed: {cleanup}"),
+                    None => error,
+                };
+                emit_stage0_marker(&format!(
+                    "glyph=pulse-failed mode={AW20144_GLYPH_MODE} reason={}",
+                    compact_marker_text(&reason),
+                ));
+                return Err(reason);
+            }
+        };
+
+        *on_readback = Some(on.clone());
+        *off_readback = Some(off.clone());
+        *pulse_count = pulse_count
+            .checked_add(1)
+            .ok_or_else(|| "AW20144 Glyph pulse count overflowed".to_owned())?;
+        emit_stage0_marker(&format!(
+            "glyph=pulse-complete mode={AW20144_GLYPH_MODE} nodes={},{} i2c={},{} pulse_index={} level={AW20144_GLYPH_LEVEL} hold_ms={AW20144_GLYPH_HOLD_MS} on_readback={},{} off_readback={},{}",
+            compact_marker_text(&nodes[0].led_name),
+            compact_marker_text(&nodes[1].led_name),
+            compact_marker_text(&nodes[0].i2c_device),
+            compact_marker_text(&nodes[1].i2c_device),
+            *pulse_count,
+            on[0],
+            on[1],
+            off[0],
+            off[1],
+        ));
+        Ok(())
+    }
+
+    fn force_off(nodes: &[Stage0GlyphNode]) -> Option<String> {
+        let mut failures = Vec::new();
+        for node in nodes {
+            if let Err(error) = fs::write(&node.brightness_path, b"0\n") {
+                failures.push(format!("{}: {error}", node.led_name));
+            }
+        }
+        (!failures.is_empty()).then(|| failures.join(", "))
+    }
+
+    fn report(&self) -> Value {
+        match self {
+            Self::Disabled => json!({"mode": "off", "status": "disabled"}),
+            Self::Aw20144Armed {
+                nodes,
+                pulse_count,
+                on_readback,
+                off_readback,
+            } => json!({
+                "hold_ms": AW20144_GLYPH_HOLD_MS,
+                "level": AW20144_GLYPH_LEVEL,
+                "mode": AW20144_GLYPH_MODE,
+                "nodes": nodes.iter().map(|node| json!({
+                    "brightness_path": node.brightness_path,
+                    "i2c_device": node.i2c_device,
+                    "led_name": node.led_name,
+                    "max_brightness": node.max_brightness,
+                })).collect::<Vec<_>>(),
+                "off_readback": off_readback,
+                "on_readback": on_readback,
+                "pulse_count": pulse_count,
+                "status": if *pulse_count == 0 { "armed-no-pulse" } else { "pulse-complete" },
+            }),
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn read_stage0_sysfs_u32(path: &Path, label: &str) -> Result<u32> {
     fs::read_to_string(path)
@@ -1436,6 +1723,25 @@ struct Stage0Haptic;
 
 #[cfg(not(target_os = "linux"))]
 impl Stage0Haptic {
+    fn prepare(_stage0_noncredit: bool) -> Result<Self> {
+        Ok(Self)
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    fn report(&self) -> Value {
+        json!({"mode": "off", "status": "disabled"})
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+#[derive(Debug)]
+struct Stage0Glyph;
+
+#[cfg(not(target_os = "linux"))]
+impl Stage0Glyph {
     fn prepare(_stage0_noncredit: bool) -> Result<Self> {
         Ok(Self)
     }
@@ -3212,6 +3518,7 @@ fn run_automated_transaction(
         ));
     }
     let mut haptic = Stage0Haptic::prepare(stage0_noncredit)?;
+    let mut glyph = Stage0Glyph::prepare(stage0_noncredit)?;
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
     if initial_candidate.projection.ownership != SESSION_A_OWNER
@@ -3468,6 +3775,7 @@ fn run_automated_transaction(
             ));
         }
         haptic.pulse_after_commit()?;
+        glyph.pulse_after_commit()?;
         current_frame = stage0_frame_with_done(&update_exact_frame, stage0_noncredit);
         if let Some(proof) = drm.as_deref_mut() {
             proof
@@ -3529,6 +3837,7 @@ fn run_automated_transaction(
         "pinned_real_producer_host_credit": false,
         "retroactive_credit_permitted": false,
         "haptic": haptic.report(),
+        "glyph": glyph.report(),
         "text_rasterizer": {
             "embedded_font_bytes": if text_rasterizer == TextRasterizer::ExposureSans {
                 EXPOSURE_SANS_EMBEDDED_BYTES

@@ -80,6 +80,11 @@ ANN = {
         "hidden_dest": True,
         "note": "loads only the fixed packaged SGM force helper after pre-load evidence",
     },
+    "load-glyph-led-module": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "loads only fixed /expose-extra-modules/leds-aw20144.ko with flags=0 and verifies its module node",
+    },
     "load-noncredit-module-list": {
         "risk": RT,
         "hidden_dest": True,
@@ -96,7 +101,7 @@ ANN = {
         "risk": RT,
         "numeric_args": [2],
         "hidden_dest": True,
-        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text and haptic modes add volatile device mutation",
+        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph modes add volatile device mutation",
     },
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2, 4]},

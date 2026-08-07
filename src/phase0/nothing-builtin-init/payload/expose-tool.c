@@ -2411,6 +2411,78 @@ emit:
     return result == 0 ? 0 : -1;
 }
 
+// @ref LLP 0157#3-glyph — load only the fixed exact-build AW20144 module;
+// whole-bank brightness remains owned by the authenticated Exact-tap child.
+static int cmd_load_glyph_led_module(int line_number, char **argv) {
+    static const char path[] =
+        "/expose-extra-modules/leds-aw20144.ko";
+    static const char module_path[] = "/sys/module/leds_aw20144";
+    const char *label = argv[0];
+    struct stat st;
+    int fd;
+    int result = -1;
+    int saved_errno = 0;
+
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        saved_errno = errno;
+        goto emit;
+    }
+    if (fstat(fd, &st) != 0) {
+        saved_errno = errno;
+        (void)close(fd);
+        goto emit;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        saved_errno = EINVAL;
+        (void)close(fd);
+        goto emit;
+    }
+
+    kmsgf("event=payload_glyph_led_module_begin line=%d label=%s path=%s module=leds_aw20144 force=0",
+        line_number, label, path);
+    payload_acm_markerf("event=payload_glyph_led_module_begin label=%s module=leds_aw20144 force=0",
+        label);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_glyph_led_module_begin label=%s module=leds_aw20144 force=0",
+        label);
+#endif
+
+    result = (int)syscall(SYS_finit_module, fd, "", 0);
+    if (result != 0) {
+        saved_errno = errno;
+        if (saved_errno == EEXIST) {
+            result = 0;
+        }
+    }
+    (void)close(fd);
+    if (result == 0 && !path_exists_quiet(module_path)) {
+        saved_errno = ENODEV;
+        result = -1;
+    }
+
+emit:
+    kmsgf("event=payload_glyph_led_module_result line=%d label=%s path=%s module=leds_aw20144 module_path=%s verified=%d result=%s errno=%d force=0",
+        line_number, label, path, module_path,
+        path_exists_quiet(module_path),
+        result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+            "failed",
+        saved_errno);
+    payload_acm_markerf("event=payload_glyph_led_module_result label=%s module=leds_aw20144 verified=%d result=%s errno=%d force=0",
+        label, path_exists_quiet(module_path),
+        result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+            "failed",
+        saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_glyph_led_module_result label=%s module=leds_aw20144 verified=%d result=%s errno=%d force=0",
+        label, path_exists_quiet(module_path),
+        result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") :
+            "failed",
+        saved_errno);
+#endif
+    return result == 0 ? 0 : -1;
+}
+
 struct expose_touch_module {
     const char *filename;
     const char *module_name;
@@ -5430,7 +5502,8 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
         const char *stdout_path, const char *stderr_path,
         unsigned int timeout_seconds, const char *touch_name,
         const char *touch_wait_seconds, const char *text_rasterizer,
-        const char *haptic_mode, struct expose_child_outcome *outcome) {
+        const char *haptic_mode, const char *glyph_mode,
+        struct expose_child_outcome *outcome) {
     pid_t pid;
     int stdout_fd = -1;
     int stderr_fd = -1;
@@ -5520,6 +5593,14 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                     errno);
                 _exit(126);
             }
+            (void)unsetenv("EXPOSE_GLYPH_MODE");
+            if (glyph_mode != 0 &&
+                    setenv("EXPOSE_GLYPH_MODE", glyph_mode, 1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 Exact glyph environment failed errno=%d\n",
+                    errno);
+                _exit(126);
+            }
         }
         execv(program, argv);
         dprintf(STDERR_FILENO, "stage0 exec failed program=%s errno=%d\n",
@@ -5585,6 +5666,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     const char *touch_name = argv[1];
     const char *text_rasterizer = argc >= 4 ? argv[3] : 0;
     const char *haptic_mode = argc >= 5 ? argv[4] : 0;
+    const char *glyph_mode = argc >= 6 ? argv[5] : 0;
     size_t touch_wait;
     char touch_wait_text[32];
     char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
@@ -5642,17 +5724,26 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             line_number);
         return -1;
     }
-    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s",
+    // @ref LLP 0157#3-glyph — the fixed AW20144 selector is the only Glyph
+    // capability admitted through the stage0 recipe language.
+    if (glyph_mode != 0 && strcmp(glyph_mode, "glyph-aw20144") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=glyph_mode",
+            line_number);
+        return -1;
+    }
+    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
         line_number, label, touch_name, touch_wait,
         text_rasterizer != 0 ? text_rasterizer : "default",
-        haptic_mode != 0 ? haptic_mode : "off");
-    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s",
+        haptic_mode != 0 ? haptic_mode : "off",
+        glyph_mode != 0 ? glyph_mode : "off");
+    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
         label, touch_name, touch_wait,
         text_rasterizer != 0 ? text_rasterizer : "default",
-        haptic_mode != 0 ? haptic_mode : "off");
+        haptic_mode != 0 ? haptic_mode : "off",
+        glyph_mode != 0 ? glyph_mode : "off");
 
     if (run_bounded_stage0_program(drm_probe, probe_argv, profile_path,
-                probe_stderr, 20, 0, 0, 0, 0, &probe_outcome) != 0 ||
+                probe_stderr, 20, 0, 0, 0, 0, 0, &probe_outcome) != 0 ||
             stat(profile_path, &profile_stat) != 0 ||
             !S_ISREG(profile_stat.st_mode) || profile_stat.st_size == 0) {
         kmsgf("event=payload_drm_probe_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
@@ -5669,7 +5760,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     (void)input_ensure_event_nodes();
     if (run_bounded_stage0_program(exact_host, exact_argv, exact_output,
                 exact_output, (unsigned int)(touch_wait + 150), touch_name,
-                touch_wait_text, text_rasterizer, haptic_mode,
+                touch_wait_text, text_rasterizer, haptic_mode, glyph_mode,
                 &exact_outcome) != 0) {
         kmsgf("event=payload_exact_drm_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
             line_number, label, exact_outcome.timed_out,
@@ -22158,6 +22249,9 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "load-sgm-force-module") == 0 && argc == 4) {
         return cmd_load_sgm_force_module(line_number, argv);
     }
+    if (strcmp(command, "load-glyph-led-module") == 0 && argc == 1) {
+        return cmd_load_glyph_led_module(line_number, argv);
+    }
     if (strcmp(command, "load-focaltech-touch-chain") == 0 && argc == 1) {
         return cmd_load_focaltech_touch_chain(line_number, argv);
     }
@@ -22171,7 +22265,7 @@ static int run_command(int line_number, char *line) {
         return cmd_wait_path_required(line_number, argv);
     }
     if (strcmp(command, "run-exact-drm-touch") == 0 &&
-            (argc == 3 || argc == 4 || argc == 5)) {
+            (argc == 3 || argc == 4 || argc == 5 || argc == 6)) {
         return cmd_run_exact_drm_touch(line_number, argc, argv);
     }
     if (strcmp(command, "create-rt6010-richtap-node") == 0 && argc == 1) {
