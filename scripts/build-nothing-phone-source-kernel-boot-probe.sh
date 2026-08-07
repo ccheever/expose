@@ -34,6 +34,9 @@ Important optional environment:
   KERNEL_COMMIT              Commit/ref for the detached worktree. Defaults to KERNEL_BASE_DIR HEAD.
   KERNEL_WORKTREE            Worktree path. Defaults under $EXPOSE_BUILD_ROOT/kernel/worktrees/.
   KERNEL_OUT                 O= output path. Defaults under $EXPOSE_BUILD_ROOT/kernel/out/.
+  MODULE_SIGNING_CERTS_STATE_DIR
+                             All five required state files from a prior build's
+                             $KERNEL_OUT/certs; pins the key for byte-exact builds.
   PRINFO_MARKER              If set, inserts a pr_info marker after the stock linux_banner notice.
   KERNEL_PATCH_FILE          Optional git-apply patch for diagnostic builds.
                              Tier 3 rejects this override and automatically
@@ -301,6 +304,29 @@ if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     require_command openssl
 fi
 
+# @ref docs/nothing-acm163-reproducible-build.runbook.md#module-signing-key — certs/Makefile regenerates any in-tree key, and the embedded X.509 is the only remaining cross-machine image delta.
+if [ -n "${MODULE_SIGNING_CERTS_STATE_DIR:-}" ]; then
+    case "$MODULE_SIGNING_CERTS_STATE_DIR" in
+        /*) ;;
+        *)
+            echo "ERROR: MODULE_SIGNING_CERTS_STATE_DIR must be an absolute path: $MODULE_SIGNING_CERTS_STATE_DIR" >&2
+            exit 1
+            ;;
+    esac
+    require_dir "$MODULE_SIGNING_CERTS_STATE_DIR"
+    for certs_state_file in \
+            x509.genkey \
+            signing_key.pem \
+            .signing_key.pem.cmd \
+            signing_key.x509 \
+            .signing_key.x509.cmd; do
+        if [ ! -f "$MODULE_SIGNING_CERTS_STATE_DIR/$certs_state_file" ]; then
+            echo "ERROR: MODULE_SIGNING_CERTS_STATE_DIR is missing required file: $certs_state_file" >&2
+            exit 1
+        fi
+    done
+fi
+
 if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     require_file "$BOOT_RAMDISK_IMAGE"
 fi
@@ -347,6 +373,9 @@ KERNEL_CONFIG="$(realpath "$KERNEL_CONFIG")"
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     SYSTEM_TRUSTED_KEYS="$(realpath "$SYSTEM_TRUSTED_KEYS")"
 fi
+if [ -n "${MODULE_SIGNING_CERTS_STATE_DIR:-}" ]; then
+    MODULE_SIGNING_CERTS_STATE_DIR="$(realpath "$MODULE_SIGNING_CERTS_STATE_DIR")"
+fi
 if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
     BOOT_RAMDISK_IMAGE="$(realpath "$BOOT_RAMDISK_IMAGE")"
 fi
@@ -390,6 +419,13 @@ MAKE_JOBS="${MAKE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
 SYSTEM_TRUSTED_KEYS_SHA256=""
 SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT=""
 SYSTEM_TRUSTED_KEYS_SUBJECT=""
+MODULE_SIGNING_KEY_PINNED="no"
+MODULE_SIGNING_KEY_SHA256=""
+MODULE_SIGNING_CERT_SHA256=""
+MODULE_SIGNING_CERT_FINGERPRINT=""
+if [ -n "${MODULE_SIGNING_CERTS_STATE_DIR:-}" ]; then
+    MODULE_SIGNING_KEY_PINNED="yes"
+fi
 BOOT_RAMDISK_SHA256=""
 BOOT_RAMDISK_SIZE=""
 BUILTIN_INITRAMFS_MANIFEST="$OUT_DIR/builtin-initramfs.manifest"
@@ -585,14 +621,16 @@ if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
 fi
 
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    # The manifest SHA-256 is a cross-machine reproducibility pin, so its
+    # ordering must not depend on the operator's locale.
     {
         echo "builtin_initramfs_manifest_version=2"
         echo "builtin_initramfs_dir=<normalized>"
-        find "$BUILTIN_INITRAMFS_DIR" -printf '%M\t%s\t%P -> %l\n' | sort
+        find "$BUILTIN_INITRAMFS_DIR" -printf '%M\t%s\t%P -> %l\n' | LC_ALL=C sort
         while IFS= read -r -d '' rel_path; do
             file_path="$BUILTIN_INITRAMFS_DIR/$rel_path"
             printf '%s  %s\n' "$(sha256sum "$file_path" | awk '{ print $1 }')" "$rel_path"
-        done < <(cd "$BUILTIN_INITRAMFS_DIR" && find . -type f -printf '%P\0' | sort -z)
+        done < <(cd "$BUILTIN_INITRAMFS_DIR" && find . -type f -printf '%P\0' | LC_ALL=C sort -z)
     } >"$BUILTIN_INITRAMFS_MANIFEST"
     BUILTIN_INITRAMFS_MANIFEST_SHA256="$(sha256sum "$BUILTIN_INITRAMFS_MANIFEST" | awk '{ print $1 }')"
 fi
@@ -830,6 +868,23 @@ KERNEL_SOURCE_DIFF_SHA256="$(
 
 rm -rf "$KERNEL_OUT"
 mkdir -p "$KERNEL_OUT"
+if [ -n "${MODULE_SIGNING_CERTS_STATE_DIR:-}" ]; then
+    mkdir -p "$KERNEL_OUT/certs"
+    for certs_state_file in \
+            x509.genkey \
+            signing_key.pem \
+            .signing_key.pem.cmd \
+            signing_key.x509 \
+            .signing_key.x509.cmd; do
+        cp -p "$MODULE_SIGNING_CERTS_STATE_DIR/$certs_state_file" \
+            "$KERNEL_OUT/certs/$certs_state_file"
+    done
+    if [ "$(stat -c %Y "$KERNEL_OUT/certs/x509.genkey")" -gt \
+            "$(stat -c %Y "$KERNEL_OUT/certs/signing_key.pem")" ]; then
+        echo "ERROR: x509.genkey is newer than signing_key.pem; certs/Makefile's if_changed rule would regenerate the module-signing key and the build would not reproduce" >&2
+        exit 1
+    fi
+fi
 cp "$KERNEL_CONFIG" "$KERNEL_OUT/.config"
 if [ -n "${ABI_SYMLIST:-}" ]; then
     cp "$ABI_SYMLIST" "$KERNEL_OUT/abi_symbollist.raw"
@@ -1046,6 +1101,19 @@ make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$MAKE
 
 KERNEL_IMAGE="$KERNEL_OUT/arch/arm64/boot/Image"
 require_file "$KERNEL_IMAGE"
+
+if [ -f "$KERNEL_OUT/certs/signing_key.pem" ]; then
+    MODULE_SIGNING_KEY_SHA256="$(sha256sum "$KERNEL_OUT/certs/signing_key.pem" | awk '{ print $1 }')"
+fi
+if [ -f "$KERNEL_OUT/certs/signing_key.x509" ]; then
+    MODULE_SIGNING_CERT_SHA256="$(sha256sum "$KERNEL_OUT/certs/signing_key.x509" | awk '{ print $1 }')"
+    if ! MODULE_SIGNING_CERT_FINGERPRINT="$(
+        openssl x509 -inform DER -in "$KERNEL_OUT/certs/signing_key.x509" \
+            -noout -fingerprint -sha256 2>/dev/null | sed 's/^[^=]*=//'
+    )"; then
+        MODULE_SIGNING_CERT_FINGERPRINT=""
+    fi
+fi
 
 if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
     if [ "$(sha256sum "$COMPILER_BINARY" | awk '{ print $1 }')" != \
@@ -1295,6 +1363,11 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
     echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
     echo "system_trusted_keys_subject=$SYSTEM_TRUSTED_KEYS_SUBJECT"
+    echo "module_signing_key_pinned=$MODULE_SIGNING_KEY_PINNED"
+    echo "module_signing_certs_state_dir=${MODULE_SIGNING_CERTS_STATE_DIR:-}"
+    echo "module_signing_key_sha256=$MODULE_SIGNING_KEY_SHA256"
+    echo "module_signing_cert_sha256=$MODULE_SIGNING_CERT_SHA256"
+    echo "module_signing_cert_fingerprint=$MODULE_SIGNING_CERT_FINGERPRINT"
     echo "boot_ramdisk_image=${BOOT_RAMDISK_IMAGE:-}"
     echo "boot_ramdisk_sha256=$BOOT_RAMDISK_SHA256"
     echo "boot_ramdisk_size_bytes=$BOOT_RAMDISK_SIZE"
@@ -1320,6 +1393,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kbuild_build_timestamp=$KERNEL_BUILD_TIMESTAMP"
     echo "kcflags=$KCFLAGS"
     echo "make_jobs=$MAKE_JOBS"
+    echo "lc_all=${LC_ALL:-}"
     echo "clang=$(command -v clang)"
     echo "toolchain_version=$TOOLCHAIN_VERSION"
     echo "pahole_version=$PAHOLE_VERSION"
@@ -1369,6 +1443,11 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
     echo "system_trusted_keys_x509_sha256=$SYSTEM_TRUSTED_KEYS_X509_FINGERPRINT"
     echo "system_trusted_keys_subject=$SYSTEM_TRUSTED_KEYS_SUBJECT"
+    echo "module_signing_key_pinned=$MODULE_SIGNING_KEY_PINNED"
+    echo "module_signing_certs_state_dir=${MODULE_SIGNING_CERTS_STATE_DIR:-}"
+    echo "module_signing_key_sha256=$MODULE_SIGNING_KEY_SHA256"
+    echo "module_signing_cert_sha256=$MODULE_SIGNING_CERT_SHA256"
+    echo "module_signing_cert_fingerprint=$MODULE_SIGNING_CERT_FINGERPRINT"
     echo "boot_ramdisk_image=${BOOT_RAMDISK_IMAGE:-}"
     echo "boot_ramdisk_sha256=$BOOT_RAMDISK_SHA256"
     echo "boot_ramdisk_size_bytes=$BOOT_RAMDISK_SIZE"
