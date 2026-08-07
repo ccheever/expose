@@ -79,6 +79,7 @@ pub struct RoutedEvent {
 #[derive(Clone, Debug)]
 pub struct InputRouter {
     focus: Option<SurfaceId>,
+    captured_surface: Option<SurfaceId>,
     next_sequence: u64,
 }
 
@@ -86,6 +87,7 @@ impl Default for InputRouter {
     fn default() -> Self {
         Self {
             focus: None,
+            captured_surface: None,
             next_sequence: 1,
         }
     }
@@ -113,17 +115,37 @@ impl InputRouter {
                 self.finish_route(surface, event)
             }
             InputEvent::Pointer(p) => {
-                let surface_id = scene.surface_at(p.x, p.y)?;
-                if p.phase == PointerPhase::Down {
-                    self.focus = Some(surface_id);
-                }
+                // @ref LLP 0157#5-direct-manipulation-scroll — a held contact
+                // remains attached to its Down target even outside the
+                // surface; a new Down starts a fresh capture sequence.
+                let surface_id = match p.phase {
+                    PointerPhase::Down => {
+                        self.captured_surface = None;
+                        let surface_id = scene.surface_at(p.x, p.y)?;
+                        self.focus = Some(surface_id);
+                        self.captured_surface = Some(surface_id);
+                        surface_id
+                    }
+                    PointerPhase::Moved | PointerPhase::Up => match self.captured_surface {
+                        Some(surface_id) if scene.surface(surface_id).is_some() => surface_id,
+                        Some(_) => {
+                            self.captured_surface = None;
+                            scene.surface_at(p.x, p.y)?
+                        }
+                        None => scene.surface_at(p.x, p.y)?,
+                    },
+                };
                 let surface = scene.surface(surface_id)?;
                 let local = PointerEvent {
                     x: p.x - surface.rect.x,
                     y: p.y - surface.rect.y,
                     phase: p.phase,
                 };
-                self.finish_route(surface_id, InputEvent::Pointer(local))
+                let routed = self.finish_route(surface_id, InputEvent::Pointer(local));
+                if p.phase == PointerPhase::Up {
+                    self.captured_surface = None;
+                }
+                routed
             }
         }
     }
@@ -221,5 +243,88 @@ mod tests {
             None
         );
         assert_eq!(router.focused_surface(), None);
+    }
+
+    #[test]
+    fn pointer_capture_holds_across_boundary_exit_and_reentry_until_up() {
+        let scene = two_surface_scene();
+        let mut router = InputRouter::new();
+
+        let down = router
+            .route(
+                &scene,
+                InputEvent::Pointer(PointerEvent {
+                    x: 60.0,
+                    y: 10.0,
+                    phase: PointerPhase::Down,
+                }),
+            )
+            .unwrap();
+        assert_eq!(down.surface, SurfaceId(2));
+
+        // This point is outside surface 2 but inside surface 1. Capture keeps
+        // the route on surface 2 and preserves surface-local coordinates.
+        let exited = router
+            .route(
+                &scene,
+                InputEvent::Pointer(PointerEvent {
+                    x: 10.0,
+                    y: 20.0,
+                    phase: PointerPhase::Moved,
+                }),
+            )
+            .unwrap();
+        assert_eq!(exited.sequence, InputSequence(2));
+        assert_eq!(exited.surface, SurfaceId(2));
+        assert_eq!(
+            exited.event,
+            InputEvent::Pointer(PointerEvent {
+                x: -40.0,
+                y: 20.0,
+                phase: PointerPhase::Moved,
+            })
+        );
+
+        let reentered = router
+            .route(
+                &scene,
+                InputEvent::Pointer(PointerEvent {
+                    x: 75.0,
+                    y: 30.0,
+                    phase: PointerPhase::Moved,
+                }),
+            )
+            .unwrap();
+        assert_eq!(reentered.sequence, InputSequence(3));
+        assert_eq!(reentered.surface, SurfaceId(2));
+
+        // Up outside every surface still reaches the captured target, then
+        // releases capture so an uncaptured move resumes ordinary hit testing.
+        let up = router
+            .route(
+                &scene,
+                InputEvent::Pointer(PointerEvent {
+                    x: 200.0,
+                    y: 40.0,
+                    phase: PointerPhase::Up,
+                }),
+            )
+            .unwrap();
+        assert_eq!(up.sequence, InputSequence(4));
+        assert_eq!(up.surface, SurfaceId(2));
+        assert_eq!(
+            router
+                .route(
+                    &scene,
+                    InputEvent::Pointer(PointerEvent {
+                        x: 10.0,
+                        y: 40.0,
+                        phase: PointerPhase::Moved,
+                    }),
+                )
+                .unwrap()
+                .surface,
+            SurfaceId(1)
+        );
     }
 }
