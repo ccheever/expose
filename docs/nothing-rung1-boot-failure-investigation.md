@@ -330,9 +330,25 @@ initramfs...` → `Freeing initrd memory: 2432K` → `Run /expose-init as init
 process` and continue. Ours at 2.464/2.681/2.957 s, the golden's at
 2.991/3.212/3.321 s. No failure, no hang, no difference; 2 GB matched 8 GB.
 
+The overlay demonstrably landed: the "unable to open an initial console"
+warning present without `-initrd` disappears with it, for both kernels.
+
 Caveats: the ramdisk came from the `2603231635` archive while the phone runs
-`2601281407`, and QEMU's memory map, device tree and handoff are not the Nothing
-bootloader's. But the overlay hypothesis has no support left off-device.
+`2601281407`, and QEMU's memory map, device tree, load addresses and handoff are
+not the Nothing bootloader's. But the overlay hypothesis has no support left
+off-device.
+
+### The localization above rests on an assumption that does not hold
+
+`unpack_to_rootfs` runs on an **async kernel thread** while T1 continues
+initialising concurrently — T11 in the QEMU logs, and the phone's terminal line
+is `[0.251884][ T84]`, likewise not T1.
+
+So "the log ends at the unpack banner" does not mean the unpack is where the
+kernel stopped. It means output ceased while that thread was the last to print.
+Whatever kills the phone at ~0.25 s may sit entirely on the concurrent T1 path:
+early driver probe, device-tree handling, memory-map or console setup. Read the
+next `last_kmsg` for what T1 was doing, not for where the unpack thread got to.
 
 ### The banner retraction was itself wrong
 

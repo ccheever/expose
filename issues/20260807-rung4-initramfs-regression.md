@@ -58,9 +58,31 @@ They behave identically:
 | `Freeing initrd memory: 2432K` | 2.680576 | 3.211527 |
 | `Run /expose-init as init process` | 2.957170 | 3.320797 |
 
-No `Unpacking initramfs failed`, no hang, no difference. 2 GB matched 8 GB. So
-the second-pass overlay of the generic ramdisk onto the built-in rootfs state
-is **not** intrinsically broken for the rung-1 archive either.
+No `Unpacking initramfs failed` in any of the eight logs; the overlay took
+216–220 ms in all four initrd runs and the failing kernel was marginally
+*faster*. 2 GB matched 8 GB. The overlay demonstrably landed: the "unable to
+open an initial console" warning present in the no-initrd runs disappears in
+the initrd runs for both kernels. So the second-pass overlay of the generic
+ramdisk onto the built-in rootfs state is **not** intrinsically broken for the
+rung-1 archive either.
+
+The staged ramdisk is LZ4, 2,492,961 bytes, SHA-256
+`a0ed83e835b60ad470ab79d21144d0d091c0ce4b5899f03c59b1e7bfcc644839`, from
+`init_boot.img` (header v4, `kernel_size` 0).
+
+### How to read the phone kmsg — a correction that matters
+
+The unpack runs on an **async kernel thread** while T1 continues initialising
+concurrently. In the QEMU logs the banner and `Freeing initrd memory` are
+printed by T11; on the phone the terminal line is `[0.251884][ T84]`, likewise
+not T1.
+
+So a phone log that *ends* at the unpack banner does not implicate the unpack.
+It only says output ceased while that thread happened to be the last to print.
+Whatever kills the phone at ~0.25 s could equally sit on the concurrent T1
+path — early driver probe, device-tree handling, memory-map or console setup.
+The entire "failure localized to the initramfs" framing of the original
+investigation rests on a sequencing assumption that does not hold.
 
 Two caveats keep this from being a phone verdict: the ramdisk came from the
 `2603231635` firmware archive while the phone has `2601281407` installed, and
@@ -146,10 +168,12 @@ remaining variables:
   command line, and the retirement has already fixed it. One further boot with
   the long command line restored separates those two.
 - **If it does not boot**, the fault is in something only the phone supplies —
-  the Nothing bootloader's command-line handling, the device tree, or the
-  handoff itself. It is *not* the archive or the second-pass overlay, both of
-  which now have clean off-device negatives. A content bisect would be the
-  wrong next move.
+  the Nothing bootloader's command-line handling, the real load addresses and
+  memory map, the device tree, or the handoff itself. It is *not* the archive
+  or the second-pass overlay, both of which now have clean off-device
+  negatives. A content bisect would be the wrong next move; capture
+  `last_kmsg` immediately, and read it for what T1 was doing rather than for
+  where the async unpack thread stopped printing.
 
 Either way it is two attended boots instead of an open-ended hunt, and the first
 one is work that has to happen anyway.
