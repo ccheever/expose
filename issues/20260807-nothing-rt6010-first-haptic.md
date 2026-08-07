@@ -30,8 +30,9 @@ interfaces, not evdev force feedback, and was not commanded by image 172.
 
 Do not use the existing `activate=101` diagnostic: observed driver behavior
 indicates an unsuitable five-second activation. Do not expand this ticket into
-stock effect-library reconstruction, tuning policy, Richtap compatibility, or
-vendor userspace.
+full stock effect-library reconstruction, tuning policy, or general Richtap
+compatibility. A bounded, non-actuating acquisition of the one stock waveform
+needed for this acceptance boundary is in scope.
 
 ## Acceptance
 
@@ -53,6 +54,7 @@ vendor userspace.
 - `docs/exact-drm-pixel-runs/20260807T112308Z-n-silver-rt6010-stock-gain-attended.md`
 - `docs/exact-drm-pixel-runs/20260807T112705Z-n-silver-stock-haptic-control-unattended.md`
 - `docs/exact-drm-pixel-runs/20260807T113852Z-n-silver-stock-haptic-control-attended.md`
+- `docs/exact-drm-pixel-runs/20260807T114936Z-n-silver-stock-haptic-backend-trace.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -131,3 +133,22 @@ driver operation behind stock Android's bounded timed one-shot—likely the
 ordinary duration/activate path, but not yet assumed. Continue to prohibit the
 five-second `activate=101` diagnostic. The issue remains open until a genuine
 Exact tap uses the proven bounded path and is felt.
+
+The attended backend trace at `20260807T114936Z` removed that final ambiguity.
+The owner felt the traced 50 ms stock one-shot. Android selected its AAC/
+Richtap path: gain ioctl `0x5205` with 127, stream ioctl `0x520a`, one 108-byte
+buffer followed by FINISHED, stream mode `0x02`, GO, IRQ, and BEMF acquisition.
+Ordinary `duration`/`activate` cleanup followed only after motion and is a no-op
+in the exact driver. The earlier duration/activate hypothesis is rejected.
+
+The exact installed-build AAC library and `/odm/etc/aac_richtap.config` were
+then executed against a fake in-memory Richtap node, so acquisition could not
+actuate hardware. Its direct 50 ms path produced one 100-byte `0x5209` RTP
+payload, SHA-256
+`e24178616a35f1a849b52fb513fca01f3e071cf56f5fde0185ed1bdc673deb0b`.
+This is stock-generated but is not overclaimed as byte-identical to the live
+service/SFDC trace's 108 bytes. Stock SELinux blocked an ordinary shell replay
+before opening the real misc node, so no candidate physical verdict exists
+yet. The ACM-163-derived successor will issue that fixed payload only after a
+genuine Exact commit, at gain 127 with a 20 ms explicit STOP and active/stopped
+readbacks. The issue remains open pending that attended tap.

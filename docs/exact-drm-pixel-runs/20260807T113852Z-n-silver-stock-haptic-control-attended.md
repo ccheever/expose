@@ -57,9 +57,8 @@ Evidence identities:
 
 ## Next action
 
-Inspect the installed stock vibrator service and exact-build `hapticdrv.ko`
-timed-on handlers to identify the bounded kernel operation used by a 50 ms
-framework one-shot. The likely comparison is the driver's ordinary
-`duration=50` plus `activate=1` path versus Expose's direct index/GO path, but
-that must be established from exact code or traced behavior before another
-image. Continue to prohibit the `activate=101` five-second diagnostic.
+The follow-up trace established the backend: stock uses AAC/Richtap waveform
+streaming at gain 127, not ordinary `duration`/`activate` sysfs and not the
+direct index/GO path. See
+`20260807T114936Z-n-silver-stock-haptic-backend-trace.md`. Continue to prohibit
+the `activate=101` five-second diagnostic.

@@ -226,9 +226,21 @@ It must be repeated with a physical observer before it can select the next
 branch.
 The attended retry then selected the branch: Android completed three bounded
 50 ms one-shots and the owner felt them. The actuator is healthy; the current
-Expose playlist/GO command is the failed variable. The next image must use the
-exact-driver operation proven to underlie stock's timed one-shot, while
-continuing to forbid the five-second `activate=101` diagnostic.
+Expose playlist/GO command is the failed variable. A second felt stock pulse
+was traced through the backend and rejected the tentative ordinary
+duration/activate hypothesis. The actual path is AAC/Richtap: gain 127,
+`RICHTAP_STREAM_MODE` `0x520a`, one 108-byte buffer followed by FINISHED,
+stream mode `0x02`, GO, IRQ, and BEMF acquisition.
+
+The exact stock AAC library and config were then run against a fake in-memory
+Richtap node. Its bounded direct 50 ms path emitted one 100-byte
+`RICHTAP_RTP_MODE` `0x5209` payload, SHA-256 `e2417861...`, without opening or
+actuating hardware. This stock-generated payload is not claimed to be
+byte-identical to the live service/SFDC trace's 108-byte stream. The next
+ACM-163-derived image submits it only after an authenticated Exact tap, at
+gain 127 with active readback, a 20 ms explicit STOP, and stopped readback.
+Continue to forbid the five-second `activate=101` diagnostic. See
+`docs/exact-drm-pixel-runs/20260807T114936Z-n-silver-stock-haptic-backend-trace.md`.
 
 ### 2. Real text
 

@@ -72,7 +72,7 @@ const QPNP_VIBRATOR_LDO_MODULE: &str = "leds_qpnp_vibrator_ldo";
 #[cfg(target_os = "linux")]
 const QPNP_VIBRATOR_PULSE_MS: u64 = 20;
 #[cfg(target_os = "linux")]
-const RT6010_STOCK_CONFIG_MODE: &str = "rt6010-stock-config";
+const RT6010_STOCK_RTP_MODE: &str = "rt6010-stock-rtp";
 #[cfg(target_os = "linux")]
 const RT6010_DRIVER_MODULE: &str = "hapticdrv";
 #[cfg(target_os = "linux")]
@@ -92,6 +92,10 @@ const RT6010_CONFIG_SHA256: &str =
     "3e36b3f455f0d67135e94312533c4f70685d68d881e89406194b6c82540d815d";
 #[cfg(target_os = "linux")]
 const RT6010_GET_HWINFO_IOCTL: std::os::raw::c_ulong = 0x5203;
+#[cfg(target_os = "linux")]
+const RT6010_SETTING_GAIN_IOCTL: std::os::raw::c_ulong = 0x5205;
+#[cfg(target_os = "linux")]
+const RT6010_RTP_IOCTL: std::os::raw::c_ulong = 0x5209;
 const RT6010_GET_F0_IOCTL: std::os::raw::c_ulong = 0x5211;
 #[cfg(target_os = "linux")]
 const RT6010_STOP_IOCTL: std::os::raw::c_ulong = 0x5212;
@@ -103,9 +107,20 @@ const RT6010_MIN_F0: i32 = 1600;
 #[cfg(target_os = "linux")]
 const RT6010_MAX_F0: i32 = 1800;
 #[cfg(target_os = "linux")]
-const RT6010_STOCK_PLAYLIST_INDEX: u32 = 1;
+const RT6010_STOCK_RTP_GAIN: u32 = 127;
 #[cfg(target_os = "linux")]
-const RT6010_STOCK_GAIN: u32 = 128;
+const RT6010_STOCK_RTP_SHA256: &str =
+    "e24178616a35f1a849b52fb513fca01f3e071cf56f5fde0185ed1bdc673deb0b";
+#[cfg(target_os = "linux")]
+const RT6010_STOCK_RTP: [u8; 100] = [
+    0x0c, 0x1d, 0x44, 0x62, 0x70, 0x74, 0x74, 0x72, 0x6f, 0x6c, 0x68, 0x64, 0x60, 0x5d, 0x57, 0x4d,
+    0x3a, 0x13, 0xd2, 0x9c, 0x88, 0x82, 0x84, 0x8b, 0x93, 0x9b, 0xa5, 0xae, 0xb7, 0xc1, 0xca, 0xd4,
+    0xe2, 0xfb, 0x1d, 0x36, 0x3d, 0x3c, 0x35, 0x2b, 0x20, 0x14, 0x08, 0xfd, 0xf3, 0xea, 0xe2, 0xde,
+    0xe0, 0xec, 0xff, 0x0c, 0x15, 0x1d, 0x26, 0x2e, 0x37, 0x41, 0x4a, 0x54, 0x5c, 0x63, 0x66, 0x61,
+    0x50, 0x24, 0xec, 0xc9, 0xb9, 0xb1, 0xab, 0xa7, 0xa4, 0xa0, 0x9c, 0x99, 0x96, 0x94, 0x93, 0x97,
+    0xa2, 0xbd, 0xe0, 0xf2, 0xf9, 0xfd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+];
 #[cfg(target_os = "linux")]
 const RT6010_STOP_AFTER_MS: u64 = 20;
 // @ref LLP 0157#2-real-text — the stage0 phone composition is deliberately
@@ -840,11 +855,12 @@ fn touch_wait_seconds() -> Result<u64> {
 }
 
 // The selected RT6010 path has no evdev force-feedback node. The first native
-// rung uses only the exact installed-build module and exact stock config: one
-// RAM playlist entry at the driver's DT-provided stock gain, a required active
-// playback readback, then the driver's explicit STOP ioctl and stopped-state
-// readback. The earlier QPNP discriminator remains available for reproducing
-// its already-recorded physical-negative result.
+// rung uses only the exact installed-build module and a bounded waveform
+// captured from its stock AAC library with a fake hardware node. It submits
+// that 100-byte buffer through the driver's RTP ioctl at the stock-observed
+// gain, requires active playback readback, then issues the driver's explicit
+// STOP and requires stopped-state readback. The earlier RAM/index and QPNP
+// discriminators remain physically negative historical controls.
 // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — feedback fires only
 // after the same real tap has crossed Exact's authenticated acceptance barrier.
 #[cfg(target_os = "linux")]
@@ -863,7 +879,6 @@ enum Stage0Haptic {
     Rt6010Armed {
         i2c_node: PathBuf,
         gain_path: PathBuf,
-        index_path: PathBuf,
         play_path: PathBuf,
         misc_path: PathBuf,
         misc_device: fs::File,
@@ -889,9 +904,9 @@ impl Stage0Haptic {
             .ok_or_else(|| format!("{HAPTIC_MODE_ENV} is not UTF-8"))?;
         match mode {
             QPNP_VIBRATOR_LDO_MODE => Self::prepare_qpnp(),
-            RT6010_STOCK_CONFIG_MODE => Self::prepare_rt6010(),
+            RT6010_STOCK_RTP_MODE => Self::prepare_rt6010(),
             _ => Err(format!(
-                "{HAPTIC_MODE_ENV} must be {QPNP_VIBRATOR_LDO_MODE} or {RT6010_STOCK_CONFIG_MODE}, got {mode:?}"
+                "{HAPTIC_MODE_ENV} must be {QPNP_VIBRATOR_LDO_MODE} or {RT6010_STOCK_RTP_MODE}, got {mode:?}"
             )),
         }
     }
@@ -1043,10 +1058,9 @@ impl Stage0Haptic {
         }
 
         let gain_path = control_node.join("gain");
-        let index_path = control_node.join("index");
         let play_path = control_node.join("play");
-        if !gain_path.is_file() || !index_path.is_file() || !play_path.is_file() {
-            return Ok(Self::rt6010_unavailable("stock-playlist-sysfs-absent"));
+        if !gain_path.is_file() || !play_path.is_file() {
+            return Ok(Self::rt6010_unavailable("stock-rtp-control-absent"));
         }
         let play = read_stage0_sysfs_u32(&play_path, "RT6010 play state")?;
         if play != 0 {
@@ -1085,16 +1099,23 @@ impl Stage0Haptic {
                 "RT6010 calibrated f0 {f0} is outside {RT6010_MIN_F0}..={RT6010_MAX_F0}"
             ));
         }
+        let rtp_sha256 = hex_digest(Sha256::digest(RT6010_STOCK_RTP));
+        if rtp_sha256 != RT6010_STOCK_RTP_SHA256 {
+            return Err(format!(
+                "captured stock RTP mismatch: bytes={} sha256={rtp_sha256}",
+                RT6010_STOCK_RTP.len()
+            ));
+        }
 
         emit_stage0_marker(&format!(
-            "haptic=armed mode={RT6010_STOCK_CONFIG_MODE} i2c=2-005f control={} driver={RT6010_DRIVER_NAME} module={RT6010_DRIVER_MODULE} misc={} config_bytes={RT6010_CONFIG_BYTES} config_sha256={RT6010_CONFIG_SHA256} hwinfo={hwinfo} calibrated_f0={f0} calibrated_f0_range={RT6010_MIN_F0}..={RT6010_MAX_F0} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={RT6010_STOCK_GAIN} gain_basis=exact-dt-default stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x}",
+            "haptic=armed mode={RT6010_STOCK_RTP_MODE} i2c=2-005f control={} driver={RT6010_DRIVER_NAME} module={RT6010_DRIVER_MODULE} misc={} config_bytes={RT6010_CONFIG_BYTES} config_sha256={RT6010_CONFIG_SHA256} hwinfo={hwinfo} calibrated_f0={f0} calibrated_f0_range={RT6010_MIN_F0}..={RT6010_MAX_F0} rtp_bytes={} rtp_sha256={RT6010_STOCK_RTP_SHA256} rtp_ioctl=0x{RT6010_RTP_IOCTL:x} gain={RT6010_STOCK_RTP_GAIN} gain_basis=stock-aac-trace stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x}",
             control_node.display(),
             misc_path.display(),
+            RT6010_STOCK_RTP.len(),
         ));
         Ok(Self::Rt6010Armed {
             i2c_node,
             gain_path,
-            index_path,
             play_path,
             misc_path,
             misc_device,
@@ -1106,10 +1127,10 @@ impl Stage0Haptic {
 
     fn rt6010_unavailable(reason: &str) -> Self {
         emit_stage0_marker(&format!(
-            "haptic=unavailable mode={RT6010_STOCK_CONFIG_MODE} reason={reason}"
+            "haptic=unavailable mode={RT6010_STOCK_RTP_MODE} reason={reason}"
         ));
         Self::Unavailable {
-            mode: RT6010_STOCK_CONFIG_MODE,
+            mode: RT6010_STOCK_RTP_MODE,
             reason: reason.to_owned(),
         }
     }
@@ -1125,7 +1146,6 @@ impl Stage0Haptic {
             Self::Rt6010Armed {
                 i2c_node,
                 gain_path,
-                index_path,
                 play_path,
                 misc_path,
                 misc_device,
@@ -1135,7 +1155,6 @@ impl Stage0Haptic {
             } => Self::pulse_rt6010(
                 i2c_node,
                 gain_path,
-                index_path,
                 play_path,
                 misc_path,
                 misc_device,
@@ -1180,7 +1199,6 @@ impl Stage0Haptic {
     fn pulse_rt6010(
         i2c_node: &Path,
         gain_path: &Path,
-        index_path: &Path,
         play_path: &Path,
         misc_path: &Path,
         misc_device: &fs::File,
@@ -1189,31 +1207,46 @@ impl Stage0Haptic {
         stop_readback: &mut Option<u32>,
     ) -> Result<()> {
         emit_stage0_marker(&format!(
-            "haptic=pulse-begin mode={RT6010_STOCK_CONFIG_MODE} i2c={} misc={} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={RT6010_STOCK_GAIN} gain_basis=exact-dt-default stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x}",
+            "haptic=pulse-begin mode={RT6010_STOCK_RTP_MODE} i2c={} misc={} rtp_bytes={} rtp_sha256={RT6010_STOCK_RTP_SHA256} rtp_ioctl=0x{RT6010_RTP_IOCTL:x} gain={RT6010_STOCK_RTP_GAIN} gain_basis=stock-aac-trace stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x}",
             i2c_node.display(),
             misc_path.display(),
+            RT6010_STOCK_RTP.len(),
         ));
-        fs::write(gain_path, format!("{RT6010_STOCK_GAIN}\n"))
-            .map_err(|error| format!("cannot set exact DT stock gain: {error}"))?;
+        rt6010_ioctl(
+            misc_device,
+            RT6010_SETTING_GAIN_IOCTL,
+            RT6010_STOCK_RTP_GAIN.into(),
+            "set stock-observed RTP gain",
+        )?;
+        fs::write(gain_path, format!("{RT6010_STOCK_RTP_GAIN}\n"))
+            .map_err(|error| format!("cannot mirror stock-observed RTP gain: {error}"))?;
         let gain = read_stage0_sysfs_u32(gain_path, "RT6010 gain readback")?;
-        if gain != RT6010_STOCK_GAIN {
+        if gain != RT6010_STOCK_RTP_GAIN {
             return Err(format!(
-                "RT6010 gain readback is {gain}, expected exact DT stock gain {RT6010_STOCK_GAIN}"
+                "RT6010 gain readback is {gain}, expected stock-observed RTP gain {RT6010_STOCK_RTP_GAIN}"
             ));
         }
         let mut stop_guard = Rt6010StopGuard::new(misc_device);
-        fs::write(index_path, format!("{RT6010_STOCK_PLAYLIST_INDEX}\n"))
-            .map_err(|error| format!("cannot start RT6010 stock playlist: {error}"))?;
         stop_guard.mark_started();
+        let mut rtp_packet = [0_u8; 1024];
+        rtp_packet[..4].copy_from_slice(&(RT6010_STOCK_RTP.len() as i32).to_le_bytes());
+        rtp_packet[4..4 + RT6010_STOCK_RTP.len()].copy_from_slice(&RT6010_STOCK_RTP);
+        rt6010_ioctl(
+            misc_device,
+            RT6010_RTP_IOCTL,
+            rtp_packet.as_ptr() as std::os::raw::c_ulong,
+            "start captured stock RTP one-shot",
+        )?;
         let play_started = read_stage0_sysfs_u32(play_path, "RT6010 active play state")?;
         *start_readback = Some(play_started);
         if play_started == 0 {
             return Err("RT6010 did not report active playback after GO".into());
         }
         emit_stage0_marker(&format!(
-            "haptic=playback-started mode={RT6010_STOCK_CONFIG_MODE} i2c={} misc={} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={gain} play_readback={play_started}",
+            "haptic=playback-started mode={RT6010_STOCK_RTP_MODE} i2c={} misc={} rtp_bytes={} rtp_sha256={RT6010_STOCK_RTP_SHA256} gain={gain} play_readback={play_started}",
             i2c_node.display(),
             misc_path.display(),
+            RT6010_STOCK_RTP.len(),
         ));
         thread::sleep(Duration::from_millis(RT6010_STOP_AFTER_MS));
         stop_guard.stop()?;
@@ -1236,10 +1269,11 @@ impl Stage0Haptic {
             .checked_add(1)
             .ok_or_else(|| "RT6010 pulse count overflowed".to_owned())?;
         emit_stage0_marker(&format!(
-            "haptic=pulse-complete mode={RT6010_STOCK_CONFIG_MODE} i2c={} misc={} pulse_index={} playlist_index={RT6010_STOCK_PLAYLIST_INDEX} gain={gain} gain_basis=exact-dt-default stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x} play_start_readback={play_started} play_stop_readback={play}",
+            "haptic=pulse-complete mode={RT6010_STOCK_RTP_MODE} i2c={} misc={} pulse_index={} rtp_bytes={} rtp_sha256={RT6010_STOCK_RTP_SHA256} rtp_ioctl=0x{RT6010_RTP_IOCTL:x} gain={gain} gain_basis=stock-aac-trace stop_after_ms={RT6010_STOP_AFTER_MS} stop_ioctl=0x{RT6010_STOP_IOCTL:x} play_start_readback={play_started} play_stop_readback={play}",
             i2c_node.display(),
             misc_path.display(),
             *pulse_count,
+            RT6010_STOCK_RTP.len(),
         ));
         Ok(())
     }
@@ -1276,13 +1310,15 @@ impl Stage0Haptic {
             } => json!({
                 "config_bytes": RT6010_CONFIG_BYTES,
                 "config_sha256": RT6010_CONFIG_SHA256,
-                "gain": RT6010_STOCK_GAIN,
-                "gain_basis": "exact-dt-default",
+                "gain": RT6010_STOCK_RTP_GAIN,
+                "gain_basis": "stock-aac-trace",
                 "i2c_node": i2c_node,
                 "misc_device": misc_path,
-                "mode": RT6010_STOCK_CONFIG_MODE,
-                "playlist_index": RT6010_STOCK_PLAYLIST_INDEX,
+                "mode": RT6010_STOCK_RTP_MODE,
                 "pulse_count": pulse_count,
+                "rtp_bytes": RT6010_STOCK_RTP.len(),
+                "rtp_ioctl": format!("0x{RT6010_RTP_IOCTL:x}"),
+                "rtp_sha256": RT6010_STOCK_RTP_SHA256,
                 "start_readback": start_readback,
                 "status": if *pulse_count == 0 { "armed-no-pulse" } else { "playback-confirmed-stopped" },
                 "stop_after_ms": RT6010_STOP_AFTER_MS,
@@ -1318,8 +1354,9 @@ fn rt6010_ioctl(
     }
 
     // SAFETY: the file is an owned descriptor for the exact, identity-checked
-    // RT6010 misc node. These raw request values and scalar arguments are the
-    // ABI implemented by exact-build hapticdrv.ko.
+    // RT6010 misc node. The request values and either scalar or caller-owned,
+    // live pointer arguments are the ABI implemented by exact-build
+    // hapticdrv.ko.
     let result = unsafe { ioctl(device.as_raw_fd(), request, argument) };
     if result < 0 {
         return Err(format!(

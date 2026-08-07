@@ -376,10 +376,21 @@ negative conclusion.
 The attended retry supplies the missing positive control. Stock Android
 completed three 50 ms default-amplitude one-shots on N-SILVER, and the owner
 felt them. The physical actuator is therefore healthy and perceptible on this
-exact unit. The differential now lies between Android's bounded timed-on path
-and Expose's direct index-1 playlist/GO path. Inspect the exact driver's
-ordinary duration/activate handlers and the stock vibrator service before the
-next image; do not use the separate five-second `activate=101` diagnostic.
+exact unit. A second felt one-shot was traced below the framework. It selected
+AAC/Richtap at gain 127: `STREAM_MODE` ioctl `0x520a`, one 108-byte buffer,
+stream mode `0x02`, GO, IRQ, and BEMF acquisition. The later
+`duration`/`activate` cleanup did not drive motion; those stores are no-op or
+diagnostic-only in the exact driver.
+
+A non-actuating harness then ran the exact stock AAC library and config
+against a fake memory-backed Richtap node. Its direct 50 ms path emitted a
+100-byte `RTP_MODE` `0x5209` payload with SHA-256 `e2417861...`. It is a
+stock-generated waveform, though not claimed byte-identical to the live
+service/SFDC trace's 108-byte stream. The next ACM-163-derived Exact backend
+uses that fixed payload only after an authenticated tap, at gain 127, with
+active readback, 20 ms explicit STOP, and stopped readback. Do not use the
+separate five-second `activate=101` diagnostic. See
+`docs/exact-drm-pixel-runs/20260807T114936Z-n-silver-stock-haptic-backend-trace.md`.
 
 ## Q1 Assessment
 
@@ -524,7 +535,7 @@ driver. Rung 1b is a separate moderate implementation:
 1. use the acquired exact-build `hapticdrv.ko` and its bus suppliers;
 2. inventory the bound RT6010 sysfs/misc nodes;
 3. use the implemented narrow native RT6010 control backend; and
-4. validate its bounded stock-config/playlist pulse in an attended run on the
+4. validate its bounded stock-generated RTP pulse in an attended run on the
    same rung-1 tap.
 
 The acm-163-derived image-172 artifact completed the cheap discriminator. It
@@ -534,13 +545,16 @@ writes completed, but the owner felt no movement. The QPNP branch is closed;
 the next implementation is RT6010-native. The run did not call the RT6010
 `activate=101` diagnostic, which forces an unsuitable five-second activation.
 
-The RT6010-native implementation in acm-163-derived image 182 armed the exact
+The first RT6010-native implementation in acm-163-derived image 182 armed the exact
 config, device, driver, module, misc ABI, calibrated F0, index, gain, duration,
 and STOP/readback envelope. Its attended reuse accepted ten taps and completed
 ten sequences, but the owner felt no movement. Do not retry it unchanged or
 reinterpret either `haptic=armed` or `haptic=pulse-complete` as a buzz. Inspect
 the exact driver's `index`, `playlist`, and `play` store handlers and prove the
-bounded start transition before another attended discriminator.
+bounded start transition before another attended discriminator. Image 183 did
+so at gain 128 on 50 genuine taps but remained physically negative. The felt
+stock trace and fake-device acquisition now select the fixed 100-byte stock
+AAC RTP candidate described above for the successor.
 
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
