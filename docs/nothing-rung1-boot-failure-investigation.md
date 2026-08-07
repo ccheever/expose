@@ -1,8 +1,13 @@
 # Rung 1 Boot Failure — Investigation Record
 
 **Date:** 2026-08-06
+**Revised:** 2026-08-07
 **Lane:** N-SILVER
-**Status:** open. Our built image does not boot; the golden D3 image does.
+**Status:** superseded as a live investigation. The construction path it
+diagnoses is retired; see the 2026-08-07 session at the end and
+`issues/20260807-rung4-initramfs-regression.md`. The image still does not boot
+on the phone, and the golden D3 image still does — but the framing below is
+wrong in one important respect, corrected there.
 
 Records the 2026-08-06 attended-run failure, a methodology defect that
 invalidated several hours of diagnosis, and where the evidence actually points.
@@ -290,3 +295,63 @@ the golden's does not.
    separate "what we put in" from "how we build it".
 3. Consider `initcall_debug` or an earlier `earlycon` in a diagnostic build, so
    the kernel says more before it stops.
+
+*(Steps 2 and 3 were overtaken by the 2026-08-07 session below. Do not spend
+attended device time on them.)*
+
+## Session close, 2026-08-07 — the title of this document is wrong
+
+Worked entirely off-device on the Hetzner fleet. Full record in
+`issues/20260807-rung4-initramfs-regression.md`; the pinned replacement path is
+`nothing-acm163-reproducible-build.runbook.md`.
+
+### The image does not fail at initramfs unpack
+
+Both kernels were booted under `qemu-system-aarch64 -M virt`. **Our kernel
+boots.** It unpacks its compiled-in cpio, execs `/expose-init` as PID 1 at
+2.96 s, and successfully `finit_module`s real vendor `.ko` files out of the
+initramfs. It only stops later, at its own terminal refusal, because QEMU's
+`virt` machine has no USB device controller. 2 GB behaved the same as 8 GB.
+
+Consequently:
+
+- The archive is fully unpackable and executable, not merely well-formed.
+- `noncredit_init` runs correctly when given a working platform. "Never
+  executed" was true of the phone boots, not of the code.
+- Memory exhaustion during unpack is dead. Independently: the **booting**
+  image-185 archive carries 46.7 MB of content against this archive's 30.9 MB.
+  The image that works unpacks 51% more.
+
+### The banner retraction was itself wrong
+
+Above, the second-pass reading was retracted on the grounds that `Trying to
+unpack rootfs image as initramfs...` "appears in every boot". With no external
+initrd it appears in **neither** QEMU log. It appears in every *phone* boot
+because every phone boot has the bootloader-supplied `init_boot` ramdisk. Both
+observations were correct: it is the second-pass banner *and* it is normal. The
+original reading stands.
+
+### The boot header is not the difference either
+
+Both boot images unpack under the project-pinned `unpack_bootimg` to header
+version 4, `ramdisk size: 0`, signature size 0, `kernel_size` equal to the
+`Image` size. The Minisforum's unpinned Ubuntu `/usr/bin/mkbootimg` did not lay
+the image out differently.
+
+### What is left
+
+Exactly two variables reach the phone differently, and the kernel image is now
+QEMU-exonerated as internally sound:
+
+1. the kernel image (different host, `pahole` v1.30 vs v1.25, `acm-151` vs
+   `acm-163` config lineage, unpinned host boot-image tools);
+2. **the kernel command line — 727 characters against the known-good
+   lineage's 288.** Untested. The Nothing bootloader is independently known to
+   have opinions here; it ignores `fastboot --cmdline` outright.
+
+### Disposition
+
+This construction path is retired rather than fixed. The acm-163-derived path
+was reproduced byte-for-byte on a second builder and is documented in the
+runbook. The discriminating experiment — rebuild the rung-1 payload through
+that pinned path with the short command line — is the retirement work itself.

@@ -4,6 +4,15 @@
 # This script is deliberately host-only. It creates command guards for Android
 # device tools and host module loaders before any build stage begins.
 #
+# RETIRED for N-SILVER attended runs as of 2026-08-07. Images built here have
+# never reached userspace on the phone, while the kernel they produce boots
+# correctly under QEMU — so the fault is not in this construction's archive.
+# Use the pinned, byte-reproducible acm-163-derived path instead:
+#   docs/nothing-acm163-reproducible-build.runbook.md
+# The script is kept because its marker/manifest contract and test suite remain
+# the reference for the noncredit image class.
+# @ref issues/20260807-rung4-initramfs-regression.md — retirement decision and the evidence behind it.
+#
 # @ref LLP 0118#35-artifact-provenance-rules — Vendor inputs stay external and hash-bound.
 # @ref LLP 0126#linux-build-machine — This host has multiple phones; device tools stay guarded.
 # @ref LLP 0137#stock-kmi-kernel-module-contract — This stays noncredit, not qualification.
