@@ -33,7 +33,8 @@ inputs and came out **byte-identical**:
 Reference build: Builder 3 `expose-builder-nothing` (Ryzen 5 3600, 12 threads),
 2026-08-07T12:58:07Z.
 Reproduction: Builder 2 `expose-builder-pixel` (EPYC 9454P, 96 threads),
-2026-08-07T22:xx Z, from the same absolute paths.
+2026-08-07T22:27:05Z, from the same absolute paths, using the command below
+verbatim. Evidence: `/home/ccheever/expose-build/rung4-evidence/rung4-verification.md`.
 
 Getting there required fixing two nondeterminism sources described below. A
 naive rerun with identical declared inputs produced a *different* image.
