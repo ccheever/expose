@@ -322,6 +322,18 @@ Consequently:
   image-185 archive carries 46.7 MB of content against this archive's 30.9 MB.
   The image that works unpacks 51% more.
 
+### The second pass completes for both kernels
+
+Re-booted with the stock `init_boot` ramdisk supplied as `-initrd`, so the
+second pass actually runs, both kernels print `Trying to unpack rootfs image as
+initramfs...` → `Freeing initrd memory: 2432K` → `Run /expose-init as init
+process` and continue. Ours at 2.464/2.681/2.957 s, the golden's at
+2.991/3.212/3.321 s. No failure, no hang, no difference; 2 GB matched 8 GB.
+
+Caveats: the ramdisk came from the `2603231635` archive while the phone runs
+`2601281407`, and QEMU's memory map, device tree and handoff are not the Nothing
+bootloader's. But the overlay hypothesis has no support left off-device.
+
 ### The banner retraction was itself wrong
 
 Above, the second-pass reading was retracted on the grounds that `Trying to
@@ -348,6 +360,9 @@ QEMU-exonerated as internally sound:
 2. **the kernel command line — 727 characters against the known-good
    lineage's 288.** Untested. The Nothing bootloader is independently known to
    have opinions here; it ignores `fastboot --cmdline` outright.
+
+Everything the phone does not uniquely supply — the archive, the second-pass
+overlay, memory pressure, the boot header — now has an off-device negative.
 
 ### Disposition
 

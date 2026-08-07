@@ -45,6 +45,30 @@ So three things previously believed are wrong or unsupported:
   **booting** image-185 archive carries 46.7 MB of content against the failing
   rung-1 archive's 30.9 MB. The image that works unpacks 51% *more*.
 
+### The second pass completes too
+
+The runs above had no external initrd, so only the compiled-in pass ran. Both
+kernels were then re-booted with the stock `init_boot` ramdisk supplied as
+`-initrd`, which is the second pass that owns the terminal banner on the phone.
+They behave identically:
+
+| | failing rung-1 kernel | known-good acm-163/185 kernel |
+| --- | --- | --- |
+| `Trying to unpack rootfs image as initramfs...` | 2.464282 | 2.991095 |
+| `Freeing initrd memory: 2432K` | 2.680576 | 3.211527 |
+| `Run /expose-init as init process` | 2.957170 | 3.320797 |
+
+No `Unpacking initramfs failed`, no hang, no difference. 2 GB matched 8 GB. So
+the second-pass overlay of the generic ramdisk onto the built-in rootfs state
+is **not** intrinsically broken for the rung-1 archive either.
+
+Two caveats keep this from being a phone verdict: the ramdisk came from the
+`2603231635` firmware archive while the phone has `2601281407` installed, and
+QEMU's `virt` memory map, device tree and bootloader handoff are not the
+Nothing bootloader's. It remains a strong negative for the kernel-image-and-
+archive class of causes and pushes the fault toward what only the phone
+supplies.
+
 The QEMU run also settles a documented contradiction. The investigation record
 first read `Trying to unpack rootfs image as initramfs...` as the second-pass
 banner, then retracted that on the grounds that it "appears in every boot".
@@ -121,10 +145,11 @@ remaining variables:
   config lineage, `pahole` v1.30, or the unpinned host tools) or in the long
   command line, and the retirement has already fixed it. One further boot with
   the long command line restored separates those two.
-- **If it does not boot**, the fault is in the rung-1 initramfs *content* — most
-  plausibly how it interacts with the second-pass overlay of the installed
-  `init_boot` generic ramdisk onto the rootfs state the built-in archive
-  created. Then, and only then, is a content bisect worth attended time.
+- **If it does not boot**, the fault is in something only the phone supplies —
+  the Nothing bootloader's command-line handling, the device tree, or the
+  handoff itself. It is *not* the archive or the second-pass overlay, both of
+  which now have clean off-device negatives. A content bisect would be the
+  wrong next move.
 
 Either way it is two attended boots instead of an open-ended hunt, and the first
 one is work that has to happen anyway.
