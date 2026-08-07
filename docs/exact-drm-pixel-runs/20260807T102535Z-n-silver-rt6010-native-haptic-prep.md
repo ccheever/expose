@@ -11,22 +11,32 @@
 
 **Lineage:** known-good `acm-163`, never the initramfs-failing rung-1 image
 
-**Evidence directory:**
-`ccheever@100.126.225.7:/home/ccheever/n-silver-rt6010-stock-config-182/runs/20260807T102535Z`
+**Evidence directories:**
+
+- preparation:
+  `ccheever@100.126.225.7:/home/ccheever/n-silver-rt6010-stock-config-182/runs/20260807T102535Z`
+- attended reuse:
+  `ccheever@100.126.225.7:/home/ccheever/n-silver-rt6010-stock-config-182/runs/20260807T104320Z`
 
 ## Outcome
 
-The native ICSense RT6010 backend reached its fail-closed armed state, and the
-corrected stage0 supervisor allowed the complete five-minute input window to
-finish normally. No finger input arrived in this run, so the backend issued no
-actuation command and there is no new physical haptic result.
+The preparation run reached the native ICSense RT6010 backend's fail-closed
+armed state and completed the corrected five-minute supervisor window. It had
+no finger input and therefore no actuation command.
 
-This distinction is load-bearing. `haptic=armed` proves identity, firmware,
-idle-state, and control-ABI checks. It does not prove that the actuator moved.
-Only an accepted genuine `fts_ts` tap followed by `haptic=pulse-complete` and
-the owner's felt click/buzz can close the issue.
+The attended reuse supplied real input. Ten genuine `fts_ts` taps committed
+through Exact, advanced Count from 0 through 10, and invoked ten bounded
+RT6010 command sequences. Every sequence reported `haptic=pulse-complete` with
+`play_readback=0`. Four additional pointer downs missed the Exact button, then
+the owner pressed DONE. The owner reported, “no haptics, but otherwise seemed
+ok.”
 
-Image 182 is reusable for that attended retry; it does not need another build.
+Rung 1b therefore remains incomplete. The negative is specifically against
+the implemented stock-config/index-1 sequence, not against the existence of
+the RT6010 hardware. `haptic=armed` proves identity, firmware, idle-state, and
+control-ABI checks. The current `pulse-complete` marker proves that userspace
+completed its index write, 20 ms wait, STOP ioctl, and final idle readback; it
+does not prove that the device ever entered playback.
 
 ## Exact stock config acquisition
 
@@ -61,11 +71,13 @@ The Exact host now arms only after all of these checks pass:
   device range 1600 through 1800.
 
 After, and only after, an authenticated real tap commits through Exact, the
-backend is prepared to set conservative scalar gain 32 with ioctl `0x5205`,
-start stock RAM playlist index 1, wait 20 ms, issue explicit STOP ioctl
-`0x5212`, and require `play=0`. An RAII guard also attempts STOP if an error
-unwinds after playback starts. Missing or mismatched identity, config, ABI, or
-idle state fails closed before an actuation write.
+backend sets conservative scalar gain 32 with ioctl `0x5205`, writes stock RAM
+playlist index 1, waits 20 ms, issues explicit STOP ioctl `0x5212`, and
+requires `play=0`. An RAII guard also attempts STOP if an error unwinds after
+the index write. The attended result below shows that this sequence must not be
+described as a confirmed start until the driver's store semantics are proven.
+Missing or mismatched identity, config, ABI, or idle state fails closed before
+a control write.
 
 The stage0 tool exposes no arbitrary `mknod`. Its fixed
 `create-rt6010-richtap-node` command reads the kernel's registered major/minor
@@ -85,9 +97,10 @@ and retain its 171-row module closure.
 | 180 | `90eecd0228820fe616ce33bef31f9150dfd1c3520ed58d16ad9c4cffe0ebc959` | `20260807T094743Z` | A brittle exact-F0 check rejected boot-calibrated 1723; no pulse. |
 | 181 | `067646b892f7804d3a13f0d572ba15b7bbf7a05996a0c7f87c5348bbf0a6bfb9` | `20260807T095751Z` | Armed at F0 1723, but the inherited 180-second outer supervisor killed the still-waiting 300-second UI; zero taps and no pulse. |
 | 182 | `30ae8cbc9b6ef69ed69a639e3582215a15a2ed7023a24a7f91be0989c05baa15` | `20260807T102535Z` | Armed at F0 1726; complete 300-second window; zero input bytes, zero taps, and no pulse; orderly exit. |
+| 182 attended reuse | same image | `20260807T104320Z` | Ten real taps reached Count 10 and ran ten index/write/STOP sequences; all ended at `play=0`, but the owner felt no click or buzz. |
 
-The intermediate failures are useful ABI evidence, not haptic negatives: every
-one failed before an RT6010 start command.
+Images 177 through 181 are useful ABI evidence, not haptic negatives: every
+one failed before the image-182 RT6010 command sequence.
 
 ## ACM-163 and timeout boundary
 
@@ -111,14 +124,29 @@ The decisive timing evidence is:
 - the bounded no-handoff countdown reached tick 10 before returning to
   fastboot.
 
-## Recovery and next action
+## Attended evidence, recovery, and next action
+
+The decisive attended markers were:
+
+- `text=rasterizer-selected mode=exposure-sans`;
+- `haptic=armed mode=rt6010-stock-config ... calibrated_f0=1726`;
+- ten pairs of `touch=accepted count=N` and
+  `haptic=pulse-complete ... pulse_index=N ... play_readback=0` for `N=1..10`;
+- `session=done-button accepted_taps=10 missed_taps=4`; and
+- `execution=stage0-noncredit result=passed`.
+
+Those markers establish real touch, Exact state changes, and a completed
+userspace control sequence. They do not override the owner's physical “no
+haptics” result.
 
 The image was temporarily booted, never flashed. The runner returned N-SILVER
 to stock Android and verified ADB state `device`, incremental `2601281407`,
 `sys.boot_completed=1`, and a free serial-pinned phone lock.
 
-The next action is one attended reuse of image 182. The owner should make
-several slow and rapid taps, confirm Count advances, report whether each
-accepted tap clicks/buzzes, and press DONE. Closure requires at least one
-`touch=accepted`, the corresponding RT6010 `pulse-complete` marker with
-`play_readback=0`, and the owner's physical observation.
+Do not retry image 182 unchanged and do not treat a longer or stronger guessed
+pulse as the next step. First inspect the exact-build driver's `index`,
+`playlist`, and `play` store handlers. The implementation currently writes
+`index=1` but never demonstrates a nonzero `play` state; `play_readback=0`
+proves only that the device is idle after STOP. A successor must use a
+driver-proven bounded start command and make telemetry distinguish command
+completion from confirmed playback before asking for another physical check.

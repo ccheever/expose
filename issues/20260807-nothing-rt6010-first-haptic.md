@@ -48,6 +48,7 @@ vendor userspace.
 
 - `docs/exact-drm-pixel-runs/20260807T071341Z-n-silver-multitap-haptic-text.md`
 - `docs/exact-drm-pixel-runs/20260807T102535Z-n-silver-rt6010-native-haptic-prep.md`
+- `docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -67,6 +68,22 @@ ACM-163-derived image 182, SHA-256
 `30ae8cbc9b6ef69ed69a639e3582215a15a2ed7023a24a7f91be0989c05baa15`,
 proved the complete arm path and the corrected five-minute supervisor window.
 That run received zero input bytes, so it intentionally issued no pulse. The
-acceptance boundary remains open: reuse image 182 for one attended real tap,
-then require both `haptic=pulse-complete ... play_readback=0` and the owner's
-felt click/buzz. No rebuild is required for that retry.
+first acceptance boundary therefore remained open.
+
+The attended reuse at `20260807T104320Z` supplied the missing physical
+discriminator. Ten genuine `fts_ts` taps committed through Exact, advanced the
+display to Count 10, and each ran the image-182 RT6010 command sequence. The
+host emitted ten `haptic=pulse-complete` markers with `play_readback=0`; the
+owner reported, “no haptics, but otherwise seemed ok.” This is a physical
+negative for the implemented stock-config/index-1 command. It is not evidence
+that the RT6010 actuator itself is absent or defective.
+
+The current telemetry overstates the boundary: `pulse-complete` means the
+userspace write/sleep/STOP sequence completed, while `play_readback=0` proves
+only the final idle state. The implementation writes `index=1` but never
+observes a nonzero `play` state. Before another attended run, inspect the exact
+driver's `index`, `playlist`, and `play` store semantics and change the marker
+to distinguish “command sequence complete” from confirmed hardware playback.
+Use a driver-proven bounded start command or a reviewed stock effect; do not
+increase duration/gain or guess a waveform merely to force sensation. The
+issue and rung 1b remain open.

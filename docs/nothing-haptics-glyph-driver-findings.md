@@ -325,13 +325,20 @@ pointer. Ioctl `0x5211` similarly returns calibrated F0; values 1723, 1725, and
 rather than brittle equality. The `aw86927_haptic` spelling remains an ABI
 compatibility name, not the silicon identity.
 
-The native backend binds those identities, requires idle `play=0`, and is
-prepared to use stock RAM playlist index 1 at gain 32 for at most 20 ms,
-followed by STOP ioctl `0x5212` and `play=0` readback. Its drop guard attempts
-the same STOP if an error unwinds after playback starts. Image 182 armed all
-of these checks and completed its 300-second window, but no touch input arrived
-and therefore no RT6010 start command was issued. Physical actuation remains
-unanswered; an `armed-no-pulse` result is not a successful buzz.
+The native backend binds those identities, requires idle `play=0`, and writes
+stock RAM playlist index 1 at gain 32 before waiting at most 20 ms, issuing
+STOP ioctl `0x5212`, and requiring `play=0` readback. Its drop guard attempts
+the same STOP if an error unwinds after the index write.
+
+Image 182 first armed all checks without touch input. Its attended reuse at
+`20260807T104320Z` accepted ten genuine taps and completed ten such command
+sequences, but the owner felt no click or buzz. The present
+`haptic=pulse-complete` marker is therefore only userspace-sequence evidence:
+the host never observes a nonzero `play` state, and final `play=0` does not
+prove playback occurred. Physical actuation through this index-1 sequence is
+negative; RT6010 actuation through the correct driver start semantics remains
+unanswered. The attended record is
+`docs/exact-drm-pixel-runs/20260807T104320Z-n-silver-rt6010-native-haptic-attended.md`.
 
 ## Q1 Assessment
 
@@ -486,12 +493,13 @@ writes completed, but the owner felt no movement. The QPNP branch is closed;
 the next implementation is RT6010-native. The run did not call the RT6010
 `activate=101` diagnostic, which forces an unsuitable five-second activation.
 
-The RT6010-native implementation is now frozen in acm-163-derived image 182.
-It armed the exact config, device, driver, module, misc ABI, calibrated F0,
-playlist, gain, duration, and STOP/readback envelope. Its first complete
-five-minute run received zero input bytes, so it made no actuation write.
-Reuse that image for the remaining physical
-discriminator; do not rebuild or reinterpret `haptic=armed` as a buzz.
+The RT6010-native implementation in acm-163-derived image 182 armed the exact
+config, device, driver, module, misc ABI, calibrated F0, index, gain, duration,
+and STOP/readback envelope. Its attended reuse accepted ten taps and completed
+ten sequences, but the owner felt no movement. Do not retry it unchanged or
+reinterpret either `haptic=armed` or `haptic=pulse-complete` as a buzz. Inspect
+the exact driver's `index`, `playlist`, and `play` store handlers and prove the
+bounded start transition before another attended discriminator.
 
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
