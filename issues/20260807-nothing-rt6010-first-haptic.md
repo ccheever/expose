@@ -55,6 +55,8 @@ needed for this acceptance boundary is in scope.
 - `docs/exact-drm-pixel-runs/20260807T112705Z-n-silver-stock-haptic-control-unattended.md`
 - `docs/exact-drm-pixel-runs/20260807T113852Z-n-silver-stock-haptic-control-attended.md`
 - `docs/exact-drm-pixel-runs/20260807T114936Z-n-silver-stock-haptic-backend-trace.md`
+- `docs/exact-drm-pixel-runs/20260807T125228Z-n-silver-rt6010-stock-rtp-stage0-rejection.md`
+- `docs/exact-drm-pixel-runs/20260807T130734Z-n-silver-rt6010-stock-rtp-zero-input.md`
 - `docs/nothing-haptics-glyph-driver-findings.md`
 - LLP 0157 §1
 
@@ -152,3 +154,15 @@ before opening the real misc node, so no candidate physical verdict exists
 yet. The ACM-163-derived successor will issue that fixed payload only after a
 genuine Exact commit, at gain 127 with a 20 ms explicit STOP and active/stopped
 readbacks. The issue remains open pending that attended tap.
+
+ACM-163-derived image 184 did not reach that boundary: the fixed stage0 tool
+rejected the new mode string before launching Exact. Commit `2321564` corrected
+the whitelist and image 185 proved the complete arm path. Its first attended
+window at `20260807T130734Z` received zero input bytes and therefore issued zero
+RTP pulses. A contemporaneous owner report of felt haptics cannot be assigned
+to that execution; the machine record contains no genuine tap to which a pulse
+could have been gated. Neither run is a physical verdict. The issue remains
+open for an image-185 retry in which genuine `fts_ts` taps advance the Exact
+counter and produce matching bounded RTP markers. The immediate second window
+at `20260807T131419Z` was also node-silent with zero input bytes, accepted
+taps, and pulses. Stock was restored after both attempts.

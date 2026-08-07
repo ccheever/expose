@@ -556,6 +556,14 @@ so at gain 128 on 50 genuine taps but remained physically negative. The felt
 stock trace and fake-device acquisition now select the fixed 100-byte stock
 AAC RTP candidate described above for the successor.
 
+The ACM-163-derived image 184 successor was rejected by stage0 before Exact
+because the fixed tool whitelist omitted the new mode. Corrected image 185
+arms the candidate at gain 127 with bounded STOP, but its first two attended
+windows were both node-silent: zero input bytes, Exact commits, and RTP pulses.
+They are no-input results, not haptic negatives. Do not conflate an armed
+backend or a nearby stock-control sensation with a genuine-tap pulse; reuse
+image 185 and require all of those markers in one attended execution.
+
 This is **moderate** because the kernel-side hardware driver and control ABI
 already exist. It is not “almost free” because there is no FF node, and it is
 not a real project because first actuation does not require waveform-policy

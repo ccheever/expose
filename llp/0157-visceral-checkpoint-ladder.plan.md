@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (RT6010 stock-gain confirmed-playback path physically negative)
+**Revised:** 2026-08-07 (RT6010 stock-RTP candidate armed; genuine-tap verdict pending)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -241,6 +241,16 @@ ACM-163-derived image submits it only after an authenticated Exact tap, at
 gain 127 with active readback, a 20 ms explicit STOP, and stopped readback.
 Continue to forbid the five-second `activate=101` diagnostic. See
 `docs/exact-drm-pixel-runs/20260807T114936Z-n-silver-stock-haptic-backend-trace.md`.
+
+ACM-163-derived image 184 failed before Exact because stage0's fixed command
+whitelist did not yet admit the new mode; it is infrastructure evidence, not a
+haptic verdict. Corrected image 185 arms the fixed candidate and renders the
+five-minute Exact UI, but its first two attended windows each received zero
+input bytes and therefore issued zero RTP pulses. A felt report near the first
+window cannot be assigned to Exact without a corresponding genuine `fts_ts`
+action. Rung 1b remains incomplete; reuse image 185 and require the real-touch,
+counter-commit, RTP start/stop, and physical-sensation chain in one run. See
+`docs/exact-drm-pixel-runs/20260807T130734Z-n-silver-rt6010-stock-rtp-zero-input.md`.
 
 ### 2. Real text
 
