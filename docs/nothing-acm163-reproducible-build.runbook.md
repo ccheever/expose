@@ -228,6 +228,15 @@ with the operator's locale — but it does not resolve it. It does not claim LLP
 
 ## Outstanding
 
+The reproduced artifact is waiting on Builder 2 at
+
+```
+ccheever@91.98.185.209:/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg-exactphone-n-silver-rt6010-stock-rtp-from-acm163-185.rung4-verified/boot.img
+```
+
+Copy it to the host that physically owns N-SILVER and verify its SHA-256 there
+before booting; builds never run on the phone-owning host.
+
 The reproduction is a machine result. It has not yet been booted. The attended
 spot-check is to `fastboot boot` the reproduced
 `17c5c9410e67e8b5ffea165c7a5bcefcf5906b123f5630908c8f63d837cdf816` on N-SILVER
