@@ -149,14 +149,22 @@ wait_session_return() {
     echo none
 }
 
-# Called after wait_session_return has already consumed the return event, so
-# the phone is now either in fastboot or already booting stock. Check fastboot
-# presence DIRECTLY (not via wait_session_return, whose absent-first logic would
-# hang here), reboot it if so, then confirm stock returns.
+# Called after wait_session_return consumed the return event. The stage0 image
+# exits to the BOOTLOADER, so a reboot must be issued — but the phone may still
+# be transitioning into fastboot when this runs. Poll for fastboot (or an early
+# stock return) before deciding, then confirm stock. Uses direct presence
+# checks, not wait_session_return, whose absent-first logic would hang here.
 back_to_stock() {
-    if serialpinned_fastboot_present; then
-        fastboot -s "$SERIAL" reboot >/dev/null 2>&1 || true
-    fi
+    for _ in $(seq 1 60); do
+        if [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ]; then
+            break
+        fi
+        if serialpinned_fastboot_present; then
+            fastboot -s "$SERIAL" reboot >/dev/null 2>&1 || true
+            break
+        fi
+        sleep 2
+    done
     for _ in $(seq 1 60); do
         state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
         [ "$state" = "1" ] && break
