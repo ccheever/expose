@@ -7806,7 +7806,10 @@ fn canonical_json(value: &Value) -> Result<String> {
 
 #[cfg(test)]
 mod stage0_marker_tests {
-    use super::{marker_readback_matches, valid_s1b_marker_token, MarkerInventoryBounds};
+    use super::{
+        marker_path_may_preserve, marker_readback_matches, valid_s1b_marker_token,
+        MarkerInventoryBounds,
+    };
 
     #[test]
     fn token_validation_admits_only_the_nsilver_s1b_grammar() {
