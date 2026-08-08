@@ -5795,17 +5795,6 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             glyph_mode != 0 ? glyph_mode : "off",
             run_target != 0 ? run_target : "counter");
     } else {
-        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
-            line_number, label, touch_name, touch_wait,
-            text_rasterizer != 0 ? text_rasterizer : "default",
-            haptic_mode != 0 ? haptic_mode : "off",
-            glyph_mode != 0 ? glyph_mode : "off");
-        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
-            label, touch_name, touch_wait,
-            text_rasterizer != 0 ? text_rasterizer : "default",
-            haptic_mode != 0 ? haptic_mode : "off",
-            glyph_mode != 0 ? glyph_mode : "off");
-    } else {
         kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s marker_mode=%s",
             line_number, label, touch_name, touch_wait,
             text_rasterizer != 0 ? text_rasterizer : "default",
