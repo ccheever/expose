@@ -98,10 +98,16 @@ ANN = {
     "wait-path-optional": {"risk": RO, "numeric_args": [2]},
     "wait-path-required": {"risk": RO, "numeric_args": [2]},
     "run-exact-drm-touch": {
-        "risk": RT,
+        "risk": PF,
         "numeric_args": [2],
+        "enum_args": {
+            3: ["fixture-5x7", "exposure-sans"],
+            4: ["off", "qpnp-vibrator-ldo", "rt6010-stock-config", "rt6010-stock-rtp"],
+            5: ["off", "glyph-aw20144"],
+            6: ["off", "s1b-dry", "s1b-mark", "s1b-readmark"],
+        },
         "hidden_dest": True,
-        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema",
+        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema; the optional fixed marker mode can durably replace /expose-metadata/d6/marker.txt",
     },
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2, 4]},

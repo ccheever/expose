@@ -83,6 +83,14 @@ def check_registry_in_sync(registry, c_path=C_PATH):
     for name, entry in reg.items():
         if entry.get("risk") not in RISK_RANK:
             problems.append("invalid risk class for %s: %r" % (name, entry.get("risk")))
+        for idx, values in entry.get("enum_args", {}).items():
+            try:
+                int(idx)
+            except (TypeError, ValueError):
+                problems.append("invalid enum argument index for %s: %r" % (name, idx))
+            if not values or len(values) != len(set(values)):
+                problems.append("invalid enum argument values for %s[%s]: %r" %
+                                (name, idx, values))
     if problems:
         raise RegistryError("; ".join(problems))
     return dispatch
@@ -229,6 +237,14 @@ def validate_recipe(path, registry, dispatch):
                 errors.append(
                     "line %d: %s argument %d (%r) is not a valid number"
                     % (lineno, command, idx, args[idx])
+                )
+
+        for raw_idx, admitted in entry.get("enum_args", {}).items():
+            idx = int(raw_idx)
+            if idx < argc and args[idx] not in admitted:
+                errors.append(
+                    "line %d: %s argument %d (%r) is not in the fixed allowlist %r"
+                    % (lineno, command, idx, args[idx], admitted)
                 )
 
         risk = entry["risk"]

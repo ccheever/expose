@@ -797,7 +797,110 @@ Recorded because the next reader should not have to rediscover them.
    `num_bl_frames=0`, a counter later proven not to track emission on this
    panel. Q6.
 
-## 12. What this Plan does not do
+## 12. Stage 7a implementation record (2026-08-08)
+
+Recorded by the rung-7a workstream as this Plan's §5–§9 turned into artifacts.
+
+### Arm-only dry validation — PASSED (`20260808T145742Z`)
+
+The read-only dry image (189) booted on N-SILVER and the machine evidence
+cleared every pre-flight gate this stage can prove without a write:
+
+- `marker=budget total_bytes=65011712 used_bytes=45215744 free_bytes=19795968 d6_bytes=0`
+- `marker=inventory-complete files=206 truncated=0` (the §7.2 reduced snapshot:
+  206 files under `/expose-metadata/**` with per-file SHA-256)
+- `text=rasterizer-selected mode=exposure-sans` and `frame=count-0
+  atomic_submit=accepted` (panel up), `touch=discovered device_name=fts_ts`
+- `payload_mount_block_ro label=metadata_ro fstype=f2fs result=ok`
+- `execution=stage0-noncredit result=passed`
+
+Pre-flight status after the dry run:
+
+| # | Item | Status |
+| --- | --- | --- |
+| P1 | metadata size / block path | **satisfied** — `partition-size:metadata: 0x4000000` (64 MiB), unslotted |
+| P2 | stage0 mounts metadata (ro proven; rw is the mark image) | **satisfied for ro**; rw exercised only in the attended write |
+| P3 | current `/expose-metadata/**` contents | **satisfied** — 206 files inventoried with SHA-256 |
+| P4 | `fastboot erase metadata` behavior | **unproven by design** — never tested speculatively (§8.2) |
+| P5 | fresh stock `boot_a` readback | **not required for 7a** (stage 7b precondition) |
+| P6 | Firehose readback completeness | **satisfied** — full slot-A chain present; only `init_boot_a` + `super` missing |
+| P7 | no live D4 dependency on `/expose-metadata/aconfig/` | **satisfied on record**; final owner confirmation on the attended checklist |
+| P8 | snapshot exfil route | **resolved** — reduced snapshot via ACM markers (owner Q3) |
+| P9 | bench topology | **satisfied** — N-SILVER only on the Minisforum, no Cynthion inline |
+
+Two findings surfaced:
+
+1. **N-SILVER's `metadata` is ~70% full with stock content** (used 45.2 MiB of
+   65 MiB; ~19.8 MiB free). This is legitimate stock data (FBE handles,
+   aconfig, apex). It does not gate the write — the A7 budget was corrected to
+   bound Expose's own `/expose-metadata/d6/` footprint (`d6_bytes=0`), not
+   whole-partition usage — but it is real blast-radius context for §8.6.
+2. **The reduced snapshot base64-preserved FBE key material** under
+   `/expose-metadata/vold/metadata_encryption/key/` into the host evidence log.
+   Filed as `issues/20260808-s1b-inventory-preserves-fbe-key-material.md` and
+   is a **must-fix before the attended `--execute` run**, because the mark
+   image (190) preserves the same way during its pre-write snapshot.
+
+### Runner robustness
+
+`scripts/run-n-silver-s1b-7a-attended.sh` matured through the dry runs: the
+fastboot slot check accepts the bootloader's underscore-less `current-slot: a`;
+the ACM capture and return detection follow the proven image-185 pattern
+(600 s re-opening capture; fastboot-absent-then-present return); `back_to_stock`
+polls for the bootloader before rebooting; and the dry verdict is judged from
+the acm.log evidence *before* the return-to-stock cleanup, so a fragile USB
+return cannot erase a validation the evidence already proves. After ~10 boot
+cycles in one hour the phone's USB gadget began enumerating ttyACM
+intermittently — a host/hardware artifact, not a code defect; a fresh dry pass
+should run after a USB cooldown before the attended window.
+
+### Original implementation notes
+
+- **Image numbering deviation.** §5.1 said "image 188"; the rung-5 scroll
+  workstream claimed 188 concurrently. Stage 7a uses a fixed-function triplet
+  instead of one runtime-armed image — that is deliberately MORE conservative
+  than §6.4's "same image, write path disarmed" wording, because arming is a
+  build-time fact, never a runtime flag: **189** `…-s1b-dry-…` (metadata
+  mounted read-only, inventory only), **190** `…-s1b-mark-…` (rw mount, the
+  single tap-gated write), **191** `…-s1b-readmark-…` (read-only readback
+  render). A mode↔mount mismatch is fatal in the host.
+- **Run-unique token with pinned images.** The token cannot be baked into a
+  pinned-SHA image and the Nothing bootloader ignores `fastboot --cmdline`, so
+  the mark image performs a bounded pre-UI token handshake over the ACM
+  channel (`TOKEN NSILVER-S1B-<UTC>-<8hex>`, ≤15 s, strict format, must differ
+  from any existing marker content). No token, no UI, no write.
+- **Reduced snapshot (owner Q3)** is implemented as host-side bounded
+  inventory markers: per-file `marker=inventory … sha256=…` plus base64
+  preserved copies for files ≤32 KiB, emitted before any UI in every mode.
+  Documented deviation from the full-`dd` requirement stands as §7.2 records
+  it. Independent forensic baseline: the 2026-04-14 Firehose readback already
+  contains a partial N-SILVER `metadata` capture
+  (`roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-silver-20260414/…metadata_1..5.img`,
+  ~10.6 MiB of used regions).
+- **P6 correction.** The readback set covers the full slot-A boot chain
+  (`boot_a`, `vendor_boot_a`, `dtbo_a`, all three `vbmeta*_a`, `xbl_a`,
+  `xbl_config_a`), `misc`, GPT primary+backup, the partial `metadata` capture,
+  and most of slot B **including `init_boot_b`**; missing remain `init_boot_a`
+  and `super` exactly as §4 stated. The B-slot `init_boot` is noted as an
+  unverified near-substitute only; it satisfies nothing for 7b by itself.
+- **P7 record.** Every `/expose-metadata/aconfig/` writer in the repo record
+  belongs to the N-CLEAR D3/D4/D6 or Pixel lanes (May 2026); no live
+  workstream depends on N-SILVER's metadata contents. Final owner confirmation
+  stays on the attended checklist
+  (`docs/n-silver-s1b-7a-attended-checklist.md`).
+- **P9 record.** 2026-08-08 read-only inventory: the Minisforum bench holds
+  N-SILVER only (`usb:5-1`, no Cynthion inline); **N-CLEAR is attached to no
+  host** — plugging it in is an owner step on the checklist.
+- **Q6 staging.** The named SGM-force artifact
+  `bootimg-d6-clear-drm-rm69260-sgm-force-hid-060c` (`boot.img`
+  `51a2195a…f83`, payload verified free of write directives) is staged at
+  Minisforum `~/n-clear-sgm-force-060c-repeat/` with serial-pinned
+  `run-attended.sh` (`scripts/run-n-clear-sgm-force-060c-attended.sh`). The
+  fuller `sgm-sde-debugfs-full-hid-062` artifact is no longer present on
+  Builder 2; 060c is the SGM-force path §3 names, and the repeat's oracle is
+  the owner's eyes, so the debugfs extras are not needed.
+
+## 13. What this Plan does not do
 
 It does not authorize a device action. It does not change LLP 0104's bars, LLP
 0151's credited-pixel boundary, or LLP 0120's D6 definition. It does not
