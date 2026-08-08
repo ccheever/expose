@@ -139,8 +139,10 @@ require_sha256 "$INPUT_DIR/haptic_config.bin" "$HAPTIC_CONFIG_SHA256"
 require_sha256 "$INPUT_DIR/leds-aw20144.ko" "$GLYPH_LED_MODULE_SHA256"
 [ "$(stat -c %s "$INPUT_DIR/haptic_config.bin")" -eq 357 ] ||
     die "the exact stock RT6010 config is not exactly 357 bytes"
-grep -Eq "run-exact-drm-touch [a-z0-9_]+ fts_ts [0-9]+ exposure-sans off off $MARKER_MODE\$" "$PAYLOAD" ||
-    die "payload does not arm exactly marker_mode=$MARKER_MODE with haptic/glyph off"
+# argv layout after the rung-5 reconcile: run_target (counter) at position 7,
+# marker_mode at position 8. The s1b triplet rides only the counter scene.
+grep -Eq "run-exact-drm-touch [a-z0-9_]+ fts_ts [0-9]+ exposure-sans off off counter $MARKER_MODE\$" "$PAYLOAD" ||
+    die "payload does not arm exactly counter+marker_mode=$MARKER_MODE with haptic/glyph off"
 
 tmp_manifest="$(mktemp)"
 tmp_init_source="$(mktemp --suffix=.c)"
