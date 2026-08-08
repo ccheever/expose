@@ -1,7 +1,8 @@
 # LLP 0162: Nothing S1b Cold Boot And Persistence Procedure
 
 **Type:** Plan
-**Status:** Draft
+**Status:** Accepted (stage 7a only; stage 7b remains unauthorized)
+**Revised:** 2026-08-08 (owner answered Q1/Q2/Q3/Q6 in the retained project conversation; Q4 deferred until after 7a per §10; Q5 to be confirmed at pre-flight P7)
 **Systems:** Storage, Boot, Stage0, Display, Recovery, Operations, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-08
@@ -685,6 +686,17 @@ Interactive Text Input Contract and a non-operator reproduction), does not
 complete rung 7's untethered cold boot, and does not transfer to N-CLEAR.
 
 ## 10. Open questions for the owner
+
+**Owner decisions, 2026-08-08** (Charlie, in the retained project
+conversation, on the four questions needed to run stage 7a — "i'm down to try
+this"): **Q1** N-SILVER, with the metadata approval extended to it. **Q2**
+yes — the touch-driven `MARK`/`READMARK` surface satisfies rung 7's visible
+shell; the D6 typed-text contract is explicitly not claimed. **Q3** reduced
+snapshot via the proven ACM channel, accepting a documented deviation from
+the full-dd requirement. **Q6** yes — spend one attended N-CLEAR slot on the
+no-write SGM-force display repeat. **Q4** stays deferred until after 7a
+passes, per this section's own recommendation. **Q5** is confirmed at
+pre-flight P7 before the first destructive run.
 
 **Q1 — Which unit, and does the `metadata` approval extend to it?**
 This Plan recommends N-SILVER (§3). `docs/nothing-rootfs-target-decision.md`
