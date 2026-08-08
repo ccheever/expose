@@ -139,7 +139,7 @@ person in the room sees.
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up — **complete 2026-08-08** | Nothing's Glyph visibly lights, then returns to off | complete | routine + attended run |
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
-| 5 | Direct-manipulation scroll | A list continuously follows a held finger | image 188 validated zero-input; one attended run | routine + attended run |
+| 5 | Direct-manipulation scroll | A list continuously follows a held finger | 188 attended rejection root-caused and fixed; image 192 + one attended run | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
 | 7 | Cold boot and persistent rootfs | Power on reaches Expose without the tether and state survives | — | **LLP 0120 S1b; owner-authorized flash** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | week | routine + attended run |
@@ -445,9 +445,20 @@ frame-latency plus a session summary satisfy the telemetry requirement.
 ACM-163-derived image 188 (`6507b0e8...`) armed the scroll scene on N-SILVER
 in a zero-input validation — `scroll=armed items=8`, five-minute genuine
 `fts_ts` wait, zero accepted events, orderly stock return. The rung awaits
-one attended drag session
-(`/home/ccheever/n-silver-scroll-188/run-attended.sh`). See
+one attended drag session. See
 `docs/exact-drm-pixel-runs/20260808T164834Z-n-silver-direct-scroll-zero-input.md`.
+
+**The image-188 attended attempt was rejected one Moved deep** — an f32/f64
+offset-arithmetic divergence at the phone's 1/3-pixel logical coordinates,
+which zero-input validation could never see. The fix makes the producer's
+f64 arithmetic the single source of truth, mirrored bit-exactly by the
+adapter and validated strictly in the padding domain, and adds a
+real-producer drag-parity self-check to the host gate so a broken drag
+protocol can no longer survive to an image. The 157 ms per-commit frame
+latency observed across these runs is recorded as rung 8's starting
+baseline. Successor image 192 carries the fix; the attended session
+repeats on it. See
+`docs/exact-drm-pixel-runs/20260808T211952Z-n-silver-direct-scroll-attended-rejection.md`.
 
 ### 6. Fling physics
 

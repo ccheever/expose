@@ -59,7 +59,10 @@ uses this same staged artifact via
 covers only the single initial mount-and-arm frame; `measured_hz` over one
 frame is meaningless. The per-action cadence measurement that rung 5's
 acceptance cares about can only accumulate during a genuine drag, so the
-attended run's summary is the one that counts.
+attended run's summary is the one that counts. The subsequent attended
+attempt measured 157 ms for its one committed interaction frame (157–159 ms
+per commit across this lineage) — recorded as the rung-8 starting baseline,
+not a rung-5 blocker.
 
 ## Claim boundary
 
