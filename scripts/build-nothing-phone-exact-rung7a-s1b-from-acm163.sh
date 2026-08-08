@@ -56,7 +56,7 @@ TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846
 # Minisforum (cargo 1.93.1 + zig 0.13 shim, -C link-self-contained=no, no
 # PT_INTERP) against immutable Exact fc8775a9; tool = expose-tool.c built with
 # aarch64-linux-gnu-gcc 13.3.0 -static -Os -s -Wall -Wextra.
-EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-225b3ba2c0e4e417b7da3eca030858a356447fda8ef8180e632db1cc09a754a2}"
+EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-c8a2e437c0a6ed2f13982e39a67b60667423c4eca0ad4493a7d7e836b57df3af}"
 EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-047f0dd5c19c19ca3e2572f31ac121038cd37fea50bcef219fccf85f6625f17f}"
 
 EXPOSE_INIT_TAG="exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}"
