@@ -107,7 +107,7 @@ ANN = {
             6: ["off", "s1b-dry", "s1b-mark", "s1b-readmark"],
         },
         "hidden_dest": True,
-        "note": "runs fixed DRM-probe and Exact binaries; the optional fixed marker mode can durably replace /expose-metadata/d6/marker.txt",
+        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema; the optional fixed marker mode can durably replace /expose-metadata/d6/marker.txt",
     },
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2, 4]},

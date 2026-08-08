@@ -1507,7 +1507,7 @@
       },
       "hidden_dest": true,
       "length_arg": null,
-      "note": "runs fixed DRM-probe and Exact binaries; the optional fixed marker mode can durably replace /expose-metadata/d6/marker.txt",
+      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema; the optional fixed marker mode can durably replace /expose-metadata/d6/marker.txt",
       "numeric_args": [
         2
       ],

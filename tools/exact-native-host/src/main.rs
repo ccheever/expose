@@ -30,22 +30,26 @@ use exact_native_worker::{
     build_descriptor_set, run_worker_from_inherited_descriptors, ExternalProjectionStage,
     ExternalProtocolFrameKind, ExternalRootAction, ExternalRootDeadlines, ExternalRootProjection,
     ExternalRootSession, ExternalRootSessionConfig, ExternalRootViewport, RootKind,
-    RUST_FIXTURE_ID,
+    RUST_DIRECT_SCROLL_FIXTURE_ID, RUST_FIXTURE_ID,
 };
 use expose_backend_headless::{HeadlessBackend, TextRasterizer, EXPOSURE_SANS_EMBEDDED_BYTES};
 #[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
+#[cfg(target_os = "linux")]
+use expose_exact_adapter::ScrollAdapter;
 use expose_exact_adapter::{
     ActionReceipt, ActivationSource, AdapterError, AdapterReadback, AppOwnerId, CounterState,
     ExactAdapter, Generation, HandlerId, Lifecycle, NodeKind, NormalizedActionDispatch,
     NormalizedDimension, NormalizedDirection, NormalizedEdges, NormalizedFlexDirection,
-    NormalizedNode, NormalizedProjection, NormalizedSemanticNode, NormalizedStyle,
-    NormalizedWritingMode, Ownership, ProjectionStage, ProtocolFrameKind, ReplayFrame, RootId,
-    SemanticAction, SemanticRole, ViewId, Viewport, EXACT_COUNTER_COUNT_TEST_ID,
-    EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID, EXACT_COUNTER_ROOT_TEST_ID,
-    MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES,
+    NormalizedNode, NormalizedProjection, NormalizedScrollProjection, NormalizedSemanticNode,
+    NormalizedStyle, NormalizedWritingMode, Ownership, ProjectionStage, ProtocolFrameKind,
+    ReplayFrame, RootId, ScrollItemProjection, SemanticAction, SemanticRole, ViewId, Viewport,
+    EXACT_COUNTER_COUNT_TEST_ID, EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID,
+    EXACT_COUNTER_ROOT_TEST_ID, EXACT_SCROLL_HANDLER_TEST_ID, EXACT_SCROLL_ROOT_ID,
+    EXACT_SCROLL_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, SCROLL_INITIAL_OFFSET,
+    SCROLL_ITEM_COUNT,
 };
-use expose_input::{InputEvent, PointerEvent, PointerPhase};
+use expose_input::{InputEvent, PointerEvent, PointerEventQueue, PointerPhase};
 #[cfg(target_os = "linux")]
 use expose_input_evdev::{
     discover_evdev_by_name, parse_boolean_flag, parse_touch_wait_seconds, AbsoluteAxis,
@@ -69,6 +73,54 @@ const TOUCH_EVDEV_ENV: &str = "EXPOSE_TOUCH_EVDEV";
 #[cfg(target_os = "linux")]
 const TOUCH_EVDEV_NAME_ENV: &str = "EXPOSE_TOUCH_EVDEV_NAME";
 const TEXT_RASTERIZER_ENV: &str = "EXPOSE_TEXT_RASTERIZER";
+const RUN_TARGET_ENV: &str = "EXPOSE_RUN_TARGET";
+const DIRECT_SCROLL_RUN_TARGET: &str = "direct-scroll";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum RunTarget {
+    Counter,
+    DirectScroll,
+}
+
+fn selected_run_target(stage0_noncredit: bool) -> Result<RunTarget> {
+    select_run_target(
+        env::var_os(RUN_TARGET_ENV).as_deref(),
+        stage0_noncredit,
+        env::var_os("EXPOSE_HAPTIC_MODE").is_some(),
+        env::var_os("EXPOSE_GLYPH_MODE").is_some(),
+    )
+}
+
+fn select_run_target(
+    value: Option<&std::ffi::OsStr>,
+    stage0_noncredit: bool,
+    haptic_selected: bool,
+    glyph_selected: bool,
+) -> Result<RunTarget> {
+    let target = match value {
+        None => RunTarget::Counter,
+        Some(value) if value == "counter" => RunTarget::Counter,
+        Some(value) if value == DIRECT_SCROLL_RUN_TARGET => RunTarget::DirectScroll,
+        Some(value) => {
+            return Err(format!(
+                "{RUN_TARGET_ENV} must be counter or {DIRECT_SCROLL_RUN_TARGET}, got {value:?}"
+            ));
+        }
+    };
+    if target == RunTarget::DirectScroll {
+        if !stage0_noncredit {
+            return Err(format!(
+                "{RUN_TARGET_ENV}={DIRECT_SCROLL_RUN_TARGET} is restricted to stage0 noncredit runs"
+            ));
+        }
+        if haptic_selected || glyph_selected {
+            return Err(format!(
+                "{RUN_TARGET_ENV}={DIRECT_SCROLL_RUN_TARGET} cannot be combined with EXPOSE_HAPTIC_MODE or EXPOSE_GLYPH_MODE"
+            ));
+        }
+    }
+    Ok(target)
+}
 #[cfg(target_os = "linux")]
 const HAPTIC_MODE_ENV: &str = "EXPOSE_HAPTIC_MODE";
 #[cfg(target_os = "linux")]
@@ -241,6 +293,13 @@ struct Candidate {
     frames: Vec<ReplayFrame>,
     button_rect: Rect,
     projection_identity: Value,
+    exact_semantics: String,
+}
+
+#[derive(Debug)]
+struct ScrollCandidate {
+    projection: NormalizedScrollProjection,
+    frames: Vec<ReplayFrame>,
     exact_semantics: String,
 }
 
@@ -2805,7 +2864,7 @@ struct RealTouchStream {
     raw_x: RawAxisRange,
     raw_y: RawAxisRange,
     options: TransformOptions,
-    pending_downs: VecDeque<PointerEvent>,
+    pending_events: VecDeque<PointerEvent>,
 }
 
 #[cfg(target_os = "linux")]
@@ -2851,17 +2910,17 @@ impl RealTouchStream {
             raw_x,
             raw_y,
             options,
-            pending_downs: VecDeque::new(),
+            pending_events: VecDeque::new(),
         })
     }
 
     fn read_down(&mut self, wait_limit: Duration) -> Result<Option<InputEvent>> {
-        if let Some(pointer) = self.pending_downs.pop_front() {
+        if let Some(pointer) = self.pending_events.pop_front() {
             emit_stage0_marker(&format!(
                 "touch=down logical_x={:.3} logical_y={:.3} source=queued queued_remaining={}",
                 pointer.x,
                 pointer.y,
-                self.pending_downs.len(),
+                self.pending_events.len(),
             ));
             return Ok(Some(InputEvent::Pointer(pointer)));
         }
@@ -2887,7 +2946,7 @@ impl RealTouchStream {
         loop {
             let batch = match self.reader.read_once_until(deadline, |event| {
                 if diagnostics.observe_pointer_event(event, WIDTH as f32, HEIGHT as f32) {
-                    self.pending_downs.push_back(event);
+                    self.pending_events.push_back(event);
                 }
             }) {
                 Ok(batch) => batch,
@@ -2902,7 +2961,7 @@ impl RealTouchStream {
                 ReadBatch::Data(summary) => {
                     diagnostics.observe_feed(summary);
                     if summary.resync_required {
-                        self.pending_downs.clear();
+                        self.pending_events.clear();
                         if !self.reader.stream().decoder().can_resynchronize() {
                             continue;
                         }
@@ -2948,12 +3007,130 @@ impl RealTouchStream {
                     });
                 }
             }
-            if let Some(pointer) = self.pending_downs.pop_front() {
+            if let Some(pointer) = self.pending_events.pop_front() {
                 emit_stage0_marker(&format!(
                     "touch=down logical_x={:.3} logical_y={:.3} source=live queued_remaining={}",
                     pointer.x,
                     pointer.y,
-                    self.pending_downs.len(),
+                    self.pending_events.len(),
+                ));
+                return Ok(Some(InputEvent::Pointer(pointer)));
+            }
+        }
+    }
+
+    fn pop_queued_pointer(&mut self) -> Option<PointerEvent> {
+        self.pending_events.pop_front()
+    }
+
+    fn read_pointer(&mut self, wait_limit: Duration) -> Result<Option<InputEvent>> {
+        if let Some(pointer) = self.pending_events.pop_front() {
+            emit_stage0_marker(&format!(
+                "touch=event phase={} logical_x={:.3} logical_y={:.3} source=queued queued_remaining={}",
+                pointer_phase_name(pointer.phase),
+                pointer.x,
+                pointer.y,
+                self.pending_events.len(),
+            ));
+            return Ok(Some(InputEvent::Pointer(pointer)));
+        }
+
+        emit_stage0_marker(&format!(
+            "touch=waiting evdev={} wait_seconds={} raw_x={}..{} raw_y={}..{} swap_axes={} invert_x={} invert_y={}",
+            compact_marker_text(&self.path.display().to_string()),
+            wait_limit.as_secs(),
+            self.raw_x.min,
+            self.raw_x.max,
+            self.raw_y.min,
+            self.raw_y.max,
+            self.options.swap_axes,
+            self.options.invert_x,
+            self.options.invert_y,
+        ));
+
+        let started = Instant::now();
+        let deadline = started
+            .checked_add(wait_limit)
+            .ok_or_else(|| "touch wait deadline overflowed".to_owned())?;
+        let mut diagnostics = TouchWaitDiagnostics::default();
+        loop {
+            let batch = match self.reader.read_once_until(deadline, |event| {
+                diagnostics.observe_pointer_event(event, WIDTH as f32, HEIGHT as f32);
+                let in_viewport = event.x.is_finite()
+                    && event.y.is_finite()
+                    && event.x >= 0.0
+                    && event.y >= 0.0
+                    && event.x < WIDTH as f32
+                    && event.y < HEIGHT as f32;
+                if in_viewport {
+                    self.pending_events.push_back(event);
+                }
+            }) {
+                Ok(batch) => batch,
+                Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                    let marker = diagnostics.timeout_marker(started.elapsed());
+                    emit_stage0_marker(&marker);
+                    return Ok(None);
+                }
+                Err(error) => return Err(format!("touch evdev wait/read failed: {error}")),
+            };
+            match batch {
+                ReadBatch::Data(summary) => {
+                    diagnostics.observe_feed(summary);
+                    if summary.resync_required {
+                        self.pending_events.clear();
+                        if !self.reader.stream().decoder().can_resynchronize() {
+                            continue;
+                        }
+                        let active_contacts =
+                            match self.reader.resynchronize_from_device_until(deadline) {
+                                Ok(active_contacts) => active_contacts,
+                                Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                                    let marker = diagnostics.timeout_marker(started.elapsed());
+                                    emit_stage0_marker(&marker);
+                                    return Ok(None);
+                                }
+                                Err(error) => {
+                                    return Err(format!(
+                                        "touch evdev SYN_DROPPED resync failed: {error}"
+                                    ));
+                                }
+                            };
+                        diagnostics.observe_resynchronization(active_contacts);
+                        emit_stage0_marker(&format!(
+                            "touch=resynchronized active_contacts={active_contacts}",
+                        ));
+                        continue;
+                    }
+                    if summary.protocol_a_fallback {
+                        emit_stage0_marker(
+                            "touch=protocol-a-fallback primary_contact=first-reported",
+                        );
+                    }
+                    if summary.malformed_events != 0 {
+                        emit_stage0_marker(&format!(
+                            "touch=malformed-events count={} total={} action=ignored",
+                            summary.malformed_events, diagnostics.malformed_events,
+                        ));
+                    }
+                }
+                ReadBatch::EndOfFile { trailing_bytes } => {
+                    return Err(if trailing_bytes == 0 {
+                        "touch evdev reached EOF before a pointer-down frame".into()
+                    } else {
+                        format!(
+                            "touch evdev reached EOF with {trailing_bytes} byte(s) of a partial input_event"
+                        )
+                    });
+                }
+            }
+            if let Some(pointer) = self.pending_events.pop_front() {
+                emit_stage0_marker(&format!(
+                    "touch=event phase={} logical_x={:.3} logical_y={:.3} source=live queued_remaining={}",
+                    pointer_phase_name(pointer.phase),
+                    pointer.x,
+                    pointer.y,
+                    self.pending_events.len(),
                 ));
                 return Ok(Some(InputEvent::Pointer(pointer)));
             }
@@ -2969,6 +3146,14 @@ fn read_real_touch_down(
     _wait_limit: Duration,
 ) -> Result<Option<InputEvent>> {
     Err("EXPOSE_TOUCH_EVDEV is available only on Linux".into())
+}
+
+fn pointer_phase_name(phase: PointerPhase) -> &'static str {
+    match phase {
+        PointerPhase::Down => "down",
+        PointerPhase::Moved => "moved",
+        PointerPhase::Up => "up",
+    }
 }
 
 fn stage0_done_rect() -> Rect {
@@ -3457,6 +3642,7 @@ fn run_self_checks() -> Result<()> {
     require_self_check_rejection("non-hex nonce", validate_nonce(&"g".repeat(64)))?;
     checks.push("non-hex-nonce");
 
+    run_real_direct_scroll_ready_parity(&mut checks)?;
     run_real_rust_producer_ready_parity(&mut checks)?;
 
     // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
@@ -3683,6 +3869,50 @@ fn run_real_rust_producer_ready_parity(checks: &mut Vec<&'static str>) -> Result
         || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
     {
         return Err("real Rust producer parity shutdown did not bind the exact worker".into());
+    }
+    Ok(())
+}
+
+fn run_real_direct_scroll_ready_parity(checks: &mut Vec<&'static str>) -> Result<()> {
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNativeDirectScroll,
+        generation: SELF_CHECK_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("real DirectScroll parity startup failed: {error}"))?;
+    let worker_pid = exact.worker_process_id();
+    let candidate = normalize_scroll_projection(SELF_CHECK_OWNER, &[], &initial)?;
+    if candidate.projection.ownership != SELF_CHECK_OWNER
+        || candidate.projection.stage != ProjectionStage::Ready
+        || candidate.projection.offset != SCROLL_INITIAL_OFFSET
+        || candidate.projection.items.len() != SCROLL_ITEM_COUNT
+        || candidate.projection.region_rect.w <= 0.0
+        || candidate.projection.region_rect.h <= 0.0
+    {
+        return Err("real DirectScroll Ready projection normalized incorrectly".into());
+    }
+    checks.push("positive-real-direct-scroll-ready-parity");
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("real DirectScroll parity acceptance failed: {error}"))?;
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("real DirectScroll parity shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("real DirectScroll parity shutdown did not bind the worker".into());
     }
     Ok(())
 }
@@ -4130,6 +4360,9 @@ fn run_automated_with_proof(
     if stage0_noncredit != noncredit_marker.is_some() {
         return Err("stage0 mode and positive noncredit image marker disagree".into());
     }
+    if selected_run_target(stage0_noncredit)? == RunTarget::DirectScroll {
+        return run_direct_scroll_with_proof(drm, noncredit_marker);
+    }
     let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
     let worker_program = env::current_exe()
         .map_err(|error| format!("cannot identify integration binary: {error}"))?;
@@ -4227,6 +4460,366 @@ fn run_automated_with_proof(
         } else {
             Err(format!("{error}; {shutdown}"))
         };
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn run_direct_scroll_with_proof(
+    drm: Option<&mut dyn DrmFrameProof>,
+    noncredit_marker: Option<&NoncreditImageMarker>,
+) -> Result<()> {
+    let marker = noncredit_marker
+        .ok_or_else(|| "direct-scroll requires a positive stage0 noncredit marker".to_owned())?;
+    let proof =
+        drm.ok_or_else(|| "direct-scroll requires the strict DRM presentation path".to_owned())?;
+    let text_rasterizer = selected_text_rasterizer()?;
+    let text_rasterizer_name = match text_rasterizer {
+        TextRasterizer::Fixture5x7 => "fixture-5x7",
+        TextRasterizer::ExposureSans => "exposure-sans",
+    };
+    emit_stage0_marker(&format!(
+        "text=rasterizer-selected mode={text_rasterizer_name} embedded_font_bytes={}",
+        if text_rasterizer == TextRasterizer::ExposureSans {
+            EXPOSURE_SANS_EMBEDDED_BYTES
+        } else {
+            0
+        }
+    ));
+
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNativeDirectScroll,
+        generation: SESSION_A_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("Exact direct-scroll startup failed: {error}"))?;
+    let worker_pid = exact.worker_process_id();
+    if worker_pid == std::process::id() {
+        return Err(fail_started_exact(
+            &mut exact,
+            "Exact worker and integration host must be distinct processes".into(),
+        ));
+    }
+    let host_identity = stage0_process_identity(std::process::id())
+        .map_err(|error| fail_started_exact(&mut exact, error))?;
+    let worker_identity = stage0_process_identity(worker_pid)
+        .map_err(|error| fail_started_exact(&mut exact, error))?;
+    require_same_executable(&host_identity, &worker_identity)
+        .map_err(|error| fail_started_exact(&mut exact, error))?;
+
+    let mut adapter =
+        ScrollAdapter::new(SESSION_A_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32))
+            .map_err(|error| format!("direct-scroll adapter creation failed: {error}"))?;
+    let initial_candidate = normalize_scroll_projection(SESSION_A_OWNER, &[], &initial)?;
+    if initial_candidate.projection.offset != SCROLL_INITIAL_OFFSET
+        || initial_candidate.projection.items.len() != SCROLL_ITEM_COUNT
+    {
+        return Err("direct-scroll Ready projection differs from offset 48 / eight items".into());
+    }
+    let initial_region = initial_candidate.projection.region_rect;
+    let initial_token = adapter
+        .stage_initial(initial_candidate.projection, initial_candidate.frames)
+        .map_err(|error| format!("direct-scroll initial stage failed: {error}"))?;
+    let initial_exact_frame = render_scene_parity(
+        adapter
+            .staged_scene(&initial_token)
+            .ok_or_else(|| "direct-scroll initial staged scene disappeared".to_owned())?,
+    )?;
+    let initial_frame = stage0_frame_with_done(&initial_exact_frame, true);
+    let initial_started = Instant::now();
+    proof.present_and_prove("scroll-ready", &initial_frame)?;
+    let mut frame_latencies_ms = vec![initial_started.elapsed().as_secs_f64() * 1000.0];
+    emit_stage0_marker(&format!(
+        "scroll=frame-latency ms={:.3}",
+        frame_latencies_ms[0]
+    ));
+    adapter
+        .publish(initial_token)
+        .map_err(|error| format!("direct-scroll initial publish failed: {error}"))?;
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("direct-scroll initial Exact acceptance failed: {error}"))?;
+    emit_stage0_marker(&format!(
+        "scroll=armed items={} offset={:.3} region={:.3},{:.3},{:.3},{:.3}",
+        SCROLL_ITEM_COUNT,
+        SCROLL_INITIAL_OFFSET,
+        initial_region.x,
+        initial_region.y,
+        initial_region.w,
+        initial_region.h,
+    ));
+    emit_stage0_marker(&format!(
+        "session=interactive-ready target=direct-scroll wait_seconds={} scale={} done_rect={},{},{},{}",
+        STAGE0_ATTENDED_SECONDS,
+        STAGE0_PHONE_SCALE,
+        STAGE0_DONE_X,
+        STAGE0_DONE_Y,
+        STAGE0_DONE_WIDTH,
+        STAGE0_DONE_HEIGHT,
+    ));
+
+    #[allow(unused_mut)]
+    let mut touch_path = env::var_os(TOUCH_EVDEV_ENV).map(PathBuf::from);
+    if touch_path.is_none() {
+        if let Some(expected_name) = env::var_os(TOUCH_EVDEV_NAME_ENV) {
+            let expected_name = expected_name
+                .to_str()
+                .ok_or_else(|| format!("{TOUCH_EVDEV_NAME_ENV} is not valid UTF-8"))?;
+            let discovered = discover_evdev_by_name(
+                Path::new("/sys/class/input"),
+                Path::new("/dev/input"),
+                expected_name,
+            )
+            .map_err(|error| {
+                format!("cannot resolve {TOUCH_EVDEV_NAME_ENV}={expected_name:?}: {error}")
+            })?;
+            emit_stage0_marker(&format!(
+                "touch=discovered device_name={} evdev={}",
+                compact_marker_text(&discovered.device_name),
+                compact_marker_text(&discovered.path.display().to_string()),
+            ));
+            touch_path = Some(discovered.path);
+        }
+    }
+    let mut touch_stream = touch_path
+        .as_ref()
+        .map(|path| RealTouchStream::open(path.clone(), Some(proof), &initial_frame))
+        .transpose()?;
+    let deadline = Instant::now()
+        .checked_add(Duration::from_secs(STAGE0_ATTENDED_SECONDS))
+        .ok_or_else(|| "direct-scroll attended deadline overflowed".to_owned())?;
+    let mut current_external = initial;
+    let mut pointer_queue = PointerEventQueue::new();
+    let mut coalesced_dropped = 0u64;
+    let mut accepted_scroll_events = 0u64;
+    let mut missed_scroll_downs = 0u64;
+    let mut completion = if touch_stream.is_some() {
+        "timeout"
+    } else {
+        "zero-input"
+    };
+
+    while let Some(stream) = touch_stream.as_mut() {
+        if pointer_queue.is_empty() {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            let Some(InputEvent::Pointer(pointer)) = stream.read_pointer(remaining)? else {
+                break;
+            };
+            queue_scroll_pointer(&mut pointer_queue, pointer, &mut coalesced_dropped)?;
+            while let Some(pointer) = stream.pop_queued_pointer() {
+                queue_scroll_pointer(&mut pointer_queue, pointer, &mut coalesced_dropped)?;
+            }
+        }
+        let Some(pointer) = pointer_queue.pop_front() else {
+            continue;
+        };
+        if pointer.phase == PointerPhase::Down && stage0_done_rect().contains(pointer.x, pointer.y)
+        {
+            completion = "done-button";
+            emit_stage0_marker(&format!(
+                "session=done-button accepted_scroll_events={accepted_scroll_events} missed_scroll_downs={missed_scroll_downs}"
+            ));
+            break;
+        }
+        let intent = match adapter.begin_pointer_event(InputEvent::Pointer(pointer)) {
+            Ok(intent) => intent,
+            Err(AdapterError::NoActionTarget) if pointer.phase == PointerPhase::Down => {
+                missed_scroll_downs = missed_scroll_downs
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll miss count overflowed".to_owned())?;
+                emit_stage0_marker(&format!(
+                    "touch=miss target=direct-scroll logical_x={:.3} logical_y={:.3} missed_scroll_downs={} action=wait-for-next",
+                    pointer.x, pointer.y, missed_scroll_downs,
+                ));
+                continue;
+            }
+            Err(AdapterError::UnsupportedInput) => {
+                emit_stage0_marker(&format!(
+                    "scroll=ignored phase={} reason=no-active-capture action=wait-for-next",
+                    pointer_phase_name(pointer.phase),
+                ));
+                continue;
+            }
+            Err(error) => return Err(format!("direct-scroll routing failed: {error}")),
+        };
+        let issued_handler = current_external
+            .handler(EXACT_SCROLL_HANDLER_TEST_ID)
+            .cloned()
+            .ok_or_else(|| "Exact direct-scroll projection omitted its drag handler".to_owned())?;
+        if issued_handler.handler_id() != intent.handler().0 {
+            return Err("Expose direct-scroll handler differs from Exact-issued handler".into());
+        }
+        let action_started = Instant::now();
+        let exact_dispatch = exact
+            .dispatch_action(ExternalRootAction::new_with_payload(
+                EXACT_SCROLL_ROOT_ID,
+                intent.ownership().generation.0,
+                issued_handler,
+                intent.correlation_id(),
+                json!({
+                    "phase": pointer_phase_name(intent.phase()),
+                    "y": intent.local_y(),
+                }),
+                Instant::now() + Duration::from_secs(10),
+            ))
+            .map_err(|error| format!("Exact direct-scroll dispatch failed: {error}"))?;
+        let dispatch = NormalizedActionDispatch {
+            root_id: exact_dispatch.root_id,
+            generation: exact_dispatch.generation,
+            test_id: exact_dispatch.test_id,
+            handler_id: exact_dispatch.handler_id,
+            handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
+            correlation_id: exact_dispatch.correlation_id,
+            host_sequence: exact_dispatch.host_sequence,
+        };
+        adapter
+            .mark_dispatched(&intent, dispatch.clone())
+            .map_err(|error| format!("direct-scroll dispatch binding failed: {error}"))?;
+        let update = exact
+            .receive_projection()
+            .map_err(|error| format!("Exact direct-scroll update failed: {error}"))?;
+        let update_candidate =
+            normalize_scroll_projection(SESSION_A_OWNER, adapter.replay_frames(), &update)?;
+        let offset = update_candidate.projection.offset;
+        let staged = adapter
+            .stage_update(update_candidate.projection, update_candidate.frames)
+            .map_err(|error| format!("direct-scroll update stage failed: {error}"))?;
+        if staged.receipt().host_sequence != dispatch.host_sequence
+            || staged.receipt().acknowledged_host_sequence < dispatch.host_sequence
+        {
+            return Err("direct-scroll receipt did not acknowledge its host sequence".into());
+        }
+        let stage_token = staged.into_token();
+        let exact_frame = render_scene_parity(
+            adapter
+                .staged_scene(&stage_token)
+                .ok_or_else(|| "direct-scroll staged update scene disappeared".to_owned())?,
+        )?;
+        let frame = stage0_frame_with_done(&exact_frame, true);
+        proof.present_and_prove(&format!("scroll-{}", dispatch.host_sequence), &frame)?;
+        let latency_ms = action_started.elapsed().as_secs_f64() * 1000.0;
+        frame_latencies_ms.push(latency_ms);
+        emit_stage0_marker(&format!("scroll=frame-latency ms={latency_ms:.3}"));
+        adapter
+            .publish(stage_token)
+            .map_err(|error| format!("direct-scroll atomic publish failed: {error}"))?;
+        exact
+            .accept_projection(update.acceptance_token())
+            .map_err(|error| format!("direct-scroll Exact acceptance failed: {error}"))?;
+        accepted_scroll_events = accepted_scroll_events
+            .checked_add(1)
+            .ok_or_else(|| "accepted direct-scroll event count overflowed".to_owned())?;
+        emit_stage0_marker(&format!(
+            "scroll=accepted phase={} host_sequence={} offset={:.3} coalesced_dropped={}",
+            pointer_phase_name(intent.phase()),
+            dispatch.host_sequence,
+            offset,
+            coalesced_dropped,
+        ));
+        coalesced_dropped = 0;
+        current_external = update;
+    }
+
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("Exact direct-scroll shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("direct-scroll shutdown receipt did not acknowledge the worker".into());
+    }
+    if adapter.is_dragging() {
+        adapter
+            .cancel_drag_after_external_shutdown()
+            .map_err(|error| format!("direct-scroll capture cancellation failed: {error}"))?;
+    }
+    adapter
+        .teardown()
+        .map_err(|error| format!("direct-scroll teardown failed: {error}"))?;
+    let readback = adapter.readback();
+    if readback.lifecycle != Lifecycle::TornDown
+        || readback.surface_count != 0
+        || readback.semantic_node_count != 0
+        || readback.projection_pending
+        || readback.action_pending
+    {
+        return Err("direct-scroll teardown left owner-scoped state behind".into());
+    }
+
+    let frames = frame_latencies_ms.len();
+    let min_ms = frame_latencies_ms
+        .iter()
+        .copied()
+        .fold(f64::INFINITY, f64::min);
+    let max_ms = frame_latencies_ms.iter().copied().fold(0.0, f64::max);
+    let mean_ms = frame_latencies_ms.iter().sum::<f64>() / frames as f64;
+    let measured_hz = if mean_ms > 0.0 { 1000.0 / mean_ms } else { 0.0 };
+    emit_stage0_marker(&format!(
+        "scroll=latency-summary frames={} min_ms={:.3} max_ms={:.3} mean_ms={:.3} measured_hz={:.3}",
+        frames, min_ms, max_ms, mean_ms, measured_hz,
+    ));
+    println!(
+        "{}",
+        canonical_json(&json!({
+            "execution": "stage0-noncredit",
+            "format": "exact-direct-scroll-phone-run-v1",
+            "identity": "procfs-same-binary",
+            "image_class": marker.image_class,
+            "status": "passed",
+            "session": {
+                "accepted_scroll_events": accepted_scroll_events,
+                "attended_completion": completion,
+                "coalesced_dropped_pending": coalesced_dropped,
+                "done_control": {"label": "DONE", "ownership": "stage0-host-control"},
+                "initial_exact_semantics": initial_candidate.exact_semantics,
+                "latency": {"frames": frames, "min_ms": min_ms, "max_ms": max_ms, "mean_ms": mean_ms, "measured_hz": measured_hz},
+                "missed_scroll_downs": missed_scroll_downs,
+                "worker_process": process_identity_json(&worker_identity),
+                "host_process": process_identity_json(&host_identity),
+            }
+        }))?
+    );
+    emit_stage0_marker(&format!(
+        "execution=stage0-noncredit result=passed target=direct-scroll accepted_scroll_events={} {}",
+        accepted_scroll_events,
+        marker.telemetry(),
+    ));
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run_direct_scroll_with_proof(
+    _drm: Option<&mut dyn DrmFrameProof>,
+    _noncredit_marker: Option<&NoncreditImageMarker>,
+) -> Result<()> {
+    Err("direct-scroll stage0 target is available only on Linux".into())
+}
+
+fn queue_scroll_pointer(
+    queue: &mut PointerEventQueue,
+    pointer: PointerEvent,
+    coalesced_dropped: &mut u64,
+) -> Result<()> {
+    let before = queue.len();
+    queue.push(pointer);
+    if pointer.phase == PointerPhase::Moved && queue.len() == before {
+        *coalesced_dropped = coalesced_dropped
+            .checked_add(1)
+            .ok_or_else(|| "direct-scroll coalesced count overflowed".to_owned())?;
     }
     Ok(())
 }
@@ -5102,6 +5695,10 @@ fn require_backend_parity_frame(adapter: &ExactAdapter) -> Result<Frame> {
     let scene = adapter
         .visible_scene()
         .ok_or_else(|| "renderer parity requested without a visible scene".to_owned())?;
+    render_scene_parity(scene)
+}
+
+fn render_scene_parity(scene: &expose_scene::Scene) -> Result<Frame> {
     let text_rasterizer = selected_text_rasterizer()?;
     let mut headless = HeadlessBackend::with_text_rasterizer(text_rasterizer);
     let first = headless.render(scene, WIDTH, HEIGHT);
@@ -5132,6 +5729,280 @@ fn selected_text_rasterizer() -> Result<TextRasterizer> {
             value
         )),
     }
+}
+
+fn normalize_scroll_projection(
+    ownership: Ownership,
+    accepted_history: &[ReplayFrame],
+    external: &ExternalRootProjection,
+) -> Result<ScrollCandidate> {
+    if external.fixture_id != RUST_DIRECT_SCROLL_FIXTURE_ID
+        || external.root_id != EXACT_SCROLL_ROOT_ID
+        || external.producer != "rust-native"
+        || external.generation != ownership.generation.0
+        || !external.diagnostics.is_empty()
+    {
+        return Err("Exact projection identity or diagnostics differ from direct-scroll".into());
+    }
+    let expected_stage = if accepted_history.is_empty() {
+        ExternalProjectionStage::Ready
+    } else {
+        ExternalProjectionStage::Interactive
+    };
+    if external.stage != expected_stage {
+        return Err("Exact direct-scroll projection stage is out of order".into());
+    }
+    let handler = external
+        .handler(EXACT_SCROLL_HANDLER_TEST_ID)
+        .ok_or_else(|| "Exact direct-scroll projection omitted its drag handler".to_owned())?;
+    if external.handlers.len() != 1
+        || handler.root_id() != EXACT_SCROLL_ROOT_ID
+        || handler.generation() != ownership.generation.0
+        || handler.handler_id() == 0
+    {
+        return Err("Exact direct-scroll handler union differs from its manifest".into());
+    }
+
+    let candidate_frames = external
+        .protocol_frames
+        .iter()
+        .map(|frame| {
+            if frame.payload_schema != COUNTER_PROTOCOL_SCHEMA {
+                return Err("Exact direct-scroll frame used an unreviewed schema".into());
+            }
+            if frame.generation != ownership.generation.0 {
+                return Err("Exact direct-scroll frame crossed the admitted generation".into());
+            }
+            Ok(ReplayFrame {
+                kind: match frame.kind {
+                    ExternalProtocolFrameKind::FullSnapshot => ProtocolFrameKind::FullSnapshot,
+                    ExternalProtocolFrameKind::Incremental => ProtocolFrameKind::Incremental,
+                },
+                generation: Generation(frame.generation),
+                producer_sequence: frame.producer_sequence,
+                acknowledged_host_sequence: frame.acknowledged_host_sequence,
+                payload_schema: frame.payload_schema.clone(),
+                payload: frame.payload.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    if accepted_history.is_empty() {
+        if candidate_frames.first().map(|frame| frame.kind) != Some(ProtocolFrameKind::FullSnapshot)
+            || candidate_frames
+                .iter()
+                .skip(1)
+                .any(|frame| frame.kind != ProtocolFrameKind::Incremental)
+        {
+            return Err("direct-scroll Ready projection lacks one leading snapshot".into());
+        }
+    } else if candidate_frames
+        .iter()
+        .any(|frame| frame.kind != ProtocolFrameKind::Incremental)
+    {
+        return Err("direct-scroll Interactive projection carried a non-delta frame".into());
+    }
+    let mut replay = accepted_history.to_vec();
+    replay.extend(candidate_frames.iter().cloned());
+    let replay_bytes = replay
+        .iter()
+        .try_fold(0usize, |total, frame| {
+            total.checked_add(frame.payload.len())
+        })
+        .ok_or_else(|| "direct-scroll replay byte count overflowed".to_owned())?;
+    if replay.len() > MAX_REPLAY_FRAMES || replay_bytes > MAX_REPLAY_BYTES {
+        return Err("direct-scroll replay history exceeds its reviewed bound".into());
+    }
+
+    let mut kernel = Kernel::new();
+    for frame in &replay {
+        let decoded = HostInterpositionFrame::decode(&frame.payload)
+            .map_err(|error| format!("Exact direct-scroll protocol decode failed: {error}"))?;
+        require_protocol_header(
+            decoded.declared_op_count(),
+            decoded.decoded_op_count(),
+            decoded.operations().len(),
+            decoded.root_id(),
+        )?;
+        let applied = decoded
+            .apply(&mut kernel)
+            .map_err(|error| format!("Exact direct-scroll replay failed: {error}"))?;
+        if !applied.sidecars.is_empty() {
+            return Err("direct-scroll protocol carried an unsupported sidecar".into());
+        }
+    }
+    validate_kernel_root(&kernel)?;
+    let (rows, offset) = parse_direct_scroll_semantics(&external.semantics)?;
+    if rows.len() != 26 || kernel.node_count() != 27 {
+        return Err("direct-scroll must contain 26 material kernel nodes".into());
+    }
+    for row in &rows {
+        let node = kernel
+            .get_node(row.id)
+            .ok_or_else(|| format!("direct-scroll semantics view {} is absent", row.id))?;
+        let expected_parent = row.parent.or(Some(0));
+        let expected_type = match row.tag.as_str() {
+            "View" => NodeType::View,
+            "ScrollView" => NodeType::ScrollView,
+            "Text" => NodeType::Text,
+            _ => return Err(format!("unsupported direct-scroll node type {}", row.tag)),
+        };
+        if node.id != row.id
+            || node.parent != expected_parent
+            || node.node_type != expected_type
+            || node.children != row.children
+            || !node.transitions.is_empty()
+        {
+            return Err(format!(
+                "direct-scroll kernel topology drifted at view {}",
+                row.id
+            ));
+        }
+        let mut kernel_props = Map::new();
+        for (key, value) in &node.props {
+            if !matches!(
+                key.as_str(),
+                "text" | "testId" | "accessibilityRole" | "accessibilityLabel" | "selectable"
+            ) {
+                return Err(format!(
+                    "direct-scroll kernel view {} has unsupported prop {key}",
+                    row.id
+                ));
+            }
+            if key == "selectable" {
+                let text_wrapper = row.id >= 4 && (row.id - 4) % 3 == 0;
+                if !text_wrapper || value != &PropValue::String("false".into()) {
+                    return Err("direct-scroll selectable transport prop drifted".into());
+                }
+            } else if key != "text" {
+                kernel_props.insert(key.clone(), prop_value_json(value)?);
+            }
+        }
+        if kernel_props != row.props {
+            return Err(format!(
+                "direct-scroll kernel/semantics props mismatch at view {}",
+                row.id
+            ));
+        }
+        let expected_text = (row.id >= 5 && (row.id - 5) % 3 == 0)
+            .then(|| row.text.clone())
+            .flatten();
+        let kernel_text = match node.props.get("text") {
+            None => None,
+            Some(PropValue::String(value)) => Some(value.clone()),
+            Some(_) => return Err("direct-scroll kernel text prop is not a string".into()),
+        };
+        if kernel_text != expected_text {
+            return Err(format!(
+                "direct-scroll kernel/semantics text mismatch at view {}",
+                row.id
+            ));
+        }
+        if row.id == 2 {
+            if node.event_handlers.len() != 1
+                || node.event_handlers.get(&EventType::Scroll) != Some(&handler.handler_id())
+            {
+                return Err("direct-scroll kernel handler differs from the issued handler".into());
+            }
+        } else if !node.event_handlers.is_empty() {
+            return Err("non-region direct-scroll node carried an event handler".into());
+        }
+    }
+
+    let root_view = ViewId(1);
+    let region_view = ViewId(2);
+    let region_layout = kernel
+        .get_absolute_layout(2)
+        .map_err(|error| format!("direct-scroll region layout failed: {error}"))?;
+    let region_rect = Rect::new(
+        region_layout.location.x,
+        region_layout.location.y,
+        region_layout.size.width,
+        region_layout.size.height,
+    );
+    let mut items = Vec::with_capacity(SCROLL_ITEM_COUNT);
+    let mut semantics = vec![
+        NormalizedSemanticNode {
+            view_id: root_view,
+            parent: None,
+            role: SemanticRole::Group,
+            label: None,
+            actions: Vec::new(),
+            handler: None,
+        },
+        NormalizedSemanticNode {
+            view_id: region_view,
+            parent: Some(root_view),
+            role: SemanticRole::Group,
+            label: Some("Direct manipulation list".into()),
+            actions: Vec::new(),
+            handler: Some(HandlerId(handler.handler_id())),
+        },
+    ];
+    for index in 0..SCROLL_ITEM_COUNT {
+        let row_id = 3 + u32::try_from(index).map_err(|_| "scroll item index overflow")? * 3;
+        let text_id = row_id + 1;
+        let label = format!("Item {}", index + 1);
+        let row_layout = kernel
+            .get_absolute_layout(row_id)
+            .map_err(|error| format!("direct-scroll row layout failed: {error}"))?;
+        let text_layout = kernel
+            .get_absolute_layout(text_id)
+            .map_err(|error| format!("direct-scroll text layout failed: {error}"))?;
+        items.push(ScrollItemProjection {
+            row_view: ViewId(row_id),
+            text_view: ViewId(text_id),
+            label: label.clone(),
+            row_rect: Rect::new(
+                row_layout.location.x,
+                row_layout.location.y,
+                row_layout.size.width,
+                row_layout.size.height,
+            ),
+            text_rect: Rect::new(
+                text_layout.location.x,
+                text_layout.location.y,
+                text_layout.size.width,
+                text_layout.size.height,
+            ),
+        });
+        semantics.push(NormalizedSemanticNode {
+            view_id: ViewId(row_id),
+            parent: Some(region_view),
+            role: SemanticRole::Group,
+            label: None,
+            actions: Vec::new(),
+            handler: None,
+        });
+        semantics.push(NormalizedSemanticNode {
+            view_id: ViewId(text_id),
+            parent: Some(ViewId(row_id)),
+            role: SemanticRole::Text,
+            label: Some(label),
+            actions: Vec::new(),
+            handler: None,
+        });
+    }
+    Ok(ScrollCandidate {
+        projection: NormalizedScrollProjection {
+            ownership,
+            stage: match external.stage {
+                ExternalProjectionStage::Ready => ProjectionStage::Ready,
+                ExternalProjectionStage::Interactive => ProjectionStage::Interactive,
+            },
+            offset,
+            observation_producer_sequence: external.observation_producer_sequence,
+            terminal_producer_sequence: external.terminal_producer_sequence,
+            acknowledged_host_sequence: external.acknowledged_host_sequence,
+            root_view,
+            region_view,
+            region_rect,
+            handler: HandlerId(handler.handler_id()),
+            items,
+            semantics,
+        },
+        frames: candidate_frames,
+        exact_semantics: canonical_json(&external.semantics)?,
+    })
 }
 
 fn normalize_projection(
@@ -5858,6 +6729,286 @@ fn is_layout(operation: &ParsedOp, id: u32, expected_width: f32, expected_height
             height,
         } if *view_id == id && *width == expected_width && *height == expected_height
     )
+}
+
+fn json_values_equal(actual: &Value, expected: &Value) -> bool {
+    match (actual, expected) {
+        (Value::Number(actual), Value::Number(expected)) => actual.as_f64() == expected.as_f64(),
+        (Value::Array(actual), Value::Array(expected)) => {
+            actual.len() == expected.len()
+                && actual
+                    .iter()
+                    .zip(expected)
+                    .all(|(actual, expected)| json_values_equal(actual, expected))
+        }
+        (Value::Object(actual), Value::Object(expected)) => {
+            actual.len() == expected.len()
+                && actual.iter().all(|(key, actual)| {
+                    expected
+                        .get(key)
+                        .is_some_and(|expected| json_values_equal(actual, expected))
+                })
+        }
+        _ => actual == expected,
+    }
+}
+
+fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f32)> {
+    let root = value
+        .as_object()
+        .ok_or_else(|| "Exact direct-scroll semantics root is not an object".to_owned())?;
+    require_object_keys(root, &["children", "props", "style", "type", "viewId"], &[])?;
+    let root_props = root
+        .get("props")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "direct-scroll synthetic-root props are not an object".to_owned())?;
+    if root.get("viewId").and_then(Value::as_u64) != Some(0)
+        || root.get("type").and_then(Value::as_str) != Some("View")
+        || root_props != &Map::from_iter([("rootId".into(), json!(0))])
+        || !root
+            .get("style")
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
+    {
+        return Err("Exact direct-scroll synthetic root identity drifted".into());
+    }
+    let root_children = root
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "direct-scroll synthetic-root children are absent".to_owned())?;
+    if root_children.len() != 1 {
+        return Err("direct-scroll semantics must have one synthetic-root child".into());
+    }
+    let mut rows = Vec::new();
+    flatten_scroll_semantic_node(&root_children[0], None, 0, &mut rows)?;
+    if rows.len() != 26
+        || rows.iter().map(|row| row.id).collect::<Vec<_>>() != (1..=26).collect::<Vec<_>>()
+    {
+        return Err("direct-scroll material view IDs must be exactly 1 through 26".into());
+    }
+    let aggregate = (1..=SCROLL_ITEM_COUNT)
+        .map(|index| format!("Item {index}"))
+        .collect::<String>();
+    if rows[0].parent.is_some()
+        || rows[0].tag != "View"
+        || rows[0].test_id.as_deref() != Some(EXACT_SCROLL_ROOT_TEST_ID)
+        || rows[0].children != [2]
+        || rows[0].text.as_deref() != Some(aggregate.as_str())
+        || rows[1].parent != Some(1)
+        || rows[1].tag != "ScrollView"
+        || rows[1].test_id.as_deref() != Some(EXACT_SCROLL_HANDLER_TEST_ID)
+        || rows[1].accessibility_label.as_deref() != Some("Direct manipulation list")
+        || rows[1].accessibility_role.is_some()
+        || rows[1].children != [3, 6, 9, 12, 15, 18, 21, 24]
+        || rows[1].text.as_deref() != Some(aggregate.as_str())
+    {
+        return Err("direct-scroll root/region semantics drifted".into());
+    }
+    let root_style = json!({
+        "direction": "ltr", "flexDirection": "column", "flexShrink": 0.0,
+        "height": {"type": "percent", "value": 100.0},
+        "width": {"type": "percent", "value": 100.0},
+        "writingMode": "horizontal-tb"
+    });
+    if !json_values_equal(&Value::Object(rows[0].style.clone()), &root_style) {
+        return Err(format!(
+            "direct-scroll root style drifted: {}",
+            Value::Object(rows[0].style.clone())
+        ));
+    }
+    let padding_top = rows[1]
+        .style
+        .get("paddingTop")
+        .and_then(Value::as_object)
+        .filter(|value| value.get("type").and_then(Value::as_str) == Some("points"))
+        .and_then(|value| value.get("value"))
+        .and_then(Value::as_f64)
+        .ok_or_else(|| "direct-scroll region paddingTop is not a point value".to_owned())?;
+    let offset = (padding_top - 16.0) as f32;
+    if !offset.is_finite() || !(0.0..=96.0).contains(&offset) {
+        return Err("direct-scroll offset is outside [0, 96]".into());
+    }
+    let region_style = json!({
+        "backgroundColor": {"a": 255, "b": 39, "g": 24, "r": 17},
+        "columnGap": 8.0, "direction": "ltr", "flexDirection": "column", "flexShrink": 0.0,
+        "height": {"type": "percent", "value": 100.0}, "overflow": "scroll",
+        "paddingBottom": {"type": "points", "value": 16.0},
+        "paddingLeft": {"type": "points", "value": 16.0},
+        "paddingRight": {"type": "points", "value": 16.0},
+        "paddingTop": {"type": "points", "value": padding_top},
+        "rowGap": 8.0, "width": {"type": "percent", "value": 100.0},
+        "writingMode": "horizontal-tb"
+    });
+    if !json_values_equal(&Value::Object(rows[1].style.clone()), &region_style) {
+        return Err("direct-scroll region style drifted".into());
+    }
+    let row_style = json!({
+        "backgroundColor": {"a": 255, "b": 55, "g": 41, "r": 31}, "borderRadius": 6.0,
+        "direction": "ltr", "flexDirection": "column", "flexShrink": 0.0,
+        "height": {"type": "points", "value": 36.0},
+        "paddingBottom": {"type": "points", "value": 8.0},
+        "paddingLeft": {"type": "points", "value": 8.0},
+        "paddingRight": {"type": "points", "value": 8.0},
+        "paddingTop": {"type": "points", "value": 8.0},
+        "width": {"type": "percent", "value": 100.0}, "writingMode": "horizontal-tb"
+    });
+    let text_style = json!({
+        "direction": "ltr", "flexDirection": "column", "flexShrink": 0.0, "fontSize": 16.0,
+        "fontWeight": 400, "height": {"type": "points", "value": 20.0},
+        "textColor": {"a": 255, "b": 251, "g": 250, "r": 249},
+        "width": {"type": "percent", "value": 100.0}, "writingMode": "horizontal-tb"
+    });
+    for index in 0..SCROLL_ITEM_COUNT {
+        let base = 2 + index * 3;
+        let row = &rows[base];
+        let text = &rows[base + 1];
+        let raw = &rows[base + 2];
+        let row_id = 3 + index as u32 * 3;
+        let label = format!("Item {}", index + 1);
+        if row.id != row_id
+            || row.parent != Some(2)
+            || row.tag != "View"
+            || row.test_id.as_deref()
+                != Some(format!("rust-direct-scroll-item-{}", index + 1).as_str())
+            || row.accessibility_role.as_deref() != Some("listitem")
+            || row.accessibility_label.is_some()
+            || row.children != [row_id + 1]
+            || row.text.as_deref() != Some(label.as_str())
+            || row
+                .behaviors
+                .as_ref()
+                .map(|value| Value::Object(value.clone()))
+                != Some(json!({"accessibilityRole": "listitem"}))
+            || !json_values_equal(&Value::Object(row.style.clone()), &row_style)
+            || text.parent != Some(row_id)
+            || text.tag != "Text"
+            || text.test_id.is_some()
+            || text.accessibility_label.as_deref() != Some(label.as_str())
+            || text.accessibility_role.is_some()
+            || text.children != [row_id + 2]
+            || text.text.as_deref() != Some(label.as_str())
+            || text.behaviors.is_some()
+            || !json_values_equal(&Value::Object(text.style.clone()), &text_style)
+            || raw.parent != Some(row_id + 1)
+            || raw.tag != "Text"
+            || !raw.props.is_empty()
+            || !raw.children.is_empty()
+            || raw.text.as_deref() != Some(label.as_str())
+            || raw.behaviors.is_some()
+            || !raw.style.is_empty()
+        {
+            return Err(format!(
+                "direct-scroll item {} semantics drifted",
+                index + 1
+            ));
+        }
+    }
+    Ok((rows, offset))
+}
+
+fn flatten_scroll_semantic_node(
+    value: &Value,
+    parent: Option<u32>,
+    depth: usize,
+    rows: &mut Vec<SemanticRow>,
+) -> Result<()> {
+    if depth >= 5 || rows.len() >= 26 {
+        return Err("Exact direct-scroll semantics exceeds its 26-node bound".into());
+    }
+    let object = value
+        .as_object()
+        .ok_or_else(|| "Exact direct-scroll semantic node is not an object".to_owned())?;
+    require_object_keys(
+        object,
+        &["children", "props", "style", "type", "viewId"],
+        &["behaviors", "text"],
+    )?;
+    let id = u32::try_from(
+        object
+            .get("viewId")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "direct-scroll semantic viewId is invalid".to_owned())?,
+    )
+    .map_err(|_| "direct-scroll semantic viewId exceeds u32".to_owned())?;
+    if id == 0 || rows.iter().any(|row| row.id == id) {
+        return Err("direct-scroll semantic viewId is zero or duplicated".into());
+    }
+    let props = object
+        .get("props")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "direct-scroll semantic props are not an object".to_owned())?;
+    for key in props.keys() {
+        if !matches!(
+            key.as_str(),
+            "testId" | "accessibilityRole" | "accessibilityLabel"
+        ) {
+            return Err(format!("unsupported direct-scroll semantic prop {key}"));
+        }
+    }
+    match object.get("behaviors") {
+        None => {}
+        Some(Value::Object(behaviors))
+            if behaviors.len() == 1
+                && behaviors.get("accessibilityRole") == props.get("accessibilityRole") => {}
+        Some(_) => return Err("direct-scroll semantic behaviors drifted".into()),
+    }
+    let children = object
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "direct-scroll semantic children are not an array".to_owned())?;
+    if children.len() > SCROLL_ITEM_COUNT {
+        return Err("direct-scroll semantic child cardinality exceeds eight".into());
+    }
+    let child_ids = children
+        .iter()
+        .map(|child| {
+            u32::try_from(
+                child
+                    .get("viewId")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "direct-scroll child viewId is invalid".to_owned())?,
+            )
+            .map_err(|_| "direct-scroll child viewId exceeds u32".to_owned())
+        })
+        .collect::<Result<Vec<_>>>()?;
+    rows.push(SemanticRow {
+        id,
+        parent,
+        tag: object
+            .get("type")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "direct-scroll semantic type is absent".to_owned())?
+            .to_owned(),
+        test_id: json_string(props, "testId")?,
+        accessibility_role: json_string(props, "accessibilityRole")?,
+        accessibility_label: json_string(props, "accessibilityLabel")?,
+        text: object
+            .get("text")
+            .map(|value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "direct-scroll semantic text is not a string".to_owned())
+            })
+            .transpose()?,
+        children: child_ids,
+        props: props.clone(),
+        style: object
+            .get("style")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "direct-scroll semantic style is not an object".to_owned())?
+            .clone(),
+        behaviors: object.get("behaviors").map(|value| {
+            value
+                .as_object()
+                .expect("direct-scroll behaviors validated")
+                .clone()
+        }),
+    });
+    for child in children {
+        flatten_scroll_semantic_node(child, Some(id), depth + 1, rows)?;
+    }
+    Ok(())
 }
 
 fn parse_counter_semantics(value: &Value) -> Result<Vec<SemanticRow>> {
@@ -6730,9 +7881,33 @@ mod stage0_marker_tests {
 
 #[cfg(test)]
 mod namespace_tests {
-    use super::{canonical_transient_unit, parse_noncredit_image_marker};
+    use super::{
+        canonical_transient_unit, parse_noncredit_image_marker, select_run_target, RunTarget,
+    };
     #[cfg(target_os = "linux")]
     use super::{process_identity_json, stage0_process_identity, ProcessIdentity};
+
+    #[test]
+    fn run_target_is_closed_and_stage0_only() {
+        use std::ffi::OsStr;
+
+        assert_eq!(
+            select_run_target(None, false, false, false),
+            Ok(RunTarget::Counter)
+        );
+        assert_eq!(
+            select_run_target(Some(OsStr::new("counter")), false, false, false),
+            Ok(RunTarget::Counter)
+        );
+        assert_eq!(
+            select_run_target(Some(OsStr::new("direct-scroll")), true, false, false),
+            Ok(RunTarget::DirectScroll)
+        );
+        assert!(select_run_target(Some(OsStr::new("direct-scroll")), false, false, false).is_err());
+        assert!(select_run_target(Some(OsStr::new("direct-scroll")), true, true, false).is_err());
+        assert!(select_run_target(Some(OsStr::new("direct-scroll")), true, false, true).is_err());
+        assert!(select_run_target(Some(OsStr::new("scroll")), true, false, false).is_err());
+    }
 
     #[test]
     fn admits_only_the_llp0151_r4_unit_grammar() {

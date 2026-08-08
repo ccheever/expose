@@ -5503,8 +5503,12 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
         unsigned int timeout_seconds, const char *touch_name,
         const char *touch_wait_seconds, const char *text_rasterizer,
         const char *haptic_mode, const char *glyph_mode,
+<<<<<<< HEAD
+        const char *run_target, struct expose_child_outcome *outcome) {
+=======
         const char *marker_mode,
         struct expose_child_outcome *outcome) {
+>>>>>>> worktree-agent-aa4f3c97d75285965
     pid_t pid;
     int stdout_fd = -1;
     int stderr_fd = -1;
@@ -5602,11 +5606,19 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                     errno);
                 _exit(126);
             }
+<<<<<<< HEAD
+            (void)unsetenv("EXPOSE_RUN_TARGET");
+            if (run_target != 0 &&
+                    setenv("EXPOSE_RUN_TARGET", run_target, 1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 Exact run-target environment failed errno=%d\n",
+=======
             (void)unsetenv("EXPOSE_MARKER_MODE");
             if (marker_mode != 0 && strcmp(marker_mode, "off") != 0 &&
                     setenv("EXPOSE_MARKER_MODE", marker_mode, 1) != 0) {
                 dprintf(STDERR_FILENO,
                     "stage0 Exact marker environment failed errno=%d\n",
+>>>>>>> worktree-agent-aa4f3c97d75285965
                     errno);
                 _exit(126);
             }
@@ -5676,7 +5688,11 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     const char *text_rasterizer = argc >= 4 ? argv[3] : 0;
     const char *haptic_mode = argc >= 5 ? argv[4] : 0;
     const char *glyph_mode = argc >= 6 ? argv[5] : 0;
+<<<<<<< HEAD
+    const char *run_target = argc >= 7 ? argv[6] : 0;
+=======
     const char *marker_mode = argc >= 7 ? argv[6] : 0;
+>>>>>>> worktree-agent-aa4f3c97d75285965
     size_t touch_wait;
     char touch_wait_text[32];
     char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
@@ -5727,7 +5743,11 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the bounded
     // stock-generated RTP backend is a distinct attended discriminator.
     if (haptic_mode != 0 &&
+<<<<<<< HEAD
+            !(run_target != 0 && strcmp(haptic_mode, "off") == 0) &&
+=======
             strcmp(haptic_mode, "off") != 0 &&
+>>>>>>> worktree-agent-aa4f3c97d75285965
             strcmp(haptic_mode, "qpnp-vibrator-ldo") != 0 &&
             strcmp(haptic_mode, "rt6010-stock-config") != 0 &&
             strcmp(haptic_mode, "rt6010-stock-rtp") != 0) {
@@ -5737,12 +5757,42 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     }
     // @ref LLP 0157#3-glyph — the fixed AW20144 selector is the only Glyph
     // capability admitted through the stage0 recipe language.
+<<<<<<< HEAD
+    if (glyph_mode != 0 &&
+            !(run_target != 0 && strcmp(glyph_mode, "off") == 0) &&
+=======
     if (glyph_mode != 0 && strcmp(glyph_mode, "off") != 0 &&
+>>>>>>> worktree-agent-aa4f3c97d75285965
             strcmp(glyph_mode, "glyph-aw20144") != 0) {
         kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=glyph_mode",
             line_number);
         return -1;
     }
+<<<<<<< HEAD
+    if (run_target != 0) {
+        if (strcmp(run_target, "direct-scroll") != 0 ||
+                haptic_mode == 0 || strcmp(haptic_mode, "off") != 0 ||
+                glyph_mode == 0 || strcmp(glyph_mode, "off") != 0) {
+            kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=run_target_combination",
+                line_number);
+            return -1;
+        }
+        haptic_mode = 0;
+        glyph_mode = 0;
+    }
+    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s",
+        line_number, label, touch_name, touch_wait,
+        text_rasterizer != 0 ? text_rasterizer : "default",
+        haptic_mode != 0 ? haptic_mode : "off",
+        glyph_mode != 0 ? glyph_mode : "off",
+        run_target != 0 ? run_target : "counter");
+    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s",
+        label, touch_name, touch_wait,
+        text_rasterizer != 0 ? text_rasterizer : "default",
+        haptic_mode != 0 ? haptic_mode : "off",
+        glyph_mode != 0 ? glyph_mode : "off",
+        run_target != 0 ? run_target : "counter");
+=======
     // @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline - the
     // optional fixed marker selector is the only
     // route from an authenticated Exact tap to the stage 7a persistence code.
@@ -5777,6 +5827,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             haptic_mode != 0 ? haptic_mode : "off",
             glyph_mode != 0 ? glyph_mode : "off", marker_mode);
     }
+>>>>>>> worktree-agent-aa4f3c97d75285965
 
     if (run_bounded_stage0_program(drm_probe, probe_argv, profile_path,
                 probe_stderr, 20, 0, 0, 0, 0, 0, 0, &probe_outcome) != 0 ||
@@ -5797,8 +5848,12 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     if (run_bounded_stage0_program(exact_host, exact_argv, exact_output,
                 exact_output, (unsigned int)(touch_wait + 150), touch_name,
                 touch_wait_text, text_rasterizer, haptic_mode, glyph_mode,
+<<<<<<< HEAD
+                run_target, &exact_outcome) != 0) {
+=======
                 marker_mode,
                 &exact_outcome) != 0) {
+>>>>>>> worktree-agent-aa4f3c97d75285965
         kmsgf("event=payload_exact_drm_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
             line_number, label, exact_outcome.timed_out,
             exact_outcome.status, exact_outcome.signal_number, errno);

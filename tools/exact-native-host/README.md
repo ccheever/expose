@@ -5,6 +5,17 @@ This directory implements the host/static supply-chain boundary for
 not make the ordinary Expose Cargo workspace depend on a sibling Exact
 checkout.
 
+## Rung-5 DirectScroll source pin
+
+The expose-rung5-scroll host build uses the Exact worktree
+`/Users/ccheever/projects/exact-wt-rung5` on branch
+`expose-rung5-scroll-fc8775a9`, pinned at
+`6a9c56ac134350c9af40035beb868595954cf9e1`. Its explicit lineage is
+`fc8775a9a5` + `7cabccac5f` (producer) + `4c9752cd67` (closed drag
+admission) + `6a9c56ac13` (external-worker RootKind). This is the
+Expose rung-5 scroll branch build, not a silent replacement of the original
+fc8775a9 acquisition.
+
 ## Rung-2 text selection
 
 The integration binary preserves its versioned 5x7 fixture pixels when
