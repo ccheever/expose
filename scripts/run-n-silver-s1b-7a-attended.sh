@@ -91,21 +91,27 @@ fastboot_baseline_checks() {
     fi
 }
 
+# Proven image-185 pattern: keep re-opening ttyACM across the whole session
+# (the Nothing USB gadget can take well over a minute to enumerate, and it
+# re-enumerates across the internal reboots), recording the live device path.
 start_acm_capture() {
+    local evdir="$1"
     (
-        for _ in $(seq 1 60); do
+        deadline=$((SECONDS + 620))
+        active=""
+        while [ "$SECONDS" -lt "$deadline" ]; do
             for device in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
-                if [ -e "$device" ]; then
+                if [ -e "$device" ] && [ "$device" != "$active" ]; then
+                    active="$device"
+                    echo "$device" >"$evdir/acm-device.txt"
                     echo "event=acm_open device=$device timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
-                    echo "$device" >"$1/acm-device.txt"
-                    stdbuf -o0 cat "$device"
-                    exit 0
+                    timeout 600 stdbuf -o0 cat "$device" || true
+                    active=""
                 fi
             done
             sleep 1
         done
-        echo "event=acm_never_appeared"
-    ) > >(stdbuf -o0 tee "$1/acm.log") 2>&1 &
+    ) > >(stdbuf -o0 tee "$evdir/acm.log") 2>&1 &
     ACM_PID="$!"
 }
 
@@ -115,12 +121,28 @@ stop_acm_capture() {
     ACM_PID=""
 }
 
+# Proven image-185 pattern: the temporary OS is running now, so fastboot must
+# first go ABSENT (phone booted away from the bootloader) before a reappearance
+# counts as a return. Otherwise the still-present post-`fastboot boot` device is
+# misread as an instant return and the ACM capture is killed before boot.
 wait_session_return() {
-    for _ in $(seq 1 120); do
-        serialpinned_fastboot_present && { echo fastboot; return 0; }
-        adb devices | awk -v serial="$SERIAL" '$1 == serial && $2 == "device" { found = 1 } END { exit !found }' &&
-            { echo adb; return 0; }
-        sleep 5
+    local fastboot_was_absent=0
+    for _ in $(seq 1 600); do
+        if [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ] &&
+            [ "$(adb -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r')" = "$EXPECTED_BUILD" ]; then
+            echo adb
+            return 0
+        fi
+        if serialpinned_fastboot_present; then
+            if [ "$fastboot_was_absent" -eq 1 ]; then
+                echo fastboot
+                return 0
+            fi
+            sleep 1
+            continue
+        fi
+        fastboot_was_absent=1
+        sleep 1
     done
     echo none
 }
