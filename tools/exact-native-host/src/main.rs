@@ -47,7 +47,7 @@ use expose_exact_adapter::{
     EXACT_COUNTER_COUNT_TEST_ID, EXACT_COUNTER_HANDLER_TEST_ID, EXACT_COUNTER_ROOT_ID,
     EXACT_COUNTER_ROOT_TEST_ID, EXACT_SCROLL_HANDLER_TEST_ID, EXACT_SCROLL_ROOT_ID,
     EXACT_SCROLL_ROOT_TEST_ID, MAX_REPLAY_BYTES, MAX_REPLAY_FRAMES, SCROLL_INITIAL_OFFSET,
-    SCROLL_ITEM_COUNT,
+    SCROLL_ITEM_COUNT, SCROLL_MAX_OFFSET, SCROLL_MIN_OFFSET,
 };
 use expose_input::{InputEvent, PointerEvent, PointerEventQueue, PointerPhase};
 #[cfg(target_os = "linux")]
@@ -3642,6 +3642,7 @@ fn run_self_checks() -> Result<()> {
     checks.push("non-hex-nonce");
 
     run_real_direct_scroll_ready_parity(&mut checks)?;
+    run_real_direct_scroll_drag_parity(&mut checks)?;
     run_real_rust_producer_ready_parity(&mut checks)?;
 
     // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
@@ -3894,7 +3895,7 @@ fn run_real_direct_scroll_ready_parity(checks: &mut Vec<&'static str>) -> Result
     let candidate = normalize_scroll_projection(SELF_CHECK_OWNER, &[], &initial)?;
     if candidate.projection.ownership != SELF_CHECK_OWNER
         || candidate.projection.stage != ProjectionStage::Ready
-        || candidate.projection.offset != SCROLL_INITIAL_OFFSET
+        || candidate.projection.padding_top != 16.0 + SCROLL_INITIAL_OFFSET
         || candidate.projection.items.len() != SCROLL_ITEM_COUNT
         || candidate.projection.region_rect.w <= 0.0
         || candidate.projection.region_rect.h <= 0.0
@@ -3914,6 +3915,153 @@ fn run_real_direct_scroll_ready_parity(checks: &mut Vec<&'static str>) -> Result
         return Err("real DirectScroll parity shutdown did not bind the worker".into());
     }
     Ok(())
+}
+
+
+fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<()> {
+    // @ref LLP 0157#5-direct-manipulation-scroll — the offset function is
+    // producer-owned; this check binds the REAL Exact producer to the
+    // ScrollAdapter across a Down/Moved/Up drag at fractional 1/3-pixel
+    // coordinates (the phone's 3x-scale domain) plus both clamp bounds.
+    // The image-188 attended failure (f32/f64 arithmetic divergence one
+    // Moved deep) reproduces here without a phone; any future divergence
+    // between the producer's arithmetic and the adapter's mirror fails this
+    // check before an image is built.
+    let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
+    let worker_program = env::current_exe()
+        .map_err(|error| format!("cannot identify integration binary: {error}"))?;
+    let deadlines = ExternalRootDeadlines::new(
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+        Duration::from_secs(10),
+    );
+    let (mut exact, initial) = ExternalRootSession::start(ExternalRootSessionConfig {
+        worker_program: &worker_program,
+        descriptor_bundle: &descriptors.external,
+        root: RootKind::RustNativeDirectScroll,
+        generation: SELF_CHECK_OWNER.generation.0,
+        viewport: ExternalRootViewport::new(WIDTH as f32, HEIGHT as f32),
+        deadlines,
+    })
+    .map_err(|error| format!("real DirectScroll drag parity startup failed: {error}"))?;
+    let worker_pid = exact.worker_process_id();
+    let mut adapter = ScrollAdapter::new(
+        SELF_CHECK_OWNER,
+        Viewport::new(WIDTH as f32, HEIGHT as f32),
+    )
+    .map_err(|error| format!("drag parity adapter creation failed: {error}"))?;
+    let initial_candidate = normalize_scroll_projection(SELF_CHECK_OWNER, &[], &initial)?;
+    let initial_token = adapter
+        .stage_initial(initial_candidate.projection, initial_candidate.frames)
+        .map_err(|error| format!("drag parity initial stage failed: {error}"))?;
+    adapter
+        .publish(initial_token)
+        .map_err(|error| format!("drag parity initial publish failed: {error}"))?;
+    exact
+        .accept_projection(initial.acceptance_token())
+        .map_err(|error| format!("drag parity initial acceptance failed: {error}"))?;
+    let mut current_external = initial;
+
+    // The image-188 failing pair (280/3 then 277/3), a large downward move
+    // that clamps at 96, a large upward move that clamps at 0, then release.
+    let script: [(PointerPhase, f32); 5] = [
+        (PointerPhase::Down, 280.0_f32 / 3.0),
+        (PointerPhase::Moved, 277.0_f32 / 3.0),
+        (PointerPhase::Moved, 700.0_f32 / 3.0),
+        (PointerPhase::Moved, 1.0_f32 / 3.0),
+        (PointerPhase::Up, 1.0_f32 / 3.0),
+    ];
+    let mut mirror_offset = SCROLL_INITIAL_OFFSET;
+    let mut mirror_last_y = 0.0_f64;
+    for (phase, y) in script {
+        let intent = adapter
+            .begin_pointer_event(InputEvent::Pointer(PointerEvent {
+                x: 40.0,
+                y,
+                phase,
+            }))
+            .map_err(|error| format!("drag parity routing failed at {phase:?}: {error}"))?;
+        let issued_handler = current_external
+            .handler(EXACT_SCROLL_HANDLER_TEST_ID)
+            .cloned()
+            .ok_or_else(|| "drag parity projection omitted its drag handler".to_owned())?;
+        if issued_handler.handler_id() != intent.handler().0 {
+            return Err("drag parity handler differs from Exact-issued handler".into());
+        }
+        let exact_dispatch = exact
+            .dispatch_action(ExternalRootAction::new_with_payload(
+                EXACT_SCROLL_ROOT_ID,
+                intent.ownership().generation.0,
+                issued_handler,
+                intent.correlation_id(),
+                json!({
+                    "phase": pointer_phase_name(intent.phase()),
+                    "y": f64::from(intent.local_y()),
+                }),
+                Instant::now() + Duration::from_secs(10),
+            ))
+            .map_err(|error| format!("drag parity dispatch failed at {phase:?}: {error}"))?;
+        let dispatch = NormalizedActionDispatch {
+            root_id: exact_dispatch.root_id,
+            generation: exact_dispatch.generation,
+            test_id: exact_dispatch.test_id,
+            handler_id: exact_dispatch.handler_id,
+            handler_projection_ordinal: exact_dispatch.handler_projection_ordinal,
+            correlation_id: exact_dispatch.correlation_id,
+            host_sequence: exact_dispatch.host_sequence,
+        };
+        adapter
+            .mark_dispatched(&intent, dispatch)
+            .map_err(|error| format!("drag parity dispatch binding failed at {phase:?}: {error}"))?;
+        let update = exact
+            .receive_projection()
+            .map_err(|error| format!("drag parity update failed at {phase:?}: {error}"))?;
+        let update_candidate =
+            normalize_scroll_projection(SELF_CHECK_OWNER, adapter.replay_frames(), &update)?;
+        let staged = adapter
+            .stage_update(update_candidate.projection, update_candidate.frames)
+            .map_err(|error| {
+                format!("drag parity update stage failed at {phase:?} y={y}: {error}")
+            })?;
+        adapter
+            .publish(staged.into_token())
+            .map_err(|error| format!("drag parity publish failed at {phase:?}: {error}"))?;
+        exact
+            .accept_projection(update.acceptance_token())
+            .map_err(|error| format!("drag parity acceptance failed at {phase:?}: {error}"))?;
+        current_external = update;
+        // Independent mirror of the producer arithmetic for the final assert.
+        match phase {
+            PointerPhase::Down => mirror_last_y = f64::from(y),
+            PointerPhase::Moved => {
+                mirror_offset = (mirror_offset + f64::from(y) - mirror_last_y)
+                    .clamp(SCROLL_MIN_OFFSET, SCROLL_MAX_OFFSET);
+                mirror_last_y = f64::from(y);
+            }
+            PointerPhase::Up => {}
+        }
+    }
+    if adapter.visible_offset() != Some(mirror_offset) || adapter.is_dragging() {
+        return Err(format!(
+            "drag parity terminal state diverged: adapter={:?} mirror={mirror_offset}",
+            adapter.visible_offset(),
+        ));
+    }
+    checks.push("positive-real-direct-scroll-drag-parity");
+    let shutdown = exact
+        .shutdown()
+        .map_err(|error| format!("drag parity shutdown failed: {error}"))?;
+    if shutdown.worker_process_id != worker_pid
+        || shutdown.acknowledged_host_sequence < shutdown.shutdown_host_sequence
+    {
+        return Err("drag parity shutdown did not bind the worker".into());
+    }
+    adapter
+        .cancel_drag_after_external_shutdown()
+        .err()
+        .map_or(Ok(()), |error| {
+            Err(format!("drag parity post-shutdown cancel failed: {error}"))
+        })
 }
 
 fn typescript_increment_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
@@ -4521,7 +4669,7 @@ fn run_direct_scroll_with_proof(
         ScrollAdapter::new(SESSION_A_OWNER, Viewport::new(WIDTH as f32, HEIGHT as f32))
             .map_err(|error| format!("direct-scroll adapter creation failed: {error}"))?;
     let initial_candidate = normalize_scroll_projection(SESSION_A_OWNER, &[], &initial)?;
-    if initial_candidate.projection.offset != SCROLL_INITIAL_OFFSET
+    if initial_candidate.projection.padding_top != 16.0 + SCROLL_INITIAL_OFFSET
         || initial_candidate.projection.items.len() != SCROLL_ITEM_COUNT
     {
         return Err("direct-scroll Ready projection differs from offset 48 / eight items".into());
@@ -4671,7 +4819,7 @@ fn run_direct_scroll_with_proof(
                 intent.correlation_id(),
                 json!({
                     "phase": pointer_phase_name(intent.phase()),
-                    "y": intent.local_y(),
+                    "y": f64::from(intent.local_y()),
                 }),
                 Instant::now() + Duration::from_secs(10),
             ))
@@ -4693,7 +4841,7 @@ fn run_direct_scroll_with_proof(
             .map_err(|error| format!("Exact direct-scroll update failed: {error}"))?;
         let update_candidate =
             normalize_scroll_projection(SESSION_A_OWNER, adapter.replay_frames(), &update)?;
-        let offset = update_candidate.projection.offset;
+        let offset = update_candidate.projection.padding_top - 16.0;
         let staged = adapter
             .stage_update(update_candidate.projection, update_candidate.frames)
             .map_err(|error| format!("direct-scroll update stage failed: {error}"))?;
@@ -5830,7 +5978,7 @@ fn normalize_scroll_projection(
         }
     }
     validate_kernel_root(&kernel)?;
-    let (rows, offset) = parse_direct_scroll_semantics(&external.semantics)?;
+    let (rows, padding_top) = parse_direct_scroll_semantics(&external.semantics)?;
     if rows.len() != 26 || kernel.node_count() != 27 {
         return Err("direct-scroll must contain 26 material kernel nodes".into());
     }
@@ -5988,7 +6136,7 @@ fn normalize_scroll_projection(
                 ExternalProjectionStage::Ready => ProjectionStage::Ready,
                 ExternalProjectionStage::Interactive => ProjectionStage::Interactive,
             },
-            offset,
+            padding_top,
             observation_producer_sequence: external.observation_producer_sequence,
             terminal_producer_sequence: external.terminal_producer_sequence,
             acknowledged_host_sequence: external.acknowledged_host_sequence,
@@ -6752,7 +6900,7 @@ fn json_values_equal(actual: &Value, expected: &Value) -> bool {
     }
 }
 
-fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f32)> {
+fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f64)> {
     let root = value
         .as_object()
         .ok_or_else(|| "Exact direct-scroll semantics root is not an object".to_owned())?;
@@ -6823,9 +6971,10 @@ fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f32
         .and_then(|value| value.get("value"))
         .and_then(Value::as_f64)
         .ok_or_else(|| "direct-scroll region paddingTop is not a point value".to_owned())?;
-    let offset = (padding_top - 16.0) as f32;
-    if !offset.is_finite() || !(0.0..=96.0).contains(&offset) {
-        return Err("direct-scroll offset is outside [0, 96]".into());
+    // Keep the raw f64 wire value: the adapter validates in the padding
+    // domain bit-exactly against the producer's `16.0 + offset` arithmetic.
+    if !padding_top.is_finite() || !(16.0..=112.0).contains(&padding_top) {
+        return Err("direct-scroll paddingTop is outside [16, 112]".into());
     }
     let region_style = json!({
         "backgroundColor": {"a": 255, "b": 39, "g": 24, "r": 17},
@@ -6902,7 +7051,7 @@ fn parse_direct_scroll_semantics(value: &Value) -> Result<(Vec<SemanticRow>, f32
             ));
         }
     }
-    Ok((rows, offset))
+    Ok((rows, padding_top))
 }
 
 fn flatten_scroll_semantic_node(

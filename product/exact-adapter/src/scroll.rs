@@ -23,9 +23,17 @@ pub const EXACT_SCROLL_ROOT_TEST_ID: &str = "rust-direct-scroll-root";
 pub const EXACT_SCROLL_HANDLER_TEST_ID: &str = "rust-direct-scroll-drag";
 pub const EXACT_SCROLL_REGION_TEST_ID: &str = EXACT_SCROLL_HANDLER_TEST_ID;
 pub const SCROLL_ITEM_COUNT: usize = 8;
-pub const SCROLL_INITIAL_OFFSET: f32 = 48.0;
-pub const SCROLL_MIN_OFFSET: f32 = 0.0;
-pub const SCROLL_MAX_OFFSET: f32 = 96.0;
+// The offset function is producer-owned: the Exact direct-scroll component
+// computes `offset + y - previous_y` in f64 and clamps to [MIN, MAX]. The
+// adapter MIRRORS that arithmetic bit-exactly (same type, same operation
+// order) so acceptance can require exact equality instead of a tolerance.
+// The image-188 attended failure was an f32/f64 evaluation divergence at
+// fractional 1/3-pixel coordinates; the drag-parity self-check in the host
+// gate enforces this cross-repo agreement from now on.
+// @ref LLP 0157#5-direct-manipulation-scroll — one offset source of truth.
+pub const SCROLL_INITIAL_OFFSET: f64 = 48.0;
+pub const SCROLL_MIN_OFFSET: f64 = 0.0;
+pub const SCROLL_MAX_OFFSET: f64 = 96.0;
 
 const SCROLL_CONTENT_X: f32 = 16.0;
 const SCROLL_CONTENT_Y: f32 = 16.0;
@@ -55,7 +63,10 @@ pub struct ScrollItemProjection {
 pub struct NormalizedScrollProjection {
     pub ownership: Ownership,
     pub stage: ProjectionStage,
-    pub offset: f32,
+    /// Raw `paddingTop` from the Exact semantics — the wire form of the
+    /// producer's `16.0 + offset` in f64, carried unmodified so acceptance
+    /// can compare bit-exactly in the domain the producer serialized.
+    pub padding_top: f64,
     pub observation_producer_sequence: u64,
     pub terminal_producer_sequence: u64,
     pub acknowledged_host_sequence: u64,
@@ -148,7 +159,7 @@ impl ScrollUpdateStage {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScrollAdapterReadback {
     pub lifecycle: Lifecycle,
-    pub visible_offset: Option<f32>,
+    pub visible_offset: Option<f64>,
     pub dragging: bool,
     pub surface_count: usize,
     pub semantic_node_count: usize,
@@ -163,7 +174,8 @@ pub struct ScrollAdapterReadback {
 struct VisibleScrollProjection {
     scene: Scene,
     semantics: SemanticsTree,
-    offset: f32,
+    offset: f64,
+    padding_top: f64,
     observation_producer_sequence: u64,
     terminal_producer_sequence: u64,
     acknowledged_host_sequence: u64,
@@ -173,8 +185,8 @@ struct VisibleScrollProjection {
 
 #[derive(Clone, Copy, Debug)]
 struct DragState {
-    last_y: f32,
-    offset: f32,
+    last_y: f64,
+    offset: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -189,7 +201,7 @@ struct PendingScrollPublication {
     visible: VisibleScrollProjection,
     replay: Vec<ReplayFrame>,
     receipt: Option<ActionReceipt>,
-    interaction: Option<(PointerPhase, f32)>,
+    interaction: Option<(PointerPhase, f64)>,
 }
 
 /// Fail-closed adapter for one Exact-produced scroll root.
@@ -257,7 +269,7 @@ impl ScrollAdapter {
         self.visible.as_ref().map(|visible| &visible.semantics)
     }
 
-    pub fn visible_offset(&self) -> Option<f32> {
+    pub fn visible_offset(&self) -> Option<f64> {
         self.visible.as_ref().map(|visible| visible.offset)
     }
 
@@ -284,7 +296,8 @@ impl ScrollAdapter {
             Ok(replay) => replay,
             Err(error) => return self.reject(error),
         };
-        if projection.stage != ProjectionStage::Ready || projection.offset != SCROLL_INITIAL_OFFSET
+        if projection.stage != ProjectionStage::Ready
+            || projection.padding_top != 16.0 + SCROLL_INITIAL_OFFSET
         {
             return self.reject(AdapterError::InvalidProtocolHistory);
         }
@@ -293,6 +306,7 @@ impl ScrollAdapter {
             self.ownership.surface,
             self.viewport,
             projection,
+            SCROLL_INITIAL_OFFSET,
         ) {
             Ok(visible) => visible,
             Err(error) => return self.reject(error),
@@ -442,7 +456,9 @@ impl ScrollAdapter {
                 accepted.offset
             }
             PointerPhase::Moved => match self.drag {
-                Some(drag) => (drag.offset + intent.local_y - drag.last_y)
+                // Textually the producer's `offset + y - previous_y`: f64,
+                // left-associative, then clamp. Do not reorder or retype.
+                Some(drag) => (drag.offset + f64::from(intent.local_y) - drag.last_y)
                     .clamp(SCROLL_MIN_OFFSET, SCROLL_MAX_OFFSET),
                 None => return self.reject(AdapterError::UnsupportedInput),
             },
@@ -452,7 +468,7 @@ impl ScrollAdapter {
             },
         };
         if projection.stage != ProjectionStage::Interactive
-            || (projection.offset - expected_offset).abs() > f32::EPSILON
+            || projection.padding_top != 16.0 + expected_offset
         {
             return self.reject(AdapterError::InvalidProtocolHistory);
         }
@@ -460,8 +476,7 @@ impl ScrollAdapter {
             &self.replay,
             frames,
             false,
-            intent.phase == PointerPhase::Moved
-                && (expected_offset - accepted.offset).abs() > f32::EPSILON,
+            intent.phase == PointerPhase::Moved && expected_offset != accepted.offset,
             accepted.terminal_producer_sequence,
             &projection,
         ) {
@@ -473,6 +488,7 @@ impl ScrollAdapter {
             self.ownership.surface,
             self.viewport,
             projection,
+            expected_offset,
         ) {
             Ok(visible) => visible,
             Err(error) => return self.reject(error),
@@ -499,7 +515,7 @@ impl ScrollAdapter {
             visible,
             replay,
             receipt: Some(receipt.clone()),
-            interaction: Some((intent.phase, intent.local_y)),
+            interaction: Some((intent.phase, f64::from(intent.local_y))),
         });
         Ok(ScrollUpdateStage { token, receipt })
     }
@@ -621,6 +637,7 @@ fn validate_and_build(
     surface: SurfaceId,
     viewport: Viewport,
     projection: NormalizedScrollProjection,
+    state_offset: f64,
 ) -> Result<VisibleScrollProjection, AdapterError> {
     if projection.ownership != ownership {
         return Err(AdapterError::WrongOwnership);
@@ -629,8 +646,9 @@ fn validate_and_build(
         || projection.region_view.0 == 0
         || projection.root_view == projection.region_view
         || projection.handler.0 == 0
-        || !projection.offset.is_finite()
-        || !(SCROLL_MIN_OFFSET..=SCROLL_MAX_OFFSET).contains(&projection.offset)
+        || !projection.padding_top.is_finite()
+        || !((16.0 + SCROLL_MIN_OFFSET)..=(16.0 + SCROLL_MAX_OFFSET))
+            .contains(&projection.padding_top)
     {
         return Err(AdapterError::InvalidIdentity);
     }
@@ -657,8 +675,9 @@ fn validate_and_build(
         validate_scroll_content_rect(item.text_rect)?;
         let expected_row = Rect::new(
             SCROLL_CONTENT_X,
-            SCROLL_CONTENT_Y
-                + projection.offset
+            // paddingTop IS content_y + offset on the wire; narrow the f64
+            // once, exactly where the kernel's f32 layout narrows it.
+            projection.padding_top as f32
                 + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
             viewport.width - SCROLL_CONTENT_X * 2.0,
             SCROLL_ROW_HEIGHT,
@@ -751,7 +770,8 @@ fn validate_and_build(
     Ok(VisibleScrollProjection {
         scene,
         semantics,
-        offset: projection.offset,
+        offset: state_offset,
+        padding_top: projection.padding_top,
         observation_producer_sequence: projection.observation_producer_sequence,
         terminal_producer_sequence: projection.terminal_producer_sequence,
         acknowledged_host_sequence: projection.acknowledged_host_sequence,
@@ -1002,7 +1022,7 @@ mod tests {
     }
 
     fn projection(
-        offset: f32,
+        offset: f64,
         observation: u64,
         terminal: u64,
         acknowledged: u64,
@@ -1013,7 +1033,9 @@ mod tests {
             .map(|index| {
                 let row_rect = Rect::new(
                     SCROLL_CONTENT_X,
-                    SCROLL_CONTENT_Y + offset + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
+                    SCROLL_CONTENT_Y
+                        + offset as f32
+                        + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
                     288.0,
                     SCROLL_ROW_HEIGHT,
                 );
@@ -1074,7 +1096,7 @@ mod tests {
             } else {
                 ProjectionStage::Interactive
             },
-            offset,
+            padding_top: 16.0 + offset,
             observation_producer_sequence: observation,
             terminal_producer_sequence: terminal,
             acknowledged_host_sequence: acknowledged,
@@ -1408,5 +1430,45 @@ mod tests {
             ),
             Err(AdapterError::SemanticMismatch)
         );
+    }
+
+    #[test]
+    fn fractional_third_coordinates_match_producer_f64_arithmetic() {
+        // Regression for the image-188 attended failure: the phone's 3x scale
+        // produces 1/3-pixel logical coordinates. The producer computes the
+        // next offset in f64; an f32 mirror of that arithmetic differs by
+        // more than f32::EPSILON and poisoned the session one Moved deep.
+        let mut adapter = mounted();
+        let down_y = 280.0_f32 / 3.0; // logical 93.333...
+        let moved_y = 277.0_f32 / 3.0; // logical 92.333...
+
+        let down = adapter
+            .begin_pointer_event(pointer(down_y, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(SCROLL_INITIAL_OFFSET, 4, 4, 11), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        // Exactly the producer's arithmetic: f64, left-associative, clamped.
+        let producer_offset = (SCROLL_INITIAL_OFFSET + f64::from(moved_y) - f64::from(down_y))
+            .clamp(SCROLL_MIN_OFFSET, SCROLL_MAX_OFFSET);
+
+        let moved = adapter
+            .begin_pointer_event(pointer(moved_y, PointerPhase::Moved))
+            .unwrap();
+        adapter
+            .mark_dispatched(&moved, dispatch(&moved, 12))
+            .unwrap();
+        let staged = adapter
+            .stage_update(
+                projection(producer_offset, 6, 6, 12),
+                vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
+            )
+            .expect("producer-computed offset must be accepted bit-exactly");
+        adapter.publish(staged.into_token()).unwrap();
+        assert_eq!(adapter.visible_offset(), Some(producer_offset));
+        assert!(adapter.is_dragging());
     }
 }
