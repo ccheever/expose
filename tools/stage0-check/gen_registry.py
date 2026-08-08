@@ -182,6 +182,8 @@ ANN = {
     },
     "mount-block-rw": {"risk": RT, "dest_arg": 2, "dest_kind": "mount"},
     "mount-block-rw-optional": {"risk": RT, "dest_arg": 2, "dest_kind": "mount"},
+    "remount-path-rw": {"risk": RT, "dest_arg": 1, "dest_kind": "mount"},
+    "remount-path-ro": {"risk": RT, "dest_arg": 1, "dest_kind": "mount"},
     "umount-path": {"risk": RT, "dest_arg": 1, "dest_kind": "mount"},
     "umount-path-optional": {"risk": RT, "dest_arg": 1, "dest_kind": "mount"},
     "reboot-auto": {"risk": RT, "hidden_dest": True, "note": "reboot(2)"},

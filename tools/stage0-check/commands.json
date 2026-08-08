@@ -1470,6 +1470,40 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "remount-path-ro": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": 1,
+      "dest_kind": "mount",
+      "hidden_dest": false,
+      "length_arg": null,
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "remount-path-rw": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": 1,
+      "dest_kind": "mount",
+      "hidden_dest": false,
+      "length_arg": null,
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "run-exact-drm-touch": {
       "arity": {
         "kind": "exact",

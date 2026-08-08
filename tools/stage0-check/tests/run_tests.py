@@ -51,8 +51,18 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (102)", len(registry["commands"]) == 102,
+    check("all commands classified (104)", len(registry["commands"]) == 104,
           "got %d" % len(registry["commands"]))
+
+    for command_name in ["remount-path-rw", "remount-path-ro"]:
+        command = registry["commands"][command_name]
+        check("%s has two-argument runtime-mount shape" % command_name,
+              command["arity"] == {"kind": "exact", "values": [2]}
+              and command["risk"] == "runtime_mutation"
+              and command["dest_arg"] == 1
+              and command["dest_kind"] == "mount"
+              and command["numeric_args"] == [],
+              repr(command))
 
     scroll_command = registry["commands"]["run-exact-drm-touch"]
     check("direct-scroll selector arity is admitted",
@@ -97,6 +107,47 @@ def main():
     m = run_fixture("bad_s1b_marker_mode.rc", registry, dispatch)
     check("unadmitted S1b marker mode rejected",
           has_error(m, "not in the fixed allowlist"), str(m["errors"]))
+
+    payload_dir = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload")
+    s1b_recipes = {
+        mode: os.path.join(
+            payload_dir, "expose-rung7a-n-silver-s1b-%s-target.rc" % mode)
+        for mode in ["dry", "mark", "readmark"]
+    }
+    s1b_manifests = {
+        mode: validate.validate_recipe(path, registry, dispatch)
+        for mode, path in s1b_recipes.items()
+    }
+    check("S1b dry/mark/readmark recipes parse clean",
+          all(not manifest["errors"] for manifest in s1b_manifests.values()),
+          repr({mode: manifest["errors"]
+                for mode, manifest in s1b_manifests.items()}))
+
+    def mount_state_lines(path):
+        prefixes = ("mount-block-", "remount-path-", "umount-path")
+        with open(path, "r", encoding="utf-8") as recipe:
+            return [line.strip() for line in recipe if line.startswith(prefixes)]
+
+    expected_rw_path = [
+        "mount-block-ro metadata_stage /dev/block/by-name/metadata /expose-metadata f2fs -",
+        "remount-path-rw metadata_rw /expose-metadata",
+        "remount-path-ro metadata_ro /expose-metadata",
+        "umount-path-optional metadata_done /expose-metadata",
+    ]
+    dry_mounts = mount_state_lines(s1b_recipes["dry"])
+    mark_mounts = mount_state_lines(s1b_recipes["mark"])
+    check("S1b dry and mark share the exact rw-capable mount path",
+          dry_mounts == expected_rw_path and mark_mounts == expected_rw_path,
+          "dry=%r mark=%r" % (dry_mounts, mark_mounts))
+
+    expected_readmark_path = [
+        "mount-block-ro metadata_ro /dev/block/by-name/metadata /expose-metadata f2fs -",
+        "umount-path-optional metadata_ro_done /expose-metadata",
+    ]
+    readmark_mounts = mount_state_lines(s1b_recipes["readmark"])
+    check("S1b readmark remains read-only", readmark_mounts == expected_readmark_path,
+          repr(readmark_mounts))
 
     # -- item 1: truncated / over-length line ---------------------------------
     m = run_fixture("truncated_line.rc", registry, dispatch)
