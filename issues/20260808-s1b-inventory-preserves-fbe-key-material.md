@@ -68,6 +68,8 @@ the d6-bundles.
 
 ## Status
 
-Fixed and scrubbed 2026-08-08. Move to `issues/closed/` once the rebuilt
-triplet's fresh dry pass confirms `marker=preserve-skipped` on the key subtree
-and preservation only of aconfig content.
+Fixed, scrubbed, and **confirmed live** 2026-08-08. The rebuilt triplet's dry
+pass (`20260808T193621Z-dry`) recorded 4 `marker=preserve-skipped
+path=/expose-metadata/vold/...` lines, **zero** `marker=preserved` lines for
+any vold path, and preserved content only under `aconfig`. Safe to move to
+`issues/closed/` after the attended `--execute` run.
