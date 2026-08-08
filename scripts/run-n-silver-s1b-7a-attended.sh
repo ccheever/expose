@@ -149,8 +149,12 @@ wait_session_return() {
     echo none
 }
 
+# Called after wait_session_return has already consumed the return event, so
+# the phone is now either in fastboot or already booting stock. Check fastboot
+# presence DIRECTLY (not via wait_session_return, whose absent-first logic would
+# hang here), reboot it if so, then confirm stock returns.
 back_to_stock() {
-    if [ "$(wait_session_return)" = "fastboot" ]; then
+    if serialpinned_fastboot_present; then
         fastboot -s "$SERIAL" reboot >/dev/null 2>&1 || true
     fi
     for _ in $(seq 1 60); do
