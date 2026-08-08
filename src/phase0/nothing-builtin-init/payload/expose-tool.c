@@ -4143,6 +4143,40 @@ out:
     return result;
 }
 
+// @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline - dry and
+// mark must share the same rw-capable metadata mount path without a second rw mount.
+static int cmd_remount_path(int line_number, char **argv, int rw) {
+    const char *label = argv[0];
+    const char *target = argv[1];
+    const char *mode = rw ? "rw" : "ro";
+    unsigned long flags = MS_REMOUNT | MS_NOSUID | MS_NODEV | MS_NOEXEC;
+    int result = 0;
+    int saved_errno = 0;
+    const char *status = "ok";
+
+    if (!rw) {
+        flags |= MS_RDONLY;
+    }
+
+    if (mount(NULL, target, NULL, flags, "") != 0) {
+        saved_errno = errno;
+        status = "remount_failed";
+        result = -1;
+    }
+
+    kmsgf("event=payload_remount_path line=%d label=%s target=%s mode=%s result=%s errno=%d",
+        line_number, label, target, mode, status, saved_errno);
+    payload_acm_markerf("event=payload_remount_path label=%s target=%s mode=%s result=%s errno=%d",
+        label, target, mode, status, saved_errno);
+    payload_hid_markerf("remount_path label=%s target=%s mode=%s result=%s errno=%d",
+        label, target, mode, status, saved_errno);
+#if EXPOSE_ENABLE_PMSG_EVIDENCE
+    pmsg_markerf("event=payload_remount_path label=%s target=%s mode=%s result=%s errno=%d",
+        label, target, mode, status, saved_errno);
+#endif
+    return result;
+}
+
 static int cmd_umount_path(int line_number, char **argv, int optional) {
     const char *label = argv[0];
     const char *target = argv[1];
@@ -22399,6 +22433,12 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "mount-block-rw-optional") == 0 && argc == 5) {
         return cmd_mount_block_rw(line_number, argv, 1);
+    }
+    if (strcmp(command, "remount-path-rw") == 0 && argc == 2) {
+        return cmd_remount_path(line_number, argv, 1);
+    }
+    if (strcmp(command, "remount-path-ro") == 0 && argc == 2) {
+        return cmd_remount_path(line_number, argv, 0);
     }
     if (strcmp(command, "write-file-create-text") == 0 && argc == 3) {
         return cmd_write_file_create_text(line_number, argv);
