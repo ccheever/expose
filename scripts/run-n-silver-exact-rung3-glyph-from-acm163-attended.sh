@@ -3,8 +3,8 @@
 #
 # @ref LLP 0126#nothing-phone-fleet — every phone command is pinned to
 # N-SILVER's immutable serial and all runners share one filesystem lock.
-# @ref LLP 0157#3-glyph — the owner confirms both AW20144 banks visibly light
-# and return to off after each accepted genuine tap.
+# @ref LLP 0157#3-glyph — the owner confirms the verified AW20144-owned node
+# set visibly lights and returns to off after each accepted genuine tap.
 # @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the owner supplies
 # repeated bare-finger taps and reports whether the phone physically clicks.
 # @ref LLP 0157#2-real-text — the owner confirms the Count labels are real glyphs.
@@ -15,8 +15,9 @@ SERIAL="00339362A000940"
 EXPECTED_PRODUCT="FroggerPro"
 EXPECTED_BUILD="2601281407"
 EXPECTED_SLOT="_a"
-EXPECTED_IMAGE_SHA256="211d5c3c59a4c62a73a583b414a551cd3ba4ed06b9b623bebd38cc01c33b5cba"
-RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-glyph-186}"
+# PIN-BUMP REQUIRED before attended run: set the reviewed image-187 SHA-256.
+EXPECTED_IMAGE_SHA256=""
+RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-glyph-187}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -38,7 +39,7 @@ trap cleanup EXIT
 
 [ "${1:-}" = "--execute" ] || die "pass --execute for the attended temporary boot"
 [ -n "$EXPECTED_IMAGE_SHA256" ] ||
-    die "PIN-BUMP REQUIRED: set EXPECTED_IMAGE_SHA256 to the reviewed image-186 hash"
+    die "PIN-BUMP REQUIRED: set EXPECTED_IMAGE_SHA256 to the reviewed image-187 hash"
 command -v adb >/dev/null 2>&1 || die "adb is unavailable"
 command -v fastboot >/dev/null 2>&1 || die "fastboot is unavailable"
 command -v flock >/dev/null 2>&1 || die "flock is unavailable"
@@ -137,7 +138,7 @@ echo "event=fastboot_boot_returned timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)" \
 
 fastboot_was_absent=0
 stock_returned_directly=0
-# Image 186 gives the payload a 420-second outer ceiling and uses a bounded
+# Image 187 gives the payload a 420-second outer ceiling and uses a bounded
 # 10-second no-handoff dwell after DONE or the host's five-minute timeout.
 for _ in $(seq 1 520); do
     if [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ] &&
@@ -215,12 +216,16 @@ ACM_PID=""
     else
         echo "haptic_software_pulse=no-terminal-marker"
     fi
-    if grep -Eq "glyph=armed mode=glyph-aw20144 .* level=64 hold_ms=400" "$EVIDENCE_ROOT/acm.log"; then
+    glyph_i2c_inventory_count="$(grep -Fc 'glyph=i2c-device ' "$EVIDENCE_ROOT/acm.log" || true)"
+    echo "glyph_i2c_inventory_count=$glyph_i2c_inventory_count"
+    grep -F 'glyph=i2c-device ' "$EVIDENCE_ROOT/acm.log" |
+        sed 's/^/glyph_i2c_inventory_line=/' || true
+    if grep -Eq "glyph=armed mode=glyph-aw20144 node_count=[1-9][0-9]* nodes=[^ ]+ i2c=[^ ]+ max_brightness=[^ ]+ level=64 hold_ms=400" "$EVIDENCE_ROOT/acm.log"; then
         echo "glyph_aw20144_armed=yes"
     else
         echo "glyph_aw20144_armed=no"
     fi
-    if grep -Eq "glyph=pulse-complete mode=glyph-aw20144 .* pulse_index=[1-9][0-9]* level=64 hold_ms=400 on_readback=64,64 off_readback=0,0" "$EVIDENCE_ROOT/acm.log"; then
+    if grep -Eq "glyph=pulse-complete mode=glyph-aw20144 .* pulse_index=[1-9][0-9]* level=64 hold_ms=400 on_readback=64(,64)* off_readback=0(,0)*" "$EVIDENCE_ROOT/acm.log"; then
         echo "glyph_software_pulse=whole-bank-confirmed-off"
     elif grep -Fq "glyph=unavailable mode=glyph-aw20144" "$EVIDENCE_ROOT/acm.log"; then
         echo "glyph_software_pulse=unavailable"
