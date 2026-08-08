@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-08 (rung 4 complete: reproduced build confirmed attended, rung-1 construction retired; rung 3 image 187 adapts to N-SILVER's observed matrix node)
+**Revised:** 2026-08-08 (rungs 3 and 4 complete attended; rung-1 construction retired; next focus rungs 5–7)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -41,6 +41,13 @@ The synthetic activation used by the earlier pixel run was not involved.
 through Exact, advanced Count 0 through Count 14, and each issued one bounded
 stock-AAC-produced RT6010 RTP pulse. All 14 starts read active and all 14
 explicit stops read idle; the owner felt the haptics.
+
+**Rung 3 completed on 2026-08-08.** Thirty-three live `fts_ts` taps committed
+through Exact on image 187; each produced the RT6010 pulse plus one bounded
+whole-bank brightness-64 / 400 ms / zero-off Glyph sequence with per-pulse
+readbacks. The owner reported the whole Glyph circle lighting on each
+increment. Client `0x21` exists but did not bind; the visible ring lit from
+`0x20` alone (`issues/20260808-glyph-0x21-client-unbound.md`).
 
 ## Why sequence this way
 
@@ -130,7 +137,7 @@ person in the room sees.
 | 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
 | 1b | It clicks back — **complete 2026-08-07** | Device buzzes on the same tap | complete | routine + attended run |
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
-| 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | image 187 source prepared; unattended + attended runs | routine + attended run |
+| 3 | Glyph lights up — **complete 2026-08-08** | Nothing's Glyph visibly lights, then returns to off | complete | routine + attended run |
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
@@ -366,6 +373,16 @@ zero-off sequence across every selected node, with N-ary readbacks. If uniform
 brightness does not expose a useful visible segment, map one low-brightness
 slot at a time; do not expand the rung into Nothing animation reproduction or
 `/dev/led_strips` streaming.
+
+**Rung 3 completed 2026-08-08.** Image 187's unattended zero-input run armed
+the as-found single `matrix-leds` node and its I2C inventory settled the
+client question: `0-0020` bound to `matrix-leds`, `0-0021` present with
+`driver=none`. The attended run then accepted 33 genuine taps, each with the
+RT6010 pulse plus one brightness-64 / 400 ms hold / zero-off sequence,
+`on_readback=64` and `off_readback=0` on all 33. The owner observed the whole
+Glyph circle lighting per increment with everything else unchanged. The
+`0x21` bind gap is recorded as follow-up, outside this rung's acceptance. See
+`docs/exact-drm-pixel-runs/20260808T064711Z-n-silver-glyph-matrix-attended.md`.
 
 ### 4. Reproducible known-good build
 
@@ -633,9 +650,12 @@ authority for a physical action.
    packaged for the bounded Glyph run?~~ Resolved 2026-08-07: it was already
    present in the local `vendor_dlkm` recovery archive, manifest-verified, and
    is packaged in image 186 (see the rung-3 note).
-3. On N-SILVER, does the second AW20144 client at `0x21` exist and bind while
-   one `matrix-leds` class device spans both controllers, or did only `0x20`
-   bind? Image 187's I2C inventory must answer this without inference.
+3. ~~On N-SILVER, does the second AW20144 client at `0x21` exist and bind
+   while one `matrix-leds` class device spans both controllers, or did only
+   `0x20` bind?~~ Resolved 2026-08-08 by image 187's I2C inventory: `0x21`
+   exists with `driver=none`; only `0x20` bound, and its bank lit the whole
+   visible ring. Follow-up in
+   `issues/20260808-glyph-0x21-client-unbound.md`.
 4. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
 5. Does native ASoC produce usable PCM without vendor ACDB data?
 6. What is the stock SGM38120 power sequence that rung 9 inherits directly
