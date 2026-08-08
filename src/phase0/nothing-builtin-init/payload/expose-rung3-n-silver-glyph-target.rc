@@ -2,7 +2,8 @@
 # Interpreted by /expose-tool, not by a shell.
 # @ref LLP 0157#3-glyph - one whole-bank Glyph pulse fires only after a
 # genuine fts_ts tap is accepted by Exact; a zero-input window writes no
-# brightness value because arming is read-only.
+# brightness value because arming is read-only. Image 186 observed one
+# matrix-leds class node, so arming records the AW20144-owned node set as found.
 # @ref LLP 0157#1-tappable-counter-with-haptic-feedback - the proven RT6010
 # pulse remains gated by that same accepted Exact tap.
 # @ref LLP 0157#2-real-text - the phone path explicitly selects the embedded
@@ -35,16 +36,22 @@ list-dir-optional input_class_after_probe /sys/class/input 128 /tmp/expose-contr
 kmsg-grep-optional focaltech_probe_before FTS 16384 100 /tmp/expose-control/kmsg-fts-before-touch.txt
 kmsg-grep-optional spi_probe_before spi8 16384 60 /tmp/expose-control/kmsg-spi8-before-touch.txt
 
-# Load only the packaged AW20144 module, then inventory both bound I2C clients
-# and their dynamically named LED-class nodes. Exact class-node names cannot
-# be fixed in this recipe, so the native host verifies identity, max/current
-# brightness, and records both discovered paths without writing while arming.
+# Load only the packaged AW20144 module, then inventory the I2C clients and the
+# observed matrix-leds class node. The native host verifies identity,
+# max/current brightness, and records every discovered path without writing
+# while arming.
 # @ref LLP 0157#3-glyph - no /dev/led_strips, effect bins, animation, or
 # per-slot mapping belongs to this whole-bank light/off discriminator.
 load-glyph-led-module glyph_leds
 list-dir-optional glyph_led_class_before /sys/class/leds 256 /tmp/expose-control/glyph-led-class-before.txt
-kmsg-grep-optional glyph_probe_before aw20144 16384 120 /tmp/expose-control/kmsg-aw20144-before-touch.txt
-list-dir-optional glyph_i2c_driver_before /sys/bus/i2c/drivers/leds_aw20144 128 /tmp/expose-control/glyph-i2c-driver-before.txt
+list-dir-optional glyph_i2c_drivers_before /sys/bus/i2c/drivers 512 /tmp/expose-control/glyph-i2c-drivers-before.txt
+list-dir-optional glyph_i2c_devices_before /sys/bus/i2c/devices 512 /tmp/expose-control/glyph-i2c-devices-before.txt
+readlink-optional glyph_matrix_led_device /sys/class/leds/matrix-leds/device /tmp/expose-control/glyph-matrix-led-device.txt 192
+readlink-optional glyph_matrix_led_module /sys/class/leds/matrix-leds/device/driver/module /tmp/expose-control/glyph-matrix-led-module.txt 192
+read-file-chunks-optional glyph_matrix_led_max_brightness /sys/class/leds/matrix-leds/max_brightness 128 64 /tmp/expose-control/glyph-matrix-led-max-brightness.txt
+read-file-chunks-optional glyph_matrix_led_brightness /sys/class/leds/matrix-leds/brightness 128 64 /tmp/expose-control/glyph-matrix-led-brightness.txt
+kmsg-grep-optional glyph_probe_before aw20144 16384 240 /tmp/expose-control/kmsg-aw20144-before-touch.txt
+kmsg-grep-optional glyph_pinctrl_before aw20144_en 16384 80 /tmp/expose-control/kmsg-aw20144-en-before-touch.txt
 
 # Read-only haptic inventory precedes the only possible actuation. The exact
 # 357-byte stock config was acquired from N-SILVER vendor_a through a bounded,
@@ -75,14 +82,14 @@ kmsg-grep-optional haptic_config_before haptic_config 16384 80 /tmp/expose-contr
 
 # The UI is interactive immediately and stays up for five minutes. Repeated
 # real taps advance Exact's counter, play the proven RT6010 pulse, and then
-# light/off both verified AW20144 banks. The stage0 DONE control ends the run
+# light/off every verified AW20144-owned LED node. The stage0 DONE control ends the run
 # cleanly without manufacturing an Exact action.
 optional:run-exact-drm-touch rung3_glyph_exact_touch fts_ts 300 exposure-sans rt6010-stock-rtp glyph-aw20144
 read-file-chunks-optional drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
 read-file-chunks-optional drm_probe_stderr /tmp/expose-control/drm-probe-stderr.txt 2048 120 /tmp/expose-control/drm-probe-stderr-readback.txt
 read-file-chunks-optional exact_touch_output /tmp/expose-control/exact-touch-output.txt 2048 120 /tmp/expose-control/exact-touch-output-readback.txt
 list-dir-optional glyph_led_class_after /sys/class/leds 256 /tmp/expose-control/glyph-led-class-after.txt
-kmsg-grep-optional glyph_probe_after aw20144 16384 160 /tmp/expose-control/kmsg-aw20144-after-touch.txt
+kmsg-grep-optional glyph_probe_after aw20144 16384 240 /tmp/expose-control/kmsg-aw20144-after-touch.txt
 list-dir-optional led_class_after /sys/class/leds 256 /tmp/expose-control/led-class-after.txt
 read-file-chunks-optional rt6010_play_after /sys/class/leds/vibrator_nt/play 128 64 /tmp/expose-control/rt6010-play-after.txt
 kmsg-grep-optional haptic_probe_after ics_haptic 16384 160 /tmp/expose-control/kmsg-haptic-after-touch.txt

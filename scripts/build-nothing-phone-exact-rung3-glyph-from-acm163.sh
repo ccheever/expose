@@ -1,8 +1,8 @@
 #!/bin/bash
 # Expose OS - integrate Exact Glyph, haptics, and real text into known-good acm-163.
 #
-# @ref LLP 0157#3-glyph — two identity-verified AW20144 LED-class nodes receive
-# one bounded whole-bank light/off pulse only after an accepted real tap.
+# @ref LLP 0157#3-glyph — the identity-verified AW20144 LED-class node set as
+# found receives one bounded whole-bank light/off pulse after an accepted tap.
 # @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the proven RT6010
 # pulse follows that same accepted fts_ts tap.
 # @ref LLP 0157#2-real-text — select the embedded Exposure Sans CPU rasterizer.
@@ -21,14 +21,14 @@ BASE_HAPTICDRV_SHA256="1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b1
 BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
-EXPOSE_INIT_TAG="exactphone-n-silver-glyph-aw20144-from-acm163-186"
-# expose-init compiled from the acm-163 source with the image-186 tag
+EXPOSE_INIT_TAG="exactphone-n-silver-glyph-matrix-from-acm163-187"
+# expose-init compiled from the acm-163 source with the image-187 tag
 # (aarch64-linux-gnu-gcc 13.3.0 on expose-builder-nothing).
-EXPOSE_INIT_SHA256="14fac4a6b1a950fdb767d590189af0988bedc4aabaeb413d2a170b4938064f01"
-# Exact native host with Stage0Glyph, Rust 1.93.1 static
-# aarch64-unknown-linux-musl against immutable Exact fc8775a9.
-EXACT_HOST_SHA256="dc5ea0a708a1a64e0e2816dbe7a6b79bb58799845813c5c824201a6d675ed8e9"
-# expose-tool with Glyph mode/loader plumbing (same builder gcc).
+EXPOSE_INIT_SHA256="84b0913f4374cb6e754426a8d6807f1cb671a16f8a970404690176aacaf54ed1"
+# Exact native host with the as-found Glyph arming contract, Rust 1.93.1
+# static aarch64-unknown-linux-musl against immutable Exact fc8775a9.
+EXACT_HOST_SHA256="ed90c0f1cd1d5d779ce3ebb604b92ffad0c399824b90de360bf6406c3d287943"
+# expose-tool is unchanged from image 186.
 EXPOSE_TOOL_SHA256="34b38cedb2a3e193913ccd603c74788254bdd7c0a2a9e1d0f0cc5c7b6d29f873"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
@@ -36,12 +36,12 @@ TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b
 HAPTICDRV_SHA256="038b74b8c288d111fe7520e970e3c77d0661b7e0cb79a04f3be6070bab2d0992"
 HAPTIC_CONFIG_SHA256="3e36b3f455f0d67135e94312533c4f70685d68d881e89406194b6c82540d815d"
 GLYPH_LED_MODULE_SHA256="53df141e5edfe5db47dd921984057f8ed788f6bbea9ece8fafc36d5e42bc5e48"
-PAYLOAD_SHA256="c916a308839cce14300a376d35d74678ef4c502e72e013acec5bfe7ef86b8950"
+PAYLOAD_SHA256="2c879215b5935c55f99991e6e0289a649f18fcf188805d0c7131ed43d1818e36"
 TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846af5"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-glyph-aw20144-from-acm163-186}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-glyph-matrix-from-acm163-187}"
 INPUT_DIR="${EXACT_RUNG3_INPUT_DIR:?set EXACT_RUNG3_INPUT_DIR to the staged input directory}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"

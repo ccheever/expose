@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-08 (rung 4 complete: reproduced build confirmed attended; rung-1 construction retired)
+**Revised:** 2026-08-08 (rung 4 complete: reproduced build confirmed attended, rung-1 construction retired; rung 3 image 187 adapts to N-SILVER's observed matrix node)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -130,7 +130,7 @@ person in the room sees.
 | 1 | Tap the counter with a real finger — **complete 2026-08-06** | Number increments under your thumb | complete | routine + attended run, N-SILVER |
 | 1b | It clicks back — **complete 2026-08-07** | Device buzzes on the same tap | complete | routine + attended run |
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
-| 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | staged (image 186); one attended run | routine + attended run |
+| 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | image 187 source prepared; unattended + attended runs | routine + attended run |
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
@@ -328,12 +328,13 @@ phone composition above, but size does not negate the real-glyph observation.
 
 ### 3. Glyph
 
-Inventory now identifies two Awinic AW20144 I2C LED-matrix controllers at
-addresses `0x20` and `0x21`, both driven by `leds-aw20144.ko`. Each has 144 PWM
-slots, a functional LED-class whole-bank brightness control, and a direct
-frame-like brightness map. It is not a DRM framebuffer. Vendor userspace and
-the five external stock-effect files are unnecessary for the rung-3 success
-condition, which is only to make the Glyph visibly light and then turn it off.
+Stock-side inventory identifies two Awinic AW20144 I2C LED-matrix controllers
+at addresses `0x20` and `0x21`. Each has 144 PWM slots, and N-PINK stock
+describes one 13x13/169-slot Glyph matrix. The driver exposes LED-class
+whole-bank brightness and a direct frame-like brightness map; it is not a DRM
+framebuffer. Vendor userspace and the five external stock-effect files are
+unnecessary for the rung-3 success condition, which is only to make the Glyph
+visibly light and then turn it off.
 
 The module-acquisition blocker is resolved. The exact `2601281407`
 `leds-aw20144.ko` (SHA-256 `53df141e...`, byte-identical to the `2603231635`
@@ -346,15 +347,24 @@ It has no module dependencies; `i2c-msm-geni.ko` (row 123 of the inherited
 ACM-163-derived image 186
 (`bootimg-exactphone-n-silver-glyph-aw20144-from-acm163-186`) packages that
 module and a tap-gated whole-bank discriminator mirroring the proven image-185
-RT6010 integration: stage0 loads the module through a fixed
-`load-glyph-led-module` command, the host arms only after identifying exactly
-two LED-class nodes whose sysfs driver module is `leds_aw20144` on I2C clients
-`0x20` and `0x21` with idle-zero brightness, and each accepted genuine
-`fts_ts` tap then produces the RT6010 pulse plus one bounded brightness-64
-light / 400 ms hold / zero-off sequence with readbacks on both banks. Arming
-is read-only, so a zero-input window writes nothing. If uniform brightness
-does not expose a useful visible segment, map one low-brightness slot at a
-time; do not expand the rung into Nothing animation reproduction or
+RT6010 integration. Its 2026-08-07 unattended zero-input run loaded the module
+but found exactly one AW20144-owned LED-class node, `matrix-leds`, so its
+exactly-two-node arming assumption failed before the UI. That class-node count
+does not determine whether client `0x21` exists or binds: one class device may
+span both controllers, and the image did not capture the I2C device inventory.
+
+Image-187 source (`bootimg-exactphone-n-silver-glyph-matrix-from-acm163-187`)
+therefore records the AW20144-owned LED-class node set as found, with at least
+one node required. Each node must resolve through `device/driver/module` to
+`leds_aw20144`, have a distinct canonical device path, expose maximum
+brightness at least 64, and read idle zero; arming remains read-only. The host
+also emits a bounded inventory for every I2C device named for AW20144 or bound
+through that module, including unbound named clients, plus the real driver
+directory for each selected LED node. Each accepted genuine `fts_ts` tap then
+produces the RT6010 pulse plus one bounded brightness-64 light / 400 ms hold /
+zero-off sequence across every selected node, with N-ary readbacks. If uniform
+brightness does not expose a useful visible segment, map one low-brightness
+slot at a time; do not expand the rung into Nothing animation reproduction or
 `/dev/led_strips` streaming.
 
 ### 4. Reproducible known-good build
@@ -606,10 +616,11 @@ authority for a physical action.
    feedback. A stock-AAC-produced Richtap RTP payload, issued only after an
    authenticated Exact tap, produced felt haptics on N-SILVER.
 2. **Glyph hardware shape.** The Glyph is two Awinic AW20144 I2C LED-matrix
-   controllers at `0x20` and `0x21`, driven by `leds-aw20144.ko`. It exposes
-   LED-class whole-bank brightness and a frame-like PWM map; it is not a DRM
-   framebuffer. The exact `2601281407` module was found in the local N-SILVER
-   recovery archive and is packaged in image 186.
+   controllers at stock addresses `0x20` and `0x21`, with
+   `leds-aw20144.ko` exposing LED-class whole-bank brightness and a frame-like
+   PWM map rather than DRM. The exact `2601281407` module was found in the
+   local N-SILVER recovery archive and is packaged in image 186. Native binding
+   of both clients remains an evidence question below.
 
 ## Open questions
 
@@ -622,10 +633,13 @@ authority for a physical action.
    packaged for the bounded Glyph run?~~ Resolved 2026-08-07: it was already
    present in the local `vendor_dlkm` recovery archive, manifest-verified, and
    is packaged in image 186 (see the rung-3 note).
-3. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
-4. Does native ASoC produce usable PCM without vendor ACDB data?
-5. What is the stock SGM38120 power sequence that rung 9 inherits directly
+3. On N-SILVER, does the second AW20144 client at `0x21` exist and bind while
+   one `matrix-leds` class device spans both controllers, or did only `0x20`
+   bind? Image 187's I2C inventory must answer this without inference.
+4. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
+5. Does native ASoC produce usable PCM without vendor ACDB data?
+6. What is the stock SGM38120 power sequence that rung 9 inherits directly
    from the D3 record?
-6. What specific small surface will define the real-app acceptance story?
-7. At what checkpoint should N-SILVER's noncredit diagnostics transfer to the
+7. What specific small surface will define the real-app acceptance story?
+8. At what checkpoint should N-SILVER's noncredit diagnostics transfer to the
    credited N-CLEAR lane?
