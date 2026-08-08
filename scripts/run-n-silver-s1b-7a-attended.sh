@@ -25,14 +25,14 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Pinned 2026-08-08 from the reconciled-main triplet (repo commit 518c77e):
-# FBE-key preservation restricted to the aconfig allowlist, and the
-# run_target/marker_mode argv collision resolved (marker rides argv[7]).
-# Built against Exact 24c65ab5 (the shared main pin). The runner refuses any
-# other bytes.
-DRY_IMAGE_SHA256="fbe5dba60b2bb83398bcb5a9d0247c08e09739bd3dc51930199cf75f00820012"
-MARK_IMAGE_SHA256="0ef0cf2923f1ee78c65ecde817523cb69136196e62f470a92c585a2aee0552ff"
-READMARK_IMAGE_SHA256="2e4b0073fc3b9c49861dd6713815d4feebf51d28676584b8b58dde9d002a51d7"
+# Pinned 2026-08-08 from the mount-fixed triplet (repo commit ae1fd39): dry and
+# mark now share the identical rw-capable mount path (mount-block-ro →
+# remount-path-rw), fixing the EBUSY the fresh rw mount hit against stage0's ro
+# hold of the metadata device. Built against Exact 24c65ab5. Refuses any other
+# bytes.
+DRY_IMAGE_SHA256="490f24c7827f9f89335dce8b3aede3c6ccc45cc99b30d51ed994ebc4e2b05648"
+MARK_IMAGE_SHA256="5d727700cfd7204fdef794f18d8dd6a41e6fef8ee62af2be74e9a1f5e5d5197a"
+READMARK_IMAGE_SHA256="72beabefd9e21d85cb5bfc835dc69cd376d855b6bb5624266576cc3aec6c3667"
 
 DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
 MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
