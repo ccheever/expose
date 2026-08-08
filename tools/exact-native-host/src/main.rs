@@ -10,7 +10,11 @@ use std::io::Read;
 use std::io::{self, Write};
 #[cfg(target_os = "linux")]
 use std::os::fd::AsRawFd;
+#[cfg(target_os = "linux")]
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 #[cfg(target_os = "linux")]
 use std::path::Path;
 use std::path::PathBuf;
@@ -49,7 +53,7 @@ use expose_input_evdev::{
     TouchTransformConfig, TouchWaitDiagnostics, TransformOptions,
 };
 use expose_scene::backend::{Frame, RenderBackend};
-use expose_scene::{Color, Rect, SurfaceId};
+use expose_scene::{Color, Content, LayerId, Op, Rect, Scene, SurfaceId, Transaction};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -139,6 +143,42 @@ const AW20144_GLYPH_HOLD_MS: u64 = 400;
 const AW20144_I2C_INVENTORY_MAX_DEVICES: usize = 1024;
 #[cfg(target_os = "linux")]
 const AW20144_I2C_NAME_MAX_BYTES: usize = 256;
+#[cfg(target_os = "linux")]
+const MARKER_MODE_ENV: &str = "EXPOSE_MARKER_MODE";
+#[cfg(target_os = "linux")]
+const STAGE0_ACM_FD_ENV: &str = "EXPOSE_STAGE0_ACM_FD";
+#[cfg(target_os = "linux")]
+const S1B_DRY_MODE: &str = "s1b-dry";
+#[cfg(target_os = "linux")]
+const S1B_MARK_MODE: &str = "s1b-mark";
+#[cfg(target_os = "linux")]
+const S1B_READMARK_MODE: &str = "s1b-readmark";
+#[cfg(target_os = "linux")]
+const MARKER_METADATA_ROOT: &str = "/expose-metadata";
+#[cfg(target_os = "linux")]
+const MARKER_D6_DIR: &str = "/expose-metadata/d6";
+#[cfg(target_os = "linux")]
+const MARKER_FILE: &str = "/expose-metadata/d6/marker.txt";
+#[cfg(target_os = "linux")]
+const MARKER_TMP_FILE: &str = "/expose-metadata/d6/marker.txt.tmp";
+#[cfg(target_os = "linux")]
+const MARKER_INVENTORY_MAX_ENTRIES: usize = 512;
+#[cfg(target_os = "linux")]
+const MARKER_INVENTORY_MAX_DEPTH: usize = 6;
+#[cfg(target_os = "linux")]
+const MARKER_PRESERVE_MAX_BYTES: u64 = 32 * 1024;
+#[cfg(target_os = "linux")]
+const MARKER_PRESERVE_B64_CHUNK: usize = 200;
+#[cfg(target_os = "linux")]
+const MARKER_TOKEN_WAIT_SECONDS: u64 = 15;
+#[cfg(target_os = "linux")]
+const MARKER_TOKEN_LINE_MAX_BYTES: usize = 128;
+#[cfg(target_os = "linux")]
+const MARKER_FILE_MAX_BYTES: usize = 4096;
+#[cfg(target_os = "linux")]
+const MARKER_DRY_MAX_ENTRIES: usize = 512;
+#[cfg(target_os = "linux")]
+const MARKER_OPEN_NOFOLLOW: i32 = 0x0002_0000;
 // @ref LLP 0157#2-real-text — the stage0 phone composition is deliberately
 // large enough to read and tap while preserving Exact's logical geometry.
 const STAGE0_PHONE_SCALE: u32 = 3;
@@ -147,6 +187,10 @@ const STAGE0_DONE_X: u32 = 92;
 const STAGE0_DONE_Y: u32 = 184;
 const STAGE0_DONE_WIDTH: u32 = 136;
 const STAGE0_DONE_HEIGHT: u32 = 44;
+const STAGE0_MARKER_STRIP_X: u32 = 4;
+const STAGE0_MARKER_STRIP_Y: u32 = 146;
+const STAGE0_MARKER_STRIP_WIDTH: u32 = 312;
+const STAGE0_MARKER_STRIP_HEIGHT: u32 = 32;
 #[cfg(target_os = "linux")]
 const TOUCH_SWAP_AXES_ENV: &str = "EXPOSE_TOUCH_SWAP_AXES";
 #[cfg(target_os = "linux")]
@@ -1720,6 +1764,787 @@ impl Stage0Glyph {
     }
 }
 
+#[cfg(any(test, target_os = "linux"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MarkerInventoryBounds {
+    entries: usize,
+    max_entries: usize,
+    max_depth: usize,
+    truncated: bool,
+    exhausted: bool,
+}
+
+#[cfg(any(test, target_os = "linux"))]
+impl MarkerInventoryBounds {
+    fn new(max_entries: usize, max_depth: usize) -> Self {
+        Self {
+            entries: 0,
+            max_entries,
+            max_depth,
+            truncated: false,
+            exhausted: false,
+        }
+    }
+
+    fn admit_entry(&mut self, depth: usize) -> bool {
+        if depth > self.max_depth || self.entries >= self.max_entries {
+            self.truncated = true;
+            if self.entries >= self.max_entries {
+                self.exhausted = true;
+            }
+            return false;
+        }
+        self.entries += 1;
+        true
+    }
+
+    #[cfg(target_os = "linux")]
+    fn note_deeper_entry(&mut self) {
+        self.truncated = true;
+    }
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn valid_s1b_marker_token(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 37 || !bytes.starts_with(b"NSILVER-S1B-") {
+        return false;
+    }
+    bytes[12..20].iter().all(u8::is_ascii_digit)
+        && bytes[20] == b'T'
+        && bytes[21..27].iter().all(u8::is_ascii_digit)
+        && bytes[27] == b'Z'
+        && bytes[28] == b'-'
+        && bytes[29..37]
+            .iter()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn marker_readback_matches(token: &str, readback: &[u8]) -> bool {
+    readback.len() == token.len() + 1
+        && readback.last() == Some(&b'\n')
+        && &readback[..token.len()] == token.as_bytes()
+}
+
+#[cfg(target_os = "linux")]
+fn marker_existing_content_matches(token: &str, contents: &[u8]) -> bool {
+    contents == token.as_bytes() || marker_readback_matches(token, contents)
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stage0MarkerMode {
+    Dry,
+    Mark,
+    Readmark,
+}
+
+#[cfg(target_os = "linux")]
+impl Stage0MarkerMode {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            S1B_DRY_MODE => Ok(Self::Dry),
+            S1B_MARK_MODE => Ok(Self::Mark),
+            S1B_READMARK_MODE => Ok(Self::Readmark),
+            _ => Err(format!(
+                "{MARKER_MODE_ENV} must be {S1B_DRY_MODE}, {S1B_MARK_MODE}, or {S1B_READMARK_MODE}, got {value:?}"
+            )),
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Dry => S1B_DRY_MODE,
+            Self::Mark => S1B_MARK_MODE,
+            Self::Readmark => S1B_READMARK_MODE,
+        }
+    }
+
+    fn requires_rw(self) -> bool {
+        self == Self::Mark
+    }
+}
+
+// @ref LLP 0162#71-where-state-lands — S1b may write only d6/marker.txt;
+// aconfig remains read-only inventory input.
+// @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — the
+// pre-UI token, reduced snapshot, tap gate, durability chain, and readback
+// comparison form one fail-closed stage0 component.
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+enum Stage0Marker {
+    Disabled,
+    Dry,
+    Mark { token: String, written: bool },
+    Readmark,
+}
+
+#[cfg(target_os = "linux")]
+impl Stage0Marker {
+    fn prepare(stage0_noncredit: bool) -> Result<Self> {
+        let Some(raw_mode) = env::var_os(MARKER_MODE_ENV) else {
+            return Ok(Self::Disabled);
+        };
+        let display_mode = compact_marker_text(&raw_mode.to_string_lossy());
+        let prepared = (|| -> Result<Self> {
+            if !stage0_noncredit {
+                return Err(format!(
+                    "{MARKER_MODE_ENV} is restricted to stage0 noncredit runs"
+                ));
+            }
+            if selected_text_rasterizer()? != TextRasterizer::ExposureSans {
+                return Err("S1b marker strips require the Exposure Sans rasterizer".into());
+            }
+            let mode_text = raw_mode
+                .to_str()
+                .ok_or_else(|| format!("{MARKER_MODE_ENV} is not UTF-8"))?;
+            let mode = Stage0MarkerMode::parse(mode_text)?;
+            Self::verify_metadata_mount(mode)?;
+            Self::emit_budget()?;
+            Self::emit_inventory()?;
+
+            match mode {
+                Stage0MarkerMode::Dry => Ok(Self::Dry),
+                Stage0MarkerMode::Mark => {
+                    let token = Self::read_token_handshake()?;
+                    match read_stage0_marker_bytes() {
+                        Ok(existing) if marker_existing_content_matches(&token, &existing) => {
+                            return Err("received token matches the existing marker".into());
+                        }
+                        Ok(_) => {}
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                        Err(error) => {
+                            return Err(format!("cannot read existing {MARKER_FILE}: {error}"));
+                        }
+                    }
+                    emit_stage0_marker(&format!("marker=token-received token={token}"));
+                    Ok(Self::Mark {
+                        token,
+                        written: false,
+                    })
+                }
+                Stage0MarkerMode::Readmark => {
+                    read_stage0_marker_bytes()
+                        .map_err(|error| format!("cannot read required {MARKER_FILE}: {error}"))?;
+                    Ok(Self::Readmark)
+                }
+            }
+        })();
+
+        match prepared {
+            Ok(marker) => Ok(marker),
+            Err(reason) => {
+                emit_stage0_marker(&format!(
+                    "marker=unavailable mode={display_mode} reason={}",
+                    compact_marker_text(&reason),
+                ));
+                Err(format!("S1b marker unavailable: {reason}"))
+            }
+        }
+    }
+
+    fn verify_metadata_mount(mode: Stage0MarkerMode) -> Result<()> {
+        let mounts = fs::read_to_string("/proc/mounts")
+            .map_err(|error| format!("cannot read /proc/mounts: {error}"))?;
+        let mut matches = Vec::new();
+        for line in mounts.lines() {
+            let fields = line.split_ascii_whitespace().collect::<Vec<_>>();
+            if fields.len() < 4 {
+                return Err("/proc/mounts contains a malformed line".into());
+            }
+            let target = decode_proc_mount_field(fields[1])?;
+            if target == MARKER_METADATA_ROOT {
+                matches.push((fields[2], fields[3]));
+            }
+        }
+        if matches.len() != 1 {
+            return Err(format!(
+                "expected exactly one {MARKER_METADATA_ROOT} mount, found {}",
+                matches.len()
+            ));
+        }
+        let (filesystem, options) = matches[0];
+        if filesystem != "f2fs" {
+            return Err(format!(
+                "{MARKER_METADATA_ROOT} filesystem is {filesystem}, expected f2fs"
+            ));
+        }
+        let option_set = options.split(',').collect::<BTreeSet<_>>();
+        let expected = if mode.requires_rw() { "rw" } else { "ro" };
+        let opposite = if mode.requires_rw() { "ro" } else { "rw" };
+        if !option_set.contains(expected) || option_set.contains(opposite) {
+            return Err(format!(
+                "mode {} requires {expected} metadata mount, got options {options}",
+                mode.as_str()
+            ));
+        }
+        Ok(())
+    }
+
+    fn emit_budget() -> Result<()> {
+        let (total_bytes, used_bytes) = marker_statfs_budget(Path::new(MARKER_METADATA_ROOT))?;
+        emit_stage0_marker(&format!(
+            "marker=budget total_bytes={total_bytes} used_bytes={used_bytes}"
+        ));
+        if total_bytes == 0 || used_bytes > total_bytes / 4 {
+            return Err(format!(
+                "metadata budget A7 exceeded: used_bytes={used_bytes} total_bytes={total_bytes}"
+            ));
+        }
+        Ok(())
+    }
+
+    fn emit_inventory() -> Result<()> {
+        let root = Path::new(MARKER_METADATA_ROOT);
+        let mut bounds =
+            MarkerInventoryBounds::new(MARKER_INVENTORY_MAX_ENTRIES, MARKER_INVENTORY_MAX_DEPTH);
+        let mut files = Vec::new();
+        marker_walk_inventory(root, 0, &mut bounds, &mut files)?;
+        files.sort();
+
+        for path in &files {
+            let metadata = fs::metadata(path).map_err(|error| {
+                format!("cannot stat inventory file {}: {error}", path.display())
+            })?;
+            if !metadata.is_file() {
+                return Err(format!(
+                    "inventory file changed type while walking: {}",
+                    path.display()
+                ));
+            }
+            let path_text = marker_inventory_path(path)?;
+            let (sha256, preserved) = marker_hash_and_preserve(path, metadata.len())?;
+            emit_stage0_marker(&format!(
+                "marker=inventory path={path_text} size={} sha256={sha256}",
+                metadata.len()
+            ));
+            if let Some(bytes) = preserved {
+                let encoded = marker_base64(&bytes);
+                if encoded.is_empty() {
+                    emit_stage0_marker(&format!("marker=preserved path={path_text} idx=0 b64="));
+                } else {
+                    for (index, chunk) in encoded
+                        .as_bytes()
+                        .chunks(MARKER_PRESERVE_B64_CHUNK)
+                        .enumerate()
+                    {
+                        let chunk = std::str::from_utf8(chunk)
+                            .map_err(|_| "base64 encoder emitted non-UTF-8".to_owned())?;
+                        emit_stage0_marker(&format!(
+                            "marker=preserved path={path_text} idx={index} b64={chunk}"
+                        ));
+                    }
+                }
+            }
+        }
+        emit_stage0_marker(&format!(
+            "marker=inventory-complete files={} truncated={}",
+            files.len(),
+            u8::from(bounds.truncated)
+        ));
+        Ok(())
+    }
+
+    fn read_token_handshake() -> Result<String> {
+        let fd = env::var(STAGE0_ACM_FD_ENV)
+            .map_err(|_| format!("{STAGE0_ACM_FD_ENV} is required for {S1B_MARK_MODE}"))?
+            .parse::<i32>()
+            .map_err(|_| format!("{STAGE0_ACM_FD_ENV} is not an integer"))?;
+        if !(0..=1024).contains(&fd) {
+            return Err(format!("{STAGE0_ACM_FD_ENV} is out of range"));
+        }
+        let line = read_stage0_acm_line(fd)?;
+        let value = line
+            .strip_prefix("TOKEN ")
+            .ok_or_else(|| "marker handshake must be TOKEN <value>".to_owned())?;
+        if !valid_s1b_marker_token(value) {
+            return Err("marker handshake token has invalid grammar".into());
+        }
+        Ok(value.to_owned())
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<Option<String>> {
+        match self {
+            Self::Disabled => Ok(None),
+            Self::Dry => {
+                let mut entries = 0usize;
+                for entry in fs::read_dir(MARKER_METADATA_ROOT).map_err(|error| {
+                    format!("cannot re-list {MARKER_METADATA_ROOT} for dry tap: {error}")
+                })? {
+                    entry.map_err(|error| {
+                        format!("cannot read {MARKER_METADATA_ROOT} dry entry: {error}")
+                    })?;
+                    entries += 1;
+                    if entries > MARKER_DRY_MAX_ENTRIES {
+                        return Err(format!(
+                            "dry top-level listing exceeds {MARKER_DRY_MAX_ENTRIES} entries"
+                        ));
+                    }
+                }
+                emit_stage0_marker(&format!("marker=dry-ok entries={entries}"));
+                Ok(Some(format!("S1B DRY {entries}")))
+            }
+            Self::Mark { token, written } if !*written => {
+                Self::write_marker(token)?;
+                *written = true;
+                Ok(Some(token.clone()))
+            }
+            Self::Mark { token, .. } => {
+                let readback = read_stage0_marker_bytes()
+                    .map_err(|error| format!("cannot re-read {MARKER_FILE}: {error}"))?;
+                if !marker_readback_matches(token, &readback) {
+                    return Err("subsequent marker re-read differs from held token".into());
+                }
+                emit_stage0_marker(&format!("marker=reread token={token}"));
+                Ok(Some(token.clone()))
+            }
+            Self::Readmark => {
+                let readback = read_stage0_marker_bytes()
+                    .map_err(|error| format!("cannot read {MARKER_FILE}: {error}"))?;
+                let token = sanitize_marker_text(&readback);
+                emit_stage0_marker(&format!("marker=readmark token={token}"));
+                Ok(Some(token))
+            }
+        }
+    }
+
+    fn write_marker(token: &str) -> Result<()> {
+        let d6_dir = Path::new(MARKER_D6_DIR);
+        match fs::symlink_metadata(d6_dir) {
+            Ok(metadata) if metadata.file_type().is_dir() => {}
+            Ok(_) => return Err(format!("{MARKER_D6_DIR} is not a real directory")),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let mut builder = fs::DirBuilder::new();
+                builder.mode(0o755);
+                builder
+                    .create(d6_dir)
+                    .map_err(|error| format!("cannot create {MARKER_D6_DIR}: {error}"))?;
+                fs::set_permissions(d6_dir, fs::Permissions::from_mode(0o755))
+                    .map_err(|error| format!("cannot set {MARKER_D6_DIR} mode 0755: {error}"))?;
+            }
+            Err(error) => return Err(format!("cannot stat {MARKER_D6_DIR}: {error}")),
+        }
+
+        let expected = format!("{token}\n").into_bytes();
+        let mut tmp = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o644)
+            .custom_flags(MARKER_OPEN_NOFOLLOW)
+            .open(MARKER_TMP_FILE)
+            .map_err(|error| format!("cannot open {MARKER_TMP_FILE}: {error}"))?;
+        tmp.write_all(&expected)
+            .map_err(|error| format!("cannot write {MARKER_TMP_FILE}: {error}"))?;
+        tmp.sync_all()
+            .map_err(|error| format!("cannot fsync {MARKER_TMP_FILE}: {error}"))?;
+        drop(tmp);
+        fs::rename(MARKER_TMP_FILE, MARKER_FILE).map_err(|error| {
+            format!("cannot rename {MARKER_TMP_FILE} to {MARKER_FILE}: {error}")
+        })?;
+        fs::File::open(d6_dir)
+            .and_then(|directory| directory.sync_all())
+            .map_err(|error| format!("cannot fsync {MARKER_D6_DIR}: {error}"))?;
+        marker_sync();
+        fs::write("/proc/sys/vm/drop_caches", b"3")
+            .map_err(|error| format!("cannot drop page cache: {error}"))?;
+        let readback = read_stage0_marker_bytes()
+            .map_err(|error| format!("cannot read back {MARKER_FILE}: {error}"))?;
+        if !marker_readback_matches(token, &readback) {
+            emit_stage0_marker("marker=readback-mismatch");
+            let cleanup = marker_a8_cleanup();
+            emit_stage0_marker(&format!("marker=a8-cleanup result={cleanup}"));
+            return Err("marker readback mismatch after drop_caches (A8)".into());
+        }
+        emit_stage0_marker(&format!(
+            "marker=written token={token} fsync=file+dir sync=1 drop_caches=1 reread=match"
+        ));
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn decode_proc_mount_field(value: &str) -> Result<String> {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if bytes[index] == b'\\' && index + 3 < bytes.len() {
+            let digits = &bytes[index + 1..index + 4];
+            if digits.iter().all(|byte| (b'0'..=b'7').contains(byte)) {
+                decoded.push((digits[0] - b'0') * 64 + (digits[1] - b'0') * 8 + digits[2] - b'0');
+                index += 4;
+                continue;
+            }
+        }
+        decoded.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8(decoded).map_err(|_| "/proc/mounts field is not UTF-8".to_owned())
+}
+
+#[cfg(target_os = "linux")]
+#[repr(C)]
+struct MarkerLinuxStatfs {
+    filesystem_type: std::os::raw::c_long,
+    block_size: std::os::raw::c_long,
+    blocks: std::os::raw::c_long,
+    blocks_free: std::os::raw::c_long,
+    blocks_available: std::os::raw::c_long,
+    files: std::os::raw::c_long,
+    files_free: std::os::raw::c_long,
+    filesystem_id: [std::os::raw::c_int; 2],
+    name_length: std::os::raw::c_long,
+    fragment_size: std::os::raw::c_long,
+    flags: std::os::raw::c_long,
+    spare: [std::os::raw::c_long; 4],
+}
+
+#[cfg(target_os = "linux")]
+fn marker_statfs_budget(path: &Path) -> Result<(u64, u64)> {
+    unsafe extern "C" {
+        fn statfs(
+            path: *const std::os::raw::c_char,
+            output: *mut MarkerLinuxStatfs,
+        ) -> std::os::raw::c_int;
+    }
+
+    let path_c = std::ffi::CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| format!("statfs path contains NUL: {}", path.display()))?;
+    let mut output = std::mem::MaybeUninit::<MarkerLinuxStatfs>::uninit();
+    // SAFETY: path_c is NUL-terminated and output points to writable storage
+    // with the Linux 64-bit statfs ABI used by both stage0 targets.
+    if unsafe { statfs(path_c.as_ptr(), output.as_mut_ptr()) } != 0 {
+        return Err(format!(
+            "statfs {} failed: {}",
+            path.display(),
+            io::Error::last_os_error()
+        ));
+    }
+    // SAFETY: successful statfs initializes the complete output structure.
+    let output = unsafe { output.assume_init() };
+    if output.block_size <= 0
+        || output.blocks < 0
+        || output.blocks_free < 0
+        || output.blocks_free > output.blocks
+    {
+        return Err("statfs returned invalid metadata block accounting".into());
+    }
+    let block_size = output.block_size as u64;
+    let blocks = output.blocks as u64;
+    let blocks_free = output.blocks_free as u64;
+    let total = blocks
+        .checked_mul(block_size)
+        .ok_or_else(|| "statfs total byte count overflowed".to_owned())?;
+    let used = blocks
+        .checked_sub(blocks_free)
+        .and_then(|value| value.checked_mul(block_size))
+        .ok_or_else(|| "statfs used byte count overflowed".to_owned())?;
+    Ok((total, used))
+}
+
+#[cfg(target_os = "linux")]
+fn marker_walk_inventory(
+    directory: &Path,
+    depth: usize,
+    bounds: &mut MarkerInventoryBounds,
+    files: &mut Vec<PathBuf>,
+) -> Result<()> {
+    let entries = fs::read_dir(directory)
+        .map_err(|error| format!("cannot enumerate {}: {error}", directory.display()))?;
+    for entry in entries {
+        if bounds.exhausted {
+            return Ok(());
+        }
+        let entry =
+            entry.map_err(|error| format!("cannot enumerate {}: {error}", directory.display()))?;
+        let entry_depth = depth + 1;
+        if !bounds.admit_entry(entry_depth) {
+            continue;
+        }
+        let path = entry.path();
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("cannot stat {}: {error}", path.display()))?;
+        if metadata.is_file() {
+            files.push(path);
+        } else if metadata.is_dir() {
+            if entry_depth < bounds.max_depth {
+                marker_walk_inventory(&path, entry_depth, bounds, files)?;
+            } else {
+                let mut deeper = fs::read_dir(&path)
+                    .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?;
+                if let Some(entry) = deeper.next() {
+                    entry.map_err(|error| {
+                        format!(
+                            "cannot inspect deeper entry under {}: {error}",
+                            path.display()
+                        )
+                    })?;
+                    bounds.note_deeper_entry();
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn marker_inventory_path(path: &Path) -> Result<String> {
+    let value = path
+        .to_str()
+        .ok_or_else(|| format!("inventory path is not UTF-8: {}", path.display()))?;
+    if !value.starts_with("/expose-metadata/")
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && byte != b'=')
+    {
+        return Err(format!("inventory path is not marker-safe: {value:?}"));
+    }
+    Ok(value.to_owned())
+}
+
+#[cfg(target_os = "linux")]
+fn marker_hash_and_preserve(path: &Path, expected_size: u64) -> Result<(String, Option<Vec<u8>>)> {
+    let mut file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(MARKER_OPEN_NOFOLLOW)
+        .open(path)
+        .map_err(|error| format!("cannot open inventory file {}: {error}", path.display()))?;
+    let opened = file
+        .metadata()
+        .map_err(|error| format!("cannot stat inventory file {}: {error}", path.display()))?;
+    if !opened.is_file() || opened.len() != expected_size {
+        return Err(format!(
+            "inventory file {} changed while opening",
+            path.display()
+        ));
+    }
+    if expected_size <= MARKER_PRESERVE_MAX_BYTES {
+        let mut bytes = Vec::with_capacity(expected_size as usize);
+        file.read_to_end(&mut bytes)
+            .map_err(|error| format!("cannot read inventory file {}: {error}", path.display()))?;
+        if bytes.len() as u64 != expected_size {
+            return Err(format!(
+                "inventory file {} changed size while hashing",
+                path.display()
+            ));
+        }
+        return Ok((hex_digest(Sha256::digest(&bytes)), Some(bytes)));
+    }
+
+    let mut hasher = Sha256::new();
+    let mut read_bytes = 0u64;
+    let mut buffer = [0u8; 8192];
+    loop {
+        let count = file
+            .read(&mut buffer)
+            .map_err(|error| format!("cannot hash inventory file {}: {error}", path.display()))?;
+        if count == 0 {
+            break;
+        }
+        hasher.update(&buffer[..count]);
+        read_bytes = read_bytes
+            .checked_add(count as u64)
+            .ok_or_else(|| "inventory byte count overflowed".to_owned())?;
+    }
+    if read_bytes != expected_size {
+        return Err(format!(
+            "inventory file {} changed size while hashing",
+            path.display()
+        ));
+    }
+    Ok((hex_digest(hasher.finalize()), None))
+}
+
+#[cfg(target_os = "linux")]
+fn marker_base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut output = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0];
+        let second = chunk.get(1).copied().unwrap_or(0);
+        let third = chunk.get(2).copied().unwrap_or(0);
+        output.push(ALPHABET[(first >> 2) as usize] as char);
+        output.push(ALPHABET[(((first & 0x03) << 4) | (second >> 4)) as usize] as char);
+        output.push(if chunk.len() >= 2 {
+            ALPHABET[(((second & 0x0f) << 2) | (third >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        output.push(if chunk.len() == 3 {
+            ALPHABET[(third & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    output
+}
+
+#[cfg(target_os = "linux")]
+fn read_stage0_acm_line(fd: i32) -> Result<String> {
+    #[repr(C)]
+    struct PollFd {
+        fd: std::os::raw::c_int,
+        events: std::os::raw::c_short,
+        revents: std::os::raw::c_short,
+    }
+    unsafe extern "C" {
+        fn poll(
+            fds: *mut PollFd,
+            count: usize,
+            timeout_ms: std::os::raw::c_int,
+        ) -> std::os::raw::c_int;
+        fn read(fd: std::os::raw::c_int, bytes: *mut std::ffi::c_void, count: usize) -> isize;
+    }
+    const POLLIN: i16 = 0x0001;
+    const POLLERR: i16 = 0x0008;
+    const POLLHUP: i16 = 0x0010;
+    const POLLNVAL: i16 = 0x0020;
+
+    let deadline = Instant::now()
+        .checked_add(Duration::from_secs(MARKER_TOKEN_WAIT_SECONDS))
+        .ok_or_else(|| "marker token deadline overflowed".to_owned())?;
+    let mut line = Vec::new();
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("marker token handshake timed out".into());
+        }
+        let timeout_ms = remaining.as_millis().clamp(1, i32::MAX as u128) as i32;
+        let mut poll_fd = PollFd {
+            fd,
+            events: POLLIN,
+            revents: 0,
+        };
+        // SAFETY: poll_fd is valid writable storage for one descriptor.
+        let polled = unsafe { poll(&mut poll_fd, 1, timeout_ms) };
+        if polled < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(format!("cannot poll marker ACM fd: {error}"));
+        }
+        if polled == 0 {
+            return Err("marker token handshake timed out".into());
+        }
+        if poll_fd.revents & (POLLERR | POLLHUP | POLLNVAL) != 0 && poll_fd.revents & POLLIN == 0 {
+            return Err(format!(
+                "marker ACM fd poll failed revents=0x{:x}",
+                poll_fd.revents
+            ));
+        }
+        let mut byte = 0u8;
+        // SAFETY: byte is valid writable storage for one byte and fd remains
+        // owned by the payload parent.
+        let count = unsafe { read(fd, (&mut byte as *mut u8).cast(), 1) };
+        if count < 0 {
+            let error = io::Error::last_os_error();
+            if matches!(
+                error.kind(),
+                io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
+            ) {
+                continue;
+            }
+            return Err(format!("cannot read marker ACM fd: {error}"));
+        }
+        if count == 0 {
+            return Err("marker ACM fd reached EOF before token".into());
+        }
+        if byte == b'\n' {
+            break;
+        }
+        line.push(byte);
+        if line.len() > MARKER_TOKEN_LINE_MAX_BYTES {
+            return Err(format!(
+                "marker token line exceeds {MARKER_TOKEN_LINE_MAX_BYTES} bytes"
+            ));
+        }
+    }
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    String::from_utf8(line).map_err(|_| "marker token line is not UTF-8".to_owned())
+}
+
+#[cfg(target_os = "linux")]
+fn read_stage0_file_bytes(path: &Path, max_bytes: usize) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(MARKER_OPEN_NOFOLLOW)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{} is not a real regular file", path.display()),
+        ));
+    }
+    file.take(max_bytes as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > max_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{} exceeds {max_bytes} bytes", path.display()),
+        ));
+    }
+    Ok(bytes)
+}
+
+#[cfg(target_os = "linux")]
+fn read_stage0_marker_bytes() -> io::Result<Vec<u8>> {
+    let path = Path::new(MARKER_FILE);
+    read_stage0_file_bytes(path, MARKER_FILE_MAX_BYTES)
+}
+
+#[cfg(target_os = "linux")]
+fn sanitize_marker_text(bytes: &[u8]) -> String {
+    let mut end = bytes.len();
+    if end > 0 && bytes[end - 1] == b'\n' {
+        end -= 1;
+        if end > 0 && bytes[end - 1] == b'\r' {
+            end -= 1;
+        }
+    }
+    bytes[..end]
+        .iter()
+        .take(64)
+        .map(|byte| {
+            if (b' '..=b'~').contains(byte) {
+                *byte as char
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn marker_sync() {
+    unsafe extern "C" {
+        fn sync();
+    }
+    // SAFETY: sync has no arguments and flushes filesystem state globally.
+    unsafe { sync() };
+}
+
+#[cfg(target_os = "linux")]
+fn marker_a8_cleanup() -> &'static str {
+    let mut failed = false;
+    for path in [MARKER_FILE, MARKER_TMP_FILE] {
+        if let Err(error) = fs::remove_file(path) {
+            if error.kind() != io::ErrorKind::NotFound {
+                failed = true;
+            }
+        }
+    }
+    if failed {
+        "failed"
+    } else {
+        "ok"
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn read_stage0_sysfs_u32(path: &Path, label: &str) -> Result<u32> {
     fs::read_to_string(path)
@@ -1871,6 +2696,21 @@ impl Stage0Glyph {
 
     fn report(&self) -> Value {
         json!({"mode": "off", "status": "disabled"})
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+#[derive(Debug)]
+struct Stage0Marker;
+
+#[cfg(not(target_os = "linux"))]
+impl Stage0Marker {
+    fn prepare(_stage0_noncredit: bool) -> Result<Self> {
+        Ok(Self)
+    }
+
+    fn pulse_after_commit(&mut self) -> Result<Option<String>> {
+        Ok(None)
     }
 }
 
@@ -2120,6 +2960,94 @@ fn stage0_frame_with_done(source: &Frame, enabled: bool) -> Frame {
         }
     }
     frame
+}
+
+// The S1b status strip is composed by the host beside the existing DONE
+// control. It is not inserted into Exact's scene or semantics and therefore
+// cannot be mistaken for another Exact-produced handler.
+// @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — the
+// owner reads the ACM-bound token from the built-in panel in Exposure Sans.
+fn stage0_overlay_marker_strip(
+    source: &Frame,
+    text: Option<&str>,
+    text_rasterizer: TextRasterizer,
+) -> Result<Frame> {
+    let Some(text) = text else {
+        return Ok(source.clone());
+    };
+    if text.chars().count() > 64
+        || !text
+            .chars()
+            .all(|character| character.is_ascii() && !character.is_ascii_control())
+    {
+        return Err("stage0 marker strip text must be printable ASCII up to 64 characters".into());
+    }
+
+    let mut transaction = Transaction::new();
+    transaction.ops = vec![
+        Op::CreateSurface {
+            surface: SurfaceId(1),
+            rect: Rect::new(
+                0.0,
+                0.0,
+                STAGE0_MARKER_STRIP_WIDTH as f32,
+                STAGE0_MARKER_STRIP_HEIGHT as f32,
+            ),
+        },
+        Op::CreateLayer {
+            surface: SurfaceId(1),
+            layer: LayerId(1),
+            rect: Rect::new(
+                0.0,
+                0.0,
+                STAGE0_MARKER_STRIP_WIDTH as f32,
+                STAGE0_MARKER_STRIP_HEIGHT as f32,
+            ),
+            content: Content::RoundedRect {
+                fill: Color::rgb(245, 158, 11),
+                border: Some(Color::rgb(255, 255, 255)),
+                border_width: 2.0,
+                radius: 0.0,
+            },
+        },
+        Op::CreateLayer {
+            surface: SurfaceId(1),
+            layer: LayerId(2),
+            rect: Rect::new(6.0, 7.0, (STAGE0_MARKER_STRIP_WIDTH - 12) as f32, 18.0),
+            content: Content::StyledGlyphBlocks {
+                text: text.to_owned(),
+                color: Color::rgb(17, 24, 39),
+                font_size: 12.0,
+                font_weight: 700,
+            },
+        },
+    ];
+    let mut scene = Scene::new();
+    scene
+        .apply(&transaction)
+        .map_err(|error| format!("cannot compose stage0 marker strip: {error}"))?;
+    let mut renderer = HeadlessBackend::with_text_rasterizer(text_rasterizer);
+    let strip = renderer.render(
+        &scene,
+        STAGE0_MARKER_STRIP_WIDTH,
+        STAGE0_MARKER_STRIP_HEIGHT,
+    );
+    let mut frame = source.clone();
+    for row in 0..STAGE0_MARKER_STRIP_HEIGHT as usize {
+        let source_start = row * STAGE0_MARKER_STRIP_WIDTH as usize * 4;
+        let destination_start = ((STAGE0_MARKER_STRIP_Y as usize + row) * frame.width as usize
+            + STAGE0_MARKER_STRIP_X as usize)
+            * 4;
+        let bytes = STAGE0_MARKER_STRIP_WIDTH as usize * 4;
+        frame.pixels[destination_start..destination_start + bytes]
+            .copy_from_slice(&strip.pixels[source_start..source_start + bytes]);
+    }
+    #[cfg(target_os = "linux")]
+    emit_stage0_marker(&format!(
+        "marker=strip-rendered text={} owner=host",
+        compact_marker_text(text)
+    ));
+    Ok(frame)
 }
 
 fn fill_frame_rect(frame: &mut Frame, x: u32, y: u32, width: u32, height: u32, color: [u8; 4]) {
@@ -3652,6 +4580,7 @@ fn run_automated_transaction(
     }
     let mut haptic = Stage0Haptic::prepare(stage0_noncredit)?;
     let mut glyph = Stage0Glyph::prepare(stage0_noncredit)?;
+    let mut marker = Stage0Marker::prepare(stage0_noncredit)?;
     let initial_history = Vec::new();
     let initial_candidate = normalize_projection(SESSION_A_OWNER, &initial_history, &initial)?;
     if initial_candidate.projection.ownership != SESSION_A_OWNER
@@ -3910,7 +4839,10 @@ fn run_automated_transaction(
         }
         haptic.pulse_after_commit()?;
         glyph.pulse_after_commit()?;
+        let marker_strip = marker.pulse_after_commit()?;
         current_frame = stage0_frame_with_done(&update_exact_frame, stage0_noncredit);
+        current_frame =
+            stage0_overlay_marker_strip(&current_frame, marker_strip.as_deref(), text_rasterizer)?;
         if let Some(proof) = drm.as_deref_mut() {
             proof
                 .present_and_prove(&format!("count-{}", expected_state.value()), &current_frame)?;
@@ -5635,6 +6567,63 @@ fn canonical_json(value: &Value) -> Result<String> {
                 .collect::<Result<Vec<_>>>()?;
             Ok(format!("{{{}}}", members.join(",")))
         }
+    }
+}
+
+#[cfg(test)]
+mod stage0_marker_tests {
+    use super::{marker_readback_matches, valid_s1b_marker_token, MarkerInventoryBounds};
+
+    #[test]
+    fn token_validation_admits_only_the_nsilver_s1b_grammar() {
+        assert!(valid_s1b_marker_token(
+            "NSILVER-S1B-20260808T123456Z-deadbeef"
+        ));
+        assert!(!valid_s1b_marker_token(
+            "NSILVER-S1B-20260808T123456Z-DEADBEEF"
+        ));
+        assert!(!valid_s1b_marker_token(
+            "NSILVER-S1B-2026088T123456Z-deadbeef"
+        ));
+        assert!(!valid_s1b_marker_token(
+            "NSILVER-S1B-20260808T12345xZ-deadbeef"
+        ));
+        assert!(!valid_s1b_marker_token(
+            "NCLEAR-S1B-20260808T123456Z-deadbeef"
+        ));
+    }
+
+    #[test]
+    fn inventory_bounds_cap_entries_and_depth() {
+        let mut count_bound = MarkerInventoryBounds::new(2, 6);
+        assert!(count_bound.admit_entry(1));
+        assert!(count_bound.admit_entry(6));
+        assert!(!count_bound.admit_entry(1));
+        assert_eq!(count_bound.entries, 2);
+        assert!(count_bound.truncated);
+        assert!(count_bound.exhausted);
+
+        let mut depth_bound = MarkerInventoryBounds::new(512, 1);
+        assert!(!depth_bound.admit_entry(2));
+        assert_eq!(depth_bound.entries, 0);
+        assert!(depth_bound.truncated);
+        assert!(!depth_bound.exhausted);
+    }
+
+    #[test]
+    fn readback_compare_requires_exact_token_plus_newline() {
+        let token = "NSILVER-S1B-20260808T123456Z-deadbeef";
+        let exact = format!("{token}\n");
+        assert!(marker_readback_matches(token, exact.as_bytes()));
+        assert!(!marker_readback_matches(token, token.as_bytes()));
+        assert!(!marker_readback_matches(
+            token,
+            format!("{token}\r\n").as_bytes()
+        ));
+        assert!(!marker_readback_matches(
+            token,
+            b"NSILVER-S1B-20260808T123456Z-feedface\n"
+        ));
     }
 }
 
