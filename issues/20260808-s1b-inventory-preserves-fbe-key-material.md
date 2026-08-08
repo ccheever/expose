@@ -32,8 +32,42 @@ copies for sensitive subtrees** — at minimum `**/vold/**` and any
 auditable rather than silent. Consider an allowlist (only preserve the small
 `aconfig` text this lane actually cares about) rather than a denylist.
 
+## Fix landed
+
+2026-08-08: `Stage0Marker` now preserves file *content* only for paths under
+`/expose-metadata/aconfig/` (allowlist); every other path is hashed streaming
+and never read into a returned buffer, with an auditable `marker=preserve-skipped
+reason=outside-preserve-allowlist` line. Unit test
+`preserve_allowlist_covers_only_aconfig_and_never_key_paths` guards it. The
+189/190/191 triplet is rebuilt with this fix before any attended `--execute`.
+
+## Evidence scrub (what was captured, where, how handled)
+
+The base64 preserved copies were emitted only over the ACM channel into the
+build-host `acm.log` of three dry runs on the Minisforum
+(`build-machine`, `~/n-silver-s1b-7a/runs/`). No copy existed anywhere else —
+not on the phone (the dry runs wrote nothing to the device), not in the repo,
+worktree, or git history (verified: only *path-name* references appear, in this
+issue and in the fix's unit-test assertion — never key bytes).
+
+| run acm.log | total preserved lines removed | of which `vold` key files | other non-aconfig |
+| --- | --- | --- | --- |
+| `20260808T143206Z-dry` | 556 | 55 | 0 |
+| `20260808T145025Z-dry` | 573 | 60 | 2 (`bootstat`, `ota`) |
+| `20260808T145742Z-dry` | 579 | 33 | 2 (`bootstat`, `ota`) |
+
+Handled by **redaction in place**: every `marker=preserved …` line (all
+subtrees, not only vold) was deleted from those three logs and replaced with a
+single `marker=preserved-REDACTED count=N reason=fbe-key-and-other-content-scrubbed`
+line. The non-sensitive `marker=inventory path=… sha256=…` lines were retained
+(a SHA-256 of key material is not the key and remains the useful forensic
+baseline). The other dry-run logs (`132139Z`, `132520Z`, `135711Z`) and
+`last-dry-stdout.txt` contained zero preserved lines. Post-scrub sweep confirms
+no `marker=preserved` key line remains anywhere under `~/n-silver-s1b-7a/` or
+the d6-bundles.
+
 ## Status
 
-Deferred to the next stage-7a build cycle. The dry validation otherwise passed
-conclusively (see LLP 0162 §12); this must land before the write run because
-the mark snapshot would otherwise preserve the same key material.
+Fixed and scrubbed 2026-08-08. Move to `issues/closed/` once the rebuilt
+triplet's fresh dry pass confirms `marker=preserve-skipped` on the key subtree
+and preservation only of aconfig content.

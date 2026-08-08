@@ -2090,11 +2090,18 @@ impl Stage0Marker {
                 ));
             }
             let path_text = marker_inventory_path(path)?;
-            let (sha256, preserved) = marker_hash_and_preserve(path, metadata.len())?;
+            let allow_preserve = marker_path_may_preserve(&path_text);
+            let (sha256, preserved) =
+                marker_hash_and_preserve(path, metadata.len(), allow_preserve)?;
             emit_stage0_marker(&format!(
                 "marker=inventory path={path_text} size={} sha256={sha256}",
                 metadata.len()
             ));
+            if !allow_preserve {
+                emit_stage0_marker(&format!(
+                    "marker=preserve-skipped path={path_text} reason=outside-preserve-allowlist"
+                ));
+            }
             if let Some(bytes) = preserved {
                 let encoded = marker_base64(&bytes);
                 if encoded.is_empty() {
@@ -2424,8 +2431,23 @@ fn marker_inventory_path(path: &Path) -> Result<String> {
     Ok(value.to_owned())
 }
 
+// @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — the
+// reduced snapshot base64-preserves file *content* only for the allowlisted
+// evidence subtree it is actually about. Everything else is hashed streaming
+// and never read into a returned buffer, so key material under paths like
+// /expose-metadata/vold/metadata_encryption/key/ can never reach the log.
+// See issues/20260808-s1b-inventory-preserves-fbe-key-material.md.
+#[cfg(any(test, target_os = "linux"))]
+fn marker_path_may_preserve(path_text: &str) -> bool {
+    path_text.starts_with("/expose-metadata/aconfig/")
+}
+
 #[cfg(target_os = "linux")]
-fn marker_hash_and_preserve(path: &Path, expected_size: u64) -> Result<(String, Option<Vec<u8>>)> {
+fn marker_hash_and_preserve(
+    path: &Path,
+    expected_size: u64,
+    allow_preserve: bool,
+) -> Result<(String, Option<Vec<u8>>)> {
     let mut file = fs::OpenOptions::new()
         .read(true)
         .custom_flags(MARKER_OPEN_NOFOLLOW)
@@ -2440,7 +2462,7 @@ fn marker_hash_and_preserve(path: &Path, expected_size: u64) -> Result<(String, 
             path.display()
         ));
     }
-    if expected_size <= MARKER_PRESERVE_MAX_BYTES {
+    if allow_preserve && expected_size <= MARKER_PRESERVE_MAX_BYTES {
         let mut bytes = Vec::with_capacity(expected_size as usize);
         file.read_to_end(&mut bytes)
             .map_err(|error| format!("cannot read inventory file {}: {error}", path.display()))?;
@@ -7784,7 +7806,10 @@ fn canonical_json(value: &Value) -> Result<String> {
 
 #[cfg(test)]
 mod stage0_marker_tests {
-    use super::{marker_readback_matches, valid_s1b_marker_token, MarkerInventoryBounds};
+    use super::{
+        marker_path_may_preserve, marker_readback_matches, valid_s1b_marker_token,
+        MarkerInventoryBounds,
+    };
 
     #[test]
     fn token_validation_admits_only_the_nsilver_s1b_grammar() {
@@ -7802,6 +7827,23 @@ mod stage0_marker_tests {
         ));
         assert!(!valid_s1b_marker_token(
             "NCLEAR-S1B-20260808T123456Z-deadbeef"
+        ));
+    }
+
+    #[test]
+    fn preserve_allowlist_covers_only_aconfig_and_never_key_paths() {
+        assert!(marker_path_may_preserve(
+            "/expose-metadata/aconfig/boot/com.android.foo.val"
+        ));
+        assert!(marker_path_may_preserve("/expose-metadata/aconfig/maps/x.map"));
+        // Key-bearing and other subtrees must never be content-preserved.
+        assert!(!marker_path_may_preserve(
+            "/expose-metadata/vold/metadata_encryption/key/secdiscardable"
+        ));
+        assert!(!marker_path_may_preserve("/expose-metadata/d6/marker.txt"));
+        assert!(!marker_path_may_preserve("/expose-metadata/aconfig")); // no trailing slash
+        assert!(!marker_path_may_preserve(
+            "/expose-metadata/../aconfig/spoof"
         ));
     }
 

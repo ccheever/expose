@@ -1,2 +1,2 @@
 # An unadmitted selector must fail before it can become infrastructure evidence.
-run-exact-drm-touch rung7a_marker fts_ts 300 exposure-sans off off s1b-write-anywhere
+run-exact-drm-touch rung7a_marker fts_ts 300 exposure-sans off off counter s1b-write-anywhere

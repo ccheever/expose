@@ -854,6 +854,42 @@ cycles in one hour the phone's USB gadget began enumerating ttyACM
 intermittently — a host/hardware artifact, not a code defect; a fresh dry pass
 should run after a USB cooldown before the attended window.
 
+### FBE-key fix, evidence scrub, and rung-5 reconciliation (2026-08-08)
+
+- **FBE-key preservation fixed.** The reduced snapshot now content-preserves
+  only the `/expose-metadata/aconfig/` allowlist; every other path is hashed
+  streaming and never buffered, with an auditable `marker=preserve-skipped`
+  line. Guarded by a unit test. Filed and detailed in
+  `issues/20260808-s1b-inventory-preserves-fbe-key-material.md`.
+- **Evidence scrubbed.** 1,708 base64 `marker=preserved` lines (148 of them
+  vold key files) were redacted in place from three build-host `acm.log`
+  files; the SHA-256 inventory lines were retained. No copy existed on the
+  phone, in the repo, worktree, or git history (only path-name references do).
+  Full accounting in the issue.
+- **run_target / marker_mode collision reconciled.** Merged main (`0ce2018`)
+  landed both rung-5's `run_target` and this Plan's `marker_mode` at argv[6].
+  They now occupy distinct positions: **argv[6] = run_target** (`counter` /
+  `direct-scroll`, the scene selector) and **argv[7] = marker_mode**
+  (`off` / `s1b-*`). direct-scroll stays scene-only (no haptic/glyph/marker);
+  the marker path rides only the counter scene. Both rc recipe families, the
+  gen_registry enum_args for both positions, the fixtures, the tests, and
+  commands.json were updated; stage0-check is 39/39.
+- **Exact pin moved to `24c65ab5`.** rung-5's DirectScroll host code (now in
+  merged main's `main.rs`) references Exact symbols that exist only at
+  `24c65ab5`+, so the whole main lineage — including this triplet — builds
+  against `24c65ab5` rather than the older `fc8775a9`.
+
+> **Rung-5 rebase flag:** rung-5's image 188 was built self-consistently from
+> its own branch and its zero-input validation is unaffected. But any *future*
+> scroll image built from `main` uses this argv layout and the `24c65ab5`
+> Exact pin — the rung-5 build script/runner pins must be rebased before
+> image 189+ of that lineage.
+
+The reconciled-main triplet (repo `518c77e`) is rebuilt and staged:
+`189-dry` `fbe5dba6…`, `190-mark` `0ef0cf29…`, `191-readmark` `2e4b0073…`,
+gate `3eeea717…`, tool `77298dc8…`. A fresh dry pass on a rested USB (per the
+gate at the top of the attended checklist) still gates the attended `--execute`.
+
 ### Original implementation notes
 
 - **Image numbering deviation.** §5.1 said "image 188"; the rung-5 scroll
