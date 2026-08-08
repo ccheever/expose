@@ -6,7 +6,7 @@
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
 **Revised:** 2026-08-08 (rungs 3 and 4 complete attended; rung-1 construction retired; next focus rungs 5–7)
-**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
+**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
 
@@ -468,6 +468,15 @@ fallback; Clear approved `metadata` as the D6 target; the first destructive
 write and readback passed for the rootfs seed. S1 remains incomplete until a
 marker is written and read back from a visible Expose shell after reboot and a
 physical power cycle.
+
+The concrete procedure is drafted in
+[LLP 0162](./0162-nothing-s1b-cold-boot-persistence-procedure.plan.md)
+(`Draft`, awaiting owner review). It splits this rung into stage 7a — the
+metadata-only S1b persistence proof from a `fastboot boot`-supplied image,
+which is what the existing authorizations cover — and stage 7b, the `boot_a`
+install that actually removes the tether, which it does not authorize. It
+recommends N-SILVER as the first unit and records the contradictions it found
+among the governing documents.
 
 ### 8. Measured 120 Hz interaction
 
