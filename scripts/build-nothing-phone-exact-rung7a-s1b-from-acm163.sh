@@ -245,11 +245,14 @@ integration_manifest_sha256="$(
         awk '{ print $1 }'
 )"
 
+# The Exact host validates this marker with deny_unknown_fields as a
+# fail-closed claim-ceiling declaration, so it must carry exactly the known
+# schema — the S1b marker mode travels via EXPOSE_MARKER_MODE (from the rc arg),
+# and the variant/identity is recorded separately in s1b-build-identity.txt.
 jq -cn \
     --arg artifact_name "${OUTPUT_LABEL}-noncredit-diagnostic" \
     --arg manifest_sha256 "$integration_manifest_sha256" \
     --arg module_manifest_sha256 "$module_list_sha256" \
-    --arg marker_mode "$MARKER_MODE" \
     '{
         archive_installed_build_relation: "mismatch-acknowledged",
         artifact_name: $artifact_name,
@@ -264,8 +267,6 @@ jq -cn \
         module_load_manifest_sha256: $module_manifest_sha256,
         module_load_ordered_count: 171,
         module_sig_protect: false,
-        s1b_marker_mode: $marker_mode,
-        s1b_stage: "7a",
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 chmod 0644 "$NEW_ROOT/expose-noncredit-image.json"
