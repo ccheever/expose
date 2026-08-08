@@ -2431,7 +2431,6 @@ fn marker_inventory_path(path: &Path) -> Result<String> {
     Ok(value.to_owned())
 }
 
-#[cfg(target_os = "linux")]
 // @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — the
 // reduced snapshot base64-preserves file *content* only for the allowlisted
 // evidence subtree it is actually about. Everything else is hashed streaming
