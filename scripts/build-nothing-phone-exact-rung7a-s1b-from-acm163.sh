@@ -59,8 +59,8 @@ TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846
 # (was fc8775a9; main.rs references direct-scroll symbols that only exist at
 # 24c65ab5+). tool = expose-tool.c built with aarch64-linux-gnu-gcc 13.3.0
 # -static -Os -s -Wall -Wextra.
-EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-3eeea7178b5d392927ff18fa9f05eed68133910b60a9daf18e09f92c4c39bbfc}"
-EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-77298dc85e3deb122444b5d20bd7eed272a874611a84c1363cb3b03a2460b980}"
+EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-6b1c4eea41ba8be5aa1e9a0ca47fc6578d0397e83d7018d9ac2fadd62b7ee6a0}"
+EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-8ed399b4c7b39bfee24f4b42065ebdda359a917ec66f0d8e7be7dbe09a75393c}"
 
 EXPOSE_INIT_TAG="exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}"
 OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}}"

@@ -25,31 +25,53 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Pinned 2026-08-08 from the reconciled-main triplet (repo commit 518c77e):
-# FBE-key preservation restricted to the aconfig allowlist, and the
-# run_target/marker_mode argv collision resolved (marker rides argv[7]).
-# Built against Exact 24c65ab5 (the shared main pin). The runner refuses any
-# other bytes.
-DRY_IMAGE_SHA256="fbe5dba60b2bb83398bcb5a9d0247c08e09739bd3dc51930199cf75f00820012"
-MARK_IMAGE_SHA256="0ef0cf2923f1ee78c65ecde817523cb69136196e62f470a92c585a2aee0552ff"
-READMARK_IMAGE_SHA256="2e4b0073fc3b9c49861dd6713815d4feebf51d28676584b8b58dde9d002a51d7"
+# Pinned 2026-08-08 from the mount-fixed triplet (repo commit ae1fd39): dry and
+# mark now share the identical rw-capable mount path (mount-block-ro →
+# remount-path-rw), fixing the EBUSY the fresh rw mount hit against stage0's ro
+# hold of the metadata device. Built against Exact 24c65ab5. Refuses any other
+# bytes.
+DRY_IMAGE_SHA256="490f24c7827f9f89335dce8b3aede3c6ccc45cc99b30d51ed994ebc4e2b05648"
+MARK_IMAGE_SHA256="5d727700cfd7204fdef794f18d8dd6a41e6fef8ee62af2be74e9a1f5e5d5197a"
+READMARK_IMAGE_SHA256="72beabefd9e21d85cb5bfc835dc69cd376d855b6bb5624266576cc3aec6c3667"
 
 DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
 MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
 READMARK_IMAGE="$RUN_ROOT/191-readmark/boot.img"
 
 ACM_PID=""
+# Set to 1 once an image has been temp-booted, so cleanup knows the phone may
+# be off in fastboot and must be recovered. Cleared after a clean stock return.
+SESSION_ACTIVE=0
 
 die() {
     echo "ERROR: $*" >&2
     exit 1
 }
 
+# Bounded, ACM-INDEPENDENT recovery: never depends on the serial console, never
+# loops unbounded. If the phone is in fastboot, reboot it; then wait a bounded
+# time for stock. Used by cleanup so a mid-session failure cannot strand the
+# phone in fastboot or spin.
+recover_phone_bounded() {
+    for _ in $(seq 1 20); do
+        [ "$(adb -s "$SERIAL" get-state 2>/dev/null || true)" = "device" ] && return 0
+        if serialpinned_fastboot_present; then
+            fastboot -s "$SERIAL" reboot >/dev/null 2>&1 || true
+        fi
+        sleep 3
+    done
+    return 0
+}
+
 cleanup() {
-    if [ -n "$ACM_PID" ]; then
-        kill "$ACM_PID" 2>/dev/null || true
-        wait "$ACM_PID" 2>/dev/null || true
+    stop_acm_capture
+    if [ "$SESSION_ACTIVE" = "1" ]; then
+        echo "cleanup: session was active — attempting bounded phone recovery" >&2
+        recover_phone_bounded
     fi
+    # Releasing fd 9 (the flock) happens automatically when this process exits;
+    # the ACM capture child does not inherit it (see start_acm_capture), so no
+    # background process is left holding the lock.
 }
 trap cleanup EXIT
 
@@ -70,6 +92,9 @@ serialpinned_fastboot_present() {
 }
 
 enter_fastboot() {
+    # From here on the phone may be off in the bootloader, so a failure must
+    # trigger bounded recovery in cleanup.
+    SESSION_ACTIVE=1
     adb -s "$SERIAL" reboot bootloader
     for _ in $(seq 1 30); do
         serialpinned_fastboot_present && return 0
@@ -95,32 +120,60 @@ fastboot_baseline_checks() {
     fi
 }
 
-# Proven image-185 pattern: keep re-opening ttyACM across the whole session
-# (the Nothing USB gadget can take well over a minute to enumerate, and it
-# re-enumerates across the internal reboots), recording the live device path.
+# ACM capture is BEST-EFFORT evidence only; recovery never depends on it.
+# Hardening over the earlier version:
+#  - `exec 9>&-` closes the flock fd in the child, so a lingering capture can
+#    never hold N-SILVER's lock after the main runner exits.
+#  - writes straight to acm.log (no `tee` process substitution — that tee also
+#    inherited the lock fd and corrupted the runner's own stdout).
+#  - a bounded consecutive-failure give-up: if the port keeps failing to open
+#    (e.g. `/dev/ttyACM0: Permission denied` under USB flakiness), it stops
+#    trying instead of spinning for the whole window.
 start_acm_capture() {
     local evdir="$1"
     (
+        exec 9>&-
         deadline=$((SECONDS + 620))
-        active=""
+        consecutive_fail=0
         while [ "$SECONDS" -lt "$deadline" ]; do
+            progressed=0
             for device in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
-                if [ -e "$device" ] && [ "$device" != "$active" ]; then
-                    active="$device"
-                    echo "$device" >"$evdir/acm-device.txt"
-                    echo "event=acm_open device=$device timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
-                    timeout 600 stdbuf -o0 cat "$device" || true
-                    active=""
+                [ -e "$device" ] || continue
+                echo "$device" >"$evdir/acm-device.txt"
+                echo "event=acm_open device=$device"
+                started=$SECONDS
+                # A live port blocks here until the phone reboots/closes it; a
+                # dead or permission-denied port returns almost instantly.
+                timeout 600 stdbuf -o0 cat "$device" 2>/dev/null || true
+                if [ $((SECONDS - started)) -ge 3 ]; then
+                    progressed=1
                 fi
             done
+            if [ "$progressed" = "1" ]; then
+                consecutive_fail=0
+            else
+                consecutive_fail=$((consecutive_fail + 1))
+                if [ "$consecutive_fail" -ge 30 ]; then
+                    echo "event=acm_giving_up reason=port-unreadable consecutive_fail=$consecutive_fail"
+                    break
+                fi
+            fi
             sleep 1
         done
-    ) > >(stdbuf -o0 tee "$evdir/acm.log") 2>&1 &
+    ) >"$evdir/acm.log" 2>&1 &
     ACM_PID="$!"
 }
 
 stop_acm_capture() {
+    [ -n "$ACM_PID" ] || return 0
     kill "$ACM_PID" 2>/dev/null || true
+    # Give it a moment, then hard-kill the subshell and any transient `cat`.
+    for _ in 1 2 3; do
+        kill -0 "$ACM_PID" 2>/dev/null || break
+        sleep 1
+    done
+    kill -9 "$ACM_PID" 2>/dev/null || true
+    pkill -9 -P "$ACM_PID" 2>/dev/null || true
     wait "$ACM_PID" 2>/dev/null || true
     ACM_PID=""
 }
@@ -175,6 +228,8 @@ back_to_stock() {
     build="$(adb -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r')"
     [ "$build" = "$EXPECTED_BUILD" ] ||
         die "A10: stock Android did not return cleanly (build='$build') — stop and report"
+    # Phone is confirmed back on stock; cleanup no longer needs to recover it.
+    SESSION_ACTIVE=0
 }
 
 adb_baseline() {

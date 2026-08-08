@@ -1924,8 +1924,10 @@ impl Stage0MarkerMode {
         }
     }
 
+    // @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — dry
+    // exercises the exact rw-capable mount path used by mark, with zero write.
     fn requires_rw(self) -> bool {
-        self == Self::Mark
+        matches!(self, Self::Mark | Self::Dry)
     }
 }
 
