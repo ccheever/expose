@@ -5,6 +5,19 @@ criterion (LLP 0162 §8.5 A0–A11); this page is only what the owner does and
 decides. The session also bundles the N-CLEAR display discriminator (owner
 decision Q6).
 
+## Gates before this window can be scheduled
+
+Two items the arm-only dry run surfaced (LLP 0162 §12) must clear first:
+
+- [ ] **FBE-key preservation fix landed and images rebuilt.** The reduced
+      snapshot base64-copies `/expose-metadata/vold/` key material into the
+      evidence log; the mark image writes the same way pre-write. Fix per
+      `issues/20260808-s1b-inventory-preserves-fbe-key-material.md`, rebuild
+      the 189/190/191 triplet, re-pin the runner SHAs.
+- [ ] **A fresh dry pass on a rested USB.** The phone's ttyACM enumeration got
+      flaky after ~10 boot cycles in an hour. Re-run `--dry-run` after a USB
+      cooldown and confirm `dry-result.txt` = PASS before `--execute`.
+
 ## Before anything runs
 
 - [ ] **Final Q5/P7 confirmation (owner speaks it):** "Nothing I care about
