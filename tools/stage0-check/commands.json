@@ -1477,14 +1477,15 @@
           3,
           4,
           5,
-          6
+          6,
+          7
         ]
       },
       "dest_arg": null,
       "dest_kind": "write",
       "hidden_dest": true,
       "length_arg": null,
-      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph modes add volatile device mutation",
+      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema",
       "numeric_args": [
         2
       ],

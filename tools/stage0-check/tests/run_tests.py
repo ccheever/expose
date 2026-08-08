@@ -54,6 +54,16 @@ def main():
     check("all commands classified (102)", len(registry["commands"]) == 102,
           "got %d" % len(registry["commands"]))
 
+    scroll_command = registry["commands"]["run-exact-drm-touch"]
+    check("direct-scroll selector arity is admitted",
+          7 in scroll_command["arity"]["values"], str(scroll_command["arity"]))
+    scroll_recipe = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
+        "expose-rung5-n-silver-scroll-target.rc")
+    scroll_manifest = validate.validate_recipe(scroll_recipe, registry, dispatch)
+    check("rung5 direct-scroll recipe parses clean", not scroll_manifest["errors"],
+          str(scroll_manifest["errors"]))
+
     m = run_fixture("ok_noncredit_module_list.rc", registry, dispatch)
     check("noncredit module-list command parses clean", not m["errors"],
           str(m["errors"]))
@@ -152,6 +162,9 @@ def main():
         ('strncmp(exec_line, "optional:", 9)', "item 3 optional: prefix parse"),
         ("event=payload_write_denied", "item 7 destination-denied kmsg event"),
         ("stage0_write_destination_allowed", "item 7 allowlist guard"),
+        ('strcmp(run_target, "direct-scroll")', "direct-scroll closed selector"),
+        ('setenv("EXPOSE_RUN_TARGET", run_target, 1)', "direct-scroll environment admission"),
+        ("reason=run_target_combination", "direct-scroll mode-combination rejection"),
         ("realpath(path, resolved)", "item 7 symlink-safe resolution"),
     ]:
         check("C runner contains %s" % label, marker in csrc, marker)

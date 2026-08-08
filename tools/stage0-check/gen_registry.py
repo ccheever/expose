@@ -101,7 +101,7 @@ ANN = {
         "risk": RT,
         "numeric_args": [2],
         "hidden_dest": True,
-        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph modes add volatile device mutation",
+        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema",
     },
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2, 4]},

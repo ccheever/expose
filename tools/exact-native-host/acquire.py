@@ -29,9 +29,9 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, MutableMapping, Sequence
 
 
-EXACT_COMMIT = "fc8775a9a5abed8cbcb9a64b2d4803f8cfe8ff4f"
-EXACT_TREE = "f900cd86e9e8c70bef8492fb87b2315133ec6b77"
-EXACT_LOCK_SHA256 = "ec48cfd16127ace3b26941df636e4989a74d123723ddea64071ffffd45117b6f"
+EXACT_COMMIT = "24c65ab5b6775602ecf82e17f579dc6d31ba0be5"
+EXACT_TREE = "60da1de494778bcf510c41031884afe017237f16"
+EXACT_LOCK_SHA256 = "028d06abfa481e63baad9ac0d473bf3f9bda488332363c7c24d6696090362ed3"
 TAFFY_TREE = "27e0fb66d1710e895e9fe730d0bda9b8868a1a45"
 
 FORMAT_GRAPH = "exact-native-resolved-graph-v1"

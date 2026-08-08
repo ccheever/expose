@@ -244,6 +244,15 @@ impl ScrollAdapter {
         self.visible.as_ref().map(|visible| &visible.scene)
     }
 
+    /// Inspect the exact staged scene for DRM composition before publication.
+    /// The stage token remains required for the later atomic visibility edge.
+    pub fn staged_scene(&self, token: &ScrollStageToken) -> Option<&Scene> {
+        self.pending
+            .as_ref()
+            .filter(|pending| pending.token == *token && token.ownership == self.ownership)
+            .map(|pending| &pending.visible.scene)
+    }
+
     pub fn visible_semantics(&self) -> Option<&SemanticsTree> {
         self.visible.as_ref().map(|visible| &visible.semantics)
     }
@@ -523,6 +532,16 @@ impl ScrollAdapter {
         if pending.interaction.is_some() {
             self.action = None;
         }
+        Ok(())
+    }
+
+    /// Cancel host pointer capture only after the external producer has shut
+    /// down. This does not manufacture an Exact Up action.
+    pub fn cancel_drag_after_external_shutdown(&mut self) -> Result<(), AdapterError> {
+        if self.lifecycle != Lifecycle::Active || self.pending.is_some() || self.action.is_some() {
+            return self.reject(AdapterError::TeardownBlocked);
+        }
+        self.drag = None;
         Ok(())
     }
 
