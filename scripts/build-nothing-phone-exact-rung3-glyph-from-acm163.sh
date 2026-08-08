@@ -22,11 +22,12 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 EXPOSE_INIT_TAG="exactphone-n-silver-glyph-matrix-from-acm163-187"
-# PIN-BUMP REQUIRED before build: compile expose-init with the image-187 tag.
-EXPOSE_INIT_SHA256="14fac4a6b1a950fdb767d590189af0988bedc4aabaeb413d2a170b4938064f01"
-# PIN-BUMP REQUIRED before build: compile the updated Exact native host with
-# Rust 1.93.1 static aarch64-unknown-linux-musl against immutable Exact fc8775a9.
-EXACT_HOST_SHA256="dc5ea0a708a1a64e0e2816dbe7a6b79bb58799845813c5c824201a6d675ed8e9"
+# expose-init compiled from the acm-163 source with the image-187 tag
+# (aarch64-linux-gnu-gcc 13.3.0 on expose-builder-nothing).
+EXPOSE_INIT_SHA256="84b0913f4374cb6e754426a8d6807f1cb671a16f8a970404690176aacaf54ed1"
+# Exact native host with the as-found Glyph arming contract, Rust 1.93.1
+# static aarch64-unknown-linux-musl against immutable Exact fc8775a9.
+EXACT_HOST_SHA256="ed90c0f1cd1d5d779ce3ebb604b92ffad0c399824b90de360bf6406c3d287943"
 # expose-tool is unchanged from image 186.
 EXPOSE_TOOL_SHA256="34b38cedb2a3e193913ccd603c74788254bdd7c0a2a9e1d0f0cc5c7b6d29f873"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
