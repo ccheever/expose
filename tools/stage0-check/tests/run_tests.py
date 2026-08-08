@@ -66,6 +66,22 @@ def main():
     check("ok_readonly max risk == read_only", m["max_risk_class"] == "read_only",
           m["max_risk_class"])
 
+    # -- stage 7a: fixed marker selector and persistent classification --------
+    m = run_fixture("ok_s1b_marker_mode.rc", registry, dispatch)
+    check("S1b marker seven-argument form parses clean", not m["errors"],
+          str(m["errors"]))
+    check("S1b marker runner is classified for persistent writes",
+          m["max_risk_class"] == "persistent_filesystem_write",
+          m["max_risk_class"])
+    admitted = registry["commands"]["run-exact-drm-touch"]["enum_args"]["6"]
+    check("registry carries the exact S1b marker allowlist",
+          admitted == ["off", "s1b-dry", "s1b-mark", "s1b-readmark"],
+          repr(admitted))
+
+    m = run_fixture("bad_s1b_marker_mode.rc", registry, dispatch)
+    check("unadmitted S1b marker mode rejected",
+          has_error(m, "not in the fixed allowlist"), str(m["errors"]))
+
     # -- item 1: truncated / over-length line ---------------------------------
     m = run_fixture("truncated_line.rc", registry, dispatch)
     check("over-length line rejected", has_error(m, "exceeds parser buffer"),
@@ -153,6 +169,7 @@ def main():
         ("event=payload_write_denied", "item 7 destination-denied kmsg event"),
         ("stage0_write_destination_allowed", "item 7 allowlist guard"),
         ("realpath(path, resolved)", "item 7 symlink-safe resolution"),
+        ("EXPOSE_MARKER_MODE", "stage 7a marker environment guard"),
     ]:
         check("C runner contains %s" % label, marker in csrc, marker)
 

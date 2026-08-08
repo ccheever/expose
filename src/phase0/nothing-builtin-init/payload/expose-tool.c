@@ -5503,6 +5503,7 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
         unsigned int timeout_seconds, const char *touch_name,
         const char *touch_wait_seconds, const char *text_rasterizer,
         const char *haptic_mode, const char *glyph_mode,
+        const char *marker_mode,
         struct expose_child_outcome *outcome) {
     pid_t pid;
     int stdout_fd = -1;
@@ -5586,7 +5587,7 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                 _exit(126);
             }
             (void)unsetenv("EXPOSE_HAPTIC_MODE");
-            if (haptic_mode != 0 &&
+            if (haptic_mode != 0 && strcmp(haptic_mode, "off") != 0 &&
                     setenv("EXPOSE_HAPTIC_MODE", haptic_mode, 1) != 0) {
                 dprintf(STDERR_FILENO,
                     "stage0 Exact haptic environment failed errno=%d\n",
@@ -5594,10 +5595,18 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                 _exit(126);
             }
             (void)unsetenv("EXPOSE_GLYPH_MODE");
-            if (glyph_mode != 0 &&
+            if (glyph_mode != 0 && strcmp(glyph_mode, "off") != 0 &&
                     setenv("EXPOSE_GLYPH_MODE", glyph_mode, 1) != 0) {
                 dprintf(STDERR_FILENO,
                     "stage0 Exact glyph environment failed errno=%d\n",
+                    errno);
+                _exit(126);
+            }
+            (void)unsetenv("EXPOSE_MARKER_MODE");
+            if (marker_mode != 0 && strcmp(marker_mode, "off") != 0 &&
+                    setenv("EXPOSE_MARKER_MODE", marker_mode, 1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 Exact marker environment failed errno=%d\n",
                     errno);
                 _exit(126);
             }
@@ -5667,6 +5676,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     const char *text_rasterizer = argc >= 4 ? argv[3] : 0;
     const char *haptic_mode = argc >= 5 ? argv[4] : 0;
     const char *glyph_mode = argc >= 6 ? argv[5] : 0;
+    const char *marker_mode = argc >= 7 ? argv[6] : 0;
     size_t touch_wait;
     char touch_wait_text[32];
     char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
@@ -5717,6 +5727,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     // @ref LLP 0157#1-tappable-counter-with-haptic-feedback — the bounded
     // stock-generated RTP backend is a distinct attended discriminator.
     if (haptic_mode != 0 &&
+            strcmp(haptic_mode, "off") != 0 &&
             strcmp(haptic_mode, "qpnp-vibrator-ldo") != 0 &&
             strcmp(haptic_mode, "rt6010-stock-config") != 0 &&
             strcmp(haptic_mode, "rt6010-stock-rtp") != 0) {
@@ -5726,24 +5737,49 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     }
     // @ref LLP 0157#3-glyph — the fixed AW20144 selector is the only Glyph
     // capability admitted through the stage0 recipe language.
-    if (glyph_mode != 0 && strcmp(glyph_mode, "glyph-aw20144") != 0) {
+    if (glyph_mode != 0 && strcmp(glyph_mode, "off") != 0 &&
+            strcmp(glyph_mode, "glyph-aw20144") != 0) {
         kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=glyph_mode",
             line_number);
         return -1;
     }
-    kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
-        line_number, label, touch_name, touch_wait,
-        text_rasterizer != 0 ? text_rasterizer : "default",
-        haptic_mode != 0 ? haptic_mode : "off",
-        glyph_mode != 0 ? glyph_mode : "off");
-    payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
-        label, touch_name, touch_wait,
-        text_rasterizer != 0 ? text_rasterizer : "default",
-        haptic_mode != 0 ? haptic_mode : "off",
-        glyph_mode != 0 ? glyph_mode : "off");
+    // @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline - the
+    // optional fixed marker selector is the only
+    // route from an authenticated Exact tap to the stage 7a persistence code.
+    if (marker_mode != 0 && strcmp(marker_mode, "off") != 0 &&
+            strcmp(marker_mode, "s1b-dry") != 0 &&
+            strcmp(marker_mode, "s1b-mark") != 0 &&
+            strcmp(marker_mode, "s1b-readmark") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=marker_mode",
+            line_number);
+        return -1;
+    }
+    if (marker_mode == 0) {
+        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
+            line_number, label, touch_name, touch_wait,
+            text_rasterizer != 0 ? text_rasterizer : "default",
+            haptic_mode != 0 ? haptic_mode : "off",
+            glyph_mode != 0 ? glyph_mode : "off");
+        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s",
+            label, touch_name, touch_wait,
+            text_rasterizer != 0 ? text_rasterizer : "default",
+            haptic_mode != 0 ? haptic_mode : "off",
+            glyph_mode != 0 ? glyph_mode : "off");
+    } else {
+        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s marker_mode=%s",
+            line_number, label, touch_name, touch_wait,
+            text_rasterizer != 0 ? text_rasterizer : "default",
+            haptic_mode != 0 ? haptic_mode : "off",
+            glyph_mode != 0 ? glyph_mode : "off", marker_mode);
+        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s marker_mode=%s",
+            label, touch_name, touch_wait,
+            text_rasterizer != 0 ? text_rasterizer : "default",
+            haptic_mode != 0 ? haptic_mode : "off",
+            glyph_mode != 0 ? glyph_mode : "off", marker_mode);
+    }
 
     if (run_bounded_stage0_program(drm_probe, probe_argv, profile_path,
-                probe_stderr, 20, 0, 0, 0, 0, 0, &probe_outcome) != 0 ||
+                probe_stderr, 20, 0, 0, 0, 0, 0, 0, &probe_outcome) != 0 ||
             stat(profile_path, &profile_stat) != 0 ||
             !S_ISREG(profile_stat.st_mode) || profile_stat.st_size == 0) {
         kmsgf("event=payload_drm_probe_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
@@ -5761,6 +5797,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     if (run_bounded_stage0_program(exact_host, exact_argv, exact_output,
                 exact_output, (unsigned int)(touch_wait + 150), touch_name,
                 touch_wait_text, text_rasterizer, haptic_mode, glyph_mode,
+                marker_mode,
                 &exact_outcome) != 0) {
         kmsgf("event=payload_exact_drm_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
             line_number, label, exact_outcome.timed_out,
@@ -22265,7 +22302,7 @@ static int run_command(int line_number, char *line) {
         return cmd_wait_path_required(line_number, argv);
     }
     if (strcmp(command, "run-exact-drm-touch") == 0 &&
-            (argc == 3 || argc == 4 || argc == 5 || argc == 6)) {
+            (argc == 3 || argc == 4 || argc == 5 || argc == 6 || argc == 7)) {
         return cmd_run_exact_drm_touch(line_number, argc, argv);
     }
     if (strcmp(command, "create-rt6010-richtap-node") == 0 && argc == 1) {
