@@ -139,7 +139,7 @@ person in the room sees.
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up — **complete 2026-08-08** | Nothing's Glyph visibly lights, then returns to off | complete | routine + attended run |
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
-| 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
+| 5 | Direct-manipulation scroll | A list continuously follows a held finger | image 188 validated zero-input; one attended run | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
 | 7 | Cold boot and persistent rootfs | Power on reaches Expose without the tether and state survives | — | **LLP 0120 S1b; owner-authorized flash** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | week | routine + attended run |
@@ -434,6 +434,20 @@ The physical oracle is simple: while the finger moves, the list follows it in
 the same direction without jumps or disappearing. The machine chain must bind
 each projection to live ABS_MT input; replayed coordinates or a host animation
 do not complete the rung.
+
+**Machinery staged 2026-08-08.** The merged host foundation (pointer capture,
+`ScrollAdapter`, coalescing) is wired through stage0 as
+`EXPOSE_RUN_TARGET=direct-scroll`: the Exact external worker serves the real
+`exact.native.direct-scroll` producer on the `fc8775a9` streaming lineage
+(pin `24c65ab5b6`), every Down/Moved/Up dispatch is bound to the Exact-issued
+handler with receipt and host-sequence cross-checks, and per-action
+frame-latency plus a session summary satisfy the telemetry requirement.
+ACM-163-derived image 188 (`6507b0e8...`) armed the scroll scene on N-SILVER
+in a zero-input validation — `scroll=armed items=8`, five-minute genuine
+`fts_ts` wait, zero accepted events, orderly stock return. The rung awaits
+one attended drag session
+(`/home/ccheever/n-silver-scroll-188/run-attended.sh`). See
+`docs/exact-drm-pixel-runs/20260808T164834Z-n-silver-direct-scroll-zero-input.md`.
 
 ### 6. Fling physics
 
