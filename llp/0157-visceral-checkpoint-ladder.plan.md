@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-07 (rung 3 unblocked: exact Glyph module found locally, image 186 staged)
+**Revised:** 2026-08-08 (rung 4 complete: reproduced build confirmed attended; rung-1 construction retired)
 **Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -131,7 +131,7 @@ person in the room sees.
 | 1b | It clicks back — **complete 2026-08-07** | Device buzzes on the same tap | complete | routine + attended run |
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up | Nothing's Glyph visibly lights, then returns to off | staged (image 186); one attended run | routine + attended run |
-| 4 | Reproducible known-good build | A clean pinned build boots and repeats tap, text, and haptic proof | days | routine + attended spot-check |
+| 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
 | 7 | Cold boot and persistent rootfs | Power on reaches Expose without the tether and state survives | — | **LLP 0120 S1b; owner-authorized flash** |
@@ -375,6 +375,25 @@ one. Each exercised hardware boundary must use exact-build inputs or preserve
 an explicit mismatch and noncredit claim ceiling. It does not require solving
 every future module before later rungs may start.
 
+**Rung 4 completed 2026-08-08.** Two corrections and one confirmation closed
+it. First, the failure framing was wrong: the rung-1 kernel unpacks its
+initramfs correctly under QEMU on a Hetzner builder — the unpack runs on an
+async kernel thread while init continues concurrently, so the phone log ending
+at the unpack banner never localized the fault (the leading remaining suspect
+is the 727-character kernel command line versus the known-good 288). Second,
+the rung-1 construction path was explicitly retired rather than fixed; see
+`issues/20260807-rung4-initramfs-regression.md`. The replacement is the pinned,
+byte-reproducible ACM-163-derived path in
+`docs/nothing-acm163-reproducible-build.runbook.md`, which required fixing two
+real nondeterminism sources (locale-dependent manifest sort order and an
+ephemeral module-signing key, now pinned). The hardware-proven image-185
+artifact was rebuilt bit-for-bit on a different machine, and the attended
+spot-check then booted that reproduced artifact on N-SILVER: 21 genuine taps,
+Exposure Sans text, and a felt RT6010 pulse per tap, owner-observed. See
+`docs/exact-drm-pixel-runs/20260808T001422Z-n-silver-acm163-reproduced-build-attended-spotcheck.md`.
+The module-archive mismatch remains an acknowledged claim ceiling — now stable
+and auditable, not resolved.
+
 ### 5. Direct-manipulation scroll
 
 A tap proves discrete input. This rung proves continuous interaction: a list
@@ -594,8 +613,11 @@ authority for a physical action.
 
 ## Open questions
 
-1. Should the rung-1 initramfs construction be fixed, or explicitly retired in
-   favor of a clean, pinned ACM-163-derived path?
+1. ~~Should the rung-1 initramfs construction be fixed, or explicitly retired
+   in favor of a clean, pinned ACM-163-derived path?~~ Resolved 2026-08-08:
+   retired, and the "dies unpacking initramfs" premise was itself a
+   misdiagnosis (see the rung-4 note and
+   `issues/20260807-rung4-initramfs-regression.md`).
 2. ~~Where can the exact `2601281407` `leds-aw20144.ko` be acquired and
    packaged for the bounded Glyph run?~~ Resolved 2026-08-07: it was already
    present in the local `vendor_dlkm` recovery archive, manifest-verified, and
