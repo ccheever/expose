@@ -177,6 +177,10 @@ const MARKER_TOKEN_LINE_MAX_BYTES: usize = 128;
 const MARKER_FILE_MAX_BYTES: usize = 4096;
 #[cfg(target_os = "linux")]
 const MARKER_DRY_MAX_ENTRIES: usize = 512;
+// A7 free-space floor: the write is tiny, but a metadata partition with less
+// than this free must fail closed rather than risk an ENOSPC mid-write.
+#[cfg(target_os = "linux")]
+const MARKER_MIN_FREE_BYTES: u64 = 256 * 1024;
 #[cfg(target_os = "linux")]
 const MARKER_OPEN_NOFOLLOW: i32 = 0x0002_0000;
 // @ref LLP 0157#2-real-text — the stage0 phone composition is deliberately
@@ -1982,14 +1986,27 @@ impl Stage0Marker {
         Ok(())
     }
 
+    // @ref LLP 0162#71-where-state-lands — the 25% budget bounds *Expose's own*
+    // `/expose-metadata/d6/` footprint, not the whole partition. Stock Android's
+    // pre-existing metadata (FBE handles, aconfig, apex data) legitimately fills
+    // most of the 64 MiB partition and must not gate the write. A7 therefore
+    // measures the d6 subtree we own and additionally requires a free-space
+    // floor so a genuinely full partition still fails closed.
     fn emit_budget() -> Result<()> {
-        let (total_bytes, used_bytes) = marker_statfs_budget(Path::new(MARKER_METADATA_ROOT))?;
+        let (total_bytes, used_bytes, free_bytes) =
+            marker_statfs_budget(Path::new(MARKER_METADATA_ROOT))?;
+        let d6_bytes = marker_dir_size(Path::new(MARKER_D6_DIR))?;
         emit_stage0_marker(&format!(
-            "marker=budget total_bytes={total_bytes} used_bytes={used_bytes}"
+            "marker=budget total_bytes={total_bytes} used_bytes={used_bytes} free_bytes={free_bytes} d6_bytes={d6_bytes}"
         ));
-        if total_bytes == 0 || used_bytes > total_bytes / 4 {
+        if total_bytes == 0 || d6_bytes > total_bytes / 4 {
             return Err(format!(
-                "metadata budget A7 exceeded: used_bytes={used_bytes} total_bytes={total_bytes}"
+                "metadata budget A7 exceeded: d6_bytes={d6_bytes} total_bytes={total_bytes}"
+            ));
+        }
+        if free_bytes < MARKER_MIN_FREE_BYTES {
+            return Err(format!(
+                "metadata partition has insufficient free space: free_bytes={free_bytes} floor={MARKER_MIN_FREE_BYTES}"
             ));
         }
         Ok(())
@@ -2201,8 +2218,9 @@ struct MarkerLinuxStatfs {
     spare: [std::os::raw::c_long; 4],
 }
 
+/// Returns `(total_bytes, used_bytes, free_bytes)` for the filesystem at `path`.
 #[cfg(target_os = "linux")]
-fn marker_statfs_budget(path: &Path) -> Result<(u64, u64)> {
+fn marker_statfs_budget(path: &Path) -> Result<(u64, u64, u64)> {
     unsafe extern "C" {
         fn statfs(
             path: *const std::os::raw::c_char,
@@ -2241,7 +2259,50 @@ fn marker_statfs_budget(path: &Path) -> Result<(u64, u64)> {
         .checked_sub(blocks_free)
         .and_then(|value| value.checked_mul(block_size))
         .ok_or_else(|| "statfs used byte count overflowed".to_owned())?;
-    Ok((total, used))
+    let free = blocks_free
+        .checked_mul(block_size)
+        .ok_or_else(|| "statfs free byte count overflowed".to_owned())?;
+    Ok((total, used, free))
+}
+
+// Sum the byte size of the files under `dir` (the Expose-owned d6 subtree),
+// bounded by the same entry/depth caps as the inventory walk. A missing
+// directory is zero bytes. Symlinks are not followed.
+#[cfg(target_os = "linux")]
+fn marker_dir_size(dir: &Path) -> Result<u64> {
+    let mut bounds =
+        MarkerInventoryBounds::new(MARKER_INVENTORY_MAX_ENTRIES, MARKER_INVENTORY_MAX_DEPTH);
+    marker_dir_size_walk(dir, 0, &mut bounds)
+}
+
+#[cfg(target_os = "linux")]
+fn marker_dir_size_walk(dir: &Path, depth: usize, bounds: &mut MarkerInventoryBounds) -> Result<u64> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(format!("cannot enumerate {}: {error}", dir.display())),
+    };
+    let mut total = 0u64;
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("cannot read d6 entry: {error}"))?;
+        if !bounds.admit_entry(depth) {
+            return Err("d6 subtree exceeds the bounded entry/depth caps".into());
+        }
+        let metadata = entry
+            .path()
+            .symlink_metadata()
+            .map_err(|error| format!("cannot stat d6 entry: {error}"))?;
+        let file_type = metadata.file_type();
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
+            total = total.saturating_add(marker_dir_size_walk(&entry.path(), depth + 1, bounds)?);
+        } else if file_type.is_file() {
+            total = total.saturating_add(metadata.len());
+        }
+    }
+    Ok(total)
 }
 
 #[cfg(target_os = "linux")]
