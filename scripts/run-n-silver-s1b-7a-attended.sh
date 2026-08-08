@@ -212,15 +212,21 @@ case "$mode" in
     ret="$(wait_session_return)"
     echo "returned_via=$ret" >"$EV/session-return.txt"
     stop_acm_capture
-    back_to_stock
+    # The verdict is the captured evidence, not the return bookkeeping. Judge the
+    # acm.log markers first and record the result, THEN return to stock — a
+    # fragile return should not erase a validation the evidence already proves.
     grep -Fq "marker=inventory-complete" "$EV/acm.log" ||
         die "dry run did not complete the metadata inventory (A4/A5 — investigate before any write)"
     grep -Fq "marker=budget" "$EV/acm.log" ||
         die "dry run did not report the budget check"
     grep -Fq "text=rasterizer-selected" "$EV/acm.log" ||
         die "A6 signal missing: rasterizer marker absent — panel path suspect"
+    grep -Fq "execution=stage0-noncredit result=passed" "$EV/acm.log" ||
+        die "dry run did not reach a clean stage0 exit"
     echo "PASS" >"$EV/dry-result.txt"
     echo "dry run PASSED. P1/P2/P3 evidence: $EV"
+    back_to_stock
+    echo "N-SILVER returned to stock."
     ;;
 --execute)
     require_pinned mark "$MARK_IMAGE_SHA256"
