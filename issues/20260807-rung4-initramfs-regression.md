@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-07
 **Lane:** N-SILVER, stage0 noncredit diagnostic
-**Status:** open — decision recorded, attended spot-check outstanding
+**Status:** open — decision recorded; attended spot-check passed 2026-08-08 (rung 4 complete); items 2–4 below remain
 **Related:** LLP 0157 rung 4 and open question 1,
 [`docs/nothing-rung1-boot-failure-investigation.md`](../docs/nothing-rung1-boot-failure-investigation.md),
 [`docs/nothing-acm163-reproducible-build.runbook.md`](../docs/nothing-acm163-reproducible-build.runbook.md)
@@ -267,10 +267,10 @@ Neither was modified.
 
 ## Next actions
 
-1. Attended spot-check: boot the reproduced `17c5c941…` on N-SILVER and repeat
-   one genuine tap, Exposure Sans text, and one felt RT6010 pulse. It is
-   byte-identical to the image that already produced all three, so this is
-   confirmation, not experiment — but rung 4 is not complete without it.
+1. ~~Attended spot-check: boot the reproduced `17c5c941…` on N-SILVER and
+   repeat one genuine tap, Exposure Sans text, and one felt RT6010 pulse.~~
+   Done 2026-08-08T00:14:22Z — 21 taps, owner-observed; see
+   `docs/exact-drm-pixel-runs/20260808T001422Z-n-silver-acm163-reproduced-build-attended-spotcheck.md`.
 2. Rebuild the rung-1 payload through the pinned path with the short command
    line. Retirement and diagnosis in one artifact.
 3. Decide where the acm-163 `.config` and `abi_symbollist.raw` permanently live.

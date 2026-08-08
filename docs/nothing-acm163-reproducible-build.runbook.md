@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-07
 **Lane:** N-SILVER, stage0 noncredit diagnostic
-**Status:** the reproduction is proven; the phone spot-check is outstanding.
+**Status:** the reproduction is proven and the attended phone spot-check passed 2026-08-08 (rung 4 complete).
 
 This is the pinned construction path for the Nothing 4a Pro developer images
 that have actually booted — the lineage that carried rung 1 (tap), rung 2
@@ -237,10 +237,9 @@ ccheever@91.98.185.209:/home/ccheever/expose-build/probes/nothing-4a-pro/bootimg
 Copy it to the host that physically owns N-SILVER and verify its SHA-256 there
 before booting; builds never run on the phone-owning host.
 
-The reproduction is a machine result. It has not yet been booted. The attended
-spot-check is to `fastboot boot` the reproduced
-`17c5c9410e67e8b5ffea165c7a5bcefcf5906b123f5630908c8f63d837cdf816` on N-SILVER
-and repeat one genuine `fts_ts` tap, Exposure Sans text, and one felt RT6010
-pulse. Because the artifact is byte-identical to the image that already
-produced all three on 2026-08-07, that run is a confirmation, not a new
-experiment — but the rung is not complete without it.
+The attended spot-check completed 2026-08-08T00:14:22Z: the reproduced
+`17c5c9410e67e8b5ffea165c7a5bcefcf5906b123f5630908c8f63d837cdf816` was
+`fastboot boot`ed on N-SILVER and repeated 21 genuine `fts_ts` taps on
+Exposure Sans text with a felt RT6010 pulse per tap, owner-observed. Rung 4 is
+complete. See
+`docs/exact-drm-pixel-runs/20260808T001422Z-n-silver-acm163-reproduced-build-attended-spotcheck.md`.
