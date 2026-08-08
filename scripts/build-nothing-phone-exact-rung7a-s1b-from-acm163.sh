@@ -51,13 +51,16 @@ TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846
 
 # Pinned by the pin step after the first verified build; overridable for that
 # first build only via EXPOSE_S1B_ALLOW_UNPINNED=1.
-# Pinned 2026-08-08 from the first verified Builder-3 build of the stage 7a
-# triplet (repo commit e3ec965): gate = musl static host built on the
-# Minisforum (cargo 1.93.1 + zig 0.13 shim, -C link-self-contained=no, no
-# PT_INTERP) against immutable Exact fc8775a9; tool = expose-tool.c built with
-# aarch64-linux-gnu-gcc 13.3.0 -static -Os -s -Wall -Wextra.
-EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-c8a2e437c0a6ed2f13982e39a67b60667423c4eca0ad4493a7d7e836b57df3af}"
-EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-047f0dd5c19c19ca3e2572f31ac121038cd37fea50bcef219fccf85f6625f17f}"
+# Pinned 2026-08-08 from the reconciled-main build of the stage 7a triplet
+# (FBE-key preservation fix + run_target/marker_mode argv-position reconcile).
+# gate = musl static host (cargo 1.93.1 + zig 0.13 shim, -C link-self-contained=no,
+# no PT_INTERP) built on the Minisforum against Exact 24c65ab5 — the pin the
+# whole main lineage now shares after rung-5's DirectScroll host code merged
+# (was fc8775a9; main.rs references direct-scroll symbols that only exist at
+# 24c65ab5+). tool = expose-tool.c built with aarch64-linux-gnu-gcc 13.3.0
+# -static -Os -s -Wall -Wextra.
+EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-3eeea7178b5d392927ff18fa9f05eed68133910b60a9daf18e09f92c4c39bbfc}"
+EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-77298dc85e3deb122444b5d20bd7eed272a874611a84c1363cb3b03a2460b980}"
 
 EXPOSE_INIT_TAG="exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}"
 OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}}"
