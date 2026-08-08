@@ -57,12 +57,18 @@ def main():
     scroll_command = registry["commands"]["run-exact-drm-touch"]
     check("direct-scroll selector arity is admitted",
           7 in scroll_command["arity"]["values"], str(scroll_command["arity"]))
+    check("s1b marker eight-argument arity is admitted",
+          8 in scroll_command["arity"]["values"], str(scroll_command["arity"]))
     scroll_recipe = os.path.join(
         validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
         "expose-rung5-n-silver-scroll-target.rc")
     scroll_manifest = validate.validate_recipe(scroll_recipe, registry, dispatch)
     check("rung5 direct-scroll recipe parses clean", not scroll_manifest["errors"],
           str(scroll_manifest["errors"]))
+    run_target_admitted = scroll_command["enum_args"]["6"]
+    check("registry carries the run_target scene allowlist at argv[6]",
+          run_target_admitted == ["counter", "direct-scroll"],
+          repr(run_target_admitted))
 
     m = run_fixture("ok_noncredit_module_list.rc", registry, dispatch)
     check("noncredit module-list command parses clean", not m["errors"],
@@ -78,13 +84,13 @@ def main():
 
     # -- stage 7a: fixed marker selector and persistent classification --------
     m = run_fixture("ok_s1b_marker_mode.rc", registry, dispatch)
-    check("S1b marker seven-argument form parses clean", not m["errors"],
+    check("S1b marker eight-argument form parses clean", not m["errors"],
           str(m["errors"]))
     check("S1b marker runner is classified for persistent writes",
           m["max_risk_class"] == "persistent_filesystem_write",
           m["max_risk_class"])
-    admitted = registry["commands"]["run-exact-drm-touch"]["enum_args"]["6"]
-    check("registry carries the exact S1b marker allowlist",
+    admitted = registry["commands"]["run-exact-drm-touch"]["enum_args"]["7"]
+    check("registry carries the exact S1b marker allowlist at argv[7]",
           admitted == ["off", "s1b-dry", "s1b-mark", "s1b-readmark"],
           repr(admitted))
 

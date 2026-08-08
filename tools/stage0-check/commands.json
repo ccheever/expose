@@ -1478,7 +1478,8 @@
           4,
           5,
           6,
-          7
+          7,
+          8
         ]
       },
       "dest_arg": null,
@@ -1499,6 +1500,10 @@
           "glyph-aw20144"
         ],
         "6": [
+          "counter",
+          "direct-scroll"
+        ],
+        "7": [
           "off",
           "s1b-dry",
           "s1b-mark",
@@ -1507,7 +1512,7 @@
       },
       "hidden_dest": true,
       "length_arg": null,
-      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, and direct-scroll target selectors remain closed-schema; the optional fixed marker mode can durably replace /expose-metadata/d6/marker.txt",
+      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph selectors plus the scene selector (argv[6]: counter/direct-scroll) and the fixed marker mode (argv[7]) remain closed-schema; the marker mode can durably replace /expose-metadata/d6/marker.txt and rides only on the counter scene",
       "numeric_args": [
         2
       ],
