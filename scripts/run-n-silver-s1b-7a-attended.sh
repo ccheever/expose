@@ -25,11 +25,12 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Pinned 2026-08-08 from the Builder-3 build of the corrected-marker triplet
-# (repo commit 044a1807). The runner refuses to run against any other bytes.
-DRY_IMAGE_SHA256="f4a00e8866dc3a45b54207f6fc7124ba7ab02ab7cfc7084368c4ad8c2c8cb12d"
-MARK_IMAGE_SHA256="7f34890369c10e1bb5bb6ca475d5e15d45da0195377b02309d2eceb6073cc144"
-READMARK_IMAGE_SHA256="e0fc4f9e1f019ccb392a53a84862c593e30bf79abeee46893a06225d99421517"
+# Pinned 2026-08-08 from the Builder-3 build of the corrected-marker,
+# fixed-A7-budget triplet (repo commit da53772). The runner refuses to run
+# against any other bytes.
+DRY_IMAGE_SHA256="f8fd864240fcb5d9d6786c49ea0670383a366ebc359f1f0c4ac4b062cfb314ec"
+MARK_IMAGE_SHA256="606d4ea7b017f518bc10027276ce172999f338183096fa92f4966f3e5bd1a952"
+READMARK_IMAGE_SHA256="313e98fb76c336b8aa02de2da2d213077f9a0cbeb0c567502882f1d58dc24e36"
 
 DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
 MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
