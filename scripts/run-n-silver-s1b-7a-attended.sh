@@ -1,0 +1,298 @@
+#!/bin/bash
+# Expose OS - N-SILVER stage 7a S1b persistence session (LLP 0162, Accepted 7a).
+#
+# @ref LLP 0162#64-stage-7a--ordered-steps — this runner is that section as
+# executable steps: dry run (read-only) is a separate subcommand from the
+# attended write/reboot/power-cycle sequence, and the twelve §8.5 abort
+# criteria are hard stops, not warnings.
+# @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — the
+# run-unique token is generated here, recorded before boot, delivered over ACM
+# (pinned images cannot carry it and the bootloader ignores --cmdline), and
+# must round-trip through the on-panel render and the owner's report.
+#
+# Usage:
+#   run-n-silver-s1b-7a-attended.sh --dry-run    # unattended-eligible, no write
+#   run-n-silver-s1b-7a-attended.sh --execute    # attended; requires a passed dry run
+
+set -euo pipefail
+
+SERIAL="00339362A000940"
+EXPECTED_PRODUCT="FroggerPro"
+EXPECTED_BUILD="2601281407"
+EXPECTED_SLOT="_a"
+RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-silver-s1b-7a}"
+LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
+BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+
+# Pinned by the build step; the runner refuses placeholders.
+DRY_IMAGE_SHA256="@PIN_DRY_SHA256@"
+MARK_IMAGE_SHA256="@PIN_MARK_SHA256@"
+READMARK_IMAGE_SHA256="@PIN_READMARK_SHA256@"
+
+DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
+MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
+READMARK_IMAGE="$RUN_ROOT/191-readmark/boot.img"
+
+ACM_PID=""
+
+die() {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+cleanup() {
+    if [ -n "$ACM_PID" ]; then
+        kill "$ACM_PID" 2>/dev/null || true
+        wait "$ACM_PID" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+require_pinned() {
+    case "$2" in
+        @PIN_*) die "$1 image SHA-256 is not pinned yet — run the build/pin step first" ;;
+    esac
+}
+
+verify_image() {
+    [ -f "$1" ] || die "missing image: $1"
+    [ "$(sha256sum "$1" | awk '{ print $1 }')" = "$2" ] ||
+        die "image SHA-256 mismatch for $1"
+}
+
+serialpinned_fastboot_present() {
+    fastboot devices | awk -v serial="$SERIAL" '$1 == serial { found = 1 } END { exit !found }'
+}
+
+enter_fastboot() {
+    adb -s "$SERIAL" reboot bootloader
+    for _ in $(seq 1 30); do
+        serialpinned_fastboot_present && return 0
+        sleep 2
+    done
+    die "N-SILVER did not enter fastboot"
+}
+
+# A1/A2/A3 plus P1 capture. $1 = evidence dir.
+fastboot_baseline_checks() {
+    fastboot -s "$SERIAL" getvar all >"$1/getvar-all.txt" 2>&1
+    grep -Eq "partition-size:metadata_(a|b)" "$1/getvar-all.txt" &&
+        die "A1: slot-suffixed metadata exists — target-decision premise wrong for this unit"
+    grep -q "partition-size:metadata" "$1/getvar-all.txt" ||
+        die "A1: no metadata partition reported"
+    grep -q "current-slot: *${EXPECTED_SLOT}" "$1/getvar-all.txt" ||
+        die "A2: current slot is not ${EXPECTED_SLOT} — unit state drifted"
+    if grep -q "green\|yellow\|red" <(grep -i "verified" "$1/getvar-all.txt") 2>/dev/null; then
+        grep -qi "orange" "$1/getvar-all.txt" ||
+            die "A3: verified-boot state is not orange"
+    fi
+}
+
+start_acm_capture() {
+    (
+        for _ in $(seq 1 60); do
+            for device in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+                if [ -e "$device" ]; then
+                    echo "event=acm_open device=$device timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+                    echo "$device" >"$1/acm-device.txt"
+                    stdbuf -o0 cat "$device"
+                    exit 0
+                fi
+            done
+            sleep 1
+        done
+        echo "event=acm_never_appeared"
+    ) > >(stdbuf -o0 tee "$1/acm.log") 2>&1 &
+    ACM_PID="$!"
+}
+
+stop_acm_capture() {
+    kill "$ACM_PID" 2>/dev/null || true
+    wait "$ACM_PID" 2>/dev/null || true
+    ACM_PID=""
+}
+
+wait_session_return() {
+    for _ in $(seq 1 120); do
+        serialpinned_fastboot_present && { echo fastboot; return 0; }
+        adb devices | awk -v serial="$SERIAL" '$1 == serial && $2 == "device" { found = 1 } END { exit !found }' &&
+            { echo adb; return 0; }
+        sleep 5
+    done
+    echo none
+}
+
+back_to_stock() {
+    if [ "$(wait_session_return)" = "fastboot" ]; then
+        fastboot -s "$SERIAL" reboot >/dev/null 2>&1 || true
+    fi
+    for _ in $(seq 1 60); do
+        state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+        [ "$state" = "1" ] && break
+        sleep 5
+    done
+    build="$(adb -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r')"
+    [ "$build" = "$EXPECTED_BUILD" ] ||
+        die "A10: stock Android did not return cleanly (build='$build') — stop and report"
+}
+
+adb_baseline() {
+    {
+        echo "timestamp_utc=$(date -u +%Y%m%dT%H%M%SZ)"
+        echo "serial=$SERIAL"
+        echo "product=$(adb -s "$SERIAL" shell getprop ro.product.device | tr -d '\r')"
+        echo "build=$(adb -s "$SERIAL" shell getprop ro.build.version.incremental | tr -d '\r')"
+        echo "fingerprint=$(adb -s "$SERIAL" shell getprop ro.build.fingerprint | tr -d '\r')"
+        echo "boot_completed=$(adb -s "$SERIAL" shell getprop sys.boot_completed | tr -d '\r')"
+        echo "slot=$(adb -s "$SERIAL" shell getprop ro.boot.slot_suffix | tr -d '\r')"
+    } >"$1"
+    grep -q "product=$EXPECTED_PRODUCT" "$1" || die "unexpected product"
+    grep -q "build=$EXPECTED_BUILD" "$1" || die "unexpected installed build"
+}
+
+mode="${1:-}"
+command -v adb >/dev/null 2>&1 || die "adb is unavailable"
+command -v fastboot >/dev/null 2>&1 || die "fastboot is unavailable"
+command -v flock >/dev/null 2>&1 || die "flock is unavailable"
+
+exec 9>"$LOCK_PATH"
+flock -n 9 || die "another session owns N-SILVER"
+
+case "$mode" in
+--dry-run)
+    require_pinned dry "$DRY_IMAGE_SHA256"
+    verify_image "$DRY_IMAGE" "$DRY_IMAGE_SHA256"
+    EV="$RUN_ROOT/runs/$STAMP-dry"
+    mkdir -p "$EV"
+    adb_baseline "$EV/prewrite-getprop.txt"
+    enter_fastboot
+    fastboot_baseline_checks "$EV"
+    start_acm_capture "$EV"
+    fastboot -s "$SERIAL" boot "$DRY_IMAGE" >"$EV/fastboot-boot.txt" 2>&1
+    echo "dry run booted — no input required; waiting for session end..."
+    ret="$(wait_session_return)"
+    echo "returned_via=$ret" >"$EV/session-return.txt"
+    stop_acm_capture
+    back_to_stock
+    grep -Fq "marker=inventory-complete" "$EV/acm.log" ||
+        die "dry run did not complete the metadata inventory (A4/A5 — investigate before any write)"
+    grep -Fq "marker=budget" "$EV/acm.log" ||
+        die "dry run did not report the budget check"
+    grep -Fq "text=rasterizer-selected" "$EV/acm.log" ||
+        die "A6 signal missing: rasterizer marker absent — panel path suspect"
+    echo "PASS" >"$EV/dry-result.txt"
+    echo "dry run PASSED. P1/P2/P3 evidence: $EV"
+    ;;
+--execute)
+    require_pinned mark "$MARK_IMAGE_SHA256"
+    require_pinned readmark "$READMARK_IMAGE_SHA256"
+    verify_image "$MARK_IMAGE" "$MARK_IMAGE_SHA256"
+    verify_image "$READMARK_IMAGE" "$READMARK_IMAGE_SHA256"
+    last_dry="$(ls -d "$RUN_ROOT"/runs/*-dry 2>/dev/null | tail -1)"
+    [ -n "$last_dry" ] && [ -f "$last_dry/dry-result.txt" ] ||
+        die "no passed dry run on record — run --dry-run first (LLP 0162 §6.4 step 2)"
+
+    BUNDLE="$BUNDLE_ROOT/$STAMP-n-silver-s1b"
+    mkdir -p "$BUNDLE"/{00-plan,01-prewrite,02-image,04-write,05-reboot,06-powercycle,07-postwrite,08-result}
+    cp -r "$last_dry" "$BUNDLE/03-dryrun"
+
+    TOKEN="NSILVER-S1B-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx4 /dev/urandom | tr -d ' \n')"
+    {
+        echo "token=$TOKEN"
+        echo "llp_0162_commit=$(git -C "$(dirname "$0")/.." rev-parse HEAD 2>/dev/null || echo unavailable)"
+        echo "mark_image_sha256=$MARK_IMAGE_SHA256"
+        echo "readmark_image_sha256=$READMARK_IMAGE_SHA256"
+        echo "recovery_route=delete-d6-from-stage0; fallback fastboot erase metadata (UNEXERCISED, P4); service tool per LLP 0113 with Flash Userdata unchecked; EDL is stop-and-report only"
+    } >"$BUNDLE/00-plan/run-capsule.txt"
+    echo "run token (also shown on the phone after your tap): $TOKEN"
+
+    adb_baseline "$BUNDLE/01-prewrite/getprop.txt"
+    enter_fastboot
+    fastboot_baseline_checks "$BUNDLE/01-prewrite"
+
+    # ---- MARK boot (the only write of the session) ----
+    start_acm_capture "$BUNDLE/04-write"
+    fastboot -s "$SERIAL" boot "$MARK_IMAGE" >"$BUNDLE/04-write/fastboot-boot.txt" 2>&1
+    echo "waiting for ACM, then delivering the token..."
+    delivered=""
+    for _ in $(seq 1 45); do
+        if [ -f "$BUNDLE/04-write/acm-device.txt" ]; then
+            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt")"
+            printf 'TOKEN %s\n' "$TOKEN" >"$acm_dev" 2>/dev/null || true
+        fi
+        if grep -Fq "marker=token-received token=$TOKEN" "$BUNDLE/04-write/acm.log" 2>/dev/null; then
+            delivered=1
+            break
+        fi
+        sleep 2
+    done
+    [ -n "$delivered" ] || die "token handshake failed — session aborts before any UI (no write occurred)"
+    echo ""
+    echo ">>> OWNER: tap the button ONCE. The phone will render the token it"
+    echo ">>> read back from disk. Compare it to: $TOKEN"
+    echo ">>> Then tap DONE."
+    ret="$(wait_session_return)"
+    echo "returned_via=$ret" >"$BUNDLE/04-write/session-return.txt"
+    stop_acm_capture
+    grep -Fq "marker=written token=$TOKEN" "$BUNDLE/04-write/acm.log" ||
+        die "A8: no verified write marker in the session record — capture evidence, report; do not proceed to reboot"
+    back_to_stock
+    adb_baseline "$BUNDLE/04-write/postboot-getprop.txt"
+
+    # ---- READMARK after reboot ----
+    enter_fastboot
+    start_acm_capture "$BUNDLE/05-reboot"
+    fastboot -s "$SERIAL" boot "$READMARK_IMAGE" >"$BUNDLE/05-reboot/fastboot-boot.txt" 2>&1
+    echo ""
+    echo ">>> OWNER: tap once; confirm the phone shows the SAME token; tap DONE."
+    ret="$(wait_session_return)"
+    echo "returned_via=$ret" >"$BUNDLE/05-reboot/session-return.txt"
+    stop_acm_capture
+    grep -Fq "marker=readmark token=$TOKEN" "$BUNDLE/05-reboot/acm.log" ||
+        die "reboot readback did not return the run token — stop and report"
+    back_to_stock
+
+    # ---- Physical power cycle ----
+    echo ""
+    echo ">>> OWNER: power the phone FULLY OFF now (hold power; confirm dark,"
+    echo ">>> truly off). Wait a few seconds. Then power it back on; it will"
+    echo ">>> boot stock Android. Press Enter here once stock is back up."
+    read -r
+    date -u +%Y%m%dT%H%M%SZ >"$BUNDLE/06-powercycle/owner-confirmed-off-on.txt"
+    for _ in $(seq 1 60); do
+        state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+        [ "$state" = "1" ] && break
+        sleep 5
+    done
+    enter_fastboot
+    start_acm_capture "$BUNDLE/06-powercycle"
+    fastboot -s "$SERIAL" boot "$READMARK_IMAGE" >"$BUNDLE/06-powercycle/fastboot-boot.txt" 2>&1
+    echo ""
+    echo ">>> OWNER: final confirmation — tap once; same token; tap DONE."
+    ret="$(wait_session_return)"
+    echo "returned_via=$ret" >"$BUNDLE/06-powercycle/session-return.txt"
+    stop_acm_capture
+    grep -Fq "marker=readmark token=$TOKEN" "$BUNDLE/06-powercycle/acm.log" ||
+        die "post-power-cycle readback did not return the run token — stop and report"
+    back_to_stock
+
+    # ---- Post-write evidence ----
+    adb_baseline "$BUNDLE/07-postwrite/getprop.txt"
+    enter_fastboot
+    fastboot_baseline_checks "$BUNDLE/07-postwrite"
+    fastboot -s "$SERIAL" reboot >/dev/null 2>&1 || true
+    back_to_stock
+    {
+        echo "token=$TOKEN"
+        echo "acceptance_rows_1_to_11=see acm logs + owner report; row 12/13 recorded in run-capsule"
+        echo "claim_ceiling=stage0-noncredit; no LLP 0151 credit; no LLP 0137 item 12; tether retained (7b unauthorized)"
+    } >"$BUNDLE/08-result/summary.txt"
+    echo ""
+    echo "SESSION COMPLETE. Bundle: $BUNDLE"
+    echo "Report the owner's three token confirmations verbatim to the run record."
+    ;;
+*)
+    die "usage: $0 --dry-run | --execute"
+    ;;
+esac
