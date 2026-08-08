@@ -454,6 +454,19 @@ uniform LED-class brightness update and accepts up to 144 values through its
 `frame_brightness` mapping. Static evidence does not identify how many PWM
 slots are physically populated or map them to the visible Glyph segments.
 
+**Live N-SILVER observation (2026-08-07, image-186 zero-input run):** after
+`leds-aw20144.ko` loaded successfully, `/sys/class/leds` contained exactly
+**one** AW20144-owned LED-class node, named `matrix-leds` (matching the
+driver's `i2c:matrix-leds` alias), alongside hapticdrv's `vibrator_nt`. The
+static per-instance reading above therefore does not translate into one class
+node per I2C client on the running system. That run did not capture the I2C
+device inventory, so it does not determine whether the `0x21` client exists
+and bound with a single class device spanning both controllers, or whether
+only `0x20` bound; image 187's host-side inventory markers
+(`glyph=i2c-device`, `glyph=led-node`) are designed to settle that from
+captured evidence alone. See LLP 0157 open question 3 and
+`docs/exact-drm-pixel-runs/20260807T233123Z-n-silver-glyph-aw20144-prep.md`.
+
 ### Dependency closure, bus, GPIO, and regulators
 
 ```text
