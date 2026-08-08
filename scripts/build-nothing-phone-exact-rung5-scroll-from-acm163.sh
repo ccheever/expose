@@ -23,13 +23,13 @@ BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c
 EXPOSE_INIT_TAG="exactphone-n-silver-scroll-from-acm163-192"
 # expose-init compiled from the acm-163 source with the image-188 tag
 # (aarch64-linux-gnu-gcc 13.3.0 on expose-builder-nothing).
-EXPOSE_INIT_SHA256=""
+EXPOSE_INIT_SHA256="0127a472393b9917b391689aabf460829d50388d5358b35b5d474a385abfb208"
 # Exact fc8775a9 lineage: direct-scroll producer 7cabccac5f, closed-schema
 # dispatch 4c9752cd67, and external-worker RootKind 6a9c56ac13.
 EXACT_COMMIT="24c65ab5b6775602ecf82e17f579dc6d31ba0be5"
 EXACT_SOURCE_WORKTREE="${EXACT_SOURCE_WORKTREE:-/Users/ccheever/projects/exact-wt-rung5}"
-EXACT_HOST_SHA256=""
-EXPOSE_TOOL_SHA256=""
+EXACT_HOST_SHA256="d6e12757a9557da0d36af3c6e461353eb093a1a5d7ef1f705b78b9a370d43c1f"
+EXPOSE_TOOL_SHA256="f2147fa9d2c9f56f04092a1a574c6f1d7b176251d8018788666a0d5896d4f580"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
