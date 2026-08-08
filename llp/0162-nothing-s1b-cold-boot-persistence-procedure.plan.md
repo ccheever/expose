@@ -890,6 +890,44 @@ The reconciled-main triplet (repo `518c77e`) is rebuilt and staged:
 gate `3eeea717…`, tool `77298dc8…`. A fresh dry pass on a rested USB (per the
 gate at the top of the attended checklist) still gates the attended `--execute`.
 
+### Mount divergence — attended abort and fix (2026-08-08)
+
+The first attended `--execute` aborted cleanly at the mount gate with no write;
+the abort criteria and manual recovery worked (owner safe, metadata intact).
+
+- **Root cause.** Stage0 init's control plane
+  (`expose-init.c` `run_stage0_control_plane`) mounts the metadata device
+  **read-only** at `/expose-control-metadata` and holds it for the whole
+  payload window. The kernel refuses a second **read-write** mount of a device
+  already mounted read-only (`sget()` → `EBUSY`), while a second **read-only**
+  mount shares the superblock and succeeds. So the s1b-dry image
+  (`mount-block-ro`) mounted fine and the s1b-mark image (`mount-block-rw`) got
+  `errno=16`, `/proc/mounts` showed zero `/expose-metadata` mounts, and the
+  marker aborted `found 0`.
+- **Validation hole.** The dry/mark image split meant every dry pass validated
+  a *different* mount mode than the write. Closed by making dry exercise the
+  exact rw-capable path.
+- **Fix (payload-side only; stage0 unchanged).** New fail-closed
+  `remount-path-rw` / `remount-path-ro` stage0 directives. Both dry and mark now
+  run the identical mount path: `mount-block-ro` (shares stage0's ro
+  superblock, succeeds) → `remount-path-rw` (flips the shared superblock rw) →
+  the tap → `remount-path-ro` → `umount`. `Stage0MarkerMode::requires_rw` now
+  includes Dry, so the dry marker validates against the rw mount and writes
+  nothing. stage0 keeps its safe ro hold. stage0-check 44/44.
+- **Runner recovery hardened.** The attended runner's ACM capture had hit
+  `/dev/ttyACM0: Permission denied` in a loop and leaked lock-holding
+  processes. Now the capture child closes the flock fd (`exec 9>&-`), the `tee`
+  is gone (it also inherited the fd and corrupted stdout), the capture gives up
+  after 30 consecutive port-open failures instead of spinning, and `cleanup`
+  performs a bounded **ACM-independent** fastboot recovery whenever a session
+  was active — so a mid-run failure can never strand the phone or leak
+  lock-holders.
+
+Rebuilt mount-fixed triplet (repo `ae1fd39`): `189-dry 490f24c7`,
+`190-mark 5d727700`, `191-readmark 72beabef`, gate `6b1c4eea`, tool `8ed399b4`.
+Staged on the bench, pending a cooled-down dry pass (which now genuinely
+exercises the rw mount) before the attended `--execute` is re-attempted.
+
 ### Original implementation notes
 
 - **Image numbering deviation.** §5.1 said "image 188"; the rung-5 scroll
