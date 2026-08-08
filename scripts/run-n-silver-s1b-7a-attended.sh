@@ -25,12 +25,14 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Pinned 2026-08-08 from the Builder-3 build of the corrected-marker,
-# fixed-A7-budget triplet (repo commit da53772). The runner refuses to run
-# against any other bytes.
-DRY_IMAGE_SHA256="f8fd864240fcb5d9d6786c49ea0670383a366ebc359f1f0c4ac4b062cfb314ec"
-MARK_IMAGE_SHA256="606d4ea7b017f518bc10027276ce172999f338183096fa92f4966f3e5bd1a952"
-READMARK_IMAGE_SHA256="313e98fb76c336b8aa02de2da2d213077f9a0cbeb0c567502882f1d58dc24e36"
+# Pinned 2026-08-08 from the reconciled-main triplet (repo commit 518c77e):
+# FBE-key preservation restricted to the aconfig allowlist, and the
+# run_target/marker_mode argv collision resolved (marker rides argv[7]).
+# Built against Exact 24c65ab5 (the shared main pin). The runner refuses any
+# other bytes.
+DRY_IMAGE_SHA256="fbe5dba60b2bb83398bcb5a9d0247c08e09739bd3dc51930199cf75f00820012"
+MARK_IMAGE_SHA256="0ef0cf2923f1ee78c65ecde817523cb69136196e62f470a92c585a2aee0552ff"
+READMARK_IMAGE_SHA256="2e4b0073fc3b9c49861dd6713815d4feebf51d28676584b8b58dde9d002a51d7"
 
 DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
 MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
