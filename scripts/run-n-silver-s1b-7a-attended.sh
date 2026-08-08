@@ -25,10 +25,11 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Pinned by the build step; the runner refuses placeholders.
-DRY_IMAGE_SHA256="@PIN_DRY_SHA256@"
-MARK_IMAGE_SHA256="@PIN_MARK_SHA256@"
-READMARK_IMAGE_SHA256="@PIN_READMARK_SHA256@"
+# Pinned 2026-08-08 from the Builder-3 build of the corrected-marker triplet
+# (repo commit 044a1807). The runner refuses to run against any other bytes.
+DRY_IMAGE_SHA256="f4a00e8866dc3a45b54207f6fc7124ba7ab02ab7cfc7084368c4ad8c2c8cb12d"
+MARK_IMAGE_SHA256="7f34890369c10e1bb5bb6ca475d5e15d45da0195377b02309d2eceb6073cc144"
+READMARK_IMAGE_SHA256="e0fc4f9e1f019ccb392a53a84862c593e30bf79abeee46893a06225d99421517"
 
 DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
 MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
