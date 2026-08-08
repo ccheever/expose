@@ -81,7 +81,9 @@ fastboot_baseline_checks() {
         die "A1: slot-suffixed metadata exists — target-decision premise wrong for this unit"
     grep -q "partition-size:metadata" "$1/getvar-all.txt" ||
         die "A1: no metadata partition reported"
-    grep -q "current-slot: *${EXPECTED_SLOT}" "$1/getvar-all.txt" ||
+    # The Nothing bootloader reports the fastboot slot without the leading
+    # underscore ("current-slot: a"), unlike getprop ro.boot.slot_suffix ("_a").
+    grep -Eq "current-slot: *_?${EXPECTED_SLOT#_}\$" "$1/getvar-all.txt" ||
         die "A2: current slot is not ${EXPECTED_SLOT} — unit state drifted"
     if grep -q "green\|yellow\|red" <(grep -i "verified" "$1/getvar-all.txt") 2>/dev/null; then
         grep -qi "orange" "$1/getvar-all.txt" ||
