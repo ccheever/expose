@@ -801,6 +801,61 @@ Recorded because the next reader should not have to rediscover them.
 
 Recorded by the rung-7a workstream as this Plan's §5–§9 turned into artifacts.
 
+### Arm-only dry validation — PASSED (`20260808T145742Z`)
+
+The read-only dry image (189) booted on N-SILVER and the machine evidence
+cleared every pre-flight gate this stage can prove without a write:
+
+- `marker=budget total_bytes=65011712 used_bytes=45215744 free_bytes=19795968 d6_bytes=0`
+- `marker=inventory-complete files=206 truncated=0` (the §7.2 reduced snapshot:
+  206 files under `/expose-metadata/**` with per-file SHA-256)
+- `text=rasterizer-selected mode=exposure-sans` and `frame=count-0
+  atomic_submit=accepted` (panel up), `touch=discovered device_name=fts_ts`
+- `payload_mount_block_ro label=metadata_ro fstype=f2fs result=ok`
+- `execution=stage0-noncredit result=passed`
+
+Pre-flight status after the dry run:
+
+| # | Item | Status |
+| --- | --- | --- |
+| P1 | metadata size / block path | **satisfied** — `partition-size:metadata: 0x4000000` (64 MiB), unslotted |
+| P2 | stage0 mounts metadata (ro proven; rw is the mark image) | **satisfied for ro**; rw exercised only in the attended write |
+| P3 | current `/expose-metadata/**` contents | **satisfied** — 206 files inventoried with SHA-256 |
+| P4 | `fastboot erase metadata` behavior | **unproven by design** — never tested speculatively (§8.2) |
+| P5 | fresh stock `boot_a` readback | **not required for 7a** (stage 7b precondition) |
+| P6 | Firehose readback completeness | **satisfied** — full slot-A chain present; only `init_boot_a` + `super` missing |
+| P7 | no live D4 dependency on `/expose-metadata/aconfig/` | **satisfied on record**; final owner confirmation on the attended checklist |
+| P8 | snapshot exfil route | **resolved** — reduced snapshot via ACM markers (owner Q3) |
+| P9 | bench topology | **satisfied** — N-SILVER only on the Minisforum, no Cynthion inline |
+
+Two findings surfaced:
+
+1. **N-SILVER's `metadata` is ~70% full with stock content** (used 45.2 MiB of
+   65 MiB; ~19.8 MiB free). This is legitimate stock data (FBE handles,
+   aconfig, apex). It does not gate the write — the A7 budget was corrected to
+   bound Expose's own `/expose-metadata/d6/` footprint (`d6_bytes=0`), not
+   whole-partition usage — but it is real blast-radius context for §8.6.
+2. **The reduced snapshot base64-preserved FBE key material** under
+   `/expose-metadata/vold/metadata_encryption/key/` into the host evidence log.
+   Filed as `issues/20260808-s1b-inventory-preserves-fbe-key-material.md` and
+   is a **must-fix before the attended `--execute` run**, because the mark
+   image (190) preserves the same way during its pre-write snapshot.
+
+### Runner robustness
+
+`scripts/run-n-silver-s1b-7a-attended.sh` matured through the dry runs: the
+fastboot slot check accepts the bootloader's underscore-less `current-slot: a`;
+the ACM capture and return detection follow the proven image-185 pattern
+(600 s re-opening capture; fastboot-absent-then-present return); `back_to_stock`
+polls for the bootloader before rebooting; and the dry verdict is judged from
+the acm.log evidence *before* the return-to-stock cleanup, so a fragile USB
+return cannot erase a validation the evidence already proves. After ~10 boot
+cycles in one hour the phone's USB gadget began enumerating ttyACM
+intermittently — a host/hardware artifact, not a code defect; a fresh dry pass
+should run after a USB cooldown before the attended window.
+
+### Original implementation notes
+
 - **Image numbering deviation.** §5.1 said "image 188"; the rung-5 scroll
   workstream claimed 188 concurrently. Stage 7a uses a fixed-function triplet
   instead of one runtime-armed image — that is deliberately MORE conservative
