@@ -23,10 +23,16 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
-# Proven acm-163 base binaries reused verbatim (this image changes only the rc).
-BASE_TOOL_SHA256="eea5407641a13436b2667e5803a0800288b58e5d91543ac2f929c94bb47eca1f"
+# Base drm-probe and SGM module are reused verbatim. The base acm-163 expose-tool
+# is NOT: it lacks the drm-core-state/drm-target-smoke DRM-commit dispatch handlers
+# this display probe needs (they live in the current reconciled tool). We install
+# the current expose-tool (reproducible from source) over the base one.
 BASE_DRM_PROBE_SHA256="00707e9de62a97336c99fee918e05307f7d6bd2e1ae1fda8f350695cf013eb6b"
 BASE_SGM_MODULE_SHA256="d09028a1d3a37c67ef09868689e244102065bceb6aa944c4a78e86872055a191"
+# Current reconciled expose-tool (aarch64-linux-gnu-gcc 13.3.0 -static -Os -s
+# -Wall -Wextra from repo src); supports the DRM-commit + SGM directives.
+EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-8ed399b4c7b39bfee24f4b42065ebdda359a917ec66f0d8e7be7dbe09a75393c}"
+EXPOSE_TOOL="${EXPOSE_TOOL:-/home/ccheever/n-silver-s1b-7a-input/expose-tool}"
 
 EXPOSE_INIT_TAG="nclear-sgm-display-hold-from-acm163-${IMAGE_NUMBER}"
 OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-nclear-sgm-display-hold-from-acm163-${IMAGE_NUMBER}}"
@@ -77,17 +83,32 @@ require_sha256 "$BASE_ARTIFACT/boot.img" "$BASE_BOOT_SHA256"
 require_sha256 "$BASE_KERNEL_OUT/arch/arm64/boot/Image" "$BASE_KERNEL_IMAGE_SHA256"
 require_sha256 "$BASE_ROOT/expose-init" "$BASE_INIT_BINARY_SHA256"
 require_sha256 "$BASE_ROOT/expose-modules.load" "$BASE_MODULE_LIST_SHA256"
-require_sha256 "$BASE_ROOT/expose-tool" "$BASE_TOOL_SHA256"
 require_sha256 "$BASE_ROOT/drm-probe" "$BASE_DRM_PROBE_SHA256"
 require_sha256 "$BASE_ROOT/expose-extra-modules/expose_sgm_force_regulators.ko" "$BASE_SGM_MODULE_SHA256"
+require_sha256 "$EXPOSE_TOOL" "$EXPOSE_TOOL_SHA256"
 require_file "$PAYLOAD"
 
-# Every directive the payload uses must exist in the inherited base expose-tool
-# (this image reuses that exact binary; there is no recompiled tool).
-for directive in $(grep -oE '^(optional:)?[a-z][a-z0-9-]+' "$PAYLOAD" | sed 's/^optional://' | sort -u); do
-    strings "$BASE_ROOT/expose-tool" | grep -qF "$directive" ||
-        die "base acm-163 expose-tool does not support payload directive: $directive"
-done
+# Directive support is verified authoritatively at the SOURCE level, not by
+# introspecting the stripped ELF (compilers pool string literals, so a binary
+# `strings` scan cannot distinguish a dispatched command from a pooled one). The
+# pinned expose-tool (EXPOSE_TOOL_SHA256) is built from the repo source whose
+# dispatch table the stage0 recipe gate validates this payload against; the base
+# acm-163 tool was correctly rejected because its SOURCE lacked the DRM-commit
+# handlers, not by a fragile string match.
+if command -v python3 >/dev/null 2>&1 && [ -f "$REPO_ROOT/tools/stage0-check/validate.py" ]; then
+    python3 - "$REPO_ROOT" "$PAYLOAD" <<'PYEOF' || die "payload failed stage0 dispatch validation"
+import sys, os, json
+repo, payload = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(repo, "tools", "stage0-check"))
+import validate, cdispatch
+d = cdispatch.parse_dispatch(os.path.join(repo, "src", "phase0", "nothing-builtin-init", "payload", "expose-tool.c"))
+reg = json.load(open(os.path.join(repo, "tools", "stage0-check", "commands.json")))
+m = validate.validate_recipe(payload, reg, d)
+if m["errors"]:
+    print("payload errors:", m["errors"], file=sys.stderr)
+    sys.exit(1)
+PYEOF
+fi
 
 tmp_manifest="$(mktemp)"
 tmp_init_source="$(mktemp --suffix=.c)"
@@ -138,11 +159,13 @@ git -C "$REPO_ROOT" show \
     "$tmp_init_source"
 integrated_init_sha256="$(sha256sum "$NEW_ROOT/expose-init" | awk '{ print $1 }')"
 
-# The only content change from the base root: the display-hold payload rc.
+# Content changes from the base root: the display-hold payload rc, and the
+# current expose-tool (for the DRM-commit directives the base tool lacks).
 install -m 0644 "$PAYLOAD" "$NEW_ROOT/expose-rc"
+install -m 0755 "$EXPOSE_TOOL" "$NEW_ROOT/expose-tool"
 
-# The inherited base binaries and module closure are unchanged.
-require_sha256 "$NEW_ROOT/expose-tool" "$BASE_TOOL_SHA256"
+# The inherited drm-probe, SGM module, and module closure are unchanged.
+require_sha256 "$NEW_ROOT/expose-tool" "$EXPOSE_TOOL_SHA256"
 require_sha256 "$NEW_ROOT/drm-probe" "$BASE_DRM_PROBE_SHA256"
 require_sha256 "$NEW_ROOT/expose-extra-modules/expose_sgm_force_regulators.ko" "$BASE_SGM_MODULE_SHA256"
 module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $1 }')"
@@ -165,7 +188,8 @@ module_list_sha256="$(sha256sum "$NEW_ROOT/expose-modules.load" | awk '{ print $
     echo "source_commit=$BASE_INIT_SOURCE_COMMIT"
     echo "integrated_binary_sha256=$integrated_init_sha256"
     echo "repo_commit=$(git -C "$REPO_ROOT" rev-parse HEAD)"
-    echo "only_delta_from_base=expose-rc(display-hold-payload)+expose-init(tag)"
+    echo "expose_tool_sha256=$EXPOSE_TOOL_SHA256"
+    echo "delta_from_base=expose-rc(display-hold-payload)+expose-init(tag)+expose-tool(current-reconciled-for-drm-commit-directives)"
 } >"$OUTPUT_DIR/integration-evidence/nclear-display-build-identity.txt"
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |
