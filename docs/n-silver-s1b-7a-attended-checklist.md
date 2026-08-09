@@ -5,6 +5,24 @@ criterion (LLP 0162 §8.5 A0–A11); this page is only what the owner does and
 decides. The session also bundles the N-CLEAR display discriminator (owner
 decision Q6).
 
+## One-time host setup (do this once on the Minisforum, then it's done forever)
+
+The attended MARK run must WRITE a token to the stage0 `/dev/ttyACM*` console.
+Ubuntu 25.10 grants that device only to the physically-logged-in seat user via
+a `uaccess` ACL, so a seatless SSH session cannot write it. Install the
+repo-tracked udev rule that makes the Expose console world-writable (MODE 0666,
+no uaccess), then this is permanent:
+
+```
+sudo cp scripts/60-expose-stage0-usb.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+(The rule file is also staged next to the runner on the bench for convenience.)
+The runner's preflight **checks this before booting anything** and fails early
+with this exact command if the rule is missing or stale — it will never strand
+a session on the token handshake again.
+
 ## Gates before this window can be scheduled
 
 Two items the arm-only dry run surfaced (LLP 0162 §12) must clear first:

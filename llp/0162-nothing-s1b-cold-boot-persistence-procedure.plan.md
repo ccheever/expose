@@ -928,6 +928,35 @@ Rebuilt mount-fixed triplet (repo `ae1fd39`): `189-dry 490f24c7`,
 Staged on the bench, pending a cooled-down dry pass (which now genuinely
 exercises the rw mount) before the attended `--execute` is re-attempted.
 
+### Token-delivery blocker — SSH vs uaccess seat ACL (2026-08-09)
+
+The first attended MARK run reached the token handshake and aborted there,
+fail-closed, no write. Cause: the runner delivers the run token by WRITING it
+to the stage0 `/dev/ttyACM*` console, and on this Ubuntu 25.10 host that write
+is denied to the SSH session.
+
+- **Mechanism (why read worked but write didn't).** The ACM *capture* opens the
+  console read-only (`cat`), and a read path exists for the SSH user; the token
+  *write* opens it write-only and fails `EACCES`. Ubuntu 25.10 uses
+  systemd-logind `uaccess`: a POSIX ACL grants the console to the
+  physically-logged-in **seat** user, not to SSH sessions. dialout membership
+  does not help — verified live: the owner added `ccheever` to dialout and the
+  write still failed, because the effective write path is gated by the seat ACL
+  (and the existing udev rule's own `TAG+="uaccess"` is what imposes it), not by
+  the group bit.
+- **Fix.** Repo-tracked `scripts/60-expose-stage0-usb.rules` sets `MODE="0666"`
+  with **no** `uaccess` tag for the Expose stage0 console (idVendor 1d6b,
+  idProduct 0104, serial `expose-stage0-clear`), plus ModemManager-ignore so MM
+  does not grab the port. World-rw is seat-independent, so the SSH runner can
+  write. Installed once via a documented `sudo` step (in the attended checklist
+  and the rule header). The mark image is unchanged and still validated.
+- **Early failure.** The runner's `--execute` preflight `require_token_write_channel`
+  verifies the rule is installed and current (0666, no uaccess on the ttyACM
+  line) **before booting**, and a runtime `test -w` on the console the moment it
+  appears aborts within seconds if the rule did not apply — never again 90 s
+  into the handshake, never a stranded session. See
+  `issues/20260809-s1b-token-write-uaccess.md`.
+
 ### Original implementation notes
 
 - **Image numbering deviation.** §5.1 said "image 188"; the rung-5 scroll
