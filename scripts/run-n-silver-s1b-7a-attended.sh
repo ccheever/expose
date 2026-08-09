@@ -141,36 +141,71 @@ fastboot_baseline_checks() {
     fi
 }
 
+# Resolve the FRESHLY-enumerated Expose stage0 console, never a stale ttyACM.
+# @ref issues/20260809-s1b-token-write-uaccess.md — start_acm_capture runs
+# before `fastboot boot`, so a lingering ttyACM from a prior boot cycle (common
+# after many cycles) would be latched by /dev/ttyACM0-first scanning; the token
+# write then targeted the stale node and failed. This targets the console by its
+# stable by-id symlink (unique to serial expose-stage0-clear), then a node that
+# appeared AFTER the pre-boot snapshot, and only then any ttyACM as last resort.
+# Echoes the resolved REAL device path, or nothing if none is present yet.
+# $1 = space-separated pre-boot ttyACM nodes to treat as stale.
+resolve_stage0_console() {
+    local preexisting="$1" byid dev
+    for byid in /dev/serial/by-id/*[Ss]tage0*[Cc]onsole* /dev/serial/by-id/*expose-stage0-clear*; do
+        [ -e "$byid" ] || continue
+        dev="$(readlink -f "$byid" 2>/dev/null)"
+        [ -n "$dev" ] && [ -e "$dev" ] && { echo "$dev"; return 0; }
+    done
+    # No by-id link — prefer a ttyACM that was NOT present before boot.
+    for dev in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+        [ -e "$dev" ] || continue
+        case " $preexisting " in *" $dev "*) continue ;; esac
+        echo "$dev"
+        return 0
+    done
+    # Last resort: any ttyACM (may be stale; the write path still probes all).
+    for dev in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+        [ -e "$dev" ] && { echo "$dev"; return 0; }
+    done
+    return 0
+}
+
 # ACM capture is BEST-EFFORT evidence only; recovery never depends on it.
-# Hardening over the earlier version:
+# Hardening:
 #  - `exec 9>&-` closes the flock fd in the child, so a lingering capture can
 #    never hold N-SILVER's lock after the main runner exits.
-#  - writes straight to acm.log (no `tee` process substitution — that tee also
-#    inherited the lock fd and corrupted the runner's own stdout).
-#  - a bounded consecutive-failure give-up: if the port keeps failing to open
-#    (e.g. `/dev/ttyACM0: Permission denied` under USB flakiness), it stops
-#    trying instead of spinning for the whole window.
+#  - writes straight to acm.log (no `tee` process substitution).
+#  - snapshots the pre-boot ttyACM nodes at entry (this runs before the MARK
+#    gadget enumerates) and targets the FRESH console via resolve_stage0_console,
+#    so acm-device.txt names the real console, not a stale node.
+#  - bounded consecutive-failure give-up under USB flakiness.
 start_acm_capture() {
     local evdir="$1"
     (
         exec 9>&-
+        preexisting="$(echo /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3 | tr ' ' '\n' | while read -r n; do [ -e "$n" ] && printf '%s ' "$n"; done)"
+        echo "event=acm_preexisting_nodes nodes=${preexisting:-none}"
         deadline=$((SECONDS + 620))
         consecutive_fail=0
         while [ "$SECONDS" -lt "$deadline" ]; do
-            progressed=0
-            for device in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
-                [ -e "$device" ] || continue
-                echo "$device" >"$evdir/acm-device.txt"
-                echo "event=acm_open device=$device"
-                started=$SECONDS
-                # A live port blocks here until the phone reboots/closes it; a
-                # dead or permission-denied port returns almost instantly.
-                timeout 600 stdbuf -o0 cat "$device" 2>/dev/null || true
-                if [ $((SECONDS - started)) -ge 3 ]; then
-                    progressed=1
+            device="$(resolve_stage0_console "$preexisting")"
+            if [ -z "$device" ] || [ ! -e "$device" ]; then
+                consecutive_fail=$((consecutive_fail + 1))
+                if [ "$consecutive_fail" -ge 30 ]; then
+                    echo "event=acm_giving_up reason=no-fresh-console consecutive_fail=$consecutive_fail"
+                    break
                 fi
-            done
-            if [ "$progressed" = "1" ]; then
+                sleep 1
+                continue
+            fi
+            echo "$device" >"$evdir/acm-device.txt"
+            echo "event=acm_open device=$device fresh=1"
+            started=$SECONDS
+            # A live port blocks here until the phone reboots/closes it; a dead
+            # or permission-denied port returns almost instantly.
+            timeout 600 stdbuf -o0 cat "$device" 2>/dev/null || true
+            if [ $((SECONDS - started)) -ge 3 ]; then
                 consecutive_fail=0
             else
                 consecutive_fail=$((consecutive_fail + 1))
@@ -339,21 +374,66 @@ case "$mode" in
     start_acm_capture "$BUNDLE/04-write"
     fastboot -s "$SERIAL" boot "$MARK_IMAGE" >"$BUNDLE/04-write/fastboot-boot.txt" 2>&1
     echo "waiting for ACM, then delivering the token..."
+    # Instrumented token delivery. The write is the REAL probe: each iteration
+    # we attempt the O_WRONLY open and CAPTURE its errno (no longer swallowed),
+    # and dump the full channel state (all ttyACM nodes, mode/owner, ACL, test-w)
+    # timestamped to the evidence dir — so a failure is decidable evidence, not a
+    # blind EACCES. The token is not counted delivered until a real write opens
+    # successfully AND the device acknowledges it; if the node never opens for
+    # write in the window, we abort with the accumulated dump.
+    # @ref issues/20260809-s1b-token-write-uaccess.md — the mechanism under test.
     delivered=""
-    write_checked=""
-    for _ in $(seq 1 45); do
-        if [ -f "$BUNDLE/04-write/acm-device.txt" ]; then
-            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt")"
-            # As soon as the console appears, confirm it is writable from THIS
-            # (SSH) session before spending the whole handshake window on a write
-            # that can never land. `test -w` consults perms+ACL via access(2)
-            # without opening the tty (no DTR toggle, no stray bytes).
-            if [ -z "$write_checked" ] && [ -e "$acm_dev" ]; then
-                write_checked=1
-                [ -w "$acm_dev" ] ||
-                    die "token channel $acm_dev is not writable from this session — the udev rule is installed but did not apply to this device instance. Run: sudo udevadm trigger --subsystem-match=tty; then retry. (No write occurred; recover the phone with: fastboot -s $SERIAL reboot.)"
+    wrote_ok=""
+    probe_log="$BUNDLE/04-write/token-channel-probe.log"
+    write_err="$BUNDLE/04-write/.token-write-stderr"
+    have_getfacl=""
+    command -v getfacl >/dev/null 2>&1 && have_getfacl=1
+    {
+        echo "token=$TOKEN"
+        echo "runner_id=$(id)"
+        echo "capture_started_before_fastboot_boot=yes"
+    } >"$probe_log"
+    for iter in $(seq 1 60); do
+        acm_dev=""
+        [ -f "$BUNDLE/04-write/acm-device.txt" ] &&
+            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt" 2>/dev/null)"
+        {
+            printf -- '--- iter=%d ts=%s acm_dev=%s ---\n' \
+                "$iter" "$(date -u +%Y%m%dT%H%M%S.%NZ)" "${acm_dev:-none}"
+            ls -l /dev/ttyACM* 2>&1 | sed 's/^/  node: /'
+            if [ -n "$acm_dev" ] && [ -e "$acm_dev" ]; then
+                printf '  stat: %s\n' "$(stat -c '%A %U:%G' "$acm_dev" 2>&1)"
+                printf '  test_w: %s\n' "$([ -w "$acm_dev" ] && echo yes || echo no)"
+                [ -n "$have_getfacl" ] &&
+                    getfacl -pn "$acm_dev" 2>&1 | sed 's/^/  acl: /'
+                # Who holds the node open (the capture's cat? ModemManager?) —
+                # discriminates the concurrency hypothesis.
+                if command -v fuser >/dev/null 2>&1; then
+                    printf '  holders: %s\n' "$(fuser -v "$acm_dev" 2>&1 | tr '\n' ' ')"
+                elif command -v lsof >/dev/null 2>&1; then
+                    lsof "$acm_dev" 2>&1 | sed 's/^/  holders: /'
+                fi
             fi
-            printf 'TOKEN %s\n' "$TOKEN" >"$acm_dev" 2>/dev/null || true
+        } >>"$probe_log"
+        if [ -z "$wrote_ok" ]; then
+            # Deterministic target first (the by-id console, resolved fresh),
+            # then the capture's node, then EVERY ttyACM node. Each is a real
+            # O_WRONLY open in a subshell; a failed redirect exits the subshell
+            # non-zero and prints the errno to $write_err. Trying all nodes
+            # self-heals a stale-node latch and logs which node accepts the write.
+            byid_console="$(resolve_stage0_console "")"
+            for cand in "$byid_console" "$acm_dev" /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+                [ -n "$cand" ] && [ -e "$cand" ] || continue
+                if ( printf 'TOKEN %s\n' "$TOKEN" >"$cand" ) 2>"$write_err"; then
+                    wrote_ok=1
+                    printf '  write: SUCCESS node=%s (O_WRONLY open ok, token sent)\n' \
+                        "$cand" >>"$probe_log"
+                    echo "$cand" >"$BUNDLE/04-write/token-write-node.txt"
+                    break
+                fi
+                printf '  write: FAIL node=%s open_errno=%s\n' \
+                    "$cand" "$(tr -d '\n' <"$write_err")" >>"$probe_log"
+            done
         fi
         if grep -Fq "marker=token-received token=$TOKEN" "$BUNDLE/04-write/acm.log" 2>/dev/null; then
             delivered=1
@@ -361,7 +441,15 @@ case "$mode" in
         fi
         sleep 2
     done
-    [ -n "$delivered" ] || die "token handshake failed — session aborts before any UI (no write occurred)"
+    rm -f "$write_err"
+    if [ -z "$delivered" ]; then
+        echo "=== token-channel-probe.log (tail) ===" >&2
+        tail -30 "$probe_log" >&2 2>/dev/null || true
+        if [ -z "$wrote_ok" ]; then
+            die "token write never opened the console for O_WRONLY in the window — this is the EACCES under investigation. Full per-iteration ls -l/stat/getfacl/test-w/open-errno dump: $probe_log. No write occurred; no UI armed."
+        fi
+        die "token write opened successfully but the device never acknowledged (marker=token-received absent) — see $probe_log and acm.log. No UI armed."
+    fi
     echo ""
     echo ">>> OWNER: tap the button ONCE. The phone will render the token it"
     echo ">>> read back from disk. Compare it to: $TOKEN"

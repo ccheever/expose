@@ -60,29 +60,58 @@ recover_phone_bounded() {
     return 0
 }
 
+# Resolve the FRESHLY-enumerated Expose stage0 console, never a stale ttyACM
+# left by a prior boot cycle. Prefers the stable by-id symlink (unique to serial
+# expose-stage0-clear), then a node that appeared AFTER the pre-boot snapshot.
+# @ref issues/20260809-s1b-token-write-uaccess.md — the stale-node-latch fix.
+resolve_stage0_console() {
+    local preexisting="$1" byid dev
+    for byid in /dev/serial/by-id/*[Ss]tage0*[Cc]onsole* /dev/serial/by-id/*expose-stage0-clear*; do
+        [ -e "$byid" ] || continue
+        dev="$(readlink -f "$byid" 2>/dev/null)"
+        [ -n "$dev" ] && [ -e "$dev" ] && { echo "$dev"; return 0; }
+    done
+    for dev in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+        [ -e "$dev" ] || continue
+        case " $preexisting " in *" $dev "*) continue ;; esac
+        echo "$dev"
+        return 0
+    done
+    for dev in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+        [ -e "$dev" ] && { echo "$dev"; return 0; }
+    done
+    return 0
+}
+
 # Best-effort ACM evidence capture. Closes the flock fd in the child so a
 # lingering capture can never hold N-CLEAR's lock after the runner exits; writes
-# straight to acm.log (no tee); gives up after 30 consecutive port-open failures
-# instead of spinning on Permission-denied/Protocol-error under USB flakiness.
+# straight to acm.log (no tee); snapshots pre-boot ttyACM nodes and targets the
+# FRESH console so evidence never comes from a stale node; gives up after 30
+# consecutive failures instead of spinning under USB flakiness.
 start_acm_capture() {
     local evdir="$1"
     (
         exec 9>&-
+        preexisting="$(echo /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3 | tr ' ' '\n' | while read -r n; do [ -e "$n" ] && printf '%s ' "$n"; done)"
+        echo "event=acm_preexisting_nodes nodes=${preexisting:-none}"
         deadline=$((SECONDS + SESSION_WATCH_SECONDS + 40))
         consecutive_fail=0
         while [ "$SECONDS" -lt "$deadline" ]; do
-            progressed=0
-            for device in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
-                [ -e "$device" ] || continue
-                echo "$device" >"$evdir/acm-device.txt"
-                echo "event=acm_open device=$device"
-                started=$SECONDS
-                timeout 600 stdbuf -o0 cat "$device" 2>/dev/null || true
-                if [ $((SECONDS - started)) -ge 3 ]; then
-                    progressed=1
+            device="$(resolve_stage0_console "$preexisting")"
+            if [ -z "$device" ] || [ ! -e "$device" ]; then
+                consecutive_fail=$((consecutive_fail + 1))
+                if [ "$consecutive_fail" -ge 30 ]; then
+                    echo "event=acm_giving_up reason=no-fresh-console consecutive_fail=$consecutive_fail"
+                    break
                 fi
-            done
-            if [ "$progressed" = "1" ]; then
+                sleep 1
+                continue
+            fi
+            echo "$device" >"$evdir/acm-device.txt"
+            echo "event=acm_open device=$device fresh=1"
+            started=$SECONDS
+            timeout 600 stdbuf -o0 cat "$device" 2>/dev/null || true
+            if [ $((SECONDS - started)) -ge 3 ]; then
                 consecutive_fail=0
             else
                 consecutive_fail=$((consecutive_fail + 1))
