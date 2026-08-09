@@ -73,7 +73,54 @@ ratified before the build is invested and staged. Once ratified: build
 write-free on the acm-163 construction, pin the image SHA into the runner,
 stage on the bench, and it is ready for a fresh attended window.
 
+## Built image (approved 2026-08-09, built write-free on Builder 3)
+
+- **Image:** `bootimg-nclear-sgm-display-hold-from-acm163-061d`
+- **boot.img SHA-256:** `d86ffbc38d0f7246217a29bd8939f2ba6bea5c0b6157e5cf555383b6516ceb25`
+- **Kernel diff:** empty (0 lines) — the acm-163 kernel is unchanged.
+- **Construction:** acm-163 base kernel + base root; the ONLY deltas are the
+  display-hold payload rc, the expose-init tag, and the **current reconciled
+  expose-tool** (`8ed399b4…`, built `-static` from repo source) — required
+  because the base acm-163 tool's dispatch table lacks `drm-core-state` /
+  `drm-target-smoke` (they live in the current tool; verified at the SOURCE
+  dispatch level, since a stripped-ELF `strings` scan cannot distinguish a
+  dispatched command from a pooled literal). drm-probe and
+  `expose_sgm_force_regulators.ko` reused verbatim. stage0-noncredit, mismatch
+  acknowledged, no partition write.
+- **Build script:** `scripts/build-nothing-phone-nclear-sgm-display-from-acm163.sh`
+  (LC_ALL=C, SHA-pinned inputs, source-level payload validation).
+- **Staged:** Minisforum `~/n-clear-sgm-display-hold/` (`boot.img` +
+  hardened `run-attended.sh` + `runs/`); the runner is SHA-pinned to this image
+  and fails closed on mismatch. **Not booted** — the panel is the whole point,
+  so it waits for the attended window.
+
+## Decidability — what a good / negative / blind run shows
+
+**Positive (display emits):** all of —
+`payload_sgm_force_module_result ... result=all_open requested=5`; the
+`drm-target-smoke` / `drm-core-state` commit accepted (fb latched, DSI-1
+enabled); a `panel0-backlight/brightness` that is non-zero or transitions
+during the hold; the full `display_hold_countdown remaining=120…10` span; and
+the owner seeing the held non-black pattern. Any credible emission signal +
+owner sighting = positive.
+
+**Negative (decidable dark):** SGM `result=all_open requested=5` **and** the
+commit accepted **and** the full 120 s countdown completed, but
+`panel0-backlight/brightness` and the RM `state_info` stay dark/zero across
+every sample **and** the owner reports a fully dark hold. This is now a
+*trustworthy* negative (the commit provably happened; the panel provably did
+not emit) — unlike the prior num_bl_frames-only misjudgment.
+
+**Blind / infrastructure-inconclusive (must retry, not interpret):** the SGM
+marker, the commit marker, or the countdown span is **absent** from acm.log —
+meaning capture or bring-up failed, not the display. The hardened runner
+(ACM capture, bounded give-up, ACM-independent recovery) plus the acm-163
+stage0 ACM console are designed to prevent this; if it recurs, it is an
+infra failure to fix, never read as a display result. `num_bl_frames` is
+never the gate.
+
 ## Status
 
-Runner + payload done and validated as far as possible without a phone.
-Image build pending base-image ratification (above).
+Runner + payload + image done, staged, SHA-pinned, write-free. Awaiting the
+attended window (owner + panel). Move to `issues/closed/` after a decidable
+attended result.
