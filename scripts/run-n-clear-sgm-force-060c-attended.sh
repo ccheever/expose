@@ -9,7 +9,7 @@
 # result, the DRM/panel commit, and per-second emission samples over ACM, and
 # holds a known non-black pattern for a fixed countdown window so a human
 # observation is fair even across a blink. No partition is written.
-# @ref LLP 0113#slot-labels — the Nothing bootloader's fastboot reports the slot
+# @ref LLP 0113#open-questions — the Nothing bootloader's fastboot reports the slot
 # without the leading underscore ("current-slot: a"); getprop reports "_a".
 #
 # The result is decidable from acm.log even if the owner blinks; the owner's
@@ -181,7 +181,7 @@ serialpinned_fastboot_present || die "N-CLEAR did not enter fastboot"
     fastboot -s "$SERIAL" getvar current-slot
     fastboot -s "$SERIAL" getvar unlocked
 } >"$EVIDENCE_ROOT/fastboot-vars.txt" 2>&1
-# @ref LLP 0113#slot-labels — fastboot prints "current-slot: a"; accept both
+# @ref LLP 0113#open-questions — fastboot prints "current-slot: a"; accept both
 # the underscore-less bootloader form and the getprop "_a" form.
 grep -Eq "current-slot: *_?${EXPECTED_SLOT#_}\$" "$EVIDENCE_ROOT/fastboot-vars.txt" ||
     die "N-CLEAR is not on slot ${EXPECTED_SLOT} — state drifted from baseline, aborting (no boot)"
