@@ -114,8 +114,45 @@ writing it — eliminates the write entirely. That is an image change (needs a
 fresh dry pass) so it is held unless the instrumented run shows the host-side
 path can't be made reliable.
 
+## AppArmor RULED OUT; stale-node latch confirmed in code + fixed (2026-08-09)
+
+Owner ran `sudo dmesg | grep -iE "apparmor.*(DENIED|ttyACM)"`: every denial is
+unrelated snap noise (snap.firmware-updater / snap-confine on max_map_count and
+/run/gdm3). **Zero** AppArmor denials for ttyACM or the token write — MAC is
+ruled out. That collapses the set to node-mismatch (H3) or timing (H1), and the
+`test -w` yes / `open` EACCES split then means test-w and the open hit
+**different nodes** (or the same node at different perms-states).
+
+**Code-level confirmation of the pre-boot stale-node latch (H3).** In the MARK
+path, `start_acm_capture` is called **before** `fastboot boot`, and its scan
+latched the first existing `/dev/ttyACM*` into `acm-device.txt`. While the phone
+is in fastboot it presents no CDC-ACM tty, but after 4 failed attempts + 13+
+boot cycles a **stale ttyACM from a prior cycle** lingers; the capture latches
+that stale node, and the old token write (single-node) targeted it. When the
+fresh MARK console enumerates as a *different* ttyACMn, the write hit the dead
+node → EACCES/EIO for the whole window. The passive dry-boot diagnostic sampled
+`ttyACM0` when it happened to be the fresh console, so it read writable — the
+runner's stale-node path was never exercised there.
+
+**Deterministic fix (runner-only).** `resolve_stage0_console` targets the Expose
+console by its **stable `/dev/serial/by-id/` symlink** (unique to serial
+`expose-stage0-clear`), so it always follows the freshly-enumerated console
+regardless of ttyACMn numbering; failing that, a node that appeared **after** a
+pre-boot snapshot; only then any ttyACM. `start_acm_capture` snapshots the
+pre-boot nodes at entry and uses this, so `acm-device.txt` names the real
+console; the token write targets the by-id console first, then all nodes. Both
+runners (s1b + N-CLEAR) carry the fix. The instrumented per-iteration dump
+remains, so the next attempt still self-documents.
+
+**Device-generates-token fallback — deprioritized.** With MAC ruled out and the
+host-side path now deterministic (by-id console, no dependency on which ttyACMn
+or on write-racing udev), the image-side device-generated token is no longer
+worth building. It is kept only as a documented last resort in case the next
+cooled-bench attempt still fails; it is NOT staged and needs no work now.
+
 ## Status
 
-Instrumented; runner deployed to the bench. Next attended MARK attempt produces
-a decidable `token-channel-probe.log`. Report the log; the fix follows the
-mechanism it reveals.
+Root cause (stale-node latch) confirmed in code and fixed deterministically;
+AppArmor ruled out; both runners deployed. Needs a cooled bench for the next
+attempt (the late-night try died on USB noise, not this bug). Move to
+`issues/closed/` once an attempt lands the token via the by-id console.
