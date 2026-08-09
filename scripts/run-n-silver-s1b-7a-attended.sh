@@ -339,21 +339,65 @@ case "$mode" in
     start_acm_capture "$BUNDLE/04-write"
     fastboot -s "$SERIAL" boot "$MARK_IMAGE" >"$BUNDLE/04-write/fastboot-boot.txt" 2>&1
     echo "waiting for ACM, then delivering the token..."
+    # Instrumented token delivery. The write is the REAL probe: each iteration
+    # we attempt the O_WRONLY open and CAPTURE its errno (no longer swallowed),
+    # and dump the full channel state (all ttyACM nodes, mode/owner, ACL, test-w)
+    # timestamped to the evidence dir — so a failure is decidable evidence, not a
+    # blind EACCES. The token is not counted delivered until a real write opens
+    # successfully AND the device acknowledges it; if the node never opens for
+    # write in the window, we abort with the accumulated dump.
+    # @ref issues/20260809-s1b-token-write-uaccess.md — the mechanism under test.
     delivered=""
-    write_checked=""
-    for _ in $(seq 1 45); do
-        if [ -f "$BUNDLE/04-write/acm-device.txt" ]; then
-            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt")"
-            # As soon as the console appears, confirm it is writable from THIS
-            # (SSH) session before spending the whole handshake window on a write
-            # that can never land. `test -w` consults perms+ACL via access(2)
-            # without opening the tty (no DTR toggle, no stray bytes).
-            if [ -z "$write_checked" ] && [ -e "$acm_dev" ]; then
-                write_checked=1
-                [ -w "$acm_dev" ] ||
-                    die "token channel $acm_dev is not writable from this session — the udev rule is installed but did not apply to this device instance. Run: sudo udevadm trigger --subsystem-match=tty; then retry. (No write occurred; recover the phone with: fastboot -s $SERIAL reboot.)"
+    wrote_ok=""
+    probe_log="$BUNDLE/04-write/token-channel-probe.log"
+    write_err="$BUNDLE/04-write/.token-write-stderr"
+    have_getfacl=""
+    command -v getfacl >/dev/null 2>&1 && have_getfacl=1
+    {
+        echo "token=$TOKEN"
+        echo "runner_id=$(id)"
+        echo "capture_started_before_fastboot_boot=yes"
+    } >"$probe_log"
+    for iter in $(seq 1 60); do
+        acm_dev=""
+        [ -f "$BUNDLE/04-write/acm-device.txt" ] &&
+            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt" 2>/dev/null)"
+        {
+            printf -- '--- iter=%d ts=%s acm_dev=%s ---\n' \
+                "$iter" "$(date -u +%Y%m%dT%H%M%S.%NZ)" "${acm_dev:-none}"
+            ls -l /dev/ttyACM* 2>&1 | sed 's/^/  node: /'
+            if [ -n "$acm_dev" ] && [ -e "$acm_dev" ]; then
+                printf '  stat: %s\n' "$(stat -c '%A %U:%G' "$acm_dev" 2>&1)"
+                printf '  test_w: %s\n' "$([ -w "$acm_dev" ] && echo yes || echo no)"
+                [ -n "$have_getfacl" ] &&
+                    getfacl -pn "$acm_dev" 2>&1 | sed 's/^/  acl: /'
+                # Who holds the node open (the capture's cat? ModemManager?) —
+                # discriminates the concurrency hypothesis.
+                if command -v fuser >/dev/null 2>&1; then
+                    printf '  holders: %s\n' "$(fuser -v "$acm_dev" 2>&1 | tr '\n' ' ')"
+                elif command -v lsof >/dev/null 2>&1; then
+                    lsof "$acm_dev" 2>&1 | sed 's/^/  holders: /'
+                fi
             fi
-            printf 'TOKEN %s\n' "$TOKEN" >"$acm_dev" 2>/dev/null || true
+        } >>"$probe_log"
+        if [ -z "$wrote_ok" ]; then
+            # Try the capture's node first, then EVERY other ttyACM node. Each is
+            # a real O_WRONLY open in a subshell; a failed redirect exits the
+            # subshell non-zero and prints the errno to $write_err. Trying all
+            # nodes both self-heals a node-mismatch (hypothesis 3) and logs which
+            # node accepts the write, so the mechanism is decidable.
+            for cand in "$acm_dev" /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+                [ -n "$cand" ] && [ -e "$cand" ] || continue
+                if ( printf 'TOKEN %s\n' "$TOKEN" >"$cand" ) 2>"$write_err"; then
+                    wrote_ok=1
+                    printf '  write: SUCCESS node=%s (O_WRONLY open ok, token sent)\n' \
+                        "$cand" >>"$probe_log"
+                    echo "$cand" >"$BUNDLE/04-write/token-write-node.txt"
+                    break
+                fi
+                printf '  write: FAIL node=%s open_errno=%s\n' \
+                    "$cand" "$(tr -d '\n' <"$write_err")" >>"$probe_log"
+            done
         fi
         if grep -Fq "marker=token-received token=$TOKEN" "$BUNDLE/04-write/acm.log" 2>/dev/null; then
             delivered=1
@@ -361,7 +405,15 @@ case "$mode" in
         fi
         sleep 2
     done
-    [ -n "$delivered" ] || die "token handshake failed — session aborts before any UI (no write occurred)"
+    rm -f "$write_err"
+    if [ -z "$delivered" ]; then
+        echo "=== token-channel-probe.log (tail) ===" >&2
+        tail -30 "$probe_log" >&2 2>/dev/null || true
+        if [ -z "$wrote_ok" ]; then
+            die "token write never opened the console for O_WRONLY in the window — this is the EACCES under investigation. Full per-iteration ls -l/stat/getfacl/test-w/open-errno dump: $probe_log. No write occurred; no UI armed."
+        fi
+        die "token write opened successfully but the device never acknowledged (marker=token-received absent) — see $probe_log and acm.log. No UI armed."
+    fi
     echo ""
     echo ">>> OWNER: tap the button ONCE. The phone will render the token it"
     echo ">>> read back from disk. Compare it to: $TOKEN"
