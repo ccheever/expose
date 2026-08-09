@@ -1,0 +1,111 @@
+# Expose N-CLEAR SGM-force display discriminator payload.
+# Interpreted by /expose-tool, not by a shell. Built on the acm-163 stage0
+# lineage whose control plane emits every payload event over the ACM console,
+# so the run is machine-decidable from acm.log (unlike the old 060c HID image).
+#
+# @ref LLP 0162#3-unit-selection - force the five SGM38120 rails, commit the
+# RM69260 panel, then HOLD and sample emission on a fixed countdown so a human
+# observation is fair even across a blink and the negative/positive is decidable
+# from acm.log rather than num_bl_frames alone.
+# @ref docs/nothing-phone-4a-pro-display-path-decision.md - the SGM-force + RM
+# commit config under re-examination. num_bl_frames is NOT a display-up gate.
+#
+# WRITE-FREE: no partition, no metadata, no persistent write. fastboot boot only.
+
+read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+read-file uptime_before /proc/uptime 80 /tmp/expose-control/uptime-before.txt
+optional:mount-debugfs debugfs /sys/kernel/debug
+log begin nclear sgm force display hold
+
+# --- Force the five stock-observed SGM display rails (diagnostic, not stock) ---
+stat-optional sgm_i2c /sys/bus/i2c/devices/0-0035
+readlink-optional sgm_drv_link /sys/bus/i2c/devices/0-0035/driver /tmp/expose-control/sgm-driver-link.txt 256
+read-file-chunks-optional regulator_before /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-before.txt
+file-grep-optional regulator_sgm_before /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-before-sgm.txt
+load-sgm-force-module sgm_force /expose-extra-modules/expose_sgm_force_regulators.ko 0 0
+read-file-chunks-optional regulator_after /sys/kernel/debug/regulator/regulator_summary 2048 120 /tmp/expose-control/reg-summary-after.txt
+file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
+
+# --- Commit the RM69260 panel and hold a non-black framebuffer -----------------
+wait-path-required msm_drm_ready /sys/module/msm_drm 30
+wait-path-required drm_card0_ready /dev/dri/card0 30
+drm-core-state rm69260-display-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
+drm-target-smoke nclear-sgm-display-target /dev/dri/card0 8 30 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
+read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
+
+# --- Held emission window with a countdown, sampled every 10s for ~120s --------
+# Each block emits (over ACM): the DRM core state, num_bl_frames, backlight
+# brightness, RM controller state, command-DMA stats, and Cesta status, plus a
+# display_hold_countdown log marker so the owner and the log agree on timing.
+log display_hold_begin window_seconds=120 samples=12 interval_seconds=10
+
+log display_hold_countdown remaining=120
+drm-core-state rm69260-hold-s000 /dev/dri/card0 1 /tmp/expose-control/drm-core-s000.txt 62 164 86
+read-file-chunks-optional blf000 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s000.txt
+read-file-chunks-optional bl000 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s000.txt
+read-file-chunks-optional rm000 /sys/kernel/debug/qcom,mdss_dsi_rm69260_120hz_fhd_plus_dsc_vid_boe/dsi-ctrl-0/state_info 192 28 /tmp/expose-control/rm-state-s000.txt
+read-file-chunks-optional ce000 /sys/kernel/debug/sde_cesta_0/status 384 28 /tmp/expose-control/cesta-s000.txt
+sleep 10
+
+log display_hold_countdown remaining=110
+read-file-chunks-optional blf010 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s010.txt
+read-file-chunks-optional bl010 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s010.txt
+sleep 10
+
+log display_hold_countdown remaining=100
+read-file-chunks-optional blf020 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s020.txt
+read-file-chunks-optional bl020 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s020.txt
+sleep 10
+
+log display_hold_countdown remaining=90
+drm-core-state rm69260-hold-s030 /dev/dri/card0 1 /tmp/expose-control/drm-core-s030.txt 62 164 86
+read-file-chunks-optional blf030 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s030.txt
+read-file-chunks-optional bl030 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s030.txt
+sleep 10
+
+log display_hold_countdown remaining=80
+read-file-chunks-optional blf040 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s040.txt
+read-file-chunks-optional bl040 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s040.txt
+sleep 10
+
+log display_hold_countdown remaining=70
+read-file-chunks-optional blf050 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s050.txt
+read-file-chunks-optional bl050 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s050.txt
+sleep 10
+
+log display_hold_countdown remaining=60
+drm-core-state rm69260-hold-s060 /dev/dri/card0 1 /tmp/expose-control/drm-core-s060.txt 62 164 86
+read-file-chunks-optional blf060 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s060.txt
+read-file-chunks-optional bl060 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s060.txt
+sleep 10
+
+log display_hold_countdown remaining=50
+read-file-chunks-optional blf070 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s070.txt
+read-file-chunks-optional bl070 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s070.txt
+sleep 10
+
+log display_hold_countdown remaining=40
+read-file-chunks-optional blf080 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s080.txt
+read-file-chunks-optional bl080 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s080.txt
+sleep 10
+
+log display_hold_countdown remaining=30
+drm-core-state rm69260-hold-s090 /dev/dri/card0 1 /tmp/expose-control/drm-core-s090.txt 62 164 86
+read-file-chunks-optional blf090 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s090.txt
+read-file-chunks-optional bl090 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s090.txt
+sleep 10
+
+log display_hold_countdown remaining=20
+read-file-chunks-optional blf100 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s100.txt
+read-file-chunks-optional bl100 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s100.txt
+sleep 10
+
+log display_hold_countdown remaining=10
+read-file-chunks-optional blf110 /sys/kernel/debug/dri/0/DSI-1/num_bl_frames 80 28 /tmp/expose-control/num-bl-frames-s110.txt
+read-file-chunks-optional bl110 /sys/class/backlight/panel0-backlight/brightness 80 28 /tmp/expose-control/bl-brightness-s110.txt
+sleep 10
+
+drm-core-state rm69260-hold-s120 /dev/dri/card0 1 /tmp/expose-control/drm-core-s120.txt 62 164 86
+read-file uptime_after /proc/uptime 80 /tmp/expose-control/uptime-after.txt
+log display_hold_end window_seconds=120
+log done nclear sgm force display hold
