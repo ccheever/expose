@@ -3966,10 +3966,18 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
 
     // The image-188 failing pair (280/3 then 277/3), a large downward move
     // that clamps at 96, a large upward move that clamps at 0, then release.
-    let script: [(PointerPhase, f32); 5] = [
-        (PointerPhase::Down, 280.0_f32 / 3.0),
-        (PointerPhase::Moved, 277.0_f32 / 3.0),
-        (PointerPhase::Moved, 700.0_f32 / 3.0),
+    // Multi-move drag whose deltas are NOT all multiples of 3, so the offset
+    // lands on fractional logical pixels — the case the phone hit. 371/3 down,
+    // 350/3 (delta -7.0, integer offset 41), 328/3 (delta -22/3 = -7.333,
+    // fractional offset 33.667 -> taffy pixel rounding), 313/3 (another
+    // fractional step), then the clamp bounds. This reproduces both the
+    // invalid-protocol-history (offset) and invalid-geometry (rounding) bugs
+    // off-phone; a coalesced backlog is the same large-delta shape.
+    let script: [(PointerPhase, f32); 6] = [
+        (PointerPhase::Down, 371.0_f32 / 3.0),
+        (PointerPhase::Moved, 350.0_f32 / 3.0),
+        (PointerPhase::Moved, 328.0_f32 / 3.0),
+        (PointerPhase::Moved, 313.0_f32 / 3.0),
         (PointerPhase::Moved, 1.0_f32 / 3.0),
         (PointerPhase::Up, 1.0_f32 / 3.0),
     ];

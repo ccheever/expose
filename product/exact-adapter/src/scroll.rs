@@ -673,19 +673,20 @@ fn validate_and_build(
         }
         validate_scroll_content_rect(item.row_rect)?;
         validate_scroll_content_rect(item.text_rect)?;
-        let expected_row = Rect::new(
-            SCROLL_CONTENT_X,
-            // paddingTop IS content_y + offset on the wire; narrow the f64
-            // once, exactly where the kernel's f32 layout narrows it.
-            projection.padding_top as f32
-                + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
-            viewport.width - SCROLL_CONTENT_X * 2.0,
-            SCROLL_ROW_HEIGHT,
-        );
-        let expected_text = Rect::new(
-            expected_row.x + SCROLL_TEXT_INSET_X,
-            expected_row.y + SCROLL_TEXT_INSET_Y,
-            expected_row.w - SCROLL_TEXT_INSET_X * 2.0,
+        // Unrounded absolute layout, exactly as the producer computes it before
+        // taffy's pixel rounding. paddingTop IS content_y + offset on the wire.
+        let row_abs_x = SCROLL_CONTENT_X;
+        let row_abs_y = projection.padding_top as f32
+            + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP);
+        let row_abs_w = viewport.width - SCROLL_CONTENT_X * 2.0;
+        let expected_row = rounded_edge_rect(row_abs_x, row_abs_y, row_abs_w, SCROLL_ROW_HEIGHT);
+        // Text is a child of the row at the row's inset; taffy rounds its own
+        // absolute edges, so round from the UNROUNDED row origin, not the
+        // rounded one.
+        let expected_text = rounded_edge_rect(
+            row_abs_x + SCROLL_TEXT_INSET_X,
+            row_abs_y + SCROLL_TEXT_INSET_Y,
+            row_abs_w - SCROLL_TEXT_INSET_X * 2.0,
             SCROLL_TEXT_HEIGHT,
         );
         if item.row_rect != expected_row || item.text_rect != expected_text {
@@ -782,6 +783,21 @@ fn validate_and_build(
 
 /// Scroll children may extend beyond the viewport, but their Exact-produced
 /// geometry remains finite and bounded before clipping reaches presentation.
+/// Taffy rounds every laid-out box to whole device pixels: each absolute edge
+/// is rounded to nearest, and extent is the difference of rounded edges so
+/// adjacent boxes never gap. The producer's kernel lays the list out this way,
+/// so the adapter MUST reconstruct expected geometry through the same rule —
+/// a raw fractional reconstruction only coincided while the offset was an
+/// integer, and diverged (invalid-geometry) the first time a finger delta
+/// produced a fractional offset. This is the one geometry source of truth both
+/// sides share.
+/// @ref LLP 0157#5-direct-manipulation-scroll — geometry rounds to pixels.
+fn rounded_edge_rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    let left = x.round();
+    let top = y.round();
+    Rect::new(left, top, (x + w).round() - left, (y + h).round() - top)
+}
+
 fn validate_scroll_content_rect(rect: Rect) -> Result<(), AdapterError> {
     if !rect.x.is_finite()
         || !rect.y.is_finite()
@@ -1031,23 +1047,23 @@ mod tests {
         let region_view = ViewId(2);
         let items = (0..SCROLL_ITEM_COUNT)
             .map(|index| {
-                let row_rect = Rect::new(
-                    SCROLL_CONTENT_X,
-                    SCROLL_CONTENT_Y
-                        + offset as f32
-                        + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP),
-                    288.0,
-                    SCROLL_ROW_HEIGHT,
-                );
+                // Mirror the producer: unrounded absolute layout, then taffy
+                // pixel rounding — so fixtures exercise the same geometry rule
+                // the validator enforces.
+                let row_abs_y = SCROLL_CONTENT_Y
+                    + offset as f32
+                    + index as f32 * (SCROLL_ROW_HEIGHT + SCROLL_ROW_GAP);
+                let row_rect =
+                    rounded_edge_rect(SCROLL_CONTENT_X, row_abs_y, 288.0, SCROLL_ROW_HEIGHT);
                 ScrollItemProjection {
                     row_view: ViewId(10 + index as u32 * 2),
                     text_view: ViewId(11 + index as u32 * 2),
                     label: format!("Item {}", index + 1),
                     row_rect,
-                    text_rect: Rect::new(
-                        row_rect.x + SCROLL_TEXT_INSET_X,
-                        row_rect.y + SCROLL_TEXT_INSET_Y,
-                        row_rect.w - SCROLL_TEXT_INSET_X * 2.0,
+                    text_rect: rounded_edge_rect(
+                        SCROLL_CONTENT_X + SCROLL_TEXT_INSET_X,
+                        row_abs_y + SCROLL_TEXT_INSET_Y,
+                        288.0 - SCROLL_TEXT_INSET_X * 2.0,
                         SCROLL_TEXT_HEIGHT,
                     ),
                 }
@@ -1470,5 +1486,59 @@ mod tests {
         adapter.publish(staged.into_token()).unwrap();
         assert_eq!(adapter.visible_offset(), Some(producer_offset));
         assert!(adapter.is_dragging());
+    }
+
+    #[test]
+    fn geometry_reconstruction_matches_taffy_pixel_rounding() {
+        // Pins the exact producer values captured off-phone when offset=33.667
+        // (paddingTop 49.667): taffy rounded row 0 to y=50 and its text to
+        // y=58, while a raw reconstruction produced 49.667 / 57.667 and the
+        // adapter rejected the second projection as invalid-geometry. The
+        // rounded rule must reproduce the producer's integers.
+        let row = rounded_edge_rect(SCROLL_CONTENT_X, 49.666_67, 288.0, SCROLL_ROW_HEIGHT);
+        assert_eq!(row, Rect::new(16.0, 50.0, 288.0, 36.0));
+        let text = rounded_edge_rect(
+            SCROLL_CONTENT_X + SCROLL_TEXT_INSET_X,
+            49.666_67 + SCROLL_TEXT_INSET_Y,
+            288.0 - SCROLL_TEXT_INSET_X * 2.0,
+            SCROLL_TEXT_HEIGHT,
+        );
+        assert_eq!(text.y, 58.0);
+
+        // A single fractional-offset move (371/3 down, 328/3 move -> 33.667) is
+        // accepted end to end. Before the rounding fix this rejected as
+        // invalid-geometry; the fixture and validator now share the pixel rule.
+        let mut adapter = mounted();
+        let down = adapter
+            .begin_pointer_event(pointer(371.0 / 3.0, PointerPhase::Down))
+            .unwrap();
+        adapter.mark_dispatched(&down, dispatch(&down, 11)).unwrap();
+        let staged = adapter
+            .stage_update(projection(SCROLL_INITIAL_OFFSET, 4, 4, 11), Vec::new())
+            .unwrap();
+        adapter.publish(staged.into_token()).unwrap();
+
+        let moved = adapter
+            .begin_pointer_event(pointer(328.0 / 3.0, PointerPhase::Moved))
+            .unwrap();
+        adapter.mark_dispatched(&moved, dispatch(&moved, 12)).unwrap();
+        // Narrow through f32 exactly as the adapter does when routing pointer
+        // samples, or the f64-vs-f32 gap reappears as a padding mismatch.
+        let expected_offset = (SCROLL_INITIAL_OFFSET
+            + f64::from(328.0_f32 / 3.0)
+            - f64::from(371.0_f32 / 3.0))
+        .clamp(SCROLL_MIN_OFFSET, SCROLL_MAX_OFFSET);
+        let staged = adapter
+            .stage_update(
+                projection(expected_offset, 6, 6, 12),
+                vec![frame(ProtocolFrameKind::Incremental, 5, 12)],
+            )
+            .expect("fractional-offset projection must pass geometry validation");
+        adapter.publish(staged.into_token()).unwrap();
+        let visible = adapter.visible_offset().unwrap();
+        assert!(
+            (visible - visible.round()).abs() > 1e-4,
+            "offset {visible} was integer; the rounding path was not exercised"
+        );
     }
 }
