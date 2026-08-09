@@ -91,6 +91,27 @@ serialpinned_fastboot_present() {
     fastboot devices | awk -v serial="$SERIAL" '$1 == serial { found = 1 } END { exit !found }'
 }
 
+# Preflight (before booting the MARK image): the token must be WRITTEN to the
+# stage0 /dev/ttyACM* console. On Ubuntu 25.10 the default uaccess ACL grants
+# that device only to the physically-logged-in seat user, so a seatless SSH
+# session cannot write it (it can still read — which is why the ACM CAPTURE
+# works while the token write fails). The repo-tracked udev rule sets MODE=0666
+# with NO uaccess, making the console writable from SSH. Verify it is installed
+# and current, and FAIL EARLY with the exact remedy rather than stranding a
+# session 90 s into the token handshake.
+# @ref scripts/60-expose-stage0-usb.rules — the rule this checks for.
+STAGE0_USB_RULE="/etc/udev/rules.d/60-expose-stage0-usb.rules"
+STAGE0_USB_RULE_REMEDY="install it once: sudo cp scripts/60-expose-stage0-usb.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger"
+require_token_write_channel() {
+    [ -f "$STAGE0_USB_RULE" ] ||
+        die "stage0 USB udev rule missing ($STAGE0_USB_RULE) — the token write to /dev/ttyACM* will be denied on this uaccess host. $STAGE0_USB_RULE_REMEDY"
+    grep -E 'KERNEL=="ttyACM\[0-9\]\*"' "$STAGE0_USB_RULE" | grep -q 'MODE="0666"' ||
+        die "stage0 USB udev rule does not set MODE=0666 on the ttyACM console — token write will be denied. Reinstall the current rule: $STAGE0_USB_RULE_REMEDY"
+    if grep -E 'KERNEL=="ttyACM\[0-9\]\*"' "$STAGE0_USB_RULE" | grep -q 'uaccess'; then
+        die "stage0 USB udev rule still tags uaccess on the ttyACM console (seat-only; SSH writes stay denied). Reinstall the current rule: $STAGE0_USB_RULE_REMEDY"
+    fi
+}
+
 enter_fastboot() {
     # From here on the phone may be off in the bootloader, so a failure must
     # trigger bounded recovery in cleanup.
@@ -290,6 +311,8 @@ case "$mode" in
     require_pinned readmark "$READMARK_IMAGE_SHA256"
     verify_image "$MARK_IMAGE" "$MARK_IMAGE_SHA256"
     verify_image "$READMARK_IMAGE" "$READMARK_IMAGE_SHA256"
+    # Fail EARLY on the token-write channel, before booting anything.
+    require_token_write_channel
     last_dry="$(ls -d "$RUN_ROOT"/runs/*-dry 2>/dev/null | tail -1)"
     [ -n "$last_dry" ] && [ -f "$last_dry/dry-result.txt" ] ||
         die "no passed dry run on record — run --dry-run first (LLP 0162 §6.4 step 2)"
@@ -317,9 +340,19 @@ case "$mode" in
     fastboot -s "$SERIAL" boot "$MARK_IMAGE" >"$BUNDLE/04-write/fastboot-boot.txt" 2>&1
     echo "waiting for ACM, then delivering the token..."
     delivered=""
+    write_checked=""
     for _ in $(seq 1 45); do
         if [ -f "$BUNDLE/04-write/acm-device.txt" ]; then
             acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt")"
+            # As soon as the console appears, confirm it is writable from THIS
+            # (SSH) session before spending the whole handshake window on a write
+            # that can never land. `test -w` consults perms+ACL via access(2)
+            # without opening the tty (no DTR toggle, no stray bytes).
+            if [ -z "$write_checked" ] && [ -e "$acm_dev" ]; then
+                write_checked=1
+                [ -w "$acm_dev" ] ||
+                    die "token channel $acm_dev is not writable from this session — the udev rule is installed but did not apply to this device instance. Run: sudo udevadm trigger --subsystem-match=tty; then retry. (No write occurred; recover the phone with: fastboot -s $SERIAL reboot.)"
+            fi
             printf 'TOKEN %s\n' "$TOKEN" >"$acm_dev" 2>/dev/null || true
         fi
         if grep -Fq "marker=token-received token=$TOKEN" "$BUNDLE/04-write/acm.log" 2>/dev/null; then

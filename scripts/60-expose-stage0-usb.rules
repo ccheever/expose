@@ -1,0 +1,40 @@
+# Expose stage0 USB control endpoints — canonical, repo-tracked host setup.
+#
+# WHY THIS EXISTS: the stage0 image talks to the host over a CDC-ACM console
+# (/dev/ttyACM*). The attended MARK runner must WRITE a one-time token to that
+# console before the write UI arms. Without this rule the device lands with
+# default perms (root:dialout) and is grabbed/probed by ModemManager, so a
+# non-root, non-dialout, remote-ssh runner cannot write to it — the token
+# handshake fails 90 s in and the session is wasted.
+#
+# WHAT THIS DOES: for the Expose stage0 console gadget only (idVendor 1d6b,
+# idProduct 0104, serial expose-stage0-clear — hardcoded for every unit in
+# expose-init.c), grant world read+write (MODE 0666, so no dialout/plugdev/seat
+# dependency for any user including remote ssh) and tell ModemManager to leave
+# it alone so it is not opened/reconfigured out from under the runner.
+#
+# CRITICAL: the console lines DO NOT tag uaccess. On Ubuntu 25.10, TAG+="uaccess"
+# makes systemd-logind grant the device to the physically-logged-in SEAT user
+# via a POSIX ACL and leaves a seatless SSH session unable to WRITE (it can still
+# read) — which is exactly the token-delivery failure this rule fixes. MODE 0666
+# with no uaccess is seat-independent and works from SSH.
+#
+# INSTALL (one-time, needs sudo — checked by the runners' preflight):
+#   sudo cp scripts/60-expose-stage0-usb.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+# The device only appears while a stage0 image is temp-booted, so a reload is
+# enough; no device is present at install time.
+#
+# @ref LLP 0126#linux-build-machine — this host drives the phones; the stage0
+# console is a bench-only diagnostic gadget, safe to make world-accessible here.
+
+# CDC ACM console — ATTRS form (walks the USB device parents). No uaccess tag.
+SUBSYSTEM=="tty", KERNEL=="ttyACM[0-9]*", ATTRS{idVendor}=="1d6b", ATTRS{idProduct}=="0104", ATTRS{serial}=="expose-stage0-clear", MODE="0666", GROUP="plugdev", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1"
+# CDC ACM console — ENV form (udev-imported properties), for hosts where the
+# ATTRS parent walk does not resolve at rule time. No uaccess tag.
+SUBSYSTEM=="tty", KERNEL=="ttyACM[0-9]*", ENV{ID_VENDOR_ID}=="1d6b", ENV{ID_MODEL_ID}=="0104", ENV{ID_SERIAL_SHORT}=="expose-stage0-clear", MODE="0666", GROUP="plugdev", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1"
+
+# Vendor HID control node (used by other stage0 flows) — keep it group/uaccess
+# accessible and MM-ignored for consistency.
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="1d6b", ATTRS{idProduct}=="0104", ATTRS{serial}=="expose-stage0-clear", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ENV{ID_VENDOR_ID}=="1d6b", ENV{ID_MODEL_ID}=="0104", ENV{ID_SERIAL_SHORT}=="expose-stage0-clear", MODE="0666", GROUP="plugdev", TAG+="uaccess"
