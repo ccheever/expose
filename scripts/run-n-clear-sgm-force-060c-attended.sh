@@ -24,8 +24,8 @@ EXPECTED_SLOT="_a"
 # Pinned by the build/stage step. The runner refuses any other bytes. Set to the
 # ratified N-CLEAR display-discriminator image (see the image note in the run
 # record); left as a placeholder until the base image is ratified and staged.
-EXPECTED_IMAGE_SHA256="${EXPECTED_IMAGE_SHA256:-@PIN_NCLEAR_DISPLAY_SHA256@}"
-RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-clear-sgm-force-060c-repeat}"
+EXPECTED_IMAGE_SHA256="${EXPECTED_IMAGE_SHA256:-d86ffbc38d0f7246217a29bd8939f2ba6bea5c0b6157e5cf555383b6516ceb25}"
+RUN_ROOT="${RUN_ROOT:-/home/ccheever/n-clear-sgm-display-hold}"
 BOOT_IMAGE="${BOOT_IMAGE:-$RUN_ROOT/boot.img}"
 LOCK_PATH="${N_CLEAR_LOCK_PATH:-/home/ccheever/n-clear-phone.lock}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
