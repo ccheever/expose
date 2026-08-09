@@ -35,7 +35,6 @@ use exact_native_worker::{
 use expose_backend_headless::{HeadlessBackend, TextRasterizer, EXPOSURE_SANS_EMBEDDED_BYTES};
 #[cfg(not(target_env = "musl"))]
 use expose_backend_window::{HostWindow, WindowBackend};
-#[cfg(target_os = "linux")]
 use expose_exact_adapter::ScrollAdapter;
 use expose_exact_adapter::{
     ActionReceipt, ActivationSource, AdapterError, AdapterReadback, AppOwnerId, CounterState,
@@ -75,6 +74,8 @@ const TOUCH_EVDEV_NAME_ENV: &str = "EXPOSE_TOUCH_EVDEV_NAME";
 const TEXT_RASTERIZER_ENV: &str = "EXPOSE_TEXT_RASTERIZER";
 const RUN_TARGET_ENV: &str = "EXPOSE_RUN_TARGET";
 const DIRECT_SCROLL_RUN_TARGET: &str = "direct-scroll";
+const SCROLL_PROOF_EVERY_N_ENV: &str = "EXPOSE_SCROLL_PROOF_EVERY_N";
+const DEFAULT_SCROLL_PROOF_EVERY_N: usize = 30;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum RunTarget {
@@ -536,24 +537,377 @@ impl ProcessIdentity {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ProofCadence {
+    Full,
+    FlipOnlySampled,
+}
+
+impl ProofCadence {
+    const fn marker(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::FlipOnlySampled => "flip-only-sampled",
+        }
+    }
+}
+
+trait CadencedFramePresenter {
+    fn prepare_full_proof(&mut self) -> Result<()> {
+        Ok(())
+    }
+
+    fn present(&mut self) -> Result<()>;
+    fn readback_and_prove(&mut self) -> Result<()>;
+}
+
+fn execute_present_with_cadence(
+    presenter: &mut impl CadencedFramePresenter,
+    cadence: ProofCadence,
+) -> Result<()> {
+    if cadence == ProofCadence::Full {
+        presenter.prepare_full_proof()?;
+    }
+    presenter.present()?;
+    if cadence == ProofCadence::Full {
+        presenter.readback_and_prove()?;
+    }
+    Ok(())
+}
+
 trait DrmFrameProof {
-    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()>;
+    fn present_with_cadence(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+    ) -> Result<()>;
+
+    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
+        self.present_with_cadence(label, source, ProofCadence::Full)
+    }
 
     #[cfg(target_os = "linux")]
     fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport>;
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct ScrollProofDecision {
+    cadence: ProofCadence,
+    gesture_frame: u64,
+    interior_move: Option<u64>,
+    completes_gesture: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct ScrollProofSummary {
+    frames: u64,
+    interior_moves: u64,
+    full_frames: u64,
+    flip_only_frames: u64,
+}
+
+#[derive(Debug)]
+struct ActiveScrollProof {
+    frames: u64,
+    interior_moves: u64,
+    full_frames: u64,
+    flip_only_frames: u64,
+}
+
+#[derive(Debug)]
+struct ScrollProofCadencePolicy {
+    every_n: usize,
+    active: Option<ActiveScrollProof>,
+}
+
+impl ScrollProofCadencePolicy {
+    fn new(every_n: usize) -> Result<Self> {
+        if every_n == 0 {
+            return Err("direct-scroll proof cadence must be nonzero".into());
+        }
+        Ok(Self {
+            every_n,
+            active: None,
+        })
+    }
+
+    // @ref LLP 0163#the-decision — receipt-authenticated scroll frames keep
+    // full proof at gesture boundaries and a visible sampled interior cadence.
+    fn next(&mut self, phase: PointerPhase) -> Result<ScrollProofDecision> {
+        match phase {
+            PointerPhase::Down => {
+                if self.active.is_some() {
+                    return Err("direct-scroll proof cadence saw nested gesture Down".into());
+                }
+                self.active = Some(ActiveScrollProof {
+                    frames: 0,
+                    interior_moves: 0,
+                    full_frames: 0,
+                    flip_only_frames: 0,
+                });
+                Ok(ScrollProofDecision {
+                    cadence: ProofCadence::Full,
+                    gesture_frame: 1,
+                    interior_move: None,
+                    completes_gesture: false,
+                })
+            }
+            PointerPhase::Moved => {
+                let active = self.active.as_mut().ok_or_else(|| {
+                    "direct-scroll proof cadence saw Moved before Down".to_owned()
+                })?;
+                active.interior_moves = active.interior_moves.checked_add(1).ok_or_else(|| {
+                    "direct-scroll proof interior move count overflowed".to_owned()
+                })?;
+                let move_number = active.interior_moves;
+                let cadence = if move_number % self.every_n as u64 == 0 {
+                    ProofCadence::Full
+                } else {
+                    ProofCadence::FlipOnlySampled
+                };
+                let gesture_frame = active
+                    .frames
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll proof frame count overflowed".to_owned())?;
+                Ok(ScrollProofDecision {
+                    cadence,
+                    gesture_frame,
+                    interior_move: Some(move_number),
+                    completes_gesture: false,
+                })
+            }
+            PointerPhase::Up => {
+                let active = self
+                    .active
+                    .as_ref()
+                    .ok_or_else(|| "direct-scroll proof cadence saw Up before Down".to_owned())?;
+                let gesture_frame = active
+                    .frames
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll proof frame count overflowed".to_owned())?;
+                Ok(ScrollProofDecision {
+                    cadence: ProofCadence::Full,
+                    gesture_frame,
+                    interior_move: None,
+                    completes_gesture: true,
+                })
+            }
+        }
+    }
+
+    fn record_presented(
+        &mut self,
+        decision: ScrollProofDecision,
+    ) -> Result<Option<ScrollProofSummary>> {
+        let active = self
+            .active
+            .as_mut()
+            .ok_or_else(|| "direct-scroll proof result has no active gesture".to_owned())?;
+        if decision.gesture_frame != active.frames + 1 {
+            return Err("direct-scroll proof result is out of gesture order".into());
+        }
+        active.frames = active
+            .frames
+            .checked_add(1)
+            .ok_or_else(|| "direct-scroll proof frame count overflowed".to_owned())?;
+        match decision.cadence {
+            ProofCadence::Full => {
+                active.full_frames = active
+                    .full_frames
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll full proof count overflowed".to_owned())?;
+            }
+            ProofCadence::FlipOnlySampled => {
+                active.flip_only_frames = active
+                    .flip_only_frames
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll flip-only count overflowed".to_owned())?;
+            }
+        }
+        if !decision.completes_gesture {
+            return Ok(None);
+        }
+        let active = self
+            .active
+            .take()
+            .expect("active gesture was checked above");
+        Ok(Some(ScrollProofSummary {
+            frames: active.frames,
+            interior_moves: active.interior_moves,
+            full_frames: active.full_frames,
+            flip_only_frames: active.flip_only_frames,
+        }))
+    }
+
+    fn take_incomplete_summary(&mut self) -> Option<ScrollProofSummary> {
+        self.active.take().map(|active| ScrollProofSummary {
+            frames: active.frames,
+            interior_moves: active.interior_moves,
+            full_frames: active.full_frames,
+            flip_only_frames: active.flip_only_frames,
+        })
+    }
+}
+
+fn parse_scroll_proof_every_n(value: Option<&std::ffi::OsStr>) -> Result<usize> {
+    let Some(value) = value else {
+        return Ok(DEFAULT_SCROLL_PROOF_EVERY_N);
+    };
+    let value = value
+        .to_str()
+        .ok_or_else(|| format!("{SCROLL_PROOF_EVERY_N_ENV} is not valid UTF-8"))?;
+    let every_n = value.parse::<usize>().map_err(|_| {
+        format!("{SCROLL_PROOF_EVERY_N_ENV} must be a positive integer, got {value:?}")
+    })?;
+    if every_n == 0 {
+        return Err(format!(
+            "{SCROLL_PROOF_EVERY_N_ENV} must be a positive integer"
+        ));
+    }
+    Ok(every_n)
+}
+
+fn selected_scroll_proof_every_n() -> Result<usize> {
+    parse_scroll_proof_every_n(env::var_os(SCROLL_PROOF_EVERY_N_ENV).as_deref())
+}
+
+#[cfg(target_os = "linux")]
+type ExactDrmPresenter = expose_backend_drm::DrmPresenter<
+    expose_backend_drm_linux::DrmSession<expose_backend_drm_linux_sys::LinuxKernelDrm>,
+>;
+
 #[cfg(target_os = "linux")]
 struct DrmProof {
-    presenter: Option<
-        expose_backend_drm::DrmPresenter<
-            expose_backend_drm_linux::DrmSession<expose_backend_drm_linux_sys::LinuxKernelDrm>,
-        >,
-    >,
+    presenter: Option<ExactDrmPresenter>,
     capture_dir: Option<PathBuf>,
     writeback_enabled: bool,
     hold_seconds: u64,
     scale: u32,
+}
+
+#[cfg(target_os = "linux")]
+struct DrmFrameAttempt<'a> {
+    presenter: &'a mut ExactDrmPresenter,
+    capture_dir: Option<&'a Path>,
+    writeback_enabled: bool,
+    hold_seconds: u64,
+    scale: u32,
+    label: &'a str,
+    source: &'a Frame,
+    scanout: &'a Frame,
+    offset_x: u32,
+    offset_y: u32,
+    cadence: ProofCadence,
+    expected: Option<expose_backend_drm::PreparedXrgb8888>,
+}
+
+#[cfg(target_os = "linux")]
+impl CadencedFramePresenter for DrmFrameAttempt<'_> {
+    fn prepare_full_proof(&mut self) -> Result<()> {
+        use expose_backend_drm::prepare_xrgb8888;
+
+        self.expected = Some(
+            prepare_xrgb8888(self.presenter.config(), self.scanout)
+                .map_err(|error| format!("DRM XR24 preparation failed: {error}"))?,
+        );
+        Ok(())
+    }
+
+    fn present(&mut self) -> Result<()> {
+        emit_stage0_marker(&format!(
+            "frame={} atomic_submit=begin viewport={}x{} logical={}x{} scale={} offset={},{}",
+            self.label,
+            self.source.width * self.scale,
+            self.source.height * self.scale,
+            self.source.width,
+            self.source.height,
+            self.scale,
+            self.offset_x,
+            self.offset_y,
+        ));
+        if let Err(error) = self.presenter.present(self.scanout) {
+            emit_stage0_marker(&format!(
+                "frame={} atomic_submit=failed error={}",
+                self.label,
+                compact_marker_text(&error.to_string()),
+            ));
+            return Err(format!("DRM presentation failed: {error}"));
+        }
+        emit_stage0_marker(&format!(
+            "frame={} atomic_submit=accepted completion=out-fence hold_seconds={}",
+            self.label, self.hold_seconds,
+        ));
+        emit_stage0_marker(&format!(
+            "frame={} proof={}",
+            self.label,
+            self.cadence.marker(),
+        ));
+        Ok(())
+    }
+
+    fn readback_and_prove(&mut self) -> Result<()> {
+        use expose_scene::hash::sha256_hex;
+
+        let expected = self
+            .expected
+            .as_ref()
+            .expect("full proof preparation must precede readback");
+        if self.writeback_enabled {
+            let timeout_millis = self
+                .presenter
+                .transport()
+                .profile()
+                .completion()
+                .timeout_millis();
+            let capture = self
+                .presenter
+                .transport_mut()
+                .kernel_mut()
+                .capture_current_crtc(timeout_millis)
+                .map_err(|error| format!("DRM writeback readback failed: {error}"))?;
+            if capture.pixels() != expected.pixels() {
+                return Err(format!(
+                    "Exact {} writeback differs from composed HeadlessBackend XR24: expected_sha256={} captured_sha256={}",
+                    self.label,
+                    sha256_hex(expected.pixels()),
+                    sha256_hex(capture.pixels()),
+                ));
+            }
+            let capture_dir = self
+                .capture_dir
+                .ok_or_else(|| "writeback capture directory is absent".to_owned())?;
+            let capture_path = capture_dir.join(format!("exact-{}.ppm", self.label));
+            write_xr24_ppm(
+                &capture_path,
+                capture.width(),
+                capture.height(),
+                capture.pixels(),
+            )?;
+            println!(
+                "drm.exact.{} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion_slot={} writeback_equal=true letterbox_offset={},{} capture={}",
+                self.label,
+                self.source.sha256_hex(),
+                self.scanout.sha256_hex(),
+                sha256_hex(capture.pixels()),
+                capture.completion_slot(),
+                self.offset_x,
+                self.offset_y,
+                capture_path.display(),
+            );
+        } else {
+            println!(
+                "drm.exact.{} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion=out-fence writeback=disabled letterbox_offset={},{}",
+                self.label,
+                self.source.sha256_hex(),
+                self.scanout.sha256_hex(),
+                sha256_hex(expected.pixels()),
+                self.offset_x,
+                self.offset_y,
+            );
+        }
+        Ok(())
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -660,10 +1014,12 @@ impl DrmProof {
         })
     }
 
-    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
-        use expose_backend_drm::prepare_xrgb8888;
-        use expose_scene::hash::sha256_hex;
-
+    fn present_with_cadence(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+    ) -> Result<()> {
         let presenter = self
             .presenter
             .as_mut()
@@ -674,74 +1030,24 @@ impl DrmProof {
             presenter.config().mode_height(),
             self.scale,
         )?;
-        let expected = prepare_xrgb8888(presenter.config(), &scanout)
-            .map_err(|error| format!("DRM XR24 preparation failed: {error}"))?;
-        emit_stage0_marker(&format!(
-            "frame={label} atomic_submit=begin viewport={}x{} logical={}x{} scale={} offset={offset_x},{offset_y}",
-            source.width * self.scale,
-            source.height * self.scale,
-            source.width,
-            source.height,
-            self.scale,
-        ));
-        if let Err(error) = presenter.present(&scanout) {
-            emit_stage0_marker(&format!(
-                "frame={label} atomic_submit=failed error={}",
-                compact_marker_text(&error.to_string()),
-            ));
-            return Err(format!("DRM presentation failed: {error}"));
-        }
-        emit_stage0_marker(&format!(
-            "frame={label} atomic_submit=accepted completion=out-fence hold_seconds={}",
-            self.hold_seconds,
-        ));
-        if self.writeback_enabled {
-            let timeout_millis = presenter
-                .transport()
-                .profile()
-                .completion()
-                .timeout_millis();
-            let capture = presenter
-                .transport_mut()
-                .kernel_mut()
-                .capture_current_crtc(timeout_millis)
-                .map_err(|error| format!("DRM writeback readback failed: {error}"))?;
-            if capture.pixels() != expected.pixels() {
-                return Err(format!(
-                    "Exact {label} writeback differs from composed HeadlessBackend XR24: expected_sha256={} captured_sha256={}",
-                    sha256_hex(expected.pixels()),
-                    sha256_hex(capture.pixels()),
-                ));
-            }
-            let capture_dir = self
-                .capture_dir
-                .as_ref()
-                .ok_or_else(|| "writeback capture directory is absent".to_owned())?;
-            let capture_path = capture_dir.join(format!("exact-{label}.ppm"));
-            write_xr24_ppm(
-                &capture_path,
-                capture.width(),
-                capture.height(),
-                capture.pixels(),
-            )?;
+        let mut attempt = DrmFrameAttempt {
+            presenter,
+            capture_dir: self.capture_dir.as_deref(),
+            writeback_enabled: self.writeback_enabled,
+            hold_seconds: self.hold_seconds,
+            scale: self.scale,
+            label,
+            source,
+            scanout: &scanout,
+            offset_x,
+            offset_y,
+            cadence,
+            expected: None,
+        };
+        execute_present_with_cadence(&mut attempt, cadence)?;
+        if cadence == ProofCadence::FlipOnlySampled {
             println!(
-                "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion_slot={} writeback_equal=true letterbox_offset={},{} capture={}",
-                source.sha256_hex(),
-                scanout.sha256_hex(),
-                sha256_hex(capture.pixels()),
-                capture.completion_slot(),
-                offset_x,
-                offset_y,
-                capture_path.display(),
-            );
-        } else {
-            println!(
-                "drm.exact.{label} source_rgba_sha256={} scanout_rgba_sha256={} xr24_sha256={} completion=out-fence writeback=disabled letterbox_offset={},{}",
-                source.sha256_hex(),
-                scanout.sha256_hex(),
-                sha256_hex(expected.pixels()),
-                offset_x,
-                offset_y,
+                "drm.exact.{label} completion=out-fence proof=flip-only-sampled writeback=sampled-out letterbox_offset={offset_x},{offset_y}",
             );
         }
         if self.hold_seconds != 0 {
@@ -752,6 +1058,10 @@ impl DrmProof {
             self.hold_seconds,
         ));
         Ok(())
+    }
+
+    fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
+        self.present_with_cadence(label, source, ProofCadence::Full)
     }
 
     fn shutdown(&mut self) -> Result<()> {
@@ -821,6 +1131,15 @@ fn emit_stage0_marker(_message: &str) {}
 
 #[cfg(target_os = "linux")]
 impl DrmFrameProof for DrmProof {
+    fn present_with_cadence(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+    ) -> Result<()> {
+        DrmProof::present_with_cadence(self, label, source, cadence)
+    }
+
     fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
         DrmProof::present_and_prove(self, label, source)
     }
@@ -4635,6 +4954,8 @@ fn run_direct_scroll_with_proof(
         TextRasterizer::Fixture5x7 => "fixture-5x7",
         TextRasterizer::ExposureSans => "exposure-sans",
     };
+    let proof_every_n = selected_scroll_proof_every_n()?;
+    let mut proof_policy = ScrollProofCadencePolicy::new(proof_every_n)?;
     emit_stage0_marker(&format!(
         "text=rasterizer-selected mode={text_rasterizer_name} embedded_font_bytes={}",
         if text_rasterizer == TextRasterizer::ExposureSans {
@@ -4642,6 +4963,9 @@ fn run_direct_scroll_with_proof(
         } else {
             0
         }
+    ));
+    emit_stage0_marker(&format!(
+        "scroll=proof-cadence every_n={proof_every_n} initial=full gesture_start=full interior_every_n=full gesture_end=full"
     ));
 
     let descriptors = build_descriptor_set().map_err(|error| error.to_string())?;
@@ -4693,12 +5017,15 @@ fn run_direct_scroll_with_proof(
             .staged_scene(&initial_token)
             .ok_or_else(|| "direct-scroll initial staged scene disappeared".to_owned())?,
     )?;
+    let mut scroll_renderer = LeanSceneRenderer::new(text_rasterizer);
     let initial_frame = stage0_frame_with_done(&initial_exact_frame, true);
     let initial_started = Instant::now();
     proof.present_and_prove("scroll-ready", &initial_frame)?;
     let mut frame_latencies_ms = vec![initial_started.elapsed().as_secs_f64() * 1000.0];
+    let mut proof_full_frames = 1u64;
+    let mut proof_flip_only_frames = 0u64;
     emit_stage0_marker(&format!(
-        "scroll=frame-latency ms={:.3}",
+        "scroll=frame-latency ms={:.3} proof=full frame=scroll-ready",
         frame_latencies_ms[0]
     ));
     adapter
@@ -4861,16 +5188,41 @@ fn run_direct_scroll_with_proof(
             return Err("direct-scroll receipt did not acknowledge its host sequence".into());
         }
         let stage_token = staged.into_token();
-        let exact_frame = render_scene_parity(
+        let exact_frame = scroll_renderer.render(
             adapter
                 .staged_scene(&stage_token)
                 .ok_or_else(|| "direct-scroll staged update scene disappeared".to_owned())?,
-        )?;
+        );
         let frame = stage0_frame_with_done(&exact_frame, true);
-        proof.present_and_prove(&format!("scroll-{}", dispatch.host_sequence), &frame)?;
+        let proof_decision = proof_policy.next(intent.phase())?;
+        proof.present_with_cadence(
+            &format!("scroll-{}", dispatch.host_sequence),
+            &frame,
+            proof_decision.cadence,
+        )?;
+        match proof_decision.cadence {
+            ProofCadence::Full => {
+                proof_full_frames = proof_full_frames
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll full proof total overflowed".to_owned())?;
+            }
+            ProofCadence::FlipOnlySampled => {
+                proof_flip_only_frames = proof_flip_only_frames
+                    .checked_add(1)
+                    .ok_or_else(|| "direct-scroll flip-only total overflowed".to_owned())?;
+            }
+        }
         let latency_ms = action_started.elapsed().as_secs_f64() * 1000.0;
         frame_latencies_ms.push(latency_ms);
-        emit_stage0_marker(&format!("scroll=frame-latency ms={latency_ms:.3}"));
+        emit_stage0_marker(&format!(
+            "scroll=frame-latency ms={latency_ms:.3} proof={} gesture_frame={} interior_move={}",
+            proof_decision.cadence.marker(),
+            proof_decision.gesture_frame,
+            proof_decision
+                .interior_move
+                .map_or_else(|| "none".to_owned(), |value| value.to_string()),
+        ));
+        let proof_summary = proof_policy.record_presented(proof_decision)?;
         adapter
             .publish(stage_token)
             .map_err(|error| format!("direct-scroll atomic publish failed: {error}"))?;
@@ -4887,8 +5239,29 @@ fn run_direct_scroll_with_proof(
             offset,
             coalesced_dropped,
         ));
+        if let Some(summary) = proof_summary {
+            emit_stage0_marker(&format!(
+                "scroll=proof-summary status=complete frames={} interior_moves={} full={} flip_only={} every_n={}",
+                summary.frames,
+                summary.interior_moves,
+                summary.full_frames,
+                summary.flip_only_frames,
+                proof_every_n,
+            ));
+        }
         coalesced_dropped = 0;
         current_external = update;
+    }
+
+    if let Some(summary) = proof_policy.take_incomplete_summary() {
+        emit_stage0_marker(&format!(
+            "scroll=proof-summary status=incomplete frames={} interior_moves={} full={} flip_only={} every_n={}",
+            summary.frames,
+            summary.interior_moves,
+            summary.full_frames,
+            summary.flip_only_frames,
+            proof_every_n,
+        ));
     }
 
     let shutdown = exact
@@ -4925,9 +5298,23 @@ fn run_direct_scroll_with_proof(
     let max_ms = frame_latencies_ms.iter().copied().fold(0.0, f64::max);
     let mean_ms = frame_latencies_ms.iter().sum::<f64>() / frames as f64;
     let measured_hz = if mean_ms > 0.0 { 1000.0 / mean_ms } else { 0.0 };
+    if proof_full_frames
+        .checked_add(proof_flip_only_frames)
+        .ok_or_else(|| "direct-scroll proof total overflowed".to_owned())?
+        != frames as u64
+    {
+        return Err("direct-scroll latency/proof frame totals diverged".into());
+    }
     emit_stage0_marker(&format!(
-        "scroll=latency-summary frames={} min_ms={:.3} max_ms={:.3} mean_ms={:.3} measured_hz={:.3}",
-        frames, min_ms, max_ms, mean_ms, measured_hz,
+        "scroll=latency-summary frames={} min_ms={:.3} max_ms={:.3} mean_ms={:.3} measured_hz={:.3} proof_full={} proof_flip_only={} proof_every_n={}",
+        frames,
+        min_ms,
+        max_ms,
+        mean_ms,
+        measured_hz,
+        proof_full_frames,
+        proof_flip_only_frames,
+        proof_every_n,
     ));
     println!(
         "{}",
@@ -4945,6 +5332,7 @@ fn run_direct_scroll_with_proof(
                 "initial_exact_semantics": initial_candidate.exact_semantics,
                 "latency": {"frames": frames, "min_ms": min_ms, "max_ms": max_ms, "mean_ms": mean_ms, "measured_hz": measured_hz},
                 "missed_scroll_downs": missed_scroll_downs,
+                "proof": {"every_n": proof_every_n, "full_frames": proof_full_frames, "flip_only_frames": proof_flip_only_frames},
                 "worker_process": process_identity_json(&worker_identity),
                 "host_process": process_identity_json(&host_identity),
             }
@@ -5853,6 +6241,24 @@ fn require_backend_parity_frame(adapter: &ExactAdapter) -> Result<Frame> {
         .visible_scene()
         .ok_or_else(|| "renderer parity requested without a visible scene".to_owned())?;
     render_scene_parity(scene)
+}
+
+// @ref LLP 0163#the-cheap-render-win-lands-with-this — scroll proves renderer
+// parity once, then reuses one font-initialized backend for interior frames.
+struct LeanSceneRenderer {
+    backend: HeadlessBackend,
+}
+
+impl LeanSceneRenderer {
+    fn new(text_rasterizer: TextRasterizer) -> Self {
+        Self {
+            backend: HeadlessBackend::with_text_rasterizer(text_rasterizer),
+        }
+    }
+
+    fn render(&mut self, scene: &expose_scene::Scene) -> Frame {
+        self.backend.render(scene, WIDTH, HEIGHT)
+    }
 }
 
 fn render_scene_parity(scene: &expose_scene::Scene) -> Result<Frame> {
@@ -7960,6 +8366,201 @@ fn canonical_json(value: &Value) -> Result<String> {
                 .collect::<Result<Vec<_>>>()?;
             Ok(format!("{{{}}}", members.join(",")))
         }
+    }
+}
+
+#[cfg(test)]
+mod proof_cadence_tests {
+    use std::ffi::OsStr;
+
+    use super::*;
+
+    #[derive(Default)]
+    struct FakePresenter {
+        prepare_full_calls: usize,
+        present_calls: usize,
+        readback_calls: usize,
+        cadences: Vec<ProofCadence>,
+    }
+
+    impl CadencedFramePresenter for FakePresenter {
+        fn prepare_full_proof(&mut self) -> Result<()> {
+            self.prepare_full_calls += 1;
+            Ok(())
+        }
+
+        fn present(&mut self) -> Result<()> {
+            self.present_calls += 1;
+            Ok(())
+        }
+
+        fn readback_and_prove(&mut self) -> Result<()> {
+            self.readback_calls += 1;
+            Ok(())
+        }
+    }
+
+    impl DrmFrameProof for FakePresenter {
+        fn present_with_cadence(
+            &mut self,
+            _label: &str,
+            _source: &Frame,
+            cadence: ProofCadence,
+        ) -> Result<()> {
+            self.cadences.push(cadence);
+            execute_present_with_cadence(self, cadence)
+        }
+
+        #[cfg(target_os = "linux")]
+        fn touch_viewport(&self, _source: &Frame) -> Result<TargetViewport> {
+            unreachable!("proof cadence tests never open a touch viewport")
+        }
+    }
+
+    #[test]
+    fn counter_default_keeps_full_writeback_proof_on_every_frame() {
+        let mut presenter = FakePresenter::default();
+        let frame = Frame::new(1, 1);
+        for label in ["count-0", "count-1", "count-2", "count-3"] {
+            presenter.present_and_prove(label, &frame).unwrap();
+        }
+        assert_eq!(presenter.cadences, vec![ProofCadence::Full; 4]);
+        assert_eq!(presenter.prepare_full_calls, 4);
+        assert_eq!(presenter.present_calls, 4);
+        assert_eq!(presenter.readback_calls, 4);
+    }
+
+    #[test]
+    fn scroll_samples_only_interior_moves_and_always_presents() {
+        let mut policy = ScrollProofCadencePolicy::new(3).unwrap();
+        let mut presenter = FakePresenter::default();
+        let frame = Frame::new(1, 1);
+        let phases = [
+            PointerPhase::Down,
+            PointerPhase::Moved,
+            PointerPhase::Moved,
+            PointerPhase::Moved,
+            PointerPhase::Moved,
+            PointerPhase::Moved,
+            PointerPhase::Moved,
+            PointerPhase::Moved,
+            PointerPhase::Up,
+        ];
+        let expected = [
+            ProofCadence::Full,
+            ProofCadence::FlipOnlySampled,
+            ProofCadence::FlipOnlySampled,
+            ProofCadence::Full,
+            ProofCadence::FlipOnlySampled,
+            ProofCadence::FlipOnlySampled,
+            ProofCadence::Full,
+            ProofCadence::FlipOnlySampled,
+            ProofCadence::Full,
+        ];
+        let mut completed = None;
+        for (index, phase) in phases.into_iter().enumerate() {
+            let decision = policy.next(phase).unwrap();
+            assert_eq!(decision.cadence, expected[index]);
+            presenter
+                .present_with_cadence("scroll-test", &frame, decision.cadence)
+                .unwrap();
+            completed = policy.record_presented(decision).unwrap().or(completed);
+        }
+        assert_eq!(presenter.prepare_full_calls, 4);
+        assert_eq!(presenter.present_calls, phases.len());
+        assert_eq!(presenter.readback_calls, 4);
+        assert_eq!(
+            completed,
+            Some(ScrollProofSummary {
+                frames: 9,
+                interior_moves: 7,
+                full_frames: 4,
+                flip_only_frames: 5,
+            })
+        );
+        assert!(policy.take_incomplete_summary().is_none());
+    }
+
+    #[test]
+    fn proof_cadence_configuration_defaults_and_rejects_zero() {
+        assert_eq!(
+            parse_scroll_proof_every_n(None),
+            Ok(DEFAULT_SCROLL_PROOF_EVERY_N)
+        );
+        assert_eq!(parse_scroll_proof_every_n(Some(OsStr::new("7"))), Ok(7));
+        assert!(parse_scroll_proof_every_n(Some(OsStr::new("0"))).is_err());
+        assert!(parse_scroll_proof_every_n(Some(OsStr::new("nope"))).is_err());
+    }
+
+    fn sample_scroll_scene() -> Scene {
+        let region = Rect::new(0.0, 0.0, WIDTH as f32, HEIGHT as f32);
+        let mut transaction = Transaction::new()
+            .push(Op::CreateSurface {
+                surface: SurfaceId(1),
+                rect: region,
+            })
+            .push(Op::CreateLayer {
+                surface: SurfaceId(1),
+                layer: LayerId(10_000),
+                rect: region,
+                content: Content::Solid(Color::rgb(17, 24, 39)),
+            });
+        for index in 0..SCROLL_ITEM_COUNT as u64 {
+            let y = 64.0 + index as f32 * 44.0;
+            let row_layer = LayerId(10_001 + index * 2);
+            let text_layer = LayerId(row_layer.0 + 1);
+            transaction = transaction
+                .push(Op::CreateLayer {
+                    surface: SurfaceId(1),
+                    layer: row_layer,
+                    rect: Rect::new(16.0, y, 288.0, 36.0),
+                    content: Content::RoundedRect {
+                        fill: Color::rgb(31, 41, 55),
+                        border: None,
+                        border_width: 0.0,
+                        radius: 6.0,
+                    },
+                })
+                .push(Op::SetClip {
+                    layer: row_layer,
+                    clip: Some(region),
+                })
+                .push(Op::CreateLayer {
+                    surface: SurfaceId(1),
+                    layer: text_layer,
+                    rect: Rect::new(24.0, y + 8.0, 272.0, 20.0),
+                    content: Content::StyledGlyphBlocks {
+                        text: format!("Direct scroll item {}", index + 1),
+                        color: Color::rgb(249, 250, 251),
+                        font_size: 16.0,
+                        font_weight: 400,
+                    },
+                })
+                .push(Op::SetClip {
+                    layer: text_layer,
+                    clip: Some(region),
+                });
+        }
+        let mut scene = Scene::new();
+        scene.apply(&transaction).unwrap();
+        scene
+    }
+
+    #[test]
+    fn lean_scroll_render_is_byte_identical_to_full_parity_render() {
+        let scene = sample_scroll_scene();
+        let rasterizer = TextRasterizer::ExposureSans;
+        let mut headless = HeadlessBackend::with_text_rasterizer(rasterizer);
+        let parity = headless.render(&scene, WIDTH, HEIGHT);
+        assert_eq!(parity, headless.render(&scene, WIDTH, HEIGHT));
+        #[cfg(not(target_env = "musl"))]
+        {
+            let mut window = WindowBackend::with_text_rasterizer(rasterizer);
+            assert_eq!(parity, window.render(&scene, WIDTH, HEIGHT));
+        }
+        let mut lean = LeanSceneRenderer::new(rasterizer);
+        assert_eq!(parity, lean.render(&scene));
+        assert_eq!(parity, lean.render(&scene));
     }
 }
 

@@ -33,18 +33,25 @@ pub const EXPOSURE_SANS_EMBEDDED_BYTES: usize = exposure_sans::EMBEDDED_BYTES;
 
 pub struct HeadlessBackend {
     text_rasterizer: TextRasterizer,
+    exposure_sans_faces: Option<exposure_sans::FontFaces>,
 }
 
 impl HeadlessBackend {
     pub fn new() -> Self {
         Self {
             text_rasterizer: TextRasterizer::Fixture5x7,
+            exposure_sans_faces: None,
         }
     }
 
     /// Construct the opt-in CPU text renderer used by LLP 0157 rung 2.
     pub fn with_text_rasterizer(text_rasterizer: TextRasterizer) -> Self {
-        Self { text_rasterizer }
+        let exposure_sans_faces =
+            (text_rasterizer == TextRasterizer::ExposureSans).then(exposure_sans::FontFaces::new);
+        Self {
+            text_rasterizer,
+            exposure_sans_faces,
+        }
     }
 
     pub fn text_rasterizer(&self) -> TextRasterizer {
@@ -77,7 +84,12 @@ impl RenderBackend for HeadlessBackend {
             255,
         );
         for surface in scene.surfaces() {
-            render_surface(&mut frame, surface, self.text_rasterizer);
+            render_surface(
+                &mut frame,
+                surface,
+                self.text_rasterizer,
+                self.exposure_sans_faces.as_ref(),
+            );
         }
         frame
     }
@@ -128,13 +140,25 @@ fn frame_bounds(frame: &Frame) -> DeviceRect {
     }
 }
 
-fn render_surface(frame: &mut Frame, surface: &Surface, text_rasterizer: TextRasterizer) {
+fn render_surface(
+    frame: &mut Frame,
+    surface: &Surface,
+    text_rasterizer: TextRasterizer,
+    exposure_sans_faces: Option<&exposure_sans::FontFaces>,
+) {
     let surface_device = snap(surface.rect).intersect(frame_bounds(frame));
     if surface_device.is_empty() {
         return;
     }
     for layer in &surface.layers {
-        render_layer(frame, surface, surface_device, layer, text_rasterizer);
+        render_layer(
+            frame,
+            surface,
+            surface_device,
+            layer,
+            text_rasterizer,
+            exposure_sans_faces,
+        );
     }
 }
 
@@ -144,6 +168,7 @@ fn render_layer(
     surface_device: DeviceRect,
     layer: &Layer,
     text_rasterizer: TextRasterizer,
+    exposure_sans_faces: Option<&exposure_sans::FontFaces>,
 ) {
     // Effective layer alpha: opacity folded into an 8-bit factor with fixed
     // rounding, then multiplied against per-content alpha in integer math.
@@ -242,17 +267,22 @@ fn render_layer(
                         layer_alpha,
                     );
                 }
-                TextRasterizer::ExposureSans => render_exposure_sans(
-                    frame,
-                    surface,
-                    layer,
-                    clip_device,
-                    text,
-                    *color,
-                    *font_size,
-                    *font_weight,
-                    layer_alpha,
-                ),
+                TextRasterizer::ExposureSans => {
+                    let faces = exposure_sans_faces
+                        .expect("Exposure Sans backend must retain its parsed embedded faces");
+                    render_exposure_sans(
+                        frame,
+                        surface,
+                        layer,
+                        clip_device,
+                        text,
+                        *color,
+                        *font_size,
+                        *font_weight,
+                        layer_alpha,
+                        faces,
+                    )
+                }
             }
         }
     }
@@ -269,13 +299,14 @@ fn render_exposure_sans(
     font_size: f32,
     font_weight: u16,
     layer_alpha: u32,
+    faces: &exposure_sans::FontFaces,
 ) {
     let text_clip = clip_device.intersect(local_rect_to_device(layer, surface, layer.rect));
     if text_clip.is_empty() {
         return;
     }
 
-    let run = exposure_sans::FontRun::new(font_size, font_weight);
+    let run = faces.run(font_size, font_weight);
     let mut pen_x = layer.rect.x;
     let baseline = layer.rect.y + run.ascender();
     for character in text.chars() {
