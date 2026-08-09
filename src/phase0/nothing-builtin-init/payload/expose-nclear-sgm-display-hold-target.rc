@@ -27,8 +27,11 @@ read-file-chunks-optional regulator_after /sys/kernel/debug/regulator/regulator_
 file-grep-optional regulator_sgm_after /sys/kernel/debug/regulator/regulator_summary SGM_L 4096 32 /tmp/expose-control/reg-summary-after-sgm.txt
 
 # --- Commit the RM69260 panel and hold a non-black framebuffer -----------------
-wait-path-required msm_drm_ready /sys/module/msm_drm 30
-wait-path-required drm_card0_ready /dev/dri/card0 30
+# msm_drm and card0 are created by the inherited acm-163 module-load in kernel
+# init, before this payload runs; stat-optional keeps the probe on the base
+# expose-tool's directive set (no wait-path-required in that build).
+stat-optional msm_drm_ready /sys/module/msm_drm
+stat-optional drm_card0_ready /dev/dri/card0
 drm-core-state rm69260-display-pre /dev/dri/card0 1 /tmp/expose-control/drm-core-pre.txt 62 164 86
 drm-target-smoke nclear-sgm-display-target /dev/dri/card0 8 30 /tmp/expose-control/drm-target.txt 62 164 86 1260 2800 brightness-16383-postmin
 read-file drm_target_result /tmp/expose-control/drm-target.txt 1536 /tmp/expose-control/drm-target-readback.txt
