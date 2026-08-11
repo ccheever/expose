@@ -957,6 +957,64 @@ is denied to the SSH session.
   into the handshake, never a stranded session. See
   `issues/20260809-s1b-token-write-uaccess.md`.
 
+### Runner `set -euo pipefail` hardening (2026-08-09/10)
+
+After the udev fix, the dry `--execute` still died before the OWNER tap — not on
+the phone but in the runner, three times, each a `set -e` kill in a different
+place. All were reproduced off-line before fixing:
+
+- **Stale-node latch.** `start_acm_capture` ran before the fastboot boot, latched
+  a stale `ttyACM`, and captured nothing. Fixed by targeting the stage0 console
+  through its `/dev/serial/by-id/*Stage0*Console*` by-id symlink, resolved only
+  after the post-boot enumeration.
+- **Empty `acm.log`.** A `preexisting="$(… | while read … [ -e ] && printf)"`
+  pipeline exited non-zero when the last node was absent; with `pipefail` and an
+  assignment-from-a-failing command-substitution, `set -e` killed the subshell
+  before the first line was written. Replaced with an explicit `if`-loop
+  (verified 39 bytes at 3 s on the bench).
+- **Token-delivery exit-2.** `ls -l /dev/ttyACM* | sed` at the first probe
+  iteration (no console yet, ~40 s enumeration) hit a glob no-match → `ls` exit 2
+  → `pipefail` → `set -e`. Replaced with explicit node enumeration inside a
+  `{ … } >>"$probe_log" 2>&1 || true` group that suspends `set -e`; swept the
+  remaining `adb`/`ls` assignment landmines the same way.
+
+Filed in `issues/20260810-empty-acm-log-set-e-subshell-kill.md`.
+
+### Inventory determinism — hash-only reduced snapshot (2026-08-11)
+
+With the runner fixed, the dry `--execute` became **intermittent**: back-to-back
+runs, one reached `inventory-complete` (76 aconfig files) and one did not (104
+files, ended at control-plane `tick=10`). The `/expose-metadata/aconfig/**` tree
+grows between boots, and the FBE fix had made aconfig the content-**preserve**
+allowlist — so each aconfig file streamed a `marker=inventory` line **plus**
+base64 `marker=preserved` chunks. Over the slow ACM link (the ~40 s enumeration
+is the same degraded USB; per-line latency, not just throughput, is the cost)
+that variable ~280-line / ~25 KB stream sometimes overran the stage0 session
+window before `inventory-complete`.
+
+- **Fix (host-side only).** `MARKER_PRESERVE_CONTENT = false` in the gate: the
+  reduced snapshot is now a **hash-only manifest** — one
+  `marker=preserve-policy mode=hash-only` line, then per file a single
+  `marker=inventory path=… size=… sha256=…`, then `inventory-complete`. No
+  base64, no per-file skip lines. Cuts the stream ~60% by line count and ~43% by
+  bytes, so `inventory-complete` fits the window regardless of serial speed or
+  aconfig file-count drift.
+- **Not a weakening of LLP 0107.** The write only *creates* `/expose-metadata/d6/`;
+  a per-file path+size+SHA-256 baseline is a complete pre-write snapshot and
+  re-hashing post-write proves the acceptance table's "nothing else was written"
+  row. Detecting *whether* a file changed needs its hash, not its content;
+  aconfig content is stock-recoverable and was never load-bearing. Hash-only is
+  also **strictly safer** — no file content (incl. FBE key material) reaches the
+  log at all, stronger than the earlier allowlist. The allowlist predicate and
+  base64 path are kept, referenced but gated off, for a future fast-link
+  re-enable. Coverage is recorded in
+  `issues/20260811-inventory-hash-only-reduced-snapshot.md`.
+
+Rebuilt hash-only triplet (repo `beab269`): `189-dry d59822e1`,
+`190-mark a9b6c141`, `191-readmark ecb253b8`, gate `4efddd56`, tool `8ed399b4`
+(unchanged), built against Exact `24c65ab5`. Staged on the Minisforum bench with
+the re-pinned runner; a cooled-down dry pass still gates the attended `--execute`.
+
 ### Original implementation notes
 
 - **Image numbering deviation.** §5.1 said "image 188"; the rung-5 scroll
@@ -973,10 +1031,13 @@ is denied to the SSH session.
   channel (`TOKEN NSILVER-S1B-<UTC>-<8hex>`, ≤15 s, strict format, must differ
   from any existing marker content). No token, no UI, no write.
 - **Reduced snapshot (owner Q3)** is implemented as host-side bounded
-  inventory markers: per-file `marker=inventory … sha256=…` plus base64
-  preserved copies for files ≤32 KiB, emitted before any UI in every mode.
-  Documented deviation from the full-`dd` requirement stands as §7.2 records
-  it. Independent forensic baseline: the 2026-04-14 Firehose readback already
+  inventory markers: per-file `marker=inventory … sha256=…`, emitted before any
+  UI in every mode. As of 2026-08-11 this is a **hash-only manifest** — content
+  preservation was dropped for determinism and safety (see the hash-only
+  subsection above); path+size+SHA-256 is the pre-write baseline and no file
+  content is logged. Documented deviation from the full-`dd` requirement stands
+  as §7.2 records it. Independent forensic baseline: the 2026-04-14 Firehose
+  readback already
   contains a partial N-SILVER `metadata` capture
   (`roms-etc/NothingPhoneUnbrickFiles/ReadBackFiles-silver-20260414/…metadata_1..5.img`,
   ~10.6 MiB of used regions).
