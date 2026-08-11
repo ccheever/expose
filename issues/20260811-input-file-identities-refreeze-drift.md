@@ -61,6 +61,42 @@ set that no longer means what LLP 0143/0147 intend it to mean. These pins also
 gate the **credited** runner (`credited_runner.py`, the LLP 0151 credited-pixel
 lane), so a wrong "green" is worse than an honest "red."
 
+## Mechanism (why a hash-bump is not just risky but wrong)
+
+`Cargo.lock`, `input.lock`, and `resolved-graph.v1.json` are **derived
+artifacts**, produced together and made mutually consistent by construction in
+`acquire.py`'s one-shot acquisition (`initial_acquisition` /
+`planned_outputs = ["Cargo.lock", "input.lock", "resolved-graph.v1.json"]`,
+~line 2814). That flow renders `Cargo.integration.toml.in` into a hermetic
+workspace, runs `cargo generate-lockfile` (→ `Cargo.lock`) + `cargo vendor` +
+`cargo metadata`, re-attests Exact at `EXACT_COMMIT`/`EXACT_TREE`/
+`EXACT_LOCK_SHA256`, builds `canonical_resolved_graph(...)` from the metadata,
+and writes `input.lock` referencing that graph's sha256 and the integration
+lock's sha256.
+
+The drift happened because later feature commits (`3ba8a5f`, `9cd0607`,
+`8ca8ef9`) hand-edited the lockfiles to add dependencies **without re-running
+acquisition**: `resolved-graph.v1.json` never regenerated, so the committed
+`input.lock` almost certainly references a graph/lock pair that no longer
+matches the on-disk `Cargo.lock`. Bumping `INPUT_FILE_IDENTITIES` to the
+current bytes would make the identity check pass while leaving that internal
+inconsistency in place on the **credited** lane — a green that lies.
+
+## Cost / where to run it
+
+This is a full re-acquisition, not an edit. It needs: the Exact tree checked
+out at the pinned `24c65ab5b6775602ecf82e17f579dc6d31ba0be5` (local
+`~/projects/exact` is at a different HEAD — use a worktree, don't disturb it);
+the exact pinned `cargo`/`rustc` whose sha256 match a captured native-toolchain
+manifest (`m5-macbook-pro-aarch64-apple-darwin.v1.json` on this Mac, or the
+`expo-build-1000` Linux host); and registry/vendor access. Prefer a builder
+(LLP 0126 fleet) over the primary machine. Because it rewrites credited-lane
+admission inputs, it wants owner awareness, not an unattended autorun.
+
+Note: this red does **not** block rung 7 (s1b), and image 193 built while the
+drift was already present, so it is not confirmed to block the rung-8 image
+build either — confirm that empirically before treating it as rung-8-critical.
+
 ## Recommended fix (a real refreeze, not a hash edit)
 
 Do this through the LLP 0143 integration-input freeze flow, with the Exact
