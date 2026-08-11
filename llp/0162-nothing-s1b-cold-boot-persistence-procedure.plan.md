@@ -1010,10 +1010,14 @@ window before `inventory-complete`.
   re-enable. Coverage is recorded in
   `issues/20260811-inventory-hash-only-reduced-snapshot.md`.
 
-Rebuilt hash-only triplet (repo `beab269`): `189-dry d59822e1`,
-`190-mark a9b6c141`, `191-readmark ecb253b8`, gate `4efddd56`, tool `8ed399b4`
-(unchanged), built against Exact `24c65ab5`. Staged on the Minisforum bench with
-the re-pinned runner; a cooled-down dry pass still gates the attended `--execute`.
+Rebuilt hash-only triplet from canonical HEAD (repo `74f2c31`, after main's
+rung-5 DirectScroll product crates merged): `189-dry 5fb2fc19`,
+`190-mark 2376fab5`, `191-readmark 3a8039a7`, gate `c4b4621d`, tool `8ed399b4`
+(unchanged), built against Exact `24c65ab5`. An interim gate built from a
+tree behind main (`4efddd56`) did **not** reproduce from HEAD — the merged
+DirectScroll crates link into the gate — so the whole triplet was rebuilt from
+the merged source and re-pinned. Staged on the Minisforum bench with the
+re-pinned runner; a cooled-down dry pass still gates the attended `--execute`.
 
 ### Original implementation notes
 

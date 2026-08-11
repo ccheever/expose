@@ -25,16 +25,18 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Re-pinned 2026-08-11 from the hash-only-inventory triplet (repo commit ccb3ea6):
-# the reduced snapshot is now a hash-only manifest (gate 4efddd56) so
-# inventory-complete fits the ACM window deterministically regardless of aconfig
-# file-count drift — the intermittent A4/A5 miss. Mount path (mount-block-ro →
-# remount-path-rw) and Exact 24c65ab5 unchanged from the 2026-08-08 mount-fixed
-# triplet. See issues/20260811-inventory-hash-only-reduced-snapshot.md. Refuses
-# any other bytes.
-DRY_IMAGE_SHA256="d59822e169e2f9b941c706d6fcd1a9602ed00e8de0ff349dad909d492397880b"
-MARK_IMAGE_SHA256="a9b6c141296cef135a3e7c02e18b7640301871d940f769d5a2c69b5b5ba819c4"
-READMARK_IMAGE_SHA256="ecb253b8c8db22d0f5c1cb7bb00d3e2c88c47034b3c50f13311ae35e839bc2fa"
+# Re-pinned 2026-08-11 from the hash-only-inventory triplet, built from canonical
+# HEAD (repo commit 74f2c31, gate c4b4621d): the reduced snapshot is now a
+# hash-only manifest so inventory-complete fits the ACM window deterministically
+# regardless of aconfig file-count drift — the intermittent A4/A5 miss. Built
+# from HEAD after main's rung-5 DirectScroll product crates merged, so the gate
+# (and thus these images) reproduce from HEAD; the interim stale-tree gate
+# 4efddd56 did not. Mount path (mount-block-ro → remount-path-rw) and Exact
+# 24c65ab5 unchanged from the 2026-08-08 mount-fixed triplet. See
+# issues/20260811-inventory-hash-only-reduced-snapshot.md. Refuses any other bytes.
+DRY_IMAGE_SHA256="5fb2fc19d229f59f8f3e70f735923c0e0d5440145932d9ee390b9d85c73c0c0d"
+MARK_IMAGE_SHA256="2376fab50b697395f0b0c1a148607cc7bb732198f0382dbca269f6834133022d"
+READMARK_IMAGE_SHA256="3a8039a7ea6c598123994c95de25e8693b07f8a5d571fa278cee49f25dd010ff"
 
 DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
 MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
