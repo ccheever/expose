@@ -223,7 +223,9 @@ const MARKER_INVENTORY_MAX_DEPTH: usize = 6;
 // preservation is unnecessary, and streaming ~25 KB of base64 over the slow ACM
 // serial intermittently overran the session window before inventory-complete.
 // Hash-only also guarantees NO file content (incl. FBE keys) ever reaches the
-// log. @ref LLP 0162#72 / issues/20260811-inventory-hash-only-reduced-snapshot.md
+// log.
+// @ref LLP 0162#72-marker-protocol-per-llp-0107-evidence-discipline — reduced
+// snapshot; see issues/20260811-inventory-hash-only-reduced-snapshot.md
 #[cfg(target_os = "linux")]
 const MARKER_PRESERVE_CONTENT: bool = false;
 #[cfg(target_os = "linux")]
