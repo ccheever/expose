@@ -51,15 +51,18 @@ TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846
 
 # Pinned by the pin step after the first verified build; overridable for that
 # first build only via EXPOSE_S1B_ALLOW_UNPINNED=1.
-# Pinned 2026-08-08 from the reconciled-main build of the stage 7a triplet
-# (FBE-key preservation fix + run_target/marker_mode argv-position reconcile).
+# Re-pinned 2026-08-11 from the hash-only-inventory build of the stage 7a triplet
+# (MARKER_PRESERVE_CONTENT=false — reduced snapshot is now a hash-only manifest so
+# inventory-complete fits the ACM window deterministically; see
+# issues/20260811-inventory-hash-only-reduced-snapshot.md). Prior pin was the
+# 2026-08-08 FBE-key-preservation + argv-reconcile build (gate 6b1c4eea).
 # gate = musl static host (cargo 1.93.1 + zig 0.13 shim, -C link-self-contained=no,
 # no PT_INTERP) built on the Minisforum against Exact 24c65ab5 — the pin the
 # whole main lineage now shares after rung-5's DirectScroll host code merged
 # (was fc8775a9; main.rs references direct-scroll symbols that only exist at
 # 24c65ab5+). tool = expose-tool.c built with aarch64-linux-gnu-gcc 13.3.0
-# -static -Os -s -Wall -Wextra.
-EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-6b1c4eea41ba8be5aa1e9a0ca47fc6578d0397e83d7018d9ac2fadd62b7ee6a0}"
+# -static -Os -s -Wall -Wextra (unchanged this build).
+EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-4efddd56ac47c29df3dfa6ae575316475567624ad0bf609f72e1405ebb21e999}"
 EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-8ed399b4c7b39bfee24f4b42065ebdda359a917ec66f0d8e7be7dbe09a75393c}"
 
 EXPOSE_INIT_TAG="exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}"
