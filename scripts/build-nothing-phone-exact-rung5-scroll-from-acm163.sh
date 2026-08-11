@@ -20,16 +20,16 @@ BASE_HAPTICDRV_SHA256="1b7acb4263e94801f61ee55e77b0565bc65e5056235a81aca78c158b1
 BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
-EXPOSE_INIT_TAG="exactphone-n-silver-scroll-from-acm163-188"
+EXPOSE_INIT_TAG="exactphone-n-silver-scroll-from-acm163-193"
 # expose-init compiled from the acm-163 source with the image-188 tag
 # (aarch64-linux-gnu-gcc 13.3.0 on expose-builder-nothing).
-EXPOSE_INIT_SHA256="19453108204a1003c97ea8c32a7d69ce5e34333b87b7c12893da5c62d4a690c1"
+EXPOSE_INIT_SHA256="178554bc4f356dbfedea9ea553648a91eef3ca0fece1c9cd5ed887e84801dc84"
 # Exact fc8775a9 lineage: direct-scroll producer 7cabccac5f, closed-schema
 # dispatch 4c9752cd67, and external-worker RootKind 6a9c56ac13.
 EXACT_COMMIT="24c65ab5b6775602ecf82e17f579dc6d31ba0be5"
 EXACT_SOURCE_WORKTREE="${EXACT_SOURCE_WORKTREE:-/Users/ccheever/projects/exact-wt-rung5}"
-EXACT_HOST_SHA256="11fdc819f7d3479c7887089eb877ad93b11a192b41f045670daf941b0ad9155b"
-EXPOSE_TOOL_SHA256="6b634fd36580b3f619712ef4c0b1ff9f834e3e43ffc7a175155c540b8bba206b"
+EXACT_HOST_SHA256="4a0129e36c42218b23eba3a02b8b724427cbaa40ffca8bfc9accb018590d561c"
+EXPOSE_TOOL_SHA256="85329d6913394c82f726322b13febe30716e94e9470721b20812157198d12db7"
 TOUCH_NOTIFY_SHA256="ac515744a3034c3798dc3afede00b98d04cc73caedfa419a1534cfff04e116fe"
 TOUCH_SPI_SHA256="d72822dd8102cad2b9a0a98e9d8e4154898835f7e27a5d24332fa4178b4ce0fd"
 TOUCH_FT3683G_SHA256="182cda93a804fa774818de776f602c9105641cdc71c134b82a4fac201b60f600"
@@ -38,7 +38,7 @@ TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-scroll-from-acm163-188}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-scroll-from-acm163-193}"
 INPUT_DIR="${EXACT_RUNG5_INPUT_DIR:?set EXACT_RUNG5_INPUT_DIR to the staged input directory}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"

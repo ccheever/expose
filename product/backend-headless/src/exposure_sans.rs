@@ -50,29 +50,44 @@ impl FaceWeight {
             Self::Bold
         }
     }
+}
 
-    fn bytes(self) -> &'static [u8] {
-        match self {
-            Self::Regular => REGULAR_BYTES,
-            Self::Bold => BOLD_BYTES,
+pub(crate) struct FontFaces {
+    regular: Face<'static>,
+    bold: Face<'static>,
+}
+
+impl FontFaces {
+    pub(crate) fn new() -> Self {
+        Self {
+            regular: Face::parse(REGULAR_BYTES, 0)
+                .expect("embedded Exposure Sans Regular must remain a valid TTF"),
+            bold: Face::parse(BOLD_BYTES, 0)
+                .expect("embedded Exposure Sans Bold must remain a valid TTF"),
         }
+    }
+
+    pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'_> {
+        let face = match FaceWeight::for_css_weight(font_weight) {
+            FaceWeight::Regular => &self.regular,
+            FaceWeight::Bold => &self.bold,
+        };
+        FontRun::new(face, font_size)
     }
 }
 
-pub(crate) struct FontRun {
-    face: Face<'static>,
+pub(crate) struct FontRun<'a> {
+    face: &'a Face<'static>,
     scale: f32,
 }
 
-impl FontRun {
-    pub(crate) fn new(font_size: f32, font_weight: u16) -> Self {
+impl<'a> FontRun<'a> {
+    fn new(face: &'a Face<'static>, font_size: f32) -> Self {
         let font_size = if font_size.is_finite() {
             font_size.clamp(1.0, MAX_FONT_SIZE)
         } else {
             1.0
         };
-        let bytes = FaceWeight::for_css_weight(font_weight).bytes();
-        let face = Face::parse(bytes, 0).expect("embedded Exposure Sans must remain a valid TTF");
         let scale = font_size / f32::from(face.units_per_em());
         Self { face, scale }
     }
@@ -380,8 +395,9 @@ mod tests {
 
     #[test]
     fn embedded_faces_parse_and_cover_latin_ui_text() {
+        let faces = FontFaces::new();
         for weight in [400, 700] {
-            let run = FontRun::new(16.0, weight);
+            let run = faces.run(16.0, weight);
             for character in "Expose Count: 01 Increment".chars() {
                 assert_ne!(run.glyph_id(character), GlyphId(0));
             }
@@ -391,9 +407,10 @@ mod tests {
 
     #[test]
     fn size_and_weight_change_real_rasters() {
-        let small = FontRun::new(12.0, 400).rasterize('A');
-        let large = FontRun::new(24.0, 400).rasterize('A');
-        let bold = FontRun::new(24.0, 700).rasterize('A');
+        let faces = FontFaces::new();
+        let small = faces.run(12.0, 400).rasterize('A');
+        let large = faces.run(24.0, 400).rasterize('A');
+        let bold = faces.run(24.0, 700).rasterize('A');
         assert!(large.height > small.height);
         assert!(large.width > small.width);
         assert_ne!(large.coverage, bold.coverage);

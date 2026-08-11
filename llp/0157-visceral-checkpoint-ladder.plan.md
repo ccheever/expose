@@ -139,7 +139,7 @@ person in the room sees.
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up — **complete 2026-08-08** | Nothing's Glyph visibly lights, then returns to off | complete | routine + attended run |
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
-| 5 | Direct-manipulation scroll | A list continuously follows a held finger | days–week | routine + attended run |
+| 5 | Direct-manipulation scroll | A list continuously follows a held finger | correctness fixed (offset+geometry) in image 193; smoothness blocked on present-path work (rung 8) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
 | 7 | Cold boot and persistent rootfs | Power on reaches Expose without the tether and state survives | — | **LLP 0120 S1b; owner-authorized flash** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | week | routine + attended run |
@@ -434,6 +434,57 @@ The physical oracle is simple: while the finger moves, the list follows it in
 the same direction without jumps or disappearing. The machine chain must bind
 each projection to live ABS_MT input; replayed coordinates or a host animation
 do not complete the rung.
+
+**Machinery staged 2026-08-08.** The merged host foundation (pointer capture,
+`ScrollAdapter`, coalescing) is wired through stage0 as
+`EXPOSE_RUN_TARGET=direct-scroll`: the Exact external worker serves the real
+`exact.native.direct-scroll` producer on the `fc8775a9` streaming lineage
+(pin `24c65ab5b6`), every Down/Moved/Up dispatch is bound to the Exact-issued
+handler with receipt and host-sequence cross-checks, and per-action
+frame-latency plus a session summary satisfy the telemetry requirement.
+ACM-163-derived image 188 (`6507b0e8...`) armed the scroll scene on N-SILVER
+in a zero-input validation — `scroll=armed items=8`, five-minute genuine
+`fts_ts` wait, zero accepted events, orderly stock return. The rung awaits
+one attended drag session. See
+`docs/exact-drm-pixel-runs/20260808T164834Z-n-silver-direct-scroll-zero-input.md`.
+
+**The image-188 attended attempt was rejected one Moved deep** — an f32/f64
+offset-arithmetic divergence at the phone's 1/3-pixel logical coordinates,
+which zero-input validation could never see. The fix makes the producer's
+f64 arithmetic the single source of truth, mirrored bit-exactly by the
+adapter and validated strictly in the padding domain, and adds a
+real-producer drag-parity self-check to the host gate so a broken drag
+protocol can no longer survive to an image. The 157 ms per-commit frame
+latency observed across these runs is recorded as rung 8's starting
+baseline. Successor image 192 carries the fix; the attended session
+repeats on it. See
+`docs/exact-drm-pixel-runs/20260808T211952Z-n-silver-direct-scroll-attended-rejection.md`.
+
+**Image 192's attended run then exposed a second, distinct bug.** The offset
+fix worked — the list actually scrolled (offset 48→41 under the finger) —
+but the next projection was rejected `invalid-geometry` when a fractional
+finger delta produced a fractional offset (33.667). The producer's kernel
+lays the list out through taffy, which rounds every box to whole device
+pixels (row 0 at paddingTop 49.667 became y=50), while the adapter
+reconstructed raw fractional geometry. The geometry invariant now has one
+shared source of truth — taffy's pixel rounding, applied by both the
+validator and the fixtures — and the host drag-parity self-check is extended
+to a fractional multi-move drag that reproduces `invalid-geometry` against
+the real producer before the fix and passes after. Image 193 carries both
+correctness fixes.
+
+**Correctness is met; smoothness is not, and it blocks the rung.** Each
+interaction frame presents at ~157 ms (~6 fps) and the touch backlog grows
+under fast motion. The cost is decomposed in
+`docs/exact-drm-pixel-runs/20260809-direct-scroll-latency-assessment.md`:
+host compute is ~22 ms, and the ~130 ms remainder is the DRM
+`present_and_prove` — a per-frame writeback-connector pixel-proof that is
+correct for discrete authenticated commits but architecturally too expensive
+per frame for continuous scroll. Reaching "continuously follows a held
+finger" requires decoupling presentation from proof (prove-sampled or
+vsync-cadenced present, or a dirty-rect/plane-offset shift), which changes
+the present contract and belongs with rung 8. Rung 5 is not complete until an
+owner sees smooth tracking.
 
 ### 6. Fling physics
 
