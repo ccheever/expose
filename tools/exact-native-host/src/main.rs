@@ -217,6 +217,15 @@ const MARKER_TMP_FILE: &str = "/expose-metadata/d6/marker.txt.tmp";
 const MARKER_INVENTORY_MAX_ENTRIES: usize = 512;
 #[cfg(target_os = "linux")]
 const MARKER_INVENTORY_MAX_DEPTH: usize = 6;
+// The reduced snapshot is HASH-ONLY: it never streams file content. A per-file
+// path+size+sha256 manifest is the LLP 0107 pre-write baseline (post-write
+// re-hash proves nothing else changed), the write only creates d6/ so content
+// preservation is unnecessary, and streaming ~25 KB of base64 over the slow ACM
+// serial intermittently overran the session window before inventory-complete.
+// Hash-only also guarantees NO file content (incl. FBE keys) ever reaches the
+// log. @ref LLP 0162#72 / issues/20260811-inventory-hash-only-reduced-snapshot.md
+#[cfg(target_os = "linux")]
+const MARKER_PRESERVE_CONTENT: bool = false;
 #[cfg(target_os = "linux")]
 const MARKER_PRESERVE_MAX_BYTES: u64 = 32 * 1024;
 #[cfg(target_os = "linux")]
@@ -2081,6 +2090,12 @@ impl Stage0Marker {
         marker_walk_inventory(root, 0, &mut bounds, &mut files)?;
         files.sort();
 
+        // One policy line instead of per-file preserve/skip markers: the whole
+        // snapshot is a hash-only manifest, so no base64 content is streamed.
+        emit_stage0_marker(
+            "marker=preserve-policy mode=hash-only reason=reduced-snapshot-manifest",
+        );
+
         for path in &files {
             let metadata = fs::metadata(path).map_err(|error| {
                 format!("cannot stat inventory file {}: {error}", path.display())
@@ -2092,18 +2107,19 @@ impl Stage0Marker {
                 ));
             }
             let path_text = marker_inventory_path(path)?;
-            let allow_preserve = marker_path_may_preserve(&path_text);
+            // Content preservation is globally off (MARKER_PRESERVE_CONTENT).
+            // marker_path_may_preserve still classifies the path so the allowlist
+            // stays the single source of truth if content preservation is ever
+            // re-enabled for a fast link; today it can never stream content.
+            let allow_preserve = MARKER_PRESERVE_CONTENT && marker_path_may_preserve(&path_text);
             let (sha256, preserved) =
                 marker_hash_and_preserve(path, metadata.len(), allow_preserve)?;
             emit_stage0_marker(&format!(
                 "marker=inventory path={path_text} size={} sha256={sha256}",
                 metadata.len()
             ));
-            if !allow_preserve {
-                emit_stage0_marker(&format!(
-                    "marker=preserve-skipped path={path_text} reason=outside-preserve-allowlist"
-                ));
-            }
+            // Preserved is always None while MARKER_PRESERVE_CONTENT is false;
+            // this arm keeps the base64 path referenced for the re-enable case.
             if let Some(bytes) = preserved {
                 let encoded = marker_base64(&bytes);
                 if encoded.is_empty() {
