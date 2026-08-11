@@ -35,3 +35,31 @@ which side is authoritative.
 
 Owner/tooling lane: identify the mismatched module + pin, regenerate, and
 re-green `dev check`. Not on the s1b critical path.
+
+## Resolution
+
+Root cause: the pin at `developer_runner.py:183` was not regenerated after
+commit `8ca8ef9` legitimately edited `acquire.py`'s Exact-lineage constants.
+Those edits preserved the file size but changed its content hash.
+
+Fix: updated `ACQUIRE_PROGRAM_SHA256` to
+`abad1f68441c9a22fd192713254e240815947bff46263bc7d4843f51f29ca0f7` (size
+`126_179` unchanged). This is the same benign class of drift as the fix in
+`4936e66`: the LLP 0147 admission tripwire correctly caught a forgotten
+pin-refresh after a legitimate later edit to the pinned file.
+
+Status: the import-time `VERIFIER_IDENTITY_MISMATCH` documented above is
+resolved — `developer_runner` now imports and
+`test_v5_verifier_and_capture_spec_identities_are_exact` passes.
+
+**However, fixing the import unmasked a distinct, previously-hidden failure.**
+With the module now able to import, `test_developer_runner.py` runs 246 tests
+and 245 pass, but `test_successor_helper_and_cargo_aliases_are_profile_specific`
+errors with `INPUT_IDENTITY_MISMATCH`: the `INPUT_FILE_IDENTITIES` pins for
+`Cargo.integration.toml.in`, `Cargo.lock`, and `input.lock` are stale in **both**
+`developer_runner.py` and `credited_runner.py`. That is a separate,
+integrity-sensitive cascade (the resolved dependency graph has not been
+refrozen alongside the lockfiles), tracked in
+`issues/20260811-input-file-identities-refreeze-drift.md`. `./dev check`'s
+`python-exact-developer-runner` target stays red until that ticket is resolved,
+so this ticket is **not** closed on its own.
