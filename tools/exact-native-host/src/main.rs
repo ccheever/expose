@@ -234,7 +234,9 @@ const MARKER_PRESERVE_MAX_BYTES: u64 = 32 * 1024;
 #[cfg(target_os = "linux")]
 const MARKER_PRESERVE_B64_CHUNK: usize = 200;
 #[cfg(target_os = "linux")]
-const MARKER_TOKEN_WAIT_SECONDS: u64 = 15;
+// Token delivery waits for ACM enumeration (~40s on the degraded link); 120s
+// leaves comfortable margin while staying well below Exact's 300s touch window.
+const MARKER_TOKEN_WAIT_SECONDS: u64 = 120;
 #[cfg(target_os = "linux")]
 const MARKER_TOKEN_LINE_MAX_BYTES: usize = 128;
 #[cfg(target_os = "linux")]
@@ -2476,14 +2478,19 @@ impl Stage0Marker {
         if !(0..=1024).contains(&fd) {
             return Err(format!("{STAGE0_ACM_FD_ENV} is out of range"));
         }
-        let line = read_stage0_acm_line(fd)?;
-        let value = line
-            .strip_prefix("TOKEN ")
-            .ok_or_else(|| "marker handshake must be TOKEN <value>".to_owned())?;
-        if !valid_s1b_marker_token(value) {
-            return Err("marker handshake token has invalid grammar".into());
+        let deadline = Instant::now()
+            .checked_add(Duration::from_secs(MARKER_TOKEN_WAIT_SECONDS))
+            .ok_or_else(|| "marker token deadline overflowed".to_owned())?;
+        loop {
+            let line = read_stage0_acm_line(fd, deadline)?;
+            let Some(value) = line.strip_prefix("TOKEN ") else {
+                continue;
+            };
+            if !valid_s1b_marker_token(value) {
+                return Err("marker handshake token has invalid grammar".into());
+            }
+            return Ok(value.to_owned());
         }
-        Ok(value.to_owned())
     }
 
     fn pulse_after_commit(&mut self) -> Result<Option<String>> {
@@ -2863,7 +2870,7 @@ fn marker_base64(bytes: &[u8]) -> String {
 }
 
 #[cfg(target_os = "linux")]
-fn read_stage0_acm_line(fd: i32) -> Result<String> {
+fn read_stage0_acm_line(fd: i32, deadline: Instant) -> Result<String> {
     #[repr(C)]
     struct PollFd {
         fd: std::os::raw::c_int,
@@ -2883,9 +2890,6 @@ fn read_stage0_acm_line(fd: i32) -> Result<String> {
     const POLLHUP: i16 = 0x0010;
     const POLLNVAL: i16 = 0x0020;
 
-    let deadline = Instant::now()
-        .checked_add(Duration::from_secs(MARKER_TOKEN_WAIT_SECONDS))
-        .ok_or_else(|| "marker token deadline overflowed".to_owned())?;
     let mut line = Vec::new();
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
