@@ -286,11 +286,11 @@ back_to_stock() {
         sleep 2
     done
     for _ in $(seq 1 60); do
-        state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+        state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
         [ "$state" = "1" ] && break
         sleep 5
     done
-    build="$(adb -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r')"
+    build="$(adb -s "$SERIAL" shell getprop ro.build.version.incremental 2>/dev/null | tr -d '\r' || true)"
     [ "$build" = "$EXPECTED_BUILD" ] ||
         die "A10: stock Android did not return cleanly (build='$build') — stop and report"
     # Phone is confirmed back on stock; cleanup no longer needs to recover it.
@@ -357,7 +357,7 @@ case "$mode" in
     verify_image "$READMARK_IMAGE" "$READMARK_IMAGE_SHA256"
     # Fail EARLY on the token-write channel, before booting anything.
     require_token_write_channel
-    last_dry="$(ls -d "$RUN_ROOT"/runs/*-dry 2>/dev/null | tail -1)"
+    last_dry="$(ls -d "$RUN_ROOT"/runs/*-dry 2>/dev/null | tail -1 || true)"
     [ -n "$last_dry" ] && [ -f "$last_dry/dry-result.txt" ] ||
         die "no passed dry run on record — run --dry-run first (LLP 0162 §6.4 step 2)"
 
@@ -407,24 +407,39 @@ case "$mode" in
         if [ -f "$BUNDLE/04-write/acm-device.txt" ]; then
             acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt" 2>/dev/null || true)"
         fi
+        # The whole dump is wrapped `|| true` (group as LHS of ||) which SUSPENDS
+        # set -e inside it — no diagnostic command (ls on a non-matching glob,
+        # getfacl, fuser, stat) can abort the run mid-delivery. This is the same
+        # class of set -e kill as the empty-acm.log capture bug; here it was
+        # `ls -l /dev/ttyACM*` failing at iter=1 (console not up until ~40s).
+        # Node listing also enumerates explicitly so a missing glob never errors.
         {
             printf -- '--- iter=%d ts=%s acm_dev=%s ---\n' \
                 "$iter" "$(date -u +%Y%m%dT%H%M%S.%NZ)" "${acm_dev:-none}"
-            ls -l /dev/ttyACM* 2>&1 | sed 's/^/  node: /'
+            node_seen=0
+            for n in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+                if [ -e "$n" ]; then
+                    node_seen=1
+                    printf '  node: %s\n' "$(ls -l "$n" 2>&1)"
+                fi
+            done
+            if [ "$node_seen" = 0 ]; then
+                echo "  node: (no ttyACM present yet)"
+            fi
             if [ -n "$acm_dev" ] && [ -e "$acm_dev" ]; then
                 printf '  stat: %s\n' "$(stat -c '%A %U:%G' "$acm_dev" 2>&1)"
                 printf '  test_w: %s\n' "$([ -w "$acm_dev" ] && echo yes || echo no)"
-                [ -n "$have_getfacl" ] &&
-                    getfacl -pn "$acm_dev" 2>&1 | sed 's/^/  acl: /'
-                # Who holds the node open (the capture's cat? ModemManager?) —
-                # discriminates the concurrency hypothesis.
+                if [ -n "$have_getfacl" ]; then
+                    printf '  acl: %s\n' "$(getfacl -pn "$acm_dev" 2>&1 | tr '\n' ' ')"
+                fi
+                # Who holds the node open (the capture's cat? ModemManager?).
                 if command -v fuser >/dev/null 2>&1; then
                     printf '  holders: %s\n' "$(fuser -v "$acm_dev" 2>&1 | tr '\n' ' ')"
                 elif command -v lsof >/dev/null 2>&1; then
-                    lsof "$acm_dev" 2>&1 | sed 's/^/  holders: /'
+                    printf '  holders: %s\n' "$(lsof "$acm_dev" 2>&1 | tr '\n' ' ')"
                 fi
             fi
-        } >>"$probe_log"
+        } >>"$probe_log" 2>&1 || true
         if [ -z "$wrote_ok" ]; then
             # Deterministic target first (the by-id console, resolved fresh),
             # then the capture's node, then EVERY ttyACM node. Each is a real
@@ -493,7 +508,7 @@ case "$mode" in
     read -r
     date -u +%Y%m%dT%H%M%SZ >"$BUNDLE/06-powercycle/owner-confirmed-off-on.txt"
     for _ in $(seq 1 60); do
-        state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+        state="$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
         [ "$state" = "1" ] && break
         sleep 5
     done
