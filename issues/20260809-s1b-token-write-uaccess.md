@@ -150,9 +150,41 @@ or on write-racing udev), the image-side device-generated token is no longer
 worth building. It is kept only as a documented last resort in case the next
 cooled-bench attempt still fails; it is NOT staged and needs no work now.
 
+## `--execute` exit-2 (2026-08-11) — third `set -e` kill, in the token dump
+
+The empty-acm.log fix let the dry chain fully pass on hardware (acm.log 0→655
+lines, remount rw ok, budget, preserve-skipped on vold keys). The headless
+`--execute` then exit-2'd during token delivery — NOT the clean handshake
+timeout (die/exit-1). The `04-write/token-channel-probe.log` localized it:
+`iter=1`, `acm_dev=none`, then `ls: cannot access '/dev/ttyACM*'`, then nothing.
+
+Root cause: same `set -e` class as the capture bug. The per-iteration dump ran
+`ls -l /dev/ttyACM* 2>&1 | sed …` at iter=1, when the console has not yet
+enumerated (~40s in). The glob matches nothing, bash passes the literal to
+`ls`, `ls` exits 2, `pipefail` propagates it, and `set -e` aborted the runner
+(exit 2) before the token write.
+
+Fix: enumerate ttyACM nodes explicitly (no failing glob) and wrap the whole
+diagnostic dump group as the LHS of `|| true`, which **suspends set -e inside
+the group** so no diagnostic command (ls/getfacl/fuser/stat) can abort delivery.
+Verified off-line: the block now survives no-ttyACM with exit 0 and logs
+`node: (no ttyACM present yet)`. Also swept and hardened the latent
+same-class landmines runner-wide: `state`/`build="$(adb … | tr)"` in
+`back_to_stock` and `last_dry="$(ls glob | tail)"` now carry in-substitution
+`|| true`. The N-CLEAR runner was audited clean (its adb calls are in `echo`
+arguments, which `set -e` exempts; its verdict greps already carry `|| true`).
+
+**Lesson (recorded for future runner work):** under `set -euo pipefail`, three
+constructs silently abort: (a) `x="$(cmd)"` where `cmd`/its pipeline exits
+non-zero; (b) a bare pipeline (`a | b`) whose first stage fails under
+`pipefail`; (c) a glob passed to a command when it matches nothing. Guard with
+an explicit `if`, an in-substitution `|| true`, or a `{ … } || true` group.
+
 ## Status
 
-Root cause (stale-node latch) confirmed in code and fixed deterministically;
-AppArmor ruled out; both runners deployed. Needs a cooled bench for the next
-attempt (the late-night try died on USB noise, not this bug). Move to
-`issues/closed/` once an attempt lands the token via the by-id console.
+All three `set -e` kills (capture preexisting, token dump ls-glob, latent
+adb/ls assignments) fixed and deployed to both runners; AppArmor ruled out; the
+token by-id/stale-node fix is in. Dry chain fully proven on hardware. A clean
+`--execute` should now reach "OWNER: tap the button" (handshake success, no
+write). Needs a cooled bench for the next attempt. Move to `issues/closed/`
+once an attempt reaches the tap prompt (or lands the token).
