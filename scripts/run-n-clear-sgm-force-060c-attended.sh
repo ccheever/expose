@@ -92,7 +92,16 @@ start_acm_capture() {
     local evdir="$1"
     (
         exec 9>&-
-        preexisting="$(echo /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3 | tr ' ' '\n' | while read -r n; do [ -e "$n" ] && printf '%s ' "$n"; done)"
+        # NB: an `x="$(pipeline)"` assignment whose pipeline exits non-zero (it
+        # does when the last-checked node is absent) triggers `set -e` and would
+        # KILL this subshell before it writes a single line — the empty-acm.log
+        # regression. Use an explicit if-loop, which set -e exempts.
+        preexisting=""
+        for n in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+            if [ -e "$n" ]; then
+                preexisting="$preexisting $n"
+            fi
+        done
         echo "event=acm_preexisting_nodes nodes=${preexisting:-none}"
         deadline=$((SECONDS + SESSION_WATCH_SECONDS + 40))
         consecutive_fail=0
