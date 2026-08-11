@@ -184,7 +184,16 @@ start_acm_capture() {
     local evdir="$1"
     (
         exec 9>&-
-        preexisting="$(echo /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3 | tr ' ' '\n' | while read -r n; do [ -e "$n" ] && printf '%s ' "$n"; done)"
+        # NB: an `x="$(pipeline)"` assignment whose pipeline exits non-zero (it
+        # does when the last-checked node is absent) triggers `set -e` and would
+        # KILL this subshell before it writes a single line — the empty-acm.log
+        # regression. Use an explicit if-loop, which set -e exempts.
+        preexisting=""
+        for n in /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2 /dev/ttyACM3; do
+            if [ -e "$n" ]; then
+                preexisting="$preexisting $n"
+            fi
+        done
         echo "event=acm_preexisting_nodes nodes=${preexisting:-none}"
         deadline=$((SECONDS + 620))
         consecutive_fail=0
@@ -395,8 +404,9 @@ case "$mode" in
     } >"$probe_log"
     for iter in $(seq 1 60); do
         acm_dev=""
-        [ -f "$BUNDLE/04-write/acm-device.txt" ] &&
-            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt" 2>/dev/null)"
+        if [ -f "$BUNDLE/04-write/acm-device.txt" ]; then
+            acm_dev="$(cat "$BUNDLE/04-write/acm-device.txt" 2>/dev/null || true)"
+        fi
         {
             printf -- '--- iter=%d ts=%s acm_dev=%s ---\n' \
                 "$iter" "$(date -u +%Y%m%dT%H%M%S.%NZ)" "${acm_dev:-none}"
