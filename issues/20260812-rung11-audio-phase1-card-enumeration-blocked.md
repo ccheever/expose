@@ -1,8 +1,10 @@
 # Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
-Status: Open (Phase 1a module-symbol blocker RESOLVED in 1b; now blocked on LPASS audio clock providers)
+Status: Open (1a module-symbol blocker fixed in 1b; 1c root-causes the clock gap to
+the ADSP audio PD / APM never becoming ready — needs pd-mapper/service-locator, a
+Phase-2 userspace bring-up)
 Opened: 2026-08-12
-Updated: 2026-08-12 (Phase 1b)
+Updated: 2026-08-12 (Phase 1c)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -129,6 +131,69 @@ question — the card must register first.
 2. Once those clocks register and `snd_soc_register_card` fires (card enumerates,
    `/dev/snd` + `/proc/asound/pcm` populate), the ORIGINAL ACDB/graph question
    finally becomes testable via bare `tinyplay` to the speaker FE.
+
+## Phase 1c (2026-08-12) — clock gap root-caused to ADSP APM / audio PD not ready
+
+Image `...-203`, boot.img sha256
+`2eb9b043fdcc00dd105b765bc8fa3725b0306630c1a26b4d61db5577d9670169` (same
+complete module closure; payload swapped to a clock/APM/PD diagnostic dump).
+
+Dumped evidence:
+
+- **Clock suppliers exist and are bound (cause 2 REFUTED).** All four supplier
+  platform devices exist (`/sys/bus/platform/devices/soc:{bt_swr_mclk_clk,
+  bt_swr_mclk_clk_2x,wsa_core_clk,wsa_core_tx_clk}`), their DT nodes exist
+  (`/proc/device-tree/soc/…`), and they are bound to the `audio-ref-clk` driver.
+- **But the clocks are not functionally registered.** `clk_summary` has ZERO
+  `wsa`/`swr` clocks (only rate-0 `audio_lpass_mclk*` + `lpass_audio_hw_vote_clk`,
+  all "deviceless"). So `audio-ref-clk` bound but never produced the real
+  `wsa_core`/`bt_swr_mclk` clocks.
+- **Soundwire never came up.** `/sys/bus/soundwire/devices` = 0 entries,
+  `/sys/bus/soundwire/masters` absent. The slave DRIVERS are registered
+  (wcd9378-slave, wcd938x/939x-slave, wsa883x/884x, swr-dmic) but no bus/master
+  and no enumerated devices.
+- **GPR to the ADSP audio services is UP:** `Adding GPR dev: gprsvc:q6prm:2:7`,
+  `gprsvc:spf_core:2:3`, `gprsvc:audio-pkt:2:17`.
+- **ROOT CAUSE — ADSP APM never ready.** `spf-core-platform:
+  __spf_core_is_apm_ready: send_command ret` then `__spf_core_is_apm_ready: 90
+  callbacks suppressed` — the kernel polls the ADSP Audio Process Manager and it
+  never answers ready. `audio_prm`/`adsp_loader` gate on `spf_core_is_apm_ready`;
+  `q6_notifier` gates on `audio_pdr_service_register`. There is NO
+  service-locator / servreg / PDR / qrtr / pd-mapper activity in the log at all,
+  so the ADSP AUDIO PROTECTION DOMAIN is never located/started, APM never comes
+  up, and `audio_prm` therefore never registers the LPASS audio reference clocks.
+  That cascades: no wsa/bt_swr clocks -> no soundwire masters -> 0 codec devices
+  -> spf_core device-link creation fails -> no snd_soc_register_card -> no card.
+- Secondary (likely benign) DT note:
+  `va-macro@7660000: could not get #gpio-cells for /soc/interrupt-controller@…`.
+
+Card verdict unchanged: `/proc/asound/cards` = "no soundcards", `/dev/snd`
+absent, `tinyplay -D0 -d0` status=1. The ACDB/graph question is still one layer
+away — the audio PD/APM must come up first.
+
+### NAMED BLOCKER
+
+The ADSP audio Protection Domain (which hosts the AudioReach APM) is never
+located or started because nothing provides the protection-domain service
+mapping — no `pd-mapper` / service-locator / QRTR path exists in the stage0
+image. Without APM ready, `audio_prm` never registers the LPASS audio reference
+clocks, so soundwire/codecs/machine-card never come up. (Confirms the prior
+research flag that the audio PD / pd-mapper was a secondary bring-up risk, and
+the coordinator's cause 1.)
+
+### Phase 2 shape (userspace audio-PD bring-up)
+
+1. Stand up the protection-domain path so the ADSP audio PD/APM is located:
+   `qrtr` (kernel IPC-router + `qrtr-ns`), `pd-mapper` (with this SoC's PD-map),
+   and likely `rmtfs`. These are small userspace daemons, staged like other
+   stage0 tools (static aarch64) and launched from the payload before the audio
+   module load settles. Success = `spf_core_is_apm_ready` true.
+2. Once APM is ready, `audio_prm` registers `wsa_core_clk`/`bt_swr_mclk_clk`
+   (visible in `clk_summary`), soundwire masters enumerate, codecs probe,
+   `machine_dlkm` device links succeed, and `snd_soc_register_card` fires ->
+   `/dev/snd` + `/proc/asound/pcm` populate.
+3. THEN the long-awaited ACDB/graph question becomes testable: does a bare
+   `tinyplay` to the speaker FE make sound without AGM/PAL/GSL + ACDB?
 
 ## Reusable artifacts (committed)
 

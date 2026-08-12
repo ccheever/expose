@@ -1,97 +1,84 @@
-# Expose rung 11 "Sound" Phase 1b audio bring-up probe for N-SILVER (SM7750,
-# AudioReach/GPR). Interpreted by /expose-tool, not by a shell.
+# Expose rung 11 "Sound" Phase 1c audio-clock / APM-PD diagnostic for N-SILVER.
+# Interpreted by /expose-tool, not by a shell.
 #
-# @ref LLP 0157#11-sound - the first success condition is one bounded speaker
-# tone with an explicit stop. Phase 1a proved the ADSP boots but no ALSA card
-# registered because a hand-picked module subset left machine_dlkm with
-# unresolved codec/amp symbols. Phase 1b stages the COMPLETE vendor audio
-# closure so machine_dlkm loads and the card registers; only then can a bare
-# tinyplay EMPIRICALLY settle whether audible output needs the AudioReach
-# userspace (AGM/PAL/GSL) + ACDB blob.
-# @ref LLP 0026#audio-system-and-mixing-policy - AudioReach has no pre-baked DSP
-# graph; the route is authored by vendor userspace.
+# @ref LLP 0157#11-sound - Phase 1b loaded the complete AudioReach module
+# closure (machine_dlkm in, aw882xx probes) but spf-core-platform could not
+# create device links to four LPASS audio clock providers (bt_swr_mclk_clk,
+# bt_swr_mclk_clk_2x, wsa_core_clk, wsa_core_tx_clk), so snd_soc_register_card
+# never runs and no ALSA card enumerates. This probe DUMPS the state needed to
+# decide between (1) ADSP audio PD / APM not ready so q6prm/audio_prm never
+# registers the clocks, and (2) a DT clock-provider node missing or unbound.
 #
-# Every line is prefixed "optional:" so the whole probe always runs to
-# completion and reports each result to the ACM/stage0 log. Reads are bounded to
-# MAX_IO_BYTES (2048). tinymix/tinyplay stdout+stderr now stream to the ACM log
-# directly from the verb (event=payload_tool_output), so no separate read-back
-# is needed. The complete vendor closure + ADSP firmware are loaded by
-# expose-init (6 passes) before this payload runs.
+# Every line is optional: so the whole diagnostic always runs to completion.
+# Reads are bounded to MAX_IO_BYTES (2048); file-grep scans up to 131072.
 
-optional:log begin rung11 n-silver audioreach sound probe phase1b
-optional:sleep 10
+optional:log begin rung11 phase1c audio clock apm pd diagnostic
+optional:sleep 15
 optional:mount-debugfs debugfs /sys/kernel/debug
-optional:read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
-optional:read-file-chunks-optional uptime_before /proc/uptime 80 64 /tmp/expose-control/uptime-before.txt
 
-# --- ADSP / remoteproc bring-up confirmation ---
-optional:wait-path-optional remoteproc0_node /sys/class/remoteproc/remoteproc0 20
-optional:list-dir-optional remoteproc_class /sys/class/remoteproc 64 /tmp/expose-control/remoteproc-class.txt
-optional:read-file-chunks-optional remoteproc0_state /sys/class/remoteproc/remoteproc0/state 64 64 /tmp/expose-control/remoteproc0-state.txt
-optional:read-file-chunks-optional remoteproc0_name /sys/class/remoteproc/remoteproc0/name 128 64 /tmp/expose-control/remoteproc0-name.txt
+# --- ADSP up baseline ---
+optional:read-file-chunks-optional remoteproc0_state /sys/class/remoteproc/remoteproc0/state 64 64 /tmp/expose-control/rproc0-state.txt
+optional:read-file-chunks-optional remoteproc0_name /sys/class/remoteproc/remoteproc0/name 128 64 /tmp/expose-control/rproc0-name.txt
 optional:stat-optional adsp_bound /sys/bus/platform/drivers/qcom_q6v5_pas/3000000.remoteproc-adsp
-optional:kmsg-grep-optional kmsg_remoteproc remoteproc 16384 120 /tmp/expose-control/kmsg-remoteproc.txt
-optional:kmsg-grep-optional kmsg_adsp adsp 16384 120 /tmp/expose-control/kmsg-adsp.txt
+optional:list-dir-optional adsp_subdevs /sys/bus/platform/devices/3000000.remoteproc-adsp 128 /tmp/expose-control/adsp-subdevs.txt
 
-# --- AudioReach module load confirmation (the Phase-1b completeness check) ---
-optional:stat-optional mod_gpr /sys/module/gpr_dlkm
-optional:stat-optional mod_spf /sys/module/spf_core_dlkm
-optional:stat-optional mod_q6 /sys/module/q6_dlkm
-optional:stat-optional mod_audio_prm /sys/module/audio_prm_dlkm
-optional:stat-optional mod_pinctrl_lpi /sys/module/pinctrl_lpi_dlkm
-optional:stat-optional mod_swr /sys/module/swr_dlkm
-optional:stat-optional mod_swr_ctrl /sys/module/swr_ctrl_dlkm
-optional:stat-optional mod_wcd_core /sys/module/wcd_core_dlkm
-optional:stat-optional mod_mbhc /sys/module/mbhc_dlkm
-optional:stat-optional mod_wcd9xxx /sys/module/wcd9xxx_dlkm
-optional:stat-optional mod_lpass /sys/module/lpass_cdc_dlkm
-optional:stat-optional mod_lpass_rx /sys/module/lpass_cdc_rx_macro_dlkm
-optional:stat-optional mod_lpass_wsa /sys/module/lpass_cdc_wsa_macro_dlkm
-optional:stat-optional mod_lpass_tx /sys/module/lpass_cdc_tx_macro_dlkm
-optional:stat-optional mod_wsa883x /sys/module/wsa883x_dlkm
-optional:stat-optional mod_wsa884x /sys/module/wsa884x_dlkm
-optional:stat-optional mod_wcd938x /sys/module/wcd938x_dlkm
-optional:stat-optional mod_wcd939x /sys/module/wcd939x_dlkm
-optional:stat-optional mod_wcd9378 /sys/module/wcd9378_dlkm
-optional:stat-optional mod_wcd9378_slave /sys/module/wcd9378_slave_dlkm
-optional:stat-optional mod_aw882xx /sys/module/aw882xx_dlkm
-optional:stat-optional mod_stub /sys/module/stub_dlkm
-optional:stat-optional mod_machine /sys/module/machine_dlkm
-optional:kmsg-grep-optional kmsg_unknown_symbol "Unknown symbol" 16384 200 /tmp/expose-control/kmsg-unknown-symbol.txt
-optional:kmsg-grep-optional kmsg_asoc ASoC 16384 200 /tmp/expose-control/kmsg-asoc.txt
-optional:kmsg-grep-optional kmsg_machine machine 16384 120 /tmp/expose-control/kmsg-machine.txt
-optional:kmsg-grep-optional kmsg_wcd wcd 16384 120 /tmp/expose-control/kmsg-wcd.txt
-optional:kmsg-grep-optional kmsg_wsa wsa 16384 120 /tmp/expose-control/kmsg-wsa.txt
-optional:kmsg-grep-optional kmsg_swr swr 16384 120 /tmp/expose-control/kmsg-swr.txt
-optional:kmsg-grep-optional kmsg_soundcard sound 16384 120 /tmp/expose-control/kmsg-sound.txt
-optional:kmsg-grep-optional kmsg_snd_card "snd-soc" 16384 120 /tmp/expose-control/kmsg-snd-soc.txt
+# --- ADSP audio PD / APM / service-locator readiness (cause 1) ---
+optional:kmsg-grep-optional kmsg_apm apm 16384 120 /tmp/expose-control/kmsg-apm.txt
+optional:kmsg-grep-optional kmsg_spf spf 16384 120 /tmp/expose-control/kmsg-spf.txt
+optional:kmsg-grep-optional kmsg_servreg servreg 16384 120 /tmp/expose-control/kmsg-servreg.txt
+optional:kmsg-grep-optional kmsg_pd_mapper pd-mapper 16384 80 /tmp/expose-control/kmsg-pd-mapper.txt
+optional:kmsg-grep-optional kmsg_protection "protection domain" 16384 80 /tmp/expose-control/kmsg-protection.txt
+optional:kmsg-grep-optional kmsg_pdr pdr 16384 120 /tmp/expose-control/kmsg-pdr.txt
+optional:kmsg-grep-optional kmsg_locator locator 16384 80 /tmp/expose-control/kmsg-locator.txt
+optional:kmsg-grep-optional kmsg_q6prm q6prm 16384 80 /tmp/expose-control/kmsg-q6prm.txt
+optional:kmsg-grep-optional kmsg_prm prm 16384 120 /tmp/expose-control/kmsg-prm.txt
+optional:kmsg-grep-optional kmsg_gprsvc gprsvc 16384 80 /tmp/expose-control/kmsg-gprsvc.txt
+optional:kmsg-grep-optional kmsg_audiopd audio_pd 16384 80 /tmp/expose-control/kmsg-audiopd.txt
+optional:kmsg-grep-optional kmsg_avs avs 16384 80 /tmp/expose-control/kmsg-avs.txt
+optional:kmsg-grep-optional kmsg_afe q6afe 16384 80 /tmp/expose-control/kmsg-q6afe.txt
+optional:kmsg-grep-optional kmsg_devlink "device link" 16384 120 /tmp/expose-control/kmsg-devlink.txt
+optional:kmsg-grep-optional kmsg_spfcore spf_core 16384 80 /tmp/expose-control/kmsg-spfcore.txt
+optional:list-dir-optional rpmsg_debug /sys/kernel/debug/rpmsg 128 /tmp/expose-control/rpmsg-debug.txt
+optional:list-dir-optional rpmsg_bus /sys/bus/rpmsg/devices 128 /tmp/expose-control/rpmsg-bus.txt
+optional:stat-optional spf_core_platform /sys/bus/platform/devices/soc:spf_core_platform
+optional:list-dir-optional spf_core_children /sys/bus/platform/devices/soc:spf_core_platform 128 /tmp/expose-control/spf-core-children.txt
 
-# --- ALSA card enumeration (the primary Phase-1 question a) ---
+# --- The four missing clock supplier devices: exist? bound? DT node present? ---
+optional:stat-optional dev_bt_swr_mclk /sys/bus/platform/devices/soc:bt_swr_mclk_clk
+optional:stat-optional dev_bt_swr_mclk_2x /sys/bus/platform/devices/soc:bt_swr_mclk_clk_2x
+optional:stat-optional dev_wsa_core /sys/bus/platform/devices/soc:wsa_core_clk
+optional:stat-optional dev_wsa_core_tx /sys/bus/platform/devices/soc:wsa_core_tx_clk
+optional:readlink-optional drv_bt_swr_mclk /sys/bus/platform/devices/soc:bt_swr_mclk_clk/driver /tmp/expose-control/drv-bt-swr-mclk.txt 192
+optional:readlink-optional drv_wsa_core /sys/bus/platform/devices/soc:wsa_core_clk/driver /tmp/expose-control/drv-wsa-core.txt 192
+optional:stat-optional dt_bt_swr_mclk /proc/device-tree/soc/bt_swr_mclk_clk
+optional:stat-optional dt_bt_swr_mclk_2x /proc/device-tree/soc/bt_swr_mclk_clk_2x
+optional:stat-optional dt_wsa_core /proc/device-tree/soc/wsa_core_clk
+optional:stat-optional dt_wsa_core_tx /proc/device-tree/soc/wsa_core_tx_clk
+
+# --- clk_summary: are the audio clocks registered at all? (file-grep scans 128K) ---
+optional:file-grep-optional clk_wsa /sys/kernel/debug/clk/clk_summary wsa 131072 64 /tmp/expose-control/clk-wsa.txt
+optional:file-grep-optional clk_swr /sys/kernel/debug/clk/clk_summary swr 131072 64 /tmp/expose-control/clk-swr.txt
+optional:file-grep-optional clk_mclk /sys/kernel/debug/clk/clk_summary mclk 131072 64 /tmp/expose-control/clk-mclk.txt
+optional:file-grep-optional clk_lpass /sys/kernel/debug/clk/clk_summary lpass 131072 64 /tmp/expose-control/clk-lpass.txt
+optional:file-grep-optional clk_va /sys/kernel/debug/clk/clk_summary va_core 131072 32 /tmp/expose-control/clk-va.txt
+optional:file-grep-optional clk_rx /sys/kernel/debug/clk/clk_summary rx_core 131072 32 /tmp/expose-control/clk-rx.txt
+optional:file-grep-optional clk_tx /sys/kernel/debug/clk/clk_summary tx_core 131072 32 /tmp/expose-control/clk-tx.txt
+
+# --- Soundwire enumeration (codecs are on soundwire) ---
+optional:list-dir-optional swr_devices /sys/bus/soundwire/devices 128 /tmp/expose-control/swr-devices.txt
+optional:list-dir-optional swr_drivers /sys/bus/soundwire/drivers 128 /tmp/expose-control/swr-drivers.txt
+optional:list-dir-optional swr_masters /sys/bus/soundwire/masters 64 /tmp/expose-control/swr-masters.txt
+
+# --- Device-tree soc node inventory (search offline for clock-controller nodes) ---
+optional:list-dir-optional dt_soc /proc/device-tree/soc 900 /tmp/expose-control/dt-soc.txt
+
+# --- LPASS / audio-cc clock-controller platform drivers present? ---
+optional:list-dir-optional plat_drivers /sys/bus/platform/drivers 700 /tmp/expose-control/plat-drivers.txt
+
+# --- card enum recheck + one bare tinyplay (in case timing/dwell changed it) ---
 optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
 optional:read-file-chunks-optional asound_cards /proc/asound/cards 2048 120 /tmp/expose-control/asound-cards.txt
 optional:read-file-chunks-optional asound_pcm /proc/asound/pcm 2048 120 /tmp/expose-control/asound-pcm.txt
-optional:read-file-chunks-optional asound_devices /proc/asound/devices 2048 120 /tmp/expose-control/asound-devices.txt
-optional:list-dir-optional asound_dir /proc/asound 128 /tmp/expose-control/asound-dir.txt
-optional:read-file-chunks-optional asound_card0_id /proc/asound/card0/id 128 64 /tmp/expose-control/asound-card0-id.txt
-
-# --- Full tinymix control dump (self-emits to ACM as event=payload_tool_output) ---
-optional:run-tinymix amix_dump - - /tmp/expose-control/tinymix-dump.txt
-
-# --- Bare tinyplay attempts to candidate speaker playback front-ends (the
-#     verdict). Each verb streams tinyplay stdout+stderr to the ACM log. No
-#     ACDB/graph is staged; a clean open+run with no audible tone is the
-#     predicted AudioReach result. ---
 optional:run-tinyplay aplay_c0d0 /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0.txt
-optional:run-tinyplay aplay_c0d1 /expose-sine.wav 0 1 /tmp/expose-control/tinyplay-c0d1.txt
-optional:run-tinyplay aplay_c0d2 /expose-sine.wav 0 2 /tmp/expose-control/tinyplay-c0d2.txt
-optional:run-tinyplay aplay_c0d3 /expose-sine.wav 0 3 /tmp/expose-control/tinyplay-c0d3.txt
 
-# --- Best-effort route enable attempts on common WSA/speaker mixer control
-#     names, then a re-attempt. tinymix errors on absent controls are captured
-#     via event=payload_tool_output. ---
-optional:run-tinymix amix_set_wsa "WSA_RX0 Digital Volume" 84 /tmp/expose-control/tinymix-set-wsa-vol.txt
-optional:run-tinymix amix_set_spk "SpkrLeft WSA PA enable" 1 /tmp/expose-control/tinymix-set-spk.txt
-optional:run-tinyplay aplay_c0d0_post /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0-post.txt
-
-optional:read-file-chunks-optional uptime_after /proc/uptime 80 64 /tmp/expose-control/uptime-after.txt
-optional:log done rung11 n-silver audioreach sound probe phase1b
+optional:log done rung11 phase1c audio clock apm pd diagnostic
