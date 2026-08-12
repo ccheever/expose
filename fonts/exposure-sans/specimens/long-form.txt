@@ -1,2 +1,6 @@
 Typography is one of the quickest ways an operating system communicates intent.
-When the metrics, spacing, and numerals feel deliberate, the whole interface feels more trustworthy.
+When the metrics, spacing, and numerals feel deliberate, the interface feels trustworthy.
+A screen full of assorted labels also has to read as one calm surface.
+Scanning across senses and cases, the eye assesses each successive access.
+Nobody notices seconds passing until 9:59 becomes 10:00 on the clock.
+The success of a system face is measured by how easily it is forgotten.

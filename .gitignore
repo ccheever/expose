@@ -157,6 +157,11 @@ vite.config.ts.timestamp-*
 # Font workspace artifacts
 vendor/inter/
 fonts/exposure-sans/build/
+fonts/exposure-sans/harness/
+fonts/exposure-sans/anchors/
+# blind ballot dirs contain renders of proprietary anchor fonts (SF, Helvetica);
+# regenerable from ballots.json + harness — keep them out of the repo
+fonts/exposure-sans/tournament/*/blind/
 fonts/exposure-sans/reports/
 fonts/exposure-sans/src/
 fonts/exposure-mono/build/
