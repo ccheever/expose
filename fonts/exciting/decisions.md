@@ -163,3 +163,30 @@ via tracking, per LLP 0092's size-dependent letterspacing precedent.
 Matches Exposure Sans exactly so a title in Exciting can sit above a body in
 Exposure Sans without optical misalignment. Set in LLP 0159, inherited here.
 Not subject to coordinate ascent.
+
+## v4 constructions: serpentine s/S, opened g descender — 2026-08-12 (owner round 2)
+
+Owner review of v3 rejected three constructions outright; replacements, all
+verified by the Opus reviewer loop:
+
+- **g**: the merged-tail g (v3) filled the entire descender — DESC is only
+  0.19 while BAR is 0.17, so a full-weight tail leaves 0.02em of white and
+  the tail reads as jammed against the bowl. New construction: full bowl,
+  single hook stroke at width_scale 0.75 buried in the bowl's right wall,
+  sweeping to a blunt vertical face at W*0.14, bottom edge at DESC − OS.
+  This sets the policy that **hooked descenders (g, j) overshoot DESC by
+  OS**; flat descenders (p, q, y) stop at DESC.
+- **s / S**: the stacked-ring construction (deep rings + counter_scale) is
+  retired — its waist was two overlapping ring walls with seam bites at
+  every depth tried. New construction: two rings whose horizontal walls are
+  thinned via explicit `counter_rx`/`counter_ry` (new SPEC vocabulary), ring
+  separation = ry + cry + ε (ε = 0.006) so each counter floor/ceiling is a
+  single ring's own curve, C-style aperture cuts that run the full span from
+  arm face to waist edge, and one explicit straight waist bar (width_scale
+  0.86 lc / 1.07 UC, ends at 0.012 from the sides) laid over the ring seam.
+  The waist is straight, both apertures open, and the only residue is a
+  ≤1.5px silhouette dip where bar face meets ring corner.
+- **three**: same family fix — the waist protrusion is cut to stroke weight
+  (CAP*0.40..0.60) with a flat vertical face at W*0.22.
+- **A**: apex overlap widened to ±0.30 DIAG so solid mass sits above the
+  counter (owner: "no height above the hole").

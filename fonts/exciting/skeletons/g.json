@@ -8,55 +8,20 @@
   },
   "strokes": [
     {
-      "kind": "stem",
-      "path": [
-        [
-          "W - SW/2",
-          "DESC + 0.155"
-        ],
-        [
-          "W - SW/2",
-          "XH"
-        ]
-      ]
-    },
-    {
       "kind": "hook",
+      "width_scale": 0.75,
       "path": [
-        [
-          "W - SW/2",
-          "DESC + 0.155"
-        ],
-        [
-          "W * 0.24",
-          "DESC - OS + BAR/2"
-        ]
+        ["W - SW * 0.375", "XH * 0.5"],
+        ["W * 0.14", "DESC - OS + BAR * 0.375"]
       ],
       "curve": "superellipse",
       "apex": "end"
-    },
-    {
-      "kind": "bar",
-      "width_scale": 0.6,
-      "path": [
-        [
-          "W * 0.24",
-          "-0.02"
-        ],
-        [
-          "W - SW/2",
-          "-0.02"
-        ]
-      ]
     }
   ],
   "rings": [
     {
       "kind": "ring",
-      "center": [
-        "W/2",
-        "XH/2"
-      ],
+      "center": ["W/2", "XH/2"],
       "rx": "W/2",
       "ry": "XH/2 + OS",
       "counter_scale": 0.97

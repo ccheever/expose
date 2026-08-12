@@ -11,7 +11,7 @@
       "kind": "diagonal",
       "path": [
         [
-          "W/2 - DIAG * 0.45",
+          "W/2 - DIAG * 0.30",
           "CAP"
         ],
         [
@@ -24,7 +24,7 @@
       "kind": "diagonal",
       "path": [
         [
-          "W/2 + DIAG * 0.45",
+          "W/2 + DIAG * 0.30",
           "CAP"
         ],
         [

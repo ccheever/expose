@@ -165,6 +165,11 @@ are parametric superellipse annuli:
   squarer), radii `((rx − SW) · CS · counter_scale, (ry − BAR) · CS ·
   counter_scale)`, same center. `CS` < 1 shrinks counters (darker), > 1 opens
   them.
+- `counter_rx` / `counter_ry` (expressions, optional) override the derived
+  counter radii directly. Use where wall weights must be anisotropic — the
+  serpentine `s`/`S` rings need horizontal walls thinner than the sides, which
+  uniform `counter_scale` cannot express without pushing the counter past the
+  ring sides. When present they take precedence over `counter_scale`.
 - `"filled": true` makes the ring a solid superellipse with **no counter**
   (the dots of `i j`, `period`, etc.). `counter_scale`/`CS` are ignored for
   filled rings, and the degenerate-counter rejection (§8) does not apply.

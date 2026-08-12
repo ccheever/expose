@@ -85,16 +85,14 @@
       ]
     },
     {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
+      "kind": "bar",
       "path": [
         [
-          "SW/2 + 0.01",
-          "CAP * 0.16"
+          "W * 0.12",
+          "BAR/2 - OS"
         ],
         [
-          "W/2",
+          "W/2 + 0.02",
           "BAR/2 - OS"
         ]
       ],

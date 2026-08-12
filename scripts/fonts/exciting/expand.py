@@ -1266,6 +1266,14 @@ def expand_glyph(
             )
             inner_rx = (rx - variables["SW"]) * variables["CS"] * counter_scale
             inner_ry = (ry - variables["BAR"]) * variables["CS"] * counter_scale
+            # Explicit counter radii override the derived ones. Needed where the
+            # wall weights must be anisotropic (s/S serpentine rings): uniform
+            # counter_scale cannot thin the horizontal walls without blowing the
+            # counter past the ring sides.
+            if ring.get("counter_rx") is not None:
+                inner_rx = evaluate_expression(ring["counter_rx"], variables, f"{label}.counter_rx")
+            if ring.get("counter_ry") is not None:
+                inner_ry = evaluate_expression(ring["counter_ry"], variables, f"{label}.counter_ry")
             if inner_rx <= 0 or inner_ry <= 0:
                 raise ExpansionError(
                     f"{label}: degenerate counter radii ({inner_rx:g}, {inner_ry:g}) at active knobs"

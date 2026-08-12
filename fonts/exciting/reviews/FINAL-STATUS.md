@@ -52,3 +52,46 @@ the build is `full-v3`, all hard gates pass.
   right fit reads loose.
 - **c**: mouth is the most open white in the lowercase; ring 2px narrower
   than o on the right.
+
+---
+
+# v4 round — owner review of v3 (2026-08-12)
+
+The owner's second review rejected three constructions and listed edge
+defects. All items were fixed and re-verified by the same Opus reviewer
+setup; **every glyph in the round is signed off** (g s w, S A, digits 0-9).
+Build `full-v4`, all hard gates pass.
+
+## What changed
+
+- **g** rebuilt: full bowl + open descender white + 0.75-weight tail that
+  runs tangent from the bowl's widest point straight down (owner: "jammed,
+  doesn't look like a g"). Root constraint: DESC 0.19 vs BAR 0.17 leaves
+  0.02em of descender white at full weight — hence the lighter tail; hooked
+  descenders now overshoot DESC by OS (recorded policy).
+- **s and S** rebuilt on a new construction (stacked-ring retired): aligned
+  rings with explicit counter radii (`counter_rx`/`counter_ry`, new SPEC
+  vocabulary), full-span C-style aperture cuts, one straight waist bar.
+  Reviewer: single straight waist, both apertures open, symmetric counters,
+  no notches.
+- **A**: apex overlap ±0.30 DIAG — solid mass above the counter.
+- **1**: flag meets the stem flush at cap (CAP clip cut). **2**: seam
+  chamfer, single blunt cut. **3**: middle bar is a stroke-weight protrusion
+  with a flat vertical face. **5**: blunt vertical bottom-left terminal.
+  **4**: CAP clip cut kills the 5.5px apex spike. **w**: exact-meet bottom
+  vertices.
+- **6 and 9**: 1px specks were inner-offset cusps — the arms turned
+  vertical-to-horizontal over a rise (0.0725em) smaller than the stroke
+  half-width (0.085em). Turn rises lengthened to 0.105em.
+- **7**: diagonal's buried start moved inboard; bar edge now dead straight.
+
+## Designer-stage notes from this round (add to the Stage 2 list)
+
+- **S/s**: waist-side silhouette dip ≤1.5px where the bar face meets the
+  ring corners; S runs ~73% ink coverage (darkest cap) — color, not error.
+- **g**: descender channel is 0.44× stroke (~9px at 120px) — tight but open
+  at 24px; inherent to DESC 0.19.
+- **6/9**: mouth apertures ~10.5px at 120px after the cusp fix — open at
+  24px but tighter than before.
+- **7**: bar overhangs the diagonal's outer edge ~4px at bottom-right —
+  reads as a blocky corner.

@@ -5,7 +5,11 @@
   "spacing": {"left": "flat", "right": "flat"},
   "strokes": [
     {"kind": "stem", "path": [["W * 0.54", "0"], ["W * 0.54", "CAP"]]},
-    {"kind": "diagonal", "path": [["W * 0.22", "CAP * 0.70"], ["W * 0.56", "CAP * 0.97"]],
+    {"kind": "diagonal", "path": [["W * 0.22", "CAP * 0.70"], ["W * 0.56", "CAP"]],
      "junction": ["end"]}
+  ],
+  "cuts": [
+    {"polygon": [["-0.05", "CAP"], ["W + 0.05", "CAP"],
+                  ["W + 0.05", "CAP + 0.1"], ["-0.05", "CAP + 0.1"]]}
   ]
 }

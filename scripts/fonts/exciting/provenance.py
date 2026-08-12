@@ -32,7 +32,7 @@ FONT_SUFFIXES = {
 TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", "cuts"}
 SPACING_KEYS = {"left", "right"}
 STROKE_KEYS = {"kind", "path", "curve", "junction", "taper", "width_scale", "apex"}
-RING_KEYS = {"kind", "center", "rx", "ry", "counter_scale", "sides", "filled"}
+RING_KEYS = {"kind", "center", "rx", "ry", "counter_scale", "counter_rx", "counter_ry", "sides", "filled"}
 CUT_KEYS = {"polygon"}
 
 
