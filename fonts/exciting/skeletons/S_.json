@@ -2,25 +2,70 @@
   "glyph": "S",
   "codepoint": "U+0053",
   "width": 0.58,
-  "spacing": {"left": "open", "right": "open"},
-  "strokes": [
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2 - 0.01", "CAP * 0.82"], ["W/2 - 0.01", "CAP + OS - BAR/2"]],
-     "junction": ["end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2", "CAP * 0.70"], ["W/2 - 0.01", "CAP + OS - BAR/2"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2", "CAP * 0.70"], ["W/2", "CAP * 0.52"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2", "CAP * 0.34"], ["W/2", "CAP * 0.52"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2", "CAP * 0.34"], ["W/2 + 0.01", "BAR/2 - OS"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2 + 0.01", "CAP * 0.18"], ["W/2 + 0.01", "BAR/2 - OS"]],
-     "junction": ["end"]}
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP * 0.71"
+      ],
+      "rx": "W/2",
+      "ry": "CAP * 0.29 + OS"
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP * 0.29"
+      ],
+      "rx": "W/2",
+      "ry": "CAP * 0.29 + OS"
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W * 0.42",
+          "CAP * 0.56"
+        ],
+        [
+          "W + 0.05",
+          "CAP * 0.56"
+        ],
+        [
+          "W + 0.05",
+          "CAP * 0.80"
+        ],
+        [
+          "W * 0.42",
+          "CAP * 0.80"
+        ]
+      ]
+    },
+    {
+      "polygon": [
+        [
+          "-0.05",
+          "CAP * 0.20"
+        ],
+        [
+          "W * 0.58",
+          "CAP * 0.20"
+        ],
+        [
+          "W * 0.58",
+          "CAP * 0.44"
+        ],
+        [
+          "-0.05",
+          "CAP * 0.44"
+        ]
+      ]
+    }
   ]
 }

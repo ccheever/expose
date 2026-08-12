@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 import sys
 import tempfile
@@ -21,6 +22,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import build_exciting
 import expand
+import gates
 import provenance
 
 
@@ -32,6 +34,17 @@ CANDIDATES: Sequence[tuple] = (
     ("selftest-thin-square", {"stroke_width": 0.14, "squareness": 3.2}),
     ("selftest-heavy-round", {"stroke_width": 0.20, "squareness": 2.4}),
 )
+EXPECTED_SEAM_CONTOURS = {
+    "c": (1, 0),
+    "e": (2, 1),
+    "s": (1, 0),
+    "two": (1, 0),
+    "three": (1, 0),
+    "five": (1, 0),
+    "six": (2, 1),
+    "nine": (2, 1),
+}
+DEGRADED_CANDIDATE = REPO_ROOT / "fonts" / "exciting" / "candidates" / "degraded.json"
 
 
 def _tree_digest(path: Path) -> str:
@@ -63,6 +76,15 @@ def _assert_integrity(glyphs: Sequence[expand.ExpandedGlyph]) -> None:
     for name in ("i", "j"):
         if name in by_name and by_name[name].counter_areas:
             raise AssertionError(f"{name} filled dot unexpectedly produced a counter")
+    for name, (contour_count, counter_count) in EXPECTED_SEAM_CONTOURS.items():
+        if name not in by_name:
+            continue
+        glyph = by_name[name]
+        if len(glyph.contours) != contour_count or len(glyph.counter_areas) != counter_count:
+            raise AssertionError(
+                f"{name} has {len(glyph.contours)} contours/{len(glyph.counter_areas)} counters; "
+                f"expected {contour_count}/{counter_count}"
+            )
 
 
 def _assert_superellipse_chain_support() -> None:
@@ -93,6 +115,168 @@ def _assert_superellipse_chain_support() -> None:
         raise AssertionError("2-point start-apex quadrant lost an endpoint")
 
 
+def _point_segment_distance(point: expand.Point, start: expand.Point, end: expand.Point) -> float:
+    dx = end[0] - start[0]
+    dy = end[1] - start[1]
+    length_squared = dx * dx + dy * dy
+    if length_squared <= 1e-24:
+        return math.hypot(point[0] - start[0], point[1] - start[1])
+    amount = ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / length_squared
+    amount = min(1.0, max(0.0, amount))
+    nearest = (start[0] + dx * amount, start[1] + dy * amount)
+    return math.hypot(point[0] - nearest[0], point[1] - nearest[1])
+
+
+def _directed_outline_distance(points: Sequence[expand.Point], target: Sequence[expand.Point]) -> float:
+    return max(
+        min(
+            _point_segment_distance(point, target[index], target[(index + 1) % len(target)])
+            for index in range(len(target))
+        )
+        for point in points
+    )
+
+
+# @ref fonts/exciting/SPEC.md#10-chain-welding [tests] — split quadrants equal one authored chain
+# @ref fonts/exciting/SPEC.md#11-cuts [tests] — cut polygons remove their filled intersection after union
+def _assert_welding_and_cuts() -> None:
+    knobs = expand.resolve_knobs(expand.load_config())
+    body_width = 0.50
+    variables = expand.variable_table(knobs, body_width)
+    points = ((0.10, 0.29), (0.23, 0.48), (0.40, 0.29), (0.23, 0.10))
+    split_strokes = [
+        {
+            "kind": "shoulder",
+            "curve": "superellipse",
+            "apex": "end",
+            "path": [list(points[0]), list(points[1])],
+            "junction": ["end"],
+            "taper": ["end"],
+        },
+        {
+            "kind": "shoulder",
+            "curve": "superellipse",
+            "apex": "end",
+            "path": [list(points[2]), list(points[1])],
+            "junction": ["start", "end"],
+            "taper": ["start", "end"],
+        },
+        {
+            "kind": "shoulder",
+            "curve": "superellipse",
+            "apex": "end",
+            "path": [list(points[2]), list(points[3])],
+            "junction": ["start"],
+            "taper": ["start"],
+        },
+    ]
+    welded = expand._weld_stroke_chains(split_strokes, variables, knobs["squareness"], "synthetic weld")
+    if len(welded) != 1 or welded[0].original_indices != (0, 1, 2):
+        raise AssertionError(f"three-quadrant chain did not weld transitively: {welded!r}")
+    if welded[0].stroke.get("junction") or welded[0].stroke.get("taper"):
+        raise AssertionError("interior weld flags survived on the combined stroke")
+    outer_flag_strokes = [dict(stroke) for stroke in split_strokes]
+    for stroke in outer_flag_strokes:
+        stroke.pop("junction", None)
+        stroke.pop("taper", None)
+    outer_flag_strokes[0]["junction"] = ["start"]
+    outer_flag_strokes[0]["taper"] = ["start"]
+    outer_flag_strokes[2]["junction"] = ["end"]
+    outer_flag_strokes[2]["taper"] = ["end"]
+    outer_welded = expand._weld_stroke_chains(
+        outer_flag_strokes, variables, knobs["squareness"], "synthetic outer flags"
+    )
+    for field in ("junction", "taper"):
+        if outer_welded[0].stroke.get(field) != ["start", "end"]:
+            raise AssertionError(f"outer {field} flags were not preserved by welding")
+    straight_strokes = [
+        {"kind": "bar", "width_scale": "1 / 2", "path": [[0.05, 0.20], [0.20, 0.20]]},
+        {"kind": "bar", "width_scale": 0.5, "path": [[0.20, 0.20], [0.35, 0.20]]},
+    ]
+    if len(
+        expand._weld_stroke_chains(
+            straight_strokes, variables, knobs["squareness"], "straight weld"
+        )
+    ) != 1:
+        raise AssertionError("collinear straight strokes with equal effective widths did not weld")
+    corner_strokes = [
+        {"kind": "bar", "path": [[0.05, 0.20], [0.20, 0.20]]},
+        {"kind": "bar", "path": [[0.20, 0.20], [0.20, 0.35]]},
+    ]
+    if len(
+        expand._weld_stroke_chains(
+            corner_strokes, variables, knobs["squareness"], "straight corner"
+        )
+    ) != 2:
+        raise AssertionError("a straight corner was incorrectly welded")
+
+    common = {
+        "width": body_width,
+        "spacing": {"left": "flat", "right": "flat"},
+    }
+    split_glyph = expand.expand_glyph(
+        {"glyph": "splitChain", **common, "strokes": split_strokes},
+        knobs,
+    )
+    single_glyph = expand.expand_glyph(
+        {
+            "glyph": "singleChain",
+            **common,
+            "strokes": [
+                {
+                    "kind": "shoulder",
+                    "curve": "superellipse",
+                    "path": [list(point) for point in points],
+                }
+            ],
+        },
+        knobs,
+    )
+    if len(split_glyph.contours) != 1 or len(single_glyph.contours) != 1:
+        raise AssertionError("synthetic weld comparison did not produce one outline each")
+    split_outline = expand.flatten_contour(split_glyph.contours[0], tolerance=0.00002)
+    single_outline = expand.flatten_contour(single_glyph.contours[0], tolerance=0.00002)
+    outline_distance = max(
+        _directed_outline_distance(split_outline, single_outline),
+        _directed_outline_distance(single_outline, split_outline),
+    )
+    if outline_distance > 1.0 / expand.UPM:
+        raise AssertionError(f"welded outline differs from one authored chain by {outline_distance:g} em")
+
+    base_cut_glyph = {
+        "glyph": "cutBase",
+        "width": 0.40,
+        "spacing": {"left": "flat", "right": "flat"},
+        "strokes": [
+            {
+                "kind": "bar",
+                "path": [[0.05, "XH * 0.50"], ["W - 0.05", "XH * 0.50"]],
+            }
+        ],
+    }
+    polygon = [
+        ["W * 0.45", "XH * 0.42"],
+        ["W * 0.75", "XH * 0.50"],
+        ["W * 0.45", "XH * 0.58"],
+    ]
+    uncut = expand.expand_glyph(base_cut_glyph, knobs)
+    cut = expand.expand_glyph(
+        {**base_cut_glyph, "glyph": "cutTriangle", "cuts": [{"polygon": polygon}]},
+        knobs,
+    )
+    cut_variables = expand.variable_table(knobs, 0.40 * knobs["width"])
+    cut_points = [expand._point(point, cut_variables, "synthetic cut") for point in polygon]
+    expected_removed = abs(expand.polygon_area(cut_points))
+    uncut_area = -sum(expand.polygon_area(expand.flatten_contour(contour)) for contour in uncut.contours)
+    cut_area = -sum(expand.polygon_area(expand.flatten_contour(contour)) for contour in cut.contours)
+    if abs((uncut_area - cut_area) - expected_removed) > 1e-6:
+        raise AssertionError(
+            f"triangle cut removed {uncut_area - cut_area:g} em^2 instead of {expected_removed:g} em^2"
+        )
+    if len(cut.contours) != 2 or len(cut.counter_areas) != 1:
+        raise AssertionError("contained triangle cut did not create exactly one counter")
+
+
 def _assert_integer_ufo(ufo_path: Path) -> None:
     font = Font.open(ufo_path)
     if font.info.unitsPerEm != 1000:
@@ -119,6 +303,37 @@ def _assert_ttf(ttf_path: Path) -> None:
     names = {record.toUnicode() for record in font["name"].names}
     if expand.COPYRIGHT not in names:
         raise AssertionError("TTF copyright statement is missing")
+
+
+def _assert_counter_area_gate_rejects_clogged(build_root: Path) -> dict:
+    ufo_path, glyphs, _, _ = build_exciting.expand_ufo(
+        build_exciting.DEFAULT_CONFIG,
+        DEGRADED_CANDIDATE,
+        build_exciting.DEFAULT_SKELETON_DIR,
+        build_root,
+        "selftest-counter-clogged",
+        glyph_names=("o",),
+    )
+    if [glyph.name for glyph in glyphs] != ["o"]:
+        raise AssertionError("clogged counter fixture did not build exactly lowercase o")
+    _, ttf_path = build_exciting.output_paths(build_root, "selftest-counter-clogged")
+    build_exciting.build_ttf(ufo_path, ttf_path)
+    result = gates.counter_area_gate(ttf_path, TTFont(ttf_path))
+    gate_results = {"counter_area_floor": result}
+    failed_gates = [name for name, gate_result in gate_results.items() if gate_result["status"] == "FAIL"]
+    if result["status"] != "FAIL":
+        raise AssertionError(f"deliberately clogged o passed counter-area gate: {result!r}")
+    if "counter_area_floor" not in failed_gates:
+        raise AssertionError(f"counter-area failure missing from failed_gates: {failed_gates!r}")
+    failed_glyphs = result["measurements"].get("failed_glyphs", [])
+    if "o" not in failed_glyphs:
+        raise AssertionError(f"clogged o missing from failed_glyphs: {failed_glyphs!r}")
+    return {
+        "failed_gates": failed_gates,
+        "failed_glyphs": failed_glyphs,
+        "status": result["status"],
+        "summary": result["summary"],
+    }
 
 
 def _copy_controls(destination: Path) -> None:
@@ -185,6 +400,8 @@ def main() -> None:
         _copy_controls(skeleton_dir)
         provenance.assert_provenance(skeleton_dir=skeleton_dir)
         _assert_superellipse_chain_support()
+        _assert_welding_and_cuts()
+        counter_failure = _assert_counter_area_gate_rejects_clogged(Path(temporary))
 
         config = expand.load_config()
         try:
@@ -253,6 +470,7 @@ def main() -> None:
         )
 
     print("Exciting self-test passed:")
+    print("Counter-area negative case:", json.dumps(counter_failure, sort_keys=True))
     print(json.dumps(results, indent=2, sort_keys=True))
 
 

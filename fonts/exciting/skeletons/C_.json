@@ -1,20 +1,16 @@
 {
   "glyph": "C",
   "codepoint": "U+0043",
-  "width": 0.62,
+  "width": 0.64,
   "spacing": {"left": "round", "right": "open"},
-  "strokes": [
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2 - 0.02", "CAP * 0.78"], ["W/2", "CAP + OS - BAR/2"]],
-     "junction": ["end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2", "CAP / 2"], ["W/2", "CAP + OS - BAR/2"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2", "CAP / 2"], ["W/2", "BAR/2 - OS"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2 - 0.01", "CAP * 0.20"], ["W/2", "BAR/2 - OS"]],
-     "junction": ["end"]}
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "CAP/2"],
+     "rx": "W/2",
+     "ry": "CAP/2 + OS"}
+  ],
+  "cuts": [
+    {"polygon": [["W * 0.66", "CAP * 0.26"], ["W + 0.05", "CAP * 0.26"],
+                  ["W + 0.05", "CAP * 0.74"], ["W * 0.66", "CAP * 0.74"]]}
   ]
 }

@@ -29,10 +29,11 @@ FONT_SUFFIXES = {
     ".suit",
 }
 
-TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings"}
+TOP_LEVEL_KEYS = {"glyph", "codepoint", "width", "spacing", "strokes", "rings", "cuts"}
 SPACING_KEYS = {"left", "right"}
 STROKE_KEYS = {"kind", "path", "curve", "junction", "taper", "width_scale", "apex"}
 RING_KEYS = {"kind", "center", "rx", "ry", "counter_scale", "sides", "filled"}
+CUT_KEYS = {"polygon"}
 
 
 class ProvenanceError(RuntimeError):
@@ -116,6 +117,15 @@ def skeleton_vocabulary_violations(skeleton_dir: Path) -> List[str]:
                     violations.append(f"{relative}.rings[{index}]: expected an object")
         else:
             violations.append(f"{relative}.rings: expected an array")
+        cuts = payload.get("cuts", [])
+        if isinstance(cuts, list):
+            for index, cut in enumerate(cuts):
+                if isinstance(cut, dict):
+                    violations.extend(_unknown_keys(cut, CUT_KEYS, f"{relative}.cuts[{index}]"))
+                else:
+                    violations.append(f"{relative}.cuts[{index}]: expected an object")
+        else:
+            violations.append(f"{relative}.cuts: expected an array")
 
         def reject_object_geometry(value: object, label: str) -> None:
             if isinstance(value, dict):
@@ -132,6 +142,10 @@ def skeleton_vocabulary_violations(skeleton_dir: Path) -> List[str]:
             for index, ring in enumerate(rings):
                 if isinstance(ring, dict):
                     reject_object_geometry(ring.get("center"), f"{relative}.rings[{index}].center")
+        if isinstance(cuts, list):
+            for index, cut in enumerate(cuts):
+                if isinstance(cut, dict):
+                    reject_object_geometry(cut.get("polygon"), f"{relative}.cuts[{index}].polygon")
     return violations
 
 

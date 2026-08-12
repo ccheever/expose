@@ -206,3 +206,23 @@ in one layout (LLP 0159).
 Same skeletons + same knob values → byte-identical UFO. No timestamps in
 generated UFOs beyond fixed values; no randomness; stable contour and point
 ordering. The tournament depends on this.
+
+## 10. Chain welding
+
+Before offsetting, the expander welds open strokes into one flattened
+centerline chain when they have the same `kind`, equal evaluated
+`width_scale`, coincident endpoints within `0.000001` em, and continuous
+tangents within 25°. Both strokes must be superellipse curves, or both must be
+straight with collinear tangents. Welding is transitive and ordered by original
+stroke index. A welded chain is offset and capped once: `junction` and `taper`
+flags at interior joins are discarded, while flags on its two free ends are
+preserved.
+
+## 11. Cuts
+
+A glyph may contain a top-level `cuts` array. Each item has exactly one
+`polygon` of at least three `[x, y]` points; coordinates use the expression
+language in §2 and may lie outside `[0, W]` or the vertical body box. After all
+strokes and rings have been boolean-unioned, each polygon is subtracted in
+authored order with PathOps difference. The resulting outline then undergoes
+the normal integrity, body-bound, counter, winding, and determinism checks.

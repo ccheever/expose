@@ -25,6 +25,9 @@ DEFAULT_SKELETON_DIR = REPO_ROOT / "fonts" / "exciting" / "skeletons"
 UFO_NAME = "Exciting-Regular.ufo"
 UPM = 1000
 FIXED_CREATED = "2026/01/01 00:00:00"
+WELD_ENDPOINT_TOLERANCE = 1e-6
+WELD_TANGENT_LIMIT_DEGREES = 25.0
+STRAIGHT_WELD_COLLINEAR_TOLERANCE = 1e-8
 COPYRIGHT = (
     "Copyright 2026 Expose. Exciting is an original design inspired by, and not "
     "derived from, Susan Kare's Chicago."
@@ -74,6 +77,15 @@ class ExpandedGlyph:
     advance_width: float
     contours: Tuple[Contour, ...]
     counter_areas: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class PreparedStroke:
+    original_indices: Tuple[int, ...]
+    stroke: Mapping[str, object]
+    centerline: Tuple[Point, ...]
+    curve: Optional[str]
+    width_scale: float
 
 
 _BINARY_OPERATORS: Dict[type, Callable[[float, float], float]] = {
@@ -486,6 +498,265 @@ def _polyline_tangents(points: Sequence[Point]) -> List[Point]:
     return tangents
 
 
+def _endpoint_inward_tangent(stroke: PreparedStroke, endpoint: str) -> Point:
+    if endpoint == "start":
+        return _unit(
+            (
+                stroke.centerline[1][0] - stroke.centerline[0][0],
+                stroke.centerline[1][1] - stroke.centerline[0][1],
+            ),
+            "stroke start tangent",
+        )
+    return _unit(
+        (
+            stroke.centerline[-2][0] - stroke.centerline[-1][0],
+            stroke.centerline[-2][1] - stroke.centerline[-1][1],
+        ),
+        "stroke end tangent",
+    )
+
+
+def _endpoint_point(stroke: PreparedStroke, endpoint: str) -> Point:
+    return stroke.centerline[0] if endpoint == "start" else stroke.centerline[-1]
+
+
+def _validate_endpoint_flags(stroke: Mapping[str, object], field: str, label: str) -> None:
+    value = stroke.get(field, [])
+    if not isinstance(value, list) or any(item not in {"start", "end"} for item in value):
+        raise ExpansionError(f"{label}: {field} must contain only 'start' and/or 'end'")
+
+
+def _prepare_strokes(
+    strokes: Sequence[Mapping[str, object]],
+    variables: Mapping[str, float],
+    exponent: float,
+    glyph_label: str,
+) -> List[PreparedStroke]:
+    prepared = []
+    for index, stroke in enumerate(strokes):
+        label = f"{glyph_label} stroke {index}"
+        raw_path = stroke.get("path")
+        if not isinstance(raw_path, list):
+            raise ExpansionError(f"{label}: path must be an array")
+        authored = tuple(
+            _point(value, variables, f"{label}.path[{point_index}]")
+            for point_index, value in enumerate(raw_path)
+        )
+        curve = stroke.get("curve")
+        if curve is not None and not isinstance(curve, str):
+            raise ExpansionError(f"{label}: curve must be a string")
+        centerline = tuple(
+            _sample_centerline(authored, curve, exponent, label, stroke.get("apex"))
+        )
+        width_scale = evaluate_expression(
+            stroke.get("width_scale", 1.0), variables, f"{label}.width_scale"
+        )
+        if width_scale <= 0:
+            raise ExpansionError(f"{label}: width_scale must be positive")
+        _validate_endpoint_flags(stroke, "junction", label)
+        _validate_endpoint_flags(stroke, "taper", label)
+        prepared.append(
+            PreparedStroke(
+                original_indices=(index,),
+                stroke=dict(stroke),
+                centerline=centerline,
+                curve=curve,
+                width_scale=width_scale,
+            )
+        )
+    return prepared
+
+
+def _strokes_can_weld(
+    first: PreparedStroke,
+    first_endpoint: str,
+    second: PreparedStroke,
+    second_endpoint: str,
+) -> bool:
+    if first.stroke.get("kind") != second.stroke.get("kind"):
+        return False
+    if not math.isclose(first.width_scale, second.width_scale, rel_tol=0.0, abs_tol=1e-12):
+        return False
+    if first.curve != second.curve or first.curve not in {None, "superellipse"}:
+        return False
+    if (
+        _distance(
+            _endpoint_point(first, first_endpoint),
+            _endpoint_point(second, second_endpoint),
+        )
+        > WELD_ENDPOINT_TOLERANCE
+    ):
+        return False
+
+    # Authored strokes may run either way, so compare their tangent lines
+    # without treating either endpoint direction as canonical.
+    first_tangent = _endpoint_inward_tangent(first, first_endpoint)
+    second_tangent = _endpoint_inward_tangent(second, second_endpoint)
+    dot = first_tangent[0] * second_tangent[0] + first_tangent[1] * second_tangent[1]
+    if abs(dot) < math.cos(math.radians(WELD_TANGENT_LIMIT_DEGREES)):
+        return False
+    if first.curve is None:
+        if not _is_collinear(first.centerline) or not _is_collinear(second.centerline):
+            return False
+        cross = (
+            first_tangent[0] * second_tangent[1]
+            - first_tangent[1] * second_tangent[0]
+        )
+        if abs(cross) > STRAIGHT_WELD_COLLINEAR_TOLERANCE:
+            return False
+    return True
+
+
+def _walk_weld_chain(
+    start: Tuple[int, str],
+    links: Mapping[Tuple[int, str], Tuple[int, str]],
+) -> List[Tuple[int, str]]:
+    ordered = []
+    current = start
+    seen = set()
+    while current[0] not in seen:
+        index, entry_endpoint = current
+        seen.add(index)
+        ordered.append(current)
+        exit_endpoint = "end" if entry_endpoint == "start" else "start"
+        neighbor = links.get((index, exit_endpoint))
+        if neighbor is None:
+            break
+        current = neighbor
+    return ordered
+
+
+def _outer_flag(
+    prepared: Sequence[PreparedStroke],
+    index: int,
+    field: str,
+    endpoint: str,
+) -> bool:
+    value = prepared[index].stroke.get(field, [])
+    return isinstance(value, list) and endpoint in value
+
+
+# @ref fonts/exciting/SPEC.md#10-chain-welding — continuous authored pieces are offset as one centerline
+def _weld_stroke_chains(
+    strokes: Sequence[Mapping[str, object]],
+    variables: Mapping[str, float],
+    exponent: float,
+    glyph_label: str,
+) -> List[PreparedStroke]:
+    prepared = _prepare_strokes(strokes, variables, exponent, glyph_label)
+    endpoint_names = ("start", "end")
+    candidates: Dict[Tuple[int, str], List[Tuple[int, str]]] = {
+        (index, endpoint): []
+        for index in range(len(prepared))
+        for endpoint in endpoint_names
+    }
+    for first_index in range(len(prepared)):
+        for second_index in range(first_index + 1, len(prepared)):
+            for first_endpoint in endpoint_names:
+                for second_endpoint in endpoint_names:
+                    if _strokes_can_weld(
+                        prepared[first_index],
+                        first_endpoint,
+                        prepared[second_index],
+                        second_endpoint,
+                    ):
+                        candidates[(first_index, first_endpoint)].append(
+                            (second_index, second_endpoint)
+                        )
+                        candidates[(second_index, second_endpoint)].append(
+                            (first_index, first_endpoint)
+                        )
+
+    ambiguous = sorted(endpoint for endpoint, matches in candidates.items() if len(matches) > 1)
+    if ambiguous:
+        rendered = ", ".join(f"stroke {index} {endpoint}" for index, endpoint in ambiguous)
+        raise ExpansionError(f"{glyph_label}: ambiguous tangent-continuous weld at {rendered}")
+    links = {
+        endpoint: matches[0]
+        for endpoint, matches in candidates.items()
+        if matches
+    }
+    neighbors: Dict[int, set] = {index: set() for index in range(len(prepared))}
+    for (index, _), (neighbor, _) in links.items():
+        neighbors[index].add(neighbor)
+
+    components = []
+    unseen = set(range(len(prepared)))
+    while unseen:
+        seed = min(unseen)
+        pending = [seed]
+        component = set()
+        while pending:
+            index = pending.pop()
+            if index in component:
+                continue
+            component.add(index)
+            pending.extend(sorted(neighbors[index] - component, reverse=True))
+        unseen -= component
+        components.append(tuple(sorted(component)))
+
+    welded = []
+    for component in components:
+        if len(component) == 1:
+            welded.append(prepared[component[0]])
+            continue
+        free_endpoints = sorted(
+            (index, endpoint)
+            for index in component
+            for endpoint in endpoint_names
+            if (index, endpoint) not in links
+        )
+        if len(free_endpoints) != 2:
+            rendered = ", ".join(str(index) for index in component)
+            raise ExpansionError(f"{glyph_label}: closed or branching weld chain across strokes {rendered}")
+        walks = [_walk_weld_chain(endpoint, links) for endpoint in free_endpoints]
+        ordered = min(walks, key=lambda walk: tuple(index for index, _ in walk))
+        if len(ordered) != len(component):
+            rendered = ", ".join(str(index) for index in component)
+            raise ExpansionError(f"{glyph_label}: could not order weld chain across strokes {rendered}")
+
+        centerline: List[Point] = []
+        for index, entry_endpoint in ordered:
+            points = list(prepared[index].centerline)
+            if entry_endpoint == "end":
+                points.reverse()
+            if not centerline:
+                centerline.extend(points)
+                continue
+            shared = (
+                (centerline[-1][0] + points[0][0]) / 2.0,
+                (centerline[-1][1] + points[0][1]) / 2.0,
+            )
+            centerline[-1] = shared
+            centerline.extend(points[1:])
+
+        style = dict(prepared[min(component)].stroke)
+        style.pop("apex", None)
+        style.pop("junction", None)
+        style.pop("taper", None)
+        first_index, first_endpoint = ordered[0]
+        last_index, last_entry_endpoint = ordered[-1]
+        last_endpoint = "end" if last_entry_endpoint == "start" else "start"
+        for field in ("junction", "taper"):
+            flags = []
+            if _outer_flag(prepared, first_index, field, first_endpoint):
+                flags.append("start")
+            if _outer_flag(prepared, last_index, field, last_endpoint):
+                flags.append("end")
+            if flags:
+                style[field] = flags
+        welded.append(
+            PreparedStroke(
+                original_indices=component,
+                stroke=style,
+                centerline=tuple(centerline),
+                curve=prepared[component[0]].curve,
+                width_scale=prepared[component[0]].width_scale,
+            )
+        )
+    return sorted(welded, key=lambda item: item.original_indices[0])
+
+
 def _arc_fractions(points: Sequence[Point]) -> List[float]:
     lengths = [0.0]
     for index in range(1, len(points)):
@@ -623,16 +894,24 @@ def _boundary_to_cap(boundary: Sequence[Point], center: Point, cap_direction: Po
 
 
 def _expanded_stroke_contour(
-    stroke: Mapping[str, object], variables: Mapping[str, float], exponent: float, terminal_angle: float, label: str
+    stroke: Mapping[str, object],
+    variables: Mapping[str, float],
+    exponent: float,
+    terminal_angle: float,
+    label: str,
+    prepared_centerline: Optional[Sequence[Point]] = None,
 ) -> Tuple[Contour, List[Point]]:
-    raw_path = stroke.get("path")
-    if not isinstance(raw_path, list):
-        raise ExpansionError(f"{label}: path must be an array")
-    authored = [_point(value, variables, f"{label}.path[{index}]") for index, value in enumerate(raw_path)]
-    curve_value = stroke.get("curve")
-    if curve_value is not None and not isinstance(curve_value, str):
-        raise ExpansionError(f"{label}: curve must be a string")
-    centerline = _sample_centerline(authored, curve_value, exponent, label, stroke.get("apex"))
+    if prepared_centerline is None:
+        raw_path = stroke.get("path")
+        if not isinstance(raw_path, list):
+            raise ExpansionError(f"{label}: path must be an array")
+        authored = [_point(value, variables, f"{label}.path[{index}]") for index, value in enumerate(raw_path)]
+        curve_value = stroke.get("curve")
+        if curve_value is not None and not isinstance(curve_value, str):
+            raise ExpansionError(f"{label}: curve must be a string")
+        centerline = _sample_centerline(authored, curve_value, exponent, label, stroke.get("apex"))
+    else:
+        centerline = list(prepared_centerline)
     junction = stroke.get("junction", [])
     if isinstance(junction, list) and "start" in junction:
         tangent = _unit((centerline[1][0] - centerline[0][0], centerline[1][1] - centerline[0][1]))
@@ -828,6 +1107,55 @@ def _contour_sort_key(contour: Contour) -> Tuple[int, float, float, float]:
     return (0 if area < 0 else 1, min(point[0] for point in points), min(point[1] for point in points), -abs(area))
 
 
+# @ref fonts/exciting/SPEC.md#11-cuts — polygons subtract only after the glyph's filled operands are united
+def _apply_polygon_cuts(
+    combined: pathops.Path,
+    cuts: object,
+    variables: Mapping[str, float],
+    glyph_name: str,
+) -> pathops.Path:
+    if not isinstance(cuts, list):
+        raise ExpansionError(f"glyph {glyph_name}: cuts must be an array")
+    result = combined
+    for index, cut in enumerate(cuts):
+        label = f"glyph {glyph_name} cut {index}"
+        if not isinstance(cut, dict):
+            raise ExpansionError(f"{label}: expected an object")
+        unknown = sorted(set(cut) - {"polygon"})
+        if unknown:
+            raise ExpansionError(f"{label}: unsupported field(s): {', '.join(unknown)}")
+        raw_polygon = cut.get("polygon")
+        if not isinstance(raw_polygon, list) or len(raw_polygon) < 3:
+            raise ExpansionError(f"{label}.polygon: expected at least three points")
+        points = [
+            _point(value, variables, f"{label}.polygon[{point_index}]")
+            for point_index, value in enumerate(raw_polygon)
+        ]
+        if contour_self_intersects(points) or abs(polygon_area(points)) <= 1e-8:
+            raise ExpansionError(f"{label}.polygon: expected a simple nonzero-area polygon")
+        cutter = pathops.Path()
+        cutter.fillType = pathops.FillType.WINDING
+        _draw_contour(
+            cutter,
+            Contour(points[0], tuple(Segment("line", (point,)) for point in points[1:])),
+        )
+        try:
+            cutter.simplify(fix_winding=True, keep_starting_points=False, clockwise=False)
+            result = pathops.op(
+                result,
+                cutter,
+                pathops.PathOp.DIFFERENCE,
+                fix_winding=True,
+                keep_starting_points=False,
+                clockwise=True,
+            )
+            result.fillType = pathops.FillType.WINDING
+            result.simplify(fix_winding=True, keep_starting_points=False, clockwise=True)
+        except pathops.PathOpsError as error:
+            raise ExpansionError(f"{label}: pathops difference failed: {error}") from error
+    return result
+
+
 def expand_glyph(
     skeleton: Mapping[str, object],
     knobs: Mapping[str, float],
@@ -864,11 +1192,25 @@ def expand_glyph(
     strokes = skeleton.get("strokes", [])
     if not isinstance(strokes, list):
         raise ExpansionError(f"glyph {name}: strokes must be an array")
+    stroke_mappings = []
     for index, stroke in enumerate(strokes):
         if not isinstance(stroke, dict):
             raise ExpansionError(f"glyph {name} stroke {index}: expected an object")
-        label = f"glyph {name} stroke {index}"
-        contour, polygon = _expanded_stroke_contour(stroke, variables, knobs["squareness"], knobs["terminal_angle"], label)
+        stroke_mappings.append(stroke)
+    welded_strokes = _weld_stroke_chains(
+        stroke_mappings, variables, knobs["squareness"], f"glyph {name}"
+    )
+    for prepared in welded_strokes:
+        rendered_indices = ",".join(str(index) for index in prepared.original_indices)
+        label = f"glyph {name} stroke {rendered_indices}"
+        contour, polygon = _expanded_stroke_contour(
+            prepared.stroke,
+            variables,
+            knobs["squareness"],
+            knobs["terminal_angle"],
+            label,
+            prepared.centerline,
+        )
         # Tight superellipse quadrants can make the concave offset or its
         # cubic refit double back locally even when the stroked region is
         # sound. Resolve those loops at the documented boolean-cleanup
@@ -955,6 +1297,8 @@ def expand_glyph(
         combined.simplify(fix_winding=True, keep_starting_points=False, clockwise=True)
     except pathops.PathOpsError as error:
         raise ExpansionError(f"glyph {name}: pathops union failed: {error}") from error
+    cuts = skeleton.get("cuts", [])
+    combined = _apply_polygon_cuts(combined, cuts, variables, name)
     contours = _path_to_contours(combined)
     # Pathops can retain a MOVE/LINE/CLOSE remnant when a buried, near-tangent
     # seam collapses exactly during union. It is not a contour and cannot
@@ -962,7 +1306,7 @@ def expand_glyph(
     contours = [contour for contour in contours if len(flatten_contour(contour)) >= 3]
     if not contours:
         raise ExpansionError(f"glyph {name}: boolean union produced no contours")
-    if not has_unfilled_ring:
+    if not has_unfilled_ring and not cuts:
         # Boolean joins between tapered strokes can leave a one-unit sliver
         # contour at 1000 UPM. It is cleanup residue, not an authored counter;
         # glyphs with real counter rings stay strict so counters can never
@@ -991,10 +1335,11 @@ def expand_glyph(
 
     minimum_x = min(point[0] for point in all_points)
     maximum_x = max(point[0] for point in all_points)
-    if minimum_x < -0.002 or maximum_x > body_width + 0.002:
+    body_bound_epsilon = 1e-8
+    if minimum_x < -0.002 - body_bound_epsilon or maximum_x > body_width + 0.002 + body_bound_epsilon:
         raise ExpansionError(
-            f"glyph {name}: body black [{minimum_x:.6f}, {maximum_x:.6f}] exceeds "
-            f"allowed [-0.002000, {body_width + 0.002:.6f}]"
+            f"glyph {name}: body black [{minimum_x:.12f}, {maximum_x:.12f}] exceeds "
+            f"allowed [-0.002000000000, {body_width + 0.002:.12f}]"
         )
 
     codepoint_value = skeleton.get("codepoint")

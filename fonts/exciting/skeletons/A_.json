@@ -2,11 +2,53 @@
   "glyph": "A",
   "codepoint": "U+0041",
   "width": 0.64,
-  "spacing": {"left": "diag", "right": "diag"},
+  "spacing": {
+    "left": "diag",
+    "right": "diag"
+  },
   "strokes": [
-    {"kind": "diagonal", "path": [["W/2 - DIAG * 0.28", "CAP"], ["DIAG * 0.66", "0"]]},
-    {"kind": "diagonal", "path": [["W/2 + DIAG * 0.28", "CAP"], ["W - DIAG * 0.66", "0"]]},
-    {"kind": "bar", "path": [["W * 0.22", "CAP * 0.32"], ["W * 0.78", "CAP * 0.32"]],
-     "junction": ["start", "end"]}
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 - DIAG * 0.45",
+          "CAP"
+        ],
+        [
+          "DIAG * 0.66",
+          "0"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 + DIAG * 0.45",
+          "CAP"
+        ],
+        [
+          "W - DIAG * 0.66",
+          "0"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W * 0.22",
+          "CAP * 0.32"
+        ],
+        [
+          "W * 0.78",
+          "CAP * 0.32"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    }
   ]
 }

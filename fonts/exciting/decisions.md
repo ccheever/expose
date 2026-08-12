@@ -13,6 +13,30 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
+## v2 revision — 2026-08-12 (first owner design review)
+
+Charlie reviewed the v1 build and flagged, glyph by glyph: seam notches in
+c/e/s/9, stubby detached g hook, misaligned 1 flag, shelf joins on M and N,
+detached G spur/bar, Y-reading V and w, and a clogged two-story a misread as
+e. All confirmed by inspection and fixed:
+
+- **Expander** (codex): tangent-continuous stroke chains now weld into one
+  centerline before offsetting (kills apex-seam notches as a class), and
+  glyphs gained polygon `cuts` subtracted after union (SPEC appended).
+- **Rebuilt on rings+cuts**: c, e, C, G (seam-free curves, flat-cut
+  apertures); s, S, 3 as stacked rings — 3 gained its classic left prong;
+  s uses counter_scale 1.6 because x-height ring counters vanish at this
+  weight.
+- **Redrawn**: a single-story (two-story clogs at this weight — designer
+  call recorded), g deep attached hook, 1 flag buried into stem, M/N
+  diagonals from inner stem corners, V/v/w/W narrower+steeper with clean
+  vertices, 2 shoulder overlap.
+
+Both cuts kept: `build/full-v1` (and handoff/Exciting-Regular-v1.ttf) vs
+`build/full-v2`. All hard gates pass on v2. Residuals for the designer:
+A/M apex interior wedges (invisible at use sizes), s spine, e eye at the
+counter-floor minimum.
+
 ## stroke_width = 0.17 — 2026-08-12 (round-01)
 
 Ladder: 0.14, 0.155, 0.17, 0.185, 0.20 (all other knobs at defaults), control

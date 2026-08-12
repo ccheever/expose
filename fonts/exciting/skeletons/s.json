@@ -2,25 +2,72 @@
   "glyph": "s",
   "codepoint": "U+0073",
   "width": 0.5,
-  "spacing": {"left": "open", "right": "open"},
-  "strokes": [
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2 - 0.01", "XH * 0.82"], ["W/2 - 0.01", "XH + OS - BAR/2"]],
-     "junction": ["end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2", "XH * 0.70"], ["W/2 - 0.01", "XH + OS - BAR/2"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2", "XH * 0.70"], ["W/2", "XH * 0.52"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2", "XH * 0.34"], ["W/2", "XH * 0.52"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["W - SW/2", "XH * 0.34"], ["W/2 + 0.01", "BAR/2 - OS"]],
-     "junction": ["start", "end"]},
-    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
-     "path": [["SW/2 + 0.01", "XH * 0.18"], ["W/2 + 0.01", "BAR/2 - OS"]],
-     "junction": ["end"]}
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH * 0.71"
+      ],
+      "rx": "W/2",
+      "ry": "XH * 0.29 + OS",
+      "counter_scale": 1.6
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH * 0.29"
+      ],
+      "rx": "W/2",
+      "ry": "XH * 0.29 + OS",
+      "counter_scale": 1.6
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W * 0.36",
+          "XH * 0.60"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.60"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.82"
+        ],
+        [
+          "W * 0.36",
+          "XH * 0.82"
+        ]
+      ]
+    },
+    {
+      "polygon": [
+        [
+          "-0.05",
+          "XH * 0.18"
+        ],
+        [
+          "W * 0.64",
+          "XH * 0.18"
+        ],
+        [
+          "W * 0.64",
+          "XH * 0.40"
+        ],
+        [
+          "-0.05",
+          "XH * 0.40"
+        ]
+      ]
+    }
   ]
 }

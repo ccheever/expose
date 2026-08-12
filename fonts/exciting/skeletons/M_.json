@@ -5,10 +5,10 @@
   "spacing": {"left": "flat", "right": "flat"},
   "strokes": [
     {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]},
-    {"kind": "diagonal", "path": [["SW/2", "CAP"], ["W/2", "CAP * 0.18"]],
-     "junction": ["start"], "width_scale": 0.93},
-    {"kind": "diagonal", "path": [["W - SW/2", "CAP"], ["W/2", "CAP * 0.18"]],
-     "junction": ["start"], "width_scale": 0.93},
+    {"kind": "diagonal", "path": [["SW * 0.85", "CAP * 0.98"], ["W/2 + DIAG * 0.15", "CAP * 0.16"]],
+     "junction": ["start"], "width_scale": 0.9},
+    {"kind": "diagonal", "path": [["W - SW * 0.85", "CAP * 0.98"], ["W/2 - DIAG * 0.15", "CAP * 0.16"]],
+     "junction": ["start"], "width_scale": 0.9},
     {"kind": "stem", "path": [["W - SW/2", "0"], ["W - SW/2", "CAP"]]}
   ]
 }

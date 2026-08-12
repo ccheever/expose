@@ -5,7 +5,7 @@
   "spacing": {"left": "flat", "right": "flat"},
   "strokes": [
     {"kind": "stem", "path": [["W * 0.54", "0"], ["W * 0.54", "CAP"]]},
-    {"kind": "diagonal", "path": [["W * 0.54", "CAP"], ["W * 0.24", "CAP * 0.74"]],
-     "junction": ["start"]}
+    {"kind": "diagonal", "path": [["W * 0.22", "CAP * 0.70"], ["W * 0.56", "CAP * 0.97"]],
+     "junction": ["end"]}
   ]
 }

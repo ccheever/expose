@@ -4,10 +4,10 @@
   "width": 0.56,
   "spacing": {"left": "round", "right": "flat"},
   "strokes": [
-    {"kind": "stem", "path": [["W - SW/2", "DESC + 0.16"], ["W - SW/2", "XH"]]},
+    {"kind": "stem", "path": [["W - SW/2", "DESC + 0.13"], ["W - SW/2", "XH"]]},
     {"kind": "hook",
-     "path": [["W - SW/2", "DESC + 0.16"], ["W - SW/2 - 0.17", "DESC - OS + BAR/2"]],
-     "curve": "superellipse", "apex": "end", "taper": ["start"]}
+     "path": [["W - SW/2", "DESC + 0.13"], ["W * 0.28", "DESC - OS + BAR/2"]],
+     "curve": "superellipse", "apex": "end"}
   ],
   "rings": [
     {"kind": "ring",

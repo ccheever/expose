@@ -34,9 +34,12 @@ EXCITING_DIR = REPO_ROOT / "fonts" / "exciting"
 DEFAULT_CONFIG = EXCITING_DIR / "config" / "build-config.json"
 REPORTS_DIR = EXCITING_DIR / "reports"
 COUNTER_SIZE_PX = 17.0
+# At 17px through the shipping rasterizer, the readable Inter Black tournament
+# anchor retains 7px² in its enclosed `o`; the deliberately degraded tournament
+# candidate retains 4px². Their midpoint is 5.5px², so the integer floor is 6px².
 COUNTER_MINIMUM_PIXELS = 6
-COUNTER_DARK_THRESHOLD = 200
-COUNTER_LIGHT_THRESHOLD = 55
+COUNTER_DARK_LUMINANCE_CUTOFF = 200
+COUNTER_LIGHT_LUMINANCE_CUTOFF = 55
 STEM_GLYPHS = ("l", "i", "n", "m", "u", "h")
 STEM_CV_MAXIMUM = 0.05
 
@@ -250,30 +253,32 @@ def contour_integrity_gate(font: TTFont) -> dict:
 
     if not outlined_glyph_count:
         violations.append("font contains no glyph outlines")
-    coordinate_ranges = {
-        "x": [x_min, x_max] if outlined_glyph_count else None,
-        "y": [y_min, y_max] if outlined_glyph_count else None,
+    coordinate_ranges_font_units = {
+        "x_font_units": [x_min, x_max] if outlined_glyph_count else None,
+        "y_font_units": [y_min, y_max] if outlined_glyph_count else None,
     }
     status = "PASS" if not violations else "FAIL"
     range_summary = (
-        f"x_range=[{x_min:g},{x_max:g}] y_range=[{y_min:g},{y_max:g}]"
+        f"x_range_font_units=[{x_min:g},{x_max:g}] "
+        f"y_range_font_units=[{y_min:g},{y_max:g}]"
         if outlined_glyph_count
-        else "x_range=none y_range=none"
+        else "x_range_font_units=none y_range_font_units=none"
     )
     summary = (
         f"glyphs={outlined_glyph_count} contours={contour_count} points={point_count} "
         f"{range_summary} "
-        f"sanity=[{sanity_min:g},{sanity_max:g}] violations={len(violations)}"
+        f"sanity_bounds_font_units=[{sanity_min:g},{sanity_max:g}] "
+        f"violations={len(violations)}"
     )
     return _result(
         status,
         summary,
         {
             "contour_count": contour_count,
-            "coordinate_ranges": coordinate_ranges,
+            "coordinate_ranges_font_units": coordinate_ranges_font_units,
             "glyph_count": outlined_glyph_count,
             "point_count": point_count,
-            "sanity_bounds": [sanity_min, sanity_max],
+            "sanity_bounds_font_units": [sanity_min, sanity_max],
             "violations": violations,
         },
     )
@@ -286,11 +291,11 @@ def _background_components(path: Path, polarity: str) -> dict:
         for index in range(0, len(pixels), 3)
     ]
     if polarity == "dark":
-        background_like = [value >= COUNTER_DARK_THRESHOLD for value in luminances]
-        threshold = f">={COUNTER_DARK_THRESHOLD}"
+        background_like = [value >= COUNTER_DARK_LUMINANCE_CUTOFF for value in luminances]
+        background_luminance_cutoff = f">={COUNTER_DARK_LUMINANCE_CUTOFF}"
     else:
-        background_like = [value <= COUNTER_LIGHT_THRESHOLD for value in luminances]
-        threshold = f"<={COUNTER_LIGHT_THRESHOLD}"
+        background_like = [value <= COUNTER_LIGHT_LUMINANCE_CUTOFF for value in luminances]
+        background_luminance_cutoff = f"<={COUNTER_LIGHT_LUMINANCE_CUTOFF}"
     outside = bytearray(width * height)
     queue: deque[int] = deque()
 
@@ -347,18 +352,27 @@ def _background_components(path: Path, polarity: str) -> dict:
         enclosed_sizes.append(size)
     enclosed_sizes.sort(reverse=True)
     return {
-        "enclosed_component_pixels": enclosed_sizes,
-        "height": height,
-        "largest_enclosed_counter_pixels": enclosed_sizes[0] if enclosed_sizes else 0,
-        "threshold": threshold,
-        "width": width,
+        "background_luminance_cutoff": background_luminance_cutoff,
+        "enclosed_component_areas_px2": enclosed_sizes,
+        "height_px": height,
+        "largest_enclosed_counter_area_px2": enclosed_sizes[0] if enclosed_sizes else 0,
+        "width_px": width,
     }
 
 
 def counter_area_gate(font_path: Path, font: TTFont) -> dict:
     cmap = font.getBestCmap() or {}
     if ord("o") not in cmap:
-        return _result("FAIL", "lowercase o is missing from cmap", {"glyphs": {}, "minimum_pixels": 6})
+        return _result(
+            "FAIL",
+            "lowercase o is missing from cmap",
+            {
+                "failed_glyphs": ["o"],
+                "glyphs": {},
+                "minimum_counter_area_px2": COUNTER_MINIMUM_PIXELS,
+                "size_px": COUNTER_SIZE_PX,
+            },
+        )
     glyphs = ["o"]
     if ord("e") in cmap:
         glyphs.append("e")
@@ -405,23 +419,24 @@ def counter_area_gate(font_path: Path, font: TTFont) -> dict:
     failed = [
         glyph
         for glyph in glyphs
-        if measurements[glyph]["dark"]["largest_enclosed_counter_pixels"] < COUNTER_MINIMUM_PIXELS
+        if measurements[glyph]["dark"]["largest_enclosed_counter_area_px2"] < COUNTER_MINIMUM_PIXELS
     ]
     status = "PASS" if not failed else "FAIL"
     parts = []
     for glyph in glyphs:
-        dark = measurements[glyph]["dark"]["largest_enclosed_counter_pixels"]
-        light = measurements[glyph]["light"]["largest_enclosed_counter_pixels"]
-        parts.append(f"{glyph}:dark={dark}px light-advisory={light}px")
-    summary = f"minimum={COUNTER_MINIMUM_PIXELS}px; " + "; ".join(parts)
+        dark = measurements[glyph]["dark"]["largest_enclosed_counter_area_px2"]
+        light = measurements[glyph]["light"]["largest_enclosed_counter_area_px2"]
+        parts.append(f"{glyph}:dark={dark}px² light-advisory={light}px²")
+    summary = f"minimum_counter_area={COUNTER_MINIMUM_PIXELS}px²; " + "; ".join(parts)
     if failed:
         summary += "; below floor=" + " ".join(failed)
     return _result(
         status,
         summary,
         {
+            "failed_glyphs": failed,
             "glyphs": measurements,
-            "minimum_pixels": COUNTER_MINIMUM_PIXELS,
+            "minimum_counter_area_px2": COUNTER_MINIMUM_PIXELS,
             "size_px": COUNTER_SIZE_PX,
         },
     )
@@ -451,7 +466,7 @@ def _stem_widths_at_y(font: TTFont, glyph_name: str, y: float) -> List[float]:
 def stem_consistency_gate(font: TTFont) -> dict:
     x_height = getattr(font["OS/2"], "sxHeight", 0)
     if not x_height:
-        return _result("FAIL", "OS/2 sxHeight is missing", {"x_height": x_height})
+        return _result("FAIL", "OS/2 sxHeight is missing", {"x_height_font_units": x_height})
     measurement_y = float(x_height) / 2.0
     glyph_order = set(font.getGlyphOrder())
     by_glyph = {}
@@ -469,17 +484,21 @@ def stem_consistency_gate(font: TTFont) -> dict:
         return _result(
             "SKIP",
             "none of l i n m u h are present",
-            {"glyphs": {}, "measurement_y": measurement_y, "x_height": x_height},
+            {
+                "measurement_y_font_units": measurement_y,
+                "stem_widths_by_glyph_font_units": {},
+                "x_height_font_units": x_height,
+            },
         )
     if missing_measurements or not all_widths:
         return _result(
             "FAIL",
             "no vertical stem found for " + " ".join(missing_measurements),
             {
-                "glyphs": by_glyph,
-                "measurement_y": measurement_y,
+                "measurement_y_font_units": measurement_y,
                 "missing_measurements": missing_measurements,
-                "x_height": x_height,
+                "stem_widths_by_glyph_font_units": by_glyph,
+                "x_height_font_units": x_height,
             },
         )
     mean = statistics.fmean(all_widths)
@@ -487,7 +506,8 @@ def stem_consistency_gate(font: TTFont) -> dict:
     coefficient = deviation / mean
     status = "PASS" if coefficient <= STEM_CV_MAXIMUM else "FAIL"
     summary = (
-        f"stems={len(all_widths)} mean={mean:.3f} stddev={deviation:.3f} "
+        f"stems={len(all_widths)} mean={mean:.3f}font-units "
+        f"stddev={deviation:.3f}font-units "
         f"cv={coefficient:.5f} maximum={STEM_CV_MAXIMUM:.5f}; "
         + " ".join(f"{name}=[{','.join(f'{width:g}' for width in widths)}]" for name, widths in by_glyph.items())
     )
@@ -495,14 +515,14 @@ def stem_consistency_gate(font: TTFont) -> dict:
         status,
         summary,
         {
-            "coefficient_of_variation": coefficient,
-            "glyphs": by_glyph,
-            "maximum_coefficient_of_variation": STEM_CV_MAXIMUM,
-            "mean": mean,
-            "measurement_y": measurement_y,
-            "standard_deviation": deviation,
+            "coefficient_of_variation_ratio": coefficient,
+            "maximum_coefficient_of_variation_ratio": STEM_CV_MAXIMUM,
+            "mean_font_units": mean,
+            "measurement_y_font_units": measurement_y,
+            "standard_deviation_font_units": deviation,
             "stem_count": len(all_widths),
-            "x_height": x_height,
+            "stem_widths_by_glyph_font_units": by_glyph,
+            "x_height_font_units": x_height,
         },
     )
 
@@ -562,9 +582,16 @@ def tabular_stability_gate(font_path: Path, font: TTFont, config: Mapping[str, o
     for before, after in parsed_pairs:
         widths = [_shape_width(font_data, before), _shape_width(font_data, after)]
         stable = widths[0] == widths[1]
-        reports.append({"after": after, "before": before, "stable": stable, "widths": widths})
+        reports.append(
+            {
+                "advance_widths_font_units": widths,
+                "after": after,
+                "before": before,
+                "stable": stable,
+            }
+        )
         if not stable:
-            unstable.append(f"{before}/{after}={widths[0]}/{widths[1]}")
+            unstable.append(f"{before}/{after}={widths[0]}/{widths[1]} font-units")
     status = "PASS" if not unstable else "FAIL"
     summary = f"pairs={len(reports)} unstable={len(unstable)}"
     if unstable:
@@ -626,7 +653,7 @@ def fontbakery_gate(font_path: Path) -> dict:
                 "command": command,
                 "exit_code": completed.returncode,
                 "failed_checks": failed_checks,
-                "fail_results": fail_count,
+                "fail_result_count": fail_count,
                 "output": _relative(output_path),
             },
         )
@@ -640,7 +667,7 @@ def fontbakery_gate(font_path: Path) -> dict:
                 "command": command,
                 "error": error,
                 "exit_code": completed.returncode,
-                "fail_results": 0,
+                "fail_result_count": 0,
                 "output": _relative(output_path),
             },
         )
@@ -650,7 +677,7 @@ def fontbakery_gate(font_path: Path) -> dict:
         {
             "command": command,
             "exit_code": completed.returncode,
-            "fail_results": 0,
+            "fail_result_count": 0,
             "output": _relative(output_path),
         },
     )

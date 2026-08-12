@@ -2,122 +2,21 @@
   "glyph": "three",
   "codepoint": "U+0033",
   "width": 0.6,
-  "spacing": {
-    "left": "flat",
-    "right": "flat"
-  },
-  "strokes": [
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "SW/2 + 0.01",
-          "CAP * 0.82"
-        ],
-        [
-          "W/2",
-          "CAP + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.76"
-        ],
-        [
-          "W/2",
-          "CAP + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.76"
-        ],
-        [
-          "W * 0.53",
-          "CAP * 0.53"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.30"
-        ],
-        [
-          "W * 0.53",
-          "CAP * 0.53"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.30"
-        ],
-        [
-          "W/2",
-          "BAR/2 - OS"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "SW/2 + 0.01",
-          "CAP * 0.18"
-        ],
-        [
-          "W/2",
-          "BAR/2 - OS"
-        ]
-      ],
-      "junction": [
-        "end"
-      ]
-    }
+  "spacing": {"left": "flat", "right": "flat"},
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "CAP * 0.71"],
+     "rx": "W/2",
+     "ry": "CAP * 0.29 + OS"},
+    {"kind": "ring",
+     "center": ["W/2", "CAP * 0.29"],
+     "rx": "W/2",
+     "ry": "CAP * 0.29 + OS"}
+  ],
+  "cuts": [
+    {"polygon": [["-0.05", "CAP * 0.55"], ["W * 0.40", "CAP * 0.55"],
+                  ["W * 0.40", "CAP * 0.80"], ["-0.05", "CAP * 0.80"]]},
+    {"polygon": [["-0.05", "CAP * 0.20"], ["W * 0.40", "CAP * 0.20"],
+                  ["W * 0.40", "CAP * 0.45"], ["-0.05", "CAP * 0.45"]]}
   ]
 }

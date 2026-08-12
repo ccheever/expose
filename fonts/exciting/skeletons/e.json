@@ -8,89 +8,48 @@
   },
   "strokes": [
     {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "XH * 0.40"
-        ],
-        [
-          "W/2",
-          "XH + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "SW/2",
-          "XH / 2"
-        ],
-        [
-          "W/2",
-          "XH + OS - BAR/2"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "SW/2",
-          "XH / 2"
-        ],
-        [
-          "W/2",
-          "BAR/2 - OS"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "shoulder",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2 - 0.01",
-          "XH * 0.18"
-        ],
-        [
-          "W/2",
-          "BAR/2 - OS"
-        ]
-      ],
-      "junction": [
-        "end"
-      ]
-    },
-    {
       "kind": "bar",
       "path": [
         [
-          "0.05",
+          "0.04",
           "XH * 0.40"
         ],
         [
-          "W - SW/2",
+          "W - 0.02",
           "XH * 0.40"
+        ]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH/2"
+      ],
+      "rx": "W/2",
+      "ry": "XH/2 + OS"
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W * 0.60",
+          "-0.05"
+        ],
+        [
+          "W + 0.05",
+          "-0.05"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.27"
+        ],
+        [
+          "W * 0.60",
+          "XH * 0.27"
         ]
       ]
     }
