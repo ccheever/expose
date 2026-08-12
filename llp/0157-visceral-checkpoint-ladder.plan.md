@@ -141,7 +141,7 @@ person in the room sees.
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
 | 5 | Direct-manipulation scroll | A list continuously follows a held finger | correctness fixed (offset+geometry) in image 193; smoothness blocked on present-path work (rung 8) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
-| 7 | Cold boot and persistent rootfs | Power on reaches Expose without the tether and state survives | — | **LLP 0120 S1b; owner-authorized flash** |
+| 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); 7b (untethered `boot_a`) remains | Power on reaches Expose without the tether and state survives | 7a complete; 7b unauthorized | **LLP 0120 S1b; owner-authorized flash** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | week | routine + attended run |
 | 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
 | 10 | Suspend and wake | Screen off/on returns with state intact | weeks | routine + attended run |
@@ -528,6 +528,25 @@ which is what the existing authorizations cover — and stage 7b, the `boot_a`
 install that actually removes the tether, which it does not authorize. It
 recommends N-SILVER as the first unit and records the contradictions it found
 among the governing documents.
+
+**Stage 7a completed 2026-08-12 on N-SILVER.** A marker token
+(`NSILVER-S1B-20260812T033957Z-5139a777`) was written to the `metadata`
+partition from the visible Expose surface (`marker=written`), read back
+unchanged after a normal reboot, then read back **again unchanged after a
+physical power cycle** (`marker=readmark` in the `06-powercycle` bundle), with
+the owner confirming the same token on the phone at all three taps. Only
+`metadata` was written; no boot-chain/`userdata`/GPT write; the image was
+`fastboot boot`-supplied, so this is 7a, not 7b. Evidence bundle:
+`20260812T033956Z-n-silver-s1b` (Builder 3). The attended run was blocked
+first by a stale bench runner pin
+(`issues/20260811-s1b-bench-runner-image-pin-drift.md`) and then by a real
+two-layer bug in the Exact host's S1b marker handshake — a token-wait/ACM-enum
+timing race and a shared-channel line-framing overflow, only observable by
+actually running `--execute`
+(`issues/20260811-s1b-mark-token-handshake-races-acm-enum.md`, now resolved);
+both fixed in `tools/exact-native-host/src/main.rs` (commits `2aea6ed`,
+`587cfb4`) and validated to the tap prompt before the write. Stage 7b (the
+`boot_a` install that removes the tether) remains separately unauthorized.
 
 ### 8. Measured 120 Hz interaction
 

@@ -64,3 +64,20 @@ Phone clean (`device`, `boot_completed=1`), no `metadata` write, session cleaned
 up. Dry run PASS still stands. Attended 7a write is blocked pending one of the
 fixes above; owner released from the bench (physical taps/power-cycle are only
 reached after the handshake succeeds).
+
+## Resolution (2026-08-12) — RESOLVED
+
+Two fixes to `tools/exact-native-host/src/main.rs`, both validated on N-SILVER:
+1. `2aea6ed` — `MARKER_TOKEN_WAIT_SECONDS` 15→120 and `read_token_handshake`
+   loops past non-`TOKEN` lines under one shared deadline (fixes the ~10s
+   early-abort vs ~40s ACM enum race).
+2. `587cfb4` — `read_stage0_acm_line` drains oversized (>128-byte) noise lines
+   and resyncs to the next newline instead of erroring, and `read_token_handshake`
+   substring-matches `TOKEN ` (tolerating a garbled prefix) and skips bad
+   candidates until the deadline (fixes the shared-channel
+   `marker_token_line_exceeds_128_bytes` framing failure the first fix exposed).
+
+Built into gate `c438b484` (plain-cargo musl/zig harness), triplet 198/199/200
+on Builder 3, runner re-pinned (`1d7f49a`). The attended 7a `--execute` then
+completed end to end: `marker=written` + post-power-cycle `marker=readmark`,
+LLP 0157 rung 7 stage 7a complete. Bundle `20260812T033956Z-n-silver-s1b`.

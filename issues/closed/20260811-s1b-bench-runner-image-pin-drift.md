@@ -46,3 +46,11 @@ images (or the bench should run the runner from a git checkout synced to the
 re-pin commit), so a canonical re-stage can never leave the runner pinned to a
 superseded triplet. Consider having the staging tool write the expected triplet
 into a sidecar the runner reads, rather than hard-pinning in two drifting places.
+
+## Resolution (2026-08-12) — RESOLVED
+
+Superseded by the rung-7a landing: the runner was re-pinned twice more (to the
+canonical `5fb2fc19` triplet during the fix work, then to the validated fix
+triplet `62d0b47b`/`777c8ec3`/`f0f414dc` = images 198/199/200, gate `c438b484`)
+and the attended 7a write completed on it. Prevention note (deploy the runner
+alongside re-staged images) still stands for the tooling.
