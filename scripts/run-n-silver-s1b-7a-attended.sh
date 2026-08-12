@@ -25,22 +25,17 @@ LOCK_PATH="${N_SILVER_LOCK_PATH:-/home/ccheever/n-silver-phone.lock}"
 BUNDLE_ROOT="${BUNDLE_ROOT:-/home/ccheever/expose-build/firmware/nothing-4a-pro/d6-bundles}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-# Re-pinned 2026-08-11 from the hash-only-inventory triplet, built from canonical
-# HEAD (repo commit 74f2c31, gate c4b4621d): the reduced snapshot is now a
-# hash-only manifest so inventory-complete fits the ACM window deterministically
-# regardless of aconfig file-count drift — the intermittent A4/A5 miss. Built
-# from HEAD after main's rung-5 DirectScroll product crates merged, so the gate
-# (and thus these images) reproduce from HEAD; the interim stale-tree gate
-# 4efddd56 did not. Mount path (mount-block-ro → remount-path-rw) and Exact
-# 24c65ab5 unchanged from the 2026-08-08 mount-fixed triplet. See
-# issues/20260811-inventory-hash-only-reduced-snapshot.md. Refuses any other bytes.
-DRY_IMAGE_SHA256="5fb2fc19d229f59f8f3e70f735923c0e0d5440145932d9ee390b9d85c73c0c0d"
-MARK_IMAGE_SHA256="2376fab50b697395f0b0c1a148607cc7bb732198f0382dbca269f6834133022d"
-READMARK_IMAGE_SHA256="3a8039a7ea6c598123994c95de25e8693b07f8a5d571fa278cee49f25dd010ff"
+# re-pinned 2026-08-11 to the second s1b token-handshake hardening (repo commit
+# 587cfb4; oversized-noise-line resync + substring TOKEN match on the shared
+# ACM), gate c438b484, triplet 198 dry / 199 mark / 200 readmark, built on
+# Builder 3 from the intact acm-163 base (base pins unchanged).
+DRY_IMAGE_SHA256="62d0b47b260baba405f32f3033d1d71800fa3cc45fa83f5ec8cb6a5a3cd58965"
+MARK_IMAGE_SHA256="777c8ec39a65e1760f39c18569a54fb02b9de8fc9cbe9aee942e2263ec1b6e3d"
+READMARK_IMAGE_SHA256="f0f414dc0e0a05671df8dc6db23f77a11deb89ddeef2f22c1fec5252d3162f65"
 
-DRY_IMAGE="$RUN_ROOT/189-dry/boot.img"
-MARK_IMAGE="$RUN_ROOT/190-mark/boot.img"
-READMARK_IMAGE="$RUN_ROOT/191-readmark/boot.img"
+DRY_IMAGE="$RUN_ROOT/198-dry/boot.img"
+MARK_IMAGE="$RUN_ROOT/199-mark/boot.img"
+READMARK_IMAGE="$RUN_ROOT/200-readmark/boot.img"
 
 ACM_PID=""
 # Set to 1 once an image has been temp-booted, so cleanup knows the phone may

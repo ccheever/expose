@@ -13,15 +13,15 @@ export LC_ALL=C   # manifest sort order is a reproducibility pin (rung-4 lesson)
 VARIANT="${1:?usage: $0 dry|mark|readmark}"
 case "$VARIANT" in
 dry)
-    IMAGE_NUMBER=189
+    IMAGE_NUMBER=198
     MARKER_MODE="s1b-dry"
     ;;
 mark)
-    IMAGE_NUMBER=190
+    IMAGE_NUMBER=199
     MARKER_MODE="s1b-mark"
     ;;
 readmark)
-    IMAGE_NUMBER=191
+    IMAGE_NUMBER=200
     MARKER_MODE="s1b-readmark"
     ;;
 *)
@@ -51,19 +51,13 @@ TOUCH_LIST_SHA256="090457d4cb5b411ed5b266250dba7e010fb023cbe239b215308d10744c846
 
 # Pinned by the pin step after the first verified build; overridable for that
 # first build only via EXPOSE_S1B_ALLOW_UNPINNED=1.
-# Re-pinned 2026-08-11 from the hash-only-inventory build of the stage 7a triplet
-# (MARKER_PRESERVE_CONTENT=false — reduced snapshot is now a hash-only manifest so
-# inventory-complete fits the ACM window deterministically; see
-# issues/20260811-inventory-hash-only-reduced-snapshot.md). Built from canonical
-# HEAD after main's rung-5 DirectScroll product crates merged, so the gate links
-# the current product/* tree (a stale-tree build gave 4efddd56, which does NOT
-# reproduce from HEAD — this pin does). Prior pin was the 2026-08-08
-# FBE-key-preservation + argv-reconcile build (gate 6b1c4eea).
-# gate = musl static host (cargo 1.93.1 + zig 0.13 shim, -C link-self-contained=no,
-# no PT_INTERP) built on the Minisforum against Exact 24c65ab5. tool =
-# expose-tool.c built with aarch64-linux-gnu-gcc 13.3.0 -static -Os -s -Wall
-# -Wextra (unchanged this build).
-EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-c4b4621dbdc71ca005190d35c71794b3e282b705386899cb6763d3d9395362d2}"
+# Re-pinned 2026-08-11 to the second s1b token-handshake hardening (repo commit
+# 587cfb4; read_stage0_acm_line now drains oversized noise lines and resyncs to
+# the next newline, and the token handshake substring-matches TOKEN on the shared
+# ACM), gate c438b484 built by the same musl/zig harness from expose-s1b-src with
+# only tools/exact-native-host/src/main.rs changed; new triplet is 198 dry / 199
+# mark / 200 readmark.
+EXACT_HOST_SHA256="${EXACT_HOST_SHA256:-c438b4848a5f5dde77ac889c6aba2f7d8fed25976d8d189608c58af177fb6931}"
 EXPOSE_TOOL_SHA256="${EXPOSE_TOOL_SHA256:-8ed399b4c7b39bfee24f4b42065ebdda359a917ec66f0d8e7be7dbe09a75393c}"
 
 EXPOSE_INIT_TAG="exactphone-n-silver-s1b-${VARIANT}-from-acm163-${IMAGE_NUMBER}"
