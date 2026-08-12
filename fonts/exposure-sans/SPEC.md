@@ -62,8 +62,8 @@ primary swept knob, e.g. `xh527-3fa9c1`. Same knobs ⇒ same id ⇒ same build
 dir, harness dir, ballots. `make_ladder.py` writes these specs.
 
 Knob application order is fixed: `bar_weight` (anisotropic mix) →
-`x_height` (vertical remap) → `overshoot` → `aperture`. A knob with value
-`null` is skipped. `x_height` without `bar_weight: "auto"` must hard-fail
+`x_height` (vertical remap) → `overshoot` → `aperture` → `tracking`. A knob
+with value `null` is skipped. `x_height` without `bar_weight: "auto"` must hard-fail
 (LLP 0096 Part 5: co-applied or not at all) — except `bar_weight: 0` which is
 the deliberate escape hatch used by the degraded anchor only.
 
@@ -174,11 +174,14 @@ SPEC.md" if given a non-null value. Full spec lands when round 03 approaches.
 ## The degraded anchor
 
 `make_ladder.py --degraded` emits `degraded-<hash>.json`:
-`{"x_height": 0.505, "bar_weight": 0, "overshoot": 1.0}` — body dropped
-below SF's with **no** horizontal compensation (washed-out bars) and rounds
-flattened to ~1/1000 em. Recognizably font-shaped, reliably worse in running
-text. It must fail no hard gate other than being ugly (gates check integrity,
-not taste) — if it fails integrity gates, soften the values.
+`{"x_height": 0.513, "bar_weight": 0, "overshoot": 1.0, "tracking": 0.95}` —
+body dropped with **no** horizontal compensation (washed-out bars), rounds
+flattened to ~1/1000 em, and every advance and left sidebearing scaled to 95%.
+The former 0.505 x-height grid-locked at 12–14px and rasterized too crisply, so
+tracking is now the visible degradation axis while 0.513 straddles pixel rows.
+Recognizably font-shaped, reliably worse in running text. It must fail no hard
+gate other than being ugly (gates check integrity, not taste) — if it fails
+integrity gates, soften the values.
 
 ## Stage A: `render_specimens.py`
 

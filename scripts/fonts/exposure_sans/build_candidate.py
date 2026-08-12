@@ -34,7 +34,12 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 VARIABLE_FONT = REPO_ROOT / "fonts" / "exposure-sans" / "build" / "ExposureSansVariable.ttf"
 BUILD_ROOT = REPO_ROOT / "fonts" / "exposure-sans" / "build" / "candidates"
 WEIGHTS = ((400, "Regular"), (700, "Bold"))
-DEGRADED_KNOBS = {"x_height": 0.505, "bar_weight": 0, "overshoot": 1.0}
+DEGRADED_KNOBS = {
+    "x_height": 0.513,
+    "bar_weight": 0,
+    "overshoot": 1.0,
+    "tracking": 0.95,
+}
 
 
 def sha256_path(path: Path) -> str:

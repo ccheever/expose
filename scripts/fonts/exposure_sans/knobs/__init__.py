@@ -10,10 +10,16 @@ from __future__ import annotations
 from collections import OrderedDict
 from typing import Any, Mapping, MutableMapping
 
-from . import aperture, bar_weight, overshoot, x_height
+from . import aperture, bar_weight, overshoot, tracking, x_height
 
 
-APPLICATION_ORDER = ("bar_weight", "x_height", "overshoot", "aperture")
+APPLICATION_ORDER = (
+    "bar_weight",
+    "x_height",
+    "overshoot",
+    "aperture",
+    "tracking",
+)
 
 REGISTRY = OrderedDict(
     (
@@ -21,6 +27,7 @@ REGISTRY = OrderedDict(
         ("x_height", x_height),
         ("overshoot", overshoot),
         ("aperture", aperture),
+        ("tracking", tracking),
     )
 )
 

@@ -19,6 +19,12 @@ import build_candidate
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = REPO_ROOT / "fonts" / "exposure-sans" / "candidates"
 DEFAULT_VALUES = "0.5459,0.541,0.535,0.527,0.521"
+DEGRADED_KNOBS = {
+    "x_height": 0.513,
+    "bar_weight": 0,
+    "overshoot": 1.0,
+    "tracking": 0.95,
+}
 
 
 def _parse_values(raw: str) -> list[float]:
@@ -79,9 +85,7 @@ def main() -> None:
                 }
                 identifiers.append(_write_spec(args.out, base, knobs))
         if args.degraded:
-            identifiers.append(
-                _write_spec(args.out, base, dict(build_candidate.DEGRADED_KNOBS))
-            )
+            identifiers.append(_write_spec(args.out, base, dict(DEGRADED_KNOBS)))
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

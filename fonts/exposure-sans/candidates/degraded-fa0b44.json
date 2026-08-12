@@ -1,0 +1,9 @@
+{
+  "base": "exposure-sans-variable@0f0b1c0d12a6",
+  "knobs": {
+    "bar_weight": 0,
+    "overshoot": 1.0,
+    "tracking": 0.95,
+    "x_height": 0.513
+  }
+}

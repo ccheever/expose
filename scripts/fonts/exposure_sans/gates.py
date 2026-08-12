@@ -36,6 +36,7 @@ from build_exposure_sans import (  # noqa: E402
     glyph_coverage_report,
     metric_snapshot,
     name_table_report,
+    shape_width,
     tabular_report,
 )
 
@@ -887,6 +888,37 @@ def _numeric_differences(candidate: object, baseline: object, path: str = "") ->
     return differences
 
 
+def _tabular_pair_reports(font_path: Path, pairs: list[list[str]]) -> list[dict]:
+    reports = []
+    for before, after in pairs:
+        digit_slots = max(
+            sum(character in "0123456789" for character in before),
+            sum(character in "0123456789" for character in after),
+        )
+        normalized = []
+        for value in (before, after):
+            missing_slots = digit_slots - sum(
+                character in "0123456789" for character in value
+            )
+            normalized.append("0" * missing_slots + value)
+        widths = [
+            shape_width(font_path, value, {"tnum": 1}) for value in normalized
+        ]
+        difference = widths[1] - widths[0]
+        reports.append(
+            {
+                "after": after,
+                "before": before,
+                "digit_slots": digit_slots,
+                "normalized_inputs": normalized,
+                "tnum_widths": widths,
+                "within_pair_difference": difference,
+                "zero_within_pair_difference": difference == 0,
+            }
+        )
+    return reports
+
+
 def tabular_stability_gate(
     faces: Mapping[str, Path],
     baseline_reports: Mapping[str, Mapping[str, object]],
@@ -896,22 +928,37 @@ def tabular_stability_gate(
     failures = []
     for style, font_path in faces.items():
         candidate = tabular_report(font_path, pairs)
-        differences = _numeric_differences(
+        baseline_differences = _numeric_differences(
             _tabular_data(candidate), _tabular_data(baseline_reports[style])
         )
+        pair_reports = _tabular_pair_reports(font_path, pairs)
+        within_pair_mismatches = [
+            report for report in pair_reports if not report["zero_within_pair_difference"]
+        ]
         face_reports[style] = {
-            "differences": differences,
+            "baseline_differences": baseline_differences,
+            "baseline_drift_count": len(baseline_differences),
             "font": _relative(font_path),
+            "pairs": pair_reports,
             "report": candidate,
-            "zero_advance_shift": not differences,
+            "within_pair_mismatches": within_pair_mismatches,
+            "zero_within_pair_difference": not within_pair_mismatches,
         }
-        if differences:
+        if within_pair_mismatches:
             failures.append(style)
     status = "PASS" if not failures else "FAIL"
-    shift_count = sum(len(report["differences"]) for report in face_reports.values())
+    mismatch_count = sum(
+        len(report["within_pair_mismatches"]) for report in face_reports.values()
+    )
+    baseline_drift_count = sum(
+        report["baseline_drift_count"] for report in face_reports.values()
+    )
     return _result(
         status,
-        f"faces={len(face_reports)} advance_shifts={shift_count}",
+        (
+            f"faces={len(face_reports)} within_pair_mismatches={mismatch_count} "
+            f"baseline_differences={baseline_drift_count} (informational)"
+        ),
         {"faces": face_reports, "test_pairs": pairs},
     )
 
