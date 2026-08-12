@@ -146,7 +146,11 @@ by `JR`.
 
 **Diagonal junction narrowing** — ends listed in `"junction"` on `diagonal`
 strokes narrow to `width − 2·JR` over the final 25% of length (v w x y k and
-the diagonal caps).
+the diagonal caps). `"joint_relief": false` disables this ramp for a stroke:
+a diagonal welded at both ends has its two ramps meet mid-stroke and its
+edges bow visibly (~1px at 120px on the long diagonals of `two`/`four`);
+when the welded ends are buried inside much wider strokes the relief serves
+nothing, so those strokes opt out and stay straight.
 
 ## 5. Rings
 

@@ -6,59 +6,85 @@
     "left": "open",
     "right": "open"
   },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP + OS - 0.230"
+      ],
+      "rx": "W/2",
+      "ry": "0.230",
+      "counter_rx": "W/2 - 0.185",
+      "counter_ry": "0.055"
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "0.230 - OS"
+      ],
+      "rx": "W/2",
+      "ry": "0.230",
+      "counter_rx": "W/2 - 0.185",
+      "counter_ry": "0.055"
+    }
+  ],
   "strokes": [
     {
-      "kind": "hook",
-      "curve": "superellipse",
-      "apex": "end",
+      "kind": "bar",
+      "width_scale": 1.07,
       "path": [
         [
-          "SW/2",
-          "CAP * 0.60"
+          "0.012",
+          "CAP/2"
         ],
         [
-          "W - 0.02",
-          "CAP + OS - BAR/2"
+          "W - 0.012",
+          "CAP/2"
         ]
-      ],
-      "junction": [
-        "start"
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W * 0.44",
+          "CAP * 0.624"
+        ],
+        [
+          "W + 0.05",
+          "CAP * 0.57"
+        ],
+        [
+          "W + 0.05",
+          "CAP * 0.776"
+        ],
+        [
+          "W * 0.44",
+          "CAP * 0.776"
+        ]
       ]
     },
     {
-      "kind": "diagonal",
-      "width_scale": 0.8,
-      "path": [
+      "polygon": [
         [
-          "SW/2",
-          "CAP * 0.62"
+          "-0.05",
+          "CAP * 0.224"
         ],
         [
-          "W - SW/2",
-          "CAP * 0.38"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "hook",
-      "curve": "superellipse",
-      "apex": "end",
-      "path": [
-        [
-          "W - SW/2",
-          "CAP * 0.40"
+          "W * 0.56",
+          "CAP * 0.224"
         ],
         [
-          "0.02",
-          "BAR/2 - OS"
+          "W * 0.56",
+          "CAP * 0.376"
+        ],
+        [
+          "-0.05",
+          "CAP * 0.43"
         ]
-      ],
-      "junction": [
-        "start"
       ]
     }
   ]

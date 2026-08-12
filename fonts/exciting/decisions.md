@@ -218,3 +218,30 @@ as a slab — so the ring construction is retired for s/S entirely.
 - Owner musing recorded, no change made: t's abrupt bottom-right angle —
   currently consistent with the blunt-terminal family language; designer-
   stage question.
+
+## v6: s/S back on ring forms with sheared apertures; joint_relief opt-out — 2026-08-12 (owner round 4)
+
+Owner on the diagonal-spine s/S: "they look weird now — I'd rather fix the
+previous generation's forms. Or just make the middle curve fit into
+everything better." Diagnosis of what made v4's middle a "rectangle": the
+parallel-sided slot apertures, not the waist itself.
+
+- **s / S**: v4 aligned-ring construction restored verbatim (rings + waist
+  bar + full-span cuts) with one change — each aperture cut is a trapezoid:
+  the upper aperture's floor slants down toward the right mouth, the lower
+  aperture's ceiling slants up toward the left mouth (~6-7°, mouths widen
+  14→18px at 120px on S). The waist reads as a sheared spine moving into
+  the bowls; outer silhouette measures unchanged from v4 to the pixel.
+  An offset-ring variant (bowls displaced horizontally) was tried first and
+  scrapped — at this weight it clogs the counters.
+- **two / four**: reviewer root-caused the owner's "rough edges" to bowed
+  diagonals: junction ["start","end"] applies the JR width-relief ramp over
+  the outer 25% at each end, and the two ramps meet mid-stroke (edges bowed
+  0.8-1.4px at 120px; the single-junction 1 and 7 stay straight). New
+  per-stroke `joint_relief: false` (SPEC §4.3, expander, provenance
+  vocabulary) — used where welded ends are buried inside much wider strokes.
+  Both diagonals now measure straight to raster noise (≤0.16-0.42px chord
+  deviation vs the 7's ±0.27px baseline).
+- **two**: also — right facet closed exactly (diagonal start W-SW/2+0.04
+  clipped flush at x=W, the z idiom) and the head-underside jog buried
+  (start CAP*0.78).

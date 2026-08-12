@@ -35,7 +35,8 @@
       "junction": [
         "start",
         "end"
-      ]
+      ],
+      "joint_relief": false
     },
     {
       "kind": "bar",

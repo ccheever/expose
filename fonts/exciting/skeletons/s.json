@@ -6,61 +6,85 @@
     "left": "open",
     "right": "open"
   },
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "XH + OS - 0.187"
+      ],
+      "rx": "W/2",
+      "ry": "0.187",
+      "counter_rx": "W/2 - 0.15",
+      "counter_ry": "0.047"
+    },
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "0.187 - OS"
+      ],
+      "rx": "W/2",
+      "ry": "0.187",
+      "counter_rx": "W/2 - 0.15",
+      "counter_ry": "0.047"
+    }
+  ],
   "strokes": [
     {
-      "kind": "hook",
-      "curve": "superellipse",
-      "apex": "end",
-      "width_scale": 0.85,
+      "kind": "bar",
+      "width_scale": 0.86,
       "path": [
         [
-          "SW * 0.425",
-          "XH * 0.60"
+          "0.012",
+          "XH/2"
         ],
         [
-          "W - 0.02",
-          "XH + OS - BAR * 0.425"
+          "W - 0.012",
+          "XH/2"
         ]
-      ],
-      "junction": [
-        "start"
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "W * 0.44",
+          "XH * 0.624"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.55"
+        ],
+        [
+          "W + 0.05",
+          "XH * 0.783"
+        ],
+        [
+          "W * 0.44",
+          "XH * 0.783"
+        ]
       ]
     },
     {
-      "kind": "diagonal",
-      "width_scale": 0.7,
-      "path": [
+      "polygon": [
         [
-          "SW * 0.425",
-          "XH * 0.62"
+          "-0.05",
+          "XH * 0.216"
         ],
         [
-          "W - SW * 0.425",
-          "XH * 0.38"
-        ]
-      ],
-      "junction": [
-        "start",
-        "end"
-      ]
-    },
-    {
-      "kind": "hook",
-      "curve": "superellipse",
-      "apex": "end",
-      "width_scale": 0.85,
-      "path": [
-        [
-          "W - SW * 0.425",
-          "XH * 0.40"
+          "W * 0.56",
+          "XH * 0.216"
         ],
         [
-          "0.02",
-          "BAR * 0.425 - OS"
+          "W * 0.56",
+          "XH * 0.376"
+        ],
+        [
+          "-0.05",
+          "XH * 0.45"
         ]
-      ],
-      "junction": [
-        "start"
       ]
     }
   ]

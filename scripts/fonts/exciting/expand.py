@@ -802,7 +802,12 @@ def _stroke_widths(
             width -= 2.0 * variables["JR"] * (1.0 - fraction / 0.35)
         if "end" in taper and fraction > 0.65:
             width -= 2.0 * variables["JR"] * ((fraction - 0.65) / 0.35)
-        if kind == "diagonal":
+        # joint_relief: false disables the junction width ramp. A diagonal
+        # welded at BOTH ends has its two 25% ramps meet mid-stroke, bowing
+        # the edges ~0.8-1.4px at 120px (2 and 4, glyph review round 4);
+        # when the welds are buried inside much wider strokes the relief
+        # serves nothing, so those strokes opt out and stay straight.
+        if kind == "diagonal" and stroke.get("joint_relief", True):
             if "start" in junction and fraction < 0.25:
                 width -= 2.0 * variables["JR"] * (1.0 - fraction / 0.25)
             if "end" in junction and fraction > 0.75:

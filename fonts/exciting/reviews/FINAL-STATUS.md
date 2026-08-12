@@ -124,3 +124,28 @@ Build `full-v5`, all hard gates pass.
   if the designer wants them truly swept).
 - **g**: descender channel 7px at 120px (0.44× stroke) — unchanged at 24px.
 - **t**: owner musing about the abrupt bottom-right angle — open question.
+
+---
+
+# v6 round — owner review of v5 (2026-08-12)
+
+Owner items: s/S "look weird now, rather fix the previous generation's
+forms"; 2 & 4 rough edges. All addressed, all verified to sign-off.
+Build `full-v6`, all hard gates pass.
+
+- **s/S**: back on the v4 ring forms with sheared (trapezoid) aperture
+  cuts — "the middle flows now" / "visibly moves into the bowls" per both
+  reviewers; silhouettes pixel-identical to v4 elsewhere.
+- **2/4**: the roughness was bowed diagonals from double-ended junction
+  relief (expander behavior, root-caused by the reviewer); joint_relief
+  opt-out added, both diagonals now straight to raster noise.
+- **g**: v5 tail weight kept (owner: "looking a bit better").
+
+## Designer-stage notes updated
+
+- **S**: ink density 0.701 vs A 0.591 / G 0.616 — still the darkest cap
+  (improved from v4's 0.726). The stacked-ring S is inherently dense at
+  this weight; balancing is a weight-system decision.
+- **s/S**: waist-side dips ~1.1-1.6px (real geometry, threshold of
+  perception at 120px, gone by 48px) — family tolerance.
+- **t**: owner's open musing on the bottom-right angle stands.
