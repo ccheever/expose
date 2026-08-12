@@ -1,11 +1,12 @@
 # Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
 Status: Open (1a symbols→1b; 1c→no service-locator; Phase 2 stood up qrtr-smd +
-pd-mapper so PD/clock/soundwire/codec now WORK; Phase 3 confirms the last wall is
-the ADSP APM never confirming ready — a 60s dwell doesn't help and the boot_adsp
-trigger needs the right format / the audio user-PD needs an explicit start)
+pd-mapper so PD/clock/soundwire/codec now WORK; Phase 3+4 pin the last wall to the
+AudioReach APM never confirming ready — the legacy adsp_loader boot trigger is the
+WRONG mechanism for GPR (adsp_load_fw fails on the APR path), so the audio user-PD/
+APM must be started the AudioReach-native way, which remains the open Phase-5 item)
 Opened: 2026-08-12
-Updated: 2026-08-12 (Phase 3)
+Updated: 2026-08-12 (Phase 4)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -318,6 +319,66 @@ A longer dwell does not fix it, so APM is genuinely not starting — not just sl
 2. Once APM confirms ready and the card registers (`/dev/snd` + `/proc/asound/pcm`
    populate), bind the AW882xx i2c speaker codec for the machine card's speaker
    DAI (not a WSA slave), then run the bare-`tinyplay` ACDB verdict.
+
+## Phase 4 (2026-08-12) — boot trigger fires but adsp_load_fw fails (legacy APR path); lead 1 ruled out
+
+Image `...-206`, boot.img sha256
+`ee7762331461892a53c8e74b1fd4e832253fedc64af226a7c6c954aa13902dcf`.
+
+Source finding (audio-kernel `dsp/adsp-loader.c`, cloned from
+git.codelinaro.org clo/main): the ADSP audio image does NOT auto-load —
+`adsp_loader_probe` only `INIT_WORK`s `adsp_load_fw`; writing BOOT_CMD (1) to
+`/sys/kernel/boot_adsp/boot` schedules it. The Phase-3 EINVAL was SPURIOUS:
+`write_sysfs_line` writes the value then a second `"\n"` write; the first "1"
+reaches `adsp_boot_store` (sscanf→1) and triggers the load, the trailing "\n"
+fails sscanf → EINVAL. So the trigger DID fire in Phase 3; its result just used
+`__func__=adsp_load_fw` and my grep (pattern "adsp_loader") missed it.
+
+Phase-4 captured the actual `adsp_load_fw` result:
+
+    adsp-loader soc:qcom,msm-adsp-loader: adsp_load_fw: ADSP state = 0
+    adsp-loader soc:qcom,msm-adsp-loader: adsp_load_fw: failed to read adsp state
+    adsp-loader soc:qcom,msm-adsp-loader: adsp_load_fw: Q6 image loading failed
+
+So the trigger fires but the load FAILS: with `qcom,proc-img-to-load` absent it
+falls through to the LEGACY APR path (`apr_get_q6_state`), which is unavailable
+on this AudioReach/GPR device (`CONFIG_QCOM_APR` unset) → "failed to read adsp
+state" → "Q6 image loading failed". **This legacy adsp_loader boot path is the
+wrong mechanism for GPR/AudioReach — lead 1 is ruled out.** APM still not ready
+(20x `__spf_core_is_apm_ready: send_command ret`, `prm_gpr_send_pkt: apm ready
+check not done`), card still absent (`no soundcards`, `/dev/snd` missing,
+`tinyplay` status=1), zero `snd_soc_register_card`.
+
+### Where the wall stands after 4 phases
+
+Everything up to the ADSP audio graph service works: 42-module closure, QRTR
+service locator (qrtr-smd + pd-mapper), PDR, LPASS audio clocks (with consumers),
+soundwire, WCD9378 codec. The remaining gate is unchanged and now sharply scoped:
+the AudioReach **APM (graph manager in the ADSP audio user-PD) never confirms
+ready**, and it is NOT started by the legacy adsp_loader boot trigger. On
+AudioReach/GPR the audio user-PD is expected to be spawned by the ADSP root_pd in
+response to the PDR/servreg client locating the `audio_pd` service — so the open
+question is whether pd-mapper actually answers the `audio_pd` (adspua.jsn) lookup
+end-to-end and whether the kernel PDR then drives the audio_pd UP.
+
+### Phase 5 shape
+
+1. Trace the `audio_pd` servreg path end to end (this is the load-bearing lead):
+   instrument/observe whether pd-mapper answers the `audio_pd` (adspua.jsn)
+   get_domain_list / register on QRTR, and whether the kernel PDR client
+   (q6_pdr/pdr_interface) receives an `audio_pd = UP` indication. Phase 3/4 saw
+   the ADSP PDR lookup fire (charger_pd) but no audio_pd UP. If pd-mapper is not
+   answering the audio_pd service, the audio user-PD is never spawned → APM never
+   ready, regardless of any boot trigger. Consider running pd-mapper with a debug
+   build / verify its map registration; confirm the remoteproc firmware path so
+   pd-mapper finds adspua.jsn.
+2. If the audio_pd is located but still not spawned, investigate the
+   AudioReach-native audio-PD start (q6/spf/gpr side) rather than the legacy
+   adsp_loader — e.g. whether a DT audio-PD node or an spf/q6 trigger is needed.
+3. Once APM confirms ready and the card registers, bind the AW882xx i2c speaker
+   codec (N-SILVER's amp) for the speaker DAI, then run the bare-`tinyplay` ACDB
+   verdict (expected: opens+runs SILENT ⇒ ACDB/AGM-PAL-GSL userspace is the final
+   wall — a real, definitive milestone).
 
 ## Reusable artifacts (committed)
 

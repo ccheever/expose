@@ -1,66 +1,63 @@
-# Expose rung 11 "Sound" Phase 3 audio-card bring-up probe for N-SILVER.
+# Expose rung 11 "Sound" Phase 4 audio-image-load + card probe for N-SILVER.
 # Interpreted by /expose-tool, not by a shell.
 #
-# @ref LLP 0157#11-sound - Phase 2 (qrtr-smd + pd-mapper) woke the service
-# locator: PDR live, LPASS audio clocks registered, soundwire enumerated,
-# WCD9378 probed on swr. But the ASoC card still does not register: the ADSP
-# Audio Process Manager (APM) never answers ready (__spf_core_is_apm_ready keeps
-# polling) so spf_core never enumerates the machine card, and there was no
-# snd_soc_register_card at all. Phase 3 gives APM more time to settle (60s),
-# exercises the adsp_loader boot_adsp trigger, and dumps the APM/servreg/audio_pd
-# state - then checks whether the card finally enumerates and a bare tinyplay
-# makes sound WITHOUT the AudioReach userspace/ACDB.
+# @ref LLP 0157#11-sound - Phase 3 located the wall at APM not confirming ready.
+# Source analysis of adsp_loader (audio-kernel dsp/adsp-loader.c) shows the ADSP
+# audio image does NOT auto-load: adsp_loader_probe only INIT_WORKs adsp_load_fw;
+# writing BOOT_CMD (1) to /sys/kernel/boot_adsp/boot schedules adsp_load_fw, which
+# PIL/rproc-boots the audio image (qcom,proc-img-to-load). The Phase-3 EINVAL was
+# spurious - write_sysfs_line writes "1" (which triggers) then a second "\n" (which
+# adsp_boot_store rejects) - so the trigger fired but adsp_load_fw's RESULT was
+# never captured (its messages use __func__=adsp_load_fw, not "adsp_loader"). This
+# probe writes the trigger and captures the adsp_load_fw result + APM readiness +
+# whether the card finally enumerates.
 #
-# Every line is optional: so the whole probe runs to completion. Reads bounded to
-# MAX_IO_BYTES (2048); file-grep scans 131072; tool/pd-mapper output streams to
-# the ACM log via event=payload_tool_output.
+# Every line is optional: so the whole probe runs. Reads bounded to 2048;
+# file-grep scans 131072; tool/pd-mapper output streams via payload_tool_output.
 
-optional:log begin rung11 phase3 audio card bringup probe
+optional:log begin rung11 phase4 audio image load + card probe
 optional:sleep 4
 optional:mount-debugfs debugfs /sys/kernel/debug
 
-# --- launch pd-mapper (announces the ADSP audio PD over QRTR) ---
+# --- launch pd-mapper (locate the ADSP audio PD over QRTR) ---
 optional:run-pd-mapper pd_mapper /tmp/expose-control/pd-mapper.txt
-optional:sleep 8
+optional:sleep 10
 
-# --- pre-trigger audio subsystem state ---
-optional:list-dir-optional boot_adsp_dir /sys/kernel/boot_adsp 32 /tmp/expose-control/boot-adsp-dir.txt
-optional:list-dir-optional snd_card_dir /sys/kernel/snd_card 32 /tmp/expose-control/snd-card-dir.txt
-optional:read-file-chunks-optional snd_card_state /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state.txt
-optional:list-dir-optional aud_dev_dir /sys/kernel/aud_dev 32 /tmp/expose-control/aud-dev-dir.txt
+# --- baseline before trigger ---
+optional:read-file-chunks-optional snd_card_state_pre /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state-pre.txt
+optional:kmsg-grep-optional kmsg_adsp_load_pre adsp_load 16384 60 /tmp/expose-control/kmsg-adsp-load-pre.txt
 
-# --- exercise the adsp_loader boot trigger (adsp_boot_store -> rproc_boot) ---
+# --- TRIGGER: write BOOT_CMD=1 (schedules adsp_load_fw -> loads ADSP audio image) ---
 optional:write-file-line boot_adsp_boot /sys/kernel/boot_adsp/boot 1
-optional:sleep 60
+optional:sleep 45
 
-# --- APM / servreg / PDR / audio_pd readiness after settle ---
-optional:kmsg-grep-optional kmsg_apm apm 16384 160 /tmp/expose-control/kmsg-apm.txt
+# --- adsp_load_fw RESULT (the missing Phase-3 evidence) ---
+optional:kmsg-grep-optional kmsg_adsp_load_fw adsp_load 16384 120 /tmp/expose-control/kmsg-adsp-load-fw.txt
+optional:kmsg-grep-optional kmsg_q6_image "Q6 image" 16384 40 /tmp/expose-control/kmsg-q6-image.txt
+optional:kmsg-grep-optional kmsg_load_adsp "Load ADSP" 16384 40 /tmp/expose-control/kmsg-load-adsp.txt
+optional:kmsg-grep-optional kmsg_rproc rproc 16384 200 /tmp/expose-control/kmsg-rproc.txt
+optional:kmsg-grep-optional kmsg_adsp_state "ADSP state" 16384 40 /tmp/expose-control/kmsg-adsp-state.txt
+optional:kmsg-grep-optional kmsg_pil pil 16384 80 /tmp/expose-control/kmsg-pil.txt
+optional:kmsg-grep-optional kmsg_dtmissing "Device tree information missing" 16384 40 /tmp/expose-control/kmsg-dtmissing.txt
+
+# --- APM readiness after the image load ---
+optional:kmsg-grep-optional kmsg_apm apm 16384 200 /tmp/expose-control/kmsg-apm.txt
 optional:kmsg-grep-optional kmsg_spf spf 16384 160 /tmp/expose-control/kmsg-spf.txt
 optional:kmsg-grep-optional kmsg_servreg servreg 16384 120 /tmp/expose-control/kmsg-servreg.txt
-optional:kmsg-grep-optional kmsg_pdr pdr 16384 120 /tmp/expose-control/kmsg-pdr.txt
 optional:kmsg-grep-optional kmsg_audiopd audio_pd 16384 80 /tmp/expose-control/kmsg-audiopd.txt
-optional:kmsg-grep-optional kmsg_adsp_loader adsp_loader 16384 80 /tmp/expose-control/kmsg-adsp-loader.txt
-optional:kmsg-grep-optional kmsg_regcard "register_card" 16384 80 /tmp/expose-control/kmsg-regcard.txt
+optional:kmsg-grep-optional kmsg_regcard register_card 16384 80 /tmp/expose-control/kmsg-regcard.txt
 optional:kmsg-grep-optional kmsg_asoc ASoC 16384 200 /tmp/expose-control/kmsg-asoc.txt
-optional:kmsg-grep-optional kmsg_apm_ready apm_ready 16384 80 /tmp/expose-control/kmsg-apm-ready.txt
-optional:read-file-chunks-optional snd_card_state2 /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state2.txt
-
-# --- clocks + soundwire (regression check) ---
-optional:file-grep-optional clk_wsa /sys/kernel/debug/clk/clk_summary wsa 131072 40 /tmp/expose-control/clk-wsa.txt
-optional:file-grep-optional clk_bt_swr /sys/kernel/debug/clk/clk_summary bt_swr 131072 20 /tmp/expose-control/clk-bt-swr.txt
-optional:list-dir-optional swr_devices /sys/bus/soundwire/devices 128 /tmp/expose-control/swr-devices.txt
+optional:read-file-chunks-optional snd_card_state_post /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state-post.txt
 
 # --- ALSA card enumeration (the primary question) ---
 optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
 optional:read-file-chunks-optional asound_cards /proc/asound/cards 2048 120 /tmp/expose-control/asound-cards.txt
 optional:read-file-chunks-optional asound_pcm /proc/asound/pcm 2048 120 /tmp/expose-control/asound-pcm.txt
-optional:read-file-chunks-optional asound_card0_id /proc/asound/card0/id 128 64 /tmp/expose-control/asound-card0-id.txt
 
 # --- if a card came up: full tinymix dump, then the bare-tinyplay ACDB verdict ---
 optional:run-tinymix amix_dump - - /tmp/expose-control/tinymix-dump.txt
 optional:run-tinyplay aplay_c0d0 /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0.txt
 optional:run-tinyplay aplay_c0d1 /expose-sine.wav 0 1 /tmp/expose-control/tinyplay-c0d1.txt
-optional:run-tinyplay aplay_c0d2 /expose-sine.wav 0 2 /tmp/expose-control/tinyplay-c0d2.txt
 
 optional:read-file-chunks-optional pd_mapper_out /tmp/expose-control/pd-mapper.txt 2048 120 /tmp/expose-control/pd-mapper-read.txt
-optional:log done rung11 phase3 audio card bringup probe
+optional:log done rung11 phase4 audio image load + card probe
