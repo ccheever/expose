@@ -382,20 +382,25 @@ design rationale.
 
 ## Part 9 — Phase map
 
-The phases from earlier revisions, now expressed as knob order:
+The phases from earlier revisions, re-sequenced 2026-08-12 after the Phase 1
+outcome (rounds 01–02: grid alignment dominates proportion at UI sizes):
 
-| Phase | Knobs | Depends on |
+| Phase | Knobs | Status / depends on |
 |---|---|---|
-| 0 — Foundations | none | rasterizer contract, harness, gates, grid module |
-| 1 — Proportions | `x_height`+`bar_weight`, `overshoot` | Phase 0 complete, tournament calibrated |
-| 2 — Apertures + crispness | `aperture`, `flat_tangent` | Phase 1 frozen |
-| 3 — Digits + tracking | tabular metrics, `tracking_curve` | 3.1/3.2 parallel with Phase 1; tracking after Phase 2 |
+| 0 — Foundations | none | **Complete** — harness, gates, knob layer, tournament all exist |
+| 1 — Proportions | `x_height`+`bar_weight`, `overshoot` | **Frozen at upstream** (decisions.md); re-test gated on rasterizer grid fitting |
+| 2a — Apertures | `aperture` | **Next** — independent of grid fitting; judge evidence supports it |
+| 2b — Crispness | `flat_tangent` | Gated on rasterizer vertical grid fitting, same as the Phase 1 re-test |
+| 3 — Digits + tracking | tabular metrics, `tracking_curve` | tracking after Phase 2a |
 | 4 — *(deleted)* | — | Personality budget is zero (LLP 0092); the absence is the decision |
-| 5 — Optical sizing | `opsz` axis | Deferred past v1; `tracking_curve` stands in |
+| 5 — Optical sizing | `opsz` axis | Deferred past v1; overshoot decision parked here too |
 
-**Phase 0.4 is the one external dependency:** the compositor grid module that
-LLP 0092's grid-alignment goal needs. `build-config.json` assumes 4px
-provisionally. Confirm or replace it before Phase 1 freezes vertical metrics.
+**Rasterizer vertical grid fitting is now the load-bearing external
+dependency** (it was "Phase 0.4" as a grid-module question; rounds 01–02
+promoted it): snapping baseline/x-height/cap to whole pixels in
+`exposure_sans.rs` is compositor work (LLP 0157 rung 2) and gates Phase 2b
+and any proportion re-test. Tracked in
+`issues/20260812-exposure-sans-phase2-residue.md`.
 
 ## Part 10 — Release
 

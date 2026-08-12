@@ -166,10 +166,61 @@ excluded because their extremum sits ON the flat line — assert no point of
 The degraded anchor uses a negative target (overshoot → ~0) to flatten
 rounds — same code path.
 
-## Knob 4: `aperture` — deferred stub
+## Knob 4: `aperture` — terminal cutback (spec'd 2026-08-12 for round 03)
 
-Registered in the knob registry, hard-fails with "not implemented — see
-SPEC.md" if given a non-null value. Full spec lands when round 03 approaches.
+Value: cutback distance in em·1000 (LLP 0160 range 0–60). Opening an
+aperture = shortening the arms that enclose it, by translating each arm's
+terminal cap backward along the arm's own direction. Round 03 scope:
+**`c e s a` only** (the letters the judges cited); `g r f t y` join later
+once the mechanism is proven.
+
+Mechanism per declared terminal, on the (post-remap) outline in font units,
+t = value/1000 · UPM:
+
+1. **Find the tip.** Each terminal is declared as a *search region* — a
+   quadrant/band of the glyph bbox plus an extremum axis (see table). The tip
+   is the contour point extremal along that axis within the region. Regions
+   are declared in bbox-relative terms so they survive both weights and the
+   frozen x_height (identity) space.
+2. **Find the arm direction.** Walk K points along the contour in both
+   directions from the tip (K chosen so the walked arc ≈ 1.5× the local
+   stroke width, measured as the distance between the two walked branches).
+   Arm axis = unit vector from the centroid of the walked points to the tip.
+3. **Cut back.** Every contour point within arc-distance R of the tip
+   (R ≈ 2.2× local stroke width, both branches) moves by
+   `−t · armAxis · w(d)` where `w = smoothstep(1 − d/R)` — the cap
+   translates by the full t, the blend zone tapers to zero. Both cap edges
+   move together, so stroke weight at the terminal is preserved; the blend
+   slightly compresses the arm, which at t ≤ 60/1000 em is the intended
+   "pulled back" look.
+
+Declared terminals (Inter Regular/Bold, single outer contour each):
+
+| Glyph | Terminal | Search region (bbox-relative) | Extremum |
+|---|---|---|---|
+| c | upper arm | x > 0.55·w, y > 0.55·h | max x + 0.35·y |
+| c | lower arm | x > 0.55·w, y < 0.45·h | max x − 0.35·y |
+| e | lower arm | x > 0.55·w, y < 0.40·h | max x − 0.35·y |
+| s | upper arm | x > 0.50·w, y > 0.60·h | max x + 0.35·y |
+| s | lower arm | x < 0.50·w, y < 0.40·h | max −x − 0.35·y |
+| a | bowl-entry arm | x > 0.60·w, y in 0.45–0.85·h | max x + 0.2·y |
+
+(`a` is Inter's double-story; the cutback applies to the top hook terminal.
+If the found tip for any terminal lands within 1.5 stroke-widths of another
+declared tip on the same glyph, hard-fail — the regions have collided and
+the declaration needs retuning, not silent tolerance.)
+
+Build-report obligations: per glyph, log tip coordinates, arm axis, local
+stroke width, R, and the **aperture gap** — for `c`/`s`, the distance between
+the two tips; for `e`/`a`, tip-to-nearest-point-on-opposing-stroke. The gap
+must increase strictly monotonically with t across a ladder, and the t=0
+candidate must be byte-identical to identity (same rule as x_height's
+|s−1| guard).
+
+Verification loop before any ballot: render 64px crops of `c e s a` per
+ladder point; the orchestrating session inspects them visually. Contour
+gate 4 must pass; if the smoothstep blend kinks a curve, widen R before
+touching the mechanism.
 
 ## The degraded anchor
 
