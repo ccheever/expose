@@ -1,0 +1,99 @@
+# Expose rung 11 "Sound" Phase 1 audio bring-up probe for N-SILVER (SM7750,
+# AudioReach/GPR stack). Interpreted by /expose-tool, not by a shell.
+#
+# @ref LLP 0157#11-sound - the first success condition is one bounded speaker
+# tone with an explicit stop; this payload EMPIRICALLY settles whether a bare
+# tinyplay makes any speaker sound without the vendor AudioReach userspace
+# (AGM/PAL/GSL) and the ACDB blob. Card enumeration is expected; audible output
+# is the open question. Silence with a cleanly-opened stream is an informative,
+# predicted result, not a failure.
+# @ref LLP 0026#audio-system-and-mixing-policy - AudioReach has no pre-baked DSP
+# graph; the route is authored by vendor userspace. This probe maps how far the
+# in-kernel ASoC machine driver alone gets.
+#
+# Every line is prefixed "optional:" so the whole probe always runs to
+# completion and reports each result to the ACM/stage0 log, even when a card,
+# PCM, or control is absent. The ordered vendor closure (with smp2p inserted
+# ahead of qcom_q6v5_pas and the AudioReach DLKMs appended) plus the staged
+# ADSP firmware are loaded by expose-init before this payload runs.
+
+optional:log begin rung11 n-silver audioreach sound probe
+optional:sleep 8
+optional:mount-debugfs debugfs /sys/kernel/debug
+optional:read-file proc_version /proc/version 240 /tmp/expose-control/proc-version.txt
+optional:read-file-chunks-optional uptime_before /proc/uptime 80 64 /tmp/expose-control/uptime-before.txt
+
+# --- ADSP / remoteproc bring-up confirmation ---
+optional:wait-path-optional remoteproc0_node /sys/class/remoteproc/remoteproc0 20
+optional:list-dir-optional remoteproc_class /sys/class/remoteproc 64 /tmp/expose-control/remoteproc-class.txt
+optional:read-file-chunks-optional remoteproc0_state /sys/class/remoteproc/remoteproc0/state 64 64 /tmp/expose-control/remoteproc0-state.txt
+optional:read-file-chunks-optional remoteproc0_name /sys/class/remoteproc/remoteproc0/name 128 64 /tmp/expose-control/remoteproc0-name.txt
+optional:read-file-chunks-optional remoteproc1_state /sys/class/remoteproc/remoteproc1/state 64 64 /tmp/expose-control/remoteproc1-state.txt
+optional:read-file-chunks-optional remoteproc1_name /sys/class/remoteproc/remoteproc1/name 128 64 /tmp/expose-control/remoteproc1-name.txt
+optional:stat-optional adsp_bound /sys/bus/platform/drivers/qcom_q6v5_pas/3000000.remoteproc-adsp
+optional:stat-optional firmware_adsp /lib/firmware/adsp.mdt
+optional:kmsg-grep-optional kmsg_remoteproc remoteproc 16384 120 /tmp/expose-control/kmsg-remoteproc.txt
+optional:kmsg-grep-optional kmsg_q6v5 q6v5 16384 120 /tmp/expose-control/kmsg-q6v5.txt
+optional:kmsg-grep-optional kmsg_adsp adsp 16384 120 /tmp/expose-control/kmsg-adsp.txt
+optional:kmsg-grep-optional kmsg_pil pil 16384 80 /tmp/expose-control/kmsg-pil.txt
+optional:kmsg-grep-optional kmsg_gpr gpr 16384 80 /tmp/expose-control/kmsg-gpr.txt
+optional:kmsg-grep-optional kmsg_spf spf 16384 80 /tmp/expose-control/kmsg-spf.txt
+
+# --- AudioReach module load confirmation ---
+optional:stat-optional mod_gpr /sys/module/gpr_dlkm
+optional:stat-optional mod_spf /sys/module/spf_core_dlkm
+optional:stat-optional mod_q6 /sys/module/q6_dlkm
+optional:stat-optional mod_audio_prm /sys/module/audio_prm_dlkm
+optional:stat-optional mod_snd_event /sys/module/snd_event_dlkm
+optional:stat-optional mod_adsp_loader /sys/module/adsp_loader_dlkm
+optional:stat-optional mod_swr /sys/module/swr_dlkm
+optional:stat-optional mod_lpass /sys/module/lpass_cdc_dlkm
+optional:stat-optional mod_wcd_core /sys/module/wcd_core_dlkm
+optional:stat-optional mod_wcd9378 /sys/module/wcd9378_dlkm
+optional:stat-optional mod_aw882xx /sys/module/aw882xx_dlkm
+optional:stat-optional mod_stub /sys/module/stub_dlkm
+optional:stat-optional mod_machine /sys/module/machine_dlkm
+optional:kmsg-grep-optional kmsg_asoc ASoC 16384 200 /tmp/expose-control/kmsg-asoc.txt
+optional:kmsg-grep-optional kmsg_snd_soc snd-soc 16384 120 /tmp/expose-control/kmsg-snd-soc.txt
+optional:kmsg-grep-optional kmsg_machine machine 16384 120 /tmp/expose-control/kmsg-machine.txt
+optional:kmsg-grep-optional kmsg_wcd wcd 16384 120 /tmp/expose-control/kmsg-wcd.txt
+optional:kmsg-grep-optional kmsg_swr swr 16384 120 /tmp/expose-control/kmsg-swr.txt
+optional:kmsg-grep-optional kmsg_lpass lpass 16384 120 /tmp/expose-control/kmsg-lpass.txt
+optional:kmsg-grep-optional kmsg_aw882xx aw882 16384 80 /tmp/expose-control/kmsg-aw882xx.txt
+optional:kmsg-grep-optional kmsg_soundcard sound 16384 120 /tmp/expose-control/kmsg-sound.txt
+
+# --- ALSA card enumeration (the primary Phase-1 question a) ---
+optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
+optional:read-file-chunks-optional asound_cards /proc/asound/cards 2048 120 /tmp/expose-control/asound-cards.txt
+optional:read-file-chunks-optional asound_pcm /proc/asound/pcm 4096 120 /tmp/expose-control/asound-pcm.txt
+optional:read-file-chunks-optional asound_devices /proc/asound/devices 2048 120 /tmp/expose-control/asound-devices.txt
+optional:list-dir-optional asound_dir /proc/asound 128 /tmp/expose-control/asound-dir.txt
+optional:read-file-chunks-optional asound_card0_id /proc/asound/card0/id 128 64 /tmp/expose-control/asound-card0-id.txt
+
+# --- Full tinymix control dump (the load-bearing Phase-2 artifact) ---
+optional:run-tinymix amix_dump - - /tmp/expose-control/tinymix-dump.txt
+optional:read-file-chunks-optional amix_dump_read /tmp/expose-control/tinymix-dump.txt 65536 120 /tmp/expose-control/tinymix-dump-read.txt
+
+# --- Bare tinyplay attempts to candidate speaker playback front-ends (the
+#     verdict). No ACDB/graph is staged, so a clean open+run with no audible
+#     tone is the predicted AudioReach result. Try a few plausible card-0 PCMs. ---
+optional:run-tinyplay aplay_c0d0 /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0.txt
+optional:read-file-chunks-optional aplay_c0d0_read /tmp/expose-control/tinyplay-c0d0.txt 8192 120 /tmp/expose-control/tinyplay-c0d0-read.txt
+optional:run-tinyplay aplay_c0d1 /expose-sine.wav 0 1 /tmp/expose-control/tinyplay-c0d1.txt
+optional:read-file-chunks-optional aplay_c0d1_read /tmp/expose-control/tinyplay-c0d1.txt 8192 120 /tmp/expose-control/tinyplay-c0d1-read.txt
+optional:run-tinyplay aplay_c0d2 /expose-sine.wav 0 2 /tmp/expose-control/tinyplay-c0d2.txt
+optional:read-file-chunks-optional aplay_c0d2_read /tmp/expose-control/tinyplay-c0d2.txt 8192 120 /tmp/expose-control/tinyplay-c0d2-read.txt
+
+# --- Best-effort route enable attempts on common WSA/speaker mixer control
+#     names, then a re-attempt. If a control name is absent tinymix errors and
+#     that error is captured; nothing here can invent a working AudioReach
+#     graph, but it records how the in-kernel mixer responds. ---
+optional:run-tinymix amix_set_wsa "WSA_RX0 Digital Volume" 84 /tmp/expose-control/tinymix-set-wsa-vol.txt
+optional:read-file-chunks-optional amix_set_wsa_read /tmp/expose-control/tinymix-set-wsa-vol.txt 4096 120 /tmp/expose-control/tinymix-set-wsa-read.txt
+optional:run-tinymix amix_set_spk "SpkrLeft WSA PA enable" 1 /tmp/expose-control/tinymix-set-spk.txt
+optional:read-file-chunks-optional amix_set_spk_read /tmp/expose-control/tinymix-set-spk.txt 4096 120 /tmp/expose-control/tinymix-set-spk-read.txt
+optional:run-tinyplay aplay_c0d0_post /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0-post.txt
+optional:read-file-chunks-optional aplay_c0d0_post_read /tmp/expose-control/tinyplay-c0d0-post.txt 8192 120 /tmp/expose-control/tinyplay-c0d0-post-read.txt
+
+optional:read-file-chunks-optional uptime_after /proc/uptime 80 64 /tmp/expose-control/uptime-after.txt
+optional:log done rung11 n-silver audioreach sound probe

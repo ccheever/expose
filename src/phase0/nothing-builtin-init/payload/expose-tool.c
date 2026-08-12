@@ -5879,6 +5879,72 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     return 0;
 }
 
+// @ref LLP 0157#11-sound — bounded, fixed-purpose tinyalsa probe verbs for the
+// AudioReach bring-up. tinymix dumps/sets ALSA controls and tinyplay attempts a
+// single bounded speaker tone; both capture to a durable file and emit an ACM
+// marker with the child outcome. Tool paths are fixed literals so a recipe
+// cannot turn these into a general exec primitive. A nonzero child exit is an
+// informative probe result, never a payload abort.
+static int cmd_run_tinymix(int line_number, char **argv) {
+    static const char tinymix[] = "/expose-tinymix";
+    const char *label = argv[0];
+    const char *arg1 = argv[1];
+    const char *arg2 = argv[2];
+    const char *out_path = argv[3];
+    char *child_argv[4];
+    int child_argc = 0;
+    struct expose_child_outcome outcome;
+    int rc;
+
+    child_argv[child_argc++] = (char *)tinymix;
+    if (strcmp(arg1, "-") != 0) {
+        child_argv[child_argc++] = (char *)arg1;
+        if (strcmp(arg2, "-") != 0) {
+            child_argv[child_argc++] = (char *)arg2;
+        }
+    }
+    child_argv[child_argc] = 0;
+
+    rc = run_bounded_stage0_program(tinymix, child_argv, out_path, out_path,
+        20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_tinymix_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_tinymix_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    return 0;
+}
+
+static int cmd_run_tinyplay(int line_number, char **argv) {
+    static const char tinyplay[] = "/expose-tinyplay";
+    const char *label = argv[0];
+    const char *wav = argv[1];
+    const char *card = argv[2];
+    const char *device = argv[3];
+    const char *out_path = argv[4];
+    char *child_argv[7];
+    struct expose_child_outcome outcome;
+    int rc;
+
+    child_argv[0] = (char *)tinyplay;
+    child_argv[1] = (char *)wav;
+    child_argv[2] = (char *)"-D";
+    child_argv[3] = (char *)card;
+    child_argv[4] = (char *)"-d";
+    child_argv[5] = (char *)device;
+    child_argv[6] = 0;
+
+    rc = run_bounded_stage0_program(tinyplay, child_argv, out_path, out_path,
+        20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_tinyplay_result line=%d label=%s card=%s device=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, card, device, outcome.status,
+        outcome.signal_number, outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_tinyplay_result label=%s card=%s device=%s status=%d signal=%d timed_out=%d",
+        label, card, device, outcome.status, outcome.signal_number,
+        outcome.timed_out);
+    return 0;
+}
+
 static unsigned int count_dir_entries_quiet(const char *path,
         const char *prefix, int no_colon) {
     DIR *dir;
@@ -22369,6 +22435,12 @@ static int run_command(int line_number, char *line) {
             (argc == 3 || argc == 4 || argc == 5 || argc == 6 || argc == 7 ||
                     argc == 8)) {
         return cmd_run_exact_drm_touch(line_number, argc, argv);
+    }
+    if (strcmp(command, "run-tinymix") == 0 && argc == 4) {
+        return cmd_run_tinymix(line_number, argv);
+    }
+    if (strcmp(command, "run-tinyplay") == 0 && argc == 5) {
+        return cmd_run_tinyplay(line_number, argv);
     }
     if (strcmp(command, "create-rt6010-richtap-node") == 0 && argc == 1) {
         return cmd_create_rt6010_richtap_node(line_number, argv);
