@@ -1,0 +1,26 @@
+{
+  "pres-032": {
+    "presence": {"winner": "B", "evidence": "B's heavier stroke on 48px HOOnnoOH reads with much more weight and confidence at a glance than A's comparatively light stroke."},
+    "deliberate": {"winner": "A", "evidence": "A keeps the O and o bowls generously round rather than squeezed thin by heavy strokes, reading as a purpose-tuned display cut rather than a mechanically bolded weight."},
+    "counters": {"winner": "A", "evidence": "At 17px the o's in nnoonn stay clearly round and separated in A, while B's o counters shrink to near-pinholes."},
+    "evenness": {"winner": "A", "evidence": "Where the n's arch meets its stem, B goes visibly darker and starts to clog at 17px; A holds a consistent stroke through the same joins."}
+  },
+  "pres-034": {
+    "presence": {"winner": "B", "evidence": "B's slightly heavier weight on 48px HOOnnoOH gives it a touch more visual authority than A, though the gap is modest."},
+    "deliberate": {"winner": "A", "evidence": "A's more open o counters and even stroke modulation read as a considered display design rather than a simple weight bump."},
+    "counters": {"winner": "A", "evidence": "The o's in nnoonn stay rounder and more open in A; B's are marginally tighter at 17px."},
+    "evenness": {"winner": "A", "evidence": "A's n-to-o joins stay slightly lighter and more consistent; B shows marginally denser ink at the same joins."}
+  },
+  "pres-036": {
+    "presence": {"winner": "B", "evidence": "B is markedly bolder in HOOnnoOH at 48px, giving it far more immediate visual weight than A."},
+    "deliberate": {"winner": "A", "evidence": "A's counters stay proportionate to its stroke weight, giving it a drawn, intentional feel versus B's counters that look overrun by an aggressive bold."},
+    "counters": {"winner": "A", "evidence": "In nnoonn at 17px, A's o's remain distinct round apertures while B's o's are visibly smaller and nearly closing up."},
+    "evenness": {"winner": "A", "evidence": "B's n-arch-to-stem joins turn noticeably darker and thicker than the rest of the stroke; A's joins stay even throughout."}
+  },
+  "pres-038": {
+    "presence": {"winner": "B", "evidence": "B reads marginally bolder and more confident in 48px HOOnnoOH, though the difference from A is subtle."},
+    "deliberate": {"winner": "A", "evidence": "A's slightly more open counters give it a touch more of a deliberately balanced look versus B's marginally denser strokes."},
+    "counters": {"winner": "A", "evidence": "At 17px the o's in nnoonn are marginally more open in A than in B, where they are just perceptibly tighter."},
+    "evenness": {"winner": "A", "evidence": "A's n-to-o joins stay marginally more even; B shows a slightly darker pinch at the same joins, though the gap here is the smallest of the four presentations."}
+  }
+}

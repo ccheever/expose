@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "A's stems in H and n carry more mass and its 48px light HOOnnoOH holds a heavier, more solid block than B's slightly lighter, airier setting."},
+    "deliberate": {"winner": "B", "evidence": "B keeps the o and O counters genuinely round at display weight rather than squeezing them into vertical slots the way A does, which reads as a drawn-for-purpose display face instead of an old grotesque black."},
+    "counters": {"winner": "B", "evidence": "At 17px B's oo in nnoonn still shows distinct white eyes and the n arch keeps a visible aperture, while A's o counters collapse to thin slits and the string reads as one dark bar."},
+    "evenness": {"winner": "B", "evidence": "A darkens noticeably where the n shoulders meet the stems and at the o/n junctions in hoonnooh; B's join darkness is closer to its stem weight across the whole string."}
+  },
+  "pres-011": {
+    "presence": {"winner": "B", "evidence": "B's stems in H, n and O are far heavier and the 48px light HOOnnoOH sits as a solid confident mass, where A reads as an ordinary bold text weight."},
+    "deliberate": {"winner": "B", "evidence": "B's committed black weight with tightly engineered O and o counters looks like a display face specified for hero use, while A's generic open bold grotesque reads as a default system bold pressed into the role."},
+    "counters": {"winner": "A", "evidence": "At 17px A's oo in nnoonn stay open and clearly separate and the n arches keep white, while B's o counters close to slivers and the light-polarity nnoonn nearly fills in."},
+    "evenness": {"winner": "A", "evidence": "B builds visible dark clots where the n shoulder meets the stem and at the o-to-n gaps in hoonnooh; A's weight stays uniform from H through the oo pair."}
+  },
+  "pres-013": {
+    "presence": {"winner": "B", "evidence": "B's much thicker stems on H, O and n give the 48px settings a heavier, more assertive block than A's lighter, more conventional bold."},
+    "deliberate": {"winner": "B", "evidence": "B's blackness with deliberately narrowed O and o counters reads as a display design decision, whereas A's plain wide-counter bold grotesque looks like an inherited neutral bold."},
+    "counters": {"winner": "A", "evidence": "At 17px A's oo counters in nnoonn remain distinct white dots and the n arches stay open, while B's o counters reduce to slits and the light nnoonn approaches a solid bar."},
+    "evenness": {"winner": "A", "evidence": "B shows dark thickening at the n shoulder joins and in the tight oo pairing of hoonnooh; A holds an even color across stems and joins at both sizes."}
+  },
+  "pres-015": {
+    "presence": {"winner": "B", "evidence": "B carries visibly more stroke mass on H, O and n, and its 48px light HOOnnoOH holds the field far more strongly than A's lighter setting."},
+    "deliberate": {"winner": "B", "evidence": "B's heavy display weight with purposely tightened O and o counters reads as chosen for hero use, while A's neutral open bold looks like a borrowed general-purpose grotesque bold."},
+    "counters": {"winner": "A", "evidence": "At 17px A's oo in nnoonn keep open round counters and the n arches stay clear, while B's o counters pinch to narrow slots and the light nnoonn fills toward a solid block."},
+    "evenness": {"winner": "A", "evidence": "B clogs where the n shoulders join the stems and between the paired oo in hoonnooh; A's dark weight stays consistent across the whole string, though the gap at 48px is marginal."}
+  }
+}

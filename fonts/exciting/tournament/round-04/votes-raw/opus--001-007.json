@@ -1,0 +1,26 @@
+{
+  "pres-001": {
+    "presence": {"winner": "A", "evidence": "In HOOnnoOH at 48px A's n and o rise to nearly the full height of the H so the string reads as one solid bar, while B's lowercase o shrinks to a dot beside the caps and the line sags in the middle."},
+    "deliberate": {"winner": "A", "evidence": "A's near-cap-height n/o with wide flat shoulders reads as a contemporary display decision; B's small lowercase under heavy caps is the classic old-grotesque proportion."},
+    "counters": {"winner": "A", "evidence": "At 17px light the o counter holds roughly twice the open area in A (about 4x3px) versus a 3x2 slit in B, and B's n bowl nearly fills at the shoulder join."},
+    "evenness": {"winner": "A", "evidence": "A's ink coverage is nearly identical black-on-white and white-on-black (0.60 vs 0.60), while B jumps 0.54 to 0.80 in light polarity as the o and the n shoulder-to-stem joins clog."}
+  },
+  "pres-003": {
+    "presence": {"winner": "A", "evidence": "At 48px A's lowercase nn reach close to the H cap so HOOnnoOH holds a level, confident band; B's o drops to a small circle that punches a hole in the line."},
+    "deliberate": {"winner": "A", "evidence": "A's tall square-shouldered n and generous round o look drawn for a new product; B's shrunken lowercase against big caps reads borrowed from an older grotesque."},
+    "counters": {"winner": "A", "evidence": "At 17px dark A's o counter runs about 22px of open area versus 13px in B, and at 17px light B's o closes to a 3x2 sliver while A stays a distinct 4x3 opening."},
+    "evenness": {"winner": "A", "evidence": "B darkens sharply in light polarity (nnoonn coverage 0.54 dark to 0.80 light) with the n shoulder joins filling in; A holds 0.59 to 0.61 across polarities."}
+  },
+  "pres-005": {
+    "presence": {"winner": "A", "evidence": "A's n and o come up close under the cap line so the 48px string reads as one continuous mass, while B's lowercase sit low and the o reads as a bead between the O's."},
+    "deliberate": {"winner": "A", "evidence": "The tall, open n with its crisp shoulder join gives A a deliberate modern display proportion; B's small lowercase against heavy caps is the inherited older-grotesque look."},
+    "counters": {"winner": "A", "evidence": "At 17px the o counter is about 24px open in A versus 13px in B, and in light polarity B's o counter collapses to a 3x2 slit where A keeps a clean 4x3 aperture."},
+    "evenness": {"winner": "A", "evidence": "B's n shoulder-to-stem joins darken and its coverage swings 0.54 dark to 0.80 light; A stays near 0.56/0.62 with no clotted spot where the o meets its stroke."}
+  },
+  "pres-007": {
+    "presence": {"winner": "A", "evidence": "A's lowercase n and o nearly meet the cap height of H, so HOOnnoOH holds a single confident block at 48px, where B's o dips to a small dot and breaks the line's mass."},
+    "deliberate": {"winner": "A", "evidence": "A's large-x-height n with square shoulders and a full round o looks specified for a new interface; B's markedly smaller lowercase under heavy caps reads as an older borrowed grotesque."},
+    "counters": {"winner": "A", "evidence": "At 17px dark A's o counter holds roughly 26px of open area against 13px in B, and at 48px light A's o counter is more than twice B's (about 140 vs 65px), B's narrowing to a lens."},
+    "evenness": {"winner": "A", "evidence": "A's color is stable across polarity (0.56 dark, 0.62 light) while B swings 0.54 to 0.80, its o and the n shoulder joins visibly clotting in white-on-black."}
+  }
+}

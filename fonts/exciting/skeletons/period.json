@@ -1,0 +1,11 @@
+{
+  "glyph": "period",
+  "codepoint": "U+002E",
+  "width": "SW * 1.1",
+  "spacing": {"left": "flat", "right": "flat"},
+  "rings": [
+    {"kind": "ring", "filled": true,
+     "center": ["W/2", "SW * 0.52"],
+     "rx": "SW/2 * 1.05", "ry": "SW/2 * 1.05"}
+  ]
+}

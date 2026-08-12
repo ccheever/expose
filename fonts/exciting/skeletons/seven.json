@@ -1,0 +1,11 @@
+{
+  "glyph": "seven",
+  "codepoint": "U+0037",
+  "width": 0.6,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "bar", "path": [["0.02", "CAP - BAR/2"], ["W - 0.03", "CAP - BAR/2"]]},
+    {"kind": "diagonal", "path": [["W - 0.09", "CAP - BAR/2"], ["W * 0.26", "0"]],
+     "junction": ["start"]}
+  ]
+}

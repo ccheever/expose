@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "A's stems and bowls (the H uprights, the O in HOOnnoOH) are visibly thicker than B's lighter strokes, giving it more weight at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's O is a flat-sided squircle with a squared rounded-rectangle counter, a considered contemporary shape, while B's O is a plain circular bowl that reads as a generic, inherited grotesque form."},
+    "counters": {"winner": "A", "evidence": "Measured directly on the O in hoonnooh, A's enclosed counter fills noticeably more of the bowl than B's, whose interior pinches into a narrower slot."},
+    "evenness": {"winner": "B", "evidence": "A's lowercase n shows a small squared ink notch where the arch meets the right stem's inner corner; B's arch flows into its stem as one smooth curve with no such clog."}
+  },
+  "pres-011": {
+    "presence": {"winner": "B", "evidence": "B's strokes read noticeably heavier across both HOOnnoOH and nnoonn, giving it a more assertive stance than A's lighter weight."},
+    "deliberate": {"winner": "A", "evidence": "A keeps a flat-sided squircle O and an open n counter that feels like a purpose-cut display shape, whereas B's O and n counters have simply been inflated into tight slots, reading like a bolded system font rather than a distinct design."},
+    "counters": {"winner": "A", "evidence": "Side-by-side crops of the O show A's counter as a full rounded rectangle while B's counter narrows to a tall slot; the n's leg gap is likewise tighter in B."},
+    "evenness": {"winner": "A", "evidence": "B shows extra ink mass pooling at the n's arch-to-leg shoulder join and at the O's corners; A's equivalent joins stay cleaner and more consistent in weight."}
+  },
+  "pres-013": {
+    "presence": {"winner": "B", "evidence": "B again reads as the bolder of the pair, with thicker O bowls and n strokes than A's more restrained weight."},
+    "deliberate": {"winner": "A", "evidence": "A's O and o keep a flat-sided squircle geometry with generous counters, a deliberate display choice, while B's tightened, uniformly inflated counters look like a heavier cut of a generic sans."},
+    "counters": {"winner": "A", "evidence": "In nnoonn, A's o and n counters stay open and rounded; B's counters (especially the o) close down toward a narrow sliver."},
+    "evenness": {"winner": "A", "evidence": "B's n arch-to-stem joins and O corners carry visibly denser ink than the rest of the stroke; A distributes weight more evenly through the same joins."}
+  },
+  "pres-015": {
+    "presence": {"winner": "B", "evidence": "B's heavier stroke weight in HOOnnoOH and nnoonn gives it more immediate visual force than A."},
+    "deliberate": {"winner": "A", "evidence": "A's squircle-shaped O and open n arch read as an intentional geometric display cut; B's pinched, bulked-up counters look like a mechanically bolded weight rather than a considered shape."},
+    "counters": {"winner": "A", "evidence": "The O and o counters in A stay round and distinct at both sizes; B's corresponding counters shrink to narrow slivers, especially in nnoonn."},
+    "evenness": {"winner": "A", "evidence": "B shows visible clogging where the n's arch meets its stem and at the O's corners; A's strokes stay even through the same transitions."}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "glyph": "V",
+  "codepoint": "U+0056",
+  "width": 0.62,
+  "spacing": {"left": "diag", "right": "diag"},
+  "strokes": [
+    {"kind": "diagonal", "path": [["DIAG * 0.6", "CAP"], ["W/2 + DIAG * 0.28", "0"]]},
+    {"kind": "diagonal", "path": [["W - DIAG * 0.6", "CAP"], ["W/2 - DIAG * 0.28", "0"]]}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "pres-008": {
+    "presence": {"winner": "B", "evidence": "B's ring strokes in the O/o shapes carry more optical mass than A's, giving 'HOOnnoOH' more graphic punch at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's n/o arch meets the stem with a cut chamfer rather than a generic round curve, a distinctive engineered detail rather than a borrowed humanist curve."},
+    "counters": {"winner": "A", "evidence": "In the lowercase 'oo' of nnoonn, A's counters stay clearly round and open while B's are visibly pinched into narrow slivers, especially at 17px."},
+    "evenness": {"winner": "A", "evidence": "B's O/o rings are thicker with smaller counters, giving denser buildup at the curves, while A holds a more consistent ring thickness around each counter."}
+  },
+  "pres-010": {
+    "presence": {"winner": "B", "evidence": "B's wider, rounder letterforms with generous counters give 'HOOnnoOH' a bigger, more assured visual footprint than A's tight, condensed strokes."},
+    "deliberate": {"winner": "B", "evidence": "B reads as a purpose-drawn geometric display face with rounded, open counters, while A looks like a stock condensed grotesque bold borrowed off the shelf."},
+    "counters": {"winner": "B", "evidence": "At 17px, A's 'o' counters in nnoonn are squeezed to barely-visible slits, while B's stay clearly open rounded apertures."},
+    "evenness": {"winner": "B", "evidence": "A's n/o joins show visible clogging at small size as the tight counters and stroke weight crowd together; B keeps stroke width and counter openings consistent across the string."}
+  },
+  "pres-012": {
+    "presence": {"winner": "B", "evidence": "B's open, rounded letterforms and larger counters read with more confident scale and weight than A's narrow, tightly-set strokes."},
+    "deliberate": {"winner": "B", "evidence": "B's generous, evenly-drawn geometric proportions look like a considered display design, while A's condensed, pinched forms resemble a default system bold."},
+    "counters": {"winner": "B", "evidence": "In nnoonn at 17px, A's o counters nearly close into dots, while B's o counters remain distinct round openings."},
+    "evenness": {"winner": "B", "evidence": "A's n-to-o joins darken and crowd together at 17px from the tight counters, while B maintains even stroke weight with no clogged spots at either size."}
+  },
+  "pres-014": {
+    "presence": {"winner": "B", "evidence": "B's rounder, more open letterforms carry more visual weight and confidence at a glance than A's narrow, compressed strokes."},
+    "deliberate": {"winner": "B", "evidence": "B's consistently generous counters and geometric roundness look like a deliberately drawn display face, while A reads as a generic condensed grotesque."},
+    "counters": {"winner": "B", "evidence": "At 17px A's 'oo' counters in nnoonn shrink to thin slivers, while B's counters stay clearly open and round."},
+    "evenness": {"winner": "B", "evidence": "A shows visible ink buildup at the n/o joins at small size where the tight counters crowd the strokes; B's stroke weight stays even across the whole string with no clogged joins."}
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "family": "Exciting",
+  "version": "0.1.0",
+  "knobs": {
+    "stroke_width": {"default": 0.17, "range": [0.14, 0.2], "unit": "em", "frozen": true,
+                     "note": "Frozen 2026-08-12 by tournament round-01; see decisions.md"},
+    "bar_ratio": {"default": 0.93, "range": [0.9, 0.96], "unit": "ratio", "frozen": false},
+    "squareness": {"default": 3.2, "range": [2.4, 3.2], "unit": "superellipse_n", "frozen": true,
+                   "note": "Frozen 2026-08-12 by tournament round-02; endpoint win, see decisions.md"},
+    "counter_size": {"default": 1.05, "range": [0.85, 1.05], "unit": "scale", "frozen": true,
+                     "note": "Frozen 2026-08-12 by tournament round-03; endpoint win, see decisions.md"},
+    "x_height": {"default": 0.59, "range": [0.55, 0.59], "unit": "em", "frozen": true,
+                 "note": "Frozen 2026-08-12 by tournament round-04; ascender interaction flagged for joint pass"},
+    "cap_height": {"default": 0.7275, "range": [0.7275, 0.7275], "unit": "em", "frozen": true,
+                   "note": "Matches Exposure Sans so the two faces share a layout (LLP 0159)"},
+    "ascender": {"default": 0.75, "range": [0.73, 0.78], "unit": "em", "frozen": false},
+    "descender": {"default": -0.19, "range": [-0.22, -0.17], "unit": "em", "frozen": false},
+    "overshoot": {"default": 0.012, "range": [0.008, 0.018], "unit": "em", "frozen": false},
+    "joint_relief": {"default": 0.012, "range": [0.0, 0.024], "unit": "em", "frozen": false},
+    "terminal_angle": {"default": 0, "range": [0, 12], "unit": "deg", "frozen": false},
+    "sidebearing": {"default": 1.15, "range": [0.9, 1.15], "unit": "scale", "frozen": true,
+                    "note": "Frozen 2026-08-12 by tournament round-05; endpoint win, see decisions.md"},
+    "width": {"default": 1.0, "range": [0.92, 1.12], "unit": "scale", "frozen": false}
+  },
+  "spacing": {"flat": 0.06, "round": 0.045, "diag": 0.025, "open": 0.035},
+  "size_ladder_px": [17, 20, 24, 32, 48, 64, 96],
+  "size_floor_px": 17,
+  "tabular": {
+    "pairs": [["00", "11"], ["17", "28"], ["09", "36"], ["12:34", "10:08"]],
+    "note": "Zero advance-width shift across pairs; colon vertically centred for the clock"
+  },
+  "inventory": {
+    "stage_control": ["H", "O", "n", "o"],
+    "stage_core": ["l", "i", "t", "f", "j", "b", "d", "p", "q", "c", "e", "a", "s", "g",
+                    "m", "u", "r", "h", "k", "v", "w", "x", "y", "z"],
+    "stage_caps": ["E", "F", "L", "T", "I", "C", "D", "G", "Q", "A", "V", "W", "X", "Y",
+                    "K", "M", "N", "Z", "B", "P", "R", "S", "J", "U"],
+    "stage_digits": ["zero", "one", "two", "three", "four", "five", "six", "seven",
+                      "eight", "nine", "colon"],
+    "stage_punct": ["period", "comma", "exclam", "question", "hyphen", "endash", "emdash",
+                     "quotesingle", "quotedbl", "quoteleft", "quoteright", "quotedblleft",
+                     "quotedblright", "parenleft", "parenright", "slash", "ampersand",
+                     "at", "percent", "plus", "minus", "equal", "asterisk", "numbersign",
+                     "dollar", "euro", "sterling", "yen", "cent",
+                     "arrowleft", "arrowright", "arrowup", "arrowdown", "space"]
+  }
+}

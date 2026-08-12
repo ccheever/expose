@@ -1,0 +1,15 @@
+{
+  "glyph": "p",
+  "codepoint": "U+0070",
+  "width": 0.56,
+  "spacing": {"left": "flat", "right": "round"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "DESC"], ["SW/2", "XH"]]}
+  ],
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "XH/2"],
+     "rx": "W/2",
+     "ry": "XH/2 + OS"}
+  ]
+}

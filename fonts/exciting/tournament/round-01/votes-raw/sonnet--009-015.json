@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "A's strokes in H, O and n are visibly thicker across HOOnnoOH than B's, giving it more weight and impact at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's counters stay evenly cut like a purpose-built display weight, while A's strokes have swollen enough to pinch the o's shut, the tell of a font pushed past its intended weight rather than drawn for this size."},
+    "counters": {"winner": "B", "evidence": "At 17px the two o's in nnoonn keep clear round apertures in B, while A's o counters collapse to thin vertical slivers."},
+    "evenness": {"winner": "B", "evidence": "A's oo junction in nnoonn reads as a solid dark clump next to its more open n arches; B holds a consistent weight across the n's and o's alike."}
+  },
+  "pres-011": {
+    "presence": {"winner": "B", "evidence": "B's H and O strokes in HOOnnoOH are markedly thicker than A's, reading as bolder and more confident at both sizes."},
+    "deliberate": {"winner": "A", "evidence": "A's O and n counters are open and proportioned, whereas B's weight has been pushed hard enough to nearly seal the o's, a sign of a face over-bolded rather than designed for this weight."},
+    "counters": {"winner": "A", "evidence": "In nnoonn at 17px, A's o's stay round open holes; B's o's shrink to a thin pale slit with almost no aperture."},
+    "evenness": {"winner": "A", "evidence": "B's oo joint turns nearly solid black while its n arches stay light, an uneven jump in density; A's n's and o's carry matching weight throughout."}
+  },
+  "pres-013": {
+    "presence": {"winner": "B", "evidence": "B's H and O strokes in HOOnnoOH are noticeably heavier and blockier than A's, giving it stronger presence."},
+    "deliberate": {"winner": "A", "evidence": "A's o and n counters stay evenly proportioned, while B's extra weight has squeezed the o's nearly shut, looking like a font stretched past its design weight rather than a considered choice."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o's in nnoonn remain clear round holes; B's o's are reduced to a narrow pale sliver."},
+    "evenness": {"winner": "A", "evidence": "B's oo junction clumps into a dense dark mass against lighter n arches; A keeps consistent stroke weight across n's and o's."}
+  },
+  "pres-015": {
+    "presence": {"winner": "B", "evidence": "B's strokes throughout HOOnnoOH are visibly thicker and more blocklike than A's, reading with more confidence at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's counters stay open and balanced, while B's o's have been squeezed nearly closed by the extra weight, the signature of a face over-bolded rather than purpose-drawn."},
+    "counters": {"winner": "A", "evidence": "In nnoonn at 17px A's o's hold round distinct counters; B's o's are pinched to a thin vertical gap."},
+    "evenness": {"winner": "A", "evidence": "B's oo join turns into a heavy dark clot next to its lighter n arches; A's n's and o's carry even weight across the string."}
+  }
+}

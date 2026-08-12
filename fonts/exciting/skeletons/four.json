@@ -1,0 +1,12 @@
+{
+  "glyph": "four",
+  "codepoint": "U+0034",
+  "width": 0.6,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["W * 0.66", "0"], ["W * 0.66", "CAP"]]},
+    {"kind": "diagonal", "path": [["W * 0.66", "CAP"], ["0.09", "CAP * 0.30"]],
+     "junction": ["start", "end"]},
+    {"kind": "bar", "path": [["0.02", "CAP * 0.30"], ["W - 0.02", "CAP * 0.30"]]}
+  ]
+}

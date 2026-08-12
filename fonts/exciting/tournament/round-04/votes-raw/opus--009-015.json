@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "At 48px A's lowercase n and o stand 29/35 of the cap height against B's 25/35, so the short string fills the line and reads physically larger at the same size, while B's shrunken n/o sit low between tall H's."},
+    "deliberate": {"winner": "A", "evidence": "A's generous lowercase against the caps with a fully round o bowl reads as a proportion picked for a modern screen; B's small lowercase under tall H/O is the mid-century grotesque proportion."},
+    "counters": {"winner": "A", "evidence": "At 17px the lowercase o counter measures 26px with a 2.83px inscribed radius in A versus 13px at 2.0px in B, and B's n arch nearly seals where the shoulder meets the stem."},
+    "evenness": {"winner": "A", "evidence": "B packs the same stroke weight into a smaller lowercase so the o bowls read as blobs beside the lighter n's; A's over-thick ink fraction at 48px is 0.08 against B's 0.13, and the H crossbar-to-stem joins stay cleaner."}
+  },
+  "pres-011": {
+    "presence": {"winner": "A", "evidence": "At 48px B is blacker but its cap O counters pinch to narrow slots and the o collapses to a dot, so it reads strained and cramped; A's O and o hold full round counters and the string stands with an even, unforced stance."},
+    "deliberate": {"winner": "A", "evidence": "B's narrow set (244px vs 266px) with counters squeezed shut looks like a grotesque fattened past its design into a poster weight from an earlier era; A's even geometric bold with open o reads as drawn on purpose."},
+    "counters": {"winner": "A", "evidence": "At 17px A's lowercase o counter holds 21px with a 2.83px inscribed radius while B's is 7px at 1.0px, and B's cap O counters drop to 20px slits against A's 49px."},
+    "evenness": {"winner": "A", "evidence": "B clots where the n shoulder joins the stem and inside the o bowl — over-thick ink fraction 0.21 dark / 0.27 light at 48px versus A's 0.08 / 0.09 — so B's o's read as dark lumps next to its n's."}
+  },
+  "pres-013": {
+    "presence": {"winner": "A", "evidence": "Both share the same lowercase-to-cap proportion at 48px, so presence turns on shape: A's O and o keep open round counters and read confident, while B's counters squeeze to slots and a dot, which reads as effort rather than assurance."},
+    "deliberate": {"winner": "A", "evidence": "B is 244px wide to A's 266px at the same cap height with counters shut down — the signature of an over-bolded older grotesque; A's open, evenly spaced n-o-n rhythm reads as a contemporary choice."},
+    "counters": {"winner": "A", "evidence": "At 17px dark the o counter is 22px with a 2.83px inscribed radius in A versus 7px at 1.0px in B, and at 17px light B's o counter falls to 2px — effectively closed — while A's stays a visible ring."},
+    "evenness": {"winner": "A", "evidence": "A's over-thick ink fraction at 48px is 0.08 against B's 0.21, with B darkening noticeably where the n shoulder meets the stem and around the o bowl while its H stem stays thinner."}
+  },
+  "pres-015": {
+    "presence": {"winner": "A", "evidence": "At 48px A's O and o hold ample round counters and the whole string reads open and steady; B is heavier but its o counter shrinks to 42px against A's 151px, so the mass turns to mush at a glance."},
+    "deliberate": {"winner": "A", "evidence": "B buys weight by narrowing (244px vs 266px) and closing its counters, the look of a poster grotesque overbolded in an earlier era; A's balanced stems and round o read as a proportion chosen for a new product."},
+    "counters": {"winner": "A", "evidence": "At 17px dark A's lowercase o counter is 24px at a 2.83px inscribed radius versus B's 7px at 1.0px, and B's cap O counters narrow to 20px slits while A's stay 49px and clearly round."},
+    "evenness": {"winner": "A", "evidence": "B's over-thick ink fraction runs 0.17-0.27 at 48px against A's 0.08-0.09, with the clogging concentrated at the n shoulder-to-stem join and the o bowl; A holds a steadier color from the first H to the last."}
+  }
+}

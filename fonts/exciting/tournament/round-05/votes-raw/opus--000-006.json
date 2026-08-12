@@ -1,0 +1,26 @@
+{
+  "pres-000": {
+    "presence": {"winner": "B", "evidence": "B's H and O carry a visibly taller x-height and a wider, steadier block at 48px, while A's OO pair collides into one dark lozenge that reads cramped rather than commanding."},
+    "deliberate": {"winner": "B", "evidence": "B's squared-off o/O counters and flat n shoulders read as a contemporary display drawing; A's oval O and tight nn fit is a familiar mid-century grotesque idiom."},
+    "counters": {"winner": "B", "evidence": "At 17px 'nnoonn' A resolves only two inter-letter whites — the n-o and o-o joins fuse — versus four in B, and A's lowercase o counter measures roughly half B's open area."},
+    "evenness": {"winner": "B", "evidence": "A's 48px gap run pinches at the second n-o join while the rest sit wider, giving one clogged spot; B's joins across nnoonn stay uniform with no dark knot."}
+  },
+  "pres-002": {
+    "presence": {"winner": "B", "evidence": "B's HOOnnoOH stands taller in the line and holds its O bowls open at 48px; A's tighter OO and the nno cluster blur into a single mass at a glance."},
+    "deliberate": {"winner": "B", "evidence": "The superelliptical o and squared n arch in B look drawn for a new product; A's circular O with a snug HO fit reads as borrowed Helvetica-Black vocabulary."},
+    "counters": {"winner": "B", "evidence": "At 17px A's o-o and n-o joins in 'nnoonn' close up to two whites while B holds five distinct gaps, and B's small o counter stays a visible white pill where A's is a dark-rimmed slit."},
+    "evenness": {"winner": "B", "evidence": "B's five joins across nnoonn measure identically with no heavy spot; A pinches sharply at one n-o join while the H-O joins sit wider, so the string's dark weight lurches."}
+  },
+  "pres-004": {
+    "presence": {"winner": "B", "evidence": "B reads bigger and steadier at 48px — the outer H stems and the OO pair each hold their own space; A's OO fuses and the nno run darkens into a blob."},
+    "deliberate": {"winner": "B", "evidence": "B's squared counters in O and o plus the flat-shouldered n look chosen for a modern screen; A's tightly fitted round O and oval o is a legacy grotesque fit."},
+    "counters": {"winner": "B", "evidence": "At 17px B keeps five clean whites through 'nnoonn' and an open o counter roughly twice A's area; A collapses to two whites with the o-o join touching."},
+    "evenness": {"winner": "B", "evidence": "B's joins run near-uniform with only the middle o-o a hair wider; A's second n-o join is pinched to half the others, a clogged spot in an otherwise looser run."}
+  },
+  "pres-006": {
+    "presence": {"winner": "B", "evidence": "Marginal — B's extra air slightly softens the word-block, but its taller H and open OO still read more confident than A's collided OO and smudged nno at 48px."},
+    "deliberate": {"winner": "B", "evidence": "B's squarish O/o counters and flat n shoulder read as a deliberate new drawing; A's snug circular O and tight HO pairing is period grotesque."},
+    "counters": {"winner": "B", "evidence": "At 17px A's 'nnoonn' fuses to two whites at the n-o and o-o joins while B holds five, and B's lowercase o keeps roughly double A's white counter area."},
+    "evenness": {"winner": "B", "evidence": "B's outer H-O joins sit a touch wider than its interior joins — the loosest fit here — but it still beats A, whose second n-o join pinches to a dark knot against wider neighbors."}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "pres-024": {
+    "presence": {"winner": "B", "evidence": "B's n and H stems carry visibly more mass at 48px (ink coverage .62 vs .50 on nnoonn), so the string reads as a black display cut rather than a normal-weight UI sans."},
+    "deliberate": {"winner": "B", "evidence": "B's O is a flat-sided squared bowl and its lowercase o counter is a drawn slot, whereas A's rounder O and even oval o read as a default neutral grotesque of an earlier era."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters hold 26 px of clear white against B's 12, and A's H/O apertures stay distinct while B's o bowls close toward a dot."},
+    "evenness": {"winner": "A", "evidence": "A shows no stroke pixels appreciably thicker than its median at 17px, while B blobs at the n shoulder-to-stem junction and the O side walls (thick-stroke fraction .20, fully saturated 3x3 patches .08 vs A's zero)."}
+  },
+  "pres-026": {
+    "presence": {"winner": "B", "evidence": "B is the heaviest cut in this pairing — 48px coverage .66 vs A's .50 — and its squared O and n shoulders hold the line as a solid black band at hero size."},
+    "deliberate": {"winner": "B", "evidence": "B's flattened O sides and the tight rectangular o counter look purpose-drawn for a display role; A's evenly rounded O and open n arch read as a stock neutral grotesque."},
+    "counters": {"winner": "A", "evidence": "At 17px light B's o counters collapse to 4 px of white against A's 13, and at 17px dark A holds 26 px vs B's 12, so only A keeps the o and O apertures distinct."},
+    "evenness": {"winner": "A", "evidence": "B fuses at the n stem/shoulder join and inside the o at 17px (fully-inked 3x3 patches .09, counter interiors contaminated to .18 mean ink) while A stays at zero saturated patches."}
+  },
+  "pres-028": {
+    "presence": {"winner": "B", "evidence": "Marginal, but B's stems and the H crossbar run consistently heavier (48px coverage .59 vs .55 on nnoonn), giving the string slightly more authority at hero size."},
+    "deliberate": {"winner": "B", "evidence": "Marginal: in the 48px zoom B's O is the squarer superellipse with flatter sides and its o counter is a narrow drawn slot, where A's rounder O and wider o oval read closer to a generic grotesque."},
+    "counters": {"winner": "A", "evidence": "At 17px dark A's o counters hold 24 px vs B's 18, and at 17px light where both measure 12 px A's counter interiors are pure ground (0.000 mean ink) against B's 0.085 spill, so A's stay cleaner."},
+    "evenness": {"winner": "A", "evidence": "At 17px A has no strokes above 1.5x its median thickness and no fully-inked patches, while B thickens at the n shoulder-to-stem junction (thick fraction .14, saturated patches appearing at 17px light)."}
+  },
+  "pres-030": {
+    "presence": {"winner": "B", "evidence": "B's stems are a full step heavier (48px coverage .62 vs .55; median stroke 4.5 vs 4.0 px) and its squared O and n shoulders sit as a denser black mass."},
+    "deliberate": {"winner": "B", "evidence": "B's flat-sided O and slot-shaped lowercase o counter read as a drawn display black; A's rounder bowls and lighter n arch look like a borrowed neutral text grotesque."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters hold 24 px of white against B's 12 — a 2x margin — and B's n arch aperture narrows where the shoulder springs from the stem."},
+    "evenness": {"winner": "A", "evidence": "A shows zero fully-inked 3x3 patches and no strokes past 1.5x median at 17px, while B clogs at the n shoulder join and the H crossbar corners (saturated patches .08, thick fraction .20)."}
+  }
+}

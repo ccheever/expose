@@ -1,0 +1,208 @@
+# Exciting — Skeleton Format and Expansion Spec
+
+This is the authoritative spec for `fonts/exciting/skeletons/*.json` and
+`scripts/fonts/exciting/expand.py`. Process: [LLP 0164]. Brief: [LLP 0159].
+
+**Provenance:** every skeleton in this directory is original drawing, authored
+as coordinates in this repo. No third-party font data is an input to any part
+of this pipeline. See README.md.
+
+## 1. Coordinate system
+
+- Em-normalized floats. `y = 0` is the baseline, positive y is up.
+- `x = 0` is the left edge of the glyph *body* (the outermost black at the
+  left, before sidebearings are applied). The body spans `[0, W]`.
+- Advance width = `LSB + W + RSB`, where sidebearings come from the spacing
+  model (§6), not from the skeleton.
+
+## 2. Expressions
+
+Any coordinate or scalar field may be a number or a string expression.
+Expressions support `+ - * / ( )`, numeric literals, and these variables,
+all in em units, all derived from the active knob set
+(`config/build-config.json` defaults, overridden by a candidate file):
+
+| Var | Meaning |
+|---|---|
+| `SW` | vertical stem width = `stroke_width` knob |
+| `BAR` | horizontal stroke width = `SW * bar_ratio` |
+| `DIAG` | diagonal stroke width = `SW * 0.95` (fixed ratio) |
+| `XH` | x-height |
+| `CAP` | cap height (frozen 0.7275) |
+| `ASC` | ascender height |
+| `DESC` | descender depth (negative) |
+| `OS` | overshoot |
+| `JR` | joint relief |
+| `W` | this glyph's body width = glyph `width` field × `width` knob |
+| `CS` | counter_size knob |
+
+Evaluation must be a safe AST walk (no `eval`). Unknown variable → hard error.
+
+**Overshoot is authored, not inferred**: round extrema that overshoot write it
+explicitly (`"XH + OS"`, `"-OS"`, `"CAP + OS"`). The expander never adds
+overshoot on its own.
+
+## 3. Glyph file
+
+**Filenames are case-insensitive-safe** (macOS default filesystem): any glyph
+whose name is an uppercase letter gets a trailing underscore in its filename —
+`H_.json`, `O_.json` — same convention as UFO `.glif` filenames. The `glyph`
+field inside the file carries the true name. Digits and punctuation use
+production names (`zero.json`, `colon.json`).
+
+```json
+{
+  "glyph": "n",
+  "codepoint": "U+006E",
+  "width": 0.52,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [ ... ],
+  "rings": [ ... ]
+}
+```
+
+- `width`: body width in em at `width` knob = 1.0. May be an expression
+  (evaluated with all variables except `W` — e.g. `"SW"` for `l` and `i`,
+  whose body is just the stem).
+- `spacing.left/right`: `"flat" | "round" | "diag" | "open"` — picks the
+  sidebearing class (§6).
+- `strokes` and `rings` are both optional (a glyph may be all rings, e.g. `O`).
+
+## 4. Strokes
+
+A stroke is a centerline plus enough class information for width and
+correction treatment:
+
+```json
+{"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "XH"]]}
+{"kind": "bar",  "path": [["0.05", "CAP/2"], ["W - 0.05", "CAP/2"]]}
+{"kind": "diagonal", "path": [["SW/2", "CAP"], ["W - SW/2", "0"]],
+ "junction": ["end"]}
+{"kind": "shoulder", "path": [["SW/2", "XH - 0.20"], ["W/2", "XH + OS"],
+                              ["W - SW/2", "XH - 0.20"]],
+ "curve": "superellipse", "taper": ["start", "end"]}
+```
+
+### 4.1 Kinds and widths
+
+| kind | width | notes |
+|---|---|---|
+| `stem` | `SW` | vertical or near-vertical straight |
+| `bar` | `BAR` | horizontal straight |
+| `diagonal` | `DIAG` | straight, any angle |
+| `shoulder` | tapers `BAR→SW` (§4.3) | curved arch/bowl segment |
+| `hook` | as shoulder | curved terminal segment (f, j, t ends) |
+
+Optional `"width_scale"`: expression multiplying the stroke's width (used for
+the narrowed middles of `m`/`w`, e.g. `0.93`).
+
+### 4.2 Geometry
+
+- A 2-point path is a straight segment.
+- A 3-point path with `"curve": "superellipse"` is two superellipse quadrant
+  arcs: `p0 → p1` and `p1 → p2`, where `p1` is the extremum (horizontal
+  tangent) and `p0`/`p2` have vertical tangents. For the quadrant from
+  `A` (vertical tangent) to apex `B` (horizontal tangent): center
+  `(B.x, A.y)`, `rx = |A.x − B.x|`, `ry = |B.y − A.y|`, exponent
+  `n = squareness` knob. Same construction rotated for side-facing extrema
+  (vertical apex tangent), which the expander infers from which coordinate
+  the apex shares with its neighbors.
+- A 2-point path with `"curve": "superellipse"` is a **single quadrant arc**.
+  The optional `"apex"` field (`"start"` or `"end"`, default `"end"`) names
+  the endpoint with the horizontal tangent; the other end has the vertical
+  tangent. Used for hooks (`f`, `j`, `t`, `r`).
+- A path may chain more points; each consecutive triple sharing a tangent
+  alternation is treated the same way. Straight and curved runs may be mixed
+  by splitting into multiple strokes instead — keep the format dumb.
+
+Superellipse arcs are realized by dense sampling (≥64 points/quadrant) and
+cubic refit with exact on-curve points and horizontal/vertical tangents at
+extrema. Extrema must land on-curve.
+
+### 4.3 Expansion, caps, taper
+
+Expansion = offset the centerline by width/2 on each side (flatten → offset →
+refit per LLP 0164 §2.2), then cap, then boolean-union all strokes and rings
+of the glyph into one outline, then orient contours (outer CW, counters CCW
+in font convention after UFO conversion).
+
+**Caps** — default is the Chicago-adjacent axis-aligned cut: at a free stroke
+end whose tangent is more vertical than horizontal, the terminal edge is a
+horizontal line; at a more-horizontal end it is a vertical line.
+`terminal_angle` rotates the cut from axis-aligned (0°) toward perpendicular
+to the stroke. For a vertical stem at 0° this equals a butt cap. A stroke end that is buried inside another stroke (a junction)
+needs no cap treatment beyond the union; ends listed in `"junction"` extend
+0.02em past their endpoint before union so hairline gaps cannot occur.
+
+**Taper (joint relief)** — `"taper": ["start"|"end", ...]` marks ends that
+merge into a stem. Over the final 35% of arc length toward a tapered end, the
+stroke's width narrows linearly from its full width to `width − 2·JR`.
+Shoulders additionally vary width along their run: `BAR` at the apex
+(horizontal region) to `SW` at vertical-tangent ends, interpolated by tangent
+angle, *then* taper applies on top. This is what keeps a monolinear-looking
+face from clogging: the measured horizontal at an arch top is `BAR`, the
+measured vertical at its sides is `SW`, and the join into a stem is relieved
+by `JR`.
+
+**Diagonal junction narrowing** — ends listed in `"junction"` on `diagonal`
+strokes narrow to `width − 2·JR` over the final 25% of length (v w x y k and
+the diagonal caps).
+
+## 5. Rings
+
+Closed round forms (`O o b d p q D` bowls) are not stroked centerlines; they
+are parametric superellipse annuli:
+
+```json
+{"kind": "ring",
+ "center": ["W/2", "XH/2"],
+ "rx": "W/2", "ry": "XH/2 + OS",
+ "counter_scale": 1.0}
+```
+
+- Outer contour: superellipse, exponent `squareness`, radii `(rx, ry)`.
+- Counter: superellipse, exponent `squareness · 1.06` (counters read slightly
+  squarer), radii `((rx − SW) · CS · counter_scale, (ry − BAR) · CS ·
+  counter_scale)`, same center. `CS` < 1 shrinks counters (darker), > 1 opens
+  them.
+- `"filled": true` makes the ring a solid superellipse with **no counter**
+  (the dots of `i j`, `period`, etc.). `counter_scale`/`CS` are ignored for
+  filled rings, and the degenerate-counter rejection (§8) does not apply.
+- A `"sides"` field limits the ring to named quadrant spans for partial bowls
+  (`"sides": ["left"]` for `c`-like shapes is **not** used — open shapes are
+  authored as `shoulder`/`hook` strokes; rings are only for fully closed
+  bowls, optionally unioned with stems as in `b d p q`).
+
+## 6. Spacing model
+
+`config/build-config.json` carries base sidebearings in em:
+
+```json
+"spacing": {"flat": 0.060, "round": 0.045, "diag": 0.025, "open": 0.035}
+```
+
+Applied sidebearing = base × `sidebearing` knob. Round sides sit closer
+because their black arrives later; diagonal sides closer still. These four
+classes are the whole spacing model in Stage 1 — kerning is Stage 3 work.
+
+## 7. Vertical metrics
+
+From knobs: `ASC` (default 0.75), `CAP` 0.7275 frozen, `XH` knob,
+`DESC` (default −0.19). UPM and per-face vertical metrics tables are set in
+`build_exciting.py` to match Exposure Sans conventions so the two faces align
+in one layout (LLP 0159).
+
+## 8. What the expander must reject (fail loudly)
+
+- Any self-intersecting output contour after union (gate also checks; the
+  expander pre-checks and errors with the glyph + stroke index).
+- An expression referencing unknown variables.
+- A ring whose counter radii go ≤ 0 at the active knob values (stroke too
+  heavy for the body — this is real design information, not a warning).
+- A glyph whose body black extends outside `[−0.002, W + 0.002]`.
+
+## 9. Determinism
+
+Same skeletons + same knob values → byte-identical UFO. No timestamps in
+generated UFOs beyond fixed values; no randomness; stable contour and point
+ordering. The tournament depends on this.

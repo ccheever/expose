@@ -1,0 +1,9 @@
+{
+  "glyph": "I",
+  "codepoint": "U+0049",
+  "width": "SW",
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]}
+  ]
+}

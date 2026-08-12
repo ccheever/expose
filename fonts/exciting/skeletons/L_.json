@@ -1,0 +1,10 @@
+{
+  "glyph": "L",
+  "codepoint": "U+004C",
+  "width": 0.48,
+  "spacing": {"left": "flat", "right": "open"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]},
+    {"kind": "bar", "path": [["SW/2", "BAR/2"], ["W", "BAR/2"]]}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "glyph": "S",
+  "codepoint": "U+0053",
+  "width": 0.58,
+  "spacing": {"left": "open", "right": "open"},
+  "strokes": [
+    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
+     "path": [["W - SW/2 - 0.01", "CAP * 0.82"], ["W/2 - 0.01", "CAP + OS - BAR/2"]],
+     "junction": ["end"]},
+    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
+     "path": [["SW/2", "CAP * 0.70"], ["W/2 - 0.01", "CAP + OS - BAR/2"]],
+     "junction": ["start", "end"]},
+    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
+     "path": [["SW/2", "CAP * 0.70"], ["W/2", "CAP * 0.52"]],
+     "junction": ["start", "end"]},
+    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
+     "path": [["W - SW/2", "CAP * 0.34"], ["W/2", "CAP * 0.52"]],
+     "junction": ["start", "end"]},
+    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
+     "path": [["W - SW/2", "CAP * 0.34"], ["W/2 + 0.01", "BAR/2 - OS"]],
+     "junction": ["start", "end"]},
+    {"kind": "shoulder", "curve": "superellipse", "apex": "end",
+     "path": [["SW/2 + 0.01", "CAP * 0.18"], ["W/2 + 0.01", "BAR/2 - OS"]],
+     "junction": ["end"]}
+  ]
+}

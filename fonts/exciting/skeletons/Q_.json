@@ -1,0 +1,15 @@
+{
+  "glyph": "Q",
+  "codepoint": "U+0051",
+  "width": 0.66,
+  "spacing": {"left": "round", "right": "round"},
+  "strokes": [
+    {"kind": "diagonal", "path": [["W * 0.56", "0.14"], ["W * 0.80", "-0.10"]]}
+  ],
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "CAP/2"],
+     "rx": "W/2",
+     "ry": "CAP/2 + OS"}
+  ]
+}

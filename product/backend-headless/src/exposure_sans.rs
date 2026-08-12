@@ -67,7 +67,7 @@ impl FontFaces {
         }
     }
 
-    pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'_> {
+    pub(crate) fn run(&self, font_size: f32, font_weight: u16) -> FontRun<'_, 'static> {
         let face = match FaceWeight::for_css_weight(font_weight) {
             FaceWeight::Regular => &self.regular,
             FaceWeight::Bold => &self.bold,
@@ -76,13 +76,13 @@ impl FontFaces {
     }
 }
 
-pub(crate) struct FontRun<'a> {
-    face: &'a Face<'static>,
+pub(crate) struct FontRun<'face, 'data> {
+    face: &'face Face<'data>,
     scale: f32,
 }
 
-impl<'a> FontRun<'a> {
-    fn new(face: &'a Face<'static>, font_size: f32) -> Self {
+impl<'face, 'data> FontRun<'face, 'data> {
+    pub(crate) fn new(face: &'face Face<'data>, font_size: f32) -> Self {
         let font_size = if font_size.is_finite() {
             font_size.clamp(1.0, MAX_FONT_SIZE)
         } else {
@@ -96,8 +96,26 @@ impl<'a> FontRun<'a> {
         f32::from(self.face.ascender()) * self.scale
     }
 
+    #[cfg(feature = "font-harness")]
+    pub(crate) fn descender(&self) -> f32 {
+        f32::from(self.face.descender()) * self.scale
+    }
+
     pub(crate) fn rasterize(&self, character: char) -> RasterizedGlyph {
         let glyph_id = self.glyph_id(character);
+        self.rasterize_glyph(glyph_id)
+    }
+
+    #[cfg(feature = "font-harness")]
+    pub(crate) fn rasterize_harness(&self, character: char) -> Option<RasterizedGlyph> {
+        let glyph_id = self
+            .face
+            .glyph_index(character)
+            .or_else(|| (self.face.number_of_glyphs() > 0).then_some(GlyphId(0)))?;
+        Some(self.rasterize_glyph(glyph_id))
+    }
+
+    fn rasterize_glyph(&self, glyph_id: GlyphId) -> RasterizedGlyph {
         let advance = self
             .face
             .glyph_hor_advance(glyph_id)

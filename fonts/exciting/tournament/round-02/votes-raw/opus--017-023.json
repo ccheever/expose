@@ -1,0 +1,26 @@
+{
+  "pres-017": {
+    "presence": {"winner": "B", "evidence": "At 48px B's stems and O bowls carry visibly more mass in a tighter fit (ink density 0.59 vs 0.50 over the same cap height), so HOOnnoOH reads louder at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's O and o hold a resolved bowl-to-counter ratio, while B's collapsed slit counters and shrunken o read as a mechanically over-inked poster gothic borrowed from an older era."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counter survives as a clear 5x5 opening (19px area) where B's is a 2x4 slit (7px area), and B's O counters nearly seal shut."},
+    "evenness": {"winner": "A", "evidence": "B clogs at the n shoulder-to-stem joins and around the o bowls (peak local density 0.94-1.00 vs A's 0.78-0.86); at 17px B's nnoo even merge into one dark blob."}
+  },
+  "pres-019": {
+    "presence": {"winner": "B", "evidence": "B's heavier stems and narrower set width give HOOnnoOH more black per line at 48px (0.59 vs 0.50 density at identical cap height), reading bolder at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's O keeps a proportionate counter to its bowl; B's o counter shrinks to a slit against an unchanged stroke, the signature of a bolded-up older grotesque rather than a drawn-for-purpose display weight."},
+    "counters": {"winner": "A", "evidence": "48px o counter is 129px area (11x13) in A versus 42px (5x9) in B, and at 17px A holds 19px versus B's 7px — B's o and O effectively fill in."},
+    "evenness": {"winner": "A", "evidence": "Peak local ink at the n shoulder joins and o bowls runs 0.94-1.00 in B versus 0.79-0.86 in A, and B's 17px nnoo run together into a single dark mass."}
+  },
+  "pres-021": {
+    "presence": {"winner": "A", "evidence": "Marginal — at identical set widths and cap height A's O and o have flatter flanks that fill more of the letter box (o outer area 652 vs 624 px), giving slightly more mass at 48px."},
+    "deliberate": {"winner": "A", "evidence": "Marginal — A's O is a squared superelliptical bowl with straight vertical flanks and squared shoulders, a specific contemporary display move, where B's rounder near-circular O reads as a default geometric."},
+    "counters": {"winner": "A", "evidence": "Marginal — A's o counter is 122px at 48px versus B's 120px and 17px versus 16px at 17px, so A's enclosed white stays a touch more distinct at the small size."},
+    "evenness": {"winner": "A", "evidence": "Marginal — A shows slightly lower peak local density at the n shoulder join and o bowl in three of four tests (e.g. 0.833 vs 0.836 on 48px nnoonn, 0.773 vs 0.783 at 17px)."}
+  },
+  "pres-023": {
+    "presence": {"winner": "A", "evidence": "A's O and o are drawn with flatter sides and a fuller footprint in the same set width (o outer area 653 vs 624 px, more total ink), so HOOnnoOH sits more solidly at 48px."},
+    "deliberate": {"winner": "A", "evidence": "A's squared O flanks and upright oval counter look like a decided shape; B's rounder, slightly lower-sitting O with the tighter counter reads as the generic geometric default."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counter holds 18px of white versus B's 16px, and at 48px 125px versus 120px, so A's o and O stay visibly more open at the smallest size."},
+    "evenness": {"winner": "A", "evidence": "Marginal — A's darkest local patches at the n shoulder-to-stem join and the O bowl measure lower in three of four tests (0.850 vs 0.855 on 48px hoonnooh)."}
+  }
+}

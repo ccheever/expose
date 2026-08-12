@@ -1,0 +1,12 @@
+{
+  "glyph": "J",
+  "codepoint": "U+004A",
+  "width": 0.44,
+  "spacing": {"left": "open", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["W - SW/2", "0.16"], ["W - SW/2", "CAP"]]},
+    {"kind": "hook",
+     "path": [["W - SW/2", "0.16"], ["W - SW/2 - 0.16", "BAR/2 - OS"]],
+     "curve": "superellipse", "apex": "end", "taper": ["start"]}
+  ]
+}

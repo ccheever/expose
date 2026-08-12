@@ -1,0 +1,12 @@
+{
+  "glyph": "O",
+  "codepoint": "U+004F",
+  "width": 0.66,
+  "spacing": {"left": "round", "right": "round"},
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "CAP/2"],
+     "rx": "W/2",
+     "ry": "CAP/2 + OS"}
+  ]
+}

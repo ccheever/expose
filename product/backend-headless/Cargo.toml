@@ -7,6 +7,15 @@ edition.workspace = true
 name = "expose_backend_headless"
 path = "src/lib.rs"
 
+[features]
+default = []
+font-harness = []
+
 [dependencies]
 expose-scene = { path = "../scene" }
 ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "font_harness"
+path = "src/bin/font_harness.rs"
+required-features = ["font-harness"]

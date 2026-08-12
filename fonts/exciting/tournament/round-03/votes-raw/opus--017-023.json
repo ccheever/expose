@@ -1,0 +1,26 @@
+{
+  "pres-017": {
+    "presence": {"winner": "B", "evidence": "At 48px B's H stems and O bowls carry visibly more ink (25.1% vs 23.3% on dark hoonnooh) while its O counters still hold open, so the string hits harder."},
+    "deliberate": {"winner": "A", "evidence": "A holds generous, evenly rounded O and o bowls at heavy weight — the screen-first approach — whereas B's squeezed O and thickened n shoulder read like a phototype-era ultra bold."},
+    "counters": {"winner": "A", "evidence": "Decisive at 17px: A's lowercase o counter measures 5x6 px vs B's 3x4, and A's O bowls are 7x8 vs B's 5x7, where B's begin to close."},
+    "evenness": {"winner": "A", "evidence": "B's peak stroke thickness runs a pixel heavier at the n shoulder-to-stem join and the O bowl corners at 48px, leaving dark clots A does not show."}
+  },
+  "pres-019": {
+    "presence": {"winner": "A", "evidence": "At 48px A's stems are markedly blacker and more tightly set (28.4% vs 25.1% ink on dark hoonnooh), hitting harder at hero size even though its O bowls are narrower."},
+    "deliberate": {"winner": "B", "evidence": "A's pinched n counters and near-solid o read as an over-inked older display cut; B's open, evenly weighted O and clean n shoulder read as a contemporary screen face."},
+    "counters": {"winner": "B", "evidence": "Decisive at 17px light: A's o counter collapses to 1x2 px — effectively closed — vs B's 3x4, and A's O bowls are 2x5 against B's 4x6."},
+    "evenness": {"winner": "B", "evidence": "A's thickest ink radius peaks higher at the n shoulder/stem junction and inside the O bowl corners (max 8 vs 7 at 48px light), producing clots B avoids."}
+  },
+  "pres-021": {
+    "presence": {"winner": "B", "evidence": "Marginal — B carries a hair more ink at every size (24.8% vs 24.2% on 48px dark hoonnooh) with its O counters still open, so its H stems and O bowls read slightly heavier."},
+    "deliberate": {"winner": "A", "evidence": "Marginal — A's fractionally more open o and O bowls keep the heavy weight looking drawn for screen rather than over-inked; the two are otherwise near-identical."},
+    "counters": {"winner": "A", "evidence": "At 17px dark A's o counter is 5x5 vs B's 4x5 and the O bowls are 6x8 vs 5x7, so B's small o is the first to close up."},
+    "evenness": {"winner": "A", "evidence": "Marginal — B carries a slightly larger share of over-thick pixels at the n shoulder join and the O bowl corners at 48px in both polarities."}
+  },
+  "pres-023": {
+    "presence": {"winner": "B", "evidence": "B's stems and O bowls are heavier at 48px (24.8% vs 23.8% ink on dark hoonnooh) and its counters still read, so it lands with more force."},
+    "deliberate": {"winner": "A", "evidence": "A's O bowls stay generous at 48px (16x21 vs B's 14x19), so the weight looks deliberately cut for screen; B's tightened O and thicker n shoulder read as a borrowed ultra bold."},
+    "counters": {"winner": "A", "evidence": "At 17px dark A's o counter is 5x6 (22 px) against B's 4x5 (15 px), and the O bowls are 6x8 vs 5x7 — B loses roughly a third of the enclosed white."},
+    "evenness": {"winner": "A", "evidence": "B shows more over-thick pixels at the n shoulder-to-stem join and the O bowl corners across both 48px polarities, giving darker spots where strokes meet."}
+  }
+}

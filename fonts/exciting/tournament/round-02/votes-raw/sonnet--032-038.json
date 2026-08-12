@@ -1,0 +1,26 @@
+{
+  "pres-032": {
+    "presence": {"winner": "B", "evidence": "B's O/H strokes carry marginally more ink weight at 48px while keeping the same silhouette, so 'HOOnnoOH' sits slightly more solid on the page."},
+    "deliberate": {"winner": "B", "evidence": "B's n shoulders (in 'nnoonn') curve into the stem with a smoother, more consistent arc rather than A's slightly flatter, more mechanical transition."},
+    "counters": {"winner": "B", "evidence": "At 17px the O and o counters in 'HOOnnoOH' are measurably more open in B (larger enclosed white area) than in A, which reads tighter and closer to clogging."},
+    "evenness": {"winner": "B", "evidence": "Peak stroke-junction density at 48px is lower for B in both strings, meaning the n-o and O-O joins pool less ink than A's."}
+  },
+  "pres-034": {
+    "presence": {"winner": "B", "evidence": "Same string weight comparison as elsewhere in this set: B's O and H are a touch heavier without changing proportions, giving 'HOOnnoOH' more visual mass at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's o counters in 'nnoonn' are rounder and more circular; A's o reads slightly flattened/squared at the top, closer to a retrofitted low-res source shape."},
+    "counters": {"winner": "B", "evidence": "Connected-component measurement of the enclosed counters at 17px shows B consistently larger (19px vs 18px for o, 39px vs 37px for O) across both test strings."},
+    "evenness": {"winner": "B", "evidence": "The n-to-o joins in 'nnoonn' show less pixel pileup in B; A's joins run very slightly darker at the same size."}
+  },
+  "pres-036": {
+    "presence": {"winner": "B", "evidence": "B again reads with marginally more ink coverage at 48px in 'HOOnnoOH' while the proportions stay identical to A, giving it a firmer stance."},
+    "deliberate": {"winner": "B", "evidence": "B's O bowls are rounder at the outer contour (visible where B's ink extends past A's at the top/bottom of the O), a more considered curve than A's slightly squarer bowl."},
+    "counters": {"winner": "B", "evidence": "At 17px B's o and O counters are consistently larger than A's (19 vs 18, 39 vs 37 pixels), staying more distinct instead of nearly closing up."},
+    "evenness": {"winner": "B", "evidence": "B's join density peaks are equal or lower than A's at both sizes, so the n-o and O-O meeting points don't clot as darkly."}
+  },
+  "pres-038": {
+    "presence": {"winner": "B", "evidence": "At 17px B is strictly darker than A everywhere (no pixel where A has ink B lacks), making 'HOOnnoOH' feel more confidently inked at small size."},
+    "deliberate": {"winner": "B", "evidence": "B's O contours bow out slightly past A's at the shoulders of the O in 'HOOnnoOH', a rounder, more purposeful curve than A's tighter arc."},
+    "counters": {"winner": "B", "evidence": "Counter areas measure equal in raw pixel count here, but B's o/O openings sit rounder and more even at the edges (marginal call, B by a hair)."},
+    "evenness": {"winner": "B", "evidence": "B's extra ink is distributed along the whole stroke rather than pooled at junctions, so 'nnoonn' stays even while A's thinner strokes look slightly starved by comparison."}
+  }
+}

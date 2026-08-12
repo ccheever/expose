@@ -1,0 +1,12 @@
+{
+  "glyph": "r",
+  "codepoint": "U+0072",
+  "width": 0.4,
+  "spacing": {"left": "flat", "right": "open"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "XH"]]},
+    {"kind": "hook",
+     "path": [["SW/2", "XH * 0.60"], ["W - 0.02", "XH + OS - BAR/2"]],
+     "curve": "superellipse", "apex": "end", "taper": ["start"]}
+  ]
+}

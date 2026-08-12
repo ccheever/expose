@@ -1,0 +1,26 @@
+{
+  "pres-033": {
+    "presence": {"winner": "A", "evidence": "A's H stems and O rings are markedly thicker than B's at 48px, giving the whole string more mass and confidence at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's squared-off O and flat-shouldered n read as a purpose-cut geometric display weight, not a stock grotesk simply rendered bold."},
+    "counters": {"winner": "B", "evidence": "At 17px B's O and o counters stay open rounded shapes, while A's O counters pinch down noticeably smaller, especially the lowercase o in nnoonn."},
+    "evenness": {"winner": "A", "evidence": "A holds a steadier weight where the n arch meets its stem and where the H crossbar meets the verticals; B shows extra ink pooling at the O's bowl closure by comparison."}
+  },
+  "pres-035": {
+    "presence": {"winner": "A", "evidence": "A's H and O strokes are fractionally thicker than B's at 48px, giving it a small edge in visual mass, though the two are close."},
+    "deliberate": {"winner": "B", "evidence": "B keeps its O an evenly-walled rounded rectangle and its n arch a consistent width, reading as a carefully tuned weight rather than a slightly heavier generic cut."},
+    "counters": {"winner": "B", "evidence": "B's o and O counters are visibly roomier at 17px than A's, especially in nnoonn where the o holes stay clearly open."},
+    "evenness": {"winner": "B", "evidence": "B's n arch-to-stem joins and O bowl closures stay a consistent thickness across HOOnnoOH; A shows a bit more build-up at those same junctions."}
+  },
+  "pres-037": {
+    "presence": {"winner": "A", "evidence": "A's much thicker H and O strokes dominate the frame and read far more confident and heavy at 48px."},
+    "deliberate": {"winner": "B", "evidence": "B's O counter and n arch stay clean and evenly walled at both sizes, reading like a considered display cut, while A's extra density starts to look like a brute-force bold."},
+    "counters": {"winner": "B", "evidence": "At 17px B's O and o counters remain distinct open shapes; A's counters are noticeably tighter, especially the lowercase o."},
+    "evenness": {"winner": "B", "evidence": "B carries even weight through the n arches and O bowl closures; A visibly thickens at those same junctions, especially the n shoulder-to-stem join."}
+  },
+  "pres-039": {
+    "presence": {"winner": "A", "evidence": "A's heavier stroke weight in H and O gives it more visual authority at 48px than B."},
+    "deliberate": {"winner": "B", "evidence": "B's O counter stays a touch more open and its n arch a bit more consistent than A's, giving it a slightly more considered, purpose-cut feel; the difference is subtle."},
+    "counters": {"winner": "B", "evidence": "B's O and o counters are marginally more open than A's at 17px, particularly in the nnoonn string, though the gap is narrower than in other pairs."},
+    "evenness": {"winner": "B", "evidence": "B holds marginally steadier weight at the n arch-to-stem and O bowl-closure joins than A across nnoonn, though the difference is subtle."}
+  }
+}

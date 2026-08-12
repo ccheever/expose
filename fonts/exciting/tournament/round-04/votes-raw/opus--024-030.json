@@ -1,0 +1,26 @@
+{
+  "pres-024": {
+    "presence": {"winner": "A", "evidence": "Marginal: A's lower-sitting nn in HOOnnoOH keeps the cap H and O clearly dominant, but B's fuller line is close behind."},
+    "deliberate": {"winner": "B", "evidence": "A's tall-cap/short-lowercase step at the O-to-n junction reads as a mid-century grotesque; B's n and o rise to within a hair of cap height, the proportion current product faces use."},
+    "counters": {"winner": "B", "evidence": "At 17px the lowercase o counter holds 26px against A's 21, and in the 17px light render B's o keeps 12 fully clear pixels versus A's 10; the cap O counters are identical in both."},
+    "evenness": {"winner": "B", "evidence": "B leaves no white trough above the nn in HOOnnoOH (column-mass variation .305 vs A's .312 at 48px), and peak ink thickness at the n shoulder-to-stem join is identical, so nothing clogs."}
+  },
+  "pres-026": {
+    "presence": {"winner": "B", "evidence": "The widest gap in the set: B's n and o stand 29px against a 35px cap H where A's reach only 27, so B's 48px line reads as one confident dark band instead of dipping through the middle."},
+    "deliberate": {"winner": "B", "evidence": "A's O-to-n height step is the classic Helvetica-era proportion; B closes it, and its o stays a clean flat-sided oval rather than a period-styled shape."},
+    "counters": {"winner": "B", "evidence": "The 17px lowercase o counter is 26px versus A's 21, and at 48px 162 versus 139, while both share the same cap O counter."},
+    "evenness": {"winner": "B", "evidence": "B evens the caps-to-lowercase rhythm across HOOnnoOH (column-mass variation .304 vs .312), and both share the same peak stroke thickness at the n shoulder join, so B's gain costs no clogging."}
+  },
+  "pres-028": {
+    "presence": {"winner": "B", "evidence": "Marginal: at 17px dark B's n and o stand 10px against the same 12px cap H where A's reach 9, giving B slightly more mass on the line."},
+    "deliberate": {"winner": "B", "evidence": "Marginal, since the light renders tie: B's slightly taller n and o in the dark renders pull the lowercase toward the caps, away from A's more period-typical cap-dominant step."},
+    "counters": {"winner": "B", "evidence": "Marginal: B's 17px lowercase o counter is 24px and 6 rows tall against A's 22px and 5 rows; the two tie outright in the light renders."},
+    "evenness": {"winner": "A", "evidence": "A carries less thickened ink where the n shoulder meets the stem and around the o's curves (fat-ink fraction .022 vs .026 at 48px light nnoonn) and holds steadier row weight through the x-height band."}
+  },
+  "pres-030": {
+    "presence": {"winner": "B", "evidence": "B's nn and o run 28px against the 35px cap H where A's stop at 27, so B's 48px nnoonn fills more of the line and reads heavier at a glance."},
+    "deliberate": {"winner": "B", "evidence": "A keeps a pronounced drop from the cap O to the following n, the older grotesque proportion; B tightens it into the near-cap lowercase a new product face would specify."},
+    "counters": {"winner": "B", "evidence": "At 17px B's lowercase o counter is 26px and 6 rows deep versus A's 22px and 5 rows, and 154 versus 145 at 48px, with cap O counters identical."},
+    "evenness": {"winner": "B", "evidence": "B's taller nn removes the light gap over the middle of HOOnnoOH (column-mass variation .305 vs .310) and its row weight through the x-height band is steadier, with matching peak thickness at the shoulder joins."}
+  }
+}

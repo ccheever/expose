@@ -1,0 +1,26 @@
+{
+  "pres-016": {
+    "presence": {"winner": "B", "evidence": "A is bolder (10px O-ring vs 7px) but at 48px its o counter shrinks to 4px — narrower than its own 4-5px O-O and n-n joins — so the word smears into a fence, while B's heavy stems stay articulate and the HOOnnoOH block holds its shape."},
+    "deliberate": {"winner": "B", "evidence": "A's ultra-black cut set with a 4px O-O join against a 9px O counter is period tight-set display styling; B's fit, where every counter (O 17, o 12, n 10) is roughly twice its adjoining join (5-7px), reads as drawn for the screen it will run on."},
+    "counters": {"winner": "B", "evidence": "At 17px A's nnoonn has n counters of exactly 2px — identical to its 2px letterspace — and one n counter in hoonnooh peaks at only 0.54 white, while in white-on-black nnoonn A's six letters merge into four blobs; B keeps 4-5px counters against 2-3px gaps with every letter separated."},
+    "evenness": {"winner": "B", "evidence": "A's mid-row is a monotonous stripe where the O-O join pinches to 4px and the n-n joins equal the n counters, clogging the 'nno' cluster; B's joins (5-7px) never fall below its counters, giving even color across HOOnnoOH."}
+  },
+  "pres-018": {
+    "presence": {"winner": "B", "evidence": "A's extra weight (10px O strokes vs B's 7px) is spent closing its own o counter to 4px against 4-5px joins, so 'nno' fuses; B's 48px HOOnnoOH keeps 17px O counters and 6-8px joins and commands the line without mushing."},
+    "deliberate": {"winner": "B", "evidence": "B's 48px hoonnooh joins run a symmetric 6/6/7/8/7/6/6 with the n-n pair widest — visible optical compensation — whereas A's near-touching O-O at 4px is the borrowed tight-tracked display look."},
+    "counters": {"winner": "B", "evidence": "At 17px A's n counters and letter gaps are both 2px so nnoonn reads as one picket fence and the white-on-black version collapses six letters into four, while B holds 4-5px counters against 2-3px gaps with all joins at 0.94-1.00 white."},
+    "evenness": {"winner": "B", "evidence": "A clogs where the O-O and n-o joins drop to 4px — smaller than its 5px counters — while B's counters (n 10, o 12, O 17) stay well above its 6-8px joins, so no dark spot forms at any junction."}
+  },
+  "pres-020": {
+    "presence": {"winner": "B", "evidence": "Marginal: B renders a uniform 8px stem across every n and sets nnoonn symmetrically (6/5/4/5/6 joins), so the word sits as one balanced mass, whereas A's 6/4/4/5/5 leaves the left n-n airier than the right and the block leans."},
+    "deliberate": {"winner": "B", "evidence": "B tightens the round o-O join to 4px while holding flat-flat n-n at 6px — the compensation a designer applies on purpose — where A spaces its n-o at 4px against o-n at 5px, a mirror mismatch that looks like untouched default advances."},
+    "counters": {"winner": "A", "evidence": "At 17px A's n counters hold 4px of clear white against a 2px letterspace (a 2:1 contrast) where B's n counters shrink to 3px against the same 2px gap, and at 48px A's O counter measures 17px vs B's 16px; both keep all letters separated."},
+    "evenness": {"winner": "B", "evidence": "A's tightest junctions darken to 0.81-0.83 white (H-O in hoonnooh, o-n in nnoonn) and in 17px white-on-black nnoonn A loses two of its four separating channels, while B never drops below 0.88 and loses only the o-o channel."}
+  },
+  "pres-022": {
+    "presence": {"winner": "B", "evidence": "Marginal: B carries an even 8px stem throughout and pulls O-O to 4px so 'HOO' reads as one confident mass, while A leaves O-O at 5px and pairs a 6px n-n with a 5px n-n, so the same word sits less squarely."},
+    "deliberate": {"winner": "B", "evidence": "B's 48px hoonnooh shows textbook fitting — round-round O-O and o-O at 4px, flat-flat n-n at 6px — where A gives O-O the same 5px as its flat-to-round joins, the signature of unadjusted sidebearings."},
+    "counters": {"winner": "A", "evidence": "At the 17px size A's n counters stay 4px open against a 2px gap while B's n counters close to 3px, and at 48px A holds O at 17px and n at 10px versus B's 16 and 9."},
+    "evenness": {"winner": "B", "evidence": "A's H-O join darkens to 0.81 white and its nnoonn joins run a lopsided 6/4/4/5/5, whereas B stays symmetric at 6/5/5/5/6 with no junction below 0.88, so no dark spot builds where letters meet."}
+  }
+}

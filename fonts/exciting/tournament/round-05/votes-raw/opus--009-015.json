@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "At 48px A's HOOnnoOH keeps a clear H-O-O rhythm with ~6px of air per join, so the line reads as commanded; B's 2-3px joins let O and n collide into a smudged slab."},
+    "deliberate": {"winner": "A", "evidence": "A's fit looks tuned to the weight, while B reads as unadjusted default tracking that jams the O against the following n at every size."},
+    "counters": {"winner": "A", "evidence": "At 17px light B's entire string fuses into one ink run with no white between H and O and o-counters only 2px wide; A keeps 3px counters and daylight between every letter."},
+    "evenness": {"winner": "A", "evidence": "B clogs where the n shoulder meets its stem and at the O/n contact points, making dark knots; A holds even color across nnoonn."}
+  },
+  "pres-011": {
+    "presence": {"winner": "B", "evidence": "B's stems are visibly thicker — the 48px HOOnnoOH carries about 25% more ink than A's — so the H uprights and O bowls hit harder at a glance; marginal, since the gain is mass rather than clarity."},
+    "deliberate": {"winner": "A", "evidence": "B's slit-like O counters and squeezed n bowls read as an old ultra-bold poster cut, while A's open O and clean n shoulder look drawn for a new interface."},
+    "counters": {"winner": "A", "evidence": "At 17px light B's o counter collapses to a 1px sliver so the o reads as a solid dot, while A keeps an open 3px counter and holds the n/n pair apart."},
+    "evenness": {"winner": "A", "evidence": "B blackens at the n shoulder-to-stem junction and inside the O bowls; A's weight stays consistent from the leading H through the oo pair."}
+  },
+  "pres-013": {
+    "presence": {"winner": "B", "evidence": "At 48px B is the darker mark — heavier H stems and fuller O bowls give the string more mass on a lock screen; a marginal edge won on weight alone."},
+    "deliberate": {"winner": "A", "evidence": "A's generous O counters and open n arch read as a contemporary system face; B's near-closed bowls and narrow set look borrowed from an older heavy grotesque."},
+    "counters": {"winner": "A", "evidence": "At 17px the oo in nnoonn stays a distinct open ring in A but fills to a solid blob in B, and A also holds cleaner white between the doubled n stems."},
+    "evenness": {"winner": "A", "evidence": "B pools ink where the n shoulder lands on the stem and at the O/n junction in HOOnnoOH; A keeps a flat, even gray across the whole string."}
+  },
+  "pres-015": {
+    "presence": {"winner": "B", "evidence": "B's 48px HOOnnoOH is the heavier, denser block — thicker H uprights and O strokes give it more weight at a glance; marginal, and bought at the cost of bowl clarity."},
+    "deliberate": {"winner": "A", "evidence": "A's open O and evenly drawn n shoulder look purpose-built for a new product, whereas B's pinched counters read as a period-piece ultra-bold."},
+    "counters": {"winner": "A", "evidence": "At 17px light B's o counters reduce to a 1px trace and the oo pair reads as two dots; A keeps them open and also preserves white between the H and the following O."},
+    "evenness": {"winner": "A", "evidence": "B darkens at the n shoulder joins and inside the O, giving uneven spots along nnoonn; A's color stays uniform stem to stem."}
+  }
+}

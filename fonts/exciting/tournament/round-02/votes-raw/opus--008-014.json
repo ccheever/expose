@@ -1,0 +1,26 @@
+{
+  "pres-008": {
+    "presence": {"winner": "A", "evidence": "At 48px HOOnnoOH the A stems and round O bowls carry far more black mass — thicker H crossbar and O sidewalls — so it lands harder at a glance than B's lighter cut."},
+    "deliberate": {"winner": "B", "evidence": "B's O/o are flat-sided superellipses with squared-off n shoulders and a squared H junction — a contemporary product shape; A's fully circular O and tucked shoulder joins read as a stock heavy grotesque from an earlier era."},
+    "counters": {"winner": "B", "evidence": "At 17px A's lowercase o counters collapse to near-dots and the capital O counters gray over, while B's o and O both hold a clean open white slot in dark and light polarity."},
+    "evenness": {"winner": "B", "evidence": "A blots where the n shoulder meets the stem and across the oo pair at 17px; B keeps a consistent monoline weight through nnoonn with no dark clumps at the joins."}
+  },
+  "pres-010": {
+    "presence": {"winner": "A", "evidence": "A is the denser, tighter-fitted cut — at 48px nnoonn its stems and o bowls are visibly blacker and the string reads as one solid dark band next to B's airier setting."},
+    "deliberate": {"winner": "B", "evidence": "B's flat-sided o/O superellipse and squared n shoulders read as a chosen modern product face; A's extremely tight slit counters and condensed fit feel like a mid-century condensed poster black."},
+    "counters": {"winner": "B", "evidence": "At 17px light, A's lowercase o counters shrink to a faint sliver and nearly seal shut, while B's o and O keep a distinct open white core."},
+    "evenness": {"winner": "B", "evidence": "In A the n shoulder-to-stem junctions and the adjacent oo pair clot into dark spots at 17px; B's stroke weight stays uniform across HOOnnoOH."}
+  },
+  "pres-012": {
+    "presence": {"winner": "A", "evidence": "At 48px HOOnnoOH A's O sidewalls and n stems are markedly thicker and the whole line holds more dark mass, so it reads as the more confident of the two."},
+    "deliberate": {"winner": "B", "evidence": "B's squared bowls on o/O with clean flat shoulders on n look drawn for a current interface; A's near-closed counters and packed fit read as a borrowed heavy display cut."},
+    "counters": {"winner": "B", "evidence": "At 17px A's lowercase o loses its counter almost entirely (a gray smudge) and the capital O counters narrow to slits; B's o and O stay open and legible."},
+    "evenness": {"winner": "B", "evidence": "A darkens at the n arch-to-stem joins and the oo pair goes blotchy in both polarities at 17px; B holds even color across the string."}
+  },
+  "pres-014": {
+    "presence": {"winner": "A", "evidence": "A's 48px nnoonn is the heavier, tighter block — stems and o bowls carry more black and the H/O pair hits harder than B's lighter, more open setting."},
+    "deliberate": {"winner": "B", "evidence": "B's superelliptical o/O and squared n shoulders read as a deliberate contemporary product choice; A's condensed proportions and choked counters carry the look of an older poster-weight grotesque."},
+    "counters": {"winner": "B", "evidence": "At 17px A's lowercase o counters nearly close and the O counters gray in, while B keeps clear open white shapes in both o and O, dark and light."},
+    "evenness": {"winner": "B", "evidence": "A clogs where the n shoulder meets the stem and across the oo junction at 17px; B's weight stays even through nnoonn with no dark pooling."}
+  }
+}

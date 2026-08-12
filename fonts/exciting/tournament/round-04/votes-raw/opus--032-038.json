@@ -1,0 +1,26 @@
+{
+  "pres-032": {
+    "presence": {"winner": "B", "evidence": "In 48px hoonnooh B's n and o rise visibly closer to the H cap, so the short string fills its line and reads larger and steadier at a glance, while A's lowercase sits back and leaves a slack band under the H."},
+    "deliberate": {"winner": "B", "evidence": "A's markedly short n/o against the tall h ascender is a mid-century grotesque proportion; B's high lowercase-to-ascender setting in hoonnooh reads as a screen-native display choice made for this product."},
+    "counters": {"winner": "B", "evidence": "At 17px B's o counters hold roughly 9% more open white and stay round, while A's o counters compress into flat horizontal slits and the n arch closes down toward the stem."},
+    "evenness": {"winner": "B", "evidence": "o-to-n color ratio is 1.064 in B vs 1.073 in A at 48px, with lower per-glyph variance; A's compressed o bowl thickens its top and bottom arcs into darker spots where they turn into the sides."}
+  },
+  "pres-034": {
+    "presence": {"winner": "B", "evidence": "Marginal, but B's o and n stand a hair taller against the h ascender in 48px hoonnooh, giving the string slightly more line-filling mass than A's lower-sitting lowercase."},
+    "deliberate": {"winner": "B", "evidence": "Marginal; B's larger lowercase relative to the h reads a touch more contemporary, where A's extra clearance above the o edges toward a borrowed grotesque proportion."},
+    "counters": {"winner": "B", "evidence": "At 17px B's o counters carry more open white and hold a rounder shape, while A's flatten slightly at the bowl top and bottom; the n shoulder-to-stem gap is also a shade clearer in B. Marginal."},
+    "evenness": {"winner": "B", "evidence": "o/n ink ratio 1.067 vs 1.071 with lower variance across the six cells; A's o bowl arcs read marginally heavier than its n stems at both sizes."}
+  },
+  "pres-036": {
+    "presence": {"winner": "B", "evidence": "B's n and o reach nearer the H cap height in 48px hoonnooh, so the string reads as one confident block; A's lowercase drops away from the caps and the line looks less filled."},
+    "deliberate": {"winner": "B", "evidence": "The tall lowercase in B is a deliberate modern screen proportion, while A's shorter n/o under a long h ascender is the familiar older-grotesque setting."},
+    "counters": {"winner": "B", "evidence": "At 17px B's o counters are measurably more open and stay distinctly round in both polarities, while A's o counters shrink toward a flattened slit and the n arch crowds the stem."},
+    "evenness": {"winner": "B", "evidence": "o/n color ratio 1.064 vs 1.071 at 48px and the lowest string-wide variance at 17px; A's tighter bowl makes the o's top and bottom curves the darkest points in the line."}
+  },
+  "pres-038": {
+    "presence": {"winner": "B", "evidence": "Very close, but B's o and n sit a fraction taller against the h ascender at 48px, giving marginally more mass on the line than A."},
+    "deliberate": {"winner": "B", "evidence": "Marginal; B's slightly fuller lowercase-to-ascender ratio in hoonnooh leans a touch more toward a current screen display face than A's."},
+    "counters": {"winner": "B", "evidence": "At 17px the o counters land on the same pixel count, but B's carry more open white at the antialiased rim and stay rounder; at 48px B's o counters are clearly the larger, less pinched shapes. Marginal at the small size."},
+    "evenness": {"winner": "B", "evidence": "o/n ratio 1.064 vs 1.067 and lower per-glyph variance at 17px dark; A's o bowl turns are a hair heavier relative to its n stems, though the difference is slight."}
+  }
+}

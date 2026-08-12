@@ -1,0 +1,12 @@
+{
+  "glyph": "Z",
+  "codepoint": "U+005A",
+  "width": 0.58,
+  "spacing": {"left": "open", "right": "open"},
+  "strokes": [
+    {"kind": "bar", "path": [["0.02", "CAP - BAR/2"], ["W - 0.02", "CAP - BAR/2"]]},
+    {"kind": "diagonal", "path": [["W - 0.09", "CAP - BAR/2"], ["0.09", "BAR/2"]],
+     "junction": ["start", "end"]},
+    {"kind": "bar", "path": [["0.02", "BAR/2"], ["W - 0.02", "BAR/2"]]}
+  ]
+}

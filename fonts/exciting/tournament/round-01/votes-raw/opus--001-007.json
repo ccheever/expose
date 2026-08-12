@@ -1,0 +1,26 @@
+{
+  "pres-001": {
+    "presence": {"winner": "B", "evidence": "At 48px B's H and n stems are roughly half again as thick and the O bowls read as solid black masses, while A's HOOnnooOH looks like a UI text weight enlarged."},
+    "deliberate": {"winner": "B", "evidence": "A's 48px H/O sit at an unremarkable semibold that reads as the body face pressed into service; B commits to a true display black in the O bowls and n stems, which reads as a deliberate display pick."},
+    "counters": {"winner": "A", "evidence": "At 17px A's O and o hold clearly open white cores while B's lowercase o collapses to a ~9px speck and the nn pair bridges into a single dark block."},
+    "evenness": {"winner": "A", "evidence": "B's cap H runs far darker than its lowercase o (.65 vs .45 ink) and its white channels pinch to 1px at the n shoulder/stem join and between nn; A's letters stay in a narrow range and never pinch below 3px."}
+  },
+  "pres-003": {
+    "presence": {"winner": "B", "evidence": "B's O bowls and n stems still carry visibly more mass at 48px (.53 vs .46 ink); A's H stems read thinner against the same cap height."},
+    "deliberate": {"winner": "A", "evidence": "A's flat-sided superelliptical O and tall x-height in the nno cluster read as contemporary screen display, where B's compact oval O with a small counter and short lowercase reads as a mid-century grotesque; marginal."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counter holds about twice B's white area and A's OO keep distinct centers where B's oo grey over into dots."},
+    "evenness": {"winner": "A", "evidence": "B's cap H (.651) against its lowercase o (.452) is a large color mismatch and B pinches to a 1px white channel at the n/n gap; A's per-letter spread across HOOnnooOH is lower (.086 vs .115)."}
+  },
+  "pres-005": {
+    "presence": {"winner": "B", "evidence": "B is still the blacker of the two at 48px (.53 vs .49 ink), its O bowls and n stems massing harder at a glance; margin is smaller than the counters gap but real."},
+    "deliberate": {"winner": "A", "evidence": "A's squared n shoulders and flat-sided O with a large x-height read as a designed-for-screen display bold; B's oval O, tight fit and short lowercase read borrowed from the classic grotesque era."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o keeps an open counter and the n arches stay separated from their stems, while B's oo and nn fuse into two dark blocks with near-closed counters."},
+    "evenness": {"winner": "A", "evidence": "A's narrowest white channel anywhere in the string is 5px versus B's 1px pinch at the n-shoulder join and nn gap, and B's H is much darker than its o."}
+  },
+  "pres-007": {
+    "presence": {"winner": "A", "evidence": "At effectively matched darkness A's taller x-height and wider set in nnoonn make it fill the line more assertively, where B's lowercase sits short and its nno cluster fuses into a lump; marginal."},
+    "deliberate": {"winner": "A", "evidence": "A pairs display mass with a contemporary skeleton — superelliptical O, square n shoulders, open apertures — while B's small x-height and tight oval O read as a period heavy grotesque."},
+    "counters": {"winner": "A", "evidence": "Marginal at the caps, where the O counters are now near-equal, but A's lowercase o keeps a larger counter and A's n arch-to-stem gap holds 2px at 17px where B's closes to 1px."},
+    "evenness": {"winner": "A", "evidence": "A's letter color range across HOOnnooOH is tighter (.627 H to .510 o) than B's (.651 to .452), and A has no white channel narrower than 3px against B's 1px pinch at the nn junction."}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "pres-008": {
+    "presence": {"winner": "A", "evidence": "A's n stems run ~0.36 of x-height vs B's ~0.29 and the O/o bowls are visibly fatter at 48px, so the whole string sits heavier on the page."},
+    "deliberate": {"winner": "B", "evidence": "B's o and O are flat-sided superellipses with squared n shoulders — drawn-for-product; A's perfectly circular O with slit counters reads as a stock mid-century ultra-bold."},
+    "counters": {"winner": "B", "evidence": "At 17px A's lowercase o counter collapses to a grey dot and goes nearly solid in white-on-black, while B's o and both O's still show clean white holes."},
+    "evenness": {"winner": "B", "evidence": "In A the 'oo' pair reads as darker blobs than the neighbouring n's and the shoulder-to-stem join thickens; B holds the same color from n through o."}
+  },
+  "pres-010": {
+    "presence": {"winner": "A", "evidence": "Marginal: stems are identical, but A's o and O bowls carry slightly more black, so the 'oo' center of the string reads a touch heavier at 48px."},
+    "deliberate": {"winner": "B", "evidence": "Marginal: B's rounder, fuller O/o counters look like a deliberately opened-up heavy grotesque, where A's slightly pinched bowls read as an older squeezed ultra-bold."},
+    "counters": {"winner": "B", "evidence": "At 17px B's lowercase o counter is a clean white hole while A's is a half-filled grey dot; the uppercase O counters are also a shade larger in B."},
+    "evenness": {"winner": "B", "evidence": "Marginal: A's 'oo' reads slightly darker than the flanking n's; in B the o and n hold the same color across nnoonn."}
+  },
+  "pres-012": {
+    "presence": {"winner": "A", "evidence": "Same stem width in both, but A's tighter O and o bowls put more black in the round letters, so HOOnnoOH reads denser at 48px."},
+    "deliberate": {"winner": "B", "evidence": "B's O and o keep an openly drawn, near-rectangular counter at full weight — the contemporary signature; A's narrowed slit counters read as borrowed ultra-bold display."},
+    "counters": {"winner": "B", "evidence": "At 17px B's o counter is a distinct white square versus A's near-plugged smudge, and B's O counters stay clearly open in both polarities."},
+    "evenness": {"winner": "B", "evidence": "A shows dark clots at the o bowl and where the n shoulder meets the stem; B's nnoonn keeps a uniform grey value end to end."}
+  },
+  "pres-014": {
+    "presence": {"winner": "A", "evidence": "A's round letters are markedly denser — the o and O bowls are nearly filled, giving the string the heaviest overall mass at 48px despite identical stems."},
+    "deliberate": {"winner": "B", "evidence": "B's generously open O/o counters at unchanged stem weight look engineered for a new product; A's choked bowls read as a squeezed older headline face."},
+    "counters": {"winner": "B", "evidence": "The clearest gap of the set: at 17px A's lowercase o counter is essentially gone (solid in white-on-black) while B's o and O hold bright, distinct openings."},
+    "evenness": {"winner": "B", "evidence": "In A the 'oo' pair is a pair of dark blobs against lighter n's and the shoulder joins clog; B keeps o, n, and H at the same weight with clean joins."}
+  }
+}

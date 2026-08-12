@@ -1,0 +1,9 @@
+{
+  "glyph": "hyphen",
+  "codepoint": "U+002D",
+  "width": 0.34,
+  "spacing": {"left": "open", "right": "open"},
+  "strokes": [
+    {"kind": "bar", "path": [["0.02", "CAP * 0.32"], ["W - 0.02", "CAP * 0.32"]]}
+  ]
+}

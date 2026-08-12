@@ -1,0 +1,361 @@
+# LLP 0164: Exciting Build Runbook
+
+**Type:** Plan
+**Status:** Draft
+**Systems:** Typography, Build Tooling
+**Author:** Charlie Cheever / Claude
+**Date:** 2026-08-12
+**Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0096, LLP 0158, LLP 0159, LLP 0160
+
+## Provenance
+
+**Exciting is original drawing.** It is inspired by Susan Kare's Chicago and
+derived from nothing — no Chicago outlines, no Charcoal, no ChicagoFLF, no
+autotraced screenshots, no "temporary" derived starting point. It carries **no
+derivation claim** and must not acquire one by accident. Per
+[LLP 0158](./0158-derived-typeface-attribution.principle.md), inspiration is a
+different and lesser claim than derivation, and the distinction is stated
+wherever Exciting is described.
+
+The design brief is [LLP 0159](./0159-exciting-display-typeface.rfc.md); the
+evaluation method is [LLP 0160](./0160-parametric-type-design-and-tournament-evaluation.plan.md);
+this document is the process.
+
+## Summary
+
+**Method: hybrid — parametric construction first, designer refinement second.**
+
+Stage 1 builds a complete Latin alphabet by skeleton-and-stroke construction,
+using LLP 0160's knob layer and tournament to converge the global parameters.
+Stage 2 hands that alphabet to Nico or a type designer for the refinement pass.
+Stage 3 is production.
+
+The reason for this order: parametric construction is unusually well suited to
+Exciting specifically — heavy, near-monolinear, geometric faces are what
+skeleton-and-stroke does well, and it falls apart on subtle text faces. It gets a
+complete, consistent, judgeable alphabet on screen fast. What it cannot do is the
+last 20%: the optical corrections that make heavy type breathe, the curve quality
+that separates competent from good, and the handful of glyphs that carry the
+face's character. That is what the designer stage is for, and pretending
+otherwise is the main way this project produces something mediocre.
+
+## Relationship to LLP 0160
+
+LLP 0160 is the parent. This document borrows its machinery and adds only what
+an original display face needs that a derived text face does not.
+
+| From LLP 0160 | Status here |
+|---|---|
+| Blinded pairwise judging, never absolute ratings | Reused unchanged |
+| Both presentation orders shown; disagreement measures position bias | Reused unchanged |
+| Bradley-Terry aggregation | Reused unchanged |
+| Models judge every round; owner reviews at checkpoints | Reused unchanged |
+| Hard gates run *before* anything consumes judgment | Reused, with a different gate set — see Part 4 |
+| Render through the **shipping** rasterizer | Reused, at a different size ladder (display sizes) |
+| Calibrate the tournament before it decides anything | Reused unchanged |
+| Coordinate ascent over knobs, decisions recorded | Reused unchanged |
+| "Do not generate. Optimize." | **Reused, but the substrate differs** — see below |
+| Anchor against the upstream we derive from | **Does not transfer.** There is no upstream — see Part 5 |
+
+### The substrate differs
+
+For Exposure Sans, "optimize, don't generate" means transforming Inter's
+existing outlines. Here there are no existing outlines, so the parametric layer
+generates them — but from a **skeleton the parameters define**, not from a model
+emitting Bézier control points. LLP 0160's central objection still holds and is
+still what shapes the method: a typeface is a system of repeated parts, and
+anything that draws each glyph independently produces a set of letters rather
+than a font. Skeleton-and-stroke construction guarantees the systemic property
+by construction — every stem is the same width because one parameter sets them
+all.
+
+## Part 1 — Layout
+
+```
+fonts/exciting/
+  skeletons/<glyph>.json          # stroke skeletons, the authored source
+  config/build-config.json        # global parameters, size ladder, inventory
+  candidates/<id>.json            # knob specs
+  build/                          # generated UFO + binaries (gitignored)
+  harness/<id>/                   # rendered grids (gitignored)
+  tournament/round-NN/            # ballots and results
+  decisions.md                    # frozen-knob log
+  handoff/                        # Stage 2 package
+  README.md                       # leads with the no-derivation statement
+
+scripts/fonts/exciting/
+  expand.py                       # skeleton + profile -> UFO contours
+  build_exciting.py               # UFO -> variable/static binaries
+  gates.py                        # the Exciting gate set
+  provenance.py                   # asserts no third-party font data in inputs
+```
+
+## Part 2 — Stage 1: parametric construction
+
+### 2.1 The skeleton format
+
+One JSON file per glyph. A skeleton is a set of strokes in em-normalized
+coordinates, each carrying enough structure for the expander to know how to
+treat it:
+
+```json
+{
+  "glyph": "n",
+  "strokes": [
+    {"kind": "stem", "path": [[0.10, 0.00], [0.10, 0.58]]},
+    {"kind": "shoulder", "path": [[0.10, 0.44], [0.30, 0.60], [0.50, 0.44]],
+     "curve": "superellipse"},
+    {"kind": "stem", "path": [[0.50, 0.00], [0.50, 0.44]]}
+  ],
+  "terminals": {"cut": "horizontal"}
+}
+```
+
+`kind` matters: stems, bars, shoulders, bowls, and diagonals each get different
+width treatment and different optical correction. A skeleton that says only
+"here is a line" throws away the information the expander needs.
+
+### 2.2 The stroke profile and expansion
+
+`expand.py` turns skeletons into filled contours: offset each stroke by the
+profile width, cap the terminals, then boolean-union the result into a single
+outline per glyph.
+
+**Expansion is the hard engineering in this project, and it is worth saying so
+plainly.** Offsetting a Bézier is not exactly representable as a Bézier, so the
+practical approach is flatten-at-high-resolution → offset → refit, then clean up.
+`beziers` is already in `scripts/fonts/requirements.txt`; boolean union needs
+`booleanOperations` or equivalent. Self-intersections at joins are the
+characteristic failure and are why they get a dedicated gate.
+
+### 2.3 Optical corrections — applied after expansion, non-negotiable
+
+A geometrically correct heavy face looks wrong. These corrections are what make
+it look right, and they are the reason "just expand the skeleton" is not a
+finished font:
+
+| Correction | Why |
+|---|---|
+| **Overshoot** on round extrema, ~1.5% of cap height | Circles read optically small against flats. Chicago's bitmap had none because it could not; the outline version inherited that as a visible error |
+| **Horizontal bars thinner than vertical stems**, ~5–8% | The eye reads equal-measure horizontals as heavier |
+| **Joint relief** where stems meet bowls and diagonals | At this weight junctions clog into blobs |
+| **Diagonal junction narrowing** on `v w x y k A V W X Y K` | Two strokes meeting at an angle accumulate more ink than either alone |
+| **Narrowed middles** on `m w` | Prevents the centre going dark |
+
+### 2.4 The control set — build these four first
+
+`H O n o` fixes almost every global parameter at once: stem width, round shape,
+cap height, x-height, and both spacing defaults. Get them right and the rest of
+the alphabet is comparatively mechanical; get them wrong and every later glyph
+inherits the error.
+
+Proof strings, in order: `nnoonn` and `HHOO` for rhythm, then `adhesion` for
+lowercase spacing, then `HAMBURGEFONTSIV` for caps.
+
+**Run the first tournament rounds on the control set alone.** Converging the
+global knobs on four glyphs is far cheaper than on two hundred, and those four
+carry the decisions.
+
+### 2.5 Knobs
+
+Exciting's knob set differs from Exposure Sans's because it is skeleton mode:
+
+| Knob | Range | Notes |
+|---|---|---|
+| `stroke_width` | 0.14–0.20 em | The master weight. Everything else is relative to it |
+| `bar_ratio` | 0.90–0.96 | Horizontal:vertical stroke ratio |
+| `squareness` | 2.4–3.2 | Superellipse exponent for rounds. The Chicago-adjacent quality, and also the crispness lever |
+| `counter_size` | 0.85–1.05 | Inner shape scale. Trades density against 17px legibility |
+| `x_height` | 0.55–0.59 em | High, unlike Exposure Sans — display faces want to fill the box |
+| `cap_height` | **0.7275 em** | Frozen: matches Exposure Sans so the two can share a layout (LLP 0159) |
+| `overshoot` | 8–18 /1000 | Higher than a text face wants |
+| `joint_relief` | 0–24 /1000 | Matters most here of any Expose face |
+| `terminal_angle` | 0–12° | 0 = horizontal cut, the Chicago-adjacent default |
+| `sidebearing` | 0.90–1.15 | Antialiasing needs more air than a 1-bit grid did |
+| `width` | 0.92–1.12 | Overall advance scale |
+
+Knob order for coordinate ascent: `stroke_width` → `squareness` → `counter_size`
+→ `x_height` → `sidebearing` → the rest.
+
+### 2.6 Glyph build order
+
+1. **Control set** — `H O n o`
+2. **Stems and ascenders** — `l i t f j`
+3. **Stem + bowl** — `b d p q`
+4. **The hard curves** — `c e a s g`
+5. **Remaining lowercase** — `m u r h k v w x y z`
+6. **Caps** — flats `E F L T I`, rounds `C D G Q`, diagonals `A V W X Y K M N Z`, then `B P R S J U`
+7. **Digits** — first-class, see below
+8. **Punctuation, currency, arrows**
+
+**Digits are not step 7 in importance.** The lock-screen clock is the most likely
+home for this face, so tabular figures sharing one advance width and a
+vertically-centred colon are launch requirements. Build them immediately after
+the control set if the clock is confirmed as a use site.
+
+## Part 3 — Harness
+
+Same shipping rasterizer, same determinism requirement, different ladder.
+Exciting's floor is 17px, so render **17, 20, 24, 32, 48, 64, 96 px**, both
+polarities. Below 17px is not tested because it is not supported.
+
+Specimens are display-shaped: short strings, alert copy, a lock-screen clock, a
+boot screen, a dialog with one primary action. Not paragraphs.
+
+## Part 4 — Gates
+
+The Exposure Sans gate set does not transfer wholesale — three change and one is
+new:
+
+| Gate | Change from LLP 0096 |
+|---|---|
+| Attribution | **Replaced by the provenance gate** — see below |
+| Coverage | Compare against the declared inventory in `build-config.json`, not against an upstream |
+| Contour integrity | **Load-bearing here.** Self-intersection after boolean union is the characteristic stroke-expansion failure |
+| Counter area floor | **New.** Measured at 17px through the shipping rasterizer. Heavy display faces clog; this is the gate that catches it |
+| Stem consistency | Unchanged, and matters more — a monolinear face with drifting stems has no excuse |
+| Tabular stability | Unchanged |
+| Interpolation | Applies once a second weight exists |
+| fontbakery | Unchanged |
+
+### The provenance gate
+
+`scripts/fonts/exciting/provenance.py`, run in CI: assert that no third-party
+font binary appears anywhere in Exciting's build inputs, and that
+`fonts/exciting/` contains no font files other than its own output.
+
+This is the mechanical counterpart of LLP 0158's attribution check. There, the
+build fails if credit is *missing*; here, it fails if derived material is
+*present*. A legal firewall that exists only as prose in an RFC is a firewall
+that erodes the first time someone is in a hurry.
+
+## Part 5 — Tournament
+
+### The anchor problem, and a deliberate choice
+
+Exposure Sans anchors against the upstream it derives from. Exciting has no
+upstream, so the anchor set must be constructed — and the obvious candidate is
+the wrong one.
+
+**Chicago is deliberately excluded from the anchor set.** Including it would
+train the tournament to reward similarity to Chicago, which is precisely the
+failure mode LLP 0159 rejects: a font that reads as a Macintosh tribute rather
+than as Expose's voice. Chicago is a reference for study and measurement, on a
+designer's machine, never in the repo and never in a ballot.
+
+Anchors instead:
+
+- **Inter Black** — already in the tree, a competent contemporary heavy grotesque
+- **One or two OFL heavy display faces** — Archivo Black is the leading candidate;
+  confirm license and suitability before adopting
+- **SF Pro Display Black** — system font, rendered for comparison only
+- **One deliberately degraded candidate** — the attention check
+
+Anchor rule: a candidate that loses to every anchor is rejected. Unlike Exposure
+Sans there is no single must-beat baseline, because there is no upstream we are
+claiming to improve on.
+
+### The questions
+
+Decomposed and perceptual, as in LLP 0160, but asking about presence rather than
+absence:
+
+- *"At 20px, which reads as more confident at a glance?"*
+- *"Which looks like a typeface someone chose deliberately, rather than one
+  borrowed from another era?"*
+- *"In which do the counters stay open and distinct?"*
+- *"Which has more even weight across the string — no dark spots at the joins?"*
+
+The second is the costume check and is the one to watch. If candidates keep
+winning it by getting *less* Chicago-like, that is real information about the
+brief, and it should go back to LLP 0159 rather than being optimized around.
+
+## Part 6 — Stage 2: designer handoff
+
+### When
+
+When the parametric alphabet passes all gates, has frozen global knobs recorded
+in `decisions.md`, and has cleared an owner checkpoint. Not before — handing a
+designer an unconverged alphabet wastes the expensive stage on decisions the
+cheap stage can make.
+
+### The handoff package
+
+`fonts/exciting/handoff/`:
+
+1. **The UFO** — full parametric output, all glyphs
+2. **Skeleton source and frozen knob values** — so any change can be diffed
+   against what generated it
+3. **Specimen sheets** across the display ladder, both polarities
+4. **The tournament record** — what was tried, what won, and why
+5. **LLP 0159** — brief, keep/fix/reject lists, the legal firewall
+6. **A written list of known-weak glyphs** — an honest one. `s`, `g`, `a`, and
+   the diagonals are the usual suspects for parametric construction
+
+### The source-of-truth handover
+
+**At handoff, the designer's UFO becomes the source of truth and the skeleton
+source becomes historical.** Decide this now, in writing, because the
+alternative — trying to keep skeletons and hand-edited outlines in sync —
+produces a two-headed source where every regeneration silently discards
+handwork.
+
+The cost is real and worth naming: after handoff, a new weight cannot simply be
+generated from the skeletons. If a second weight is wanted, either generate it
+*before* handoff or accept that it becomes designer work too.
+
+### Division of labour after handoff
+
+| Designer owns | Stays parametric / engineering |
+|---|---|
+| Curve quality and tangent continuity | Build pipeline and gates |
+| Optical corrections the expander cannot do | Rasterizer behavior |
+| Spacing and kerning polish | Tabular metrics enforcement |
+| The signature glyphs — `g y k w Q R G & @` | Size-floor enforcement in the design system |
+| The final judgment on whether it reads as a costume | Provenance gate |
+
+## Part 7 — Stage 3: production
+
+1. **Spacing and kerning** — spacing designed for antialiasing, not a one-pixel
+   gap. Round-flat pairs need the most attention.
+2. **Digits** — tabular by default, centred colon, no advance shift across the
+   pairs in `build-config.json`.
+3. **Size floor** — enforced in the design system, not by hoping. Exciting below
+   17px should be a lint error, not a judgment call.
+4. **Compositor integration** — registered as the display face per LLP 0006, with
+   the rationed use-site list from LLP 0159. If it starts appearing on list
+   titles, that is a bug in the design system.
+5. **Bitmap strike prototype** — the optional `EBDT`/`EBLC` strike at one or two
+   exact pixel sizes for boot and recovery. Prototype only after the outline
+   face has a shape worth sampling. This is the one form of Chicago homage that
+   is actually faithful, and it is also the simplest text path available before
+   a real text stack exists.
+
+## Definition of done
+
+**Stage 1 done:** complete Latin alphabet, all gates passing, global knobs frozen
+and recorded, owner checkpoint cleared, handoff package assembled.
+
+**Stage 2 done:** designer pass complete, UFO is source of truth, re-gated,
+re-judged against the same anchors, owner accepted.
+
+**v1 done:** one weight, ~200 glyphs, tabular digits, 17px floor enforced,
+integrated at the rationed use sites, and it does not read as a costume.
+
+## Risks
+
+1. **Stroke expansion is harder than it looks.** Self-intersection cleanup at
+   joins is the classic time sink. Mitigated by building the control set first —
+   if expansion cannot produce a clean `n` and `o`, that is known within days
+   rather than after two hundred glyphs.
+2. **The parametric alphabet may be good enough to ship, and it won't be.**
+   Skipping Stage 2 because Stage 1 looks fine on a screenshot is the most likely
+   way this ends up mediocre. The owner checkpoint before handoff should
+   explicitly ask whether the designer stage is still funded.
+3. **Designer availability gates Stage 2.** If Nico is unavailable and no
+   designer is commissioned, the honest options are to wait or to ship Exposure
+   Sans Black at display sizes as a placeholder — not to declare Stage 1 finished.
+4. **Homage curdles.** Watched by the costume question in every round, and by a
+   willingness to move further from Chicago whenever the two goals conflict.
+5. **The two faces may fight.** Review Exciting and Exposure Sans together in
+   real layouts from the first control-set round, not at the end.

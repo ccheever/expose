@@ -1,0 +1,14 @@
+{
+  "glyph": "colon",
+  "codepoint": "U+003A",
+  "width": "SW * 1.3",
+  "spacing": {"left": "flat", "right": "flat"},
+  "rings": [
+    {"kind": "ring", "filled": true,
+     "center": ["W/2", "CAP * 0.32"],
+     "rx": "SW/2 * 0.95", "ry": "SW/2 * 0.95"},
+    {"kind": "ring", "filled": true,
+     "center": ["W/2", "CAP * 0.68"],
+     "rx": "SW/2 * 0.95", "ry": "SW/2 * 0.95"}
+  ]
+}

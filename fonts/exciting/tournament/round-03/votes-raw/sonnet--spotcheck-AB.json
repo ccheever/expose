@@ -1,0 +1,20 @@
+{
+  "pres-008": {
+    "presence": {"winner": "A", "evidence": "A carries visibly more ink mass (bbox ink density 0.643 vs 0.582 in nnoonn at 48px), reading bolder and more confident at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B keeps a consistent counter-to-stroke ratio across weights while A's lowercase o nearly seals shut, the latter reading like a mechanically bolded weight rather than a purpose-tuned one."},
+    "counters": {"winner": "B", "evidence": "At 17px A's O and o counters shrink to small dark dots, while B's stay clearly round and legible in both polarities."},
+    "evenness": {"winner": "B", "evidence": "A's extra weight pools specifically in the round letters, creating a visibly darker patch against the rest of the string; B distributes weight more uniformly."}
+  },
+  "pres-030": {
+    "presence": {"winner": "A", "evidence": "A is slightly denser overall (ink density 0.501 vs 0.470 at 17px, 0.522 vs 0.504 at 48px), giving it marginally more visual weight."},
+    "deliberate": {"winner": "B", "evidence": "Every letterform is pixel-identical between A and B except the O/o counters, where B's cleaner, more open bowl reads as a deliberate optical correction rather than a raw bold."},
+    "counters": {"winner": "B", "evidence": "Pixel-diffing shows A's O and o interiors are measurably smaller than B's in every size and string tested; the effect is strongest in the lone lowercase o."},
+    "evenness": {"winner": "B", "evidence": "A's tighter counters concentrate extra ink right at the round letters, breaking the even rhythm that B holds across HOOnnoOH and nnoonn."}
+  },
+  "pres-034": {
+    "presence": {"winner": "A", "evidence": "A shows a small but consistent ink-density edge (0.490 vs 0.470 at 17px, 0.514 vs 0.504 at 48px), reading a touch bolder."},
+    "deliberate": {"winner": "B", "evidence": "With every other letterform identical, B's marginally larger, cleaner O/o counters signal a deliberate refinement rather than a stock heavy instance."},
+    "counters": {"winner": "B", "evidence": "Diff imaging confirms B's O and o stay measurably more open than A's at both sizes, most visible in the small o at 17px."},
+    "evenness": {"winner": "B", "evidence": "A's slightly tighter bowls create a faint local density bump versus B's more uniform stroke-to-counter balance across the string."}
+  }
+}

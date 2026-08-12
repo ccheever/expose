@@ -1,0 +1,14 @@
+{
+  "glyph": "i",
+  "codepoint": "U+0069",
+  "width": "SW",
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "XH"]]}
+  ],
+  "rings": [
+    {"kind": "ring", "filled": true,
+     "center": ["SW/2", "XH + 0.06 + SW/2"],
+     "rx": "SW/2", "ry": "SW/2"}
+  ]
+}

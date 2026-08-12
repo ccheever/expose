@@ -1,0 +1,26 @@
+{
+  "pres-016": {
+    "presence": {"winner": "A", "evidence": "A's stems run ~10px vs B's ~8px at 48px and the H/O sit on tight sidebearings, so the string lands as a solid black block; B's HOOnnoOH reads at ordinary text weight."},
+    "deliberate": {"winner": "A", "evidence": "A's squared-off O counters and deliberately tight n-to-o fitting read as drawn for display; B's wide, thin round O and generic n shoulder are default-grotesk shapes."},
+    "counters": {"winner": "B", "evidence": "At 17px A's lowercase o counter is a 7px slit (and collapses to ~2px white-on-black) while B's holds 26px; at 48px the O counter is 334px in B vs 129px in A."},
+    "evenness": {"winner": "B", "evidence": "A's n shoulder-to-stem join and o bowl fill in (lowercase ink density 0.80 vs B's 0.71), giving dark knots at the joins; B's weight stays flat across nnoonn."}
+  },
+  "pres-018": {
+    "presence": {"winner": "A", "evidence": "A carries ~10px stems against B's ~8px at 48px, so the O and doubled nn read as a continuous mass; B's same string looks like body copy scaled up."},
+    "deliberate": {"winner": "A", "evidence": "A's flat-sided O and compressed n set on tight sidebearings look specified for a hero line; B's open circular O and loose fit are stock grotesk defaults."},
+    "counters": {"winner": "B", "evidence": "B's 48px o counter measures 162px against A's 42px, and at 17px A's o hole is 7px versus B's 26px, nearly closing in the light polarity."},
+    "evenness": {"winner": "B", "evidence": "A darkens where the n shoulder meets the stem and around the o bowl (density 0.80 vs 0.71); B's HOOnnoOH shows no heavier patch between O and n."}
+  },
+  "pres-020": {
+    "presence": {"winner": "B", "evidence": "Marginal: caps are identical at 35px but B's o and n stand a pixel taller in the light polarity (28 vs 27), so the lowercase run fills more of the H band."},
+    "deliberate": {"winner": "B", "evidence": "Marginal: B's slightly higher lowercase against the same H reads as the contemporary display proportion; A's shorter n/o beside full-height caps is the more traditional setting."},
+    "counters": {"winner": "B", "evidence": "Marginal but consistent: B's o counter is 22px vs A's 21px at 17px and 145px vs 139px at 48px, in both polarities."},
+    "evenness": {"winner": "B", "evidence": "Marginal: at identical 8px stems B's taller o bowl and n shoulder leave more clearance at the join, so A's nn shows the slightly denser corner."}
+  },
+  "pres-022": {
+    "presence": {"winner": "B", "evidence": "Against the same 35px H, B's n and o measure 28px to A's 27px, so nnoonn occupies more of the line and reads larger at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's fuller lowercase against unchanged caps is the modern display proportion; A's shorter n/o next to tall H/O reads as an older text-face relationship."},
+    "counters": {"winner": "B", "evidence": "At 17px B's o counter holds 24px vs A's 21px, and at 48px it is 151px vs 139px — B's bowl stays distinctly open at the small size."},
+    "evenness": {"winner": "B", "evidence": "Same stem weight in both, but B's taller o and n give the shoulder-to-stem join more room, so A shows the marginally darker knot inside nn."}
+  }
+}

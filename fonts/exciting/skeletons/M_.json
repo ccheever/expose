@@ -1,0 +1,14 @@
+{
+  "glyph": "M",
+  "codepoint": "U+004D",
+  "width": 0.82,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]},
+    {"kind": "diagonal", "path": [["SW/2", "CAP"], ["W/2", "CAP * 0.18"]],
+     "junction": ["start"], "width_scale": 0.93},
+    {"kind": "diagonal", "path": [["W - SW/2", "CAP"], ["W/2", "CAP * 0.18"]],
+     "junction": ["start"], "width_scale": 0.93},
+    {"kind": "stem", "path": [["W - SW/2", "0"], ["W - SW/2", "CAP"]]}
+  ]
+}

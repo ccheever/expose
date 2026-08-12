@@ -1,0 +1,92 @@
+{
+  "glyph": "question",
+  "codepoint": "U+003F",
+  "width": 0.5,
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW/2 + 0.01",
+          "CAP * 0.76"
+        ],
+        [
+          "W/2",
+          "CAP + OS - BAR/2"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "CAP * 0.72"
+        ],
+        [
+          "W/2",
+          "CAP + OS - BAR/2"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "CAP * 0.72"
+        ],
+        [
+          "W * 0.52",
+          "CAP * 0.46"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W * 0.52",
+          "CAP * 0.28"
+        ],
+        [
+          "W * 0.52",
+          "CAP * 0.48"
+        ]
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "filled": true,
+      "center": [
+        "W * 0.52",
+        "SW * 0.52"
+      ],
+      "rx": "SW/2 * 1.02",
+      "ry": "SW/2 * 1.02"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "pres-025": {
+    "presence": {"winner": "A", "evidence": "At 48px A's H and n stems run ~8px against B's ~6px on identical advance widths, so the HOOnnooH line reads as a denser, firmer black bar."},
+    "deliberate": {"winner": "B", "evidence": "A's 48px O and o counters collapse to narrow vertical slits, an over-inked fat-grotesque look, while B's open O/o and clean n shoulder read as a contemporary heavy display cut."},
+    "counters": {"winner": "B", "evidence": "At 17px dark B's o counters hold ~26px of white against A's ~12, and at 17px light A's o closes to a 9px pinhole while B's stays visibly ringed."},
+    "evenness": {"winner": "B", "evidence": "B's n aperture and o counter both measure 13px so the string keeps one color; A's o counter (8.5) is tighter than its own n aperture (9.0) and the oo pair fills into the darkest spot in the line."}
+  },
+  "pres-027": {
+    "presence": {"winner": "A", "evidence": "A's n and H stems measure ~9-10px versus B's ~6-7px at 48px, the heaviest setting of the pair, and the HOOnnooH row reads as a solid black slab."},
+    "deliberate": {"winner": "B", "evidence": "A's 48px light o shrinks to a 2.5px pinhole and its O counters become slits, weight pushed past what the skeleton supports; B's open O/o and clean n arch look like a heavy cut drawn on purpose."},
+    "counters": {"winner": "B", "evidence": "At 17px light A's o counters nearly vanish (4px of white, 1px inscribed) and read as filled dots, while B's hold ~13px; at 17px dark it is 26 vs 12."},
+    "evenness": {"winner": "B", "evidence": "B's n aperture and o counter both measure 13px, whereas A's o fills to a near-solid 22px band while its n aperture is still 5px, so the oo pair punches as a dark blot and the n shoulder-to-stem joins thicken."}
+  },
+  "pres-029": {
+    "presence": {"winner": "A", "evidence": "Marginal but consistent: A's n and H stems run ~8px against B's ~7px at 48px on the same advance width, so A's HOOnnooH sits a shade blacker and more planted."},
+    "deliberate": {"winner": "A", "evidence": "A carries the extra mass without damage - its O and o counters stay open and the n shoulder-to-stem join stays clean - reading as a display weight tuned on purpose, while B is a half-step lighter and closer to a generic bold."},
+    "counters": {"winner": "B", "evidence": "Marginal: at 17px dark B's o counters hold ~24px of white against A's ~18 and its O counters in HOOnnooH run 43 vs 37, though at 17px light the two o's are a dead tie."},
+    "evenness": {"winner": "B", "evidence": "Marginal: A's o fills to a 19px solid band at 48px light against B's 10px, and A's o counter (8) falls below its own n aperture (9), so A's oo pair sits slightly darker than its n's."}
+  },
+  "pres-031": {
+    "presence": {"winner": "A", "evidence": "At 48px A's n stems measure ~8px and its light-polarity stems ~9.5px against B's 7-8px on identical widths, so the HOOnnooH line reads distinctly blacker."},
+    "deliberate": {"winner": "B", "evidence": "A's 17px light o closes to a 9px pinhole and its 48px O counters narrow to slits, a low-resolution over-inked look, while B keeps O, o and the n arch legible as a modern heavy cut."},
+    "counters": {"winner": "B", "evidence": "At 17px dark B's o counters hold ~24px of white versus A's ~12 and its O counters 43 vs 32; at 17px light A's o shrinks to 9px with a 1.4px inscribed circle while B's holds 12px."},
+    "evenness": {"winner": "B", "evidence": "B's n aperture (11) and o counter (11) match at 48px dark so color stays even, while A's o counter (8.5) runs tighter than its n aperture (9.0) and fills to a 19px solid band at 48px light."}
+  }
+}

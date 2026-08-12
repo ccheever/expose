@@ -1,0 +1,10 @@
+{
+  "glyph": "t",
+  "codepoint": "U+0074",
+  "width": 0.42,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["0.19", "0"], ["0.19", "XH + 0.13"]]},
+    {"kind": "bar", "path": [["0", "XH - BAR/2"], ["W", "XH - BAR/2"]]}
+  ]
+}

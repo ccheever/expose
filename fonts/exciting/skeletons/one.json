@@ -1,0 +1,11 @@
+{
+  "glyph": "one",
+  "codepoint": "U+0031",
+  "width": 0.6,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["W * 0.54", "0"], ["W * 0.54", "CAP"]]},
+    {"kind": "diagonal", "path": [["W * 0.54", "CAP"], ["W * 0.24", "CAP * 0.74"]],
+     "junction": ["start"]}
+  ]
+}

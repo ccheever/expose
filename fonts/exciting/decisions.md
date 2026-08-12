@@ -1,0 +1,141 @@
+# Exciting — Decision Log
+
+Every frozen knob lands here with the evidence that froze it: the ladder that
+was run, what won, against which anchors, and the vote margins. "The optimizer
+converged there" is not a rationale (LLP 0160). Newest entries at the top.
+
+Format:
+
+```
+## <knob> = <value> — <date>
+Ladder: <points tried>
+Result: <winner, margins, judge agreement, anchor outcomes>
+Rationale: <one paragraph>
+```
+
+## stroke_width = 0.17 — 2026-08-12 (round-01)
+
+Ladder: 0.14, 0.155, 0.17, 0.185, 0.20 (all other knobs at defaults), control
+set `H O n o`, judged on nnoonn + HOOnnoOH at 17/48px, both polarities.
+Anchors: Inter Black (opsz 32, instanced from vendored InterVariable) and a
+degraded candidate (0.20 stroke + 0.85 counters + tight fit + no relief).
+Judges: Opus 5 (primary) and Sonnet 5 (secondary), 320 votes, blinded pairs,
+both orders.
+
+Result: sw170 wins overall Bradley-Terry (0.208 vs sw155 0.193, sw140 0.179,
+sw185 0.149, Inter Black 0.112, sw200 0.099, degraded 0.061). Per-question:
+*presence* ranks monotonically with weight (sw200 first); *counters* and
+*evenness* monotonically against it (sw140 first); *deliberate* — the costume
+check and the question that balances mass against control — picks sw170
+clearly (0.354 vs sw155 0.246). Calibration passed: degraded ranked last
+overall and below all real candidates for both judges; judge agreement 78.7%;
+position-bias disagreement 16.9% (moderate — acceptable, keep watching).
+Four of five candidates beat the Inter Black anchor outright.
+
+Caveat recorded honestly: sw155 edged sw170 head-to-head 9–7. The freeze
+follows overall strength plus the deliberate question, which is the round's
+design-relevant signal; if later rounds show 17px counters failing the gate,
+0.155 is the recorded fallback.
+
+Rationale: 0.17 em is the point where the face is unmistakably a display
+black (beats every lighter candidate on presence) while counters and joins
+remain controlled (beats every heavier candidate on counters and evenness).
+An interior ladder point, so the range needs no extension.
+
+## squareness = 3.2 — 2026-08-12 (round-02)
+
+Ladder: 2.4, 2.6, 2.8, 3.0, 3.2 at frozen stroke_width 0.17, control set,
+same anchors/judges/protocol as round-01. 320 votes.
+
+Result: monotonic in squareness — sq320 wins overall (0.318 vs sq300 0.191,
+sq280 0.163, sq260 0.125, Inter Black 0.078, degraded 0.065, sq240 0.059).
+sq320 wins *deliberate* (0.591) and — physically interesting — *counters*
+(0.594): at this weight the squarer superellipse carries counter area into
+its corners, so squarer is also the more open and legible shape. *Evenness*
+mildly favors the middle (sq280) but by small margins. Both judges rank sq320
+first independently.
+
+Caveats recorded: (1) the winner sits at the declared range maximum; the
+trend was monotonic, so a probe beyond 3.2 would need an owner range
+extension — deliberately not done, both because LLP 0160 bounds the search
+and because squarer-still approaches the rounded-rectangle/pixel-costume
+territory LLP 0159 rejects. (2) Opus's overall ordering placed the degraded
+anchor above sq240 (the thinnest+roundest candidate) — a partial attention-
+check miss; the round verdict is identical using Sonnet's votes alone, so the
+result stands with this noted. (3) Position-bias disagreement 26.9%, up from
+round-01's 16.9% — expected for subtler pairs, watch it.
+
+Rationale: squareness is the crispness lever and the Chicago-adjacent
+quality; the tournament says the flattest-allowed rounds read as the most
+deliberate AND keep the most open counters at 17px. 3.2 it is.
+
+## counter_size = 1.05 — 2026-08-12 (round-03)
+
+Ladder: 0.85, 0.90, 0.95, 1.00, 1.05 at frozen stroke_width 0.17 and
+squareness 3.2. Control set, same anchors.
+
+Protocol adaptation, recorded: full Opus panel (160 votes, both orders); the
+Sonnet secondary ran as a 6-presentation spot-check on the decision-relevant
+pairs (cs105 vs cs100, cs095, anchor; both orders) rather than the full 40 —
+justified because the Opus-only margin was the largest of any round
+(log-strength span 4.9) and could not plausibly be flipped.
+
+Result: cs105 wins overwhelmingly (0.490 vs cs100 0.236, cs095 0.126, cs090
+0.076, cs085 0.055; both anchors far below). Per-question: *deliberate*,
+*counters*, and *evenness* all pick cs105 at 0.864; only raw *presence*
+favors the smallest counters (more black = more mass, as in every round).
+Sonnet spot-check agreed with Opus on deliberate/counters/evenness for every
+checked pair in both presentation orders. Owner-eye check: at CS 1.05 the
+rings still read fully heavy; at 0.85 the O is a compressed slit.
+
+Endpoint win, same note as squareness: counter_size only scales ring
+counters (O o b d p q). Beyond 1.05 the ring stroke thins below the stem
+weight and the face stops being monolinear, so the range cap is a design
+constraint, not an arbitrary bound. No extension sought.
+
+## x_height = 0.59 — 2026-08-12 (round-04)
+
+Ladder: 0.55, 0.56, 0.57, 0.58, 0.59 at frozen stroke 0.17 / squareness 3.2 /
+counters 1.05. Full Opus panel (160 votes, both orders) + Sonnet spot-check
+on the deciding pairs in both orders (same adapted protocol as round-03).
+
+Result: xh590 dominates — 0.676 overall vs xh580 0.165, xh570 0.081; the
+largest span of any round (7.7). Taller lowercase wins presence AND counters
+AND the costume check simultaneously: judges consistently read the short-
+lowercase candidates as "mid-century grotesque proportion" and the tall one
+as drawn-for-screen, and the taller o bowl physically holds more counter at
+the same stroke. Sonnet spot-check unanimous in both orders. This is the
+brief's prediction (LLP 0159: display faces fill the box) confirmed by
+measurement.
+
+Endpoint win, principled cap: at XH 0.59 with ASC 0.75, ascenders clear the
+x-height by 0.16 em — just under one stroke width. Going higher destroys
+l/h/b/d differentiation. **Interaction flagged for the joint pass:** the
+`ascender` knob (default 0.75, range to 0.78) should be revisited now that
+x_height is at maximum; raising ASC toward 0.77 would restore ascender
+clarity. Digits and the clock are unaffected (cap-height forms).
+
+## sidebearing = 1.15 — 2026-08-12 (round-05)
+
+Ladder: 0.90, 0.95, 1.00, 1.07, 1.15 at all prior knobs frozen. Full Opus
+panel, 160 votes, both orders.
+
+Result: sb115 wins overall (0.351 vs sb107 0.214, sb100 0.148, sb095 0.135,
+sb090 0.123). Per-question: *counters* and *evenness* both 0.864 for sb115 —
+the airier fit is what keeps letters separate and joins clean at 17px;
+*presence* favors the tightest fits (denser slab); *deliberate* was a flat
+four-way tie — spacing alone carries no era signal, which is itself a sane
+judgment. The overall call rests on counters+evenness beating presence, which
+is the right priority for a face whose hard gate is 17px clogging. Confirms
+LLP 0159: antialiased spacing needs more air than Chicago's one-pixel grid.
+
+Endpoint win at range max, third of the run. Note for Stage 3: this knob
+scales four global spacing classes; per-pair fit (round-flat pairs
+especially) is designer work and may claw back tightness at display sizes
+via tracking, per LLP 0092's size-dependent letterspacing precedent.
+
+## cap_height = 0.7275 — 2026-08-12 (frozen by design, not by tournament)
+
+Matches Exposure Sans exactly so a title in Exciting can sit above a body in
+Exposure Sans without optical misalignment. Set in LLP 0159, inherited here.
+Not subject to coordinate ascent.

@@ -1,0 +1,11 @@
+{
+  "glyph": "H",
+  "codepoint": "U+0048",
+  "width": 0.62,
+  "spacing": {"left": "flat", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]},
+    {"kind": "stem", "path": [["W - SW/2", "0"], ["W - SW/2", "CAP"]]},
+    {"kind": "bar", "path": [["SW/2", "CAP * 0.52"], ["W - SW/2", "CAP * 0.52"]]}
+  ]
+}

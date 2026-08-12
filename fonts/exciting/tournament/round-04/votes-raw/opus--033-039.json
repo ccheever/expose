@@ -1,0 +1,26 @@
+{
+  "pres-033": {
+    "presence": {"winner": "A", "evidence": "A's nno in HOOnnoOH rises nearly to the O cap line so the string holds one unbroken mass, while B's lowercase drops well below the O's and leaves a white trough mid-word."},
+    "deliberate": {"winner": "A", "evidence": "B's markedly short n and o set against full-height H and O is a mid-century grotesque proportion; A's near-cap lowercase reads as a proportion drawn for this face."},
+    "counters": {"winner": "A", "evidence": "At 17px the two o bowls enclose 52px of white versus B's 44px at identical 3px stems, so A's o stays a ring where B's flattens shut."},
+    "evenness": {"winner": "A", "evidence": "Per-glyph density across HOOnnoOH spreads 0.066 for A against 0.089 for B, with B's nno sitting visibly lighter than its own H and O."}
+  },
+  "pres-035": {
+    "presence": {"winner": "A", "evidence": "Marginal: A's o and n in nnoonn stand a hair taller, so the lowercase run holds the cap line slightly better than B's."},
+    "deliberate": {"winner": "A", "evidence": "Marginal: against the same H and O, A's slightly fuller n/o proportion reads a touch more current, B's a touch more inherited."},
+    "counters": {"winner": "A", "evidence": "17px o counters enclose 52px versus 48px at identical 3px stems, so A's bowls stay marginally rounder at the small size."},
+    "evenness": {"winner": "A", "evidence": "Density spread across the string is 0.073 for A versus 0.083 for B at 48px, A's nno matching its caps' color more closely."}
+  },
+  "pres-037": {
+    "presence": {"winner": "A", "evidence": "A's nno rides higher toward the O cap line, keeping HOOnnoOH a single solid band where B's lowercase dips mid-word."},
+    "deliberate": {"winner": "A", "evidence": "B's shorter n and o beside full-height caps reads as a borrowed grotesque proportion; A's taller lowercase is a modern display drawing."},
+    "counters": {"winner": "A", "evidence": "At 17px the o bowls hold 52px of enclosed white versus B's 48px at the same 3px stem, so A's o keeps an open ring."},
+    "evenness": {"winner": "A", "evidence": "Per-glyph density spread is 0.066 for A against 0.083 for B; B's nno reads lighter than its flanking H and O."}
+  },
+  "pres-039": {
+    "presence": {"winner": "A", "evidence": "Marginal: A's lowercase o and n reach slightly closer to the cap line, so the HOOnnoOH string sits fuller across its middle."},
+    "deliberate": {"winner": "A", "evidence": "Marginal: A's lowercase-to-cap proportion is the more contemporary of the two, B's n/o sitting a little low in the older manner."},
+    "counters": {"winner": "A", "evidence": "17px enclosed o area ties in whole pixels but A carries more open white (44.3 vs 43.5), and at 48px the o bowls run 324px versus 308px."},
+    "evenness": {"winner": "A", "evidence": "Density spread is 0.066 for A versus 0.073 for B at 48px, A's nno closer in color to its own caps."}
+  }
+}

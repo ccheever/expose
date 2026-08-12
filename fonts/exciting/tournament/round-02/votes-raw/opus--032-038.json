@@ -1,0 +1,26 @@
+{
+  "pres-032": {
+    "presence": {"winner": "B", "evidence": "At 48px B's O and o are superelliptical and stand square-shouldered against the H stems, so the line reads as one solid block; A's circular O's read as inserted rings that lose ground next to the H."},
+    "deliberate": {"winner": "B", "evidence": "B's flattened O sides and squared o counter are a shaped decision; A's plainly circular bowls are the default heavy-grotesque idiom you'd get without choosing."},
+    "counters": {"winner": "B", "evidence": "At 17px B's enclosed white holds 39px in the O and 19px in the o against A's 36 and 17, and A's o counters go pinched and gray at that size."},
+    "evenness": {"winner": "A", "evidence": "A's O ring varies far less in thickness (cv 0.056 vs B's 0.074) and its O/o color matches the H and n stems, while B's bowls run visibly heavier than its straights."}
+  },
+  "pres-034": {
+    "presence": {"winner": "B", "evidence": "Marginal: B's O corners fill slightly more at 48px so the O's sit flush with the H stems instead of receding, giving the string a hair more solidity."},
+    "deliberate": {"winner": "B", "evidence": "Marginal: B's o counter is a squared rounded-rectangle rather than an oval, a deliberate contemporary bowl shape; A sits closer to a stock circular grotesque."},
+    "counters": {"winner": "B", "evidence": "At 17px B's O counter measures 39px of white and the o 19px versus A's 37 and 18, so B's holes stay more distinct at the smallest size."},
+    "evenness": {"winner": "A", "evidence": "A's O ring thickness is more uniform (cv 0.064 vs 0.069) and the n-to-o color step is smaller, so no bowl blooms darker than the H and n stems."}
+  },
+  "pres-036": {
+    "presence": {"winner": "B", "evidence": "At 48px B's squared O and o fill their widths to the corners and align with the H stems, reading as a confident block; A's rounder bowls read softer and slightly smaller."},
+    "deliberate": {"winner": "B", "evidence": "B's superelliptical bowls on O, o and the n shoulder are a chosen shape language; A's circular O is the generic heavy-sans default."},
+    "counters": {"winner": "B", "evidence": "At 17px B's O counter holds 39px and the o 19px of enclosed white against A's 37 and 18, and B's o hole stays rectangular rather than closing to a smudge."},
+    "evenness": {"winner": "A", "evidence": "A's O ring is more even (cv 0.064 vs 0.074, peak/mean 1.102 vs 1.115) and its bowls match the H stem weight, while B's O and o read heavier than the straights."}
+  },
+  "pres-038": {
+    "presence": {"winner": "B", "evidence": "Marginal: B's O and o carry a touch more corner fill at 48px, so the rounds hold the baseline block with the H's a hair more firmly than A's."},
+    "deliberate": {"winner": "B", "evidence": "Marginal: B's o bowl is slightly more squared off, pushing it further from a default circular grotesque O toward a chosen superelliptical shape."},
+    "counters": {"winner": "B", "evidence": "At 17px B's enclosed white edges A's (O 37.2 vs 36.6, o 17.7 vs 17.6 antialiased white), and at 48px B's O counter is 284px vs A's 280 — a small but consistent openness lead."},
+    "evenness": {"winner": "A", "evidence": "Marginal: A's O ring thickness varies less (cv 0.069 vs 0.074) and its o sits closer in color to the n stems, so B's bowls darken a fraction more against the straights."}
+  }
+}

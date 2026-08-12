@@ -1,0 +1,12 @@
+{
+  "glyph": "x",
+  "codepoint": "U+0078",
+  "width": 0.56,
+  "spacing": {"left": "diag", "right": "diag"},
+  "strokes": [
+    {"kind": "diagonal", "path": [["DIAG * 0.66", "XH"], ["W - DIAG * 0.66", "0"]],
+     "width_scale": 0.94},
+    {"kind": "diagonal", "path": [["W - DIAG * 0.66", "XH"], ["DIAG * 0.66", "0"]],
+     "width_scale": 0.94}
+  ]
+}

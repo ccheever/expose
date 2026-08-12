@@ -1,0 +1,26 @@
+{
+  "pres-000": {
+    "presence": {"winner": "B", "evidence": "B's O and H strokes are visibly heavier and its bowls flatter/squarer, giving HOOnnoOH a denser, more planted block-letter stance than A's rounder, lighter-feeling forms."},
+    "deliberate": {"winner": "A", "evidence": "A's O is a true circle with a crafted humanist-geometric n arch, reading like a font drawn on purpose for a modern UI, while B's flattened, squared-off O reads like a stock geometric grotesque pulled from an earlier era."},
+    "counters": {"winner": "A", "evidence": "At 17px A's O counters and the n shoulders in nnoonn stay round and clearly separated from the strokes; B's O counters are visibly smaller and squarer, closer to choking shut."},
+    "evenness": {"winner": "A", "evidence": "A's rounded curves spread ink evenly around each O and n join; B's heavier, squarer curves pool extra weight at the top/bottom of the O and at the n-to-o transitions."}
+  },
+  "pres-002": {
+    "presence": {"winner": "B", "evidence": "In the 48px HOOnnoOH, B's thicker uniform strokes and squared O corners give it a sturdier, more assertive block presence than A's softer, rounder letterforms."},
+    "deliberate": {"winner": "A", "evidence": "A's circular O and open n aperture look like a deliberately drawn contemporary display face; B's flatter-sided O and boxier n feel closer to a generic geometric-grotesk revival."},
+    "counters": {"winner": "A", "evidence": "In nnoonn at 17px, A's o counters stay round and open while B's o counters are noticeably tighter and squarer, reading almost as dark dots at small size."},
+    "evenness": {"winner": "A", "evidence": "A distributes stroke weight smoothly around the O and at the n joins; B shows visible ink buildup at the flatter O shoulders and the n-o junctions."}
+  },
+  "pres-004": {
+    "presence": {"winner": "B", "evidence": "B's HOOnnoOH sits heavier on the baseline with thicker, squarer strokes, reading as more solid and confident at a glance than A's lighter, rounder rendering."},
+    "deliberate": {"winner": "A", "evidence": "A's rounded O and n forms feel like a purpose-built modern UI face, whereas B's more mechanical, flat-curved O leans toward a borrowed geometric-grotesque look."},
+    "counters": {"winner": "A", "evidence": "At 17px, A keeps the O and n counters in nnoonn round and distinct; B's counters are visibly compressed and squarer, closer to closing up."},
+    "evenness": {"winner": "A", "evidence": "A's even curve weight avoids dark buildup; B shows denser ink at the top/bottom of its O's and at the n arch joins."}
+  },
+  "pres-006": {
+    "presence": {"winner": "B", "evidence": "B's bolder, squarer O and H strokes in HOOnnoOH read as more solid and confident at a glance than A's rounder, comparatively lighter-feeling letters."},
+    "deliberate": {"winner": "A", "evidence": "A's genuinely circular O and open-armed n look like a face someone drew intentionally for a new product; B's flatter, boxier O reads like a stock geometric type borrowed from an older tech era."},
+    "counters": {"winner": "A", "evidence": "In the 17px nnoonn, A's o and n counters stay open and round while B's are visibly squeezed tighter and squarer, closer to clogging at that size."},
+    "evenness": {"winner": "A", "evidence": "A's rounded curves keep ink weight consistent around the O and at the n joins; B builds up extra dark mass at the flatter O shoulders and n-o junctions."}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "A's lowercase n/o hold the same optical line as the caps in HOOnnoOH, while B's lowercase body sits visibly shorter (28px vs 25px tall at 48px), leaving a shrunken hole in the middle of the word."},
+    "deliberate": {"winner": "A", "evidence": "A pairs a large x-height with squared, open n and o counters — a contemporary UI-display move; B's short lowercase plus plugged o reads like an old grotesque fattened into a bold."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counter holds 24px of clear white and n's aperture stays a distinct slot, while B's o counter drops to 13px and closes into a gray dot."},
+    "evenness": {"winner": "A", "evidence": "B's ink piles up where the n shoulder meets the stem and around the o ring, so nnoonn reads as dark lumps at the joins; A's stems and shoulders carry the same value across the string."}
+  },
+  "pres-011": {
+    "presence": {"winner": "B", "evidence": "Marginal — same cap and x-height, but B carries slightly more black in the O rings and n shoulders, so HOOnnoOH reads as a denser bar at 48px."},
+    "deliberate": {"winner": "A", "evidence": "A keeps the O and o counters proportionally open at this weight, which reads as a drawn-for-purpose heavy; B's inward-bulging shoulder joins are the tell of a mechanically fattened older bold."},
+    "counters": {"winner": "A", "evidence": "A's 48px O counters run 248px vs B's 234px and the n counter 116 vs 99; at 17px A's o stays a visible ring where B's darkens toward a plug."},
+    "evenness": {"winner": "A", "evidence": "B's added weight lands specifically at the n shoulder-to-stem join rather than along the stems, giving nnoonn small dark knots that A avoids."}
+  },
+  "pres-013": {
+    "presence": {"winner": "B", "evidence": "B is the blacker of the two at 48px — thicker O rings and n shoulders across HOOnnoOH — with no loss of cap or x-height to pay for it."},
+    "deliberate": {"winner": "A", "evidence": "A's counters scale with the weight so the o still reads as a designed ring at 17px; B's collapsed lowercase o is the signature of a period bold pushed past its comfortable weight."},
+    "counters": {"winner": "A", "evidence": "At 17px A's n counter measures 19px of open white against B's 12px, and A's O counters stay 39 vs B's 32 — B's lowercase o is nearly filled."},
+    "evenness": {"winner": "A", "evidence": "B concentrates its extra ink at the n shoulder joins and the o bowl, so the middle of nnoonn goes darker than the outer stems; A holds an even value end to end."}
+  },
+  "pres-015": {
+    "presence": {"winner": "B", "evidence": "B reads noticeably blacker at 48px — the O rings and n shoulders are heavier and HOOnnoOH lands as a solid dark block at the same cap height."},
+    "deliberate": {"winner": "A", "evidence": "A's generous, squared counters in n and O look tuned for a modern high-DPI display face, while B's o closing to a dot reads as a borrowed heavy grotesque."},
+    "counters": {"winner": "A", "evidence": "The gap is stark at 17px: A's o counter holds 22px of white and B's only 12px, effectively a dark plug; at 48px A's n counter is 139 vs B's 99."},
+    "evenness": {"winner": "A", "evidence": "In B the shoulder-to-stem joins of n and the o bowl clog into the darkest spots in the string; A's nnoonn keeps one consistent stroke value with no pooling at the arches."}
+  }
+}

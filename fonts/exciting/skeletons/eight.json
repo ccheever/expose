@@ -1,0 +1,16 @@
+{
+  "glyph": "eight",
+  "codepoint": "U+0038",
+  "width": 0.6,
+  "spacing": {"left": "flat", "right": "flat"},
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "CAP * 0.705"],
+     "rx": "W * 0.44",
+     "ry": "CAP * 0.295 + OS"},
+    {"kind": "ring",
+     "center": ["W/2", "CAP * 0.27"],
+     "rx": "W/2",
+     "ry": "CAP * 0.27 + OS"}
+  ]
+}

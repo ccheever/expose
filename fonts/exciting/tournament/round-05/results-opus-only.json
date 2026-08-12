@@ -1,0 +1,70 @@
+{
+  "round": "round-05",
+  "n_votes": 160,
+  "ranking": [
+    "sb115",
+    "sb107",
+    "sb100",
+    "sb095",
+    "sb090",
+    "degraded",
+    "anchor-inter-black"
+  ],
+  "strengths": {
+    "sb115": 0.351274,
+    "sb107": 0.214399,
+    "sb100": 0.148218,
+    "sb095": 0.135254,
+    "sb090": 0.12339,
+    "degraded": 0.026421,
+    "anchor-inter-black": 0.001044
+  },
+  "log_strength_span": 5.818,
+  "position_bias": {
+    "pairs_seen_both_orders": 80,
+    "disagreements": 23,
+    "rate": 0.287
+  },
+  "judge_agreement": {
+    "compared": 0,
+    "agreed": 0,
+    "rate": null
+  },
+  "pair_tally": {
+    "sb090>anchor-inter-black": 8.0,
+    "sb095>anchor-inter-black": 8.0,
+    "sb100>anchor-inter-black": 8.0,
+    "sb107>anchor-inter-black": 8.0,
+    "sb115>anchor-inter-black": 8.0,
+    "sb090>degraded": 7.0,
+    "sb095>degraded": 7.0,
+    "sb100>degraded": 7.0,
+    "sb107>degraded": 7.0,
+    "sb115>degraded": 7.0,
+    "sb115>sb095": 6.0,
+    "sb107>sb100": 6.0,
+    "sb115>sb100": 6.0,
+    "sb115>sb107": 6.0,
+    "sb095>sb090": 5.0,
+    "sb100>sb090": 5.0,
+    "sb107>sb090": 5.0,
+    "sb115>sb090": 5.0,
+    "sb100>sb095": 5.0,
+    "sb107>sb095": 5.0,
+    "sb090>sb095": 3.0,
+    "sb090>sb100": 3.0,
+    "sb090>sb107": 3.0,
+    "sb090>sb115": 3.0,
+    "sb095>sb100": 3.0,
+    "sb095>sb107": 3.0,
+    "sb095>sb115": 2.0,
+    "sb100>sb107": 2.0,
+    "sb100>sb115": 2.0,
+    "sb107>sb115": 2.0,
+    "degraded>sb090": 1.0,
+    "degraded>sb095": 1.0,
+    "degraded>sb100": 1.0,
+    "degraded>sb107": 1.0,
+    "degraded>sb115": 1.0
+  }
+}

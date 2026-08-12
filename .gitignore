@@ -162,6 +162,9 @@ fonts/exposure-sans/src/
 fonts/exposure-mono/build/
 fonts/exposure-mono/qa/renders/
 fonts/exposure-mono/qa/diffs/
+fonts/exciting/build/
+fonts/exciting/harness/
+fonts/exciting/reports/
 
 # OEM factory images, stock firmware bundles, and other large binary
 # rescue/restore assets. Kept locally under roms-etc/ but never committed:
@@ -172,3 +175,4 @@ roms-etc/
 # Local Claude Code runtime state: per-machine permission overrides and
 # scheduled-task lock files. Not source, not portable.
 .claude/
+vendor/anchors/

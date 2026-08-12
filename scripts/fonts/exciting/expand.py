@@ -1,0 +1,1254 @@
+#!/usr/bin/env python3
+# @ref fonts/exciting/SPEC.md#2-expressions — skeleton expressions are a deliberately tiny, non-eval language
+# @ref LLP 0164#part-2--stage-1-parametric-construction — expand original skeletons into a deterministic UFO master
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import math
+import operator
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+
+import pathops
+from ufoLib2 import Font
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG = REPO_ROOT / "fonts" / "exciting" / "config" / "build-config.json"
+DEFAULT_SKELETON_DIR = REPO_ROOT / "fonts" / "exciting" / "skeletons"
+UFO_NAME = "Exciting-Regular.ufo"
+UPM = 1000
+FIXED_CREATED = "2026/01/01 00:00:00"
+COPYRIGHT = (
+    "Copyright 2026 Expose. Exciting is an original design inspired by, and not "
+    "derived from, Susan Kare's Chicago."
+)
+REQUIRED_KNOBS = {
+    "stroke_width",
+    "bar_ratio",
+    "squareness",
+    "counter_size",
+    "x_height",
+    "cap_height",
+    "ascender",
+    "descender",
+    "overshoot",
+    "joint_relief",
+    "terminal_angle",
+    "sidebearing",
+    "width",
+}
+
+Point = Tuple[float, float]
+
+
+class ExpansionError(ValueError):
+    """A skeleton or active knob set cannot produce a valid outline."""
+
+
+@dataclass(frozen=True)
+class Segment:
+    kind: str
+    points: Tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class Contour:
+    start: Point
+    segments: Tuple[Segment, ...]
+
+
+@dataclass(frozen=True)
+class ExpandedGlyph:
+    name: str
+    codepoint: Optional[int]
+    body_width: float
+    left_sidebearing: float
+    right_sidebearing: float
+    advance_width: float
+    contours: Tuple[Contour, ...]
+    counter_areas: Tuple[float, ...]
+
+
+_BINARY_OPERATORS: Dict[type, Callable[[float, float], float]] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+}
+_UNARY_OPERATORS: Dict[type, Callable[[float], float]] = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+
+def _finite_number(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ExpansionError(f"{label}: expected a number, got {value!r}")
+    result = float(value)
+    if not math.isfinite(result):
+        raise ExpansionError(f"{label}: value must be finite")
+    return result
+
+
+def evaluate_expression(value: object, variables: Mapping[str, float], label: str = "expression") -> float:
+    """Evaluate the arithmetic subset declared by SPEC section 2."""
+
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return _finite_number(value, label)
+    if not isinstance(value, str):
+        raise ExpansionError(f"{label}: expected a number or expression string")
+    try:
+        tree = ast.parse(value, mode="eval")
+    except SyntaxError as error:
+        raise ExpansionError(f"{label}: invalid expression {value!r}: {error.msg}") from error
+
+    def walk(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant):
+            return _finite_number(node.value, label)
+        if isinstance(node, ast.Num):  # pragma: no cover - retained for older AST producers
+            return _finite_number(node.n, label)
+        if isinstance(node, ast.Name):
+            if node.id not in variables:
+                raise ExpansionError(f"{label}: unknown variable {node.id!r} in {value!r}")
+            return _finite_number(variables[node.id], label)
+        if isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPERATORS:
+            left = walk(node.left)
+            right = walk(node.right)
+            try:
+                result = _BINARY_OPERATORS[type(node.op)](left, right)
+            except ZeroDivisionError as error:
+                raise ExpansionError(f"{label}: division by zero in {value!r}") from error
+            return _finite_number(result, label)
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPERATORS:
+            return _finite_number(_UNARY_OPERATORS[type(node.op)](walk(node.operand)), label)
+        raise ExpansionError(
+            f"{label}: disallowed syntax {type(node).__name__} in {value!r}; "
+            "only numbers, names, parentheses, +, -, *, and / are allowed"
+        )
+
+    return walk(tree)
+
+
+def load_json(path: Path) -> dict:
+    with path.open("r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    if not isinstance(payload, dict):
+        raise ExpansionError(f"{path}: expected a JSON object")
+    return payload
+
+
+def load_config(path: Union[Path, str] = DEFAULT_CONFIG) -> dict:
+    return load_json(Path(path))
+
+
+def parse_glyph_names(value: Optional[str]) -> Optional[Tuple[str, ...]]:
+    if value is None:
+        return None
+    names = tuple(part.strip() for part in value.split(","))
+    if not names or any(not name for name in names):
+        raise ExpansionError("--glyphs must be a comma-separated list of non-empty glyph names")
+    return names
+
+
+def resolve_knobs(config: Mapping[str, object], candidate: Optional[Union[Path, str, Mapping[str, object]]] = None) -> dict:
+    knob_specs = config.get("knobs")
+    if not isinstance(knob_specs, dict):
+        raise ExpansionError("config: missing knob declarations")
+    if candidate is None:
+        overrides: Mapping[str, object] = {}
+    elif isinstance(candidate, Mapping):
+        overrides = candidate
+    else:
+        overrides = load_json(Path(candidate))
+
+    unknown = sorted(set(overrides) - set(knob_specs))
+    if unknown:
+        raise ExpansionError(f"candidate: unknown knob override(s): {', '.join(unknown)}")
+
+    resolved: Dict[str, float] = {}
+    for name in sorted(knob_specs):
+        spec = knob_specs[name]
+        if not isinstance(spec, dict) or "default" not in spec or "range" not in spec:
+            raise ExpansionError(f"config knob {name!r}: expected default and range")
+        value = _finite_number(overrides.get(name, spec["default"]), f"knob {name}")
+        limits = spec["range"]
+        if not isinstance(limits, list) or len(limits) != 2:
+            raise ExpansionError(f"config knob {name!r}: range must contain two values")
+        low = _finite_number(limits[0], f"knob {name} minimum")
+        high = _finite_number(limits[1], f"knob {name} maximum")
+        if value < low or value > high:
+            raise ExpansionError(
+                f"candidate knob {name!r}={value:g} is outside declared range [{low:g}, {high:g}]"
+            )
+        resolved[name] = value
+    return resolved
+
+
+def variable_table(knobs: Mapping[str, float], body_width: Optional[float] = None) -> Dict[str, float]:
+    table = {
+        "SW": knobs["stroke_width"],
+        "BAR": knobs["stroke_width"] * knobs["bar_ratio"],
+        "DIAG": knobs["stroke_width"] * 0.95,
+        "XH": knobs["x_height"],
+        "CAP": knobs["cap_height"],
+        "ASC": knobs["ascender"],
+        "DESC": knobs["descender"],
+        "OS": knobs["overshoot"],
+        "JR": knobs["joint_relief"],
+        "CS": knobs["counter_size"],
+    }
+    if body_width is not None:
+        table["W"] = body_width
+    return table
+
+
+def _point(value: object, variables: Mapping[str, float], label: str) -> Point:
+    if not isinstance(value, list) or len(value) != 2:
+        raise ExpansionError(f"{label}: point must be a two-item array")
+    return (
+        evaluate_expression(value[0], variables, f"{label}.x"),
+        evaluate_expression(value[1], variables, f"{label}.y"),
+    )
+
+
+def _distance(a: Point, b: Point) -> float:
+    return math.hypot(b[0] - a[0], b[1] - a[1])
+
+
+def _unit(vector: Point, label: str = "vector") -> Point:
+    length = math.hypot(vector[0], vector[1])
+    if length <= 1e-12:
+        raise ExpansionError(f"{label}: degenerate zero-length direction")
+    return (vector[0] / length, vector[1] / length)
+
+
+def _lerp(a: Point, b: Point, amount: float) -> Point:
+    return (a[0] + (b[0] - a[0]) * amount, a[1] + (b[1] - a[1]) * amount)
+
+
+def _superellipse_point(center: Point, rx: float, ry: float, exponent: float, angle: float) -> Point:
+    power = 2.0 / exponent
+    cosine = math.cos(angle)
+    sine = math.sin(angle)
+    x = math.copysign(abs(cosine) ** power, cosine) if abs(cosine) > 1e-15 else 0.0
+    y = math.copysign(abs(sine) ** power, sine) if abs(sine) > 1e-15 else 0.0
+    return (center[0] + rx * x, center[1] + ry * y)
+
+
+def _superellipse_tangent(rx: float, ry: float, exponent: float, angle: float, direction: float) -> Point:
+    quarter = math.pi / 2.0
+    nearest = round(angle / quarter)
+    if abs(angle - nearest * quarter) <= 1e-10:
+        axis = nearest % 4
+        increasing = ((0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0))[axis]
+        return (increasing[0] * direction, increasing[1] * direction)
+    power = 2.0 / exponent
+    cosine = math.cos(angle)
+    sine = math.sin(angle)
+    derivative = (
+        -rx * power * (abs(cosine) ** (power - 1.0)) * sine,
+        ry * power * (abs(sine) ** (power - 1.0)) * cosine,
+    )
+    return _unit((derivative[0] * direction, derivative[1] * direction), "superellipse tangent")
+
+
+def _fit_cubic(samples: Sequence[Point], start_tangent: Point, end_tangent: Point) -> Segment:
+    if len(samples) < 2:
+        raise ExpansionError("cubic refit requires at least two samples")
+    p0 = samples[0]
+    p3 = samples[-1]
+    chord = _distance(p0, p3)
+    if chord <= 1e-12:
+        raise ExpansionError("cubic refit encountered coincident endpoints")
+
+    distances = [0.0]
+    for index in range(1, len(samples)):
+        distances.append(distances[-1] + _distance(samples[index - 1], samples[index]))
+    total = distances[-1]
+    if total <= 1e-12:
+        raise ExpansionError("cubic refit encountered a degenerate sample run")
+
+    c00 = 0.0
+    c01 = 0.0
+    c11 = 0.0
+    x0 = 0.0
+    x1 = 0.0
+    for sample, distance in zip(samples, distances):
+        t = distance / total
+        one_minus = 1.0 - t
+        b0 = one_minus ** 3
+        b1 = 3.0 * t * one_minus ** 2
+        b2 = 3.0 * t * t * one_minus
+        b3 = t ** 3
+        base = (
+            (b0 + b1) * p0[0] + (b2 + b3) * p3[0],
+            (b0 + b1) * p0[1] + (b2 + b3) * p3[1],
+        )
+        residual = (sample[0] - base[0], sample[1] - base[1])
+        a0 = (b1 * start_tangent[0], b1 * start_tangent[1])
+        a1 = (-b2 * end_tangent[0], -b2 * end_tangent[1])
+        c00 += a0[0] * a0[0] + a0[1] * a0[1]
+        c01 += a0[0] * a1[0] + a0[1] * a1[1]
+        c11 += a1[0] * a1[0] + a1[1] * a1[1]
+        x0 += a0[0] * residual[0] + a0[1] * residual[1]
+        x1 += a1[0] * residual[0] + a1[1] * residual[1]
+
+    determinant = c00 * c11 - c01 * c01
+    if abs(determinant) <= 1e-14:
+        alpha = chord / 3.0
+        beta = chord / 3.0
+    else:
+        alpha = (x0 * c11 - x1 * c01) / determinant
+        beta = (c00 * x1 - c01 * x0) / determinant
+    minimum = chord * 0.01
+    maximum = chord * 2.0
+    if not math.isfinite(alpha) or alpha < minimum or alpha > maximum:
+        alpha = chord / 3.0
+    if not math.isfinite(beta) or beta < minimum or beta > maximum:
+        beta = chord / 3.0
+
+    control1 = (p0[0] + start_tangent[0] * alpha, p0[1] + start_tangent[1] * alpha)
+    control2 = (p3[0] - end_tangent[0] * beta, p3[1] - end_tangent[1] * beta)
+    return Segment("cubic", (control1, control2, p3))
+
+
+def _superellipse_contour(center: Point, rx: float, ry: float, exponent: float, clockwise: bool) -> Contour:
+    if rx <= 0 or ry <= 0:
+        raise ExpansionError(f"superellipse radii must be positive, got ({rx:g}, {ry:g})")
+    direction = -1.0 if clockwise else 1.0
+    start = _superellipse_point(center, rx, ry, exponent, 0.0)
+    segments: List[Segment] = []
+    # @ref fonts/exciting/SPEC.md#42-geometry — sample 64 points per quadrant and keep extrema/tangents exact
+    samples_per_quadrant = 64
+    fits_per_quadrant = 2
+    for quadrant in range(4):
+        angle0 = direction * quadrant * math.pi / 2.0
+        angle1 = direction * (quadrant + 1) * math.pi / 2.0
+        samples = [
+            _superellipse_point(
+                center,
+                rx,
+                ry,
+                exponent,
+                angle0 + (angle1 - angle0) * index / samples_per_quadrant,
+            )
+            for index in range(samples_per_quadrant + 1)
+        ]
+        for piece in range(fits_per_quadrant):
+            first = piece * samples_per_quadrant // fits_per_quadrant
+            last = (piece + 1) * samples_per_quadrant // fits_per_quadrant
+            piece_angle0 = angle0 + (angle1 - angle0) * first / samples_per_quadrant
+            piece_angle1 = angle0 + (angle1 - angle0) * last / samples_per_quadrant
+            segments.append(
+                _fit_cubic(
+                    samples[first : last + 1],
+                    _superellipse_tangent(rx, ry, exponent, piece_angle0, direction),
+                    _superellipse_tangent(rx, ry, exponent, piece_angle1, direction),
+                )
+            )
+    return Contour(start, tuple(segments))
+
+
+def _axis_angle(point: Point, center: Point, label: str) -> float:
+    dx = point[0] - center[0]
+    dy = point[1] - center[1]
+    scale = max(abs(dx), abs(dy), 1.0)
+    tolerance = 1e-7 * scale
+    if abs(dy) <= tolerance and dx > 0:
+        return 0.0
+    if abs(dx) <= tolerance and dy > 0:
+        return math.pi / 2.0
+    if abs(dy) <= tolerance and dx < 0:
+        return math.pi
+    if abs(dx) <= tolerance and dy < 0:
+        return 3.0 * math.pi / 2.0
+    raise ExpansionError(f"{label}: superellipse endpoint is not an axis extremum")
+
+
+def _shortest_angle_delta(start: float, end: float) -> float:
+    delta = (end - start + math.pi) % (2.0 * math.pi) - math.pi
+    if abs(delta) <= 1e-12:
+        raise ExpansionError("superellipse arc endpoints resolve to the same extremum")
+    return delta
+
+
+def _sample_superellipse_arc(start: Point, end: Point, center: Point, exponent: float, label: str) -> List[Point]:
+    rx = max(abs(start[0] - center[0]), abs(end[0] - center[0]))
+    ry = max(abs(start[1] - center[1]), abs(end[1] - center[1]))
+    if rx <= 1e-12 or ry <= 1e-12:
+        raise ExpansionError(f"{label}: degenerate superellipse quadrant")
+    angle0 = _axis_angle(start, center, label)
+    angle1 = _axis_angle(end, center, label)
+    delta = _shortest_angle_delta(angle0, angle1)
+    if abs(abs(delta) - math.pi / 2.0) > 1e-7:
+        raise ExpansionError(f"{label}: endpoints must be adjacent superellipse extrema")
+    return [
+        _superellipse_point(center, rx, ry, exponent, angle0 + delta * index / 64.0)
+        for index in range(65)
+    ]
+
+
+def _superellipse_tangent_types(points: Sequence[Point], label: str) -> List[str]:
+    """Infer the alternating tangent role at every point in a quadrant chain."""
+
+    tangent_types: List[Optional[str]] = [None] * len(points)
+    for index in range(1, len(points) - 1):
+        previous = points[index - 1]
+        following = points[index + 1]
+        if abs(previous[1] - following[1]) <= 1e-9:
+            middle_type = "horizontal"
+        elif abs(previous[0] - following[0]) <= 1e-9:
+            middle_type = "vertical"
+        else:
+            raise ExpansionError(
+                f"{label}: cannot infer tangent at path point {index}; neighboring extrema must share x or y"
+            )
+        if tangent_types[index] not in {None, middle_type}:
+            raise ExpansionError(f"{label}: inconsistent tangent alternation at path point {index}")
+        tangent_types[index] = middle_type
+        opposite = "vertical" if middle_type == "horizontal" else "horizontal"
+        for neighbor in (index - 1, index + 1):
+            if tangent_types[neighbor] not in {None, opposite}:
+                raise ExpansionError(f"{label}: inconsistent tangent alternation at path point {neighbor}")
+            tangent_types[neighbor] = opposite
+    if any(value is None for value in tangent_types):
+        raise ExpansionError(f"{label}: could not infer all superellipse tangents")
+    return [str(value) for value in tangent_types]
+
+
+def _sample_centerline(
+    points: Sequence[Point],
+    curve: Optional[str],
+    exponent: float,
+    label: str,
+    apex: object = None,
+) -> List[Point]:
+    if len(points) < 2:
+        raise ExpansionError(f"{label}: stroke path needs at least two points")
+    for index in range(1, len(points)):
+        if _distance(points[index - 1], points[index]) <= 1e-12:
+            raise ExpansionError(f"{label}: path points {index - 1} and {index} coincide")
+    if curve is None:
+        if apex is not None:
+            raise ExpansionError(f"{label}: apex is only valid on a 2-point superellipse path")
+        result: List[Point] = []
+        for segment_index in range(len(points) - 1):
+            run = [_lerp(points[segment_index], points[segment_index + 1], index / 32.0) for index in range(33)]
+            result.extend(run if not result else run[1:])
+        return result
+    if curve != "superellipse":
+        raise ExpansionError(f"{label}: unsupported curve {curve!r}")
+    if len(points) == 2:
+        apex_name = "end" if apex is None else apex
+        if apex_name not in {"start", "end"}:
+            raise ExpansionError(f"{label}: apex must be 'start' or 'end'")
+        tangent_types = ["horizontal", "vertical"] if apex_name == "start" else ["vertical", "horizontal"]
+    else:
+        if apex is not None:
+            raise ExpansionError(f"{label}: apex is only valid on a 2-point superellipse path")
+        # @ref fonts/exciting/SPEC.md#42-geometry — longer chains alternate top/bottom and side-facing extrema
+        tangent_types = _superellipse_tangent_types(points, label)
+
+    result: List[Point] = []
+    for index in range(len(points) - 1):
+        start = points[index]
+        end = points[index + 1]
+        if tangent_types[index] == "vertical" and tangent_types[index + 1] == "horizontal":
+            center = (end[0], start[1])
+        elif tangent_types[index] == "horizontal" and tangent_types[index + 1] == "vertical":
+            center = (start[0], end[1])
+        else:
+            raise ExpansionError(f"{label}: adjacent path extrema do not alternate tangent direction")
+        arc = _sample_superellipse_arc(start, end, center, exponent, label)
+        result.extend(arc if not result else arc[1:])
+    return result
+
+
+def _polyline_tangents(points: Sequence[Point]) -> List[Point]:
+    tangents: List[Point] = []
+    for index in range(len(points)):
+        if index == 0:
+            vector = (points[1][0] - points[0][0], points[1][1] - points[0][1])
+        elif index == len(points) - 1:
+            vector = (points[-1][0] - points[-2][0], points[-1][1] - points[-2][1])
+        else:
+            vector = (points[index + 1][0] - points[index - 1][0], points[index + 1][1] - points[index - 1][1])
+        tangents.append(_unit(vector, "stroke tangent"))
+    return tangents
+
+
+def _arc_fractions(points: Sequence[Point]) -> List[float]:
+    lengths = [0.0]
+    for index in range(1, len(points)):
+        lengths.append(lengths[-1] + _distance(points[index - 1], points[index]))
+    if lengths[-1] <= 1e-12:
+        raise ExpansionError("stroke has zero arc length")
+    return [length / lengths[-1] for length in lengths]
+
+
+def _stroke_widths(
+    stroke: Mapping[str, object],
+    tangents: Sequence[Point],
+    fractions: Sequence[float],
+    variables: Mapping[str, float],
+    label: str,
+) -> List[float]:
+    kind = stroke.get("kind")
+    width_by_kind = {
+        "stem": variables["SW"],
+        "bar": variables["BAR"],
+        "diagonal": variables["DIAG"],
+    }
+    if kind not in set(width_by_kind) | {"shoulder", "hook"}:
+        raise ExpansionError(f"{label}: unsupported stroke kind {kind!r}")
+    scale = evaluate_expression(stroke.get("width_scale", 1.0), variables, f"{label}.width_scale")
+    if scale <= 0:
+        raise ExpansionError(f"{label}: width_scale must be positive")
+    taper = stroke.get("taper", [])
+    junction = stroke.get("junction", [])
+    if not isinstance(taper, list) or any(item not in {"start", "end"} for item in taper):
+        raise ExpansionError(f"{label}: taper must contain only 'start' and/or 'end'")
+    if not isinstance(junction, list) or any(item not in {"start", "end"} for item in junction):
+        raise ExpansionError(f"{label}: junction must contain only 'start' and/or 'end'")
+
+    widths = []
+    for tangent, fraction in zip(tangents, fractions):
+        if kind in {"shoulder", "hook"}:
+            base = variables["BAR"] + (variables["SW"] - variables["BAR"]) * abs(tangent[1])
+        else:
+            base = width_by_kind[str(kind)]
+        width = base * scale
+        if "start" in taper and fraction < 0.35:
+            width -= 2.0 * variables["JR"] * (1.0 - fraction / 0.35)
+        if "end" in taper and fraction > 0.65:
+            width -= 2.0 * variables["JR"] * ((fraction - 0.65) / 0.35)
+        if kind == "diagonal":
+            if "start" in junction and fraction < 0.25:
+                width -= 2.0 * variables["JR"] * (1.0 - fraction / 0.25)
+            if "end" in junction and fraction > 0.75:
+                width -= 2.0 * variables["JR"] * ((fraction - 0.75) / 0.25)
+        if width <= 1e-6:
+            raise ExpansionError(f"{label}: active taper/joint relief collapses the stroke width")
+        widths.append(width)
+    return widths
+
+
+def _is_collinear(points: Sequence[Point], tolerance: float = 1e-8) -> bool:
+    if len(points) <= 2:
+        return True
+    start = points[0]
+    end = points[-1]
+    chord = _distance(start, end)
+    if chord <= 1e-12:
+        return False
+    for point in points[1:-1]:
+        cross = (end[0] - start[0]) * (point[1] - start[1]) - (end[1] - start[1]) * (point[0] - start[0])
+        if abs(cross) / chord > tolerance:
+            return False
+    return True
+
+
+def _refit_polyline(points: Sequence[Point], chunk_size: int = 8) -> List[Segment]:
+    if len(points) < 2:
+        return []
+    if _is_collinear(points):
+        return [Segment("line", (points[-1],))]
+    tangents = _polyline_tangents(points)
+    segments: List[Segment] = []
+    start = 0
+    while start < len(points) - 1:
+        end = min(len(points) - 1, start + chunk_size)
+        samples = points[start : end + 1]
+        if _is_collinear(samples):
+            segments.append(Segment("line", (samples[-1],)))
+        else:
+            segments.append(_fit_cubic(samples, tangents[start], tangents[end]))
+        start = end
+    return segments
+
+
+def _cap_direction(tangent: Point, angle_degrees: float) -> Point:
+    """Return the terminal line direction required by SPEC section 4.3."""
+
+    tangent = _unit(tangent, "terminal tangent")
+    base_angle = 0.0 if abs(tangent[1]) > abs(tangent[0]) else math.pi / 2.0
+    perpendicular_angle = math.atan2(tangent[1], tangent[0]) + math.pi / 2.0
+    # Cap lines are unoriented, so find the shortest rotation modulo pi.
+    delta = (perpendicular_angle - base_angle + math.pi / 2.0) % math.pi - math.pi / 2.0
+    rotation = min(abs(delta), math.radians(angle_degrees))
+    if delta < 0:
+        rotation = -rotation
+    angle = base_angle + rotation
+    return (math.cos(angle), math.sin(angle))
+
+
+def _boundary_to_cap(boundary: Sequence[Point], center: Point, cap_direction: Point) -> List[Point]:
+    """Trim or extend the beginning of one offset boundary to a cap line."""
+
+    def signed_distance(point: Point) -> float:
+        return cap_direction[0] * (point[1] - center[1]) - cap_direction[1] * (point[0] - center[0])
+
+    if len(boundary) < 2:
+        raise ExpansionError("cannot cap a degenerate offset boundary")
+    distances = [signed_distance(point) for point in boundary]
+    if abs(distances[0]) <= 1e-12:
+        return list(boundary)
+    search_limit = min(len(boundary) - 1, max(2, len(boundary) // 4))
+    for index in range(search_limit):
+        first = distances[index]
+        second = distances[index + 1]
+        if first == second or first * second > 0:
+            continue
+        amount = first / (first - second)
+        intersection = _lerp(boundary[index], boundary[index + 1], amount)
+        return [intersection] + list(boundary[index + 1 :])
+
+    delta = distances[1] - distances[0]
+    if abs(delta) <= 1e-12:
+        raise ExpansionError("terminal cap is parallel to its offset boundary")
+    amount = -distances[0] / delta
+    intersection = _lerp(boundary[0], boundary[1], amount)
+    if amount < 0:
+        return [intersection] + list(boundary)
+    return [intersection] + list(boundary[1:])
+
+
+def _expanded_stroke_contour(
+    stroke: Mapping[str, object], variables: Mapping[str, float], exponent: float, terminal_angle: float, label: str
+) -> Tuple[Contour, List[Point]]:
+    raw_path = stroke.get("path")
+    if not isinstance(raw_path, list):
+        raise ExpansionError(f"{label}: path must be an array")
+    authored = [_point(value, variables, f"{label}.path[{index}]") for index, value in enumerate(raw_path)]
+    curve_value = stroke.get("curve")
+    if curve_value is not None and not isinstance(curve_value, str):
+        raise ExpansionError(f"{label}: curve must be a string")
+    centerline = _sample_centerline(authored, curve_value, exponent, label, stroke.get("apex"))
+    junction = stroke.get("junction", [])
+    if isinstance(junction, list) and "start" in junction:
+        tangent = _unit((centerline[1][0] - centerline[0][0], centerline[1][1] - centerline[0][1]))
+        centerline.insert(0, (centerline[0][0] - tangent[0] * 0.02, centerline[0][1] - tangent[1] * 0.02))
+    if isinstance(junction, list) and "end" in junction:
+        tangent = _unit((centerline[-1][0] - centerline[-2][0], centerline[-1][1] - centerline[-2][1]))
+        centerline.append((centerline[-1][0] + tangent[0] * 0.02, centerline[-1][1] + tangent[1] * 0.02))
+
+    tangents = _polyline_tangents(centerline)
+    fractions = _arc_fractions(centerline)
+    widths = _stroke_widths(stroke, tangents, fractions, variables, label)
+    left = []
+    right = []
+    for point, tangent, width in zip(centerline, tangents, widths):
+        normal = (-tangent[1], tangent[0])
+        left.append((point[0] + normal[0] * width / 2.0, point[1] + normal[1] * width / 2.0))
+        right.append((point[0] - normal[0] * width / 2.0, point[1] - normal[1] * width / 2.0))
+
+    if not isinstance(junction, list) or "start" not in junction:
+        direction = _cap_direction(tangents[0], terminal_angle)
+        left = _boundary_to_cap(left, centerline[0], direction)
+        right = _boundary_to_cap(right, centerline[0], direction)
+    if not isinstance(junction, list) or "end" not in junction:
+        direction = _cap_direction(tangents[-1], terminal_angle)
+        left = list(reversed(_boundary_to_cap(list(reversed(left)), centerline[-1], direction)))
+        right = list(reversed(_boundary_to_cap(list(reversed(right)), centerline[-1], direction)))
+
+    polygon = left + list(reversed(right))
+    segments = _refit_polyline(left)
+    segments.append(Segment("line", (right[-1],)))
+    segments.extend(_refit_polyline(list(reversed(right))))
+    return Contour(left[0], tuple(segments)), polygon
+
+
+def _draw_contour(path: pathops.Path, contour: Contour) -> None:
+    path.moveTo(*contour.start)
+    for segment in contour.segments:
+        if segment.kind == "line":
+            path.lineTo(*segment.points[0])
+        elif segment.kind == "cubic":
+            path.cubicTo(
+                segment.points[0][0],
+                segment.points[0][1],
+                segment.points[1][0],
+                segment.points[1][1],
+                segment.points[2][0],
+                segment.points[2][1],
+            )
+        else:
+            raise ExpansionError(f"unsupported contour segment {segment.kind!r}")
+    path.close()
+
+
+def _path_to_contours(path: pathops.Path) -> List[Contour]:
+    contours: List[Contour] = []
+    start: Optional[Point] = None
+    segments: List[Segment] = []
+    for verb, raw_points in path:
+        name = verb.name
+        points = tuple((float(point[0]), float(point[1])) for point in raw_points)
+        if name == "MOVE":
+            if start is not None:
+                raise ExpansionError("pathops emitted an open contour")
+            start = points[0]
+            segments = []
+        elif name == "LINE":
+            segments.append(Segment("line", (points[-1],)))
+        elif name == "CUBIC":
+            segments.append(Segment("cubic", (points[0], points[1], points[2])))
+        elif name == "QUAD":
+            if start is None:
+                raise ExpansionError("pathops emitted a quadratic before move")
+            current = segments[-1].points[-1] if segments else start
+            control, end = points
+            control1 = (current[0] + (control[0] - current[0]) * 2.0 / 3.0, current[1] + (control[1] - current[1]) * 2.0 / 3.0)
+            control2 = (end[0] + (control[0] - end[0]) * 2.0 / 3.0, end[1] + (control[1] - end[1]) * 2.0 / 3.0)
+            segments.append(Segment("cubic", (control1, control2, end)))
+        elif name == "CLOSE":
+            if start is None or not segments:
+                raise ExpansionError("pathops emitted an empty contour")
+            contours.append(Contour(start, tuple(segments)))
+            start = None
+            segments = []
+        else:
+            raise ExpansionError(f"pathops emitted unsupported verb {name}")
+    if start is not None:
+        raise ExpansionError("pathops emitted an unterminated contour")
+    return contours
+
+
+def _point_line_distance(point: Point, start: Point, end: Point) -> float:
+    chord = _distance(start, end)
+    if chord <= 1e-12:
+        return _distance(point, start)
+    return abs((end[0] - start[0]) * (start[1] - point[1]) - (start[0] - point[0]) * (end[1] - start[1])) / chord
+
+
+def _flatten_cubic(start: Point, controls: Tuple[Point, Point, Point], tolerance: float, depth: int = 0) -> List[Point]:
+    control1, control2, end = controls
+    if depth >= 14 or max(_point_line_distance(control1, start, end), _point_line_distance(control2, start, end)) <= tolerance:
+        return [end]
+    p01 = _lerp(start, control1, 0.5)
+    p12 = _lerp(control1, control2, 0.5)
+    p23 = _lerp(control2, end, 0.5)
+    p012 = _lerp(p01, p12, 0.5)
+    p123 = _lerp(p12, p23, 0.5)
+    middle = _lerp(p012, p123, 0.5)
+    return _flatten_cubic(start, (p01, p012, middle), tolerance, depth + 1) + _flatten_cubic(
+        middle, (p123, p23, end), tolerance, depth + 1
+    )
+
+
+def flatten_contour(contour: Contour, tolerance: float = 0.0001) -> List[Point]:
+    points = [contour.start]
+    current = contour.start
+    for segment in contour.segments:
+        if segment.kind == "line":
+            points.append(segment.points[0])
+        else:
+            points.extend(_flatten_cubic(current, segment.points, tolerance))
+        current = segment.points[-1]
+    if len(points) > 1 and _distance(points[0], points[-1]) <= 1e-10:
+        points.pop()
+    deduplicated = [points[0]]
+    for point in points[1:]:
+        if _distance(point, deduplicated[-1]) > 1e-10:
+            deduplicated.append(point)
+    return deduplicated
+
+
+def polygon_area(points: Sequence[Point]) -> float:
+    return sum(
+        points[index][0] * points[(index + 1) % len(points)][1]
+        - points[(index + 1) % len(points)][0] * points[index][1]
+        for index in range(len(points))
+    ) / 2.0
+
+
+def _orientation(a: Point, b: Point, c: Point) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _on_segment(a: Point, b: Point, point: Point, epsilon: float = 1e-9) -> bool:
+    return (
+        min(a[0], b[0]) - epsilon <= point[0] <= max(a[0], b[0]) + epsilon
+        and min(a[1], b[1]) - epsilon <= point[1] <= max(a[1], b[1]) + epsilon
+        and abs(_orientation(a, b, point)) <= epsilon
+    )
+
+
+def _segments_intersect(a: Point, b: Point, c: Point, d: Point, epsilon: float = 1e-9) -> bool:
+    o1 = _orientation(a, b, c)
+    o2 = _orientation(a, b, d)
+    o3 = _orientation(c, d, a)
+    o4 = _orientation(c, d, b)
+    if ((o1 > epsilon and o2 < -epsilon) or (o1 < -epsilon and o2 > epsilon)) and (
+        (o3 > epsilon and o4 < -epsilon) or (o3 < -epsilon and o4 > epsilon)
+    ):
+        return True
+    if abs(o1) <= epsilon and _on_segment(a, b, c, epsilon):
+        return True
+    if abs(o2) <= epsilon and _on_segment(a, b, d, epsilon):
+        return True
+    if abs(o3) <= epsilon and _on_segment(c, d, a, epsilon):
+        return True
+    if abs(o4) <= epsilon and _on_segment(c, d, b, epsilon):
+        return True
+    return False
+
+
+def contour_self_intersects(points: Sequence[Point]) -> bool:
+    count = len(points)
+    if count < 3:
+        return True
+    for first in range(count):
+        a = points[first]
+        b = points[(first + 1) % count]
+        if _distance(a, b) <= 1e-10:
+            return True
+        for second in range(first + 1, count):
+            if second == first or second == (first + 1) % count or first == (second + 1) % count:
+                continue
+            c = points[second]
+            d = points[(second + 1) % count]
+            if _segments_intersect(a, b, c, d):
+                return True
+    return False
+
+
+def _contour_sort_key(contour: Contour) -> Tuple[int, float, float, float]:
+    points = flatten_contour(contour)
+    area = polygon_area(points)
+    return (0 if area < 0 else 1, min(point[0] for point in points), min(point[1] for point in points), -abs(area))
+
+
+def expand_glyph(
+    skeleton: Mapping[str, object],
+    knobs: Mapping[str, float],
+    spacing: Optional[Mapping[str, object]] = None,
+) -> ExpandedGlyph:
+    if not REQUIRED_KNOBS.issubset(knobs):
+        knobs = resolve_knobs(load_config(), knobs)
+    if spacing is None:
+        default_spacing = load_config().get("spacing")
+        if not isinstance(default_spacing, dict):
+            raise ExpansionError("default config: spacing must be an object")
+        spacing = default_spacing
+    name = skeleton.get("glyph")
+    if not isinstance(name, str) or not name:
+        raise ExpansionError("skeleton: glyph must be a non-empty string")
+    base_variables = variable_table(knobs)
+    base_width = evaluate_expression(skeleton.get("width"), base_variables, f"glyph {name}.width")
+    body_width = base_width * knobs["width"]
+    if body_width <= 0:
+        raise ExpansionError(f"glyph {name}: body width must be positive")
+    variables = variable_table(knobs, body_width)
+
+    spacing_spec = skeleton.get("spacing")
+    if not isinstance(spacing_spec, dict):
+        raise ExpansionError(f"glyph {name}: missing spacing object")
+    sidebearings = []
+    for side in ("left", "right"):
+        spacing_class = spacing_spec.get(side)
+        if spacing_class not in spacing:
+            raise ExpansionError(f"glyph {name}: unknown {side} spacing class {spacing_class!r}")
+        sidebearings.append(_finite_number(spacing[spacing_class], f"spacing.{spacing_class}") * knobs["sidebearing"])
+
+    source_contour_groups: List[Tuple[Contour, ...]] = []
+    strokes = skeleton.get("strokes", [])
+    if not isinstance(strokes, list):
+        raise ExpansionError(f"glyph {name}: strokes must be an array")
+    for index, stroke in enumerate(strokes):
+        if not isinstance(stroke, dict):
+            raise ExpansionError(f"glyph {name} stroke {index}: expected an object")
+        label = f"glyph {name} stroke {index}"
+        contour, polygon = _expanded_stroke_contour(stroke, variables, knobs["squareness"], knobs["terminal_angle"], label)
+        # Tight superellipse quadrants can make the concave offset or its
+        # cubic refit double back locally even when the stroked region is
+        # sound. Resolve those loops at the documented boolean-cleanup
+        # boundary, while retaining the stroke-specific error if cleanup
+        # fails. Straight strokes pass through unchanged apart from pathops'
+        # deterministic normalization.
+        raw_self_intersects = contour_self_intersects(polygon)
+        cleaned_path = pathops.Path()
+        cleaned_path.fillType = pathops.FillType.WINDING
+        _draw_contour(cleaned_path, contour)
+        try:
+            cleaned_path.simplify(fix_winding=True, keep_starting_points=True, clockwise=True)
+        except pathops.PathOpsError as error:
+            detail = "offset self-intersection" if raw_self_intersects else "offset contour"
+            raise ExpansionError(f"{label}: {detail} cleanup failed: {error}") from error
+        cleaned_contours = _path_to_contours(cleaned_path)
+        cleaned_contours.sort(key=lambda item: abs(polygon_area(flatten_contour(item))), reverse=True)
+        if not cleaned_contours:
+            raise ExpansionError(f"{label}: offset cleanup produced no contours")
+        main_area = abs(polygon_area(flatten_contour(cleaned_contours[0])))
+        artifact_area = sum(abs(polygon_area(flatten_contour(item))) for item in cleaned_contours[1:])
+        if artifact_area > max(1e-8, main_area * 0.001):
+            raise ExpansionError(f"{label}: offset cleanup split into material contours")
+        contour = cleaned_contours[0]
+        cleaned = flatten_contour(contour)
+        if contour_self_intersects(cleaned) or abs(polygon_area(cleaned)) <= 1e-8:
+            raise ExpansionError(f"{label}: invalid contour remains after offset cleanup")
+        source_contour_groups.append((contour,))
+
+    rings = skeleton.get("rings", [])
+    if not isinstance(rings, list):
+        raise ExpansionError(f"glyph {name}: rings must be an array")
+    has_unfilled_ring = False
+    for index, ring in enumerate(rings):
+        if not isinstance(ring, dict) or ring.get("kind") != "ring":
+            raise ExpansionError(f"glyph {name} ring {index}: expected kind 'ring'")
+        label = f"glyph {name} ring {index}"
+        if ring.get("sides"):
+            raise ExpansionError(
+                f"{label}: partial ring sides are not used in Stage 1; author open forms as shoulder/hook strokes"
+            )
+        center = _point(ring.get("center"), variables, f"{label}.center")
+        rx = evaluate_expression(ring.get("rx"), variables, f"{label}.rx")
+        ry = evaluate_expression(ring.get("ry"), variables, f"{label}.ry")
+        filled = ring.get("filled", False)
+        if not isinstance(filled, bool):
+            raise ExpansionError(f"{label}: filled must be a boolean")
+        ring_contours = [_superellipse_contour(center, rx, ry, knobs["squareness"], clockwise=True)]
+        if not filled:
+            has_unfilled_ring = True
+            counter_scale = evaluate_expression(
+                ring.get("counter_scale", 1.0), variables, f"{label}.counter_scale"
+            )
+            inner_rx = (rx - variables["SW"]) * variables["CS"] * counter_scale
+            inner_ry = (ry - variables["BAR"]) * variables["CS"] * counter_scale
+            if inner_rx <= 0 or inner_ry <= 0:
+                raise ExpansionError(
+                    f"{label}: degenerate counter radii ({inner_rx:g}, {inner_ry:g}) at active knobs"
+                )
+            ring_contours.append(
+                _superellipse_contour(center, inner_rx, inner_ry, knobs["squareness"] * 1.06, clockwise=False)
+            )
+        source_contour_groups.append(tuple(ring_contours))
+
+    if not source_contour_groups:
+        raise ExpansionError(f"glyph {name}: no strokes or rings")
+
+    # @ref fonts/exciting/SPEC.md#43-expansion-caps-taper — pathops is the required boolean-union boundary
+    try:
+        # Normalize each filled operand in the same direction before asking
+        # PathOps to union them. A one-shot simplify of overlapping clockwise
+        # contours can misclassify a near-tangent overlap as a counter (the
+        # compact s hits this while the geometrically similar S does not).
+        builder = pathops.OpBuilder()
+        for group in source_contour_groups:
+            operand = pathops.Path()
+            operand.fillType = pathops.FillType.WINDING
+            for contour in group:
+                _draw_contour(operand, contour)
+            operand.simplify(fix_winding=True, keep_starting_points=False, clockwise=False)
+            builder.add(operand, pathops.PathOp.UNION)
+        combined = builder.resolve()
+        combined.fillType = pathops.FillType.WINDING
+        combined.simplify(fix_winding=True, keep_starting_points=False, clockwise=True)
+    except pathops.PathOpsError as error:
+        raise ExpansionError(f"glyph {name}: pathops union failed: {error}") from error
+    contours = _path_to_contours(combined)
+    # Pathops can retain a MOVE/LINE/CLOSE remnant when a buried, near-tangent
+    # seam collapses exactly during union. It is not a contour and cannot
+    # represent a ring counter; discard it before the topology checks below.
+    contours = [contour for contour in contours if len(flatten_contour(contour)) >= 3]
+    if not contours:
+        raise ExpansionError(f"glyph {name}: boolean union produced no contours")
+    if not has_unfilled_ring:
+        # Boolean joins between tapered strokes can leave a one-unit sliver
+        # contour at 1000 UPM. It is cleanup residue, not an authored counter;
+        # glyphs with real counter rings stay strict so counters can never
+        # disappear through this path.
+        boolean_sliver_area = 2.0 / (UPM * UPM)
+        contours = [
+            contour
+            for contour in contours
+            if abs(polygon_area(flatten_contour(contour))) > boolean_sliver_area
+        ]
+        if not contours:
+            raise ExpansionError(f"glyph {name}: boolean cleanup left no representable contours")
+
+    counter_areas = []
+    all_points: List[Point] = []
+    for index, contour in enumerate(contours):
+        flattened = flatten_contour(contour)
+        if contour_self_intersects(flattened):
+            raise ExpansionError(f"glyph {name} contour {index}: self-intersection after pathops union")
+        area = polygon_area(flattened)
+        if abs(area) <= 1e-8:
+            raise ExpansionError(f"glyph {name} contour {index}: degenerate zero-area contour")
+        if area > 0:
+            counter_areas.append(area)
+        all_points.extend(flattened)
+
+    minimum_x = min(point[0] for point in all_points)
+    maximum_x = max(point[0] for point in all_points)
+    if minimum_x < -0.002 or maximum_x > body_width + 0.002:
+        raise ExpansionError(
+            f"glyph {name}: body black [{minimum_x:.6f}, {maximum_x:.6f}] exceeds "
+            f"allowed [-0.002000, {body_width + 0.002:.6f}]"
+        )
+
+    codepoint_value = skeleton.get("codepoint")
+    codepoint: Optional[int]
+    if codepoint_value is None:
+        codepoint = None
+    elif isinstance(codepoint_value, str) and codepoint_value.startswith("U+"):
+        try:
+            codepoint = int(codepoint_value[2:], 16)
+        except ValueError as error:
+            raise ExpansionError(f"glyph {name}: invalid codepoint {codepoint_value!r}") from error
+    else:
+        raise ExpansionError(f"glyph {name}: codepoint must use U+XXXX notation")
+
+    ordered = tuple(sorted(contours, key=_contour_sort_key))
+    return ExpandedGlyph(
+        name=name,
+        codepoint=codepoint,
+        body_width=body_width,
+        left_sidebearing=sidebearings[0],
+        right_sidebearing=sidebearings[1],
+        advance_width=sidebearings[0] + body_width + sidebearings[1],
+        contours=ordered,
+        counter_areas=tuple(sorted(counter_areas)),
+    )
+
+
+def expand_all(
+    config: Union[Path, str, Mapping[str, object]] = DEFAULT_CONFIG,
+    candidate: Optional[Union[Path, str, Mapping[str, object]]] = None,
+    skeleton_dir: Union[Path, str] = DEFAULT_SKELETON_DIR,
+    include_context: bool = False,
+    glyph_names: Optional[Sequence[str]] = None,
+) -> Union[List[ExpandedGlyph], Tuple[List[ExpandedGlyph], dict, dict]]:
+    config_payload = load_config(config) if not isinstance(config, Mapping) else dict(config)
+    knobs = resolve_knobs(config_payload, candidate)
+    spacing = config_payload.get("spacing")
+    if not isinstance(spacing, dict):
+        raise ExpansionError("config: spacing must be an object")
+    paths = sorted(Path(skeleton_dir).glob("*.json"), key=lambda path: path.name)
+    if not paths:
+        raise ExpansionError(f"no skeleton JSON files found in {skeleton_dir}")
+    skeletons = [(path, load_json(path)) for path in paths]
+    if glyph_names is not None:
+        requested = list(glyph_names)
+        if not requested:
+            raise ExpansionError("glyph selection must contain at least one name")
+        duplicates = sorted({name for name in requested if requested.count(name) > 1})
+        if duplicates:
+            raise ExpansionError(f"glyph selection contains duplicate name(s): {', '.join(duplicates)}")
+        requested_set = set(requested)
+        available = {payload.get("glyph") for _, payload in skeletons if isinstance(payload.get("glyph"), str)}
+        missing = sorted(requested_set - available)
+        if missing:
+            raise ExpansionError(f"requested glyph skeleton(s) not found: {', '.join(missing)}")
+        skeletons = [(path, payload) for path, payload in skeletons if payload.get("glyph") in requested_set]
+    glyphs = [expand_glyph(payload, knobs, spacing) for _, payload in skeletons]
+    names = [glyph.name for glyph in glyphs]
+    if len(names) != len(set(names)):
+        raise ExpansionError("skeleton directory contains duplicate glyph names")
+    if include_context:
+        return glyphs, knobs, config_payload
+    return glyphs
+
+
+def _round_upm(value: float) -> int:
+    return int(round(value * UPM))
+
+
+def _rounded_ufo_contour(contour: Contour, x_offset: float) -> Contour:
+    transform = lambda point: (_round_upm(point[0] + x_offset), _round_upm(point[1]))
+    return Contour(
+        transform(contour.start),
+        tuple(Segment(segment.kind, tuple(transform(point) for point in segment.points)) for segment in contour.segments),
+    )
+
+
+def _snap_ufo_contour(contour: Contour) -> Contour:
+    """Snap a contour already expressed in UPM units back to integer coordinates."""
+
+    transform = lambda point: (int(round(point[0])), int(round(point[1])))
+    return Contour(
+        transform(contour.start),
+        tuple(Segment(segment.kind, tuple(transform(point) for point in segment.points)) for segment in contour.segments),
+    )
+
+
+def _rounded_contour_sort_key(contour: Contour) -> Tuple[int, float, float, float]:
+    points = flatten_contour(contour, tolerance=0.1)
+    area = polygon_area(points)
+    return (0 if area < 0 else 1, min(point[0] for point in points), min(point[1] for point in points), -abs(area))
+
+
+def _cleanup_rounded_contours(contours: Sequence[Contour], glyph_name: str) -> List[Contour]:
+    """Resolve only topology defects introduced at the integer UPM boundary."""
+
+    rounded = list(contours)
+    for _ in range(3):
+        if all(
+            not contour_self_intersects(flatten_contour(contour, tolerance=0.1))
+            for contour in rounded
+        ):
+            return rounded
+
+        # @ref fonts/exciting/SPEC.md#43-expansion-caps-taper — repeat the union after target-grid rounding
+        combined = pathops.Path()
+        combined.fillType = pathops.FillType.WINDING
+        for contour in rounded:
+            _draw_contour(combined, contour)
+        try:
+            combined.simplify(fix_winding=True, keep_starting_points=True, clockwise=True)
+        except pathops.PathOpsError as error:
+            raise ExpansionError(f"glyph {glyph_name}: UPM contour cleanup failed: {error}") from error
+
+        cleaned = []
+        for contour in _path_to_contours(combined):
+            snapped = _snap_ufo_contour(contour)
+            flattened = flatten_contour(snapped, tolerance=0.1)
+            # A region this small cannot survive at 1000 UPM. Pathops can emit
+            # one while clipping the sub-unit loop that prompted this cleanup.
+            if abs(polygon_area(flattened)) <= 1.0:
+                continue
+            cleaned.append(snapped)
+        if not cleaned:
+            raise ExpansionError(f"glyph {glyph_name}: UPM contour cleanup left no representable contours")
+        rounded = sorted(cleaned, key=_rounded_contour_sort_key)
+
+    for index, contour in enumerate(rounded):
+        if contour_self_intersects(flatten_contour(contour, tolerance=0.1)):
+            raise ExpansionError(
+                f"glyph {glyph_name} contour {index}: self-intersection remains after UPM cleanup"
+            )
+    return rounded
+
+
+def _draw_ufo_contour(pen, contour: Contour) -> None:
+    pen.moveTo(contour.start)
+    for segment in contour.segments:
+        if segment.kind == "line":
+            pen.lineTo(segment.points[0])
+        else:
+            pen.curveTo(segment.points[0], segment.points[1], segment.points[2])
+    pen.closePath()
+
+
+def write_ufo(
+    destination: Union[Path, str], glyphs: Sequence[ExpandedGlyph], knobs: Mapping[str, float], config: Mapping[str, object]
+) -> Path:
+    destination = Path(destination)
+    if destination.exists():
+        if destination.is_dir():
+            shutil.rmtree(destination)
+        else:
+            destination.unlink()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    ascender = _round_upm(knobs["ascender"])
+    descender = _round_upm(knobs["descender"])
+    cap_height = _round_upm(knobs["cap_height"])
+    x_height = _round_upm(knobs["x_height"])
+    font = Font()
+    font.info.familyName = "Exciting"
+    font.info.styleName = "Regular"
+    font.info.unitsPerEm = UPM
+    font.info.ascender = ascender
+    font.info.descender = descender
+    font.info.capHeight = cap_height
+    font.info.xHeight = x_height
+    font.info.openTypeHeadCreated = FIXED_CREATED
+    font.info.openTypeHheaAscender = ascender
+    font.info.openTypeHheaDescender = descender
+    font.info.openTypeHheaLineGap = 0
+    font.info.openTypeOS2TypoAscender = ascender
+    font.info.openTypeOS2TypoDescender = descender
+    font.info.openTypeOS2TypoLineGap = 0
+    font.info.openTypeOS2WinAscent = max(ascender, _round_upm(knobs["cap_height"] + knobs["overshoot"]))
+    font.info.openTypeOS2WinDescent = max(abs(descender), _round_upm(knobs["overshoot"]))
+    font.info.openTypeOS2Selection = [7]
+    font.info.openTypeOS2WeightClass = 700
+    font.info.openTypeOS2WidthClass = 5
+    font.info.openTypeOS2VendorID = "EXPO"
+    font.info.postscriptFontName = "Exciting-Regular"
+    font.info.versionMajor = 0
+    font.info.versionMinor = 100
+    font.info.copyright = COPYRIGHT
+    font.info.openTypeNameManufacturer = "Expose"
+    font.info.openTypeNameDesigner = "Expose"
+    font.info.openTypeNameDescription = COPYRIGHT
+
+    glyph_order = []
+    for expanded in glyphs:
+        glyph = font.newGlyph(expanded.name)
+        glyph.width = _round_upm(expanded.advance_width)
+        if expanded.codepoint is not None:
+            glyph.unicodes = [expanded.codepoint]
+        pen = glyph.getPen()
+        rounded_contours = [
+            _rounded_ufo_contour(contour, expanded.left_sidebearing)
+            for contour in expanded.contours
+        ]
+        rounded_contours = _cleanup_rounded_contours(rounded_contours, expanded.name)
+        for contour_index, rounded in enumerate(rounded_contours):
+            flattened = flatten_contour(rounded, tolerance=0.1)
+            if contour_self_intersects(flattened):
+                raise ExpansionError(
+                    f"glyph {expanded.name} contour {contour_index}: self-intersection after UPM rounding"
+                )
+            if abs(polygon_area(flattened)) <= 1.0:
+                raise ExpansionError(f"glyph {expanded.name} contour {contour_index}: degenerate after UPM rounding")
+            _draw_ufo_contour(pen, rounded)
+        glyph_order.append(expanded.name)
+
+    space = font.newGlyph("space")
+    space.width = 240
+    space.unicodes = [0x20]
+    glyph_order.append("space")
+
+    nbspace = font.newGlyph("uni00A0")
+    nbspace.width = 240
+    nbspace.unicodes = [0xA0]
+    glyph_order.append("uni00A0")
+    font.lib["public.glyphOrder"] = glyph_order
+    font.save(destination, formatVersion=3, overwrite=True)
+    return destination
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Expand Exciting skeletons into deterministic cubic UFO outlines.")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--skeleton-dir", type=Path, default=DEFAULT_SKELETON_DIR)
+    parser.add_argument("--glyphs", help="comma-separated glyph names to expand")
+    parser.add_argument("--out", type=Path, required=True)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    try:
+        glyph_names = parse_glyph_names(args.glyphs)
+        glyphs, knobs, config = expand_all(
+            args.config,
+            args.candidate,
+            args.skeleton_dir,
+            include_context=True,
+            glyph_names=glyph_names,
+        )
+        destination = args.out if args.out.suffix.lower() == ".ufo" else args.out / UFO_NAME
+        write_ufo(destination, glyphs, knobs, config)
+    except (ExpansionError, OSError, json.JSONDecodeError) as error:
+        print(f"Exciting expansion failed: {error}", file=sys.stderr)
+        raise SystemExit(2)
+    print(f"Expanded {len(glyphs)} skeleton glyphs plus space to {destination}")
+
+
+if __name__ == "__main__":
+    main()

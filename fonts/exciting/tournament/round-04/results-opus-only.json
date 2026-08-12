@@ -1,0 +1,62 @@
+{
+  "round": "round-04",
+  "n_votes": 160,
+  "ranking": [
+    "xh590",
+    "xh580",
+    "xh570",
+    "xh560",
+    "degraded",
+    "xh550",
+    "anchor-inter-black"
+  ],
+  "strengths": {
+    "xh590": 0.676069,
+    "xh580": 0.165451,
+    "xh570": 0.081088,
+    "xh560": 0.041796,
+    "degraded": 0.01877,
+    "xh550": 0.016527,
+    "anchor-inter-black": 0.0003
+  },
+  "log_strength_span": 7.721,
+  "position_bias": {
+    "pairs_seen_both_orders": 80,
+    "disagreements": 7,
+    "rate": 0.087
+  },
+  "judge_agreement": {
+    "compared": 0,
+    "agreed": 0,
+    "rate": null
+  },
+  "pair_tally": {
+    "xh550>anchor-inter-black": 8.0,
+    "xh560>anchor-inter-black": 8.0,
+    "xh570>anchor-inter-black": 8.0,
+    "xh580>anchor-inter-black": 8.0,
+    "xh590>anchor-inter-black": 8.0,
+    "xh560>xh550": 8.0,
+    "xh570>xh550": 8.0,
+    "xh590>xh550": 8.0,
+    "xh580>xh560": 8.0,
+    "xh590>xh560": 8.0,
+    "xh580>xh570": 8.0,
+    "xh590>xh570": 8.0,
+    "xh590>xh580": 8.0,
+    "xh550>degraded": 7.0,
+    "xh560>degraded": 7.0,
+    "xh570>degraded": 7.0,
+    "xh580>xh550": 7.0,
+    "xh570>xh560": 7.0,
+    "xh580>degraded": 5.0,
+    "xh590>degraded": 5.0,
+    "degraded>xh580": 3.0,
+    "degraded>xh590": 3.0,
+    "degraded>xh550": 1.0,
+    "degraded>xh560": 1.0,
+    "degraded>xh570": 1.0,
+    "xh550>xh580": 1.0,
+    "xh560>xh570": 1.0
+  }
+}

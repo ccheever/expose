@@ -1,0 +1,26 @@
+{
+  "pres-009": {
+    "presence": {"winner": "B", "evidence": "At 48px B's H stems and O ring measure ~9px against A's 7-8px at the same 35px cap height, so the string reads blacker and more emphatic at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's O and o are superelliptical with rounded-rectangle counters and a near-monolinear ring, a purpose-drawn modern move; B's O and o are plain circles with thick sides and thinner top/bottom, the stock mid-century grotesk look."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o holds an open 12-19px aperture and the n counter stays a clean slot, while B's o counter collapses to a 6px speck on the light polarity and the n counter nearly seals."},
+    "evenness": {"winner": "A", "evidence": "B's o ring runs 9px at the sides but only 6-7px top and bottom, and its n shoulder pinches the counter to a 1px sliver where the arch meets the left stem; A's n and o hold consistent weight all the way round."}
+  },
+  "pres-011": {
+    "presence": {"winner": "B", "evidence": "B's H stems are 9px vs A's 7-8px at identical cap height and it fits the string 8% narrower, so the 48px HOOnnoOH reads as a true display black rather than a bold."},
+    "deliberate": {"winner": "B", "evidence": "B's flat-sided superelliptical O with a narrow slot counter and the squared ceiling on the n shoulder read as a drawn display cut; A's rounder O and generous oval counter is the familiar Helvetica-era bold grotesk."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o keeps a clean 12px aperture while B's o counter drops to a 2px sliver at 60% lightness, and B's n counter narrows to a barely-visible line."},
+    "evenness": {"winner": "A", "evidence": "At 17px B's counters take on ink at the n arch-to-stem join and the o bowls turn into dark clumps, whereas A's counters stay near-white so the n stems, arches and o rings read at one weight."}
+  },
+  "pres-013": {
+    "presence": {"winner": "B", "evidence": "At 48px B's H stems run 9px against A's 7-8px at the same cap height and the O sits tighter in its width, giving a noticeably denser, more forceful line."},
+    "deliberate": {"winner": "B", "evidence": "B's O is a flat-sided superellipse with a slot counter and the n arch lands on the stem with a squared shoulder — specific display decisions; A's rounder O and wide oval counter reads as a generic bold text weight."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counter holds 12px of clean white and the n counter opens to a distinct slot, while B's o counter shrinks to a 2px sliver that is 40% inked."},
+    "evenness": {"winner": "A", "evidence": "B's o and O bowls close down into near-solid lozenges at 17px and the n shoulder corner fills in, making the o's darker than the n's; A's arch, stem and ring stay at a consistent 8px."}
+  },
+  "pres-015": {
+    "presence": {"winner": "B", "evidence": "B's H stems measure 9px to A's 7-8px at the same 35px cap height and the O and o carry visibly more mass, so the 48px string hits harder at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's tightly fitted superelliptical O with a slot counter and its squared n shoulder read as a deliberately drawn display black; A's more open, rounder O is a conventional bold grotesk weight."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o holds a clean 12-18px counter and the n counter stays an open slot, while B's o counter reduces to a 2px partly-inked sliver in both polarities."},
+    "evenness": {"winner": "A", "evidence": "A's per-glyph ink is almost identical across n and o (0.686 vs 0.683) with a clean arch-to-stem join, while B's o bowls fill in relative to its n's and the n shoulder clogs at 17px."}
+  }
+}

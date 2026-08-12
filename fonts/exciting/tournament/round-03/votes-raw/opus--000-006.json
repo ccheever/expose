@@ -1,0 +1,26 @@
+{
+  "pres-000": {
+    "presence": {"winner": "B", "evidence": "At 48px B's nnoonn sits on a taller x-height and puts more black on the line than A, and the flat-topped n shoulders in HOOnnooH give it a steadier, more planted rhythm than A's smaller round o."},
+    "deliberate": {"winner": "B", "evidence": "A's perfectly circular o and the notch where the n shoulder springs off the stem are mid-century grotesque tells; B's superelliptical o/O bowls and squared n arch read as drawn for this product."},
+    "counters": {"winner": "B", "evidence": "Marginal: at 17px black-on-white the oo counters are effectively equal, but white-on-black A's oo counters collapse to faint grey specks while B's stay solid dark squares."},
+    "evenness": {"winner": "B", "evidence": "A's o ring is visibly heavier than its n stems and the two o's in nnoonn bridge into one dark clot at 17px; B keeps ring and stem at one weight with a clean shoulder-to-stem join."}
+  },
+  "pres-002": {
+    "presence": {"winner": "B", "evidence": "B's HOOnnooH spans wider on a larger x-height and its squarer O's hold more of the line than A's smaller circular O's."},
+    "deliberate": {"winner": "B", "evidence": "The narrow arch and the little notch at A's n shoulder-spring are period grotesque artifacts; B's flat-topped n shoulder and rounded-square o counter read as a new-product face."},
+    "counters": {"winner": "B", "evidence": "At 17px B's oo hold a clean white block where A's shrink to a speck in light polarity; at 48px B's rounded-rect counter is plainly larger inside the bowl than A's thin oval."},
+    "evenness": {"winner": "B", "evidence": "A goes nearly solid where the o bowl thickens at the sides and where the n shoulder meets the stem; B's darkest local patch stays well below A's across both strings."}
+  },
+  "pres-004": {
+    "presence": {"winner": "B", "evidence": "At 48px B's O's are wider and taller and HOOnnooH fills more of the line; A's rounder O's and shorter x-height sit back by comparison."},
+    "deliberate": {"winner": "B", "evidence": "A's circular o plus pinched n arch is a borrowed black grotesque; B's squared n shoulder and rounded-rectangle o counters look purpose-drawn for a screen."},
+    "counters": {"winner": "B", "evidence": "Decisive: at 17px B's oo keep an open counter in both polarities while A's reduce to a faint oval, and at 48px B's counter takes a clearly larger share of the o bowl."},
+    "evenness": {"winner": "B", "evidence": "A's thick o ring and the n shoulder-stem junction both saturate to solid black; B carries one weight from stem through shoulder into the bowl."}
+  },
+  "pres-006": {
+    "presence": {"winner": "B", "evidence": "B has the largest apparent size on the line at 48px, with wide O's and open apertures that stay decisive; A reads smaller and rounder next to it."},
+    "deliberate": {"winner": "B", "evidence": "A is a mid-century black grotesque down to the notched n shoulder-spring and circular o; B's squared arches and generous rounded-rect counters read as a current display face."},
+    "counters": {"winner": "B", "evidence": "Clearest of the set: at 17px B's oo counters are solid open blocks in both polarities where A's are faint specks, and at 48px B's o counter is far larger relative to the ring."},
+    "evenness": {"winner": "B", "evidence": "A's o ring is markedly heavier than its stems and clots where the n shoulder meets the stem; B shows no dark spot heavier than its own stem anywhere in nnoonn or HOOnnooH."}
+  }
+}

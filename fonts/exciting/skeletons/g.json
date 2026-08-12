@@ -1,0 +1,18 @@
+{
+  "glyph": "g",
+  "codepoint": "U+0067",
+  "width": 0.56,
+  "spacing": {"left": "round", "right": "flat"},
+  "strokes": [
+    {"kind": "stem", "path": [["W - SW/2", "DESC + 0.16"], ["W - SW/2", "XH"]]},
+    {"kind": "hook",
+     "path": [["W - SW/2", "DESC + 0.16"], ["W - SW/2 - 0.17", "DESC - OS + BAR/2"]],
+     "curve": "superellipse", "apex": "end", "taper": ["start"]}
+  ],
+  "rings": [
+    {"kind": "ring",
+     "center": ["W/2", "XH/2"],
+     "rx": "W/2",
+     "ry": "XH/2 + OS"}
+  ]
+}

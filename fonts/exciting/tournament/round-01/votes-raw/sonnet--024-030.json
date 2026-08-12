@@ -1,0 +1,26 @@
+{
+  "pres-024": {
+    "presence": {"winner": "B", "evidence": "B's H, O and n strokes carry visibly more optical weight than A's, giving it more mass at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's flat-topped n arch and squared-off O shoulders read as a purposeful geometric decision, not a stock grotesque simply bolded up."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters stay open, near-square apertures while B's o counters shrink to barely-visible pinholes."},
+    "evenness": {"winner": "B", "evidence": "B's n-to-stem shoulder curves with consistent weight, while A shows a slight pinch/thinning right where the arch meets the stem."}
+  },
+  "pres-026": {
+    "presence": {"winner": "B", "evidence": "B's H stems and O rings are noticeably heavier than A's, giving it more visual mass."},
+    "deliberate": {"winner": "A", "evidence": "A keeps the distinctive flat-arch n and squared O that reads as a purposeful display design rather than a simple bold cut."},
+    "counters": {"winner": "A", "evidence": "A's o apertures at 17px are roughly twice the area of B's, which nearly close up into dots."},
+    "evenness": {"winner": "B", "evidence": "Even at its heaviest weight, B's column ink density stays consistent with no dark clump at the n-arch shoulder."}
+  },
+  "pres-028": {
+    "presence": {"winner": "B", "evidence": "B's H and O strokes are marginally thicker throughout, giving it a slight edge in visual weight."},
+    "deliberate": {"winner": "A", "evidence": "A carries the same geometric flat-arch n and squared O cleanly at a lighter weight, reading as the considered base design rather than a stretched bold instance."},
+    "counters": {"winner": "A", "evidence": "A's o counters are visibly larger and squarer than B's tighter apertures, most apparent at 17px."},
+    "evenness": {"winner": "B", "evidence": "B shows marginally more consistent density across the string, with less bunching at the n-arch shoulder than A (a close call)."}
+  },
+  "pres-030": {
+    "presence": {"winner": "B", "evidence": "B's rounder, thicker O and n strokes carry more visual weight at a glance than A's lighter cut."},
+    "deliberate": {"winner": "A", "evidence": "A's flat-topped n arch and squared O corners look like a deliberate geometric choice, while B's uniformly round arches read as a generic bold grotesque."},
+    "counters": {"winner": "A", "evidence": "A's o holes remain open rectangles at 17px, while B's shrink to small dots."},
+    "evenness": {"winner": "B", "evidence": "B's ink density is more uniform across the string, without the slight arch-shoulder pinch visible in A's n."}
+  }
+}

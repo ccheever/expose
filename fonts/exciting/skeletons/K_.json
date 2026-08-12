@@ -1,0 +1,56 @@
+{
+  "glyph": "K",
+  "codepoint": "U+004B",
+  "width": 0.6,
+  "spacing": {
+    "left": "flat",
+    "right": "diag"
+  },
+  "strokes": [
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "SW/2",
+          "CAP * 0.30"
+        ],
+        [
+          "W - DIAG * 0.78",
+          "CAP"
+        ]
+      ],
+      "junction": [
+        "start"
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "SW/2",
+          "CAP * 0.55"
+        ],
+        [
+          "W - DIAG * 0.92",
+          "0"
+        ]
+      ],
+      "junction": [
+        "start"
+      ]
+    }
+  ]
+}

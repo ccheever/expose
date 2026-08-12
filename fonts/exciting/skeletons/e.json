@@ -1,0 +1,98 @@
+{
+  "glyph": "e",
+  "codepoint": "U+0065",
+  "width": 0.55,
+  "spacing": {
+    "left": "round",
+    "right": "open"
+  },
+  "strokes": [
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "XH * 0.40"
+        ],
+        [
+          "W/2",
+          "XH + OS - BAR/2"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW/2",
+          "XH / 2"
+        ],
+        [
+          "W/2",
+          "XH + OS - BAR/2"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW/2",
+          "XH / 2"
+        ],
+        [
+          "W/2",
+          "BAR/2 - OS"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2 - 0.01",
+          "XH * 0.18"
+        ],
+        [
+          "W/2",
+          "BAR/2 - OS"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.05",
+          "XH * 0.40"
+        ],
+        [
+          "W - SW/2",
+          "XH * 0.40"
+        ]
+      ]
+    }
+  ]
+}

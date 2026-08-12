@@ -1,0 +1,264 @@
+//! Runtime-font specimen rendering through the shipping outline scan converter.
+//!
+//! @ref LLP 0160#the-specimen-harness — font tuning must use the rasterizer Expose ships.
+//! @ref LLP 0164#part-3--harness — Exciting specimens use this deterministic path.
+
+use std::error::Error;
+use std::fmt;
+
+use expose_scene::Color;
+use ttf_parser::Face;
+
+use crate::exposure_sans::{FontRun, RasterizedGlyph};
+
+/// The requested text/background polarity for an RGB specimen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Polarity {
+    Dark,
+    Light,
+}
+
+/// An owned 8-bit coverage mask in row-major order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoverageBitmap {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+/// An owned RGB8 image in row-major order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RgbBitmap {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+/// A clear, dependency-free error from parsing or rasterizing a harness job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HarnessError(String);
+
+impl HarnessError {
+    fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+impl fmt::Display for HarnessError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl Error for HarnessError {}
+
+/// One runtime-loaded face. The caller owns the bytes for at least this long.
+pub struct RuntimeFont<'data> {
+    face: Face<'data>,
+}
+
+impl<'data> RuntimeFont<'data> {
+    pub fn from_bytes(bytes: &'data [u8]) -> Result<Self, HarnessError> {
+        let face = Face::parse(bytes, 0)
+            .map_err(|error| HarnessError::new(format!("could not parse TTF face: {error}")))?;
+        Ok(Self { face })
+    }
+
+    /// Compose a string exactly like `render_exposure_sans`: ascender baseline,
+    /// unshaped per-character advances, and independently rounded pixel edges.
+    pub fn rasterize_text(
+        &self,
+        text: &str,
+        size_px: f32,
+        padding_px: u32,
+    ) -> Result<CoverageBitmap, HarnessError> {
+        let layout = self.layout_text(text, size_px, padding_px)?;
+        let mut pixels = vec![0u8; layout.pixel_count()?];
+        layout.for_each_coverage(|pixel, coverage| {
+            let inverse = 255 - u32::from(coverage);
+            pixels[pixel] =
+                (u32::from(coverage) + (u32::from(pixels[pixel]) * inverse + 127) / 255) as u8;
+        });
+        Ok(CoverageBitmap {
+            width: layout.width,
+            height: layout.height,
+            pixels,
+        })
+    }
+
+    pub fn render_rgb(
+        &self,
+        text: &str,
+        size_px: f32,
+        padding_px: u32,
+        polarity: Polarity,
+    ) -> Result<RgbBitmap, HarnessError> {
+        let layout = self.layout_text(text, size_px, padding_px)?;
+        let (background, foreground) = polarity_colors(polarity);
+        let mut pixels = vec![
+            background;
+            layout.pixel_count()?.checked_mul(3).ok_or_else(|| {
+                HarnessError::new("rendered RGB specimen is too large")
+            })?
+        ];
+        layout.for_each_coverage(|pixel, coverage| {
+            let offset = pixel * 3;
+            let mut rgba = [pixels[offset], pixels[offset + 1], pixels[offset + 2], 255];
+            crate::blend_linear_text_pixel(&mut rgba, foreground, u32::from(coverage));
+            pixels[offset..offset + 3].copy_from_slice(&rgba[..3]);
+        });
+        Ok(RgbBitmap {
+            width: layout.width,
+            height: layout.height,
+            pixels,
+        })
+    }
+
+    fn layout_text(
+        &self,
+        text: &str,
+        size_px: f32,
+        padding_px: u32,
+    ) -> Result<TextLayout, HarnessError> {
+        if !size_px.is_finite() || size_px <= 0.0 {
+            return Err(HarnessError::new(
+                "size_px must be a finite positive number",
+            ));
+        }
+
+        let run = FontRun::new(&self.face, size_px);
+        let baseline = run.ascender();
+        let nominal_bottom = (run.ascender() - run.descender()).round() as i32;
+        let mut glyphs = Vec::with_capacity(text.chars().count());
+        let mut pen_x = 0.0f32;
+        let mut min_x = 0i32;
+        let mut min_y = 0i32;
+        let mut max_x = 0i32;
+        let mut max_y = nominal_bottom.max(0);
+
+        for character in text.chars() {
+            let glyph = run.rasterize_harness(character).ok_or_else(|| {
+                HarnessError::new(format!(
+                    "character U+{:04X} has no cmap entry and the face has no .notdef glyph",
+                    u32::from(character)
+                ))
+            })?;
+            let glyph_x = (pen_x + glyph.left as f32).round() as i32;
+            let glyph_y = (baseline + glyph.top as f32).round() as i32;
+            let glyph_right = glyph_x.saturating_add(glyph.width as i32);
+            let glyph_bottom = glyph_y.saturating_add(glyph.height as i32);
+            min_x = min_x.min(glyph_x);
+            min_y = min_y.min(glyph_y);
+            max_x = max_x.max(glyph_right);
+            max_y = max_y.max(glyph_bottom);
+            let advance = glyph.advance;
+            glyphs.push((glyph_x, glyph_y, glyph));
+            pen_x += advance;
+        }
+        max_x = max_x.max(pen_x.round() as i32);
+
+        let padding = i64::from(padding_px);
+        let width = i64::from(max_x) - i64::from(min_x) + padding * 2;
+        let height = i64::from(max_y) - i64::from(min_y) + padding * 2;
+        let width = u32::try_from(width)
+            .map_err(|_| HarnessError::new("rendered specimen width is out of range"))?;
+        let height = u32::try_from(height)
+            .map_err(|_| HarnessError::new("rendered specimen height is out of range"))?;
+        if width == 0 || height == 0 {
+            return Err(HarnessError::new("rendered specimen has zero dimensions"));
+        }
+        let origin_x = padding - i64::from(min_x);
+        let origin_y = padding - i64::from(min_y);
+        Ok(TextLayout {
+            width,
+            height,
+            glyphs,
+            origin_x,
+            origin_y,
+        })
+    }
+}
+
+struct TextLayout {
+    width: u32,
+    height: u32,
+    glyphs: Vec<(i32, i32, RasterizedGlyph)>,
+    origin_x: i64,
+    origin_y: i64,
+}
+
+impl TextLayout {
+    fn pixel_count(&self) -> Result<usize, HarnessError> {
+        usize::try_from(self.width)
+            .ok()
+            .and_then(|width| {
+                usize::try_from(self.height)
+                    .ok()
+                    .and_then(|height| width.checked_mul(height))
+            })
+            .ok_or_else(|| HarnessError::new("rendered specimen is too large"))
+    }
+
+    fn for_each_coverage(&self, mut visit: impl FnMut(usize, u8)) {
+        let destination_width = self.width as usize;
+        for (glyph_x, glyph_y, glyph) in &self.glyphs {
+            let glyph_x = self.origin_x + i64::from(*glyph_x);
+            let glyph_y = self.origin_y + i64::from(*glyph_y);
+            for y in 0..glyph.height {
+                for x in 0..glyph.width {
+                    let coverage = glyph.coverage[y * glyph.width + x];
+                    if coverage == 0 {
+                        continue;
+                    }
+                    let destination_x = usize::try_from(glyph_x + x as i64)
+                        .expect("computed glyph x must remain inside the specimen");
+                    let destination_y = usize::try_from(glyph_y + y as i64)
+                        .expect("computed glyph y must remain inside the specimen");
+                    visit(destination_y * destination_width + destination_x, coverage);
+                }
+            }
+        }
+    }
+}
+
+/// Blend a coverage mask using the compositor's shipping linear-light text math.
+pub fn blend_coverage(coverage: &CoverageBitmap, polarity: Polarity) -> RgbBitmap {
+    let (background, foreground) = polarity_colors(polarity);
+    let mut pixels = Vec::with_capacity(coverage.pixels.len() * 3);
+    for alpha in &coverage.pixels {
+        let mut pixel = [background, background, background, 255];
+        crate::blend_linear_text_pixel(&mut pixel, foreground, u32::from(*alpha));
+        pixels.extend_from_slice(&pixel[..3]);
+    }
+    RgbBitmap {
+        width: coverage.width,
+        height: coverage.height,
+        pixels,
+    }
+}
+
+fn polarity_colors(polarity: Polarity) -> (u8, Color) {
+    match polarity {
+        Polarity::Dark => (0xff, Color::rgb(0, 0, 0)),
+        Polarity::Light => (0x00, Color::rgb(255, 255, 255)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIXTURE: &[u8] = include_bytes!("../fonts/ExposureSans-Regular.ttf");
+
+    #[test]
+    fn runtime_fixture_has_stable_dimensions_and_real_coverage() {
+        let font = RuntimeFont::from_bytes(FIXTURE).unwrap();
+        let bitmap = font.rasterize_text("HOOnnoOH", 20.0, 8).unwrap();
+        assert_eq!((bitmap.width, bitmap.height), (127, 40));
+        assert!(bitmap.pixels.contains(&255));
+        assert!(bitmap
+            .pixels
+            .iter()
+            .any(|coverage| (1..255).contains(coverage)));
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "A's lowercase sits near cap-height (o/n almost as tall as H/O), reading noticeably bigger and bolder at a glance than B's shorter, more conventional lowercase."},
+    "deliberate": {"winner": "A", "evidence": "A's tall x-height paired with true circular counters looks purpose-drawn for a phone screen, whereas B's smaller lowercase against full-height caps reads as a proportion borrowed from traditional text typefaces."},
+    "counters": {"winner": "A", "evidence": "The taller lowercase gives the round counters in n/o more room to stay open at 17px, while B's shorter letterforms and squarer O pinch the aperture at the same size."},
+    "evenness": {"winner": "A", "evidence": "A's rounded joins distribute the heavy strokes smoothly across the string; B's shorter, tighter-set letters look more crowded and clustered at small size."}
+  },
+  "pres-031": {
+    "presence": {"winner": "A", "evidence": "Capitals are pixel-identical between the two; A's lowercase arch reaches consistently higher, giving it a touch more scale and assertiveness at a glance."},
+    "deliberate": {"winner": "A", "evidence": "A's n has a distinct chamfered (faceted) top-right shoulder rather than a stock round curve, reading as a deliberate structural detail versus B's plain rounded arch."},
+    "counters": {"winner": "A", "evidence": "Pixel overlay shows A's arch stays thinner where it crowns the counter, keeping the aperture open, while B's arch is fractionally thicker there, encroaching into the counter."},
+    "evenness": {"winner": "A", "evidence": "A shows no local thickening at the arch-to-stem transition; B has a small bulge of extra ink right where the arch meets the counter, a minor clog point."}
+  },
+  "pres-035": {
+    "presence": {"winner": "A", "evidence": "Same identical capitals as the other pairing; A's lowercase again reaches slightly higher and reads with more scale/confidence than B's marginally shorter arch."},
+    "deliberate": {"winner": "A", "evidence": "A again shows the chamfered shoulder detail on the n, a distinctive intentional cut rather than B's plainer, fully rounded corner."},
+    "counters": {"winner": "A", "evidence": "A's thinner crown keeps the counter distinctly open at 17px; B's crown is fractionally thicker, softly closing the aperture."},
+    "evenness": {"winner": "A", "evidence": "A carries consistent stroke weight through the arch-to-stem junction, while B repeats the same slight crown-thickening/clog seen in the other presentation."}
+  }
+}

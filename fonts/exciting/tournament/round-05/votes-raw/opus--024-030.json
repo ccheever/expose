@@ -1,0 +1,26 @@
+{
+  "pres-024": {
+    "presence": {"winner": "A", "evidence": "A sets HOOnnoOH about 3% narrower at 48px, pulling the O|n and n|o joins into one dense slug, while B's added air makes the same word read like text scaled up rather than display setting."},
+    "deliberate": {"winner": "B", "evidence": "B grades its fit so the n|n and n|o channels stay open while the OO bowls keep their own air, the optical spacing of a purpose-drawn face; A's flat tight tracking reads like older tight-set display lettering."},
+    "counters": {"winner": "B", "evidence": "At 17px the o|n channel in nnoonn collapses in A to about two-thirds of B's, and A's cap O counters carry less white than B's, so B's oo pair stays two distinct rings."},
+    "evenness": {"winner": "B", "evidence": "A's darkest local patch runs higher at both sizes, the clot landing on the O|n and n|o joins where the round meets the stem; B holds no comparable dark spot."}
+  },
+  "pres-026": {
+    "presence": {"winner": "A", "evidence": "A's 48px HOOnnoOH is roughly 4% narrower and visibly denser, the H|O and O|O joins binding the string into one block, where B's wide n|n and n|o gaps let the word spread."},
+    "deliberate": {"winner": "B", "evidence": "B gives the n|n stems more room than the O|O bowls need, the optical grading of a face drawn for a new UI, while A's single tight tracking value is a period display convention."},
+    "counters": {"winner": "B", "evidence": "At 17px A's o|n channel in nnoonn drops to about two-thirds of B's and A's cap O counters hold less white, so only B's OO pair reads as two separate rings."},
+    "evenness": {"winner": "B", "evidence": "A shows the darker local maximum in every one of the four tests, clotting where the o meets the following n; B's weight stays flat across the string."}
+  },
+  "pres-028": {
+    "presence": {"winner": "A", "evidence": "Marginal: A is a hair denser and its five 48px nnoonn joins sit in a tighter band, while B loosens at the o|o, so A's block coheres slightly better."},
+    "deliberate": {"winner": "B", "evidence": "Marginal: B keeps the terminal O|H join open at 17px where A pinches it, a fit tuned to hold at both the small and the large size rather than optimized for one."},
+    "counters": {"winner": "B", "evidence": "Marginal: nnoonn is a dead heat at 17px, but in HOOnnoOH A's final O|H channel narrows well below B's and B's cap O counters measure slightly more open."},
+    "evenness": {"winner": "B", "evidence": "A's darkest local window at 17px HOOnnoOH is clearly above B's, the clot sitting on A's tight final O|H join."}
+  },
+  "pres-030": {
+    "presence": {"winner": "A", "evidence": "A's 48px HOOnnoOH is tighter and its nnoonn joins sit in a narrow band while B swings from a pinched o|n to a loose o|o, so A gives the steadier, denser slug."},
+    "deliberate": {"winner": "B", "evidence": "B holds the oo and OO channels open at 17px while still cohering at 48px, a fit worked out across sizes rather than one tracking value applied everywhere."},
+    "counters": {"winner": "B", "evidence": "At 17px B carries more inter-letter white across HOOnnoOH with slightly larger cap O counters, and A's oo pair in nnoonn shows the narrower channel."},
+    "evenness": {"winner": "B", "evidence": "A's darkest local patch at 17px HOOnnoOH runs well above B's, clotting at A's tight final O|H join."}
+  }
+}

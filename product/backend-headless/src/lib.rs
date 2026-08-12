@@ -11,6 +11,9 @@
 mod exposure_sans;
 mod font5x7;
 
+#[cfg(feature = "font-harness")]
+pub mod font_harness;
+
 use std::sync::OnceLock;
 
 use expose_scene::backend::{Frame, RenderBackend};

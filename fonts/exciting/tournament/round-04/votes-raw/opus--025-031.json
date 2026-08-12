@@ -1,0 +1,26 @@
+{
+  "pres-025": {
+    "presence": {"winner": "A", "evidence": "At 48px the lowercase o and n in A rise to roughly four-fifths of the H cap, so HOOnnooH reads as one solid band; B's o and n sit low and leave a slack white gap under the cap line that makes the string look tentative."},
+    "deliberate": {"winner": "A", "evidence": "A's nearly-circular o and full-height n shoulder read as a contemporary display drawing, while B's small lowercase against tall H/O carries the small-x-height geometric look of an older era rather than a chosen-for-this-product face."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters hold about 26 clear pixels versus B's 21, and A's n arch keeps a distinct opening where B's shoulder-to-stem gap nearly seals shut."},
+    "evenness": {"winner": "A", "evidence": "B's o compresses its bowl to a 11x14 counter against unchanged 8-unit side strokes, so the top and bottom arc joins darken; A's 11x15 counter keeps the weight even around the o and at both n shoulder joins."}
+  },
+  "pres-027": {
+    "presence": {"winner": "A", "evidence": "A's lowercase reaches the highest proportion of cap height of any pair here, so nnoonn at 48px sets as a dense confident block; B's n and o drop well below the H shoulder and read undersized next to the caps."},
+    "deliberate": {"winner": "A", "evidence": "A's o is close to a true circle and its n shoulder springs high off the stem, which reads as a deliberate modern display face; B's squat o and low arch look like a period geometric borrowed in."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters stay open at roughly 26 pixels versus B's 21, the widest counter margin of the four sets, and A's n keeps a visible white notch where B's fills in."},
+    "evenness": {"winner": "A", "evidence": "B's o bowl is squeezed to 11x14 while its side strokes stay 8 units thick, clotting the top and bottom curve joins; A's taller 11x16 counter spreads the same weight evenly through the o and the n shoulders."}
+  },
+  "pres-029": {
+    "presence": {"winner": "A", "evidence": "Marginal, but A's n and o sit a fraction taller against the H cap in the 48px HOOnnooH, closing the gap under the cap line slightly more than B and giving the string a touch more planted weight."},
+    "deliberate": {"winner": "A", "evidence": "Marginal; A's o is a hair rounder and its n arch a hair higher, reading marginally more like a face drawn for this product, while B leans very slightly toward the older tall-cap small-lowercase idiom."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters measure about 24 open pixels versus B's 22, and B's o top arc thickens by a full unit over A's, closing the bowl slightly more at the smallest size."},
+    "evenness": {"winner": "A", "evidence": "B's o carries a heavier top arc against identical 8-unit sides and shows a higher peak local ink density at 17px, so its o and n shoulder joins darken marginally more than A's."}
+  },
+  "pres-031": {
+    "presence": {"winner": "A", "evidence": "In the 48px nnoonn, A's o and n stand noticeably taller against the H cap height, filling the line, while B's lowercase sits lower and reads slightly shrunken beside the O."},
+    "deliberate": {"winner": "A", "evidence": "A's rounder o and higher n shoulder read as a purpose-drawn contemporary display face; B's flatter, wider o next to full-height H/O carries the older small-lowercase geometric signature."},
+    "counters": {"winner": "A", "evidence": "At 17px A's o counters hold about 26 open pixels to B's 22, and in the light-polarity nnoonn A's o counters stay clearly round where B's start to close into slits."},
+    "evenness": {"winner": "A", "evidence": "B's o top arc runs a unit thicker against the same 8-unit sides and its peak local ink density at 17px is the highest in this pair, showing dark clots at the o curve joins and the n shoulder that A avoids."}
+  }
+}

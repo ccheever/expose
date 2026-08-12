@@ -1,0 +1,59 @@
+{
+  "glyph": "six",
+  "codepoint": "U+0036",
+  "width": 0.6,
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW/2 + 0.015",
+          "CAP * 0.50"
+        ],
+        [
+          "W * 0.5",
+          "CAP + OS - BAR/2"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2 - 0.01",
+          "CAP * 0.80"
+        ],
+        [
+          "W * 0.5",
+          "CAP + OS - BAR/2"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    }
+  ],
+  "rings": [
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP * 0.31"
+      ],
+      "rx": "W/2",
+      "ry": "CAP * 0.31 + OS"
+    }
+  ]
+}

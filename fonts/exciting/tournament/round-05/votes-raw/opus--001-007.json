@@ -1,0 +1,26 @@
+{
+  "pres-001": {
+    "presence": {"winner": "A", "evidence": "At 48px A's H caps and o bowls stand visibly taller and hold as a block, while B's o-o pair in nnoonn pinches to a 2-3px slit that reads congested rather than commanding; marginal, since A's fit here is only slightly looser than B's."},
+    "deliberate": {"winner": "A", "evidence": "A's taller x-height and open o/O bowls read as a screen-era display face; B's small O counters in HOOnnooOH plus the jammed H-O and O-O fit is the tight-set black grotesque idiom of an older era."},
+    "counters": {"winner": "A", "evidence": "At 17px A keeps a white column at nearly every n-n and o-o join (5 separated letter runs in nnoonn) while B fuses the string into 3 clumps, and in light polarity B's HOOnnooOH collapses to 2 runs with the O bowls filling in."},
+    "evenness": {"winner": "A", "evidence": "B clots where the n shoulder meets the following o (gap measures 2px at 48px against 6-7px counters) and again across the OO pair; A's stems and inter-letter gaps stay uniform end to end."}
+  },
+  "pres-003": {
+    "presence": {"winner": "A", "evidence": "At 48px A reads larger and steadier — the H caps and both o bowls are bigger at the same nominal size — whereas B's squatter n-o and o-o joins darken into blobs that make the word look strained."},
+    "deliberate": {"winner": "A", "evidence": "A's generous o counters and even n-n rhythm look chosen for a screen product; B's compressed O bowls and tight H-O fit in HOOnnooOH is the borrowed tight-tracked black grotesque look."},
+    "counters": {"winner": "A", "evidence": "At 17px A separates all six letters of nnoonn cleanly (6 distinct runs) with both o counters still open, while B merges n-n and o-o into 3 fused clumps and its light-polarity HOOnnooOH runs together into 2."},
+    "evenness": {"winner": "A", "evidence": "A's dark weight is uniform across n stems and o sides with 4-5px gaps against 9-11px counters; B has a 2px n-o gap and a closing o-o slit that read as clogged dark spots."}
+  },
+  "pres-005": {
+    "presence": {"winner": "A", "evidence": "At 48px A's caps and o bowls carry more apparent size and the word holds as one confident block; B is blacker but its o-o join and the OO in HOOnnooOH pinch shut, which reads cramped."},
+    "deliberate": {"winner": "A", "evidence": "The open o/O bowls and roomy n-n rhythm of A read as a contemporary display face; B's small counters plus H-O and O-O jamming is the older tight-set bold look."},
+    "counters": {"winner": "A", "evidence": "At 17px A resolves all six letters of nnoonn with both o counters open and white surviving at the n-o join; B fuses into 3 runs and its 17px light HOOnnooOH loses the O counters entirely."},
+    "evenness": {"winner": "A", "evidence": "A keeps consistent 4-5px gaps against 9-11px counters with no darkening at the n shoulders; B clots at the n-o join (2px) and across the OO pair."}
+  },
+  "pres-007": {
+    "presence": {"winner": "A", "evidence": "Marginal — A is the airiest of the pair and the n-n gaps open to about 6px, but the gaps still sit under its 8-10px counters so the word coheres, while B's fused o-o and pinched OH ending read as strain rather than command."},
+    "deliberate": {"winner": "A", "evidence": "A's tall, open o and O bowls with breathing room look specified for a new screen product; B's shrunken O counters and jammed H-O joins are the tight-tracked black grotesque of another era."},
+    "counters": {"winner": "A", "evidence": "At 17px A holds all six nnoonn letters apart with open o counters; B collapses n-n and o-o into 3 fused clumps and its light-polarity HOOnnooOH merges into 2 runs with the O bowls filled."},
+    "evenness": {"winner": "A", "evidence": "A shows no clogging anywhere — stems stay even and every join keeps white — whereas B darkens at the n-o join (2px gap) and across the OO pair in HOOnnooOH."}
+  }
+}

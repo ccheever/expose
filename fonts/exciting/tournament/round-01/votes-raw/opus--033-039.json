@@ -1,0 +1,26 @@
+{
+  "pres-033": {
+    "presence": {"winner": "A", "evidence": "At 48px A's stems in HOOnnoOH carry visibly more black mass and the O bowls are thicker-walled, so the line lands harder at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's O and o are rounder with a more even bowl-to-stem transition, reading as a contemporary drawing rather than the tightly-squeezed phototype-black look A's slotted O counters give."},
+    "counters": {"winner": "B", "evidence": "At 17px A's o in nnoonn nearly fills to a dot while B keeps a distinct open eye; the same holds for the O in hoonnooh in both polarities."},
+    "evenness": {"winner": "B", "evidence": "A darkens noticeably where the n shoulder meets the stem and at the top-left of the O; B holds a more uniform gray across nnoonn."}
+  },
+  "pres-035": {
+    "presence": {"winner": "A", "evidence": "A's 48px nnoonn sets narrower and blacker, with heavier n stems and a denser overall block that projects more authority."},
+    "deliberate": {"winner": "B", "evidence": "B's wider apertures on o and the more open n arch look like a weight drawn on purpose for screen, where A's crushed counters echo an older ultra-black grotesque."},
+    "counters": {"winner": "B", "evidence": "In the 17px light nnoonn B's two o counters remain readable white slots; A's collapse toward closed at that size."},
+    "evenness": {"winner": "B", "evidence": "The n shoulder joins in A show a thickened dark corner at 48px; B's joins taper more, keeping color even along HOOnnoOH."}
+  },
+  "pres-037": {
+    "presence": {"winner": "A", "evidence": "Marginal, but A's 48px dark HOOnnoOH has slightly thicker H crossbar and O walls, giving a fractionally heavier, more assertive line."},
+    "deliberate": {"winner": "B", "evidence": "B's O counters are rounder and its o slightly wider, a more current proportion; A's tighter, more compressed bowls read as period ultra-black."},
+    "counters": {"winner": "B", "evidence": "At 17px in both polarities B's o in nnoonn holds a cleaner open center while A's fills toward a smudge."},
+    "evenness": {"winner": "B", "evidence": "A shows a darker knot where each n shoulder meets the left stem; B distributes weight more evenly across the six-letter run."}
+  },
+  "pres-039": {
+    "presence": {"winner": "A", "evidence": "A's 48px nnoonn stems are perceptibly heavier and set tighter, so the word reads as a denser, more confident slab."},
+    "deliberate": {"winner": "B", "evidence": "B's more open O aperture and cleaner n arch look like a deliberately drawn modern display weight rather than A's squeezed, older-feeling counters."},
+    "counters": {"winner": "B", "evidence": "At 17px B keeps distinct white in both o's of nnoonn and in the O of hoonnooh; A's close down noticeably on the light-on-dark version."},
+    "evenness": {"winner": "B", "evidence": "A clogs slightly at the n shoulder-to-stem join and inside the O's upper left; B's weight stays more consistent letter to letter."}
+  }
+}

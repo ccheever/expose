@@ -1,0 +1,26 @@
+{
+ "pres-000": {
+  "presence": {"winner": "A", "evidence": "At 48px the H stems and O strokes in HOOnnoOH carry visibly more ink than B's lighter build, giving A the bolder, more assertive stance."},
+  "deliberate": {"winner": "B", "evidence": "B's n and o sit taller relative to its H/O cap-height than A's, and its counters stay far more open — a taller-x-height, screen-legibility proportion that reads as built for a phone UI rather than borrowed from print-era grotesks."},
+  "counters": {"winner": "B", "evidence": "At 17px B's O and o counters hold roughly 60% more open white area than A's, whose counters are visibly starting to pinch shut."},
+  "evenness": {"winner": "A", "evidence": "A holds a steadier stroke weight through the n-o and o-o joins in nnoonn; B pools noticeably darker at those same junctions."}
+ },
+ "pres-002": {
+  "presence": {"winner": "A", "evidence": "A's H and O strokes at 48px are visibly thicker and darker than B's, reading as the more confident mark."},
+  "deliberate": {"winner": "B", "evidence": "B again carries a taller x-height against the same cap-height and keeps its O counters far more open than A's tighter ones — a modern, legibility-tuned proportion rather than a borrowed classical one."},
+  "counters": {"winner": "B", "evidence": "B's o counters in nnoonn and O counters in HOOnnoOH stay clearly rounder and more open at 17px; A's read smaller and denser at the same size."},
+  "evenness": {"winner": "A", "evidence": "A's ink stays level across the H-O-n-o run; B shows visibly denser pooling at the n-n and o-o joins."}
+ },
+ "pres-004": {
+  "presence": {"winner": "A", "evidence": "A still carries a modestly heavier stroke at 48px across the H and O forms, reading slightly more confident than B."},
+  "deliberate": {"winner": "B", "evidence": "B keeps its taller x-height and its O/o counters noticeably more open than A's, even as the gap narrows — still the more purposefully screen-tuned proportion."},
+  "counters": {"winner": "B", "evidence": "B's O and o counters remain more open at 17px than A's tighter, denser counters, though the margin is smaller than in earlier rounds."},
+  "evenness": {"winner": "A", "evidence": "A's stroke weight is more level across nnoonn's n-o-o-n run; B still darkens slightly more at the joins."}
+ },
+ "pres-006": {
+  "presence": {"winner": "A", "evidence": "A is only marginally heavier than B at 48px, but the H stems and O strokes still carry a touch more ink."},
+  "deliberate": {"winner": "A", "evidence": "Here B's counters have tightened past A's and its joins are no more even, so the taller-x-height cue no longer reads as a legibility win — A's slightly bolder, tidier HOOnnoOH looks like the more deliberate, purpose-built mark."},
+  "counters": {"winner": "A", "evidence": "At 17px A's O and o counters are now marginally more open than B's, which have pinched in slightly, a reversal from the other rounds."},
+  "evenness": {"winner": "A", "evidence": "A holds marginally steadier ink across the n-o and o-o joins in nnoonn than B, though the difference is slight."}
+ }
+}

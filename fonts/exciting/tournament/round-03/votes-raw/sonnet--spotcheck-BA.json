@@ -1,0 +1,20 @@
+{
+  "pres-009": {
+    "presence": {"winner": "A", "evidence": "B's counters clog into small dense blobs at 17px, which reads as clogged rather than confident, while A's open, evenly-lit letterforms project more assured mass."},
+    "deliberate": {"winner": "B", "evidence": "B is a fully redrawn bold cut — even the straight H stems are visibly thicker to match the bolder curves — giving it the coherent, purpose-built feel of a genuine display weight rather than a lightly emboldened text face."},
+    "counters": {"winner": "A", "evidence": "At 17px the O and n counters in A measure roughly 30-40% larger by pixel area than B's, which are visibly squeezed into tight ovals."},
+    "evenness": {"winner": "A", "evidence": "A distributes weight evenly between stems and bowls; B's aggressive bolding concentrates extra ink in the curves, making the O bowls and n arches read as denser clusters than the straight strokes beside them."}
+  },
+  "pres-031": {
+    "presence": {"winner": "B", "evidence": "B carries about 5% more ink coverage at 48px, giving it marginally more visual weight and confidence at a glance."},
+    "deliberate": {"winner": "A", "evidence": "B's H stems are pixel-identical to A's, with only the O and n curves thickened — a mechanical partial-bolding rather than a distinct, purpose-drawn display face like A."},
+    "counters": {"winner": "A", "evidence": "A's O counter is about 20% larger relative to cap-height than B's tighter, partially-closed bowl."},
+    "evenness": {"winner": "A", "evidence": "Because only the curves were bolded while the stems stayed the same, B's bowls read heavier than its stems, whereas A keeps stem and curve weight consistent across the string."}
+  },
+  "pres-035": {
+    "presence": {"winner": "B", "evidence": "B is slightly bolder than A (about 2% more ink coverage), giving it a touch more visual weight at both sizes."},
+    "deliberate": {"winner": "A", "evidence": "B again shares identical H stems with A and only nudges the curve weight up slightly, reading as a minor mechanical tweak rather than a deliberately distinct display design."},
+    "counters": {"winner": "A", "evidence": "A's counters remain the largest of the pair, keeping the O and n bowls a bit more open at 17px, though the margin is the smallest of the three presentations."},
+    "evenness": {"winner": "A", "evidence": "A keeps stem and bowl weight matched throughout; B's marginal extra curve weight still tips the balance toward slightly heavier bowls than stems."}
+  }
+}

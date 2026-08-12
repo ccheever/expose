@@ -1,0 +1,106 @@
+{
+  "glyph": "five",
+  "codepoint": "U+0035",
+  "width": 0.6,
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
+  "strokes": [
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.06",
+          "CAP - BAR/2"
+        ],
+        [
+          "W - 0.04",
+          "CAP - BAR/2"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "0.06 + SW/2",
+          "CAP * 0.52"
+        ],
+        [
+          "0.06 + SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.06",
+          "CAP * 0.52"
+        ],
+        [
+          "W * 0.5",
+          "CAP * 0.52"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "CAP * 0.30"
+        ],
+        [
+          "W * 0.5",
+          "CAP * 0.52"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "CAP * 0.30"
+        ],
+        [
+          "W/2",
+          "BAR/2 - OS"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "SW/2 + 0.01",
+          "CAP * 0.16"
+        ],
+        [
+          "W/2",
+          "BAR/2 - OS"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    }
+  ]
+}

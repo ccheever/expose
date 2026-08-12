@@ -1,0 +1,20 @@
+{
+  "pres-008": {
+    "presence": {"winner": "B", "evidence": "B carries measurably more ink (23.1% vs 21.1% dark coverage at 48px) with a taller lowercase that fills the frame, reading as a bolder, more assertive block of text."},
+    "deliberate": {"winner": "B", "evidence": "B's lowercase sits close to cap-height for a large, unified x-height typical of contemporary UI type; A's short lowercase against tall caps echoes the small-x-height geometric sans of the 1920s-30s (Futura/Century Gothic), which reads as a borrowed costume."},
+    "counters": {"winner": "B", "evidence": "Measured enclosed counter area at 17px is roughly 1.5-2x larger in B (e.g. the small o is 26px vs 13px, the O's are 49px vs 33px), staying open where A's pinch down."},
+    "evenness": {"winner": "B", "evidence": "B's consistent cap/lowercase proportion keeps typographic color even across the string, while A's abrupt size drop from tall caps to short lowercase creates a visibly lighter, uneven band in the middle."}
+  },
+  "pres-030": {
+    "presence": {"winner": "B", "evidence": "B is very slightly bolder in every test pair (e.g. 23.0% vs 22.8% dark at 48px, 11.0% vs 10.8% at 17px), giving it marginally more visual weight at a glance."},
+    "deliberate": {"winner": "B", "evidence": "B's lowercase shoulders are a touch fuller and rounder with a slightly taller x-height, a controlled, considered curve rather than a tighter, more default-feeling arch in A."},
+    "counters": {"winner": "B", "evidence": "The enclosed lowercase o at 17px measures 26px in B vs 22px in A (cap O counters are identical at 49px), so B's small counter stays more open."},
+    "evenness": {"winner": "B", "evidence": "B's slightly larger counters paired with only marginally more ink indicate the extra weight is spread through the glyph rather than pooling at joins, keeping the string's color consistent."}
+  },
+  "pres-034": {
+    "presence": {"winner": "B", "evidence": "B again shows a small but consistent ink-coverage edge (23.0% vs 22.9% at 48px), reading as marginally more solid and confident."},
+    "deliberate": {"winner": "B", "evidence": "B's rounder, more open lowercase counters suggest a deliberately tuned small-size shape rather than the tighter default fitting seen in A."},
+    "counters": {"winner": "B", "evidence": "At 17px the enclosed lowercase o measures 26px in B vs 24px in A, staying more distinct while the shared cap O counters (49px) are unchanged."},
+    "evenness": {"winner": "B", "evidence": "With nearly identical overall darkness but larger open counters, B distributes its weight more evenly across strokes and joins than A's marginally denser fit."}
+  }
+}
