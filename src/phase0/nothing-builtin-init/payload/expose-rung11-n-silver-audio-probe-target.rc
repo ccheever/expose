@@ -1,48 +1,54 @@
-# Expose rung 11 "Sound" Phase 2 audio-PD bring-up + card/tinyplay probe (N-SILVER).
+# Expose rung 11 "Sound" Phase 3 audio-card bring-up probe for N-SILVER.
 # Interpreted by /expose-tool, not by a shell.
 #
-# @ref LLP 0157#11-sound - Phase 1c root-caused the dead audio stack to the ADSP
-# Audio Process Manager (APM) never going ready because the stage0 image had no
-# service-locator path (no qrtr transport + no pd-mapper), so audio_prm never
-# registered the LPASS audio clocks -> no soundwire -> no codecs -> no card.
-# Phase 2 adds qrtr-smd.ko (QRTR<->glink transport, loaded by init) and launches
-# pd-mapper here, which reads /lib/firmware/*.jsn (adspua.jsn = audio_pd) and
-# answers the kernel PDR client's servreg queries so the audio PD is located and
-# APM comes up. Then it checks whether the card finally enumerates and whether a
-# bare tinyplay makes sound WITHOUT the AudioReach userspace/ACDB.
+# @ref LLP 0157#11-sound - Phase 2 (qrtr-smd + pd-mapper) woke the service
+# locator: PDR live, LPASS audio clocks registered, soundwire enumerated,
+# WCD9378 probed on swr. But the ASoC card still does not register: the ADSP
+# Audio Process Manager (APM) never answers ready (__spf_core_is_apm_ready keeps
+# polling) so spf_core never enumerates the machine card, and there was no
+# snd_soc_register_card at all. Phase 3 gives APM more time to settle (60s),
+# exercises the adsp_loader boot_adsp trigger, and dumps the APM/servreg/audio_pd
+# state - then checks whether the card finally enumerates and a bare tinyplay
+# makes sound WITHOUT the AudioReach userspace/ACDB.
 #
 # Every line is optional: so the whole probe runs to completion. Reads bounded to
-# MAX_IO_BYTES (2048); file-grep scans up to 131072; tinymix/tinyplay/pd-mapper
-# output streams to the ACM log via event=payload_tool_output.
+# MAX_IO_BYTES (2048); file-grep scans 131072; tool/pd-mapper output streams to
+# the ACM log via event=payload_tool_output.
 
-optional:log begin rung11 phase2 audio pd bringup + card probe
+optional:log begin rung11 phase3 audio card bringup probe
 optional:sleep 4
 optional:mount-debugfs debugfs /sys/kernel/debug
 
 # --- launch pd-mapper (announces the ADSP audio PD over QRTR) ---
 optional:run-pd-mapper pd_mapper /tmp/expose-control/pd-mapper.txt
-optional:sleep 25
+optional:sleep 8
 
-# --- pd-mapper output + QRTR/PDR/servreg/APM activity now present? ---
-optional:read-file-chunks-optional pd_mapper_out /tmp/expose-control/pd-mapper.txt 2048 120 /tmp/expose-control/pd-mapper-read.txt
-optional:kmsg-grep-optional kmsg_qrtr qrtr 16384 120 /tmp/expose-control/kmsg-qrtr.txt
+# --- pre-trigger audio subsystem state ---
+optional:list-dir-optional boot_adsp_dir /sys/kernel/boot_adsp 32 /tmp/expose-control/boot-adsp-dir.txt
+optional:list-dir-optional snd_card_dir /sys/kernel/snd_card 32 /tmp/expose-control/snd-card-dir.txt
+optional:read-file-chunks-optional snd_card_state /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state.txt
+optional:list-dir-optional aud_dev_dir /sys/kernel/aud_dev 32 /tmp/expose-control/aud-dev-dir.txt
+
+# --- exercise the adsp_loader boot trigger (adsp_boot_store -> rproc_boot) ---
+optional:write-file-line boot_adsp_boot /sys/kernel/boot_adsp/boot 1
+optional:sleep 60
+
+# --- APM / servreg / PDR / audio_pd readiness after settle ---
+optional:kmsg-grep-optional kmsg_apm apm 16384 160 /tmp/expose-control/kmsg-apm.txt
+optional:kmsg-grep-optional kmsg_spf spf 16384 160 /tmp/expose-control/kmsg-spf.txt
 optional:kmsg-grep-optional kmsg_servreg servreg 16384 120 /tmp/expose-control/kmsg-servreg.txt
 optional:kmsg-grep-optional kmsg_pdr pdr 16384 120 /tmp/expose-control/kmsg-pdr.txt
-optional:kmsg-grep-optional kmsg_apm apm 16384 120 /tmp/expose-control/kmsg-apm.txt
-optional:kmsg-grep-optional kmsg_spf spf 16384 120 /tmp/expose-control/kmsg-spf.txt
 optional:kmsg-grep-optional kmsg_audiopd audio_pd 16384 80 /tmp/expose-control/kmsg-audiopd.txt
-optional:kmsg-grep-optional kmsg_devlink "device link" 16384 120 /tmp/expose-control/kmsg-devlink.txt
-optional:stat-optional mod_qrtr_smd /sys/module/qrtr_smd
-optional:list-dir-optional qrtr_ns /sys/class/net 32 /tmp/expose-control/net-class.txt
+optional:kmsg-grep-optional kmsg_adsp_loader adsp_loader 16384 80 /tmp/expose-control/kmsg-adsp-loader.txt
+optional:kmsg-grep-optional kmsg_regcard "register_card" 16384 80 /tmp/expose-control/kmsg-regcard.txt
+optional:kmsg-grep-optional kmsg_asoc ASoC 16384 200 /tmp/expose-control/kmsg-asoc.txt
+optional:kmsg-grep-optional kmsg_apm_ready apm_ready 16384 80 /tmp/expose-control/kmsg-apm-ready.txt
+optional:read-file-chunks-optional snd_card_state2 /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state2.txt
 
-# --- did the LPASS audio clocks finally register? ---
-optional:file-grep-optional clk_wsa /sys/kernel/debug/clk/clk_summary wsa 131072 64 /tmp/expose-control/clk-wsa.txt
-optional:file-grep-optional clk_swr /sys/kernel/debug/clk/clk_summary swr 131072 64 /tmp/expose-control/clk-swr.txt
-optional:file-grep-optional clk_bt_swr /sys/kernel/debug/clk/clk_summary bt_swr 131072 32 /tmp/expose-control/clk-bt-swr.txt
-
-# --- soundwire enumeration now populated? ---
+# --- clocks + soundwire (regression check) ---
+optional:file-grep-optional clk_wsa /sys/kernel/debug/clk/clk_summary wsa 131072 40 /tmp/expose-control/clk-wsa.txt
+optional:file-grep-optional clk_bt_swr /sys/kernel/debug/clk/clk_summary bt_swr 131072 20 /tmp/expose-control/clk-bt-swr.txt
 optional:list-dir-optional swr_devices /sys/bus/soundwire/devices 128 /tmp/expose-control/swr-devices.txt
-optional:list-dir-optional swr_masters /sys/bus/soundwire/masters 64 /tmp/expose-control/swr-masters.txt
 
 # --- ALSA card enumeration (the primary question) ---
 optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
@@ -56,6 +62,5 @@ optional:run-tinyplay aplay_c0d0 /expose-sine.wav 0 0 /tmp/expose-control/tinypl
 optional:run-tinyplay aplay_c0d1 /expose-sine.wav 0 1 /tmp/expose-control/tinyplay-c0d1.txt
 optional:run-tinyplay aplay_c0d2 /expose-sine.wav 0 2 /tmp/expose-control/tinyplay-c0d2.txt
 
-# --- second pd-mapper output snapshot (later activity) ---
-optional:read-file-chunks-optional pd_mapper_out2 /tmp/expose-control/pd-mapper.txt 2048 120 /tmp/expose-control/pd-mapper-read2.txt
-optional:log done rung11 phase2 audio pd bringup + card probe
+optional:read-file-chunks-optional pd_mapper_out /tmp/expose-control/pd-mapper.txt 2048 120 /tmp/expose-control/pd-mapper-read.txt
+optional:log done rung11 phase3 audio card bringup probe

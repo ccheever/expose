@@ -1,11 +1,11 @@
 # Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
-Status: Open (1a symbols fixed in 1b; 1c root-caused to no service-locator; Phase 2
-stood up qrtr-smd + pd-mapper and the PD/clock/soundwire layer now WORKS — clocks
-register, WCD9378 enumerates on soundwire — but the ASoC card still does not
-register: APM not confirmed ready + WSA speaker amps not enumerated)
+Status: Open (1a symbols→1b; 1c→no service-locator; Phase 2 stood up qrtr-smd +
+pd-mapper so PD/clock/soundwire/codec now WORK; Phase 3 confirms the last wall is
+the ADSP APM never confirming ready — a 60s dwell doesn't help and the boot_adsp
+trigger needs the right format / the audio user-PD needs an explicit start)
 Opened: 2026-08-12
-Updated: 2026-08-12 (Phase 2)
+Updated: 2026-08-12 (Phase 3)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -260,6 +260,64 @@ Card verdict unchanged: `/proc/asound/cards` = "no soundcards", `/dev/snd` absen
 3. Once APM is ready and codecs are complete, `snd_soc_register_card` should fire
    -> `/dev/snd` + `/proc/asound/pcm` populate -> the bare-`tinyplay` ACDB verdict
    is finally testable.
+
+## Phase 3 (2026-08-12) — 60s dwell + boot_adsp trigger; APM still not ready
+
+Image `...-205`, boot.img sha256
+`ccc2fa5e9f44887d2d10b219e4e5d21d0e371e4ad379d6877f4f53eb15578dc0`. Payload:
+launch pd-mapper, exercise the `adsp_loader` `boot_adsp/boot` trigger, wait 60s,
+then dump APM/servreg/audio_pd state + re-check the card.
+
+Results:
+
+- **60s dwell does NOT get APM ready.** 30x `spf-core-platform:
+  __spf_core_is_apm_ready: send_command ret`, and `prm_gpr_send_pkt: apm ready
+  check not done` (alongside a "check done") — the PRM/spf poll APM and it never
+  confirms ready. `/sys/kernel/snd_card/card_state` = 0 both before and after.
+- **`boot_adsp/boot` write returns EINVAL (errno 22).** The node exists
+  (`/sys/kernel/boot_adsp/{boot,ssr}`) but plain "1" is rejected — `adsp_loader`'s
+  `adsp_boot_store` wants a specific format ("failed to read boot info from
+  string"). adsp_loader strings show it LOADS the ADSP audio image
+  ("Load ADSP with fw name %s", "Q6 image loading failed", "rproc set firmware
+  failed", "Device tree information missing", "ADSP state = %x").
+- **No successful `audio_pd` servreg lookup is logged** — only the benign
+  `PDR: service lookup for msm/adsp/charger_pd … failed: -6` (charger_pd isn't in
+  the map). Need to confirm pd-mapper actually answers the `audio_pd` (adspua.jsn)
+  lookup, not just that PDR sent one.
+- No regression: clocks (`clk_wsa` 2 hits, `clk_bt_swr` 6 hits) and soundwire
+  (5 devices incl. WCD9378) remain up. Still `no soundcards`, `/dev/snd` absent,
+  `tinyplay` status=1, zero `snd_soc_register_card`.
+
+Note on gate 2: N-SILVER's speaker amp is the **Awinic AW882xx on i2c** (probed at
+6-0034/6-0035 in Phase 1b), NOT a WSA soundwire amp — so the machine card should
+bind AW882xx for the speaker DAI. But that only matters once the card registers;
+the current wall is entirely APM readiness (no snd_soc_register_card is reached).
+
+### The wall (precise)
+
+Every layer up to the ADSP audio graph service now works: modules, QRTR service
+locator, PDR, LPASS audio clocks (with real consumers), soundwire, and the WCD9378
+codec. The one remaining gate is that the **AudioReach APM (the graph manager
+service running in the ADSP audio user-PD) never confirms ready**, so spf_core
+never enumerates the machine driver and `snd_soc_register_card` is never called.
+A longer dwell does not fix it, so APM is genuinely not starting — not just slow.
+
+### Phase 4 shape
+
+1. Start the ADSP audio user-PD / APM. Two concrete threads:
+   a. Get the `adsp_loader` `boot_adsp/boot` trigger to fire with the correct
+      input format (source-level: what `adsp_boot_store` parses) — it loads the
+      ADSP audio image ("Load ADSP with fw name"), which likely starts the
+      audio_pd/APM. It currently fails EINVAL on "1".
+   b. Confirm pd-mapper answers the `audio_pd` (adspua.jsn) servreg lookup end to
+      end (add a qrtr/servreg trace; verify the kernel PDR gets an audio_pd "UP"
+      indication), since a located-but-not-started PD would explain a silent APM.
+   c. Consider whether the audio_pd needs the vendor ADSP audio image / a
+      device-tree audio node the acm-163 DTB may lack (adsp_loader logs
+      "Device tree information missing").
+2. Once APM confirms ready and the card registers (`/dev/snd` + `/proc/asound/pcm`
+   populate), bind the AW882xx i2c speaker codec for the machine card's speaker
+   DAI (not a WSA slave), then run the bare-`tinyplay` ACDB verdict.
 
 ## Reusable artifacts (committed)
 

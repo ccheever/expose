@@ -32,7 +32,7 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
-EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-204"
+EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-205"
 
 # The COMPLETE AudioReach DLKM closure appended after the inherited closure, in
 # the vendor's own modules.load order (2603231635 vendor_dlkm). Phase 1a proved
@@ -62,7 +62,7 @@ AUDIO_DLKM_APPEND=(
 SMP2P_INSERT=( smp2p.ko smp2p_sleepstate.ko )
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-204}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-205}"
 AUDIO_STAGE="${AUDIO_STAGE:-/home/ccheever/expose-audio-stage}"
 TINYALSA_DIR="${TINYALSA_DIR:-/home/ccheever/tinyalsa-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
