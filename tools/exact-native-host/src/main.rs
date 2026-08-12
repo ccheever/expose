@@ -62,6 +62,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
 type Result<T> = std::result::Result<T, String>;
+mod scroll_physics;
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
@@ -600,6 +601,17 @@ trait DrmFrameProof {
         self.present_with_cadence(label, source, ProofCadence::Full)
     }
 
+    fn present_with_cadence_translated(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+        translate_y_device: i32,
+    ) -> Result<()> {
+        let _ = translate_y_device; // non-DRM presenters ignore the present translation
+        self.present_with_cadence(label, source, cadence)
+    }
+
     #[cfg(target_os = "linux")]
     fn touch_viewport(&self, source: &Frame) -> Result<TargetViewport>;
 }
@@ -1033,15 +1045,40 @@ impl DrmProof {
         source: &Frame,
         cadence: ProofCadence,
     ) -> Result<()> {
+        self.present_core(label, source, cadence, 0)
+    }
+
+    // Compositor overscroll/fling present transform (LLP 0034): shift the
+    // letterboxed scroll frame vertically by `translate_y_device` device pixels
+    // at present time. Fling/spring frames call this with FlipOnlySampled; the
+    // producer-owned offset is untouched.
+    fn present_with_cadence_translated(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+        translate_y_device: i32,
+    ) -> Result<()> {
+        self.present_core(label, source, cadence, translate_y_device)
+    }
+
+    fn present_core(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+        translate_y_device: i32,
+    ) -> Result<()> {
         let presenter = self
             .presenter
             .as_mut()
             .ok_or_else(|| "DRM presenter is already shut down".to_owned())?;
-        let (scanout, offset_x, offset_y) = centered_letterbox(
+        let (scanout, offset_x, offset_y) = centered_letterbox_translated(
             source,
             presenter.config().mode_width(),
             presenter.config().mode_height(),
             self.scale,
+            translate_y_device,
         )?;
         let mut attempt = DrmFrameAttempt {
             presenter,
@@ -1153,6 +1190,16 @@ impl DrmFrameProof for DrmProof {
         DrmProof::present_with_cadence(self, label, source, cadence)
     }
 
+    fn present_with_cadence_translated(
+        &mut self,
+        label: &str,
+        source: &Frame,
+        cadence: ProofCadence,
+        translate_y_device: i32,
+    ) -> Result<()> {
+        DrmProof::present_core(self, label, source, cadence, translate_y_device)
+    }
+
     fn present_and_prove(&mut self, label: &str, source: &Frame) -> Result<()> {
         DrmProof::present_and_prove(self, label, source)
     }
@@ -1180,6 +1227,23 @@ fn centered_letterbox(
     width: u32,
     height: u32,
     scale: u32,
+) -> Result<(Frame, u32, u32)> {
+    centered_letterbox_translated(source, width, height, scale, 0)
+}
+
+// @ref LLP 0034#rubber-banding — overscroll/fling present transform: the
+// letterboxed scroll frame is shifted vertically at present time on top of the
+// producer-owned (hard-clamped) offset. Positive `translate_y_device` moves
+// content down; rows shifted off-screen are dropped and the exposed band stays
+// the pre-filled black background. offset_x/offset_y stay the untranslated
+// letterbox origin so downstream proof logging is stable.
+#[cfg(target_os = "linux")]
+fn centered_letterbox_translated(
+    source: &Frame,
+    width: u32,
+    height: u32,
+    scale: u32,
+    translate_y_device: i32,
 ) -> Result<(Frame, u32, u32)> {
     if scale == 0 {
         return Err("Exact DRM scale must be nonzero".into());
@@ -1210,7 +1274,13 @@ fn centered_letterbox(
             let source_start = (source_y * source.width as usize + source_x) * 4;
             let pixel = &source.pixels[source_start..source_start + 4];
             for scale_y in 0..scale as usize {
-                let destination_y = offset_y as usize + source_y * scale as usize + scale_y;
+                let destination_y = offset_y as i64
+                    + (source_y * scale as usize + scale_y) as i64
+                    + translate_y_device as i64;
+                if destination_y < 0 || destination_y >= height as i64 {
+                    continue;
+                }
+                let destination_y = destination_y as usize;
                 for scale_x in 0..scale as usize {
                     let destination_x = offset_x as usize + source_x * scale as usize + scale_x;
                     let destination_start = destination_y * destination_stride + destination_x * 4;
@@ -4000,6 +4070,7 @@ fn run_self_checks() -> Result<()> {
 
     run_real_direct_scroll_ready_parity(&mut checks)?;
     run_real_direct_scroll_drag_parity(&mut checks)?;
+    run_direct_scroll_fling_physics_check(&mut checks)?;
     run_real_rust_producer_ready_parity(&mut checks)?;
 
     // @ref LLP 0150#required-producer-parity-and-adversarial-fixtures — the
@@ -4427,6 +4498,131 @@ fn run_real_direct_scroll_drag_parity(checks: &mut Vec<&'static str>) -> Result<
         .map_or(Ok(()), |error| {
             Err(format!("drag parity post-shutdown cancel failed: {error}"))
         })
+}
+
+// @ref LLP 0034 / LLP 0157#6 — exercises the compositor-driven fling +
+// overscroll physics (velocity capture, exponential coast, logarithmic
+// rubber-band, critically-damped spring) with no producer/DRM. This is the
+// built-in fling replay: it asserts the physics and emits the fling/overscroll
+// markers so a gate self-check covers the release path the on-device zero-input
+// run cannot (zero-input has no finger, hence no release).
+fn run_direct_scroll_fling_physics_check(checks: &mut Vec<&'static str>) -> Result<()> {
+    use scroll_physics::{
+        rubber_band, signed_rubber_band, FlingMode, FlingState, VelocityTracker, FLING_MAX_FRAMES,
+        FLING_TARGET_FRAME_INTERVAL_S, OVERSCROLL_PEAK_FRACTION, RUBBER_BAND_C, SPRING_SETTLE_DISP_PT,
+    };
+    let dim = HEIGHT as f64;
+
+    // 1) Sub-threshold flick must not fling.
+    let mut slow = VelocityTracker::new();
+    for index in 0..=5 {
+        let t = index as f64 * 0.02;
+        slow.push(t * 30.0, t);
+    }
+    if slow.release_velocity(0.1) != 0.0 {
+        return Err("fling self-check: sub-threshold flick produced a fling velocity".into());
+    }
+
+    // 2) Steady 2000 pt/s flick recovers within tolerance.
+    let mut steady = VelocityTracker::new();
+    for index in 0..=10 {
+        let t = index as f64 * 0.01;
+        steady.push(t * 2000.0, t);
+    }
+    let recovered = steady.release_velocity(0.1);
+    if (recovered - 2000.0).abs() > 80.0 {
+        return Err(format!(
+            "fling self-check: velocity fit {recovered} diverged from 2000 pt/s"
+        ));
+    }
+
+    // 3) Hard downward fling from near the bottom bound enters the overscroll
+    //    spring, bounds the stretch, and settles pinned at the bound.
+    let mut fling = FlingState::new(
+        3000.0,
+        SCROLL_MAX_OFFSET - 6.0,
+        SCROLL_MIN_OFFSET,
+        SCROLL_MAX_OFFSET,
+        dim,
+    );
+    if !fling.initial_velocity_is_fling() {
+        return Err("fling self-check: hard flick failed to fling".into());
+    }
+    emit_stage0_marker(&format!(
+        "fling=begin v0={:.3} lift={:.3} spring_back=false",
+        3000.0,
+        SCROLL_MAX_OFFSET - 6.0
+    ));
+    let mut saw_spring = false;
+    let mut peak_overscroll = 0.0_f64;
+    let mut frames = 0u32;
+    let mut last = fling.step(0.0);
+    while !fling.is_done() && frames < FLING_MAX_FRAMES {
+        last = fling.step(FLING_TARGET_FRAME_INTERVAL_S);
+        if fling.mode() == FlingMode::Spring {
+            saw_spring = true;
+            peak_overscroll = peak_overscroll.max(last.overscroll.abs());
+        }
+        emit_stage0_marker(&format!(
+            "fling=frame n={frames} v={:.3} offset={:.3} overscroll={:.3}",
+            last.velocity, last.offset, last.overscroll
+        ));
+        frames += 1;
+    }
+    emit_stage0_marker(&format!(
+        "fling=settle frames={frames} distance={:.3}",
+        fling.distance()
+    ));
+    if !saw_spring {
+        return Err("fling self-check: hard fling never entered the overscroll spring".into());
+    }
+    if peak_overscroll <= 0.0 || peak_overscroll > OVERSCROLL_PEAK_FRACTION * dim + 2.0 {
+        return Err(format!(
+            "fling self-check: overscroll peak {peak_overscroll} outside its viewport-fraction cap"
+        ));
+    }
+    if (last.offset - SCROLL_MAX_OFFSET).abs() > 1.0e-6 || !fling.is_done() {
+        return Err("fling self-check: content did not settle pinned at the bound".into());
+    }
+
+    // 4) Rubber-band displacement is signed and bounded; a release while
+    //    overscrolled springs back to zero.
+    let display = signed_rubber_band(30.0, dim, RUBBER_BAND_C);
+    if !(display > 0.0 && display < rubber_band(1.0e9, dim, RUBBER_BAND_C) + 1.0) {
+        return Err("fling self-check: rubber-band displacement out of range".into());
+    }
+    emit_stage0_marker("overscroll=spring-back");
+    let mut spring = FlingState::new_spring(display, 200.0, SCROLL_MAX_OFFSET, SCROLL_MAX_OFFSET, dim);
+    let mut spring_frames = 0u32;
+    let mut spring_last = spring.step(0.0);
+    while !spring.is_done() && spring_frames < FLING_MAX_FRAMES {
+        spring_last = spring.step(FLING_TARGET_FRAME_INTERVAL_S);
+        spring_frames += 1;
+    }
+    if spring_last.overscroll.abs() > SPRING_SETTLE_DISP_PT + 1.0e-6 {
+        return Err("fling self-check: spring-back did not settle to zero".into());
+    }
+
+    // 5) Frame-drop invariance: coarse vs fine integration travel the same.
+    let mut fine = FlingState::new(1200.0, 0.0, -1.0e9, 1.0e9, 1.0e9);
+    let mut coarse = FlingState::new(1200.0, 0.0, -1.0e9, 1.0e9, 1.0e9);
+    let mut clock = 0.0;
+    while clock < 0.5 {
+        fine.step(1.0 / 120.0);
+        clock += 1.0 / 120.0;
+    }
+    coarse.step(0.3);
+    coarse.step(0.2);
+    if (fine.distance() - coarse.distance()).abs() > 1.0 {
+        return Err(format!(
+            "fling self-check: frame drops changed travel fine={} coarse={}",
+            fine.distance(),
+            coarse.distance()
+        ));
+    }
+
+    checks.push("positive-direct-scroll-fling-physics");
+    Ok(())
 }
 
 fn typescript_increment_operation_fixture(handler_id: u32) -> Vec<ParsedOp> {
@@ -5129,6 +5325,18 @@ fn run_direct_scroll_with_proof(
     } else {
         "zero-input"
     };
+    // @ref LLP 0034 / LLP 0157#6 — compositor-driven fling + overscroll physics.
+    // Velocity is captured from genuine finger Moved samples; on a genuine Up we
+    // coast/spring the DISPLAYED offset via a present-time vertical translation
+    // (never re-dispatched as authenticated touch — the producer offset stays
+    // pinned at the lift position). Overscroll (a drag past a clamp bound) is a
+    // logarithmic rubber-band applied as the same present translation.
+    let fling_epoch = Instant::now();
+    let mut velocity = scroll_physics::VelocityTracker::new();
+    let mut drag_prev_y: f64 = 0.0;
+    let mut drag_unclamped: f64 = SCROLL_INITIAL_OFFSET;
+    let mut drag_over_raw: f64 = 0.0;
+    let mut fling_frames_total: u64 = 0;
 
     while let Some(stream) = touch_stream.as_mut() {
         if pointer_queue.is_empty() {
@@ -5230,11 +5438,53 @@ fn run_direct_scroll_with_proof(
                 .ok_or_else(|| "direct-scroll staged update scene disappeared".to_owned())?,
         );
         let frame = stage0_frame_with_done(&exact_frame, true);
+        // Capture the finger sample for release-velocity fitting, and compute
+        // the during-drag rubber-band overscroll (present-time translation)
+        // when the finger pushes past a producer clamp bound.
+        let sample_t = fling_epoch.elapsed().as_secs_f64();
+        let mut during_drag_overscroll = 0.0_f64;
+        match intent.phase() {
+            PointerPhase::Down => {
+                velocity.clear();
+                velocity.push(f64::from(intent.local_y()), sample_t);
+                drag_prev_y = f64::from(intent.local_y());
+                drag_unclamped = offset;
+                drag_over_raw = 0.0;
+            }
+            PointerPhase::Moved => {
+                velocity.push(f64::from(intent.local_y()), sample_t);
+                let delta = f64::from(intent.local_y()) - drag_prev_y;
+                drag_prev_y = f64::from(intent.local_y());
+                drag_unclamped += delta;
+                drag_over_raw = if drag_unclamped > SCROLL_MAX_OFFSET {
+                    drag_unclamped - SCROLL_MAX_OFFSET
+                } else if drag_unclamped < SCROLL_MIN_OFFSET {
+                    drag_unclamped - SCROLL_MIN_OFFSET
+                } else {
+                    0.0
+                };
+                during_drag_overscroll = scroll_physics::signed_rubber_band(
+                    drag_over_raw,
+                    HEIGHT as f64,
+                    scroll_physics::RUBBER_BAND_C,
+                );
+                if drag_over_raw != 0.0 {
+                    emit_stage0_marker(&format!(
+                        "overscroll=stretch d={during_drag_overscroll:.3} raw={drag_over_raw:.3} edge={}",
+                        if drag_over_raw > 0.0 { "max" } else { "min" }
+                    ));
+                }
+            }
+            PointerPhase::Up => {}
+        }
+        let drag_translate_device =
+            (during_drag_overscroll * STAGE0_PHONE_SCALE as f64).round() as i32;
         let proof_decision = proof_policy.next(intent.phase())?;
-        proof.present_with_cadence(
+        proof.present_with_cadence_translated(
             &format!("scroll-{}", dispatch.host_sequence),
             &frame,
             proof_decision.cadence,
+            drag_translate_device,
         )?;
         match proof_decision.cadence {
             ProofCadence::Full => {
@@ -5285,10 +5535,89 @@ fn run_direct_scroll_with_proof(
                 proof_every_n,
             ));
         }
+        // Genuine finger release -> compositor-driven fling / overscroll spring.
+        // These frames are NOT authenticated touch: no dispatch_action, no
+        // receipt, no publish -- pure present-time translation of the lift frame.
+        if intent.phase() == PointerPhase::Up {
+            let release_v = velocity.release_velocity(fling_epoch.elapsed().as_secs_f64());
+            let lift = adapter.visible_offset().unwrap_or(offset);
+            let released_overscrolled = drag_over_raw != 0.0;
+            let mut fling = if released_overscrolled {
+                let bound = if drag_over_raw > 0.0 {
+                    SCROLL_MAX_OFFSET
+                } else {
+                    SCROLL_MIN_OFFSET
+                };
+                let overscroll_now = scroll_physics::signed_rubber_band(
+                    drag_over_raw,
+                    HEIGHT as f64,
+                    scroll_physics::RUBBER_BAND_C,
+                );
+                emit_stage0_marker("overscroll=spring-back");
+                scroll_physics::FlingState::new_spring(
+                    overscroll_now,
+                    release_v,
+                    lift,
+                    bound,
+                    HEIGHT as f64,
+                )
+            } else {
+                scroll_physics::FlingState::new(
+                    release_v,
+                    lift,
+                    SCROLL_MIN_OFFSET,
+                    SCROLL_MAX_OFFSET,
+                    HEIGHT as f64,
+                )
+            };
+            if fling.initial_velocity_is_fling() {
+                emit_stage0_marker(&format!(
+                    "fling=begin v0={release_v:.3} lift={lift:.3} spring_back={released_overscrolled}"
+                ));
+                let mut prev = Instant::now();
+                let mut n: u64 = 0;
+                while !fling.is_done() && n < scroll_physics::FLING_MAX_FRAMES as u64 {
+                    let now = Instant::now();
+                    let dt = (now - prev).as_secs_f64().max(1.0e-4);
+                    prev = now;
+                    let physics_frame = fling.step(dt);
+                    let translate_device =
+                        (physics_frame.translate * STAGE0_PHONE_SCALE as f64).round() as i32;
+                    proof.present_with_cadence_translated(
+                        &format!("fling-{n}"),
+                        &frame,
+                        ProofCadence::FlipOnlySampled,
+                        translate_device,
+                    )?;
+                    emit_stage0_marker(&format!(
+                        "fling=frame n={n} v={:.3} offset={:.3} overscroll={:.3} translate_px={translate_device}",
+                        physics_frame.velocity, physics_frame.offset, physics_frame.overscroll,
+                    ));
+                    n = n.saturating_add(1);
+                    fling_frames_total = fling_frames_total.saturating_add(1);
+                    let elapsed = now.elapsed();
+                    let target =
+                        Duration::from_secs_f64(scroll_physics::FLING_TARGET_FRAME_INTERVAL_S);
+                    if elapsed < target {
+                        thread::sleep(target - elapsed);
+                    }
+                }
+                emit_stage0_marker(&format!(
+                    "fling=settle frames={n} distance={:.3} final_offset={:.3}",
+                    fling.distance(),
+                    fling.step(0.0).offset,
+                ));
+            }
+            drag_over_raw = 0.0;
+            velocity.clear();
+        }
         coalesced_dropped = 0;
         current_external = update;
     }
 
+    emit_stage0_marker(&format!(
+        "scroll=fling-summary total_fling_frames={fling_frames_total}"
+    ));
     if let Some(summary) = proof_policy.take_incomplete_summary() {
         emit_stage0_marker(&format!(
             "scroll=proof-summary status=incomplete frames={} interior_moves={} full={} flip_only={} every_n={}",
