@@ -520,6 +520,30 @@ physics. This is deliberately separate from direct manipulation and 120 Hz so
 a failure can be localized to release velocity, integration, bounds, or frame
 pacing rather than treated as one large “scrolling failed” result.
 
+**Mechanism implemented 2026-08-12; feel deferred (rung NOT complete).** A
+compositor-driven fling + overscroll bounce (LLP 0034 physics) was implemented
+host/adapter-side in `tools/exact-native-host/src/scroll_physics.rs` +
+`main.rs` (commit `a76937d`) — weighted-least-squares velocity capture over the
+last ~100 ms, time-continuous exponential-decay fling, logarithmic rubber-band,
+critically-damped overscroll spring, applied as a present-time translation on
+top of the producer's hard-clamped offset (the Exact producer was **not**
+changed). Unit + gate self-checks pass, and image 202 ran on N-SILVER: an
+owner flick fired the physics (`fling=begin` ×4, `overscroll=stretch` ×40).
+But the felt result was poor and the rung is **not** claimed complete. Root
+causes, all real: (1) the demo list is only 8 items in a 320×240 viewport, so
+there is almost no scroll range — every flick immediately hit a bound
+(`fling=settle distance=0.000 final_offset=96`), producing near-continuous
+edge-bounce rather than coasting; (2) the scroll payload exited early (~15 s
+rather than the 5-minute window); (3) the v1 constants (ζ=1.0 critically
+damped, no "alive" overshoot; C=0.55; cap 0.33·viewport) are untuned; (4) the
+present-translation caveats (whole frame incl. the host DONE button translates;
+producer offset not driven during fling, so the next drag can jump). The owner
+judged it "all over the place… could be made to feel good with a ton of work"
+and deliberately shelved further tuning. To resume: a larger content list,
+fix the early exit, drive the producer offset (not just a present translation)
+during fling, and iterate the constants against felt feedback. Evidence:
+`n-silver-scroll-202/runs/20260812T083920Z` (bench).
+
 ### 7. Cold boot and persistent rootfs
 
 Every phone integration run so far is `fastboot boot` — temporary, tethered,
