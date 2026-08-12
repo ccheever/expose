@@ -1,10 +1,11 @@
 # Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
-Status: Open (1a module-symbol blocker fixed in 1b; 1c root-causes the clock gap to
-the ADSP audio PD / APM never becoming ready — needs pd-mapper/service-locator, a
-Phase-2 userspace bring-up)
+Status: Open (1a symbols fixed in 1b; 1c root-caused to no service-locator; Phase 2
+stood up qrtr-smd + pd-mapper and the PD/clock/soundwire layer now WORKS — clocks
+register, WCD9378 enumerates on soundwire — but the ASoC card still does not
+register: APM not confirmed ready + WSA speaker amps not enumerated)
 Opened: 2026-08-12
-Updated: 2026-08-12 (Phase 1c)
+Updated: 2026-08-12 (Phase 2)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -194,6 +195,71 @@ the coordinator's cause 1.)
    `/dev/snd` + `/proc/asound/pcm` populate.
 3. THEN the long-awaited ACDB/graph question becomes testable: does a bare
    `tinyplay` to the speaker FE make sound without AGM/PAL/GSL + ACDB?
+
+## Phase 2 (2026-08-12) — service-locator path stood up; PD/clock/soundwire now WORK
+
+Image `...-204`, boot.img sha256
+`29bfdd609acd78880f2312fc548106d7ec1fe2a97f953973f7c12d87955f82e6`.
+
+Discovery that reshaped the fix: the base acm-163 closure ALREADY loads `qrtr.ko`,
+`qmi_helpers.ko`, `qcom_glink.ko`, `qcom_smd.ko`, `rproc_qcom_common.ko` as vendor
+modules (QRTR works as a module even though `CONFIG_QRTR` is off in-kernel — GKI
+KMI), and `pdr_interface`/`q6_pdr` load fine. So NO kernel rebuild was needed. The
+only missing kernel piece was **`qrtr-smd.ko`** (the QRTR<->glink transport to the
+ADSP; absent from base — the reason Phase 1c had zero qrtr activity), plus the
+userspace **pd-mapper**. Also: the ADSP firmware already ships the PD map as
+`/lib/firmware/adspua.jsn` (`subdomain: audio_pd`, qmi_instance_id 74), which
+pd-mapper reads directly.
+
+Added: `qrtr-smd.ko` to the closure; `pd-mapper` cross-compiled static-aarch64
+(linux-msm/qrtr libqrtr + linux-msm/pd-mapper, lzma stubbed since only plain .jsn
+is used); a fixed-purpose `run-pd-mapper` daemon-launch verb in expose-tool
+(fork+exec, PDEATHSIG-bounded); payload launches pd-mapper then waits and re-probes.
+
+Results — the Phase-1c blocker is RESOLVED:
+
+- **Service locator live.** PDR now performs service lookups (Phase 1c had none):
+  e.g. `PDR: service lookup for msm/adsp/charger_pd:tms/servreg` (a non-audio PD).
+- **LPASS audio clocks now register WITH consumers** (Phase 1c: zero, deviceless):
+  `clk_summary` shows `wsa_core_clk`/`wsa_tx_core_clk` consumed by
+  `lpass-cdc-clk-rsc-mngr`, `bt_swr_mclk_clk`(+`_2x`) consumed by
+  `soc:spf_core_platform:lpass_bt_swr@6CA0000`, and `lpass_audio_hw_vote`/
+  `lpass_core_hw_vote` voted by `va_swr_ctrl`/`rx_swr_ctrl`/`bt_swr_mstr`.
+- **Soundwire enumerated** (Phase 1c: 0 devices): `/sys/bus/soundwire/devices` =
+  swr1, swr2, swr4 (buses) + `wcd9378-slave.1001170223/…224` — the WCD9378 codec
+  came up on soundwire.
+
+Remaining gate (still no card):
+
+- **No `snd_soc_register_card` / ASoC message at all** — the machine card
+  enumeration never completes. Two proximate causes:
+  1. **APM not confirmed ready.** `spf-core-platform: __spf_core_is_apm_ready:
+     send_command ret` keeps polling; no APM-ready/audio_pd-UP success is logged.
+     The audio PD is located and clocks came up, but the AudioReach graph service
+     (APM) on the ADSP audio PD is not answering ready — the audio user-PD may not
+     be started/loaded (adsp_loader / a PD-start trigger), or needs more dwell.
+  2. **WSA speaker amps did not enumerate on soundwire.** Only WCD9378 appears;
+     no `wsa883x`/`wsa884x` soundwire slaves — the speaker-path codec is absent,
+     so the machine card's speaker DAI link can't complete.
+- `spf_core` still logs fw_devlink `Failed to create device link (0x180)` to the
+  clock devices (bt_swr_mclk, wsa_core, rx/tx/va_core, vote_lpass_*), though the
+  clocks themselves now work with real consumers — likely non-fatal INFERRED
+  (SYNC_STATE_ONLY) links rather than the true blocker.
+
+Card verdict unchanged: `/proc/asound/cards` = "no soundcards", `/dev/snd` absent,
+`tinyplay -D0 -d{0,1,2}` status=1. But the stack advanced an entire layer.
+
+### Phase 3 shape
+
+1. Get APM ready: confirm the ADSP audio user-PD is actually STARTED (not just
+   located) — check adsp_loader's audio-image load path and whether a PD-start or
+   longer settle is needed; verify pd-mapper answers the audio_pd (not just
+   charger_pd) lookup. Bump the payload dwell (25s -> 60s) as a cheap first test.
+2. Bring up the WSA soundwire path so wsa883x/wsa884x enumerate (the wsa_swr
+   master + its clocks) so the speaker codec is present for the card's DAI links.
+3. Once APM is ready and codecs are complete, `snd_soc_register_card` should fire
+   -> `/dev/snd` + `/proc/asound/pcm` populate -> the bare-`tinyplay` ACDB verdict
+   is finally testable.
 
 ## Reusable artifacts (committed)
 

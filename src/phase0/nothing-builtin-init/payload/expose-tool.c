@@ -5928,6 +5928,60 @@ static void emit_tool_output_to_acm(const char *label, const char *path) {
     }
 }
 
+// @ref LLP 0157#11-sound — launch pd-mapper as a fire-and-forget daemon so the
+// ADSP audio Protection Domain gets located (it reads /lib/firmware/*.jsn and
+// answers the kernel PDR client's servreg queries over QRTR). Fixed path so a
+// recipe cannot turn this into a general exec primitive; PDEATHSIG ties its
+// lifetime to the payload tool so it never outlives the bounded stage0 window.
+static int cmd_run_pd_mapper(int line_number, char **argv) {
+    static const char pd_mapper[] = "/expose-pd-mapper";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    pid_t pid;
+    int out_fd;
+
+    if (write_payload_output_file(out_path, "", 0) != 0) {
+        payload_acm_markerf("event=payload_pd_mapper label=%s result=prep_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    out_fd = open(out_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (out_fd < 0) {
+        payload_acm_markerf("event=payload_pd_mapper label=%s result=open_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    pid = fork();
+    if (pid < 0) {
+        payload_acm_markerf("event=payload_pd_mapper label=%s result=fork_failed errno=%d",
+            label, errno);
+        (void)close(out_fd);
+        return 0;
+    }
+    if (pid == 0) {
+        char *child_argv[2];
+
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        if (dup2(out_fd, STDOUT_FILENO) < 0 || dup2(out_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(out_fd);
+        child_argv[0] = (char *)pd_mapper;
+        child_argv[1] = 0;
+        execv(pd_mapper, child_argv);
+        dprintf(STDERR_FILENO, "pd-mapper exec failed errno=%d\n", errno);
+        _exit(127);
+    }
+    (void)close(out_fd);
+    kmsgf("event=payload_pd_mapper line=%d label=%s result=launched pid=%d",
+        line_number, label, (int)pid);
+    payload_acm_markerf("event=payload_pd_mapper label=%s result=launched pid=%d",
+        label, (int)pid);
+    return 0;
+}
+
 static int cmd_run_tinymix(int line_number, char **argv) {
     static const char tinymix[] = "/expose-tinymix";
     const char *label = argv[0];
@@ -22486,6 +22540,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "run-tinyplay") == 0 && argc == 5) {
         return cmd_run_tinyplay(line_number, argv);
+    }
+    if (strcmp(command, "run-pd-mapper") == 0 && argc == 2) {
+        return cmd_run_pd_mapper(line_number, argv);
     }
     if (strcmp(command, "create-rt6010-richtap-node") == 0 && argc == 1) {
         return cmd_create_rt6010_richtap_node(line_number, argv);

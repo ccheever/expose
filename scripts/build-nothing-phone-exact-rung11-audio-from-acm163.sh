@@ -32,7 +32,7 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
-EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-203"
+EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-204"
 
 # The COMPLETE AudioReach DLKM closure appended after the inherited closure, in
 # the vendor's own modules.load order (2603231635 vendor_dlkm). Phase 1a proved
@@ -46,6 +46,7 @@ EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-203"
 # smp2p_sleepstate are inserted ahead of qcom_q6v5.ko so the PAS driver can
 # hand-shake and boot the ADSP at probe.
 AUDIO_DLKM_APPEND=(
+    qrtr-smd.ko
     pdr_interface.ko q6_notifier_dlkm.ko spf_core_dlkm.ko audpkt_ion_dlkm.ko
     gpr_dlkm.ko audio_pkt_dlkm.ko q6_dlkm.ko adsp_loader_dlkm.ko
     audio_prm_dlkm.ko q6_pdr_dlkm.ko pinctrl_lpi_dlkm.ko swr_dlkm.ko
@@ -61,7 +62,7 @@ AUDIO_DLKM_APPEND=(
 SMP2P_INSERT=( smp2p.ko smp2p_sleepstate.ko )
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-203}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-204}"
 AUDIO_STAGE="${AUDIO_STAGE:-/home/ccheever/expose-audio-stage}"
 TINYALSA_DIR="${TINYALSA_DIR:-/home/ccheever/tinyalsa-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
@@ -77,6 +78,7 @@ TRUSTED_KEY="$BUILD_ROOT/firmware/nothing-4a-pro/module-signing-certs/from-stock
 CLANG_DIR="$BUILD_ROOT/prebuilts/clang/host/linux-x86/clang-prebuilts-11368308/clang-r510928"
 PAYLOAD="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung11-n-silver-audio-probe-target.rc"
 TOOL_SOURCE="${TOOL_SOURCE:-$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-tool.c}"
+PD_MAPPER="${PD_MAPPER:-/home/ccheever/audio-pd-src/pd-mapper/pd-mapper}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 require_file() { [ -f "$1" ] || die "missing file: $1"; }
@@ -105,6 +107,9 @@ require_file "$PAYLOAD"
 require_file "$TOOL_SOURCE"
 for t in tinyplay tinymix tinycap; do require_file "$TINYALSA_DIR/$t"; done
 require_file "$TINYALSA_DIR/expose-sine.wav"
+require_file "$PD_MAPPER"
+file "$PD_MAPPER" | grep -q 'ARM aarch64' || die "pd-mapper is not aarch64"
+file "$PD_MAPPER" | grep -q 'statically linked' || die "pd-mapper is not static"
 require_file "$AUDIO_STAGE/adsp-fw/adsp.mdt"
 for m in "${SMP2P_INSERT[@]}" "${AUDIO_DLKM_APPEND[@]}"; do
     require_file "$AUDIO_STAGE/modules/$m"
@@ -180,6 +185,7 @@ install -m 0755 "$TINYALSA_DIR/tinyplay" "$NEW_ROOT/expose-tinyplay"
 install -m 0755 "$TINYALSA_DIR/tinymix" "$NEW_ROOT/expose-tinymix"
 install -m 0755 "$TINYALSA_DIR/tinycap" "$NEW_ROOT/expose-tinycap"
 install -m 0644 "$TINYALSA_DIR/expose-sine.wav" "$NEW_ROOT/expose-sine.wav"
+install -m 0755 "$PD_MAPPER" "$NEW_ROOT/expose-pd-mapper"
 
 # Stage the AudioReach modules into the vendor module root and the ADSP
 # firmware where qcom_q6v5_pas expects it.
