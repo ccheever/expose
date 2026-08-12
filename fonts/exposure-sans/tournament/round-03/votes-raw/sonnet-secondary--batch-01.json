@@ -1,0 +1,92 @@
+{
+  "pres-005": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "The two paragraphs render almost pixel-for-pixel the same (overlay diff shows near-total ink overlap), but A's stroke weight measures very slightly lighter throughout 'Typography is one of the quickest ways...', giving it a hair less visual presence; the difference is marginal."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Both paragraphs are nearly indistinguishable letterform-for-letterform even at high zoom on 'assesses each successive access', but B's marginally heavier stroke gives words like 'operating' and 'communicates' a touch more edge contrast to lock onto at a glance; the edge is very small."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Measuring blurred ink variance across the block, B's texture is fractionally more uniform relative to its own average darkness than A's, though visually the two paragraphs read as the same even gray when squinted at; a marginal call."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'each successive access' and 'assesses', the c/e/s apertures look effectively identical between A and B under 18x zoom, but A's slightly lighter overall ink leaves marginally more room inside those counters; difference is marginal."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A sets the identical paragraph about 5% wider (525px vs B's 500px) with a calmer, more relaxed rhythm; B's tighter fit is most noticeable around 'successive access', where letters visibly draw closer together and call a bit more attention to themselves."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'assesses each successive access', A keeps distinct open counters in every a/e/c/s so each word resolves as a clean whole-word silhouette; in B the same counters compress and letters like the 'c' and 'e' in 'access' start to visually merge, slowing recognition."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A's paragraph reads as an even gray when squinted; B shows a visibly darker, denser clump around the tightly packed 'cce' sequences in 'successive' and 'access', breaking the otherwise smooth texture."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At w700 bold, A's c/e apertures in 'successive access' stay clearly open, while B's same letters visibly pinch toward solid, nearly closed counters — the clearest, most decisive difference across this presentation."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B sets the paragraph about 5% wider (545px vs A's 519px) with calmer, more relaxed letterspacing; A's tighter fit is most noticeable around 'successive access', where letters crowd together and draw a touch more attention."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'assesses each successive access', B keeps open, distinct counters in a/e/c/s so words register as clean whole shapes; A's tighter setting compresses those same counters, making adjacent letters (e.g. the 'c' and 'e' in 'access') start to blur together."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's paragraph squints to an even gray; A shows a visibly denser, darker clump where the 'cce' sequences in 'successive' and 'access' pack tightly together, breaking the even texture."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At w700 bold, B's c/e apertures in 'successive access' stay clearly open while A's same letters visibly close toward solid forms — the decisive, easily repeatable difference in this presentation."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "The paragraphs are near-identical at every size (overlay diff shows almost total ink overlap), but B's measured ink density is consistently a touch lighter across all eight comparisons, giving it marginally less visual presence; the edge is small."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "Letterforms in 'successive access' are effectively indistinguishable between A and B under high zoom, but A's marginally heavier stroke weight (measured consistently across sizes) gives words slightly more edge definition to grab onto; a marginal call."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred-ink variance analysis shows A's texture is fractionally more uniform relative to its own average darkness than B's, though both paragraphs squint to essentially the same even gray; the difference is marginal."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "The c/e/s apertures in 'each successive access' look the same between A and B even at 14x zoom, but B's slightly lighter overall stroke leaves marginally more room inside those counters; a marginal call."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "The paragraphs render almost identically (overlay diff shows near-total ink overlap), but A's measured ink density is consistently a touch lighter across all eight size/weight comparisons, giving it marginally less visual presence; the edge is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Letterforms in 'successive access' are effectively indistinguishable between A and B under high zoom, but B's marginally heavier stroke weight gives words slightly more edge contrast to lock onto at a glance; a marginal call."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Blurred-ink variance analysis shows B's texture is fractionally more uniform relative to its own average darkness than A's, though both paragraphs squint to essentially the same even gray; the difference is marginal."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "The c/e/s apertures in 'each successive access' look the same between A and B even at high zoom, but A's slightly lighter overall stroke leaves marginally more room inside those counters; a marginal call."
+    }
+  }
+}

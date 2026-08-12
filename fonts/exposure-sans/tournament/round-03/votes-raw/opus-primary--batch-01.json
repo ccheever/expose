@@ -1,0 +1,92 @@
+{
+  "pres-005": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading the 12px paragraph, A's dense s/c/e runs in \"assesses each successive access\" and \"The success of a system\" stay clean and separated, while B's longer c/e/s terminals leave small dark ticks inside those clusters so the same words read slightly muddier and snag the eye."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px the round letters of \"success\", \"cases\" and \"senses\" keep distinct silhouettes in A (c clearly not o, e clearly not c), so the whole word lands at a glance; in B those c's and e's hook closed and the words have to be spelled out."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted at 12px and 14px, B's round letters (s in \"assesses\", c in \"successive\") carry weight nearer the stems of \"Nobody notices\", giving a flatter gray, while A shows faint light patches wherever s/c/e cluster; B's smoothed-density CV is lower at every window and size."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In the c of \"clock\"/\"success\" and the e of \"The\", A's aperture row is pure white at 12px, whereas B's incurved terminals drop faint ink into the bay; at w700 A also keeps more white inside c/e/a counters (white .455 vs .415)."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's tighter fit keeps snagging attention — \"turns\" in the 12px settings list reads nearly as \"tums\", and \"and numerals\", \"to read\", \"quickest ways\" clump at 12px and w700 — while A's evenly separated words let you read straight through."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "On the 12px lines A's word spaces measure 4-6px against 1-2px letter gaps, so \"assorted labels also has to read\" chunks into words instantly; B's word gaps shrink to 3-4px against 2-3px letter gaps and adjacent letters touch, so word boundaries stop announcing themselves."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting the 12px paragraph, B shows dark knots where letters merge (\"the interface\", \"to read\", \"of the\") alternating with thinner stretches like \"Scanning across senses\"; A's tone stays flatter word to word, and B's e/s crossbars smear across two pixel rows (midgray .207 vs .193) instead of landing crisply."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's e in \"The\" and \"success\" has a clean white row beneath a solid crossbar and sits a pixel row taller, while B's e drops faint ink across the same aperture; at w700 B's c/e/a counters fill in badly (midgray .224 vs .178, white .415 vs .455)."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's tight fit produces visible collisions at a glance — \"Storage almost full\" nearly reads \"almostfull\" in the notification panel, \"turns\" loses its r/n gap in the settings list, and \"and numerals\"/\"to read\" clump in the paragraph — whereas B never asks you to stop."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In B the word spaces of \"A screen full of assorted labels also has to read\" stay clearly wider than the letter gaps so each word arrives whole; in A those spaces compress toward letter-gap width and \"Calendar in 20 minutes\"/\"turns\" bind into one blur."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 14px paragraph, A shows dark knots at \"the interface\" and \"on the clock\" against lighter runs like \"Scanning across senses\", while B holds an even gray across the line; A's crossbars also split across two rows into mid-gray smear (midgray .224 vs .178 at w700)."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's e in \"The\"/\"success\" leaves the row under the crossbar completely white and stands a row taller, keeping c/e/s bays open at 12px, while A bridges that aperture with faint ink; at w700 A's counters clog (white .415 vs .455)."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Marginal: reading \"assesses each successive access\" and \"senses and cases\" at 12px, A's round letters hold weight consistent with the neighbouring stems of \"Nobody notices\" so nothing shimmers, while B's one-step-lighter c/e/s terminals make those clusters faintly grayer than their surroundings."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "Marginal: with acuity reduced (0.7x resample of the 12px sample) A's \"successive access\" and \"assesses\" stay resolved as whole word images, while B's s/c/e soften first and the words start to smear."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A is the flatter gray — smoothed-density CV is lower at every window at 12px, 14px and w700 — while B shows slightly light patches wherever s/c/e cluster (\"assorted\", \"successive\")."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "The upper-right and lower-right terminals of both c's in \"success\", and the e's lower terminal, are one antialias step lighter in B, leaving a measurably wider white bay (white_frac .625 vs .612 at 12px)."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Marginal: at 12px B's rounds in \"assesses each successive access\" and \"cases\" match the weight of the stems in \"Nobody notices\", so the line reads as uniform text, while A's slightly lighter c/e/s terminals leave those clusters faintly paler than their neighbours."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Marginal: under a 0.7x acuity reduction of the 12px paragraph, B's \"successive access\"/\"assesses\" keep their word images intact while A's round letters wash out first and the words lose outline."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px and 14px paragraphs, B holds the more uniform gray (smoothed-density CV lower at every window and at w700); A goes slightly thin exactly where s/c/e crowd, as in \"assorted\" and \"successive\"."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In A the top-right and bottom-right terminals of the c's in \"success\" and the e's lower terminal sit one antialias step lighter, so the aperture bay stays wider and whiter (white_frac .625 vs .612 at 12px; bold counters also marginally clearer at w700)."
+    }
+  }
+}

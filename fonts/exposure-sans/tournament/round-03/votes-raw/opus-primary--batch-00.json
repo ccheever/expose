@@ -1,0 +1,92 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading the 12px and 14px paragraphs, A holds one steady tone throughout, while B's round-heavy words ('assesses each successive access', 'The success of a system face') sit fractionally lighter than their stem-heavy neighbours 'Nobody', 'until', 'system' — that faint alternation is the only thing either block gives you to notice, and it is B's; the margin is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px the c in 'clock' and 'notices' and the e in 'screen'/'eye' keep a wider notch in B (c aperture terminals carry ~122/126 ink vs A's 145/145), so 'clock', 'notices' and 'success' settle as whole words instead of making you re-check a c that is edging toward an o."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A is the flatter gray: word-to-word density varies less (ink-normalized word CV 0.1044 vs 0.1075 at 12px, 0.0693 vs 0.0733 at 14px), whereas B thins noticeably across 'senses and cases' and 'successive access'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "The lower-right terminal of e in 'screen' and 'each', both ends of c in 'clock', and the s spine in 'assorted' all carry less ink in B, leaving a wider clean gap at 12px and 14px and more clean white inside words (19518 vs 19395 px); consistent in every c, e, s, a though the difference is small."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's 12px and 14px paragraphs keep one even tone, while in A the round-heavy stretches 'assesses each successive access' and 'The success of a system face' read a shade lighter than 'Nobody', 'until' and 'system' beside them — a faint word-to-word flicker that is the only thing on offer to notice; marginal."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A's c in 'clock' and 'notices' and e in 'screen'/'each' hold a wider notch (c terminals ~122/126 ink vs B's 145/145), so those words resolve in one look rather than making the c hesitate between c and o at 12px."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px block, B is the more uniform gray — word density spread is lower (word CV 0.1044 vs A's 0.1075; 0.0693 vs 0.0733 at 14px) — while A goes light through 'senses and cases' and 'successive access'."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In A the e terminals in 'screen'/'eye', the c in 'clock' and the s in 'assorted' end with less ink, so the apertures read wider at 12px and 14px and more clean white survives inside words (19518 vs 19395 px); small but consistent across c, e, s, a."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's paragraph is one continuous tone; B's round-heavy words — 'assesses each successive access', 'senses and cases', 'The success' — drop visibly lighter than 'Nobody notices', 'until', 'system', so the line texture flickers word to word and you notice the type instead of the text."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px B's c in 'clock' and 'notices' and e in 'screen'/'each' keep a clearly notched aperture (c terminals ~90/100 ink vs A's 145/145), so c never blurs into o and 'clock', 'success', 'notices' lock in as units at a glance."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted and ink-normalized, A is the flatter gray: word density CV 0.1044 vs B's 0.1115 at 12px and 0.0693 vs 0.0759 at 14px, with B's light patches falling on 'assesses each successive access' and 'The success of a system face'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's terminals on c in 'clock'/'screen', e in 'each'/'eye' and s in 'assorted' pull back distinctly (c aperture 90/100 vs 145/145), and in the w700 sample 'screen' and 'each' keep visible notches where A's c and e are closing toward rings."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B reads as one even tone; in A the round-heavy words 'assesses each successive access', 'senses and cases' and 'The success' come up lighter than the stem-heavy 'Nobody notices', 'until', 'system' next to them, so A's texture flickers word to word and draws the eye to the type."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A's c in 'clock' and 'notices' and e in 'screen'/'each' keep an unmistakable notch at 12px (c terminals ~90/100 ink vs B's 145/145), so the c never reads momentarily as an o and 'clock', 'notices', 'success' resolve whole."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Ink-normalized squint shows B as the more uniform gray — word density CV 0.1044 vs A's 0.1115 at 12px, 0.0693 vs 0.0759 at 14px — with A's light spots landing on 'successive access' and 'The success of a system face'."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's terminals on c in 'clock'/'screen', e in 'each'/'eye' and s in 'assorted' stop well short (c aperture 90/100 vs B's 145/145), and at w700 'screen' and 'each' still show open apertures where B's c and e are nearly sealed."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's 12px block is one flat tone; B's is noticeably two-toned word by word — 'assesses each successive access', 'seconds', 'The success' all fall lighter than 'Nobody', 'until', 'system', so B's paragraph sparkles slightly and you register the typeface rather than just reading."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "This is the widest aperture gap in the set: B's c terminals in 'clock' and 'screen' carry only ~68 ink against A's 145, so under a glance read B's 'clock', 'notices', 'success' and 'cases' stay articulate while A's c/e/o sequences ('cc' in success, 'ce' in notices) merge into an undifferentiated round ribbon."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted with ink normalized, A is clearly the evener gray; B shows real light patches at 'assesses each successive access' and 'The success of a system face' against dark 'Nobody notices' and 'until' (word density CV 0.1044 vs 0.1165 at 12px, 0.0693 vs 0.0808 at 14px)."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's c, e, s and a apertures are unmistakably wider — c in 'clock'/'screen' terminals at ~68 ink vs A's 145, e's lower right in 'each'/'eye' pulled back — and at w700 A's 'screen' and 'each' e and c are close to sealing shut while B keeps clean notches (clean white inside words 17507 vs 17146 px)."
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "pres-015": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "The two paragraphs are nearly indistinguishable, but A's marginally lighter, more restrained stroke weight (visible only as a fraction less ink across lines like 'the interface feels trustworthy') recedes a hair more than B's very slightly heavier rendering."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In words like 'successive access' and 'trustworthy' A's slightly lighter joins keep letters from touching, giving whole-word outlines a marginal edge in speed of recognition over B's fractionally denser rendering of the same words."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting at both paragraphs, A's ink sits a touch more uniformly line to line; B is consistently a shade darker throughout, which very slightly increases overall density without adding real unevenness, but A reads marginally more neutral."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'screen', 'assorted', and 'success' the counters of a/e/s/c show a sliver more daylight in A; B's marginally heavier strokes close those same apertures by a barely perceptible but consistent amount."
+    }
+  },
+  "pres-016": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "The line 'operating system communicates intent' sits in comfortable, standard-width proportions in A, while the identical line in B is visibly more condensed, and that tightened rhythm is the more noticeable, less neutral choice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'assorted' and 'successive access' keep clear air between letters in A so the word outlines register at a glance; in B the same words are set tighter and adjacent letters start to crowd into each other."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A's paragraph reads as a smoother, more even gray when squinted; B's tighter letter- and word-spacing packs ink into denser clusters against its gaps, giving it a slightly patchier texture."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'Wi-Fi connected to Home Network' the o, e, and c of 'connected' stay round and clearly open in A; the same word in B is narrower and its counters are visibly pinched by comparison, especially the 'e'."
+    }
+  },
+  "pres-017": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B renders 'operating system communicates intent' at standard, relaxed proportions that disappear into plain reading, while A sets the same line noticeably more condensed, which is the more attention-grabbing choice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Words such as 'assorted' and 'successive access' hold open letter counts and spacing in B, so whole-word shapes resolve quickly; in A the same words are visibly tighter and letters begin to run together."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's paragraph squints to a more uniform, even gray; A's more condensed setting bunches ink into slightly denser word-clusters, giving it a marginally spottier texture."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'Wi-Fi connected to Home Network', the c/o/e of 'connected' stay open and round in B, while the same word in A is narrower and its apertures are visibly tighter, most noticeably in the 'e'."
+    }
+  },
+  "pres-018": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A sets 'operating system communicates intent' at calm, standard-width proportions that fade into the reading; B renders the same line more condensed, a more distinctive and less neutral rhythm."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'assorted' and 'successive access' keep more breathing room between letters in A, letting the word shapes register as units; in B those words sit tighter and start to visually merge."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A's paragraph squints to a more even, uniform gray, while B's tighter setting concentrates ink into denser clusters between its (also tighter) word gaps, reading slightly patchier."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'Wi-Fi connected to Home Network' the o/e/c counters of 'connected' stay clearly round and open in A; B's narrower version of the same word visibly pinches those counters, especially the 'e'."
+    }
+  },
+  "pres-019": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B keeps 'operating system communicates intent' at standard, relaxed proportions that recede into the text, while A's rendering of the same line is more condensed and calls a bit more attention to its rhythm."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'assorted' and 'successive access', B preserves more inter-letter air so the word outlines are grasped quickly; A sets these words tighter, with letters beginning to crowd together."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's paragraph reads as a more even gray on squinting; A's tighter setting bunches ink into denser clusters, producing a marginally spottier overall texture."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'Wi-Fi connected to Home Network', 'connected' keeps open, round o/e/c counters in B; the same word in A is narrower and its apertures, especially the 'e', are visibly tighter."
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "round": "round-03",
+  "n_votes": 160,
+  "ranking": [
+    "ap45-a326c6",
+    "ap15-7f667f",
+    "ap0-8b7b04",
+    "ap30-8df277",
+    "degraded-fa0b44"
+  ],
+  "strengths": {
+    "ap45-a326c6": 0.296835,
+    "ap15-7f667f": 0.278884,
+    "ap0-8b7b04": 0.231515,
+    "ap30-8df277": 0.192009,
+    "degraded-fa0b44": 0.000756
+  },
+  "log_strength_span": 5.973,
+  "position_bias": {
+    "pairs_seen_both_orders": 80,
+    "disagreements": 5,
+    "rate": 0.062
+  },
+  "judge_agreement": {
+    "compared": 40,
+    "agreed": 34,
+    "rate": 0.85
+  },
+  "pair_tally": {
+    "ap0-8b7b04>degraded-fa0b44": 16.0,
+    "ap15-7f667f>degraded-fa0b44": 16.0,
+    "ap30-8df277>degraded-fa0b44": 16.0,
+    "ap45-a326c6>degraded-fa0b44": 16.0,
+    "ap15-7f667f>ap30-8df277": 10.0,
+    "ap45-a326c6>ap30-8df277": 10.0,
+    "ap45-a326c6>ap0-8b7b04": 9.0,
+    "ap0-8b7b04>ap15-7f667f": 8.0,
+    "ap15-7f667f>ap0-8b7b04": 8.0,
+    "ap0-8b7b04>ap30-8df277": 8.0,
+    "ap30-8df277>ap0-8b7b04": 8.0,
+    "ap15-7f667f>ap45-a326c6": 8.0,
+    "ap45-a326c6>ap15-7f667f": 8.0,
+    "ap0-8b7b04>ap45-a326c6": 7.0,
+    "ap30-8df277>ap15-7f667f": 6.0,
+    "ap30-8df277>ap45-a326c6": 6.0
+  }
+}

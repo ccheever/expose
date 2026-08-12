@@ -128,7 +128,7 @@ lands.*
 | `l`-to-x gap | 0.182 | **hold** | Follows x-height freeze; the word-shape benefit was real at 12–14px in round 01 but cannot beat upstream pre-grid-fitting |
 | `o` overshoot | 6.8/1000 | **6.8/1000 (hold)** | **Frozen 2026-08-12 by measurement:** the 10/1000 target alters ≤0.15% of pixels at 12–14px — sub-perceptual through the shipping rasterizer. Deferred to the `opsz` phase |
 | Descender (`p`) | −0.2041 | **hold** | Already between SF and Helvetica |
-| Apertures on `c e s a g` | Inter default | **opened** | Untested — the most promising remaining knob: both rounds' judges repeatedly cited 12px counter/aperture closure as the discriminating defect |
+| Apertures on `c e s a g` | Inter default | **hold (for v1)** | **Frozen 2026-08-12, round 03:** opening buys counter survival at 12px/w700 but costs typographic color almost one-for-one (terminal ink keeps round-heavy words at stem density); best cutback only tied upstream 8–8. Knob proven and live — re-test after grid fitting and at opsz sizes |
 | Flat tangent at round extrema | Inter default | **extended** | Untested; the crispness lever, see below |
 
 The honest trade: lowering the x-height costs small-size legibility, which is

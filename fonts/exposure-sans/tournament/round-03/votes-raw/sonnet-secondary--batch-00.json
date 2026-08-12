@@ -1,0 +1,92 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Across 'Typography is one of the quickest ways an operating system communicates intent,' A's stroke weight is a hair more consistent through joins like the 'ss' in 'quickest' and 'assesses,' letting it settle into the gray of the paragraph; the gap versus B is faint, essentially at the noise floor."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'and cases, the eye assesses each successive access,' the counters of 'a' and 'e' carry a touch more daylight in B, so 'cases' and 'assesses' register as whole shapes a fraction faster; the edge is marginal and only visible on close, repeated comparison."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Binned column-ink density on 'Scanning across senses and cases' is very slightly less spiky in A than B, so the line squints to a marginally more even gray band; the two are close enough that this is a small-margin call."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "The bowl of 'a' in 'ways' and the aperture of 'c' in 'quickest' show a sliver more open space in B than in A at 12px; A's fractionally heavier stroke narrows them just perceptibly."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Across 'Typography is one of the quickest ways an operating system communicates intent,' B's stroke weight is a hair more consistent through joins like the 'ss' in 'quickest' and 'assesses,' letting it settle into the gray of the paragraph; the gap versus A is faint, essentially at the noise floor."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'and cases, the eye assesses each successive access,' the counters of 'a' and 'e' carry a touch more daylight in A, so 'cases' and 'assesses' register as whole shapes a fraction faster; the edge is marginal and only visible on close, repeated comparison."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Binned column-ink density on 'Scanning across senses and cases' is very slightly less spiky in B than A, so the line squints to a marginally more even gray band; the two are close enough that this is a small-margin call."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "The bowl of 'a' in 'ways' and the aperture of 'c' in 'quickest' show a sliver more open space in A than in B at 12px; B's fractionally heavier stroke narrows them just perceptibly."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the notification block ('Battery 73 percent', 'Notifications 12 unread') A's extra ink sits mainly at stroke joins rather than as an overall heavier presence, so lines read as calm uniform text rather than drawing the eye to any one word."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "'seconds' and 'passing' resolve faster in B: the two 's' counters and the 'a' bowl stay open enough that the word outline reads in one glance, where A's slightly denser stroke asks for a beat longer."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Measuring column ink-density on 'Nobody notices seconds passing until 9:59 becomes 10:00,' A's variance across word-groups runs consistently tighter than B's, meaning fewer noticeably darker or lighter patches when the paragraph is squinted at."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "Zoomed on 'seconds' and 'success,' B's 'c', 'e', and 's' counters sit visibly more open; A's marginally heavier stroke is already narrowing the same apertures at regular weight."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In the notification block ('Battery 73 percent', 'Notifications 12 unread') B's extra ink sits mainly at stroke joins rather than as an overall heavier presence, so lines read as calm uniform text rather than drawing the eye to any one word."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'seconds' and 'passing' resolve faster in A: the two 's' counters and the 'a' bowl stay open enough that the word outline reads in one glance, where B's slightly denser stroke asks for a beat longer."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Measuring column ink-density on 'Nobody notices seconds passing until 9:59 becomes 10:00,' B's variance across word-groups runs consistently tighter than A's, meaning fewer noticeably darker or lighter patches when the paragraph is squinted at."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "Zoomed on 'seconds' and 'success,' A's 'c', 'e', and 's' counters sit visibly more open; B's marginally heavier stroke is already narrowing the same apertures at regular weight."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Overlaying 'Wi-Fi connected to Home Network' and 'Bluetooth 2 devices paired,' B shows a visible reddish rim of extra-open space collecting around stroke joins and terminals (the 'tt' of 'Bluetooth', the bowls of 'd'), while A reads as one calm, unbroken gray band."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "'passing' and 'become' keep noticeably more open counters in B — the doubled 's' in 'passing' stays two distinct open shapes at a glance, where A's added weight is visibly pinching that same 'ss' pair toward a single dark blot."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "This is the largest weight gap of the set: A's column-ink variance runs roughly 5 percent tighter than B's across both 'Typography is one of the quickest ways' and 'Scanning across senses and cases,' and the pixel overlay confirms B's extra contrast collecting at joins rather than spreading evenly."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At bold weight, B's 'a' in 'ways' keeps a rounder, more distinct counter than A's, where the extra stroke weight is already pinching the bowl nearly shut — the clearest openness gap of the whole batch."
+    }
+  }
+}

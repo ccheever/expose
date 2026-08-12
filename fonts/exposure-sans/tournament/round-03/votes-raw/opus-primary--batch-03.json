@@ -1,0 +1,92 @@
+{
+  "pres-015": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Widths and spacing are identical and only a/c/e/s differ, so the only thing to notice is texture: in A's 12px paragraph those letters sit a shade lighter than the neighbouring o/n/m/u, so a/c/e/s-heavy words like 'cases', 'assesses' and 'success' faintly sparkle against 'and'/'one', while B carries them at the same gray and the line just reads as text (difference is marginal)."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A's shorter terminals leave the 'e' and 'c' apertures a fraction of a pixel wider in 'notices', 'seconds' and 'success' at 12px, keeping those rounds distinguishable from 'o' rather than resolving as a row of matched blobs, which is what makes those words snap in as wholes."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting at the 12px and 14px blocks, A's a/c/e/s run lighter than their neighbours so 'surface', 'assesses' and 'cases' read as light patches; B lifts exactly those four letters toward the surrounding weight and the per-letter ink spread narrows in every one of the eight specimens (marginal but consistent)."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 16px in 'percent' and 'connected' B's lower-right terminal on 'e' and both terminals on 'c' curl further round, pinching the aperture, and at 12px w700 B's 'cases'/'access' counters clot into noticeably more solid black pixels than A's, which stay open."
+    }
+  },
+  "pres-016": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's narrower letters and tighter fit close the word space until 'the interface' in line 2 and 'to read' in line 3 read as single words at 12px, which makes you stop and re-parse; A's same lines pass without anything to notice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In line 3 A holds a clean gap after 'labels', 'also' and 'has' so each word is a self-contained outline, whereas in B 'assorted labels also has' runs together and 'face is' in line 6 fuses, forcing letter-by-letter assembly."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred to a squint, B alternates dark clumps where words fuse ('theinterface', 'faceis') with the surviving wider gaps, a patchy rhythm; A's words hold an even density across all six lines and the gray is uniform."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 16px 'connected' A's 'c', 'e' and 'o' are a full pixel wider with visibly taller counters, while B's 'e' loses aperture height above the crossbar and its 'nn' pair fuses; the same narrowing shows on 'as one calm' at 12px."
+    }
+  },
+  "pres-017": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's condensed, tightly fitted setting swallows the word space so 'the interface' (line 2) and 'to read' (line 3) read as one word at 12px and pull attention to the setting; B's lines go by unremarked."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B keeps clear gaps around 'also', 'has' and 'as one' in line 3 and around 'system face is' in line 6, so word outlines stay separate; A merges those boundaries and 'nn' in 'Scanning' fuses into a block."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, A shows dark clots at the fused word joins ('theinterface', 'passinguntil' in line 5) with irregular leftover white, while B's per-word density stays uniform down the block for a flatter gray."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 16px 'connected' B's 'c', 'o' and 'e' are wider with clearly larger counters and a taller 'e' aperture; A's narrower rounds pinch the c/e apertures and its 12px w700 'cases'/'access' counters fill in with more solid black."
+    }
+  },
+  "pres-018": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's tighter, narrower setting fuses 'the interface' in line 2 and 'to read' in line 3 at 12px so the eye trips and re-reads; A's identical lines carry no such interruption and simply read."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A preserves the gap after 'assorted', 'also' and 'has' in line 3 and after 'face' in line 6, so 'labels', 'also', 'has' each arrive as one shape; in B those boundaries close and the words must be picked apart."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "In the blurred view B's line 6 shows a dark clump at 'of a system face is' against wider surviving gaps elsewhere, a spotty rhythm, whereas A's word densities are even and the block squints to a uniform gray."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 16px 'connected' A's 'c' and 'e' are a pixel wider with taller counters and a clearly open 'e' aperture, while B's narrower rounds tighten the c/e apertures and its 'nn' collapses into a solid block; at 12px w700 B also has more filled-in counters in 'access'."
+    }
+  },
+  "pres-019": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's narrower letters and tight fit run 'the interface' (line 2) and 'to read as one' (line 3) together at 12px, which registers as an artifact of the setting; B's version of the same lines has nothing that asks to be looked at."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In the 12px line 3 zoom B keeps 'labels also has to read as one' separated word by word, while A closes the gaps after 'has' and 'to' so the phrase reads as a continuous strip and has to be decoded letter by letter."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, A's fused word joins ('theinterface', 'faceis') make dark knots next to the wider gaps that survive, while B's words each hold the same density and the six lines flatten to one even gray."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 16px 'connected' B's 'c', 'o' and 'e' are wider with larger counters and the 'e' aperture stays clearly open; A's narrower rounds squeeze the c/e apertures, its 'nn' fuses, and at 12px w700 A's counters in 'cases'/'access' clot into more solid black."
+    }
+  }
+}

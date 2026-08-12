@@ -14,6 +14,37 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
+## aperture = 0 (upstream terminals, unchanged) — 2026-08-12 (round 03)
+
+Ladder: terminal cutback at 0 / 15 / 30 / 45 em·1000 on `c e s a` (mechanism
+per SPEC.md Knob 4: tip search, arm-axis retraction, smoothstep blend;
+visually reviewed at 160px before ballots). 160 votes, Opus 5 + Sonnet 5,
+20 blinded presentations, both orders, anchors identity + degraded-v2.
+Ballot cells weighted to 12px and included w700 (bold counters clog first).
+
+Result: the cleanest calibration of the three rounds — degraded-v2 lost all
+64 of its votes, judge agreement 85%, position bias 6.2% — and a perfectly
+polarized trade with no winner. Per-question ladder Bradley-Terry:
+`color` → ap0 at 0.96 (terminal ink evens the gray; round-heavy words go
+pale as terminals shorten); `openness` → ap45 at 0.96; `wordshape` → ap15
+(0.58); `invisibility` → ap0 (0.60). Head-to-head vs identity: ap15 8–8,
+ap30 8–8, ap45 9–7 — ties, within noise. The two judges preferred different
+trade points (Opus ap15, Sonnet ap45) while agreeing on every degraded pair.
+
+Rationale: opening the apertures buys exactly what LLP 0092 predicted —
+counters that survive 12px and w700 — and pays for it, almost one for one,
+in typographic color, because terminal ink is what keeps round-heavy words
+at stem density. A change that ties the must-beat anchor is not an
+improvement (LLP 0160 anchor rule: a win is required), and neutrality favors
+the upstream form when the evidence is a wash. Frozen at upstream for v1.
+
+**The knob stays live.** Unlike overshoot it is clearly perceptible and the
+mechanism is proven. Two futures: (1) after rasterizer grid fitting, the
+color half of the trade may soften (terminal rows snapping to the grid
+instead of feathering), so re-run this ladder then, with x_height's re-test;
+(2) at display/opsz sizes the openness benefit persists while the 12px color
+cost vanishes. Implementation: `scripts/fonts/exposure_sans/knobs/aperture.py`.
+
 ## overshoot = 6.8/1000 (upstream, unchanged) — 2026-08-12 (measured, not judged)
 
 Ladder: probes at 10.0 and 13.0 /1000 em (os10-d82bd9, os13-635498) built at

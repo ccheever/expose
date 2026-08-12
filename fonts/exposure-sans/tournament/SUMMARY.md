@@ -124,6 +124,40 @@ LLP 0160 guard 3 (measured properties outrank votes), overshoot is frozen at
 upstream 6.8/1000 for v1 and deferred to the optical-sizing phase. A
 tournament at these deltas would have collected antialiasing noise.
 
+## Round 03 — aperture ladder — 2026-08-12
+
+**Setup.** Terminal cutback on `c e s a` at 0/15/30/45 em·1000 (knob spec'd
+in SPEC.md after rounds 01–02 flagged 12px counter closure as the recurring
+judge-cited defect). 10 pairs × both orders = 20 presentations × 4 questions
+× 2 judges = 160 votes; anchors identity (must-beat) + degraded-v2; cells
+weighted to 12px, w700 included.
+
+**Calibration: best of the three rounds.** Degraded-v2 lost 0–16 against
+every opponent (0 of 64 votes); judge agreement 85%; position bias 6.2%;
+multiple judging agents independently verified their verdicts mirror across
+A/B swaps.
+
+**Result: a real, perfectly polarized trade — and no winner.** Ladder-only
+BT: ap45 0.297, ap15 0.279, ap0 0.232, ap30 0.192 (a near-flat spread).
+Per-question: `color` → ap0 at 0.96, `openness` → ap45 at 0.96, `wordshape`
+→ ap15, `invisibility` → ap0. Head-to-head vs identity: 8–8, 8–8, 9–7 —
+ties. Opus preferred ap15 overall, Sonnet ap45; both agreed on every easy
+pair. Terminal ink turns out to be load-bearing for typographic color at
+12–14px: what the aperture gains in counter survival it pays back in pale,
+spotty round-heavy words.
+
+**Verdict: aperture frozen at upstream (0) for v1** — the anchor rule
+requires a win, not a tie. The knob is proven and perceptible (unlike
+overshoot) and stays live for the post-grid-fitting re-test and the opsz
+phase. Full rationale in `../decisions.md`.
+
+**v1 coordinate ascent is closed:** every tested knob froze at its upstream
+value. Exposure Sans v1 ships Inter's outlines with Expose's name, correct
+attribution, and a three-round decision record demonstrating the upstream
+values survived calibrated challenge. The productive path to visible
+improvement at UI sizes is the rasterizer (vertical grid fitting), not the
+outlines.
+
 ## Standing panel deviations
 
 - Diversity judge (`claude-opus-4-8` sampled subset) and `claude-haiku-4-5`

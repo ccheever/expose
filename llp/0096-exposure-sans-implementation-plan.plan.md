@@ -389,7 +389,7 @@ outcome (rounds 01–02: grid alignment dominates proportion at UI sizes):
 |---|---|---|
 | 0 — Foundations | none | **Complete** — harness, gates, knob layer, tournament all exist |
 | 1 — Proportions | `x_height`+`bar_weight`, `overshoot` | **Frozen at upstream** (decisions.md); re-test gated on rasterizer grid fitting |
-| 2a — Apertures | `aperture` | **Next** — independent of grid fitting; judge evidence supports it |
+| 2a — Apertures | `aperture` | **Frozen at upstream** (round 03: real but exactly offsetting trade, ties don't beat the anchor); knob proven, re-test with 2b |
 | 2b — Crispness | `flat_tangent` | Gated on rasterizer vertical grid fitting, same as the Phase 1 re-test |
 | 3 — Digits + tracking | tabular metrics, `tracking_curve` | tracking after Phase 2a |
 | 4 — *(deleted)* | — | Personality budget is zero (LLP 0092); the absence is the decision |

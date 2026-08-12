@@ -1,0 +1,92 @@
+{
+  "pres-010": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In B the s/c/e-heavy stretches ('across senses and cases', 'assesses each successive access', 'The success of a system face') go visibly paler than their neighbours, so the texture wobble keeps catching the eye, while A stays an unremarkable even gray."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px 'assesses', 'each' and 'successive' hold firmer e-crossbars and s-spines in A, whereas B's cut-back terminals leave those same words fainter and less definite in silhouette."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A's six lines hold one uniform gray while B's line 4 ('Scanning across senses and cases...') and line 6 ('The success of a system face...') drop into light patches exactly where s, c and e cluster."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's 'e' in 'mode' and 'cases' and its 'c' in 'across' and 'each' stop their terminals short, leaving more white in the aperture, and the 'e' eyes in 'senses' survive better at w700."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's s/c/e-heavy runs ('across senses and cases', 'assesses each successive access', 'The success of a system face') wash out paler than the surrounding words, a patchiness you notice, while B reads as an even, unremarkable gray."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px 'assesses', 'each' and 'successive' keep firmer e-crossbars and s-spines in B, while A's shortened terminals leave those words fainter and slower to resolve as whole blocks."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, B's block stays uniform whereas A's line 4 ('Scanning across senses and cases...') and line 6 ('The success of a system face...') fall into light patches wherever s, c and e cluster."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's 'c' in 'cases' and 'across' has the wider mouth and its 'e' in 'senses' and 'the' shows more white at the lower-right aperture; A's 'e' eyes also stay clearer at w700."
+    }
+  },
+  "pres-012": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's tighter setting closes the word gaps - 'and numerals', 'the interface', 'system face is', 'how easily it is' all clump - so the crowding keeps announcing itself, while A's spacing lets the block read as plain text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 16px B's 'turns' collapses toward 'tums' as r and n crowd, and at 12px 'cases' and 'asses' fuse into undifferentiated blocks; A keeps the letter gaps and the word outlines intact."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "B's narrower, tighter line throws dark clumps where words join and where counters fill in ('cases', 'eye', 'asses' at 12px), while A squints down to a more uniform gray."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "B's narrower a, o and e counters clog at 12px ('cases' and 'asses' read as dark blobs) and its 'e' crossbar smears across two pixel rows at 16px, closing the eye; A's c, e, s and a keep visible white."
+    }
+  },
+  "pres-013": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's tight spacing closes word gaps ('and numerals', 'the interface', 'system face is', 'how easily it is'), so you keep noticing the crowding, whereas B's roomier setting disappears into reading."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In A's 16px 'turns' the r and n crowd toward 'tums', and at 12px 'cases' and 'asses' fuse into blocks; B holds the inter-letter gaps so those words resolve as whole shapes."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "A shows dark clumps at word joins and in filled counters ('cases', 'eye', 'asses' on line 4); squinted, B is the steadier, more uniform gray."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "A's narrower a, o and e counters clog at 12px in 'cases' and 'asses', while B's 'c' mouth, 'a' counter and 'e' eyes stay clearly white, and B also holds its counters better at w700."
+    }
+  },
+  "pres-014": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's line 4 ('Scanning across senses and cases...') and line 6 ('The success of a system face...') read a shade paler than the rest of the block, a patchiness that draws the eye, while A's texture stays even and unremarkable."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px A's 'assesses', 'each' and 'success' keep firmer e-crossbars and s-spines, whereas B's are slightly fainter so those word blocks resolve less crisply."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted at both 12px and 14px A holds a steadier gray on every line, while B dips lighter exactly where s, c and e cluster ('senses and cases', 'successive access')."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's 'c' in 'cases' and 'e' in 'the' and 'eye' show a little more white at the aperture, and its 'e' eyes and 'o' counters in 'across senses' hold better at w700 - though the margin was small."
+    }
+  }
+}

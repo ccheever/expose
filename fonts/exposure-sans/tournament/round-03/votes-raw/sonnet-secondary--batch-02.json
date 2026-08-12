@@ -1,0 +1,92 @@
+{
+  "pres-010": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's stroke weight reads a touch lighter and less assertive than A's in words like 'measured' and 'success', so it settles into the paragraph rather than announcing itself."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'success', 'system', and 'face' B's marginally more open counters let the word outlines snap into recognition faster, while A's slightly tighter counters blur adjacent letters a touch more."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Scanning the full paragraph, A holds a slightly more uniform gray line to line (e.g. 'operating system communicates intent' matches the weight of 'Nobody notices seconds passing'), while B shows marginally more density variation; the difference is subtle."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "Zoomed on 'communicates', 'success', and the bold 'success/system/face' line, B's c/s/a apertures stay measurably more open than A's, which pinch slightly tighter especially at the s terminals."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's stroke weight reads a touch lighter and less assertive than B's in words like 'measured' and 'success', so it settles into the paragraph rather than announcing itself."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'success', 'system', and 'face' A's marginally more open counters let the word outlines snap into recognition faster, while B's slightly tighter counters blur adjacent letters a touch more."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Scanning the full paragraph, B holds a slightly more uniform gray line to line (e.g. 'operating system communicates intent' matches the weight of 'Nobody notices seconds passing'), while A shows marginally more density variation; the difference is subtle."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "Zoomed on 'communicates', 'success', and the bold 'success/system/face' line, A's c/s/a apertures stay measurably more open than B's, which pinch slightly tighter especially at the s terminals."
+    }
+  },
+  "pres-012": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's noticeably condensed proportions (the whole paragraph runs visibly narrower, e.g. 'operating system communicates intent' sets tighter) are a more idiosyncratic, attention-drawing choice for neutral system text than A's default-width setting."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "B's tighter letterfit in words like 'system' and 'measured' packs strokes closer together, softening individual counters at 12px, while A's more generous widths let word silhouettes register more distinctly."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Repeated s-clusters ('assesses', 'successive', 'access' all in one line) sit visibly denser and tighter in B's condensed setting, while A keeps a more even rhythm across the line."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At bold weight especially, the 's' and 'e' counters in 'success' and 'measured' visibly pinch tighter and blockier in B than in A, where the same letters stay clearly open."
+    }
+  },
+  "pres-013": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's noticeably condensed proportions (the whole paragraph runs visibly narrower, e.g. 'operating system communicates intent' sets tighter) are a more idiosyncratic, attention-drawing choice for neutral system text than B's default-width setting."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "A's tighter letterfit in words like 'system' and 'measured' packs strokes closer together, softening individual counters at 12px, while B's more generous widths let word silhouettes register more distinctly."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Repeated s-clusters ('assesses', 'successive', 'access' all in one line) sit visibly denser and tighter in A's condensed setting, while B keeps a more even rhythm across the line."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At bold weight especially, the 's' and 'e' counters in 'success' and 'measured' visibly pinch tighter and blockier in A than in B, where the same letters stay clearly open."
+    }
+  },
+  "pres-014": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's ink sits fractionally heavier throughout (e.g. 'measured', 'success'), a hair more present on the page, while B's slightly lighter stroke recedes more easily into plain reading; the gap is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Though extremely close, B's marginally lighter setting in 'successive', 'access', and 'system' leaves a touch more interior white space, helping whole-word shapes separate a hair faster than A's slightly denser text."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Across the six lines A's ink distribution is marginally more even line to line than B's, which is very slightly patchier by comparison; both are close to indistinguishable."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In the bold 'success/system/face' line and 'communicates', B's apertures are a hair more open than A's marginally tighter counters, though this is the most marginal call of the batch."
+    }
+  }
+}
