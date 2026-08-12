@@ -2,9 +2,49 @@
   "glyph": "t",
   "codepoint": "U+0074",
   "width": 0.42,
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["0.19", "0"], ["0.19", "XH + 0.13"]]},
-    {"kind": "bar", "path": [["0", "XH - BAR/2"], ["W", "XH - BAR/2"]]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "0.19",
+          "BAR"
+        ],
+        [
+          "0.19",
+          "XH + 0.16"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0",
+          "XH - BAR/2"
+        ],
+        [
+          "W",
+          "XH - BAR/2"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0.19 - SW/2",
+          "BAR/2"
+        ],
+        [
+          "W * 0.9",
+          "BAR/2"
+        ]
+      ]
+    }
   ]
 }

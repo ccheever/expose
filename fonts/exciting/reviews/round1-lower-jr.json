@@ -1,0 +1,38 @@
+{
+  "j": {
+    "good": "The dot is a full-stroke square exactly as wide as the stem and perfectly centred on it, and the stem itself is identical to l/i, so the vertical axis reads dead straight and deliberate.",
+    "off": "Outline seam at the tail/stem join (~0.6px re-entrant notch that splits the raster). Tail's outer profile is a rectangle, projects only ~40% of a stroke past the stem — too little to read as a hook. Dot pokes ~8px above the ascender line. Tail lands ~1px short of the p/q descender line."
+  },
+  "k": {
+    "good": "Both terminals land exactly on x-height and baseline, and the two diagonals carry near-equal perpendicular weight matching the o's horizontals.",
+    "off": "Arm and leg fuse to the stem across 54% of the x-height — solid black clot; the white wedge between stem and leg tapers to zero exactly on the stem's edge at 81% down, reading as a chip. Raise that apex, pull the arm/leg vertex left and up. Leg splays wider than the arm (40.2° vs 37.4°)."
+  },
+  "l": {
+    "good": "Geometrically flawless rectangle; stem width matches every other stem to two decimals.",
+    "off": "Pixel-identical to I and 1 — Il1 disambiguation liability for a UI face; decide deliberately (tail, flag, or foot) rather than shipping three identical bars."
+  },
+  "m": {
+    "good": "Valley centred exactly on the middle stem, outer stems match family, counters within 1px.",
+    "off": "The two arches are not the same shape: left crest lower with a third of the crest length and off-centre 3.5px, so the left half looks squashed. Middle stem 19.0 vs 19.82 outer — a light spot where m is darkest."
+  },
+  "n": {
+    "good": "Reference glyph: crest centred, stems matched, crest height matches o's overshoot, feet on the baseline.",
+    "off": "Top-left junction only: the 1.66px rise from stem top to crest is crammed into a 5px ramp, reading as a stair step. Stretch the ramp or drop the crest to the x-height — a 20px dead-flat crest does not need overshoot."
+  },
+  "o": {
+    "good": "Excellently tuned; the superellipse reads as intended.",
+    "off": "nothing off"
+  },
+  "p": {
+    "good": "The bowl is the o exactly; stem terminates flat at the descender line.",
+    "off": "The bowl's crest starts rising 4px inside the stem's right edge, so the overshoot lands as a lump on the stem's top-right corner. Start the rise at or right of the stem edge, or climb continuously."
+  },
+  "q": {
+    "good": "Clean mirror of p's bowl on all the same lines.",
+    "off": "Same junction fault mirrored (bump on the stem's top-left corner). Mirror not weight-matched: q's stem 20.27 vs p's 19.82."
+  },
+  "r": {
+    "good": "Generous underside bracket; arm's vertical terminal cut matches the family's horizontal weight.",
+    "off": "Top edge is a visible stair: stem flat top at x-height, arm flat top 1.66px higher, joined by a short riser — reads as a coordinate error. The arm should land exactly on the x-height like k's."
+  }
+}

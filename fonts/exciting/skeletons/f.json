@@ -1,13 +1,52 @@
 {
   "glyph": "f",
   "codepoint": "U+0066",
-  "width": 0.42,
-  "spacing": {"left": "flat", "right": "flat"},
+  "width": 0.46,
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["0.19", "0"], ["0.19", "ASC - 0.16"]]},
-    {"kind": "hook",
-     "path": [["0.19", "ASC - 0.16"], ["0.35", "ASC + OS - BAR/2"]],
-     "curve": "superellipse", "apex": "end", "taper": ["start"]},
-    {"kind": "bar", "path": [["0", "XH - BAR/2"], ["W", "XH - BAR/2"]]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "0.19",
+          "0"
+        ],
+        [
+          "0.19",
+          "ASC - 0.18"
+        ]
+      ]
+    },
+    {
+      "kind": "hook",
+      "path": [
+        [
+          "0.19",
+          "ASC - 0.18"
+        ],
+        [
+          "W * 0.88",
+          "ASC + OS - BAR/2"
+        ]
+      ],
+      "curve": "superellipse",
+      "apex": "end"
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0",
+          "XH - BAR/2"
+        ],
+        [
+          "W * 0.9",
+          "XH - BAR/2"
+        ]
+      ]
+    }
   ]
 }

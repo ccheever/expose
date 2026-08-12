@@ -2,17 +2,87 @@
   "glyph": "R",
   "codepoint": "U+0052",
   "width": 0.6,
-  "spacing": {"left": "flat", "right": "diag"},
+  "spacing": {
+    "left": "flat",
+    "right": "diag"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]},
-    {"kind": "bar", "path": [["SW/2", "CAP - BAR/2"], ["W * 0.52", "CAP - BAR/2"]]},
-    {"kind": "shoulder", "curve": "superellipse",
-     "path": [["W * 0.52", "CAP - BAR/2"],
-              ["W - SW/2 - 0.02", "CAP * 0.71"],
-              ["W * 0.52", "CAP * 0.44"]],
-     "junction": ["start", "end"]},
-    {"kind": "bar", "path": [["SW/2", "CAP * 0.44"], ["W * 0.52", "CAP * 0.44"]]},
-    {"kind": "diagonal", "path": [["W * 0.50", "CAP * 0.44"], ["W - DIAG * 0.6", "0"]],
-     "junction": ["start"]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "SW/2",
+          "CAP - BAR/2"
+        ],
+        [
+          "W * 0.55",
+          "CAP - BAR/2"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "path": [
+        [
+          "W * 0.55",
+          "CAP - BAR/2"
+        ],
+        [
+          "W - SW/2 - 0.02",
+          "(CAP - BAR/2 + CAP * 0.42) / 2"
+        ],
+        [
+          "W * 0.55",
+          "CAP * 0.42"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "SW/2",
+          "CAP * 0.42"
+        ],
+        [
+          "W * 0.55",
+          "CAP * 0.42"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W * 0.30",
+          "CAP * 0.44"
+        ],
+        [
+          "W - DIAG * 0.8",
+          "0"
+        ]
+      ],
+      "junction": [
+        "start"
+      ]
+    }
   ]
 }

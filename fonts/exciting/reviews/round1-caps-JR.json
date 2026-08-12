@@ -1,0 +1,38 @@
+{
+  "J": {
+    "good": "Stem is a clean, even 19px (x50–x68) for its whole length, the hook's outer bottom-left corner is squared and the bottom edge is a flat axis-aligned cut, both consistent with the family's blunt vocabulary.",
+    "off": "There is a real defect at the stem/hook join: the stem pinches inward on BOTH sides at y82–y84 (left edge slides 50→51, right edge 68→67, so the stem necks from 19px to 17px) and there is a stray 2px ink fragment at x48–49 on y84 — it reads as a chewed notch just above the hook and needs the stem walls held straight to y85 with the hook's top edge cut square. Separately the hook only projects 9px left of the stem (total ink 41→68, barely 1.4 stroke widths wide) while the left sidebearing is 41px vs ~20px on the other caps, so the letter reads as a bar with a small foot pad floating at the right of its slot rather than a J."
+  },
+  "K": {
+    "good": "Arm and leg carry the same perpendicular weight as the 19px stem (23px horizontal at the arm, 26px at the leg both resolve to ~18–19px true thickness), and both diagonal terminals are flat axis-aligned cuts landing exactly on the cap line (y15) and baseline (y101) at nearly the same x (87 and 86) — very tidy.",
+    "off": "The junction vertex is low: it peaks at y62–63 against a cap midline of y58, which starves the lower counter (21px tall) next to the upper one (31px tall) and makes the letter look like it's sliding downward. The two diagonals also don't mirror — the arm runs at dx/dy≈0.77 while the leg runs at ≈0.90, so the leg reads visibly flatter than the arm; raise the vertex ~4px and match the leg's angle to the arm's."
+  },
+  "L": {
+    "good": "Stem (19px, x21–x39) and arm (19px tall, y83–y101) are exactly equal weight, the corner is a perfect blunt right angle with no fudging, and both terminals are flat axis-aligned cuts — this is the cleanest glyph of the nine.",
+    "off": "nothing off"
+  },
+  "M": {
+    "good": "Perfectly mirror-symmetric about x=69, both stems exactly 19px, and the wide confident proportion (97px wide against an 87px cap) gives it real display presence.",
+    "off": "Both apexes grow a sharp horn: the flat cap-line top runs from x21 to x36, then a needle rises ~3px above it over x37–x44 (mirrored at x94–x101), which reads as a chip on an otherwise flat cut — trim the apexes flush to the cap line. Worse, the middle vertex doesn't come to a point: the two inner diagonals merge at y63 and continue as a 19px vertical stub that then SPLAYS symmetrically to 25px wide over y84–y88 (60→57 left, 78→81 right) before a flat cut — that flare is a serif-like gesture that exists nowhere else in the face and makes the middle read as a Y with a trumpet foot, and it stops 14px short of the baseline. Also the whole glyph sits 1px low (top y16 / bottom y102 vs y15 / y101 on K, L, P, R)."
+  },
+  "N": {
+    "good": "The diagonal's perpendicular weight (~18.5px) matches the stems, it fills the counter generously, and the left and right white counters are well balanced.",
+    "off": "Same two apex glitches as M: a ~3px needle rises above the flat cap top at x37–x44 (top y12.3 vs the flat edge at y15.2), and a matching 7px-wide fang hangs ~3px below the baseline at x74–x81 where the diagonal meets the right stem — both should be cut flush to cap line and baseline. Minor: the right stem is 20px (x79–x98) against the left stem's 19px, and the whole glyph sits 1px low (y16–y102 vs y15–y101 on the other caps)."
+  },
+  "O": {
+    "good": "Counter is perfectly centered vertically (17px top stroke, 17px bottom) and horizontally, sidebearings are symmetric, the 1px overshoot at y14 and y102 is correct, and the long flat sides (x19 held from y38–y78) give exactly the confident squircle the design is after.",
+    "off": "The four 45° corners clot: local thickness runs ~21px there (measured at ~y27–34/x30–32 and mirrors) against 18–19px on the verticals and 17px on the horizontals, so the O darkens diagonally. The cause is that the counter is rounder than the outside — the counter holds its flat left side only from y48–y68 (21 of its 55px height) while the outer holds flat from y38–y78 (41 of 89px); square up the counter's corners (or open the outer corner radius) so the ring stays even. The left vertical is also 1px thinner (18px, x19–x36) than the right (19px, x78–x96)."
+  },
+  "P": {
+    "good": "Big generous bowl with a well-balanced counter — 18px of stroke above it and 19px below — and the bowl's underside cuts into the stem as a clean flat shelf at y72, exactly the blunt join the face wants.",
+    "off": "The counter's top-right corner is chamfered off instead of turned: the flat top edge runs to x≈64.5 and then collapses to the right wall at x≈69.3 within about 1.5 rows, so it reads as an angular nick, while the bottom-right corner of the same counter turns over ~2.5 rows and 4px — make the two corners match. The counter is also very letterboxed (30px wide × 21px tall) against a 41px-wide counter in the O, so P looks tighter-fitting than its round neighbor."
+  },
+  "Q": {
+    "good": "The bowl is pixel-identical to the O (same overshoots, same centered counter), which is exactly the family consistency you want, and the tail holds a constant ~19px perpendicular weight with a flat axis-aligned cut at its bottom end.",
+    "off": "The tail is tucked entirely inside the bowl's silhouette — it spans x63–x92 at its furthest, never reaching the bowl's own widest point at x96 — and it only clears the bowl by 11 rows (y103–y113, less than one stroke width), so it reads as a small chip hanging under an O rather than a tail. Its upper-left edge also meets the bowl's rising bottom curve at a shallow acute angle near (x63, y102), leaving a crease/spur instead of a blunt join; push the tail's far end out past x96 and square up that entry corner."
+  },
+  "R": {
+    "good": "Bowl is identical to P's down to the pixel (same y15–y72 extent, same x89 widest point), the leg's perpendicular weight matches the 19px stem, and the leg's foot is a clean flat cut on the baseline.",
+    "off": "The leg is grafted onto the bowl rather than springing from the junction: its left edge starts at x52 on y73, 13px clear of the stem's right edge at x39, which leaves a 12px flat shelf of bowl underside overhanging nothing and a white wedge with a squared-off top under the bowl. The leg is also too short and too tucked — it only descends 28 rows and its foot ends at x91, a mere 2px past the bowl's widest point, so the R reads as a P with a stub; extend the foot right and start the leg further left/higher."
+  }
+}

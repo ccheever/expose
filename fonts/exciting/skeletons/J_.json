@@ -1,12 +1,39 @@
 {
   "glyph": "J",
   "codepoint": "U+004A",
-  "width": 0.44,
-  "spacing": {"left": "open", "right": "flat"},
+  "width": 0.34,
+  "spacing": {
+    "left": "open",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["W - SW/2", "0.16"], ["W - SW/2", "CAP"]]},
-    {"kind": "hook",
-     "path": [["W - SW/2", "0.16"], ["W - SW/2 - 0.16", "BAR/2 - OS"]],
-     "curve": "superellipse", "apex": "end", "taper": ["start"]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - SW/2",
+          "0.15"
+        ],
+        [
+          "W - SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "hook",
+      "path": [
+        [
+          "W - SW/2",
+          "0.15"
+        ],
+        [
+          "0.03",
+          "BAR/2 - OS"
+        ]
+      ],
+      "curve": "superellipse",
+      "apex": "end"
+    }
   ]
 }

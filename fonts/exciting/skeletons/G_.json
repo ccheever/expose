@@ -2,19 +2,60 @@
   "glyph": "G",
   "codepoint": "U+0047",
   "width": 0.64,
-  "spacing": {"left": "round", "right": "flat"},
+  "spacing": {
+    "left": "round",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "bar", "path": [["W * 0.58", "CAP * 0.44"], ["W - 0.02", "CAP * 0.44"]],
-     "junction": ["end"]}
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "W * 0.58",
+          "CAP * 0.44"
+        ],
+        [
+          "W - SW * 0.3",
+          "CAP * 0.44"
+        ]
+      ],
+      "junction": [
+        "end"
+      ]
+    }
   ],
   "rings": [
-    {"kind": "ring",
-     "center": ["W/2", "CAP/2"],
-     "rx": "W/2",
-     "ry": "CAP/2 + OS"}
+    {
+      "kind": "ring",
+      "center": [
+        "W/2",
+        "CAP/2"
+      ],
+      "rx": "W/2",
+      "ry": "CAP/2 + OS",
+      "counter_scale": 0.96
+    }
   ],
   "cuts": [
-    {"polygon": [["W * 0.66", "CAP * 0.48"], ["W + 0.05", "CAP * 0.48"],
-                  ["W + 0.05", "CAP * 0.74"], ["W * 0.66", "CAP * 0.74"]]}
+    {
+      "polygon": [
+        [
+          "W * 0.66",
+          "CAP * 0.44 + BAR/2 + 0.005"
+        ],
+        [
+          "W + 0.05",
+          "CAP * 0.44 + BAR/2 + 0.005"
+        ],
+        [
+          "W + 0.05",
+          "CAP * 0.74"
+        ],
+        [
+          "W * 0.66",
+          "CAP * 0.74"
+        ]
+      ]
+    }
   ]
 }

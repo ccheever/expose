@@ -2,23 +2,92 @@
   "glyph": "m",
   "codepoint": "U+006D",
   "width": 0.82,
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "XH"]]},
-    {"kind": "shoulder",
-     "path": [["SW/2", "XH * 0.55"],
-              ["(SW/2 + W/2) / 2", "XH + OS - BAR/2"],
-              ["W/2", "XH * 0.55"]],
-     "curve": "superellipse",
-     "taper": ["start"]},
-    {"kind": "stem", "path": [["W/2", "0"], ["W/2", "XH * 0.55"]],
-     "width_scale": 0.93},
-    {"kind": "shoulder",
-     "path": [["W/2", "XH * 0.55"],
-              ["(W/2 + W - SW/2) / 2", "XH + OS - BAR/2"],
-              ["W - SW/2", "XH * 0.55"]],
-     "curve": "superellipse",
-     "taper": ["start"]},
-    {"kind": "stem", "path": [["W - SW/2", "0"], ["W - SW/2", "XH * 0.55"]]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "XH"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "path": [
+        [
+          "SW/2",
+          "XH * 0.55"
+        ],
+        [
+          "(SW/2 + W/2) / 2",
+          "XH - BAR/2"
+        ],
+        [
+          "W/2",
+          "XH * 0.55"
+        ]
+      ],
+      "curve": "superellipse",
+      "taper": [
+        "start"
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W/2",
+          "0"
+        ],
+        [
+          "W/2",
+          "XH * 0.55"
+        ]
+      ],
+      "width_scale": 0.97
+    },
+    {
+      "kind": "shoulder",
+      "path": [
+        [
+          "W/2",
+          "XH * 0.55"
+        ],
+        [
+          "(W/2 + W - SW/2) / 2",
+          "XH - BAR/2"
+        ],
+        [
+          "W - SW/2",
+          "XH * 0.55"
+        ]
+      ],
+      "curve": "superellipse",
+      "taper": [
+        "start"
+      ]
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - SW/2",
+          "0"
+        ],
+        [
+          "W - SW/2",
+          "XH * 0.55"
+        ]
+      ]
+    }
   ]
 }

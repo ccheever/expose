@@ -2,11 +2,91 @@
   "glyph": "Z",
   "codepoint": "U+005A",
   "width": 0.58,
-  "spacing": {"left": "open", "right": "open"},
+  "spacing": {
+    "left": "open",
+    "right": "open"
+  },
   "strokes": [
-    {"kind": "bar", "path": [["0.02", "CAP - BAR/2"], ["W - 0.02", "CAP - BAR/2"]]},
-    {"kind": "diagonal", "path": [["W - 0.09", "CAP - BAR/2"], ["0.09", "BAR/2"]],
-     "junction": ["start", "end"]},
-    {"kind": "bar", "path": [["0.02", "BAR/2"], ["W - 0.02", "BAR/2"]]}
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0",
+          "CAP - BAR/2"
+        ],
+        [
+          "W",
+          "CAP - BAR/2"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W + 0.03",
+          "CAP - BAR/2"
+        ],
+        [
+          "-0.03",
+          "BAR/2"
+        ]
+      ]
+    },
+    {
+      "kind": "bar",
+      "path": [
+        [
+          "0",
+          "BAR/2"
+        ],
+        [
+          "W",
+          "BAR/2"
+        ]
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "-0.2",
+          "-0.3"
+        ],
+        [
+          "0",
+          "-0.3"
+        ],
+        [
+          "0",
+          "CAP + 0.3"
+        ],
+        [
+          "-0.2",
+          "CAP + 0.3"
+        ]
+      ]
+    },
+    {
+      "polygon": [
+        [
+          "W",
+          "-0.3"
+        ],
+        [
+          "W + 0.2",
+          "-0.3"
+        ],
+        [
+          "W + 0.2",
+          "CAP + 0.3"
+        ],
+        [
+          "W",
+          "CAP + 0.3"
+        ]
+      ]
+    }
   ]
 }

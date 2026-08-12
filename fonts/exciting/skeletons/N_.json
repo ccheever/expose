@@ -2,11 +2,50 @@
   "glyph": "N",
   "codepoint": "U+004E",
   "width": 0.66,
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "CAP"]]},
-    {"kind": "diagonal", "path": [["SW * 0.85", "CAP * 0.97"], ["W - SW * 0.85", "CAP * 0.03"]],
-     "junction": ["start", "end"], "width_scale": 0.95},
-    {"kind": "stem", "path": [["W - SW/2", "0"], ["W - SW/2", "CAP"]]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "CAP"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "SW * 0.85",
+          "CAP"
+        ],
+        [
+          "W - SW * 0.85",
+          "0"
+        ]
+      ],
+      "width_scale": 0.95
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - SW/2",
+          "0"
+        ],
+        [
+          "W - SW/2",
+          "CAP"
+        ]
+      ]
+    }
   ]
 }

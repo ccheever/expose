@@ -2,15 +2,54 @@
   "glyph": "u",
   "codepoint": "U+0075",
   "width": 0.53,
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["SW/2", "XH * 0.45"], ["SW/2", "XH"]]},
-    {"kind": "shoulder",
-     "path": [["SW/2", "XH * 0.45"],
-              ["W/2", "BAR/2 - OS"],
-              ["W - SW/2", "XH * 0.45"]],
-     "curve": "superellipse",
-     "taper": ["end"]},
-    {"kind": "stem", "path": [["W - SW/2", "0"], ["W - SW/2", "XH"]]}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "XH * 0.45"
+        ],
+        [
+          "SW/2",
+          "XH"
+        ]
+      ]
+    },
+    {
+      "kind": "shoulder",
+      "path": [
+        [
+          "SW/2",
+          "XH * 0.45"
+        ],
+        [
+          "W/2",
+          "BAR/2 - OS"
+        ],
+        [
+          "W - SW/2",
+          "XH * 0.45"
+        ]
+      ],
+      "curve": "superellipse"
+    },
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "W - SW/2",
+          "0"
+        ],
+        [
+          "W - SW/2",
+          "XH"
+        ]
+      ]
+    }
   ]
 }

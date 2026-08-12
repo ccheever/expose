@@ -1271,7 +1271,11 @@ def expand_glyph(
                     f"{label}: degenerate counter radii ({inner_rx:g}, {inner_ry:g}) at active knobs"
                 )
             ring_contours.append(
-                _superellipse_contour(center, inner_rx, inner_ry, knobs["squareness"] * 1.06, clockwise=False)
+                # Counters need a markedly higher exponent than the outer shell: at
+                # smaller radii the same exponent yields visibly shorter flats, which
+                # rounds the counter against a square outside and clots the corners
+                # (round-1 glyph review, O).
+                _superellipse_contour(center, inner_rx, inner_ry, knobs["squareness"] * 1.3, clockwise=False)
             )
         source_contour_groups.append(tuple(ring_contours))
 

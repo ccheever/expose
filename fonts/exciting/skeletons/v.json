@@ -2,9 +2,36 @@
   "glyph": "v",
   "codepoint": "U+0076",
   "width": 0.52,
-  "spacing": {"left": "diag", "right": "diag"},
+  "spacing": {
+    "left": "diag",
+    "right": "diag"
+  },
   "strokes": [
-    {"kind": "diagonal", "path": [["DIAG * 0.58", "XH"], ["W/2 + DIAG * 0.12", "0"]]},
-    {"kind": "diagonal", "path": [["W - DIAG * 0.58", "XH"], ["W/2 - DIAG * 0.12", "0"]]}
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "DIAG * 0.58",
+          "XH"
+        ],
+        [
+          "W/2 + DIAG * 0.02",
+          "0"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W - DIAG * 0.58",
+          "XH"
+        ],
+        [
+          "W/2 - DIAG * 0.02",
+          "0"
+        ]
+      ]
+    }
   ]
 }

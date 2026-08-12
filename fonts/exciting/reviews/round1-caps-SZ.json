@@ -1,0 +1,34 @@
+{
+  "S": {
+    "good": "The three-slab structure is confident and vertically balanced — top and bottom bowls are both 18px thick with matching superellipse corners, and the counters are near-identical in height (21px vs 22px).",
+    "off": "Square black tabs jut into both counters: at the top counter's bottom-left the boundary jumps from x≈38 (y=46) to x≈46 (y=49) and then runs as a hard 4-row vertical wall to y=52, and the same defect is mirrored into the bottom counter's top-right (flat at x≈57-58 for y=63-67, then stepping to x=67 by y=72). Separately, both outer sides pinch inward only across y=53-62 — left goes 17.0 → 20.4 → 18.7, right 85 → 82 → 85 — while the edges immediately above and below are dead straight, so the waist reads as a bite taken out of the silhouette rather than a curve. Structurally the spine is fully horizontal (y=53-62 is solid edge to edge) and both terminals are chopped at the extreme outer point of the bowl with no vertical terminal face, so the letter has zero aperture and reads as a rectangle with two slots milled into it."
+  },
+  "T": {
+    "good": "Textbook execution: crossbar x17-83 and stem x41-59 share a center of x=50, the two arms are exactly 24px each, and the 18px crossbar against the 19px stem is the correct hairline lightening of the horizontal.",
+    "off": "nothing off"
+  },
+  "U": {
+    "good": "Stems are perfectly symmetric at 19px (x21-39 and x75-93), the counter's flat bottom with tight square-ish corners is handsome, and the 1px baseline overshoot at y=102 is right.",
+    "off": "At y=75/76 — where the straight stem hands off to the bowl, about 70% down — both stems break tangency in a single row: the outer edges jump inward ~1.3px (left 20.5 → 21.8) while the counter walls jump outward ~1.2px (left inner 40.4 → 39.2), thinning the stroke from 19.8 to 17.3 for five rows before it thickens back into the bowl. The result is a visible nick on the outside of both stems and a matching dent in the counter at the same height — a misaligned join, not a curve."
+  },
+  "V": {
+    "good": "Both arms carry an even ~19px and the two slopes mirror each other cleanly all the way down; the flat arm tops and flat vertex cut are consistent with each other.",
+    "off": "The vertex flares into a bell: the left outer edge reaches its innermost x≈39.0 at y=93 and then curves back OUT to x≈36.9 at the baseline (mirrored on the right), so the last 8px splay from 20px wide to 24px wide after a slight concave nip above — a skirt/trumpet foot that reads as a mistake and contradicts the Y's dead-straight stem. Also V is the narrowest glyph in the set at 62px against X's 69 and Y's 71, so it will look cramped beside them."
+  },
+  "W": {
+    "good": "The middle apex is precisely centered (flat top x55-78, center 66.5 against a glyph center of 67) and all four diagonals hold a consistent ~19px with smooth, step-free outer edges from y=15 to y=90.",
+    "off": "Both feet have V's bell flare, worse here: each narrows to 19px at y=91-93 (left x35-53) then splays back out to 23px at the baseline (left x33-55), with a concave pinch just above the flare — the feet read as splayed rather than cut. Secondary: the middle apex tops out at y=18, only 3px below the outer stems at y=15, which is too small a gap to read as a deliberate lowered peak and instead looks like a misalignment; either take it to cap height or drop it clearly."
+  },
+  "X": {
+    "good": "Essentially point-symmetric with all four arms at a uniform 20px, a 21px waist that is exactly right for two strokes crossing at this angle, and no steps or kinks anywhere along the diagonals.",
+    "off": "The crossing sits at y=57-59, the exact geometric midpoint of the 15-101 cap, with no optical correction, so the lower counters read marginally larger than the upper and the letter feels slightly bottom-heavy; lifting the waist ~2px would settle it."
+  },
+  "Y": {
+    "good": "The arms are symmetric, the taper from the join down into the stem (y=42 to y=62) is smooth with no steps, and the stem is centered (x43-62, center 52.5 against a glyph center of 52).",
+    "off": "The fork sits far too high — the counter bottoms out at y=42, only 31% down the cap, against X's crossing at 49% — leaving 27px stubby arms over a 60px stem, so the Y reads as a T with canted arms rather than as a sibling of V and X. Minor: the stem is 20px where every other vertical in the set is 19px, making it the heaviest stroke on the page."
+  },
+  "Z": {
+    "good": "Bars are crisp and correctly graded (top 18px at y15-32, bottom 19px at y83-101), and the diagonal's perpendicular weight works out to ~19px, matching the stems exactly.",
+    "off": "The diagonal fails to reach the ends of both bars: at the top right it begins at x=79 while the bar runs to x=83, leaving a 4px tooth of bar hanging past the join below y=33, and the identical 4px nub appears at the bottom left (bar starts at x=20, the diagonal only lands at x=24 by y=82). Both read as unfinished tabs rather than a deliberate overhang — either take the diagonal flush to x=83 / x=20 or increase the overhang enough to read as intentional."
+  }
+}

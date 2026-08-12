@@ -1,0 +1,34 @@
+{
+  "s": {
+    "good": "Strong, even color with all three horizontal bars matched in weight, dead-straight flat left and right walls, and the two counters correctly 180-degree rotationally symmetric with lens-shaped noses bulging into the stroke.",
+    "off": "The upper counter's left nose is stepped: its top corner jumps 4.3px inward in a single row (edge goes 37.8 at y=46 to 33.5 at y=47) while the matching bottom corner eases out over 3 rows (32.4 at y=55, 35.2 at y=56, 38.2 at y=57), so the nose looks chipped on top and chamfered below — and the lower counter's nose is symmetric top-and-bottom, so the pair don't match. Separately, both outer walls carry a shallow 2.4px dimple centred at y=66 (left edge 17.4 flat down to y=62, 19.9 at y=66, back to 17.7 by y=72; right edge mirrors it), which reads as a wobble in an otherwise perfectly straight wall rather than a waist."
+  },
+  "t": {
+    "good": "Geometrically exact and completely artifact-free — stem 20.2px wide with edges at x=32.94/53.12, crossbar 18.5px tall, correctly a hair lighter than the vertical, every corner square and every edge true.",
+    "off": "The crossbar is lopsided: 12.4px to the left of the stem versus 17.2px to the right, and because the stem ends in a plain flat foot with no tail there is nothing at the baseline to answer the long right arm, so the letter visibly tips right. The stem also clears the x-height by only 15.7px against a 70.5px x-height (22%), so a short riser over a wide bar at x-height makes it read as a dagger or plus sign more than a t."
+  },
+  "u": {
+    "good": "The two stems are matched to a tenth of a pixel (left 19.81, right 19.88), the counter is a clean 23.4px, and the bowl overshoots the right stem's baseline by exactly 1px (y=103.0 vs 102.0) with a smooth 6px ramp back up — correct, not a step.",
+    "off": "The counter's two bottom corners are mismatched: the inner left wall starts turning at y=76 and sweeps 5px over 9 rows, while the inner right wall holds dead straight to y=82 and then cuts 6px inward in 3 rows (x=63 at y=81 to x=58 at y=84). The abrupt right corner makes the counter look lopsided, and the floor closes to only 12px wide against 23.4px at the top, so the bottom of the bowl reads clogged."
+  },
+  "v": {
+    "good": "Precisely mirrored — both top faces exactly 20px, both diagonals on the same slope (0.32 px/row), inner apex and outer vertex both on the glyph's centre line, and the terminal a genuine flat axis-aligned cut.",
+    "off": "Both outer edges reverse direction at y=94 and splay back outward about 2px per side down to the baseline (left edge 36.68 at y=94 back out to 34.64 at y=101; right 56.55 back out to 58.80), turning a hard corner at nearly the same angle as the incoming diagonal. The result is an anvil-footed vertex 24.2px wide where the natural waist is 19.9px — it reads as a kink in the diagonal rather than as relief."
+  },
+  "w": {
+    "good": "Bilaterally symmetric to within a pixel — both outer counters open 15px at x-height, both feet 23px wide, and the middle apex centred exactly on the glyph centre at x=63.",
+    "off": "The two outer counters converge shut at y=59, only 39% of the way down the x-height, so the lower two-thirds of both the left and right thirds is one solid unbroken slab; the middle counter meanwhile runs open from y=57 all the way to the baseline at 19px wide, giving it roughly 2.3x the area of either outer counter. The letter is markedly darker and more clotted than its neighbours and the three whites are badly out of balance — the outer counters need to open wider at x-height or the w needs more width. Minor: the middle apex's flat top sits 2px below x-height (y=34), a drop a 23px-wide plateau doesn't need."
+  },
+  "x": {
+    "good": "The crossing is genuinely clean — both waists come to crisp single-row points at y=66.4 (left x=38.65, right x=59.51) with no bulge, no trapping, and no flat spot, and the union width there (20.7px) equals one arm's width so the junction adds no dark spot. Arm faces are 20px top and 21px bottom, counters 16 rows above and 17 below, so the crossing sits a hair above centre exactly as it should.",
+    "off": "nothing off"
+  },
+  "y": {
+    "good": "The upper V is symmetric and consistent with the v, the two arms merge cleanly at y=63, and the descender terminal is a clean 20px flat cut.",
+    "off": "The right silhouette is broken just above the baseline: it reaches its leftmost at x=55.14 (y=96), bulges back out 1px to x=56.15 by y=101, then jumps 2.3px inward to x=53.8 at y=102 — an in/out/in stair that reads as an outline glitch and is the single most damaging defect in the set. There is a matching smaller 1px bump on the left edge at y=93–94. Also the tail drops only 21.5px below the baseline against a 70px x-height (31%), so the descender looks clipped short."
+  },
+  "z": {
+    "good": "Measures exact: both bars identical in width (x=19.54 to 74.19), the bottom bar correctly 1px heavier than the top (19.5 vs 18.5), the diagonal's perpendicular weight 18.7px matching the bars, and the upper-left and lower-right counters equal in area to within 0.5%.",
+    "off": "The diagonal stops about 4px short of both terminals: its right edge leaves the top bar's underside at x=70 while the bar's right edge is at x=74.2, leaving a small square ledge under the top-right corner, and the mirrored shelf sits above the bottom-left corner. At display size those two ledges read as chips out of the corners rather than as deliberate chamfers — running the diagonal flush to x=74.2 and x=19.5 would close them."
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "a": {
+    "good": "The squared superellipse counter against the dead-flat right stem gives it real authority, and the crown's ~1.7-unit overshoot above the flat x-height (29.9 vs 31.5) is correctly handled.",
+    "off": "The counter sits about a unit too far left: the bowl's left stroke integrates to 19.15 units while the right stem is 20.27 (6% heavier, and these are the thinnest and thickest verticals in the whole set), so the letter reads right-heavy. Move the counter (x 38-64) right by ~1 unit, or thin the stem's outer edge at x=84."
+  },
+  "b": {
+    "good": "The cleanest construction of the nine: stem 19.82 against bowl side 19.39 is a sane optical pairing, the crown springs off the stem right at x-height with no lump or notch at the join (x≈41, y≈30), and the bowl's flat right side (y52-80) is centered on the x-height.",
+    "off": "Two fine-grained things: the bowl's side stroke (19.39) is slightly lighter than the straight stem (19.82) when in a face this heavy the round wants to be a hair heavier than the stem, so the bowl reads marginally weak; and the round overshoots 1.66 above the x-height but only 1.26 below the baseline (bowl foot 102.26 vs stem foot 101.0), which makes the bowl sit a touch high."
+  },
+  "c": {
+    "good": "Dead symmetric top to bottom (upper and lower arm thicknesses match within 0.2 units at every column sampled), and the aperture is a genuinely open square slot with a clean flat counter wall at x≈39, which is exactly the flat-sided-round idea.",
+    "off": "Both terminals taper to beaks instead of being cut blunt: arm thickness is 17.2 at x=70, then 14.3 at x=75, 11.1 at x=78, 5.9 at x=81, because the outer contour is still falling steeply when the flat cut at y≈49 (and its mirror at y≈83) lands. Either stop the arms ~12 units earlier where they still carry full weight, or cut the tips on a vertical face so the terminal keeps the stroke thickness."
+  },
+  "d": {
+    "good": "Reusing the a bowl exactly under a flat-cut ascender gives a strong, family-consistent silhouette, and the bowl-to-stem junction at (64, 31) is clean with no nick or shelf.",
+    "off": "Inherits a's imbalance in mirror: bowl left stroke 19.15 vs ascender stem 20.27, so the vertical is visibly heavier than the curve side. It also isn't a mirror of b (b is stem 19.82 / counter 28 units; d is stem 20.27 / counter 27), so 'bd' won't reflect and the two ascenders won't match in weight."
+  },
+  "e": {
+    "good": "Running the bar flush out to the outer right edge is a bold, confident move, and the eye's arch reads crisply against the heavy mass.",
+    "off": "The lower right is broken. The exit stroke's top edge misses the underside of the bar by only ~1.5 units - a white hairline at x≈42-57, y≈84, degenerating into a disconnected 3px island at (55-57, 85) - so the aperture reads as a crack, not an opening, and will plug solid at any real size; open it to a proper aperture or merge it deliberately. Separately, the exit stroke stops dead at x≈57 with a vertical cut while c's arms reach x≈82, leaving the whole lower-right quadrant empty so the letter looks like a c that lost its tail."
+  },
+  "f": {
+    "good": "Crossbar at 18.5 units against a 20-unit stem is the right horizontal-to-vertical relationship, and the hook's flat top cut (y13, x49-61) with its straight right wall at x=61 is a confident blunt shape.",
+    "off": "The hook/bar junction is three separate errors: the hook's underside cut lands ~1.5 units above the crossbar's top over x≈52-61, opening a hairline white slit with a stray 2px orphan island at (53-54, 31); the stem is 18 wide above the bar (x34-51) but 20 below it (x33-52), misregistered a unit on each side so it visibly steps where it crosses; and the bar runs out to x=69 while the hook only reaches x=61, so the right profile is a bare 8-unit ledge. Also the stem measures 20.18 against b/h/i's 19.82 - the same 2% overweight as a/d/g."
+  },
+  "g": {
+    "good": "The bowl is pixel-identical to a's so the family reads as one hand, and the tail's blunt flat top, vertical left wall at x=37 and single rounded bottom-right corner are a deliberate, strong shape.",
+    "off": "There is a white gash just below the baseline: the bowl's bottom ends at y≈103 and the tail's top edge doesn't start until y≈106-108, so a ~3-unit slot open to the left runs from x≈37 all the way to x≈64, cleanly separating the bowl from the tail. It reads as a printing defect, not an aperture - either overlap them properly or open it into a real gap. Also inherits a's 19.15 vs 20.27 left/right weight imbalance."
+  },
+  "h": {
+    "good": "The two stems match to within 0.06 units (19.82 and 19.88), the arch counter is symmetric about its peak at x≈51.5, and both feet are cut flat on the same line at y101.",
+    "off": "The shoulder doesn't hand off cleanly to the right stem: the outer edge is at x≈83.10 at y50, nearly flattens through y52-54 (83.27, 83.36), then swells again to 83.61 by y58 before finally going dead straight. That curvature reversal shows as a faint flat-spot-then-bump in the upper third of the right stem; pull the tangent point up and let the curve arrive at vertical monotonically."
+  },
+  "i": {
+    "good": "Dot and stem are the same 19.8-unit width, the ~8-unit gap (0.4 stroke) is tight and confident, and the stem's 70-unit length matches the flat x-height exactly.",
+    "off": "The dot tops out ~8 units above the ascender line - the i stands 97.2 units above the baseline while b, d and h all reach 89.0 - so in 'hi', 'li' or 'bit' the dot pokes above the ascenders. The dot also carries ~3-unit rounded corners while every other terminal in the set (b/d/h/i stem tops, f hook top, a/d stem feet) is cut dead square, so it doesn't belong to the same family of shapes."
+  }
+}

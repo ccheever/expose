@@ -2,13 +2,37 @@
   "glyph": "i",
   "codepoint": "U+0069",
   "width": "SW",
-  "spacing": {"left": "flat", "right": "flat"},
+  "spacing": {
+    "left": "flat",
+    "right": "flat"
+  },
   "strokes": [
-    {"kind": "stem", "path": [["SW/2", "0"], ["SW/2", "XH"]]}
-  ],
-  "rings": [
-    {"kind": "ring", "filled": true,
-     "center": ["SW/2", "XH + 0.06 + SW/2"],
-     "rx": "SW/2", "ry": "SW/2"}
+    {
+      "kind": "stem",
+      "path": [
+        [
+          "SW/2",
+          "0"
+        ],
+        [
+          "SW/2",
+          "XH"
+        ]
+      ]
+    },
+    {
+      "kind": "stem",
+      "width_scale": 0.84,
+      "path": [
+        [
+          "SW/2",
+          "ASC - SW * 0.84"
+        ],
+        [
+          "SW/2",
+          "ASC"
+        ]
+      ]
+    }
   ]
 }

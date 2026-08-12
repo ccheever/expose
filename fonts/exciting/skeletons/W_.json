@@ -2,13 +2,64 @@
   "glyph": "W",
   "codepoint": "U+0057",
   "width": 0.86,
-  "spacing": {"left": "diag", "right": "diag"},
+  "spacing": {
+    "left": "diag",
+    "right": "diag"
+  },
   "strokes": [
-    {"kind": "diagonal", "path": [["DIAG * 0.6", "CAP"], ["W * 0.28 + DIAG * 0.12", "0"]]},
-    {"kind": "diagonal", "path": [["W/2 - DIAG * 0.12", "CAP * 0.97"], ["W * 0.28 - DIAG * 0.12", "0"]],
-     "width_scale": 0.93},
-    {"kind": "diagonal", "path": [["W/2 + DIAG * 0.12", "CAP * 0.97"], ["W * 0.72 + DIAG * 0.12", "0"]],
-     "width_scale": 0.93},
-    {"kind": "diagonal", "path": [["W - DIAG * 0.6", "CAP"], ["W * 0.72 - DIAG * 0.12", "0"]]}
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "DIAG * 0.6",
+          "CAP"
+        ],
+        [
+          "W * 0.28 + DIAG * 0.02",
+          "0"
+        ]
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 - DIAG * 0.02",
+          "CAP"
+        ],
+        [
+          "W * 0.28 - DIAG * 0.02",
+          "0"
+        ]
+      ],
+      "width_scale": 0.93
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W/2 + DIAG * 0.02",
+          "CAP"
+        ],
+        [
+          "W * 0.72 + DIAG * 0.02",
+          "0"
+        ]
+      ],
+      "width_scale": 0.93
+    },
+    {
+      "kind": "diagonal",
+      "path": [
+        [
+          "W - DIAG * 0.6",
+          "CAP"
+        ],
+        [
+          "W * 0.72 - DIAG * 0.02",
+          "0"
+        ]
+      ]
+    }
   ]
 }
