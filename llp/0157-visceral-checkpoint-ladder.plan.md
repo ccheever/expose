@@ -139,10 +139,10 @@ person in the room sees.
 | 2 | Real text, CPU-rasterized — **complete 2026-08-06** | Actual glyphs, not rectangles | complete | routine + owner observation |
 | 3 | Glyph lights up — **complete 2026-08-08** | Nothing's Glyph visibly lights, then returns to off | complete | routine + attended run |
 | 4 | Reproducible known-good build — **complete 2026-08-08** | A clean pinned build boots and repeats tap, text, and haptic proof | complete | routine + attended spot-check |
-| 5 | Direct-manipulation scroll | A list continuously follows a held finger | correctness fixed (offset+geometry) in image 193; smoothness blocked on present-path work (rung 8) | routine + attended run |
+| 5 | Direct-manipulation scroll — **complete 2026-08-12** | A list continuously follows a held finger | complete (prove-sampled present, image 201: ~16–25 ms/frame, owner felt it track smoothly) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
 | 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); 7b (untethered `boot_a`) remains | Power on reaches Expose without the tether and state survives | 7a complete; 7b unauthorized | **LLP 0120 S1b; owner-authorized flash** |
-| 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | week | routine + attended run |
+| 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | prove-sampled decoupling landed (image 201: ~16–25 ms ≈ 40–60 fps, ~7× over 193's ~157 ms); 120 Hz (8.3 ms) still needs the render/aarch64/dirty-rect follow-on | routine + attended run |
 | 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
 | 10 | Suspend and wake | Screen off/on returns with state intact | weeks | routine + attended run |
 | 11 | Sound | Audio plays from the speaker | weeks | routine + attended run |
@@ -485,6 +485,32 @@ finger" requires decoupling presentation from proof (prove-sampled or
 vsync-cadenced present, or a dirty-rect/plane-offset shift), which changes
 the present contract and belongs with rung 8. Rung 5 is not complete until an
 owner sees smooth tracking.
+
+**Smoothness met 2026-08-12 (rung 5 complete).** The prove-sampled present path
+(LLP 0163, `baca2dd`) was built into image 201 (successor to 193, gate
+`c438b484` reused — the run target is runtime-selected) and run on N-SILVER.
+Two pieces of evidence, one machine and one felt:
+
+- *Machine (present-path validation):* the gate's built-in scroll replay/parity
+  proof drove a synthetic gesture sequence through the real DRM present path —
+  interior frames flip-only, writeback readback sampled not per-frame
+  (`scroll=proof-cadence every_n=30`, 196 `flip-only-sampled` + 18 `full`
+  frames, `scroll=proof-summary status=complete`) — at **~16–25 ms/frame, down
+  from image 193's ~157 ms**. The ~130 ms per-frame writeback bottleneck is
+  gone. (This is synthetic input exercising the real present contract, not a
+  capture of the owner's finger.)
+- *Felt (owner):* the owner physically dragged a list and reported it "felt
+  very responsive," correctly noting the absence of iOS-style bounce/overscroll
+  (that is rung 6 fling physics, not this rung).
+
+Together these satisfy rung 5's completion condition ("an owner sees smooth
+tracking"). Evidence: `n-silver-scroll-201/runs/20260812T045641Z` (bench). The
+formal attended DirectScroll transaction (`scroll_physical_observation`) is
+still owner-required and can be captured in a dedicated attended run if a
+recorded owner-drag artifact is wanted. This does **not** reach rung 8's
+headline — ~16–25 ms is ~40–60 fps, not the 8.3 ms of 120 Hz; closing that gap
+is the LLP 0163 follow-on (render optimization, release/aarch64, possibly a
+dirty-rect/plane-offset present).
 
 ### 6. Fling physics
 
