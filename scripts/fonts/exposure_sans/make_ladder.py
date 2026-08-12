@@ -55,7 +55,7 @@ def _write_spec(output_dir: Path, base: str, knobs: dict[str, object]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--knob", choices=("x_height",))
+    parser.add_argument("--knob", choices=("x_height", "aperture"))
     parser.add_argument("--values", default=DEFAULT_VALUES)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument(
@@ -66,7 +66,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.knob is None and not args.degraded:
-        parser.error("provide --knob x_height, --degraded, or both")
+        parser.error("provide --knob x_height, --knob aperture, --degraded, or both")
     if not build_candidate.VARIABLE_FONT.is_file():
         parser.error(f"input variable font does not exist: {build_candidate.VARIABLE_FONT}")
 
@@ -82,6 +82,15 @@ def main() -> None:
                     "bar_weight": "auto",
                     "overshoot": None,
                     "aperture": None,
+                }
+                identifiers.append(_write_spec(args.out, base, knobs))
+        if args.knob == "aperture":
+            for value in _parse_values(args.values):
+                knobs = {
+                    "x_height": None,
+                    "bar_weight": None,
+                    "overshoot": None,
+                    "aperture": value,
                 }
                 identifiers.append(_write_spec(args.out, base, knobs))
         if args.degraded:

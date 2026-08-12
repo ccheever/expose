@@ -1011,6 +1011,11 @@ def _find_scale(report: object) -> float:
             for weight in ("400", "700"):
                 weight_report = weights.get(weight)
                 value = weight_report.get("s") if isinstance(weight_report, dict) else None
+                if value is None:
+                    # x_height knob not applied (e.g. aperture-only candidate):
+                    # identity scale — sxHeight must match the baseline exactly.
+                    scales.append(1.0)
+                    continue
                 if not isinstance(value, (int, float)) or isinstance(value, bool):
                     raise GateInputError(
                         f"build-report.json weights.{weight}.s is not numeric"

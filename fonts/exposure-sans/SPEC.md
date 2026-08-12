@@ -211,10 +211,13 @@ declared tip on the same glyph, hard-fail — the regions have collided and
 the declaration needs retuning, not silent tolerance.)
 
 Build-report obligations: per glyph, log tip coordinates, arm axis, local
-stroke width, R, and the **aperture gap** — for `c`/`s`, the distance between
-the two tips; for `e`/`a`, tip-to-nearest-point-on-opposing-stroke. The gap
-must increase strictly monotonically with t across a ladder, and the t=0
-candidate must be byte-identical to identity (same rule as x_height's
+stroke width, R, and the **aperture gap**, measured as the arm-path opening —
+how far the tip has retreated along its own arm axis relative to t=0 — not
+the Euclidean tip-to-tip distance (for `s` and `a` the two arms do not face
+each other, so cross-glyph tip distance *decreases* as each mouth opens; the
+literal distance is logged separately as `geometric_gap`). The arm-path
+opening must increase strictly monotonically with t across a ladder, and the
+t=0 candidate must be byte-identical to identity (same rule as x_height's
 |s−1| guard).
 
 Verification loop before any ballot: render 64px crops of `c e s a` per
