@@ -14,4 +14,61 @@ Result: <winner, margins, judge agreement, anchor outcomes>
 Rationale: <one paragraph>
 ```
 
-(No knobs frozen yet.)
+## overshoot = 6.8/1000 (upstream, unchanged) — 2026-08-12 (measured, not judged)
+
+Ladder: probes at 10.0 and 13.0 /1000 em (os10-d82bd9, os13-635498) built at
+frozen x_height, measured against the identity candidate by pixel diff across
+the full harness (12–32px, long-form + clock-status, shipping rasterizer).
+
+Result: at 12–14px the 10/1000 target changes ≤0.15% of pixels by ≤20 gray
+levels — below the threshold at which rounds 01–02 showed judges can
+discriminate design intent from pixel-grid coincidence. At 24–32px the change
+reaches 0.4–0.6% of pixels at ≤34 gray levels: machine-measurable, marginal
+in reading.
+
+Rationale: LLP 0160 guard 3 — where a property can be measured it outranks a
+vote. A tournament at these deltas would collect antialiasing noise and
+launder it as evidence. The optical property overshoot serves (rounds reading
+the same size as flats) lives at display sizes Exposure Sans v1 does not
+ship. Frozen at upstream for v1; revisit with the `opsz` phase (LLP 0096
+Phase 5) or a display cut. The knob implementation is built, verified
+geometrically exact, and ready when that day comes.
+
+## x_height = 0.5459 (upstream, unchanged) — 2026-08-12 (rounds 01–02)
+
+Ladder: 0.5459 / 0.541 / 0.535 / 0.527 / 0.521, all with mandatory
+bar_weight compensation (verified: e-crossbar 152→152 units, caps/descenders
+held, advances unchanged). Round 01: 400 votes, Opus 5 + Sonnet 5, 50 blinded
+presentations, both orders, anchors SF/Helvetica/degraded. Round 02
+(confirmation on held-out material — notifications, data-table, 16px, w700):
+96 votes, same panel, redesigned degraded anchor.
+
+Result: round 01 ladder-only Bradley-Terry put xh541 first (0.443) and xh535
+second (0.263), both beating upstream head-to-head 12–4, with the deep
+reductions crushed (0.527 lost 0–16 to upstream — LLP 0092's numeric target
+is decisively rejected at UI sizes). But round 01's calibration was invalid
+(degraded anchor accidentally grid-locked at 12/14px; see SUMMARY.md). Round
+02, cleanly calibrated (degraded-v2 ranked last for both judges 2–14;
+position bias 0.0%; judge agreement 75%), reversed the leaders on held-out
+material: **upstream swept xh541 and xh535 16–0 each.** Under LLP 0160's
+anchor rule — a candidate that loses to upstream Inter is rejected regardless
+of rank — the change is rejected. The round-01 preference was specimen
+overfit, exactly the failure mode the held-out material exists to catch.
+
+Rationale: at 12–16px through the shipping unhinted rasterizer, a 1–5%
+x-height reduction mostly re-rolls how the x-line lands on the pixel grid;
+judge evidence across both rounds keyed on sub-pixel grid alignment and
+counter fill, not on the word-shape benefit LLP 0092 predicts. The l-to-x
+gap mechanism showed real signal at 12–14px in round 01, so the direction is
+not disproven — but it cannot beat upstream until the rasterizer does
+vertical grid fitting (LLP 0092 § crispness, item 1: grid fitting is the
+first-order lever and it is rasterizer work). Freezing at upstream is the
+anchor doing its job, and LLP 0096 names this outcome explicitly: shipping
+upstream Inter's proportions with correct attribution is not a failure.
+
+**Consequence for the roadmap:** font-side proportion knobs are subordinate
+to rasterizer vertical grid-fitting (LLP 0157 rung-2 territory). Re-run this
+ladder only after grid fitting lands. Aperture (`c e s a g` terminals)
+remains the most promising font-side knob — both rounds' judges repeatedly
+cited 12px counter/aperture closure as the discriminating defect — and does
+not depend on grid fitting to deliver value.

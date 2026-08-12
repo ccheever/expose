@@ -1,281 +1,433 @@
-# LLP 0096: Exposure Sans Implementation Plan
+# LLP 0096: Exposure Sans Build Runbook
 
 **Type:** Plan
 **Status:** Draft
 **Systems:** Typography, Build Tooling
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-08-05
-**Related:** LLP 0006, LLP 0092, LLP 0157, LLP 0158, LLP 0159, LLP 0160
+**Revised:** 2026-08-12
+**Related:** LLP 0006, LLP 0092, LLP 0157, LLP 0158, LLP 0159, LLP 0160, LLP 0164
 
 ## Attribution
 
 **Exposure Sans is a modified version of [Inter](https://github.com/rsms/inter),
 copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font
 License 1.1.** Every step below operates on Inter's outlines and inherits the
-attribution obligations in [LLP 0158](./0158-derived-typeface-attribution.principle.md),
+obligations in [LLP 0158](./0158-derived-typeface-attribution.principle.md),
 which the build enforces.
 
-## Summary
+## What this document is
 
-The step-by-step plan for building Exposure Sans as specified in LLP 0092.
+The **executable process** for building Exposure Sans. Three documents divide
+the work and none of them repeats another:
 
-The 2026-08-05 revision reorders the work substantially. The original plan led
-with vertical metrics and ended with a large, unfalsifiable "warmth" phase; it
-also validated through FreeType while the product ships its own rasterizer.
-Both are corrected here. Design-target *numbers* live in LLP 0092; the method
-for converging them lives in LLP 0160; this document is the sequencing.
+| Document | Answers |
+|---|---|
+| LLP 0092 | *What* we are building and *why* — the brief, the numeric design targets, the anti-goals |
+| LLP 0160 | *How we decide* — knob layer, gates, tournament, judges, optimizer |
+| **LLP 0096 (this)** | *What you actually do* — environment, file layout, commands, one worked round end to end |
 
-## Status: what already exists
+The 2026-08-12 revision converts this document from phase sequencing into a
+runbook. The phase structure survives as the map at the end; the body is now
+mechanics.
 
-Considerable machinery is built. Recording it so the plan stops describing
-finished work as upcoming:
+## Quick reference
 
-- **Source acquisition and rename** — `scripts/fonts/build_exposure_sans.py`
-  clones Inter to `vendor/inter`, copies the Roman and Italic glyphs packages
-  into `fonts/exposure-sans/src`, and renames the family.
-- **Build pipeline** — variable TTF and CFF2 for Roman and Italic, plus 18
-  static instances (9 weights × 2), autohinting, fontbakery, and a JSON report
-  at `fonts/exposure-sans/reports/`.
-- **Attribution enforcement** — name-table credit is verified for every built
-  face and the build fails without it (LLP 0158).
-- **A shipping rasterizer** — `product/backend-headless/src/exposure_sans.rs`,
-  a pure-Rust `ttf-parser` + in-tree scan converter with grayscale AA and
-  linear-light blending (LLP 0157 rung 2). Two static instances totalling
-  893,960 bytes are embedded in the stage0 payload.
-- **Specimens** — text specimens in `fonts/exposure-sans/specimens/` and
-  rendered PNGs in `docs/text-rasterization-samples/`.
+```sh
+# environment (once)
+bash scripts/fonts/bootstrap_font_toolchain.sh
+source .venv/fonts/bin/activate
 
-**What does not exist: any design change whatsoever.** `metric_override.enabled`
-is `false` and the built metrics are identical to Inter's — ascender 1984,
-descender −494, x-height 1118, cap height 1490. Exposure Sans today is Inter
-with a different name and correct credit. Every phase below is unstarted.
+# build and validate the current source tree
+python3 scripts/fonts/build_exposure_sans.py all
 
-## Phase 0: Foundations
+# validate an existing build without rebuilding
+python3 scripts/fonts/build_exposure_sans.py validate
 
-Everything downstream is judged through the rasterizer, so the rasterizer comes
-first. This phase did not exist in the original plan and is the largest change
-to it.
+# build one candidate from a knob spec
+python3 scripts/fonts/build_candidate.py fonts/exposure-sans/candidates/<id>.json
 
-### 0.1 Rasterizer contract
+# render a candidate through the shipping rasterizer
+python3 scripts/fonts/render_specimens.py --candidate <id>
 
-The commit that added real glyph rendering observed that output is strong from
-~14px up and that 12px is "visibly softer and thinner for want of grid fitting
-and stem darkening." That is a rasterizer deficiency, and fixing it will do more
-for perceived crispness than any outline editing.
-
-- **Vertical-only grid fitting.** Snap baseline, x-height, and cap height to
-  integer pixel boundaries; scale in y only. This is the bulk of what "slight
-  hinting" provides and is roughly fifty lines in the existing scan converter.
-- **Stem darkening.** Compensate the coverage loss that makes thin stems fade at
-  small sizes.
-- **Gamma-correct coverage.** Linear-light blending is already implemented;
-  confirm the coverage-to-alpha curve is also correct, not just the blend.
-- Each lands behind a flag with before/after specimens, since these change every
-  golden image on the Exposure Sans path.
-
-### 0.2 Specimen harness
-
-Stage A of LLP 0160. Render an arbitrary font binary through the **shipping**
-rasterizer across the size ladder (12, 14, 16, 17, 20, 24, 32 px), both
-polarities, both weights, deterministically.
-
-This replaces the FreeType/PIL validation scripts described in earlier revisions
-of this document. Those tuned against a rasterizer we do not ship.
-
-### 0.3 Gates
-
-Stage B of LLP 0160 — the nine hard gates, wired into the build and CI.
-
-### 0.4 Grid module
-
-The metric work needs a target. LLP 0092's grid-alignment goal still depends on
-a compositor grid module the repo does not define; `build-config.json` assumes
-4px provisionally. Confirm or replace it before Phase 1 freezes vertical
-metrics. This remains the one genuine external dependency.
-
-## Phase 1: Vertical proportions
-
-The primary design change. Targets are in LLP 0092's design-target table:
-x-height 0.5459 → 0.527 em at held cap height, `l`-to-x gap 0.182 → 0.198,
-overshoot 6.8 → 10/1000.
-
-### 1.1 Implement the `x_height` knob
-
-Not a metric edit — a transform on the lowercase outlines with mandatory stroke
-compensation. Scaling lowercase vertically at constant advance width thins
-horizontal strokes by ~3.5% while leaving vertical stems untouched, which
-lightens the face and corrupts its stress. `x_height` and `bar_weight` are
-applied together or not at all.
-
-### 1.2 Implement `overshoot`
-
-Round extrema displaced relative to a flat reference. Mechanically simple and
-independently verifiable.
-
-### 1.3 Climb
-
-Coordinate ascent per LLP 0160 Stage E, tournament-judged against anchors,
-freezing values into LLP 0092's table with their rationale.
-
-### 1.4 Metrics, grid alignment, cross-weight
-
-Once proportions are frozen: set `OS/2` and `hhea` vertical metrics, set
-`fsSelection` bit 7 (`USE_TYPO_METRICS`), compute `usWinAscent`/`usWinDescent`
-from actual bounds, and verify line heights land on the grid module at each
-target size. Vertical metrics must be identical across all 9 weights, and
-switching weights must not shift text vertically.
-
-## Phase 2: Apertures and crispness
-
-These are one phase because they trade against each other and must be judged
-together.
-
-### 2.1 Apertures
-
-Open `c`, `e`, `s`, `a`, `g`, and secondarily `r`, `f`, `t`, `y`. This buys back
-the small-size legibility that the x-height reduction costs, and independently
-fixes the spotty texture Inter shows in dense UI at 12–14px.
-
-### 2.2 Flat tangent extension
-
-The measurable crispness lever: extend the near-flat region at round extrema so
-round letters rasterize as consistent-width columns. Define the metric as the
-vertical extent over which the outline stays within 1% of its extremum, and
-target it directly.
-
-### 2.3 Verify the trade
-
-The x-height reduction and the aperture opening must be judged as a pair at
-12px on real hardware. If apertures do not recover the loss, back off x-height
-toward 0.535 rather than abandoning the direction (LLP 0092 risk 3).
-
-## Phase 3: Digits, tabular figures, and tracking
-
-### 3.1 Digits
-
-The clock, battery percentage, and notification badges are the most-looked-at
-text in the OS. Tabular figures share one advance width; the colon is centered
-vertically for clock use rather than sitting on the baseline; no layout shift
-across the test pairs in `build-config.json` (`9:59 AM` → `10:00 AM`,
-`11:11` → `00:00`, `99` → `100`, `$1,234.56` → `$9,876.54`).
-
-Per LLP 0092, digits stay neutral. This is refinement, not the place to put
-character.
-
-### 3.2 Character variants
-
-Default to Inter's defaults. Adopt a variant only where it measurably reduces
-misreads without adding flavor. Disambiguation forms — tailed `l`, slashed zero
-— are declined here and belong to Exposure Mono (LLP 0093), with the OS routing
-codes, hashes, and identifiers to Mono.
-
-### 3.3 Tracking curve
-
-A size→letterspacing table applied by the text layer. This is the substitute for
-optical sizing: a large share of the benefit for a small fraction of the work.
-
-## Phase 4: (deleted)
-
-The former "warmth and personality" phase is **removed, not deferred**. LLP 0092
-sets the personality budget to zero and routes all expressive typography to
-Exciting (LLP 0159). Nothing replaces this phase; the absence is the decision.
-
-## Phase 5: Optical sizing — deferred
-
-A true `opsz` axis with a separate Display master remains desirable and out of
-scope for v1. The Phase 3.3 tracking curve stands in. Revisit only after Phases
-0–3 are complete and shipping.
-
-## Build pipeline
-
-`scripts/fonts/build_exposure_sans.py` is the single entry point: fetch → rename
-→ build variable (TTF + CFF2) → instantiate statics → autohint → validate →
-report. It copies `vendor/inter/LICENSE.txt` to the build directory on every run
-and fails if any face lacks attribution.
-
-**Hinting.** Per LLP 0006, rendering uses slight hinting. No `ttfautohint` on
-variable fonts — manual hints on variable outlines are fragile. Static instances
-get conservative autohinting (`--stem-width-mode=nnn`, `--increase-x-height=0`).
-Note that the shipping Rust rasterizer executes no hints at all, which is
-precisely why Phase 0.1's grid fitting matters.
-
-**CI.** Font build, gates, and the attribution check run on every change under
-`fonts/` or `scripts/fonts/`. Artifacts archived.
-
-## Variable vs. static
-
-Ship variable as primary, statics as fallback. One variable file is smaller than
-nine statics, the continuous weight axis lets the compositor request
-intermediate weights, and Inter's source is designed for it.
-
-The stage0 payload currently embeds two statics because it must be
-filesystem-independent and small (LLP 0157). That is an interim constraint, not
-a decision against variable fonts.
-
-## Integration
-
-```
-system/fonts/
-  ExposureSansVariable.ttf         # primary
-  ExposureSans-Regular.ttf         # static fallback, weight 400
-  ExposureSans-Bold.ttf            # static fallback, weight 700
-  OFL.txt                          # required alongside the binaries
+# run one tournament round
+python3 scripts/fonts/tournament.py --round <NN>
 ```
 
-The compositor loads Exposure Sans as the default UI font with the fallback
-chain Exposure Sans → Noto Sans → Noto Sans CJK → Exposure Emoji / Noto Color
-Emoji, applies the `wght` axis from the requested weight, applies the Phase 3.3
-tracking curve by rendered size, and enforces rendering settings regardless of
-font. Apps requesting the system font get Exposure Sans with no code changes.
+Everything after `build_exposure_sans.py` is Stage A–D work that does not exist
+yet. Building it is the first half of this runbook.
 
-Settings → About → Legal Notices lists Inter with its copyright and the full OFL
-text (LLP 0158).
+## Status
 
-## Testing
+**Executed 2026-08-12.** Stages A–D were built (adapted from the Exciting
+pipeline) and Phase 1 ran to a decisive conclusion the same day. The
+authoritative implementation spec — including deliberate amendments to this
+runbook (candidate fast path over instanced statics, per-face script dir,
+interpolation gate deferred to productionization, fontbakery at freeze time,
+explicit ballot cell lists, SF/Helvetica dropped from per-round ballots) —
+is `fonts/exposure-sans/SPEC.md`. The round record is
+`fonts/exposure-sans/tournament/SUMMARY.md`; frozen decisions are in
+`fonts/exposure-sans/decisions.md`.
 
-**Automated:** build succeeds; the nine gates pass; metrics match frozen targets
-and are grid-aligned; tabular figures do not shift; glyph coverage matches
-upstream; attribution present in every face; identity records free of the
-upstream name.
+**Phase 1 outcome:** `x_height` frozen at upstream 0.5459 — every reduction
+lost to upstream Inter on held-out material once the tournament was
+calibrated (anchor rule). `overshoot` frozen at upstream 6.8/1000 by
+measurement (sub-perceptual at v1 sizes). **The shipped binaries are
+therefore unchanged for now**, and the empirical headline is that rasterizer
+vertical grid fitting (LLP 0157 rung-2 territory) gates every font-side
+proportion knob at UI sizes. Next font-side work: the `aperture` knob
+(Phase 2), which judge evidence supports independently of grid fitting.
 
-**Judged:** tournament rounds per LLP 0160 — blinded, pairwise, with anchors.
+**Stage A–D machinery** (all under `scripts/fonts/exposure_sans/`,
+self-tested, deterministic — see SPEC.md for contracts):
 
-**Manual:** weight ramp across all 9 weights; clock, timer, badge, and table
-contexts with changing values; Exposure Sans beside Exposure Serif and Exciting
-in real layouts; and **on-device rendering on a Nothing and a Pixel bench unit
-before any value is frozen.**
+- `knobs/` — `bar_weight` (anisotropic weight mix), `x_height` (piecewise
+  vertical remap), `overshoot` (banded extremum displacement), `tracking`
+  (advance scale, used by the degraded anchor), `aperture` (stub, Phase 2).
+- `build_candidate.py` / `make_ladder.py` — knob spec → static 400/700
+  binaries in seconds, ids content-addressed from the canonical knobs JSON.
+- `gates.py` — the nine hard gates, thresholds self-calibrated against the
+  identity candidate.
+- `render_specimens.py` — multi-line paragraph specimens through the shipping
+  rasterizer, byte-deterministic.
+- `make_ballots.py` / `collect_votes.py` / `prepare_anchors.py` — blinded
+  pairwise ballots, vote joining, anchor instancing;
+  `scripts/fonts/exciting/bradley_terry.py` reused for aggregation.
 
-## Sequence
+**Foundations that predate this work:**
+
+- `scripts/fonts/build_exposure_sans.py` — clones Inter to `vendor/inter`, copies
+  and renames the source, builds variable TTF/CFF2 for Roman and Italic plus 18
+  static instances, autohints, runs fontbakery, writes
+  `fonts/exposure-sans/reports/exposure-sans-report.json`, and **fails the build
+  if any face does not credit The Inter Project Authors** (LLP 0158).
+- `product/backend-headless/src/exposure_sans.rs` — the shipping rasterizer.
+  Pure-Rust `ttf-parser` plus an in-tree scan converter, grayscale AA,
+  linear-light blending, no hinting (LLP 0157 rung 2).
+- `product/backend-headless/examples/render_text_samples.rs` — renders specimen
+  scenes through that rasterizer to PPM.
+- `scripts/render-rung2-text-samples.py` — dependency-free PPM→PNG conversion.
+- Text specimens in `fonts/exposure-sans/specimens/`.
+
+**Design changes that ship: none — now by tested decision rather than by
+default.** The built metrics are identical to Inter's (x-height 1118, cap
+1490 at 2048 UPM). Exposure Sans today is Inter with a different name,
+correct credit, and a decision log proving its proportions survived a
+calibrated two-round challenge from our own alternatives. Per the fallback
+this document always carried: it is a very good font, and shipping it is not
+a failure.
+
+## Part 1 — Environment
+
+```sh
+bash scripts/fonts/bootstrap_font_toolchain.sh
+source .venv/fonts/bin/activate
+python3 scripts/fonts/build_exposure_sans.py all
+```
+
+That last command must succeed, print `Attribution check passed for 22 faces.`,
+and leave binaries in `fonts/exposure-sans/build/`. If it doesn't, stop — every
+later stage builds on it.
+
+Rust side: `cargo test -p expose-backend-headless` must pass. That suite covers
+the rasterizer the whole evaluation loop depends on.
+
+## Part 2 — Layout
+
+Existing paths plus the ones the loop adds:
 
 ```
-Phase 0  Foundations
-  0.1 Rasterizer contract       <- independent, start immediately
-  0.2 Specimen harness          <- needs 0.1 to be meaningful
-  0.3 Gates                     <- independent
-  0.4 Grid module               <- needs compositor input (external dependency)
+fonts/exposure-sans/
+  config/build-config.json        # existing: sizes, grid module, tabular pairs
+  specimens/                      # existing: specimen text + proof pages
+  build/                          # existing: binaries + OFL.txt (gitignored)
+  reports/                        # existing: validation JSON (gitignored)
+  candidates/<id>.json            # NEW: one knob spec per candidate
+  harness/<id>/                   # NEW: rendered PNG grids (gitignored)
+  tournament/round-NN/            # NEW: pairs.json, ballots/, result.json
+  decisions.md                    # NEW: the frozen-knob log
 
-Phase 1  Vertical proportions   <- needs 0.1, 0.2, 0.3
-  1.1 x_height + bar_weight
-  1.2 overshoot
-  1.3 Climb                     <- needs LLP 0160 Stage D calibration
-  1.4 Metrics and grid          <- needs 0.4 and frozen 1.3
-
-Phase 2  Apertures + crispness  <- needs Phase 1 frozen
-Phase 3  Digits and tracking    <- 3.1/3.2 parallel with Phase 1; 3.3 after Phase 2
-Phase 5  Optical sizing         <- deferred past v1
+scripts/fonts/
+  build_exposure_sans.py          # existing
+  knobs/                          # NEW: one module per knob
+  build_candidate.py              # NEW: knob spec -> binaries
+  render_specimens.py             # NEW: binaries -> PNG grids
+  gates.py                        # NEW: the nine hard gates
+  tournament.py                   # NEW: pair generation, judging, aggregation
 ```
 
-**Critical path:** rasterizer contract → specimen harness → tournament
-calibration → Phase 1 climb → Phase 2.
+**A candidate is a knob spec.** Its id is a short hash of the canonicalized
+JSON, so the same knobs always produce the same id and everything downstream —
+build directory, specimen grid, ballots — keys off it.
+
+```json
+{
+  "base": "inter-4.1",
+  "knobs": { "x_height": 0.527, "bar_weight": 0.965, "overshoot": 10 }
+}
+```
+
+## Part 3 — Stage A: the specimen harness
+
+**This is the first thing to build and the one with a real blocker.**
+
+### 3.1 The blocker
+
+`product/backend-headless/src/exposure_sans.rs` embeds its faces as
+compile-time constants:
+
+```rust
+const REGULAR_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Regular.ttf");
+const BOLD_BYTES: &[u8] = include_bytes!("../fonts/ExposureSans-Bold.ttf");
+```
+
+The rasterizer can therefore only render the two faces compiled into it. A
+harness that evaluates arbitrary candidates needs a path-loading variant.
+
+**Add a `dev-harness` cargo feature** that introduces a `FontSource` capable of
+loading from a path, leaving the `const` path and `EMBEDDED_BYTES` untouched so
+the stage0 payload and every existing golden hash are unaffected. The feature is
+off in all shipping builds. This is additive in exactly the way LLP 0157's rung-2
+work was, and for the same reason.
+
+### 3.2 The harness
+
+`render_specimens.py --candidate <id>` renders through the **shipping**
+rasterizer across:
+
+- size ladder: 12, 14, 16, 17, 20, 24, 32 px
+- both polarities: dark-on-light and light-on-dark
+- both weights: 400 and 700
+- every file in `fonts/exposure-sans/specimens/`
+
+Output to `fonts/exposure-sans/harness/<id>/`: one labeled grid for humans, one
+unlabeled grid for judging, and **individual tight crops per glyph-of-interest
+per size**. The crops matter — LLP 0160's judges work far better cropping and
+verifying iteratively than squinting at one enormous sheet, and a
+full-resolution image costs on the order of 4,800 visual tokens.
+
+Reuse the PPM→PNG conversion already in `scripts/render-rung2-text-samples.py`
+rather than adding an image dependency.
+
+**Determinism is a requirement, not a nicety:** two runs on the same candidate
+must produce byte-identical PNGs, or the tournament is comparing noise.
+
+### 3.3 Why this replaces the old validation
+
+Earlier revisions of this document validated through FreeType and PIL. The
+product ships a hand-written Rust scan converter. Tuning a font against a
+rasterizer we do not ship optimizes the wrong objective — this was a live defect,
+not a hypothetical.
+
+## Part 4 — Stage B: the gates
+
+`scripts/fonts/gates.py`, run before anything reaches a judge. The nine gates are
+specified in LLP 0160; the mechanics:
+
+| Gate | Implementation |
+|---|---|
+| Attribution | `name_table_report()` from `build_exposure_sans.py`, already written |
+| fontbakery | universal profile, no FAIL |
+| Interpolation | build every master pair; intermediate instances must compile |
+| Contour integrity | fontTools pens: no self-intersections, extrema on curve |
+| Stem consistency | σ/μ of vertical stem widths across lowercase, below threshold |
+| Min stem coverage | measured at 12px **through the shipping rasterizer** |
+| Tabular stability | shape the pairs in `build-config.json`, assert zero advance shift |
+| Coverage | glyph set matches upstream |
+| Vertical metrics | identical across all 9 weights |
+
+Wire into CI on any change under `fonts/` or `scripts/fonts/`. These are cheap
+and independently valuable — they catch regressions whether or not the
+tournament ever runs.
+
+## Part 5 — Stage C: the knob layer
+
+A knob is a deterministic transform over a UFO, applied between `glyphs2ufo` and
+`fontmake`. One module per knob in `scripts/fonts/knobs/`, uniform signature:
+
+```python
+def apply(ufo, value: float) -> None:
+    """Mutate `ufo` in place. Must be idempotent and order-declared."""
+```
+
+Build the first three end to end before adding the rest — three is enough to
+exercise the whole loop and surface the integration problems.
+
+**`x_height` + `bar_weight`.** The primary change and the one with a trap:
+scaling lowercase vertically at constant advance width thins horizontal strokes
+by ~3.5% while leaving vertical stems untouched, which lightens the face and
+corrupts its stress. The two knobs are applied together or not at all; the
+module should refuse to run alone.
+
+**`overshoot`.** Displace round extrema relative to a flat reference. Simple and
+independently verifiable — good second knob precisely because it isolates
+cleanly.
+
+**`aperture`.** Terminal displacement on `c e s a g`, then secondarily
+`r f t y`. This is what buys back the small-size legibility the x-height
+reduction costs.
+
+Gradients, when needed, come from finite differences — ~30 builds for a numeric
+gradient over 15 knobs, and a build is seconds. LLP 0160 explains why we do not
+need a differentiable rasterizer.
+
+## Part 6 — Stage D: the tournament
+
+`scripts/fonts/tournament.py`. Mechanics:
+
+**Pair generation.** Every candidate in the round against every other, plus the
+anchors — upstream Inter, SF, Helvetica, and one deliberately degraded
+candidate. Each pair is emitted twice, in both orders.
+
+**Ballots.** One JSON file per judgment in `tournament/round-NN/ballots/`,
+recording candidate ids, presentation order, judge, question, verdict, and the
+specimen crops shown. Ballots are the audit trail; the aggregate is derived.
+
+**Judges** per LLP 0160 § Judges: `claude-opus-5` primary, `claude-sonnet-5`
+secondary on every pair, `claude-opus-4-8` on a sampled subset for diversity,
+`claude-haiku-4-5` as a cheap pre-screen. Give each judge a crop tool rather
+than one giant grid.
+
+**Questions are decomposed and perceptual, never preference.** This is the load-
+bearing detail with the owner out of the per-round loop:
+
+- *"In which sample does the typeface call less attention to itself while
+  remaining easy to read?"*
+- *"In which does the word shape resolve faster at 14px?"*
+- *"Which has more even color across the paragraph?"*
+- *"In which do `c`, `e`, and `s` stay more open at 12px?"*
+
+Never *"which is more beautiful"* — that question optimizes toward attractive
+and away from correct.
+
+**Aggregation.** Bradley-Terry over the ballots. Report the order-disagreement
+rate alongside the ranking; a high rate means position bias, not a close call.
+
+**Rejection rules, applied automatically:**
+
+- loses to upstream Inter → rejected, regardless of rank
+- degraded anchor ranked above last by any judge → discard that judge's round
+- primary and secondary disagree on a pair the pre-screen called easy → flag the
+  question, not the pair
+
+**Calibrate before trusting** (LLP 0160 Stage D). The one piece of human
+judgment the loop needs is a fixed set of ~12 deliberately easy pairs Charlie
+rates once. Collect it before the first real round.
+
+## Part 7 — A worked round
+
+The first real round, start to finish. Everything else is this shape.
+
+**Knob:** `x_height` (with `bar_weight` compensation).
+**Ladder:** 0.5459, 0.541, 0.535, 0.527, 0.521 — five points spanning LLP 0092's
+target of 0.527. Note 0.5459 is upstream Inter's value, so it doubles as the
+regression anchor.
+
+```sh
+# 1. Write five candidate specs
+python3 scripts/fonts/make_ladder.py --knob x_height \
+    --values 0.5459,0.541,0.535,0.527,0.521 --out fonts/exposure-sans/candidates/
+
+# 2. Build each
+for spec in fonts/exposure-sans/candidates/xh-*.json; do
+    python3 scripts/fonts/build_candidate.py "$spec"
+done
+
+# 3. Gate each — failures never reach a judge
+python3 scripts/fonts/gates.py --candidates 'xh-*'
+
+# 4. Render through the shipping rasterizer
+python3 scripts/fonts/render_specimens.py --candidates 'xh-*'
+
+# 5. Judge
+python3 scripts/fonts/tournament.py --round 01 --candidates 'xh-*' --anchors all
+```
+
+**What to look at in the result.** Not the winner alone — the shape of the
+ranking. A clean monotonic ordering means the knob does what LLP 0092 predicts.
+A ranking that peaks in the middle and falls off at both ends is the expected
+and healthy result. A flat ranking means the knob does not matter at these sizes
+and the ladder should widen before concluding anything.
+
+**Then confirm on hardware.** The winner and its two neighbours go onto a
+Nothing or Pixel bench unit before the value is frozen. The harness models the
+rasterizer; the phone *is* the rasterizer.
+
+**If the winner is 0.5459 (upstream), the change is rejected.** That is the
+anchor doing its job, and it is a real possible outcome.
+
+## Part 8 — Freezing a decision
+
+Every frozen knob gets an entry in `fonts/exposure-sans/decisions.md`:
+
+```markdown
+## x_height = 0.527
+
+**Frozen:** 2026-08-20 · **Round:** 01 · **Candidate:** xh-527-a1b2c3
+
+Won a five-way ladder (0.5459 / 0.541 / 0.535 / 0.527 / 0.521) against
+upstream Inter, SF, and Helvetica anchors. Bradley-Terry margin over
+runner-up (0.535): 0.18. Order-disagreement rate 6%.
+
+Confirmed on N-SILVER at 12/14/16px, both polarities, 2026-08-21.
+
+Co-applied: bar_weight = 0.965 (mandatory compensation).
+Supersedes: LLP 0092 design-target table row "x-height / em".
+```
+
+Then update LLP 0092's design-target table to show the frozen value. **A knob
+whose decision is not written down is not frozen** — the record is what makes
+the typeface defensible later, and "the optimizer converged there" is not a
+design rationale.
+
+## Part 9 — Phase map
+
+The phases from earlier revisions, now expressed as knob order:
+
+| Phase | Knobs | Depends on |
+|---|---|---|
+| 0 — Foundations | none | rasterizer contract, harness, gates, grid module |
+| 1 — Proportions | `x_height`+`bar_weight`, `overshoot` | Phase 0 complete, tournament calibrated |
+| 2 — Apertures + crispness | `aperture`, `flat_tangent` | Phase 1 frozen |
+| 3 — Digits + tracking | tabular metrics, `tracking_curve` | 3.1/3.2 parallel with Phase 1; tracking after Phase 2 |
+| 4 — *(deleted)* | — | Personality budget is zero (LLP 0092); the absence is the decision |
+| 5 — Optical sizing | `opsz` axis | Deferred past v1; `tracking_curve` stands in |
+
+**Phase 0.4 is the one external dependency:** the compositor grid module that
+LLP 0092's grid-alignment goal needs. `build-config.json` assumes 4px
+provisionally. Confirm or replace it before Phase 1 freezes vertical metrics.
+
+## Part 10 — Release
+
+1. `python3 scripts/fonts/build_exposure_sans.py all` with frozen knob values in
+   `build-config.json`. Attribution check must pass for all 22 faces.
+2. Copy the two static instances into `product/backend-headless/fonts/`, verify
+   `OFL.txt` sits beside them, and update the byte counts in that directory's
+   README and in LLP 0157.
+3. `cargo test -p expose-backend-headless` — outline changes *will* move golden
+   hashes on the Exposure Sans path. Regenerate deliberately and review the
+   diffs; the 5x7 fixture path must stay byte-identical.
+4. Regenerate `docs/text-rasterization-samples/` and look at them.
+5. Owner acceptance on a real device (LLP 0160 § The owner's checkpoints).
+
+## When the loop stalls
+
+| Symptom | Reading |
+|---|---|
+| Ranking is flat across the whole ladder | Knob doesn't matter at these sizes. Widen the ladder; if still flat, drop the knob |
+| High order-disagreement rate | Position bias or a badly-posed question. Fix the question before trusting any result |
+| Winner keeps landing at a ladder endpoint | Range is wrong — extend it, and check the LLP 0092 bound was not arbitrary |
+| Everything loses to upstream Inter | The knob is harmful, or the harness is misrendering. Check the harness first |
+| Judges agree but the phone disagrees | Trust the phone. Then find out what the harness is modelling wrong |
 
 ## What "done" looks like for v1
 
-Phases 0 through 3: a font with its own name and honest credit, proportions that
-are ours rather than Inter's, apertures and rasterization tuned together for
-crispness at 12–14px, and digits that hold still in the status bar.
+Phases 0–3: a font with its own name and honest credit, proportions that are
+ours rather than Inter's, apertures and rasterization tuned together for
+crispness at 12–14px, digits that hold still in the status bar, and a
+`decisions.md` that explains every number.
 
 If Phase 2 or 3 slips, ship Phase 0+1 — the proportion change alone is the
 difference between a rename and a typeface. If Phase 1 slips, ship upstream
-Inter with correct attribution. It is a very good font, and shipping it is not
-a failure.
+Inter with correct attribution. It is a very good font, and shipping it is not a
+failure.

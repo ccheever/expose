@@ -84,6 +84,50 @@ this; the rasterizer must.
 
 **Verdict:** ladder narrowed to {0.5459, 0.541, 0.535}. Freeze deferred to a
 confirmation round (round 02) on held-out material with a valid degraded
-anchor. If round 02 confirms, x_height freezes at **0.541** with 0.535 the
-recorded fallback — a milder reduction than LLP 0092's 0.527 target, exactly
-the "back off rather than abandon" path its risk register anticipated.
+anchor.
+
+## Round 02 — x_height confirmation on held-out material — 2026-08-12
+
+**Setup.** {0.5459 upstream, 0.541, 0.535} + degraded-v2 (x_height 0.513
+straddling pixel rows, bar_weight 0, overshoot→0, tracking 0.95 — the new
+`tracking` knob added as the visibly-bad axis after round 01's instrument
+failure). 6 pairs × both orders = 12 presentations × 4 questions × 2 judges
+= 96 votes. Cells drawn from held-out material: notifications 12/14px,
+data-table 14px, system-ui 16px, long-form w700, plus core long-form 12/14px
+and clock-status 14px light. SF/Helvetica dropped per round-01 amendment.
+
+**Calibration: PASS.** Degraded-v2 ranked last for both judges (2–14 against
+every opponent — its two wins are `invisibility` votes for its "unremarkable"
+tighter set, within the design's tolerance); position bias 0.0% (0
+disagreements across 48 both-order pairs); judge agreement 75%. The
+attention-check instrument is now valid, and with it the round's authority
+to freeze.
+
+**Result: upstream sweeps.** xh5459 beat xh541 16–0 and xh535 16–0 — both
+judges, both orders, unanimously. Round 01's mild-reduction preference did
+not survive held-out material: specimen overfit, caught by exactly the
+hold-out mechanism LLP 0160 prescribes. One useful physical note from the
+Opus panel: the data-table (all-figures) cells are pixel-identical across
+ladder candidates — figures don't move under the lowercase-only transform —
+so that specimen carries no signal for this knob, by construction.
+
+**Verdict: x_height frozen at 0.5459 (upstream, change rejected).** Anchor
+rule applied. Full rationale and roadmap consequence in `../decisions.md`.
+
+## Overshoot — decided by measurement, not tournament — 2026-08-12
+
+Probes at 10 and 13 /1000 em (geometrically exact: o-top 1132→1138/1145)
+pixel-diffed against identity across the full harness. At 12–14px the
+LLP 0092 target (10/1000) alters ≤0.15% of pixels by ≤20/255 gray — below
+demonstrated judge discrimination; at 24–32px, ≤0.6% at ≤34 gray. Per
+LLP 0160 guard 3 (measured properties outrank votes), overshoot is frozen at
+upstream 6.8/1000 for v1 and deferred to the optical-sizing phase. A
+tournament at these deltas would have collected antialiasing noise.
+
+## Standing panel deviations
+
+- Diversity judge (`claude-opus-4-8` sampled subset) and `claude-haiku-4-5`
+  pre-screen from LLP 0160's panel were not used in rounds 01–02; the
+  two-judge panel plus both-orders and the degraded anchor carried the
+  hygiene load. Note for future rounds where margins are close.
+- Owner calibration set (LLP 0160 Stage D item 2): still uncollected.

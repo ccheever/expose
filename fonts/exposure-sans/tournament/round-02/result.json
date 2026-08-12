@@ -1,0 +1,39 @@
+{
+  "round": "round-02",
+  "n_votes": 96,
+  "ranking": [
+    "xh5459-602b40",
+    "xh541-028816",
+    "xh535-3c2ddf",
+    "degraded-fa0b44"
+  ],
+  "strengths": {
+    "xh5459-602b40": 0.8734,
+    "xh541-028816": 0.066803,
+    "xh535-3c2ddf": 0.047012,
+    "degraded-fa0b44": 0.012786
+  },
+  "log_strength_span": 4.224,
+  "position_bias": {
+    "pairs_seen_both_orders": 48,
+    "disagreements": 0,
+    "rate": 0.0
+  },
+  "judge_agreement": {
+    "compared": 24,
+    "agreed": 18,
+    "rate": 0.75
+  },
+  "pair_tally": {
+    "xh5459-602b40>xh535-3c2ddf": 16.0,
+    "xh5459-602b40>xh541-028816": 16.0,
+    "xh535-3c2ddf>degraded-fa0b44": 14.0,
+    "xh541-028816>degraded-fa0b44": 14.0,
+    "xh5459-602b40>degraded-fa0b44": 14.0,
+    "xh541-028816>xh535-3c2ddf": 10.0,
+    "xh535-3c2ddf>xh541-028816": 6.0,
+    "degraded-fa0b44>xh535-3c2ddf": 2.0,
+    "degraded-fa0b44>xh541-028816": 2.0,
+    "degraded-fa0b44>xh5459-602b40": 2.0
+  }
+}

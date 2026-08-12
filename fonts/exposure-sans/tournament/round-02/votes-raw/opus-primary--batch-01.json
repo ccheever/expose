@@ -1,0 +1,74 @@
+{
+  "pres-004": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In the 12px paragraph A's 'assorted labels' and 'assesses' clot into grainy lumps that snag the eye mid-line, while B's slightly larger x-height and wider round letters let lines 3 and 4 ('A screen full of assorted labels...', 'Scanning across senses and cases...') run straight through with nothing to notice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px 'successive' and 'assesses' in A collapse into a picket fence of near-identical strokes so I decode letter by letter, whereas in B the u-c-c-e and s-e-s-s-e alternation stays differentiated and the whole word registers at a glance; same effect in the 12px notification 'Calendar in 20 minutes'."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, A's 12px and 14px paragraphs show darker clots at 'the interface feels' and 'measured by how', while B holds a flatter, more uniform gray across the same regions (B's blurred-field CV is lower at every size and blur radius, including the w700 sample)."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px the 'e' in 'senses', the 'a' in 'and', and the 's' pairs in 'assesses' keep a visible light counter in B but silt up to mid-gray in A; enclosed counter area in the 12px paragraph is roughly 830 px across 98 counters for B versus 500 px across 81 for A."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading the 12px paragraph, B's 'assorted labels' and 'the interface' darken into lumps that interrupt the line, while A's marginally taller x-height and wider round letters keep 'Scanning across senses and cases' as plain text with nothing to notice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In the 12px line 'the eye assesses each successive access', B's 'assesses' and 'successive' read as an undifferentiated row of strokes while A keeps the s/e and c/c/e alternation legible, so the words come as units rather than letter by letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred to a squint, B's 12px and 14px paragraphs show darker word-clots at 'assorted labels', 'the interface' and 'measured', while A stays a more even gray; A's blurred-field CV is lower at every blur radius at 12px, 14px and 14px/w700."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px the 'e' in 'senses', the 'a' in 'and' and the 'c' in 'cases' hold clear light counters in A but nearly fill in B; measured enclosed counter area in the 12px paragraph is about 830 px (98 counters) for A against 500 px (81) for B."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "The two are all but identical; the tiebreak is that B's round-letter tops in 'Storage almost full' and 'one of' render as an even mid-gray so the o/e/a rings close cleanly, whereas A's top x-height row is paler and its round letters read a hair fainter than their own stems — a marginal call."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A's x-height top edge lands harder on the pixel grid (top row faint, next row nearly solid) and its ascenders stand slightly further above that band, so 'Typography is one of the quickest' and 'Build finished in 09:59' present a sharper upper word contour than B's softer two-row edge; the difference is very small."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted at 12px and 14px the two paragraphs are nearly indistinguishable, but A's paler x-height row leaves a faint light band through 'assorted labels' and 'senses and cases'; B's blurred texture measures marginally flatter at every blur radius and at all three sizes."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'almost', 'senses' and 'cases' at 12-14px B's a/e/s/c crowns are slightly more solid with marginally larger clear counters (14px counter area 1597 vs 1559 px, cleaner interiors), so the four letters stay distinguishable; margin is slight."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Near pixel-identical pair; A takes it because the round-letter tops in 'Storage almost full' and in 'one of' close as an even mid-gray ring, while B's paler x-height top row makes o/e/a read a shade fainter than their stems and slightly less settled — marginal."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B's x-height top edge is concentrated in one row rather than smeared over two, so the upper contour of 'Typography is one of the quickest' and 'Jamie sent 3 photos' is a touch sharper and its ascenders protrude slightly more, giving marginally cleaner word blobs at 12px."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Under a squint both 12px and 14px paragraphs look the same, but B's fainter x-line leaves a slight light band through 'assorted labels' and 'assesses each successive'; A's blurred texture measures marginally more uniform at every blur radius and size."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12-14px the a/e/s/c in 'almost', 'senses' and 'cases' hold slightly larger and cleaner counters in A (14px enclosed counter area 1597 px vs 1559 px for B, with marginally less ink inside them), keeping the four letters apart by a small margin."
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In A's 12px and 14px paragraphs the word spaces keep collapsing so that 'one of the', 'and numerals', 'the interface' and 'face is' fuse into single dark runs that make me stop and re-parse, while B holds those same joins apart and the six lines just read as text."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px B separates far more letter pairs cleanly (in the same paragraph 182 clear inter-letter gaps vs A's 135) and its word gaps run about 4px against A's 3px, so 'senses and cases' and 'each successive access' come up as whole words where A's turn into one continuous smear."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, A's line 2 goes distinctly darker across 'the interface feels trustworthy' and line 3 darker across 'of assorted labels also has' than their own left halves, while B's blurred field stays a flatter gray from left margin to right; the numeric evenness scores were nearly a tie, so this was decided on the squint."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's lowercase occupies one more pixel row at 12px, so the 'e' in 'senses' and 'eye' keeps two clear rows of aperture below the crossbar and the 'c' and 's' of 'cases' stay visibly open, whereas A's 'e' crossbar bleeds into the row beneath it and the 'c' aperture nearly closes."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's tighter fit repeatedly welds neighbouring words at 12px and 14px — 'one ofthe', 'andnumerals', 'theinterface', 'faceis' — and each collision snags the eye, while A sets the same lines with regular spacing that I read straight through without noticing the face."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A keeps 182 clearly separated letter pairs in the 12px paragraph against B's 135, and its word spaces measure about 4px to B's 3px, so 'quickest', 'assesses' and 'successive' resolve as single word images instead of the fused blobs B produces."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Under heavy blur B shows localised dark bars where words merge — the right half of 'the interface feels trustworthy' and the run 'of assorted labels also has' — against a lighter remainder, while A's grey is more consistent across each line; the windowed evenness numbers were essentially level so the squint decided it."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px A's x-height gets an extra pixel row, giving the 'e' of 'eye' and 'senses' two open rows under its crossbar and keeping the 'c', 'a' and 's' of 'cases' distinct, whereas in B the 'e' bar smears into the row below and the 'c' terminals close up."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's spacing collapses at the same places on every read — 'one of the', 'the interface', 'assorted labels also', 'face is' — so the paragraph keeps announcing its own tightness, while B's 12px and 14px settings stay rhythmically even and vanish into reading."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In the 12px paragraph B leaves 182 letter pairs with a genuinely blank column versus A's 135, and B's word gaps sit at 4px where A's sit at 3px with several dropping to 2px, so 'senses and cases' and 'communicates intent' read as discrete words in B and as runs in A."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Blurred hard, A's lines 2 and 3 are visibly heavier over 'the interface feels trustworthy' and 'of assorted labels also has' than over their own openings, whereas B modulates evenly word to word; A also carries more ink per line (coverage 0.149 vs 0.143) purely from crowding rather than stroke."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "B's 'e' in 'senses' and 'eye' keeps a clear open row between crossbar and lower terminal at 12px and its 'c', 'a', 's' in 'cases' hold larger counters, while A's 'e' has only one partly-clogged row of aperture and its 'c' reads close to an 'o'."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B fuses word pairs throughout the 12px and 14px paragraphs — 'ofthe' in line 1, 'andnumerals' and 'theinterface' in line 2, 'faceis' in the last line — and those collisions are the thing you notice; A sets the identical text with even spacing and nothing sticks out."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A holds 182 letter pairs apart with a blank column at 12px against B's 135, with word spaces around 4px rather than B's 3px, so 'quickest', 'assesses' and 'successive access' snap into whole-word shapes that B's crowding destroys."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "In the squint test B's second and third lines darken markedly over 'the interface feels trustworthy' and 'of assorted labels also has' while their left halves stay light, giving a two-tone line; A's blurred lines hold one steady grey across their whole width."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's lowercase gets an extra pixel row of x-height at 12px, so the 'e' of 'eye' and 'senses' shows two clear rows of aperture and the 'c', 'a' and 's' of 'cases' keep open counters, where B's 'e' bar bleeds downward and its 'c' and 's' pinch shut."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "base": "exposure-sans-variable@0f0b1c0d12a6",
+  "knobs": {
+    "aperture": null,
+    "bar_weight": null,
+    "overshoot": 10.0,
+    "tracking": null,
+    "x_height": null
+  }
+}

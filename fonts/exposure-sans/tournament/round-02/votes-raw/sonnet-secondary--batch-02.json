@@ -1,0 +1,74 @@
+{
+  "pres-008": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "On the last line, 'The success of a system face is measured by how easily it is forgotten,' B's strokes hold a slightly more uniform density than A's, so 'success' and 'measured' don't pick up the faint extra-dark clusters A shows there, making B read as flatter, quieter text."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Marginal: in 'Scanning across senses and cases' and 'assorted labels also has to read,' word outlines in B settle a hair faster, but at this size the two are close enough that the edge is small."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting at the paragraph, B shows a more even gray field with less row-to-row density swing than A, most noticeable comparing the 'Scanning across senses...' line against the 'success...measured' line."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'successive access,' the c/e/s counters in B look marginally less pinched than the same letters in A, though the gap is only about a pixel of antialiasing at 12-14px."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "On 'The success of a system face is measured by how easily it is forgotten,' A's ink sits more evenly across 'success' and 'measured' than B's, avoiding the slightly denser dark patches B shows at those words."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "Marginal: 'Scanning across senses and cases' and 'A screen full of assorted labels' resolve their word outlines a touch faster in A, though the two paragraphs are extremely close."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurring the paragraph mentally (squint test), A keeps a steadier gray value line to line than B, with less visible variance between the 'Scanning across senses' line and the 'success...measured' line."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'successive access,' the c/e/s apertures read as marginally more open in A than in B, a small but repeatable difference of roughly a pixel of edge softness."
+    }
+  },
+  "pres-010": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Across 'Nobody notices seconds passing until 9:59 becomes 10:00' and the final 'success...measured' line, B's stroke weight stays more level, so nothing pops out the way A's slightly heavier 'success' cluster does."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Marginal: in 'When the metrics, spacing, and numerals feel deliberate,' words in B cohere into recognizable blocks a touch quicker than in A, though the difference is subtle."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting at the block, B's paragraph shows less row-to-row density variation than A, particularly comparing the 'Typography is one of the quickest ways' line to the 'success...measured' line."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'successive access,' B's c and e counters look a shade more open than A's at 12-14px, a marginal but consistent edge."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Across 'Nobody notices seconds passing until 9:59 becomes 10:00' and the closing 'success...measured' line, A's weight stays more level than B's, which shows a slightly denser patch around 'success.'"
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "Marginal: in 'When the metrics, spacing, and numerals feel deliberate,' A's words cohere into shapes a touch faster than B's, though both are very close."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting at the paragraph, A holds a steadier gray value than B line to line, especially comparing the opening 'Typography is one of the quickest ways' line to the closing 'success...measured' line."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'successive access,' A's c and e counters read marginally more open than B's at 12-14px, a small but repeatable difference."
+    }
+  }
+}

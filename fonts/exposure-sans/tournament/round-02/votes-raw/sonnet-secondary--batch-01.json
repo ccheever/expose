@@ -1,0 +1,74 @@
+{
+  "pres-004": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In 'When the metrics, spacing, and numerals feel deliberate, the interface feels trustworthy,' B's slightly more generous, even word-spacing reads calmer and less clumped than A's tighter setting."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "Words like 'quickest', 'operating', and 'successive' hold together as tighter, more compact silhouettes in A, resolving as whole-word shapes faster than in B's slightly looser letterfit."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "On the line 'Scanning across senses and cases, the eye assesses each successive access,' B shows fewer dark clusters where adjacent strokes (e.g. the double s in 'assesses' and 'successive') sit close together; measured local ink-density variance is marginally lower in B."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "The 'a' and 'e' counters in 'measured', 'easily', and 'system' carry a touch more surrounding white space in B, keeping the apertures more clearly separated from neighboring strokes than in A's tighter fit."
+    }
+  },
+  "pres-005": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Across 'the interface feels trustworthy,' A's more relaxed, uniform word-spacing avoids the slightly denser clumping visible in B's tighter setting, so the line sits more calmly on the page."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B's tighter letterfit gives 'quickest', 'operating', and 'successive' more compact, unified outlines that register as whole words faster than A's airier spacing."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "On 'Scanning across senses and cases,' A's texture reads as a more even gray with fewer dark knots at letter junctions (e.g. 'assesses', 'successive') than B."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "Counters in 'a' and 'e' (as in 'measured', 'easily') sit with a bit more surrounding air in A, keeping them more distinguishable from neighboring strokes than in B's tighter setting."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "The two renderings are extremely close at 14px, but A's paragraph shows marginally more even line-to-line density than B, reading a fraction calmer overall; the edge is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px, in 'Nobody notices seconds passing until,' B carries a hair more stroke mass that gives the words a marginally firmer silhouette than A; the difference is close to the edge of visibility."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Measured local ink-density variance across the paragraph is marginally lower for A than B, a small but real edge toward a more even gray field."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In the 12px notification sample, the round counters in 'Nobody' and 'Storage' read fractionally more open in B than in A, though the difference is minute."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "The two settings are nearly indistinguishable at 14px, but B's paragraph shows marginally more even line-to-line density than A, reading a touch calmer; the edge is small."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px, in 'Nobody notices seconds passing until,' A carries a hair more stroke mass that gives the words a marginally firmer, faster-reading silhouette than B; the difference is close to the edge of visibility."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Measured local ink-density variance across the paragraph is marginally lower for B than A, a small but real edge toward a more even gray field."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In the 12px notification sample, the round counters in 'Nobody', 'Storage', and 'Calendar' read fractionally more open in A than in B, though the difference is minute."
+    }
+  }
+}

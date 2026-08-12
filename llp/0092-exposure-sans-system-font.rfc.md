@@ -5,7 +5,7 @@
 **Systems:** Typography, System UI, Compositor
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-04-10
-**Revised:** 2026-08-05
+**Revised:** 2026-08-12
 **Related:** LLP 0006, LLP 0058, LLP 0093, LLP 0094, LLP 0096, LLP 0157, LLP 0158, LLP 0159, LLP 0160
 
 ## Attribution
@@ -111,16 +111,25 @@ that makes it stop looking like a SaaS product.
 
 ### Design targets
 
-| Property | Current | Target | Rationale |
+*Revised 2026-08-12 after tournament rounds 01–02 (LLP 0096, evidence in
+`fonts/exposure-sans/decisions.md`). The proportion targets below were tested
+and did not survive contact with 12–16px through the shipping rasterizer:
+every x-height reduction lost to upstream on held-out material once the
+tournament was calibrated, and the judges' evidence shows sub-pixel grid
+alignment dominating proportion at UI sizes. The proportion direction is
+parked, not disproven — re-test only after rasterizer vertical grid fitting
+lands.*
+
+| Property | Current | Target | Status / rationale |
 |---|---|---|---|
-| x-height / em | 0.5459 | **0.527** | Calmer color, better word shapes; stays well above SF's 0.508 so small-size legibility is preserved |
-| cap height / em | 0.7275 | **hold** | Ascender clearance comes from the x-height drop |
-| x / cap | 0.750 | **0.724** | Lands in the Arial/SF band |
-| `l`-to-x gap | 0.182 | **0.198** | Follows from the above; restores word-shape legibility |
-| `o` overshoot | 6.8/1000 | **10/1000** | Rounds currently sit optically small, most visible at title sizes |
+| x-height / em | 0.5459 | **0.5459 (hold)** | **Frozen 2026-08-12, reduction rejected.** Former target 0.527 lost 0–16 to upstream in round 01; the 0.541/0.535 mild reductions won on in-set material but lost 0–16 on held-out material in calibrated round 02. Anchor rule applied |
+| cap height / em | 0.7275 | **hold** | Unchanged |
+| x / cap | 0.750 | **hold** | Follows x-height freeze |
+| `l`-to-x gap | 0.182 | **hold** | Follows x-height freeze; the word-shape benefit was real at 12–14px in round 01 but cannot beat upstream pre-grid-fitting |
+| `o` overshoot | 6.8/1000 | **6.8/1000 (hold)** | **Frozen 2026-08-12 by measurement:** the 10/1000 target alters ≤0.15% of pixels at 12–14px — sub-perceptual through the shipping rasterizer. Deferred to the `opsz` phase |
 | Descender (`p`) | −0.2041 | **hold** | Already between SF and Helvetica |
-| Apertures on `c e s a g` | Inter default | **opened** | Buys back the legibility the x-height drop costs |
-| Flat tangent at round extrema | Inter default | **extended** | The crispness lever; see below |
+| Apertures on `c e s a g` | Inter default | **opened** | Untested — the most promising remaining knob: both rounds' judges repeatedly cited 12px counter/aperture closure as the discriminating defect |
+| Flat tangent at round extrema | Inter default | **extended** | Untested; the crispness lever, see below |
 
 The honest trade: lowering the x-height costs small-size legibility, which is
 exactly what the old Phase 3 wanted to increase. The resolution is to **buy
@@ -211,9 +220,14 @@ propose:
 2. **Optimizing toward a model's preference regresses to a generic mean.**
    Mitigated by anchor candidates (upstream Inter, SF, Helvetica) in every
    tournament round: a change that loses to plain Inter is not shipped.
-3. **x-height reduction may not survive contact with 12px.** If apertures do not
-   recover the loss on real hardware, back off toward 0.535 rather than
-   abandoning the change. The direction is more important than the magnitude.
+3. **x-height reduction may not survive contact with 12px.** *Resolved
+   2026-08-12: it did not.* Rounds 01–02 (LLP 0096) tested 0.541→0.521; even
+   the mildest reduction lost 0–16 to upstream on held-out material once the
+   tournament was calibrated. The empirical mechanism: at UI sizes through
+   our unhinted rasterizer, sub-pixel proportion changes mostly re-roll
+   pixel-grid alignment of the x-line — grid fitting (rasterizer work, item
+   1 of the crispness list above) gates any proportion change. Re-test after
+   it lands.
 4. **Maintenance against upstream.** Keeping modifications as a parametric
    transform stack over Inter's masters (LLP 0160) rather than a hard fork keeps
    upstream improvements mergeable.

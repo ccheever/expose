@@ -1,0 +1,74 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the 'operating system communicates' and 'Nobody notices seconds passing' lines, A's slightly denser default setting reads as plain unremarkable body text, while B's extra inter-letter air is just perceptible enough to notice as a spacing choice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In line 4, 'assesses' and 'successive' resolve as clean whole-word blocks in B because the doubled s/c strokes have a hair more room; in A those same letter pairs sit close enough to blur together on first glance."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting at the full paragraph, B holds a more uniform gray line to line, while A shows small darker clumps where stems bunch, e.g. the 'mm' in 'communicates' and 'nn' in 'Scanning'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In the bold sample, the a/e/s counters in 'cases', 'assesses', and 'access' stay rounder and more separated in B; A's equivalents are pinched slightly tighter at the same stroke weight."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Across 'operating system communicates' and 'Nobody notices seconds passing', B sits at a denser, more ordinary density that disappears into reading, while A's extra letter-air is just barely noticeable as a deliberate spacing choice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'assesses' and 'successive' in line 4 read as unified word-shapes in A because the doubled s/c pairs have a touch more breathing room; in B those pairs sit close enough to momentarily merge."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting across the paragraph, A keeps a steadier gray line to line, whereas B shows small dark knots where stems bunch, e.g. 'mm' in 'communicates' and 'nn' in 'Scanning'."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In the bold sample, the a/e/s counters in 'cases', 'assesses', and 'access' stay rounder and more distinct in A; B's versions of the same letters are slightly more closed at equal stroke weight."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In 'operating system communicates' and 'Nobody notices seconds passing', A's tighter, more conventional setting reads as plain text with nothing to notice, while B's looser fit draws a sliver more attention to its own spacing."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "'assesses' and 'successive' in line 4 form clearer whole-word silhouettes in B thanks to a bit more air between the repeated s/c strokes; in A they sit tight enough to require closer letter-by-letter reading."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "On the full paragraph, B's gray value stays more even line to line, while A shows small local dark spots around stem clusters like 'mm' in 'communicates' and 'nn' in 'Scanning'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In the bold line, the counters of 'cases', 'assesses', and 'access' stay rounder and more open in B than in A's slightly more pinched equivalents at the same weight."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In 'operating system communicates' and 'Nobody notices seconds passing', B's tighter, more conventional setting disappears into plain text, while A's looser fit is just barely noticeable as its own spacing decision."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'assesses' and 'successive' form cleaner whole-word shapes in A because the repeated s/c strokes get a bit more room; in B those same letter pairs sit tighter and read more letter-by-letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Across the paragraph, A holds a more even gray value line to line, while B shows faint local dark clumps around stem pairs such as 'mm' in 'communicates' and 'nn' in 'Scanning'."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In the bold sample, the counters of 'cases', 'assesses', and 'access' stay rounder and more open in A, while B's versions are slightly more closed at the same stroke weight."
+    }
+  }
+}

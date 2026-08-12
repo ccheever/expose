@@ -1,0 +1,74 @@
+{
+  "pres-008": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading the 12px and 14px paragraphs straight through, A's letter interiors in 'assorted labels', 'calm surface' and 'successive access' hold a mid-gray fill that turns the a/e/s into faint dark specks and keeps pulling attention back onto the letterforms, whereas the same lines in B pass as plain text."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px 'quickest', 'trustworthy' and 'surface' arrive as whole shapes in B, whose lowercase band stands a fraction taller while ascenders and descenders sit unchanged; in A the shallower x-height band made 'screen' and 'senses' resolve r/n and c/e one letter at a time."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted (blurred) at every radius, B's block settles to a flatter gray, while A repeats a darker seam along the top arcs of every line ('one of the', 'the eye assesses') plus greyer counters, so the field reads spotty."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "Magnified on 'of the q' at 14px, B's 'e' keeps a clearly taller, lighter gap between top arc and crossbar and the 'o'/'q' bowls hold visible white, while A's same counters close down to a thin mid-gray sliver; the 'c's in 'successive access' show the same split."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's 14px paragraph read straight through, but in B the interiors of 'assesses', 'successive' and 'calm surface' carry extra gray so the e/a/s register as faint blots that repeatedly drag the eye back down to the letters."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'quickest', 'deliberate' and 'forgotten' snap in as units at 12px in A, whose lowercase stands a touch taller with extenders unchanged; B's 'senses' and 'assesses' flatten toward an even row I had to spell out."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred at 12px, 14px and w700, A's paragraph is the flatter gray; B repeats a darker band at the x-height line of every row ('one of the', 'the eye assesses') and holds greyer counters, reading patchier."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 14px in 'of the quickest', A's 'e' keeps an open counter and the 'o' and 'q' bowls stay clear, while in B the 'e' aperture and the 'c' in 'success' silt up to mid-gray."
+    }
+  },
+  "pres-010": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Close, but B: in 12px 'assorted labels' and 14px 'successive access' the a/c/e interiors are a shade cleaner in B so nothing in the line registers as grit, while A's are slightly muddier; the margin here is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B by a small margin - its lowercase band sits a fraction taller in 'quickest' and 'surface' at 12px while the ascenders hold their height, so word outlines fill in sooner; A's 'screen' and 'senses' needed one more beat."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Blurred at every radius on both the 12px and 14px paragraphs, B is the flatter gray; A carries slightly more ink along the top arcs of 'one of the' and inside the counters, which shows as a faint stripe on each line."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'of the' at 14px B's 'e' counter is visibly lighter and the 'o' bowl a touch clearer, where A's 'e' aperture and the 'c's of 'successive access' come nearer to closing - marginal, but the same way on every line."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A, narrowly - B's 'calm surface' and 'successive access' keep a little more gray inside a/c/e/s which reads as slight grit on the line, while A's rows pass as text and ask nothing."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px 'quickest', 'trustworthy' and 'assorted' come in as shapes in A, whose lowercase is slightly taller with extenders unchanged; in B the same words sat a hair flatter and I found myself reading into them."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "A's paragraph blurs to the more even gray at 12px, 14px and w700 alike; B shows a marginally darker line along the x-height tops of 'one of the' and 'the eye assesses'."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "The 'e' in 'of the' and the 'c's in 'access' hold a clearer counter in A at 14px, while B's equivalents run one step greyer - a small difference but repeatable across all six lines."
+    }
+  }
+}
