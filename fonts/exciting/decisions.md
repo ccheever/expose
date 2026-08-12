@@ -190,3 +190,31 @@ verified by the Opus reviewer loop:
   (CAP*0.40..0.60) with a flat vertical face at W*0.22.
 - **A**: apex overlap widened to ±0.30 DIAG so solid mass sits above the
   counter (owner: "no height above the hole").
+
+## v5 constructions: diagonal-spine s/S, pinched-waist 3 — 2026-08-12 (owner round 3)
+
+Owner: the aligned-ring s/S "has a rectangle in the middle creating sharp
+edges". The rectangle is structural — a horizontal waist band always reads
+as a slab — so the ring construction is retired for s/S entirely.
+
+- **s / S**: three strokes — an upper hook (left wall rising into the top
+  arm, right terminal), a falling diagonal spine at ~23-27° (0.7 weight lc /
+  0.8 UC), and a lower hook (right wall descending into the bottom arm, left
+  terminal). Spine ends bury mid-wall; each wall ends where its cap plane
+  lands flush inside the spine edge (upper wall stops at 0.60 of the body
+  height, lower starts at 0.40), leaving a ~4px blunt chamfer at each join
+  — the family join, per reviewer, "undetectable by 48px". Wedge counters
+  are point-symmetric; reviewer confirms "reads as S and never Z" at
+  120/48/24.
+- **three**: reverted to the ring silhouette (the stroke rebuild read as a
+  backwards E — reviewer regression call), with the middle protrusion
+  removed outright: one full-height left cut (x < W*0.40, CAP*0.20–0.80)
+  leaves a dead-flat vertical waist face. "Cleanest version yet."
+- **g**: tail weight 0.75 → 0.85 (owner: too skinny), re-centered flush.
+- **two**: diagonal start pulled right (+0.02) — right-edge facet 4.5 →
+  1.9px. **four**: diagonal foot at x 0.12 — the bar's nose reads deliberate.
+  **seven**: full-height clip cut at the bar's right face (z idiom) — the
+  joint is one crisp corner.
+- Owner musing recorded, no change made: t's abrupt bottom-right angle —
+  currently consistent with the blunt-terminal family language; designer-
+  stage question.

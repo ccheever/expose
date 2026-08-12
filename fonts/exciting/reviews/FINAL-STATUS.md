@@ -95,3 +95,32 @@ Build `full-v4`, all hard gates pass.
   24px but tighter than before.
 - **7**: bar overhangs the diagonal's outer edge ~4px at bottom-right —
   reads as a blocky corner.
+
+---
+
+# v5 round — owner review of v4 (2026-08-12)
+
+Owner items: g tail too skinny; s/S "rectangle in the middle"; 2 rough
+edges; 3 middle odd; 4 left-middle corner; 7 joint. All fixed and verified
+to sign-off (three reviewer panels, two iterations each on s/S and 3).
+Build `full-v5`, all hard gates pass.
+
+- **s/S**: new diagonal-spine construction (see decisions.md). Signed off:
+  "reads as S and never Z", point-symmetric wedges, monotone profiles.
+- **g**: tail 0.85 weight; right silhouette still single-peak monotone.
+- **3**: ring silhouette with pinched waist, no protrusion — signed off as
+  the cleanest version yet (the interim stroke rebuild read as backwards E
+  and was reverted on reviewer verdict).
+- **2/4/7**: facet 1.9px, deliberate bar nose, one-corner joint.
+
+## Designer-stage notes added this round
+
+- **S**: ink density 0.557 vs A 0.591 / G 0.616 — runs ~10% light beside
+  neighbors (was 73% dark in v4's ring S; the pendulum swung). Cap-height
+  flat sits ~17px right of center, baseline flat ~18px left — slight lean.
+- **s**: more diagonal in flavor than the strictly orthogonal a/n/i/w —
+  family-fit call.
+- **s/S**: ~4px blunt chamfers at wall/spine joins (flush numbers recorded
+  if the designer wants them truly swept).
+- **g**: descender channel 7px at 120px (0.44× stroke) — unchanged at 24px.
+- **t**: owner musing about the abrupt bottom-right angle — open question.

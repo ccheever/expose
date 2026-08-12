@@ -48,7 +48,7 @@
       "kind": "diagonal",
       "path": [
         [
-          "W - SW/2",
+          "W - SW/2 + 0.02",
           "CAP * 0.74"
         ],
         [

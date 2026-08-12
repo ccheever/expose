@@ -6,85 +6,59 @@
     "left": "open",
     "right": "open"
   },
-  "rings": [
-    {
-      "kind": "ring",
-      "center": [
-        "W/2",
-        "CAP + OS - 0.230"
-      ],
-      "rx": "W/2",
-      "ry": "0.230",
-      "counter_rx": "W/2 - 0.185",
-      "counter_ry": "0.055"
-    },
-    {
-      "kind": "ring",
-      "center": [
-        "W/2",
-        "0.230 - OS"
-      ],
-      "rx": "W/2",
-      "ry": "0.230",
-      "counter_rx": "W/2 - 0.185",
-      "counter_ry": "0.055"
-    }
-  ],
-  "cuts": [
-    {
-      "polygon": [
-        [
-          "W * 0.44",
-          "CAP * 0.624"
-        ],
-        [
-          "W + 0.05",
-          "CAP * 0.624"
-        ],
-        [
-          "W + 0.05",
-          "CAP * 0.776"
-        ],
-        [
-          "W * 0.44",
-          "CAP * 0.776"
-        ]
-      ]
-    },
-    {
-      "polygon": [
-        [
-          "-0.05",
-          "CAP * 0.224"
-        ],
-        [
-          "W * 0.56",
-          "CAP * 0.224"
-        ],
-        [
-          "W * 0.56",
-          "CAP * 0.376"
-        ],
-        [
-          "-0.05",
-          "CAP * 0.376"
-        ]
-      ]
-    }
-  ],
   "strokes": [
     {
-      "kind": "bar",
-      "width_scale": 1.07,
+      "kind": "hook",
+      "curve": "superellipse",
+      "apex": "end",
       "path": [
         [
-          "0.012",
-          "CAP/2"
+          "SW/2",
+          "CAP * 0.60"
         ],
         [
-          "W - 0.012",
-          "CAP/2"
+          "W - 0.02",
+          "CAP + OS - BAR/2"
         ]
+      ],
+      "junction": [
+        "start"
+      ]
+    },
+    {
+      "kind": "diagonal",
+      "width_scale": 0.8,
+      "path": [
+        [
+          "SW/2",
+          "CAP * 0.62"
+        ],
+        [
+          "W - SW/2",
+          "CAP * 0.38"
+        ]
+      ],
+      "junction": [
+        "start",
+        "end"
+      ]
+    },
+    {
+      "kind": "hook",
+      "curve": "superellipse",
+      "apex": "end",
+      "path": [
+        [
+          "W - SW/2",
+          "CAP * 0.40"
+        ],
+        [
+          "0.02",
+          "BAR/2 - OS"
+        ]
+      ],
+      "junction": [
+        "start"
       ]
     }
   ]

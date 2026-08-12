@@ -9,10 +9,16 @@
   "strokes": [
     {
       "kind": "hook",
-      "width_scale": 0.75,
+      "width_scale": 0.85,
       "path": [
-        ["W - SW * 0.375", "XH * 0.5"],
-        ["W * 0.14", "DESC - OS + BAR * 0.375"]
+        [
+          "W - SW * 0.425",
+          "XH * 0.5"
+        ],
+        [
+          "W * 0.14",
+          "DESC - OS + BAR * 0.425"
+        ]
       ],
       "curve": "superellipse",
       "apex": "end"
@@ -21,7 +27,10 @@
   "rings": [
     {
       "kind": "ring",
-      "center": ["W/2", "XH/2"],
+      "center": [
+        "W/2",
+        "XH/2"
+      ],
       "rx": "W/2",
       "ry": "XH/2 + OS",
       "counter_scale": 0.97
