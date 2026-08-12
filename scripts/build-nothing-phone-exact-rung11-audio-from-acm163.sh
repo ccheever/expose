@@ -32,24 +32,36 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
-EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-201"
+EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-202"
 
-# The ordered AudioReach DLKM chain appended after the inherited closure. smp2p
-# and smp2p_sleepstate are inserted ahead of qcom_q6v5.ko so the PAS driver can
-# hand-shake and boot the ADSP at probe. Order follows the vendor load sequence.
+# The COMPLETE AudioReach DLKM closure appended after the inherited closure, in
+# the vendor's own modules.load order (2603231635 vendor_dlkm). Phase 1a proved
+# a hand-picked subset leaves machine_dlkm unable to resolve codec/amp symbols
+# (wsa883x/wsa884x/wcd939x, and wcd9378 itself failed), so no card registered.
+# This stages the full transitive closure the machine + codec + macro drivers
+# link against (all wsa88{3,4}x, wcd93{8,9}x incl. _slave, wcd9378 + _slave,
+# every lpass_cdc_*_macro, mbhc, wcd9xxx, swr_dmic/haptics, pinctrl_lpi, etc).
+# finit_module needs every undefined symbol present, so completeness (not just
+# order) is the requirement; multi-pass loading resolves the ordering. smp2p +
+# smp2p_sleepstate are inserted ahead of qcom_q6v5.ko so the PAS driver can
+# hand-shake and boot the ADSP at probe.
 AUDIO_DLKM_APPEND=(
-    gpr_dlkm.ko spf_core_dlkm.ko audio_pkt_dlkm.ko audio_prm_dlkm.ko
-    q6_dlkm.ko q6_notifier_dlkm.ko q6_pdr_dlkm.ko pdr_interface.ko
-    snd_event_dlkm.ko adsp_loader_dlkm.ko swr_dlkm.ko swr_ctrl_dlkm.ko
-    lpass_cdc_dlkm.ko lpass_cdc_rx_macro_dlkm.ko lpass_cdc_wsa_macro_dlkm.ko
-    lpass_cdc_wsa2_macro_dlkm.ko lpass_cdc_va_macro_dlkm.ko
-    lpass_cdc_tx_macro_dlkm.ko wcd_core_dlkm.ko wcd9378_slave_dlkm.ko
-    wcd9378_dlkm.ko aw882xx_dlkm.ko stub_dlkm.ko machine_dlkm.ko
+    pdr_interface.ko q6_notifier_dlkm.ko spf_core_dlkm.ko audpkt_ion_dlkm.ko
+    gpr_dlkm.ko audio_pkt_dlkm.ko q6_dlkm.ko adsp_loader_dlkm.ko
+    audio_prm_dlkm.ko q6_pdr_dlkm.ko pinctrl_lpi_dlkm.ko swr_dlkm.ko
+    swr_ctrl_dlkm.ko snd_event_dlkm.ko wcd_core_dlkm.ko mbhc_dlkm.ko
+    wcd9xxx_dlkm.ko stub_dlkm.ko machine_dlkm.ko swr_dmic_dlkm.ko
+    swr_haptics_dlkm.ko hdmi_dlkm.ko lpass_cdc_wsa2_macro_dlkm.ko
+    lpass_cdc_wsa_macro_dlkm.ko lpass_cdc_va_macro_dlkm.ko
+    lpass_cdc_rx_macro_dlkm.ko lpass_cdc_tx_macro_dlkm.ko lpass_cdc_dlkm.ko
+    wsa884x_dlkm.ko wsa883x_dlkm.ko wcd938x_dlkm.ko wcd938x_slave_dlkm.ko
+    wcd939x_dlkm.ko wcd939x_slave_dlkm.ko wcd9378_dlkm.ko wcd9378_slave_dlkm.ko
+    lpass_bt_swr_dlkm.ko qmp_dlkm.ko tfa98xx_dlkm.ko aw882xx_dlkm.ko
 )
 SMP2P_INSERT=( smp2p.ko smp2p_sleepstate.ko )
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-201}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-202}"
 AUDIO_STAGE="${AUDIO_STAGE:-/home/ccheever/expose-audio-stage}"
 TINYALSA_DIR="${TINYALSA_DIR:-/home/ccheever/tinyalsa-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
@@ -133,7 +145,7 @@ git -C "$REPO_ROOT" show \
     -DEXPOSE_ENABLE_STAGE0_PMSG_EVIDENCE=1 \
     -DEXPOSE_ENABLE_STAGE0_EXPLICIT_DEV=1 \
     -DEXPOSE_ENABLE_STAGE0_LOAD_VENDOR_MODULES=1 \
-    -DEXPOSE_MODULE_LOAD_PASSES=4 \
+    -DEXPOSE_MODULE_LOAD_PASSES=6 \
     '-DEXPOSE_EXTRA_MODULE_BASE_DIR="/expose-extra-modules"' \
     -DEXPOSE_ENABLE_STAGE0_STORAGE_PROBE=1 \
     -DEXPOSE_ENABLE_STAGE0_CONTROL_PLANE=1 \

@@ -1,7 +1,8 @@
-# Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate (module-symbol closure blocker)
+# Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
-Status: Open
+Status: Open (Phase 1a module-symbol blocker RESOLVED in 1b; now blocked on LPASS audio clock providers)
 Opened: 2026-08-12
+Updated: 2026-08-12 (Phase 1b)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -72,6 +73,62 @@ Full unique missing-symbol set is in the run's `acm.log`
    but is silent because the DSP graph is authored from userspace.
 3. Only after that, if silent, Phase 3 is the AudioReach userspace + ACDB blob
    (AGM/PAL/GSL) — a much larger vendor-userspace port.
+
+## Phase 1b (2026-08-12) — complete module closure; blocker moved to LPASS clocks
+
+Image `...-202`, boot.img sha256
+`a7f05621143b1932c8d22eb7f95b54ec5ca4c8b7080a6a6e18e96c663b54311e`. Staged the
+COMPLETE vendor `modules.load` audio closure (42 modules incl. `pdr_interface`,
+`audpkt_ion`, `pinctrl_lpi`, `mbhc`, `wcd9xxx`, `swr_dmic/haptics`,
+`wsa883x/884x`, `wcd938x(+slave)`, `wcd939x(+slave)`, `wcd9378(+slave)`,
+`lpass_bt_swr`, `tfa98xx`, all `lpass_cdc_*_macro`, …) in vendor order, 6 passes.
+Also fixed the Phase-1a log-capture gap: tinymix/tinyplay stdout+stderr now
+stream to the ACM log directly from the verb (`event=payload_tool_output`),
+independent of the 2048-byte `read-file-chunks` cap that swallowed them before.
+
+Results:
+
+1. **Module-symbol completeness SOLVED.** All 42 modules load (every `mod_*`
+   present, including `machine_dlkm`); the Phase-1a `Unknown symbol` cascade
+   resolves across passes. The Awinic `aw882xx` amp even probes on i2c
+   (`aw_dev_parse_sound_channel_dt` on 6-0034/6-0035). GPR↔ADSP is up
+   (`Adding GPR dev: gprsvc:spf_core:2:3`).
+2. **Card still does NOT enumerate.** `/proc/asound/cards` = "no soundcards",
+   `/dev/snd` absent. tinyplay `-D0 -d{0,1,2,3}` all exit status=1:
+   "cannot open device (N) for card (0): No such file or directory".
+3. **Exact blocker (named).** The AudioReach card-registration path advances:
+   ALSA core inits, then `spf_core_add_child_devices: enumarate machine driver`
+   (on AudioReach the machine platform device is created by `spf_core`, not a
+   plain DT match). It then fails on FOUR device links to LPASS audio
+   clock-provider supplier devices, so `snd_soc_register_card` is never reached:
+     - `spf-core-platform … Failed to create device link with soc:bt_swr_mclk_clk`
+     - `… soc:bt_swr_mclk_clk_2x`
+     - `… soc:wsa_core_clk`
+     - `… soc:wsa_core_tx_clk`
+   No `snd_soc`/ASoC/`register_card`/EPROBE_DEFER messages appear at all — the
+   machine card probe never completes because these clock supplier devices are
+   not registered.
+
+So the blocker has moved one layer down the stack: from "module-symbol
+completeness" (solved) to "the LPASS audio clock providers the machine driver's
+spf_core enumeration depends on are absent." This is NOT yet the ACDB/graph
+question — the card must register first.
+
+### Phase 1c / next
+
+1. Register the four missing clock suppliers `soc:bt_swr_mclk_clk`,
+   `soc:bt_swr_mclk_clk_2x`, `soc:wsa_core_clk`, `soc:wsa_core_tx_clk`. These are
+   LPASS audio clocks. Determine their provider: likely the Q6 audio clock path
+   (`audio_prm`/q6prm registers LPASS core clocks once the ADSP APM is ready —
+   note the transient `adsp_loader_dlkm: Unknown symbol spf_core_is_apm_ready`),
+   and/or a LPASS/soundwire-mclk clock-controller DT node the acm-163 DTB may
+   lack or that has no bound driver. Next probe should dump on-device:
+   `/proc/device-tree/soc` audio clock nodes, `/sys/bus/platform/drivers` for the
+   LPASS audio clock-controller + its unbound devices, `/sys/kernel/debug/clk`
+   for the `*_swr_mclk`/`wsa_core*` clocks, and `/sys/bus/soundwire` enumeration.
+2. Once those clocks register and `snd_soc_register_card` fires (card enumerates,
+   `/dev/snd` + `/proc/asound/pcm` populate), the ORIGINAL ACDB/graph question
+   finally becomes testable via bare `tinyplay` to the speaker FE.
 
 ## Reusable artifacts (committed)
 

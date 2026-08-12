@@ -5885,6 +5885,49 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
 // marker with the child outcome. Tool paths are fixed literals so a recipe
 // cannot turn these into a general exec primitive. A nonzero child exit is an
 // informative probe result, never a payload abort.
+// Stream a captured tool-output file to the ACM/stage0 log in <=120-byte
+// pieces so tinymix/tinyplay stdout+stderr always reach the host log
+// regardless of the MAX_IO_BYTES cap that bounds read-file-chunks.
+static void emit_tool_output_to_acm(const char *label, const char *path) {
+    unsigned char buffer[512];
+    char text[513];
+    ssize_t n;
+    size_t idx = 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+
+    if (fd < 0) {
+        payload_acm_markerf("event=payload_tool_output label=%s result=open_failed errno=%d",
+            label, errno);
+        return;
+    }
+    while ((n = read(fd, buffer, sizeof(buffer))) > 0) {
+        size_t off = 0;
+
+        memcpy(text, buffer, (size_t)n);
+        sanitize_text(text, n);
+        while (off < (size_t)n) {
+            char piece[121];
+            size_t take = (size_t)n - off;
+
+            if (take > 120) {
+                take = 120;
+            }
+            memcpy(piece, text + off, take);
+            piece[take] = '\0';
+            payload_acm_markerf("event=payload_tool_output label=%s idx=%zu data=%s",
+                label, idx, piece);
+            kmsgf("event=payload_tool_output label=%s idx=%zu data=%s",
+                label, idx, piece);
+            idx++;
+            off += take;
+        }
+    }
+    (void)close(fd);
+    if (idx == 0) {
+        payload_acm_markerf("event=payload_tool_output label=%s result=empty", label);
+    }
+}
+
 static int cmd_run_tinymix(int line_number, char **argv) {
     static const char tinymix[] = "/expose-tinymix";
     const char *label = argv[0];
@@ -5912,6 +5955,7 @@ static int cmd_run_tinymix(int line_number, char **argv) {
         outcome.timed_out, rc);
     payload_acm_markerf("event=payload_tinymix_result label=%s status=%d signal=%d timed_out=%d",
         label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
     return 0;
 }
 
@@ -5942,6 +5986,7 @@ static int cmd_run_tinyplay(int line_number, char **argv) {
     payload_acm_markerf("event=payload_tinyplay_result label=%s card=%s device=%s status=%d signal=%d timed_out=%d",
         label, card, device, outcome.status, outcome.signal_number,
         outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
     return 0;
 }
 
