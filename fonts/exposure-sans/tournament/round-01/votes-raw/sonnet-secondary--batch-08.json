@@ -1,0 +1,32 @@
+{
+  "pres-040": {
+    "invisibility": {"winner": "B", "evidence": "In both paragraphs the text reads calmly, but A's s and e apertures pinch slightly tighter (visible in 'assesses' and 'successive'), giving those words a faint clotted look that B avoids by staying open."},
+    "wordshape": {"winner": "B", "evidence": "Words like 'system', 'senses', and 'spacing' hold clearer internal counters in B, letting the eye grab the whole word shape rather than resolving the s/e letter by letter as in A."},
+    "color": {"winner": "B", "evidence": "Squinting the full paragraph, B renders a slightly more uniform gray; A shows marginally denser flecks where s and e counters close up more, e.g. in 'assesses' and 'successive'."},
+    "openness": {"winner": "B", "evidence": "At 24px and still visible at 12px, the s in 'assesses'/'senses' and the a in 'ways' show a distinctly wider aperture in B, while A's terminals curl further in toward closing the counter."}
+  },
+  "pres-041": {
+    "invisibility": {"winner": "A", "evidence": "A's s and e apertures stay open (see 'assesses' and 'successive') while B's pinch slightly tighter, giving B's paragraph a faint clotted look at those letters that A avoids."},
+    "wordshape": {"winner": "A", "evidence": "Words like 'system', 'senses', and 'spacing' hold clearer internal counters in A, letting the eye grab the whole word shape rather than resolving the s/e letter by letter as in B."},
+    "color": {"winner": "A", "evidence": "Squinting the full paragraph, A renders a slightly more uniform gray; B shows marginally denser flecks where s and e counters close up more, e.g. in 'assesses' and 'successive'."},
+    "openness": {"winner": "A", "evidence": "At 24px and still visible at 12px, the s in 'assesses'/'senses' and the a in 'ways' show a distinctly wider aperture in A, while B's terminals curl further in toward closing the counter."}
+  },
+  "pres-042": {
+    "invisibility": {"winner": "B", "evidence": "B's s and e counters in 'assesses', 'senses', and 'seconds' stay open and calm, whereas A's pinch a touch tighter, drawing the eye to those closures instead of letting text disappear."},
+    "wordshape": {"winner": "B", "evidence": "In 'system' and 'assorted', B's more open counters keep the letter interiors distinct so the word silhouette resolves as a unit faster than A's slightly closed-up version."},
+    "color": {"winner": "B", "evidence": "Across the paragraph B squints to a more even gray; A has marginally darker spots at the tightened s-apertures in 'assesses' and 'successive'."},
+    "openness": {"winner": "B", "evidence": "In the 'senses and', 'seconds', and 'a system' region, B's s and a counters are visibly more open than A's at 24px, and the same gap is still legible in the 12px 'assesses' crop."}
+  },
+  "pres-043": {
+    "invisibility": {"winner": "A", "evidence": "A's s and e counters in 'assesses', 'senses', and 'seconds' stay open and calm, whereas B's pinch a touch tighter, drawing the eye to those closures instead of letting text disappear."},
+    "wordshape": {"winner": "A", "evidence": "In 'system' and 'assorted', A's more open counters keep the letter interiors distinct so the word silhouette resolves as a unit faster than B's slightly closed-up version."},
+    "color": {"winner": "A", "evidence": "Across the paragraph A squints to a more even gray; B has marginally darker spots at the tightened s-apertures in 'assesses' and 'successive'."},
+    "openness": {"winner": "A", "evidence": "In the 'senses and', 'seconds', and 'a system' region, A's s and a counters are visibly more open than B's at 24px, and the same gap is still legible in the 12px 'assesses' crop."}
+  },
+  "pres-044": {
+    "invisibility": {"winner": "B", "evidence": "In 'assorted labels' the e in B keeps a slightly cleaner, more open arm terminal than A's, so the word sits quietly on the line instead of drawing the eye to a pinched counter."},
+    "wordshape": {"winner": "B", "evidence": "In 'as one' and 'assorted', B's a and s counters are a touch rounder and more open than A's tighter versions, helping those words register as whole shapes rather than requiring letter-by-letter reading."},
+    "color": {"winner": "B", "evidence": "The paragraph in B squints to a marginally more even gray; A shows slightly denser ink at the more closed s and a counters, e.g. in 'as one' and 'orted labels'."},
+    "openness": {"winner": "B", "evidence": "Zoomed crops of 'as one c' and 'orted labe' show A's s curling tighter and its a-counter smaller, while B holds a visibly wider aperture on both letters."}
+  }
+}

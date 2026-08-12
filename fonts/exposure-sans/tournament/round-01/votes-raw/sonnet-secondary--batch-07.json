@@ -1,0 +1,92 @@
+{
+  "pres-035": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Both paragraphs read calmly, but A settles into a slightly quieter, more uniform texture (measured lower density variance) around words like 'success' and 'operating', while B's marginally wider counters draw a touch more attention."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'success' and 'assorted' the c/e counters in B stay open enough that the whole-word outline separates faster; A's slightly tighter apertures make the same words read a hair more letter-by-letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting at the 14px paragraph, A settles into a more even gray (lower measured variance) while B shows marginally denser clusters around capitals like 'W' and 'B' at the line starts."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "Zoomed into 'success' and 'a system', B's c, e, and s counters and the top bowl of 'a' stay visibly wider before the terminal closes, while A pinches the same letters in noticeably more."
+    }
+  },
+  "pres-036": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's paragraph carries a slightly quieter, more uniform texture (measured lower density variance) through words like 'measured' and 'calm', where A's marginally wider counters catch the eye a touch more."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'success' and 'assorted' the c/e counters in A stay open enough that the whole-word silhouette resolves faster; B's tighter apertures make those words feel more letter-by-letter."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting at the 14px block, B holds a more even gray (lower measured variance) while A shows slightly denser spots around capitals like 'W' and 'D' at line starts."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "Zoomed into 'success' and 'a system', A's c, e, s counters and the top bowl of 'a' stay visibly wider before closing, while B pinches the same letters in more."
+    }
+  },
+  "pres-037": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's paragraph reads with a slightly quieter, more even texture (measured lower density variance) through 'communicates' and 'operating', while B's marginally wider counters are a touch more noticeable."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'success' and 'easily' the c/e/s counters in B stay open enough for the word shape to register at a glance; A's tighter apertures push those same words toward letter-by-letter reading."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting at the 14px paragraph, A keeps a more even gray value (lower measured variance) while B shows slightly denser clumping around capitals like 'T' and 'W'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "Zoomed into 'success' and 'a system', B keeps the c, e, s counters and the top of 'a' visibly wider before the stroke closes, versus A where those same shapes pinch in."
+    }
+  },
+  "pres-038": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's paragraph carries a slightly quieter, more even texture (measured lower density variance) through 'trustworthy' and 'forgotten', while A's marginally wider counters draw a touch more notice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'success' and 'assessment' the c/e/s counters in A stay open enough for the word outline to resolve at a glance; B's tighter apertures nudge those words toward letter-by-letter reading."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting at the 14px block, B holds a more even gray (lower measured variance) while A shows slightly denser clustering around capitals like 'N' and 'B'."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "Zoomed into 'success' and 'a system', A keeps the c, e, s counters and the top of 'a' visibly more open before closing, while B pinches those same letters in."
+    }
+  },
+  "pres-039": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's paragraph settles into a slightly quieter, more even texture (measured lower density variance) through 'quickest' and 'access', while B's marginally wider counters are a touch more attention-grabbing."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'success' and 'successive' the c/e/s counters in B stay open enough for the word shape to register as a unit; A's tighter apertures push toward letter-by-letter recognition."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting at the 14px paragraph, A keeps a more even gray value (lower measured variance) while B shows slightly denser clumping around capitals like 'S' and 'N'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "Zoomed into 'success' and 'a system', B keeps the c, e, s counters and the top bowl of 'a' visibly wider before the terminal closes, versus A where those shapes pinch in more."
+    }
+  }
+}

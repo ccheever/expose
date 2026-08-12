@@ -1,0 +1,32 @@
+{
+  "pres-030": {
+    "invisibility": {"winner": "B", "evidence": "In 'the eye assesses each successive access', B's s/c counters stay open rather than inking together, so the line sits as even calm gray; A shows a hair more clumping around the double-s in 'assesses' and 'successive' that snags the eye."},
+    "wordshape": {"winner": "B", "evidence": "In 'successive access' B keeps each c and s distinct enough that the words register as whole shapes at a glance, while A's marginally tighter counters let those letters melt slightly into their neighbors."},
+    "color": {"winner": "B", "evidence": "Blurred-paragraph check across the six lines shows B's ink density more uniform (lower local variance) than A's; visually 'successive' and 'access' carry a touch more weight/clumping in A."},
+    "openness": {"winner": "B", "evidence": "Zoomed into 'access.', B's c and s apertures are visibly wider and rounder than A's, which read slightly more pinched at the counter openings."}
+  },
+  "pres-031": {
+    "invisibility": {"winner": "A", "evidence": "In 'the eye assesses each successive access', A's s/c counters stay open rather than inking together, so the line sits as even calm gray; B shows a hair more clumping around the double-s in 'assesses' and 'successive' that snags the eye."},
+    "wordshape": {"winner": "A", "evidence": "In 'successive access' A keeps each c and s distinct enough that the words register as whole shapes at a glance, while B's marginally tighter counters let those letters melt slightly into their neighbors."},
+    "color": {"winner": "A", "evidence": "Blurred-paragraph check across the six lines shows A's ink density more uniform (lower local variance) than B's; visually 'successive' and 'access' carry a touch more weight/clumping in B."},
+    "openness": {"winner": "A", "evidence": "Zoomed into 'access.', A's c and s apertures are visibly wider and rounder than B's, which read slightly more pinched at the counter openings."}
+  },
+  "pres-032": {
+    "invisibility": {"winner": "B", "evidence": "Across the paragraph B renders visibly lighter and more uniform than A (lower mean ink and lower variance when blurred); 'access.' in A shows a touch more clumping at the c/s counters that draws a flicker of attention."},
+    "wordshape": {"winner": "B", "evidence": "In 'e access.' B's two c's and trailing s stay separated and open, so the word reads as one shape; A's slightly tighter apertures make the same letters read a beat slower."},
+    "color": {"winner": "B", "evidence": "Quantitative check on the 12px and 14px paragraphs shows B consistently lighter and more even (lower ink-density std) than A across all six lines, not just isolated words."},
+    "openness": {"winner": "B", "evidence": "In the zoomed 'access.' crop, B's c and s counters are clearly more open/rounder than A's, where the same letters look slightly pinched at the aperture."}
+  },
+  "pres-033": {
+    "invisibility": {"winner": "A", "evidence": "Across the paragraph A renders visibly lighter and more uniform than B (lower mean ink and lower variance when blurred); 'access.' in B shows a touch more clumping at the c/s counters that draws a flicker of attention."},
+    "wordshape": {"winner": "A", "evidence": "In 'e access.' A's two c's and trailing s stay separated and open, so the word reads as one shape; B's slightly tighter apertures make the same letters read a beat slower."},
+    "color": {"winner": "A", "evidence": "Quantitative check on the 12px and 14px paragraphs shows A consistently lighter and more even (lower ink-density std) than B across all six lines, not just isolated words."},
+    "openness": {"winner": "A", "evidence": "In the zoomed 'access.' crop, A's c and s counters are clearly more open/rounder than B's, where the same letters look slightly pinched at the aperture."}
+  },
+  "pres-034": {
+    "invisibility": {"winner": "B", "evidence": "This pair shows the largest gap of the batch: B is noticeably lighter/more even across the paragraph, while A's 'access.' and 'successive' carry visibly more clumped weight around the s/c counters, making A a touch more conspicuous."},
+    "wordshape": {"winner": "B", "evidence": "In 'e access.' B's c's and s stay open and distinct so the word resolves as a whole shape; in A the same letters are noticeably more closed, slowing word recognition at small size."},
+    "color": {"winner": "B", "evidence": "Ink-density measurement across the paragraph shows B both lighter in mean and lower in variance than A by the widest margin in this batch, confirming a visibly more even gray for B."},
+    "openness": {"winner": "B", "evidence": "Zoomed into 'access.', B's c and s apertures are clearly wider than A's; A's counters look distinctly more pinched here than in the other presentations judged."}
+  }
+}

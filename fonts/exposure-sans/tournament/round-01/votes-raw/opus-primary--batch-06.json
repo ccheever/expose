@@ -1,0 +1,92 @@
+{
+  "pres-030": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading lines 5-6 (\"Nobody notices seconds passing until 9:59\" / \"measured by how easily it is forgotten\") A's x-height tops land firmly on one pixel row, while B carries a faint extra gray row above every s/e/n/o/c, a slight out-of-focus wash that registers as rendering rather than text; the margin here is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In \"assesses each successive access\" at 12px B holds a deeper stroke-to-counter modulation across the word (whiter counters, firmer e crossbar), so \"successive\" and \"assesses\" come apart as whole silhouettes a beat sooner than A's slightly flatter, grayer version."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting the block, A's word-to-word density is steadier; in B \"quickest ways\" and \"Nobody notices\" lighten at the tops while \"trustworthy\" and \"forgotten\" stay dark, giving a marginally more mottled gray."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In \"cases,\" and \"senses\" at 12px the c bowl and both e counters keep cleaner white in B while the e crossbar stays darker against them, so e never slides toward c/o; A's same counters carry a light gray film."
+    }
+  },
+  "pres-031": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Across \"A screen full of assorted labels\" and \"Nobody notices seconds passing\" B's letter tops resolve on a single firm row, whereas A adds a pale halo row above the x-height of s/e/a/o that reads as softness in the rendering; a marginal difference."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px \"assesses each successive access\" shows more peak-to-valley contrast between stems and counters in A, so the whole word shape of \"successive\" registers faster than in B's flatter run of near-equal grays."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Word-level density is more uniform in B when the paragraph is squinted; A's \"quickest\", \"deliberate\" and \"assesses\" go lighter at the tops than \"trustworthy\"/\"forgotten\", producing slightly patchier gray."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "The c bowl in \"cases,\" and both e counters in \"senses\"/\"each\" stay whiter in A with a darker e crossbar holding them apart, while B's counters are a shade filmier at 12px."
+    }
+  },
+  "pres-032": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Read as text, A's paragraph is firmer: in \"When the metrics, spacing, and numerals feel deliberate\" and \"Nobody notices seconds\" B's x-height tops smear across two rows so the whole block sits behind a light haze you notice as blur, not as words."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In \"assesses each successive access\" and \"senses and cases\" B's counters stay whiter and the internal bars darker, giving deeper stem/counter rhythm at 12px, so \"successive\" and \"assesses\" resolve as single shapes rather than letter runs."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A holds the more uniform gray: B loses solid pixels into midtones and its lighter letter-tops make \"quickest ways\", \"assorted labels\" and \"seconds passing\" read paler than \"trustworthy\"/\"forgotten\" on the same page."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px the c in \"cases,\", the a bowl in \"and\", and the upper and lower counters of e in \"senses\"/\"each\" are visibly cleaner white in B, with the e crossbar darker against them, so c/e/s/a stay separable."
+    }
+  },
+  "pres-033": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "B's paragraph reads as plain text while A's carries a soft gray fringe over the top of every x-height letter in \"the metrics, spacing, and numerals\" and \"Nobody notices seconds passing\", a slight blur that keeps announcing itself."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "\"assesses each successive access\" and \"senses and cases\" show deeper contrast between stems and counters in A at 12px, so whole words snap into place instead of being spelled out of a flat gray run."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting, B is the more even gray; A trades solid pixels for midtones and its pale letter-tops make \"quickest ways\", \"assorted labels\" and \"seconds passing\" sit lighter than \"trustworthy\" and \"forgotten\"."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "The c bowl in \"cases,\", the a bowl in \"and\", and both e counters in \"senses\"/\"each\" hold cleaner white in A at 12px with a darker e crossbar dividing them, where B's counters silt up to a light gray."
+    }
+  },
+  "pres-034": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "This is the clearest pair of the batch: reading \"Nobody notices seconds passing until 9:59 becomes 10:00\" and \"The success of a system face\", B is visibly paler and softer, with a two-row fuzzy top on every s/e/n/o, so it reads as slightly out-of-focus text while A just reads."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Despite the haze, B's counters in \"assesses each successive access\" carry the deepest stroke-to-counter modulation at 12px of any variant here, and \"successive\"/\"assesses\" come apart as whole shapes faster than A's more clotted s and e."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, B is the spottier block: its lighter letter-tops leave \"quickest ways\", \"assorted labels\" and \"seconds passing\" noticeably paler than \"trustworthy\"/\"forgotten\", while A's word-to-word density stays flat."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px in \"cases,\" the c bowl is nearly clear white in B, the a bowl in \"and\" opens up, and the e counters in \"senses\"/\"each\" sit either side of a distinctly darker crossbar, where A's e counters are a muddier gray."
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "pres-040": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading the 12px and 14px paragraphs, A's lowercase sits fractionally lower than B's against identical caps, so line openers like \"Typography\", \"When\" and \"Nobody\" show a small cap-to-lowercase size step that registers as type; in B the lowercase carries the line and the text just reads."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px in \"communicates intent\" and \"trustworthy\" B's taller lowercase body gives each word a fuller, more continuous bar while the ascenders and descenders of t/h/y stay the same absolute length, so the silhouettes resolve as words rather than as strings of small letters."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px and 14px paragraphs, B is the flatter gray: A's lines show slightly lighter patches through all-x-height clusters like \"one of the\" and \"assorted labels\" where the smaller lowercase leaves more white in the band, while B holds an even tone across every line."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In \"the eye assesses each successive access\" at 12px the c, e, s and a in B have visibly taller counters at the same width, so the e crossbar clears its upper arch and the s spine stays separated, where A's e and a start to close up and read as gray blobs."
+    }
+  },
+  "pres-041": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the 12px and 14px paragraphs B's lowercase is set slightly smaller against an identical cap height, so \"Typography\", \"Scanning\" and \"The success\" show a faint size jog at the capital that keeps drawing the eye; A's lowercase and caps sit in a quieter relationship and the paragraph goes by unnoticed."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px \"deliberate\", \"successive\" and \"forgotten\" come as single shapes in A because the larger lowercase body fills the word while the l/t/b/g extenders project the same distance; in B the same words need a beat of letter-by-letter assembly."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred, A holds a more uniform gray at 12px and 14px, while B goes patchier through the low-x runs such as \"across senses and cases\" and \"measured by how easily\" where its shorter lowercase thins the band."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In \"eye assesses each successive\" at 12px A's a, c, e and s keep taller apertures at identical widths, so the e bar and the a bowl stay legibly separate; B's e and s fill in first and lose their internal contrast."
+    }
+  },
+  "pres-042": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Across the 12px and 14px paragraphs A's lowercase reads a touch undersized against its caps, making \"Typography\" and \"Nobody notices\" feel small and slightly precious; B's lowercase matches the caps more naturally and I stopped noticing the type after the first line."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px \"quickest\", \"trustworthy\" and \"forgotten\" snap into whole-word shapes in B, whose taller lowercase gives the words a solid body while the k/t/w/g extenders keep their full projection; A's versions are flatter and slower to take shape."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, B is the more even gray at every size; A shows lighter gaps in all-lowercase stretches like \"one of the\" and \"also has to read as one calm surface\" against darker cap-bearing openings."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "The counters decide it: in \"assesses each successive access\" at 12px B's c, e, s and a are clearly taller at unchanged widths, keeping the e aperture and s spine open, while in A the same e/s/a close toward solid marks."
+    }
+  },
+  "pres-043": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading both 12px paragraphs as text, B's smaller lowercase against identical caps creates a visible step at every sentence opener (\"Typography\", \"When\", \"A screen\", \"Scanning\"), which keeps announcing itself; A's proportion is unremarkable and the paragraph disappears."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px and 14px \"communicates\", \"deliberate\" and \"successive\" resolve as single units in A because the bigger lowercase body carries the word while the t/d/b/l ascenders still stand clear; B's same words break down into individual letters."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred to a gray, A is the more uniform of the two; B thins noticeably through low runs such as \"across senses and cases\" and \"easily it is\" while its cap-led line starts stay darker, giving a spottier page."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In \"eye assesses each successive access\" at 12px A's a, c, e and s hold taller, clearly voided counters at the same widths, whereas B's e crossbar and s spine merge into their curves and the a bowl fills."
+    }
+  },
+  "pres-044": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "The two are nearly identical, but at 12px and 14px B's lowercase sits a hair taller against the same caps, so \"Typography\" and \"The success of a system face\" show a slightly smaller step at the capital and read a touch more anonymously than A's; the margin is small."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "Marginal, but at 12px \"trustworthy\", \"successive\" and \"forgotten\" have a fractionally fuller lowercase body in B with unchanged extender lengths, so the word outlines are a shade more distinct than A's."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px and 14px paragraphs B is very slightly the flatter gray, with A a touch lighter through all-lowercase runs like \"one of the\" and \"as one calm surface\"; the difference was near the threshold of visibility."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In \"assesses each successive access\" at 12px the c, e, s and a counters in B are a fraction taller at identical widths and hold their apertures marginally better than A's, whose e and s are the first to start filling."
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "pres-005": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading the 12px and 14px paragraphs straight through, B's page sits noticeably darker and tighter and I stalled on the soft clots in \"assesses\" and \"successive access\" and on its fainter commas after \"metrics,\" and \"spacing,\"; A's lines stayed plain enough that I finished the sentence about the clock without registering the letters."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px \"assorted\", \"labels\" and \"access\" keep real white channels between letters in A so the whole word arrives at once, while in B those same words compress to an even gray bar whose internal pattern has to be decoded letter by letter."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted and downsampled, B's block is a flatter uniform gray, whereas A spikes hard-black stems in \"labels\", \"deliberate\" and \"full\" against much paler round letters, which stripes lines 2-3 with visible dark and light patches."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px and 14px the e in \"each\", the a in \"assorted\", and both c's in \"access\" hold open white counters in A, while in B those counters fill to mid-gray and the ss pair in \"assesses\" fuses; A's 12px clock \"10:42 AM\" also keeps a clearly open zero."
+    }
+  },
+  "pres-006": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's 12px and 14px paragraphs read as slightly squeezed and darker, and the softened double letters in \"assesses\"/\"successive\" plus the muted comma after \"spacing,\" kept pulling my eye back; B's same lines and its 12px \"Wi-Fi connected to Home Network\" went past as text with nothing to notice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "\"assorted\", \"labels\" and \"successive\" resolve as whole words in B because each letter keeps its own white channel, while A's version of those words flattens into a uniform gray mass that forces letter-by-letter reading."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Blurred and viewed from a distance A holds a more uniform gray, while B shows near-black stems in \"full\", \"labels\" and \"deliberate\" set against pale o/e/s/a, giving lines 2-3 a spotty light-dark rhythm and darker clumps at \"trustworthy\" and \"Nobody notices\"."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px in \"of assorted labels also\" and 14px in \"each successive access\", B's c, e, s and a keep visibly wider, whiter counters and the o in \"of\"/\"also\" stays open, where A's counters darken to mid-gray and its ss pairs merge."
+    }
+  },
+  "pres-007": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading 12px line 3 \"A screen full of assorted labels also has to read\" and 14px \"face is measured by how easily it is forgotten\", B was perceptibly denser and softer and its clotted \"assorted\"/\"success\" snagged me, while A's lines stayed unremarkable text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In A the words \"screen\", \"assorted\" and \"measured\" keep letter-level separation so the word silhouette lands in one glance; B's same words compress into an even gray block where \"assorted\" and \"success\" lose their internal pattern."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Under a squint and a distance downsample B is the flatter, more uniform gray, while A puts full-black stems in \"full\", \"labels\" and \"deliberate\" next to much paler rounds and clumps darker at \"Nobody notices\" and \"9:59 becomes 10:00\"."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px the a and both s's in \"assorted\", the c in \"screen\" and the e in \"labels\" stay open and distinguishable in A; in B those counters fill in and \"assorted\" and \"access\" collapse into gray."
+    }
+  },
+  "pres-008": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "At 14px \"When the metrics, spacing, and numerals feel deliberate\" and at 12px \"The success of a system face is measured by how easily\", A ran darker and tighter with soft cc/ss clots in \"success\", which I kept noticing; B's version of both lines read through without drawing attention to the letters."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B keeps \"numerals\", \"success\" and \"assorted\" as words whose letters each hold their own channel, so the shape resolves at a glance; in A those words flatten to a gray bar and \"success\" in particular has to be spelled out."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A gives the flatter and more uniform gray; B scatters near-black stems through \"full\", \"labels\" and \"deliberate\" against pale round letters and clumps darker around \"9:59\" and \"10:00\", so its block reads mottled."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In B's 14px \"metrics\", \"spacing\" and \"numerals\" and its 12px \"success\"/\"face\", the c, e, s and a keep clearly open white counters, while A's same letters close to mid-gray and its ss pairs run together."
+    }
+  },
+  "pres-009": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Reading 12px line 4 \"cases, the eye assesses each successive access.\" and 14px \"ways an operating system communicates intent.\", B is darker and softer, with \"assesses\", \"access\" and the mm of \"communicates\" going fuzzy enough to notice; A's lines passed as ordinary text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A holds \"assesses\", \"successive\" and 12px UI \"Notifications 12 unread\" as words with resolvable interiors so each lands whole, while B turns the same words into flat gray runs where the ss and cc pairs no longer contribute shape."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Blurred and downsampled, B is the flatter, steadier gray; A pushes stems in \"full\", \"labels\" and \"deliberate\" to near black beside pale o/e/a/s and clumps darker at \"Nobody notices\" and \"9:59\", leaving visible spotting."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px A's c, e, s and a stay open in \"cases\", \"assesses\" and \"access\", and the o and a in \"Notifications 12 unread\" keep clean counters, where B's counters fill with gray and the fi/ti clusters blob together."
+    }
+  }
+}

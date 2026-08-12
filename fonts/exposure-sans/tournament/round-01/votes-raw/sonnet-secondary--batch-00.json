@@ -1,0 +1,32 @@
+{
+  "pres-000": {
+    "invisibility": {"winner": "B", "evidence": "In B's paragraph the letters have slightly more breathing room (e.g. 'ways an operating', 'communicates intent') so nothing crowds or clumps, while A sets a touch tighter and a few pairs like 'an operating' read as denser knots that catch the eye."},
+    "wordshape": {"winner": "B", "evidence": "Words like 'quickest' and 'communicates' hold distinct outlines in B because the inter-letter gaps are a hair wider, whereas in A the tighter fit lets adjacent stems (e.g. in 'operating', 'system') edge closer together and blur the word silhouette."},
+    "color": {"winner": "B", "evidence": "Squint-blurred, B's six lines resolve into a more uniform gray band; A shows a couple of visibly denser patches around 'feel deliberate' on line 2 and '9:59 becomes' on line 5."},
+    "openness": {"winner": "B", "evidence": "In 'success', 'face', and 'measured' on the last line, the c/e/s/a counters in B keep a touch more white space inside them at 12px, while A's versions of the same letters look very slightly more pinched."}
+  },
+  "pres-001": {
+    "invisibility": {"winner": "A", "evidence": "A's paragraph reads as one smooth stream of text ('an operating system communicates intent') with no crowding, while B is set noticeably tighter and a few adjacent letters ('an', 'operating') sit close enough to draw a little extra attention."},
+    "wordshape": {"winner": "A", "evidence": "In 'quickest ways' and 'communicates', A's slightly more generous letter spacing keeps each word's outline distinct, whereas B's tighter setting compresses stems in words like 'operating' and 'system' toward each other."},
+    "color": {"winner": "A", "evidence": "Blurred to simulate a squint, A's block of text forms an even gray field; B shows the same kind of localized darker clumping around 'feel deliberate' and 'trustworthy' on line 2 that breaks the evenness."},
+    "openness": {"winner": "A", "evidence": "On the closing line 'The success of a system face is measured by how easily it is forgotten,' the c/e/s/a shapes in 'success', 'face', and 'easily' show marginally more open counters in A than the same letters in B."}
+  },
+  "pres-002": {
+    "invisibility": {"winner": "B", "evidence": "B's line 'Typography is one of the quickest ways an operating system communicates intent' flows without any tight spots, while A packs letters slightly closer (e.g. 'an operating') creating small crowded moments that pull the eye."},
+    "wordshape": {"winner": "B", "evidence": "Word outlines in B, like 'quickest' and 'operating', stay cleanly separated letter to letter, while A's tighter fit lets neighboring strokes in words such as 'communicates' and 'system' visually merge a bit more."},
+    "color": {"winner": "B", "evidence": "Under gaussian blur, B's six-line paragraph reads as a more even gray strip; A again shows denser dark patches around 'feel deliberate, the interface feels trustworthy' on line 2."},
+    "openness": {"winner": "B", "evidence": "In 'success', 'system', and 'face' on the last line, B's c/e/s/a counters look marginally airier at 12px than the same letters rendered in A, which sit fractionally more closed."}
+  },
+  "pres-003": {
+    "invisibility": {"winner": "A", "evidence": "A's paragraph text sits with even, unhurried spacing throughout ('an operating system communicates'), while B is set a bit tighter and shows small crowded spots like 'an operating' that momentarily catch the eye."},
+    "wordshape": {"winner": "A", "evidence": "In A, 'quickest', 'operating', and 'communicates' each keep a clearly separated letter rhythm; in B the tighter advance widths let adjacent stems in the same words sit closer, softening the word outline."},
+    "color": {"winner": "A", "evidence": "Blurred for a squint test, A's paragraph forms a smoother, more uniform gray band, while B shows the same kind of denser clumping around 'feel deliberate, the interface feels trustworthy' on line 2."},
+    "openness": {"winner": "A", "evidence": "On the last line, the c/e/s/a letters in 'success', 'face', and 'easily' hold slightly more open counters in A than the same words set in B at 12px."}
+  },
+  "pres-004": {
+    "invisibility": {"winner": "B", "evidence": "B's rendering of 'an operating system communicates intent' flows evenly with no tight spots, while A sets marginally closer and shows small crowded pairs like 'an operating' that draw a touch more notice."},
+    "wordshape": {"winner": "B", "evidence": "Words such as 'quickest' and 'communicates' keep more distinct letter-to-letter separation in B, while A's tighter fit lets neighboring stems in 'operating' and 'system' edge together, softening the outline."},
+    "color": {"winner": "B", "evidence": "Squint-blurred, B's six lines settle into a more even gray field; A shows the recurring denser patch around 'feel deliberate, the interface feels trustworthy' on line 2."},
+    "openness": {"winner": "B", "evidence": "In 'success', 'face', and 'measured' on the closing line, B's c/e/s/a counters read as marginally more open at 12px than the same letters in A."}
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "pres-015": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the clock-status sample B's tighter fit lets letters crowd (the 'r' and '1' in 'Tue Apr 10', the 'm' and '6' in 'Alarm 6:30 AM' nearly touch), which snags the eye, while A's even rhythm through 'When the metrics, spacing, and numerals feel deliberate' reads as plain, unremarkable text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'Wi-Fi connected to Home Network' and 'Bluetooth 2 devices paired', B's letters sit close enough that adjacent strokes merge, blurring word edges, while A keeps each word a distinct, quickly-graspable silhouette."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Softening the paragraph shows the line 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock' turn into one heavy gray band across most of its width in B, whereas A's line-to-line weight stays closer to constant."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'Battery 87 percent' at pixel level, A's 'e' and 'c' keep a clear white aperture gap, while B's same letters show the aperture pinched nearly shut."
+    }
+  },
+  "pres-016": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In the clock-status sample A's tighter fit lets letters crowd (the 'r' and '1' in 'Tue Apr 10', the 'm' and '6' in 'Alarm 6:30 AM' nearly touch), which snags the eye, while B's even rhythm through 'When the metrics, spacing, and numerals feel deliberate' reads as plain, unremarkable text."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'Wi-Fi connected to Home Network' and 'Bluetooth 2 devices paired', A's letters sit close enough that adjacent strokes merge, blurring word edges, while B keeps each word a distinct, quickly-graspable silhouette."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Softening the paragraph shows the line 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock' turn into one heavy gray band across most of its width in A, whereas B's line-to-line weight stays closer to constant."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'Battery 87 percent' at pixel level, B's 'e' and 'c' keep a clear white aperture gap, while A's same letters show the aperture pinched nearly shut."
+    }
+  },
+  "pres-017": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the clock-status sample B's tighter fit lets letters crowd (the 'r' and '1' in 'Tue Apr 10', the 'm' and '6' in 'Alarm 6:30 AM' nearly touch), which snags the eye, while A's even rhythm through 'When the metrics, spacing, and numerals feel deliberate' reads as plain, unremarkable text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'Wi-Fi connected to Home Network' and 'Bluetooth 2 devices paired', B's letters sit close enough that adjacent strokes merge, blurring word edges, while A keeps each word a distinct, quickly-graspable silhouette."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Softening the paragraph shows the line 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock' turn into one heavy gray band across most of its width in B, whereas A's line-to-line weight stays closer to constant."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'Battery 87 percent' at pixel level, A's 'e' and 'c' keep a clear white aperture gap, while B's same letters show the aperture pinched nearly shut."
+    }
+  },
+  "pres-018": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "In the clock-status sample A's tighter fit lets letters crowd (the 'r' and '1' in 'Tue Apr 10', the 'm' and '6' in 'Alarm 6:30 AM' nearly touch), which snags the eye, while B's even rhythm through 'When the metrics, spacing, and numerals feel deliberate' reads as plain, unremarkable text."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In 'Wi-Fi connected to Home Network' and 'Bluetooth 2 devices paired', A's letters sit close enough that adjacent strokes merge, blurring word edges, while B keeps each word a distinct, quickly-graspable silhouette."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Softening the paragraph shows the line 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock' turn into one heavy gray band across most of its width in A, whereas B's line-to-line weight stays closer to constant."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'Battery 87 percent' at pixel level, B's 'e' and 'c' keep a clear white aperture gap, while A's same letters show the aperture pinched nearly shut."
+    }
+  },
+  "pres-019": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the clock-status sample B's tighter fit lets letters crowd (the 'r' and '1' in 'Tue Apr 10', the 'm' and '6' in 'Alarm 6:30 AM' nearly touch), which snags the eye, while A's even rhythm through 'When the metrics, spacing, and numerals feel deliberate' reads as plain, unremarkable text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In 'Wi-Fi connected to Home Network' and 'Bluetooth 2 devices paired', B's letters sit close enough that adjacent strokes merge, blurring word edges, while A keeps each word a distinct, quickly-graspable silhouette."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Softening the paragraph shows the line 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock' turn into one heavy gray band across most of its width in B, whereas A's line-to-line weight stays closer to constant."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'Battery 87 percent' at pixel level, A's 'e' and 'c' keep a clear white aperture gap, while B's same letters show the aperture pinched nearly shut."
+    }
+  }
+}

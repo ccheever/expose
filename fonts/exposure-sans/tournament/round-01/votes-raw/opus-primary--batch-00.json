@@ -1,0 +1,92 @@
+{
+  "pres-000": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's tighter fit makes me register the face: on line 1 the space in 'one of the' collapses to 2px so it reads 'ofthe', and 'assorted labels' / 'trustworthy' silt into gray bars, whereas B's paragraph goes by as plain text with nothing to stumble on."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12-14px A's adjacent letters touch (only 3-13 visible intra-word gaps per line versus B's 22-38), so 'communicates', 'successive' and 'assesses' arrive as undifferentiated bars, while B keeps the stem rhythm inside 'quickest' and 'seconds' so the whole word resolves in one hit."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Blurred at glyph-to-word scale B is the flatter gray (normalized deviation 0.750/0.528 at 0.25/0.4em vs A's 0.775/0.534; per-word ink CV at 14px 0.061 vs A's 0.093) and A shows visible clots at 'trustworthy', 'seconds passing' and 'full of assorted labels'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'cases', 'each successive access' and the zeros of '10:42 AM', B's c/e/s/a keep a visible white counter at 12px while A's same letters close into dark rings and the 'e' bar merges with the bowl."
+    }
+  },
+  "pres-001": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B is the noticeable one: its narrower, denser fit smudges 'one of the' into a single unit and darkens 'assorted labels' and 'trustworthy', while A's paragraph reads as text with no cluster asking to be looked at twice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A shows 26-40 discrete intra-word gaps per line against B's handful, so 'quickest', 'successive' and 'communicates' hold their internal stem pattern; in B those same words compress into a bar I have to spell out."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "At the glyph-to-word squint scale A is flatter (0.781/0.545 at 0.25/0.4em vs B's 0.826/0.554) and B's 14px page carries the dark outliers - 'seconds passing' and 'measured by' fuse into heavier patches than anything on A's page."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "'and cases, the eye asses...' at 12px: A's a, e, s and c all show light inside the bowl and the 'e' crossbar stays separate, while B's c and e counters fill in and the '0' of '10:42 AM' loses its hole."
+    }
+  },
+  "pres-002": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A keeps pulling attention to its density - 'communicates intent.', 'full of assorted labels' and 'seconds passing' clot into dark runs at 12-14px - while B's line texture is uneventful enough that I finish the paragraph without having looked at a letter."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B's 12px letters stay separated (gap census 90 single-pixel gaps and 26 two-pixel gaps vs A's letters mostly in contact), so 'successive', 'assesses' and 'Notifications' present a shape rather than a bar; A's fuse and force letter-by-letter recovery."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted at 0.25-0.4em B is the more uniform gray (0.749/0.528 vs A's 0.775/0.534; per-word ink CV at 14px 0.061 vs 0.069) and the dark spots on A's page - 'trustworthy', 'has to read' - have no counterpart on B's."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'and cases' and 'each successive access' B's a, c, e and s hold open apertures at 12px, and the zeros in '10:42 AM' keep a clean white centre where A's fill to a gray dot."
+    }
+  },
+  "pres-003": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's compression is what I notice - 'success' runs together in line 6 and 'assorted labels also has to' becomes one dark stretch - whereas A's paragraph offers nothing to catch on and simply reads."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'The success of a system' at 14px: A's s-u-c-c-e-s-s stay individually countable so the word silhouette registers whole, while in B the same cluster closes up and 'assesses'/'successive' read as identical gray blocks."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "At glyph-to-word blur A is the evener page (0.781/0.545 at 0.25/0.4em vs B's 0.826/0.554, and per-word ink CV 0.061 vs 0.069 at 14px); B's 'seconds passing' and 'full of assorted' are the darkest patches in the pairing."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In 'cases, the eye as...' A's a and e keep visible interior white and the s spine stays legible at 12px; B's c/e counters and the '0' bowls close down to gray."
+    }
+  },
+  "pres-004": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's tight setting keeps announcing itself - 'of the' nearly closes, and 'assorted labels', 'trustworthy' and 'seconds passing' darken into clumps - while B's paragraph reads through evenly with nothing that makes me re-look."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12-14px B holds discrete gaps inside words (137 one-pixel and 52 two-pixel gaps at 14px vs A's 49/2), so 'quickest', 'successive' and 'Notifications 12 unread' resolve as shapes; A's letters touch and the words flatten into bars."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted at 0.25 and 0.4em B is flatter (0.747/0.527 vs A's 0.775/0.534) and its per-word ink spread at 14px is narrower (CV 0.061 vs 0.069); A's dark spots sit on 'trustworthy' and 'full of assorted labels'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "'and cases' and 'each successive access' at 12px show open a/c/e/s counters in B, and 'Wi-Fi connected' plus the '10:42 AM' zeros keep clear holes, where A's same letters clog into gray."
+    }
+  }
+}

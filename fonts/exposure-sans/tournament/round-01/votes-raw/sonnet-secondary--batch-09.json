@@ -1,0 +1,32 @@
+{
+  "pres-045": {
+    "invisibility": {"winner": "B", "evidence": "Both paragraphs are very quiet, but B's slightly lighter stroke in 'successive' and 'access' recedes a touch more than A's marginally denser ink; the edge is small."},
+    "wordshape": {"winner": "A", "evidence": "At 12px, A's fractionally fuller strokes give words like 'Typography' and 'operating' a touch more solidity, so the whole-word outline resolves a hair faster than B's slightly thinner rendering."},
+    "color": {"winner": "B", "evidence": "Squinting at the block, B reads as a slightly more even gray; A shows the faintest extra density around double-letter clusters like 'assesses' and 'successive'."},
+    "openness": {"winner": "A", "evidence": "In 'becomes' and 'each,' A's e keeps a hair more daylight at the aperture than B's, which closes fractionally tighter; difference is marginal."}
+  },
+  "pres-046": {
+    "invisibility": {"winner": "B", "evidence": "B sits a hair quieter than A across 'successive access' and 'Battery 73 percent,' with marginally less ink presence at the smallest sizes."},
+    "wordshape": {"winner": "A", "evidence": "A's slightly heavier weight in 'Typography' and 'communicates' gives the word outlines a touch more grip for at-a-glance recognition; the gap is small."},
+    "color": {"winner": "B", "evidence": "B's round letters (the o's in 'one' and 'of', the c in 'across') sit a touch more level with the flat-sided letters, so the paragraph's gray value looks marginally more consistent line to line."},
+    "openness": {"winner": "A", "evidence": "Very close, but A's c and e in 'successive' and 'each' read as fractionally more open than B's slightly tighter aperture."}
+  },
+  "pres-047": {
+    "invisibility": {"winner": "A", "evidence": "A is marginally quieter than B, with slightly less visible ink weight in 'successive access' and 'Battery 73 percent.'"},
+    "wordshape": {"winner": "B", "evidence": "B's slightly fuller strokes in 'Typography' and 'communicates' give the word shapes a touch more mass to grab onto at a glance; edge is small."},
+    "color": {"winner": "A", "evidence": "A's round letters sit a touch more level with its flat-sided letters (compare the o's in 'one' and 'of'), giving a marginally more even gray than B."},
+    "openness": {"winner": "B", "evidence": "It's close, but B's c and e apertures in 'successive' and 'each' read fractionally more open than A's slightly tighter counters."}
+  },
+  "pres-048": {
+    "invisibility": {"winner": "B", "evidence": "B is a touch quieter than A, with marginally lighter ink visible in 'successive access' and 'Battery 87 percent.'"},
+    "wordshape": {"winner": "A", "evidence": "A's slightly fuller stroke weight in 'Typography' and 'operating' gives the word outlines a bit more solidity at 12px; difference is small."},
+    "color": {"winner": "B", "evidence": "B's rounded letters sit a hair more level with the flat-sided ones (the o's in 'one' and 'of'), so its paragraph color reads marginally more even than A's."},
+    "openness": {"winner": "A", "evidence": "Close call, but A's e in 'becomes' and 'each' shows a touch more aperture than B's slightly tighter counter."}
+  },
+  "pres-049": {
+    "invisibility": {"winner": "A", "evidence": "A reads marginally quieter than B in 'successive access' and 'Battery 87 percent,' with a touch less ink presence."},
+    "wordshape": {"winner": "B", "evidence": "B's slightly fuller weight in 'Typography' and 'operating' gives its word shapes a touch more solidity at 12px; the margin is small."},
+    "color": {"winner": "A", "evidence": "A's round letters sit a hair more level with its flat-sided letters, giving marginally more even paragraph color than B."},
+    "openness": {"winner": "B", "evidence": "Very close, but B's e in 'becomes' and 'each' shows a touch more aperture than A's slightly tighter counter."}
+  }
+}

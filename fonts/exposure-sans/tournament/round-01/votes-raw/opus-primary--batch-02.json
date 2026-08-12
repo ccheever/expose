@@ -1,0 +1,92 @@
+{
+  "pres-010": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's word spaces collapse at 12px so that \"Whenthemetrics\", \"hasto read\" and \"10:00 onthe clock\" have to be re-parsed as I read, while B's paragraph runs word after word with nothing to snag on."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "In A \"screenfull\", \"onecalm\" and (in the system-ui list) \"12unread\" fuse into single blobs, whereas in B every word in \"assorted labels also has to read as one calm surface\" stays a separate island I recognize whole."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted at 12px A holds a steadier gray across each line; B shows light channels opening inside \"assesses\" and \"successive\" plus conspicuous holes after the T of \"Typography\" and inside \"as sorted\" — a close call, driven by the 12px sample."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px in \"The success of a system\" and \"cases\" B's c, e and s keep a clear white core and the a bowl stays round, while A's e and s counters shrink to a single faint pixel."
+    }
+  },
+  "pres-011": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's word gaps nearly vanish at 12px — \"Whenthemetrics\", \"A screenfull\", \"onthe clock\" — which makes the spacing itself something you notice; A's paragraph just reads."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A keeps \"has to read as one calm surface\" as six recognizable units; in B \"hasto\", \"onecalm\" and \"Signal5G\" in the clock panel merge so I have to spell out the boundary."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's 12px block squints to a more uniform continuous gray, while A shows regular light channels between letters in \"successive access\" and a noticeable hole after the T of \"Typography\" — marginal, and the two are near-identical at 14px."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "In A's 12px \"cases\", \"assesses\" and \"success\" the c/e/s apertures stay legibly open and the a bowl is round; B's same letters have counters reduced to one pale pixel."
+    }
+  },
+  "pres-012": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading A at 12px I keep tripping on collapsed word spaces (\"Whenthemetrics\", \"A screenfull\", \"onthe clock\", and \"Dark modeturns\" in the settings list); B presents the same sentences with nothing to notice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B's word boundaries are unambiguous at 12px — \"Notifications 12 unread\" and \"Signal 5G UW\" read as whole tokens, while A renders them \"12unread\" and \"Signal5G\" and forces letter-by-letter checking."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "At 12px A's lines squint to an even, continuous gray whereas B's texture is stripier, with light gaps inside \"assesses\"/\"successive\" and a visible hole between the T and y of \"Typography\"; only a small edge."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px and 14px B's c, e, s and a in \"cases\", \"success\" and \"each\" hold distinct open counters, while in A the e and s counters nearly fill in and e starts to read as an o."
+    }
+  },
+  "pres-013": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's paragraph is dense enough that word spaces disappear — \"Whenthemetrics\", \"screenfull\", \"onthe clock\" — and that irregularity is the one thing I notice; A's setting reads without incident."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "In the 12px clock and settings panels A gives \"Tue Apr 10\", \"Signal 5G UW\" and \"Notifications 12 unread\" as clean separate words, while B collapses them to \"Apr10\", \"Signal5G\" and \"12unread\"."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "B's tighter fit squints to a more uniform gray at 12px; A shows more, and more variable, white channels — the gap after the T of \"Typography\" and inside \"as sorted\" stand out as light spots. Difference is slight."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "A's 12px \"success\", \"cases\" and \"each\" keep visible white inside c, e and s and a rounder a bowl; B's counters in the same words close down to a faint single pixel."
+    }
+  },
+  "pres-014": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's collapsed word spaces (\"Whenthemetrics\", \"A screenfull\", \"onthe clock\", \"Signal5G UW\" in the clock panel) repeatedly interrupt the read; B's identical text goes down without calling attention to its spacing."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "B keeps \"has to read as one calm surface\" and \"Notifications 12 unread\" as discrete word shapes, while A merges \"hasto\", \"onecalm\" and \"12unread\" into single bars that must be decoded."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "At 12px A's block squints to a flatter, more continuous gray; B is lighter but stripier, with light channels through \"assesses\"/\"successive\" and an obvious gap between T and y in \"Typography\" — a narrow win, essentially even at 14px."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 10x on the 12px line \"The success of a system\", B's u/c/c/e/s/s show clearly defined counters and an open a, while A's e and s counters are reduced to one pale pixel and threaten to fill."
+    }
+  }
+}

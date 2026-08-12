@@ -1,0 +1,92 @@
+{
+  "pres-020": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading the 12px paragraph straight through, B's lines pass without incident, while A's slightly shorter, lighter lowercase makes the letter runs in 'the eye assesses each successive access' and 'assorted labels' go wispy enough that I re-fixated on them."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px 'successive', 'assesses' and the 12px system-ui label 'Bluetooth 2 devices paired' come up as whole words in B; A's shorter x-height flattens the s/e/c runs of 'successive' into one undifferentiated band that I had to spell out."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px and 14px paragraphs, B holds a more uniform gray, while A shows light thinning through the middles of 'assorted labels' and 'seconds passing' set against comparatively dark ascender knots in 'trustworthy'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px in 'successive access.' and in the status line 'Battery 87 percent', B's e counters and c apertures still hold visible white, whereas A's e collapses to a closed slit and its s loses its middle turn."
+    }
+  },
+  "pres-021": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In the 12px paragraph A reads as plain text end to end; B's marginally shorter, lighter lowercase leaves 'each successive access' and 'assorted labels' looking faded, which registers as a flaw and interrupts the read."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px 'successive access.' and the 12px label 'Battery 73 percent' resolve as whole words in A, while in B the 'percent' and 'successive' letter runs merge into a gray bar that has to be decoded letter by letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Across the 12px and 14px paragraphs A squints down to an even gray; B shows spotty light patches inside 'labels also has to read' and 'seconds passing' relative to its darker cap and ascender rows."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12-14px the e in 'labels' and 'read', the a in 'also' and 'has', and the c/e pairs in 'access.' keep open white in A, while the same letters in B have their counters nearly filled in."
+    }
+  },
+  "pres-022": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "At 12px B's paragraph goes by unremarked; A's lighter, lower lowercase makes 'assesses each successive access' and 'assorted labels' read faintly, and the thinness itself becomes the thing you notice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12-14px 'labels also has to read' and the 12px labels 'devices' and 'percent' snap into whole words in B; in A the same words' a/e/s cores blur together so 'has'/'read' need a second pass."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinted, B's 12px and 14px paragraphs are a flatter gray; A goes patchy through the middles of 'senses and cases' and 'measured by how easily' with lighter word cores against darker extenders."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12px in 'successive access.' and in 'Battery 73 percent' / '87 percent', B keeps daylight in the e counters and a wider c aperture, while A's e in 'percent' and s in 'access' close up into solid marks."
+    }
+  },
+  "pres-023": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "Read as text at 12px, A's paragraph offers nothing to notice, whereas B's slightly lighter and lower lowercase makes 'each successive access' and 'assorted labels' look under-inked, which draws attention to the type instead of the sentence."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12-14px 'labels also has to read' and the 17px label 'Bluetooth 2 devices' resolve as whole words in A; in B the 'devices' and 'successive' runs collapse toward a single gray shape that has to be read letter by letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting both paragraphs at 12px and 14px, A is the more uniform gray; B thins out through the interiors of 'senses and cases' and 'seconds passing' while its ascender rows stay comparatively dark."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px the e in 'access.' and 'successive', the c in 'access', the s in 'assesses' and the a in 'has' all retain visible counters in A, while the same letters in B are effectively closed."
+    }
+  },
+  "pres-024": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading the 12px and 14px paragraphs, B goes down without a snag; A's shorter, lighter lowercase makes 'the eye assesses each successive access' and 'Nobody notices seconds' read mushy, and I noticed the strain rather than the text (a close call, since B's tall lowercase slightly homogenizes the ascender rhythm in 'deliberate' and 'trustworthy')."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px the labels 'Settings', 'connected', 'devices' and 'percent' come up as single word shapes in B, while in A 'percent' and 'devices' present as an even gray run whose e and c have to be resolved individually."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "In the blurred 12px paragraph B is the more continuous gray; A shows light gaps through the middles of 'assorted labels' and 'successive' with darker knots at the descenders of 'Typography' and 'passing'."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "At 12-14px B keeps real white inside the e of 'read', 'labels', 'percent' and 'devices', the a of 'also'/'has' and the c of 'access', where A's e counters shrink to hairline slits and its s in 'has'/'labels' loses its spine."
+    }
+  }
+}

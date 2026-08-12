@@ -1,0 +1,32 @@
+{
+  "pres-005": {
+    "invisibility": {"winner": "A", "evidence": "In 'A screen full of assorted labels also has to read as one calm surface,' A's slightly more generous letterfit gives the line a calmer, lower-density texture than B's tighter setting of the same sentence, so it recedes rather than announcing itself."},
+    "wordshape": {"winner": "B", "evidence": "At 12px, B's tighter tracking pulls 'Battery' and 'percent' into more compact, unified silhouettes than A's slightly looser spacing, so the words land as whole shapes rather than as strings of separate letters."},
+    "color": {"winner": "A", "evidence": "Across 'Scanning across senses and cases, the eye assesses each successive access,' A holds a more even light-gray rhythm line to line, while B's tighter kerning creates marginally denser clusters (e.g. around 'assesses') that read as small darker patches when squinted."},
+    "openness": {"winner": "A", "evidence": "In 'percent' and 'Battery,' the 'e,' 'a,' and 'c' counters stay a hair more open in A at 12px, while B's higher ink density (measurably darker pixel coverage in this sample) narrows those apertures just perceptibly."}
+  },
+  "pres-006": {
+    "invisibility": {"winner": "B", "evidence": "In 'A screen full of assorted labels also has to read as one calm surface,' B's looser letterfit gives the line a calmer, lower-density texture than A's tighter setting of the same sentence, so it fades into reading rather than calling attention to its fit."},
+    "wordshape": {"winner": "A", "evidence": "At 12px, A's tighter tracking pulls 'Battery' and 'assorted' into more compact, unified silhouettes than B's slightly airier spacing, so they register as whole-word shapes rather than letter chains."},
+    "color": {"winner": "B", "evidence": "Across 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock,' B keeps a more uniform gray value line to line, while A's tighter fit produces marginally denser clusters (e.g. around 'becomes') that read as faint darker spots when squinted."},
+    "openness": {"winner": "B", "evidence": "In 'Battery 73 percent,' B's 'e,' 'a,' and 'c' counters stay a touch more open at 12px than A's, whose slightly denser setting narrows those apertures just perceptibly."}
+  },
+  "pres-007": {
+    "invisibility": {"winner": "A", "evidence": "In 'The success of a system face is measured by how easily it is forgotten,' A's more generous spacing keeps the line calm and even, while B's tighter setting of the identical sentence feels marginally more compressed and present."},
+    "wordshape": {"winner": "B", "evidence": "At 12px, B's tighter tracking draws 'Bluetooth' and 'Battery' into tighter, more solid word blocks than A's looser spacing, so they resolve as single shapes faster."},
+    "color": {"winner": "A", "evidence": "Across 'When the metrics, spacing, and numerals feel deliberate, the interface feels trustworthy,' A distributes ink more evenly line to line, whereas B's tighter kerning (visible around 'deliberate') produces small locally darker patches when squinted."},
+    "openness": {"winner": "A", "evidence": "In 'percent' and 'Battery,' A's 'e,' 'a,' and 'c' counters read more open at 12px; B's measurably higher dark-pixel coverage in this sample pinches those same apertures slightly."}
+  },
+  "pres-008": {
+    "invisibility": {"winner": "B", "evidence": "In 'Nobody notices seconds passing until 9:59 becomes 10:00 on the clock,' B's more open letterfit keeps the line calm and unremarkable, while A's tighter setting of the same sentence reads marginally more compressed."},
+    "wordshape": {"winner": "A", "evidence": "At 12px, A's tighter tracking pulls 'Settings' and 'Battery' into more compact, unified word shapes than B's looser spacing, aiding at-a-glance whole-word recognition."},
+    "color": {"winner": "B", "evidence": "Across 'Scanning across senses and cases, the eye assesses each successive access,' B keeps a steadier light-gray value throughout, while A's tighter fit around 'successive' creates a slightly denser, spottier patch when squinted."},
+    "openness": {"winner": "B", "evidence": "In 'Battery 73 percent,' B's 'e,' 'a,' and 'c' apertures stay a touch more open at 12px than A's, which runs measurably darker/denser in this sample and narrows those counters."}
+  },
+  "pres-009": {
+    "invisibility": {"winner": "A", "evidence": "In 'A screen full of assorted labels also has to read as one calm surface,' A's airier spacing renders the line calmly and without any single word standing out, more so than B's tighter setting of the same text."},
+    "wordshape": {"winner": "B", "evidence": "At 12px, B's tighter tracking condenses 'Bluetooth' and 'Notifications' into tighter, more solid silhouettes than A's looser spacing, so they read as whole units rather than letter-by-letter."},
+    "color": {"winner": "A", "evidence": "Across 'Typography is one of the quickest ways an operating system communicates intent,' A keeps a more even gray texture start to finish, while B's tighter kerning around 'operating system' creates a marginally denser, spottier patch when squinted."},
+    "openness": {"winner": "A", "evidence": "In 'percent' and 'Battery,' A's 'e,' 'a,' and 'c' counters stay slightly more open at 12px; B is measurably darker/denser in this sample, pinching those apertures just perceptibly."}
+  }
+}

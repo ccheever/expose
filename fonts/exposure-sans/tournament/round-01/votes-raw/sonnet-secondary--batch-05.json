@@ -1,0 +1,32 @@
+{
+  "pres-025": {
+    "invisibility": {"winner": "B", "evidence": "B's lighter, more restrained stroke weight in the paragraph ('operating system communicates') keeps the text quieter and less noticeable than A's slightly heavier setting."},
+    "wordshape": {"winner": "B", "evidence": "Words like 'quickest' and 'operating' resolve faster in B because its more open 'a' and 'g' apertures keep letters distinct rather than fusing the way A's tighter counters start to."},
+    "color": {"winner": "B", "evidence": "Under a squint test the B paragraph reads as a more uniform gray; A shows marginally denser ink concentration in bowls and joins."},
+    "openness": {"winner": "B", "evidence": "In 'Alarm 6:30 AM' the '6' and the 'a' have visibly larger, rounder counters in B than A's smaller, tighter-aperture versions of the same characters."}
+  },
+  "pres-026": {
+    "invisibility": {"winner": "A", "evidence": "A's lighter stroke keeps 'Bluetooth 2 devices paired' and the long-form paragraph quieter; B is visibly inkier and draws more attention to itself."},
+    "wordshape": {"winner": "A", "evidence": "In 'Bluetooth 2 devices,' A's more open 'e' and 'o' counters let the word register as a whole shape faster, while B's added weight starts to close those same counters."},
+    "color": {"winner": "A", "evidence": "A's paragraph squints to a smoother, more even gray; B shows slightly denser ink at stem/bowl junctions, most visible around 'assorted' and 'labels.'"},
+    "openness": {"winner": "A", "evidence": "Zoomed on 'Bluetooth 2 devices,' A's 'e' and 'o' apertures stay open and round while B's same letters are visibly tighter and darker at the core."}
+  },
+  "pres-027": {
+    "invisibility": {"winner": "B", "evidence": "B carries less ink weight through the paragraph and the 'Bluetooth' status line, so it sits back quietly where A calls slightly more attention to itself."},
+    "wordshape": {"winner": "B", "evidence": "'Bluetooth 2 devices' resolves as a whole word faster in B thanks to more open 'e' and 'o' counters; A's versions of the same letters are visibly tighter."},
+    "color": {"winner": "B", "evidence": "B's long-form paragraph squints to a more even gray overall; A shows marginally denser ink at character joins."},
+    "openness": {"winner": "B", "evidence": "In 'Bluetooth 2 devices,' B's 'e' and 'o' counters are rounder and more open than A's, which read visibly more closed at this size."}
+  },
+  "pres-028": {
+    "invisibility": {"winner": "A", "evidence": "A carries less ink throughout the paragraph and 'Alarm 6:30 AM' line, reading as the calmer, less noticeable typeface next to B's heavier setting."},
+    "wordshape": {"winner": "A", "evidence": "'Bluetooth 2 devices' resolves faster in A because its 'e' and 'o' apertures stay open, while B's heavier strokes visibly tighten those same counters."},
+    "color": {"winner": "A", "evidence": "A's paragraph squints to a smoother, more uniform gray than B, which shows extra density at stem/bowl junctions."},
+    "openness": {"winner": "A", "evidence": "The '6' in '6:30' and the 'e'/'o' in 'devices' are visibly more open and rounder in A than in B's tighter counterparts."}
+  },
+  "pres-029": {
+    "invisibility": {"winner": "B", "evidence": "B is the lighter-set candidate here; A's paragraph and 'Bluetooth' line carry visibly more ink and pull the eye more than B does."},
+    "wordshape": {"winner": "B", "evidence": "'Bluetooth 2 devices' reads as whole-word shapes faster in B due to more open 'e' and 'o' counters; A's counters are noticeably tighter at the same size."},
+    "color": {"winner": "B", "evidence": "B's paragraph squints to a more even gray; A shows slightly denser ink concentration at character joins, especially in 'assorted labels.'"},
+    "openness": {"winner": "B", "evidence": "In 'Bluetooth 2 devices,' B's 'e' and 'o' stay rounder and more open than A's, which are visibly more closed at this size."}
+  }
+}

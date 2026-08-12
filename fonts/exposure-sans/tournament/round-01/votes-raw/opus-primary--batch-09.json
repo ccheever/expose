@@ -1,0 +1,92 @@
+{
+  "pres-045": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading the 12px paragraph, B's lines ('Scanning across senses and cases, the eye assesses each successive access.') settle into plain text, while in A the tops of the x-height letters in 'assesses', 'successive' and 'surface' carry a faint gray halo that I keep noticing as softness rather than as letters."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px 'communicates', 'successive' and 'trustworthy' resolve as whole silhouettes faster in B because the top of the x-height band is one definite edge; in A the same upper boundary is split across two pixel rows so the word outline wobbles and I fall back to scanning letters."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px block, B holds a more uniform gray - word-by-word density varies less across 'A screen full of assorted labels' and 'The success of a system face' - whereas A shows a slightly lighter, hazier band along the top of every line; the margin is small."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'access.' at 14px, B's c, e and s each land a full-black pixel in the top arc and in the s-spine so the counters stay clean white, while A's corresponding arcs and the middle of both s's stay mid-gray and start to close up."
+    }
+  },
+  "pres-046": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "A's 12px and 14px paragraphs read as text with nothing to catch on; B's x-height tops in 'assesses', 'cases', 'surface' and 'seconds' render as a soft gray wash that draws the eye to the edge of the strokes instead of to the words."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'each successive access' and 'Wi-Fi connected to Home Network' at 14px come up as whole words in A, because the arch tops of a, c, e, s are defined; in B those same arches thin out to half-tone and 'senses'/'seconds' momentarily read letter by letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A's block is the flatter gray: fewer letters are rendered as mid-tone smears, so 'Nobody notices seconds passing until 9:59' and 'The success of a system face' hold the same weight as their neighbors, while B scatters slightly lighter words through the same lines."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "Pixel for pixel in 'access.' at 14px, A's a keeps a dark top-right junction and its s keeps a dark spine, so a/s/c/e stay distinguishable; in B the a's top arc and both s spines are uniformly mid-gray, which is exactly the failure that makes s read like c."
+    }
+  },
+  "pres-047": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Both 12px paragraphs say the same thing, but B disappears sooner: in A the upper edge of every x-height run ('assesses', 'across', 'measured', 'forgotten') is a light gray fringe that reads as blur, and blur is something to notice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px and 14px, 'successive', 'deliberate' and 'Notifications 12 unread' snap to a recognizable shape faster in B; A's fringed x-height top flattens the difference between the n/u/o tops and slows the whole-word read."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px long-form and the 12px settings list, B's word-to-word density spread is smaller - 'Bluetooth 2 devices paired' and 'Dark mode turns on at sunset' match each other - while A puts a consistently lighter haze along the top of each line."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'access.' at 14px, B's two s glyphs finish with a solid bottom bar and a dark spine and the c/e arcs each have a black pixel, so the apertures are unambiguous; A's are half-tone throughout and the s counters begin to mush."
+    }
+  },
+  "pres-048": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "The two are very close at 12px, but A is the quieter read at 14px: B's tops in 'assesses each successive access' and 'Battery 73 percent' are slightly grayer and softer, and that softness is the only thing either sample gives me to notice."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "'each successive' and 'Wi-Fi connected to Home Network' hold together marginally better in A at 14px, where the e's top-right junction and the s-spine are dark; in B those joins fade to mid-gray and the word edge softens."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted, A is the flatter gray at both 12px and 14px - fewer half-tone letters means 'A screen full of assorted labels' and 'Nobody notices seconds passing' sit at the same weight - though the difference here is the smallest of the batch."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 14px in 'access.' A's a, e and s each keep one full-black pixel in the top arc or spine so the counters read as clean gaps; in B the same arcs are all mid-gray and the two s's lose their diagonal, the first sign of c/s confusion."
+    }
+  },
+  "pres-049": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "Reading both 14px paragraphs straight through, B is the one that stops registering as type - A's x-height tops in 'assesses', 'senses' and 'Home Network' hold a faint gray fringe that keeps announcing the edge of the stroke."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "'Wi-Fi connected to Home Network' and 'each successive access' at 14px come up as whole words a beat sooner in B, whose o/c/e tops are darker and more definite; A's lighter arches blur the top contour that carries the word shape."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "Squinting the 12px block, B is marginally the more uniform gray, with less variation between words in 'The success of a system face is measured by how easily it is forgotten'; A lays a slightly lighter, spottier band across each line's upper half."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "In 'access.' at 14px B's e carries a black pixel at its top-right junction and both s's keep a dark spine, so a/c/e/s stay separable, while A renders those same joins as mid-gray and its s counters start to fill."
+    }
+  }
+}

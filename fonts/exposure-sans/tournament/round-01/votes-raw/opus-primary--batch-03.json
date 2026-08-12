@@ -1,0 +1,92 @@
+{
+  "pres-015": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's narrower setting drops its word gaps below its letter gaps so \"A screen full of\" and \"10:00 on the clock\" fuse at 12px and the compression itself becomes the thing you notice, while A's six lines pass as plain text."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "At 12px \"quickest\", \"assorted\" and \"successive\" hold as single silhouettes in A, whereas B's \"the eye asse\" and \"of a system\" run together and force letter-by-letter parsing."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinting the 14px block, B clots darker at the \"ss\" of \"success\", the \"ces\" of \"notices\" and the \"ti\" of \"operating\"; A's gray stays more uniform line to line."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12px the \"cc\" and \"e\" of \"success\" and the e's of \"senses\"/\"cases\" keep visible white in A, while B's same counters nearly close to solid marks."
+    }
+  },
+  "pres-016": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's 12/14px system list shows \"Wi-Ficonnected\", \"Bluetooth 2devices\" and \"turnson at sunset\" collapsing, which makes the fit audible; B's same lines read as ordinary labels with nothing to notice."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "\"operating system communicates\" resolves as whole words in B at 14px, while A's narrow letters plus short gaps turn \"an operatin\" and \"of a system\" into one blur."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "A's condensed \"success\", \"assesses\" and \"notices\" pack into darker patches set against comparatively lighter word gaps; B's 12px paragraph squints to a flatter, more even gray."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "\"cases\", \"senses\" and \"calm surface\" keep open c/e/s/a apertures in B at 12px, while A's \"ces\" in \"notices\" and \"cc\" in \"success\" close up into dark blocks."
+    }
+  },
+  "pres-017": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "In B's 12px block \"A screen full of\" and \"10:00 on the clock\" lose their word separation and the condensation reads as a style choice; A's paragraph offers the eye nothing to snag on."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "B's \"Signal 5G UW\" status line and paragraph fragment \"the eye asse\" need letter-picking, while A's \"assorted labels\" and \"quickest\" snap as units at 12px."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "Squinted at 14px, B is denser overall with darker knots at \"assesses\" and \"successive\" between lighter gaps; A holds a steadier mid-gray across all six lines."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "At 12-14px A keeps light inside the e of \"senses\", the c of \"cases\", the s of \"assorted\" and the a of \"calm\", where B narrows the same apertures to slits."
+    }
+  },
+  "pres-018": {
+    "invisibility": {
+      "winner": "B",
+      "evidence": "A's \"screen full of\", \"Wi-Ficonnected to Home Network\" and \"turnson at sunset\" collide at 12/14px, drawing attention to spacing rather than meaning; B reads through without a snag."
+    },
+    "wordshape": {
+      "winner": "B",
+      "evidence": "At 12px \"communicates\", \"successive\" and \"deliberate\" resolve whole in B, while A's tight \"of a system face\" and \"the eye asse\" break down into individual letters."
+    },
+    "color": {
+      "winner": "B",
+      "evidence": "A's 12px lines clot at the \"ss\" of \"success\" and the \"ces\" of \"notices\" with lighter gaps between; B's block squints to a more consistent gray field."
+    },
+    "openness": {
+      "winner": "B",
+      "evidence": "\"cases\", \"senses\", \"calm\" and \"assorted\" stay distinguishable in B at 12px, while A's counters nearly fill, most visibly the \"cc\" of \"success\" and the e of \"notices\"."
+    }
+  },
+  "pres-019": {
+    "invisibility": {
+      "winner": "A",
+      "evidence": "B's compressed setting fuses \"screen full of\" and \"10:00 on the clock\" and renders \"Wi-Ficonnected\" in the label list, so the narrowness registers before the words; A stays unremarkable."
+    },
+    "wordshape": {
+      "winner": "A",
+      "evidence": "A's 12px \"assorted labels\" and \"successive access\" read as shapes at a glance, while B's \"the eye asse\" and \"Bluetooth 2devices\" have to be decoded letter by letter."
+    },
+    "color": {
+      "winner": "A",
+      "evidence": "At 14px B shows darker packets at \"assesses\", \"success\" and \"operating\" against relatively wide-looking gaps; A's gray is more consistent across the whole paragraph."
+    },
+    "openness": {
+      "winner": "A",
+      "evidence": "The c/e/s/a of \"cases\", \"senses\", \"calm surface\" and \"a system\" hold open counters in A at 12px, while B's same letters close toward solid marks."
+    }
+  }
+}
