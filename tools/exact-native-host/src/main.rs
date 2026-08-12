@@ -2483,13 +2483,20 @@ impl Stage0Marker {
             .ok_or_else(|| "marker token deadline overflowed".to_owned())?;
         loop {
             let line = read_stage0_acm_line(fd, deadline)?;
-            let Some(value) = line.strip_prefix("TOKEN ") else {
+            let Some(marker_index) = line.rfind("TOKEN ") else {
                 continue;
             };
-            if !valid_s1b_marker_token(value) {
-                return Err("marker handshake token has invalid grammar".into());
+            let candidate = &line[marker_index + "TOKEN ".len()..];
+            let value: String = candidate
+                .split(char::is_whitespace)
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .take(37)
+                .collect();
+            if valid_s1b_marker_token(&value) {
+                return Ok(value);
             }
-            return Ok(value.to_owned());
         }
     }
 
@@ -2891,6 +2898,7 @@ fn read_stage0_acm_line(fd: i32, deadline: Instant) -> Result<String> {
     const POLLNVAL: i16 = 0x0020;
 
     let mut line = Vec::new();
+    let mut overflow = false;
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
@@ -2938,13 +2946,19 @@ fn read_stage0_acm_line(fd: i32, deadline: Instant) -> Result<String> {
             return Err("marker ACM fd reached EOF before token".into());
         }
         if byte == b'\n' {
+            if overflow {
+                line.clear();
+                overflow = false;
+                continue;
+            }
             break;
         }
-        line.push(byte);
-        if line.len() > MARKER_TOKEN_LINE_MAX_BYTES {
-            return Err(format!(
-                "marker token line exceeds {MARKER_TOKEN_LINE_MAX_BYTES} bytes"
-            ));
+        if !overflow {
+            if line.len() == MARKER_TOKEN_LINE_MAX_BYTES {
+                overflow = true;
+            } else {
+                line.push(byte);
+            }
         }
     }
     if line.last() == Some(&b'\r') {
