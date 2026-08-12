@@ -37,9 +37,20 @@ COUNTER_SIZE_PX = 17.0
 # At 17px through the shipping rasterizer, the readable Inter Black tournament
 # anchor retains 7px² in its enclosed `o`; the deliberately degraded tournament
 # candidate retains 4px². Their midpoint is 5.5px², so the integer floor is 6px².
-COUNTER_MINIMUM_PIXELS = 6
-COUNTER_DARK_LUMINANCE_CUTOFF = 200
-COUNTER_LIGHT_LUMINANCE_CUTOFF = 55
+# Recalibrated 2026-08-12 for sRGB-space text blending (see the cutoff note
+# below): the same fixtures now measure healthy o = 12px², clogged o = 6px².
+# Floor 8 sits between them with margin on both sides (e's eye, the tightest
+# healthy counter, measures 9px²).
+COUNTER_MINIMUM_PIXELS = 8
+# Cutoffs classify a pixel as background when its geometric coverage is below
+# ~50%. The harness blends text in sRGB (perceptual) space as of 2026-08-12
+# (blend_linear_text_pixel), where pixel value maps linearly to coverage, so
+# the half-coverage boundary sits at mid-gray. The old 200/55 values were
+# calibrated against the previous linear-light blend and count far less of
+# the AA fringe under the new model (e's eye measured 3px² with unchanged
+# geometry).
+COUNTER_DARK_LUMINANCE_CUTOFF = 128
+COUNTER_LIGHT_LUMINANCE_CUTOFF = 127
 STEM_GLYPHS = ("l", "i", "n", "m", "u", "h")
 STEM_CV_MAXIMUM = 0.05
 

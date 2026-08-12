@@ -245,3 +245,46 @@ parallel-sided slot apertures, not the waist itself.
 - **two**: also — right facet closed exactly (diagonal start W-SW/2+0.04
   clipped flush at x=W, the z idiom) and the head-underside jog buried
   (start CAP*0.78).
+
+## r and t adopt rounded joins (trial B) — 2026-08-12 (owner round 5)
+
+Owner explored three treatments of the r/t bottom-corner abruptness on the
+trials page (A current blocky, B rounded joins, C drooped-r/cross-t) and
+picked B as most consistent with the rest of the lowercase; design lead
+concurred with the structural argument: n/m/h/u already turn stem-to-arch
+through rounded shoulders and g/j already end in swept hooks — B's r is
+n's shoulder construction stopped short, B's t tail is g/j's hook. A's r/t
+were the only two lowercase letters with bare unsoftened 90° interior
+joins; C would have introduced a one-off element (hanging stub) and
+dropped the hook motif. r: stem + shoulder (apex end, taper start) to
+W-0.02. t: stem to 0.14 + full crossbar + hook sweeping to W*0.92.
+
+## Text AA blends in sRGB space — 2026-08-12 (owner round 5, jagged sweep)
+
+Two review panels independently root-caused the owner's "jagged edges
+everywhere" to the compositor, not the outlines: the 8×8 supersampler
+matches exact-area coverage to ≤0.067, but `blend_linear_text_pixel`
+composited in linear light — physically correct and perceptually wrong for
+text. 50% coverage of black-on-white emitted sRGB 188 (L* 76), so the
+0→50% coverage ramp spanned only 24 of 100 L* units and every AA edge
+behaved near-1-bit. Measured identical at every size (the defect's share
+of the letterform shrinks, the defect doesn't).
+
+Fix in product/backend-headless (shipping path, font-harness shares it):
+text coverage now blends in sRGB space — pixel value tracks coverage
+linearly, 50% lands at perceptual mid-gray — the same pragmatic choice
+Skia and macOS make for dark-on-light text. Consequence: the counter-area
+gate cutoffs were recalibrated from 200/55 (tuned on the old blend) to
+128/127 (the half-coverage boundary under the new model); e's eye
+measures 9px² there, same geometry.
+
+## Arch crest fix: raise-and-clip — 2026-08-12
+
+The stem-top/shoulder junctions on arch glyphs carried 0.5-1.6px notches
+(the shoulder's top edge is still below XH where the stem's flat ends).
+Class fix: raise the shoulder apex past XH by the measured deficit and
+clip dead flat at XH (the z/1/4 idiom) — level crests, no junction notch.
+Applied to r (+0.02), m (+0.010), n and h (+0.006; h's clip spares the
+ascender). Also: e's slot floor slanted (0.228→0.20 XH) to hand off to
+the sweep curve without the 0.75px shelf; 2's diagonal buried deeper
+(CAP*0.80); 4's sliver counter apex blunted with a filled stem patch.

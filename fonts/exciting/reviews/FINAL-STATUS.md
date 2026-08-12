@@ -149,3 +149,53 @@ Build `full-v6`, all hard gates pass.
 - **s/S**: waist-side dips ~1.1-1.6px (real geometry, threshold of
   perception at 120px, gone by 48px) — family tolerance.
 - **t**: owner's open musing on the bottom-right angle stands.
+
+---
+
+# v7 round — jagged-edge sweep + r/t trials (2026-08-12, owner round 5)
+
+Owner: "Looking at every glyph and looking for jagged edges and similar to
+smooth out — I see them in G S e s 2 4 and there may be more." Plus an
+exploration request for r/t. All 72 glyphs swept by three panels at 96px;
+every finding fixed and re-verified. Build `full-v7`, all hard gates pass.
+
+## The root cause was the compositor
+
+All three panels independently proved the outlines were mostly innocent:
+the shipping rasterizer's coverage is geometrically exact, but it blended
+text in linear light — 50% coverage of black-on-white emitted at L* 76, so
+AA ramps behaved near-1-bit and every diagonal/shallow curve read as
+stairs, identically at every size. Text now blends in sRGB (perceptual)
+space (product/backend-headless). Measured effect: perceived-edge ripple
+on the digit diagonals dropped 75-80% (e.g. the 4: 0.063 → 0.016px RMS
+against a 0.010px geometric ideal); dark and light polarity now render
+identical ink. Gate cutoffs recalibrated to the new model (128/127, floor
+6→8; e's eye passes with margin instead of zero).
+
+## Geometry fixed and verified this round
+
+- e: aperture-floor shelf 0.75 → 0.33 → <0.06px (slanted slot floor, two
+  iterations). m/n/h/r: arch crests raised past XH and clipped dead flat —
+  junction nicks and sunken plateaus gone (h needed its clip to start at
+  exactly SW). 2: diagonal/bowl cluster collapsed to one clean corner.
+  4: counter apex blunted with a 0.77px flat (one misplaced attempt was
+  caught and reverted by the verifier). G: crossbar shelf (a +0.005 cut
+  offset) removed. P/R: counter-floor nicks and facet clusters cleared.
+  S: seam bump (1-unit) closed, cuts now matched 2-segment arcs.
+  C/G/O/Q: counter-wall banding eliminated by two new expander passes —
+  collinear line-run merge and axis-flank snap (with one-control peel-off
+  absorption); O/Q walls now measure 0.0000px wander.
+- r/t: owner picked "rounded joins" from the three-way trials page — r is
+  n's shoulder construction stopped short, t's tail is g/j's hook. Both
+  sweep clean.
+
+## Recorded, not defects
+
+- Stair pitch on diagonals/shallow slants is now purely a function of
+  design angle (z is the coarsest at 1.30px/row; s/S aperture slants
+  ~9° with 6px pitch). The sRGB blend gives each riser a true mid-tone.
+- 2: three sub-visible residues (0.29px bottom-bar dent, 0.25px inner
+  terminal spur, 1.34px rounded ledge at the bowl weld reading as a
+  corner). Z: latent 2-3 unit corner spurs, invisible. M: designed vertex
+  stubs. 4: the counter's narrowest point is its 0.77px top flat — expect
+  a 1-row near-black partial tip at sizes where it lands mid-row.

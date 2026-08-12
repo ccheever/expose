@@ -14,7 +14,6 @@ mod font5x7;
 #[cfg(feature = "font-harness")]
 pub mod font_harness;
 
-use std::sync::OnceLock;
 
 use expose_scene::backend::{Frame, RenderBackend};
 use expose_scene::{Color, Content, Layer, Rect, Scene, Surface};
@@ -529,49 +528,19 @@ fn blend_text_mask(
 }
 
 fn blend_linear_text_pixel(pixel: &mut [u8], color: Color, alpha: u32) {
-    // The frame is cleared opaque and source-over composition keeps it opaque,
-    // so linear-light RGB blending can use the coverage alpha directly.
+    // Text coverage blends in sRGB (perceptual) space, NOT linear light.
+    // Linear-correct blending maps 50% coverage of black-on-white to sRGB 188
+    // (L* 76): the whole 0..50% coverage ramp collapses into 24 of the 100 L*
+    // units and antialiased edges read as near-1-bit stairs (Exciting glyph
+    // review, 2026-08-12 — measured on 20 renders, identical at every size).
+    // sRGB-space blending puts 50% coverage at the perceptual midpoint, the
+    // same pragmatic choice Skia and macOS make for dark-on-light text.
     let inverse = 255 - alpha;
-    let table = srgb_to_linear_table();
     for (channel, source) in [color.r, color.g, color.b].into_iter().enumerate() {
-        let source_linear = u32::from(table[source as usize]);
-        let destination_linear = u32::from(table[pixel[channel] as usize]);
-        let output_linear = (source_linear * alpha + destination_linear * inverse + 127) / 255;
-        pixel[channel] = linear_to_srgb(output_linear as u16, table);
+        let destination = u32::from(pixel[channel]);
+        pixel[channel] = ((u32::from(source) * alpha + destination * inverse + 127) / 255) as u8;
     }
     pixel[3] = 255;
-}
-
-fn srgb_to_linear_table() -> &'static [u16; 256] {
-    static TABLE: OnceLock<[u16; 256]> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        std::array::from_fn(|index| {
-            let srgb = index as f32 / 255.0;
-            let linear = if srgb <= 0.04045 {
-                srgb / 12.92
-            } else {
-                ((srgb + 0.055) / 1.055).powf(2.4)
-            };
-            (linear * 65535.0).round() as u16
-        })
-    })
-}
-
-fn linear_to_srgb(linear: u16, table: &[u16; 256]) -> u8 {
-    match table.binary_search(&linear) {
-        Ok(index) => index as u8,
-        Err(0) => 0,
-        Err(256) => 255,
-        Err(index) => {
-            let lower = table[index - 1];
-            let upper = table[index];
-            if linear - lower <= upper - linear {
-                (index - 1) as u8
-            } else {
-                index as u8
-            }
-        }
-    }
 }
 
 /// Source-over blend of `color` at alpha `a` into every pixel of `rect`.

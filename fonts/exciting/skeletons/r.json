@@ -21,15 +21,42 @@
       ]
     },
     {
-      "kind": "bar",
+      "kind": "shoulder",
+      "curve": "superellipse",
+      "apex": "end",
       "path": [
         [
           "SW/2",
-          "XH - BAR/2"
+          "XH * 0.55"
         ],
         [
           "W - 0.02",
-          "XH - BAR/2"
+          "XH - BAR/2 + 0.02"
+        ]
+      ],
+      "taper": [
+        "start"
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "polygon": [
+        [
+          "-0.05",
+          "XH"
+        ],
+        [
+          "W + 0.05",
+          "XH"
+        ],
+        [
+          "W + 0.05",
+          "XH + 0.1"
+        ],
+        [
+          "-0.05",
+          "XH + 0.1"
         ]
       ]
     }

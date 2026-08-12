@@ -1492,6 +1492,121 @@ def _cleanup_rounded_contours(contours: Sequence[Contour], glyph_name: str) -> L
     return rounded
 
 
+def _snap_axis_flanks(contour: Contour, wobble: float = 1.0, min_extent: float = 15.0) -> Contour:
+    """Snap near-vertical/near-horizontal curve flanks to a single grid column.
+
+    UPM rounding makes the on-curve/control points of a superellipse flank
+    alternate between adjacent grid columns (x = 220/221 down a "straight"
+    counter wall). The wander is only 1 unit but it renders as double-alpha
+    banding mid-wall, and the sRGB text blend makes it legible (glyph review
+    round 5: C G O Q counter walls). For every maximal run of >=3 consecutive
+    points whose x spans <= `wobble` while y advances monotonically by at
+    least `min_extent`, snap x to the run's rounded mean; mirrored for y.
+    A run bounded to a 1-unit column is visually straight already, so the
+    snap changes nothing but the banding.
+    """
+
+    points = [contour.start]
+    layout = []  # (segment_index, point_index)
+    is_control = [False]
+    for seg_index, segment in enumerate(contour.segments):
+        for pt_index in range(len(segment.points)):
+            points.append(segment.points[pt_index])
+            layout.append((seg_index, pt_index))
+            is_control.append(
+                segment.kind != "line" and pt_index < len(segment.points) - 1
+            )
+
+    coords = [list(point) for point in points]
+    for axis in (0, 1):
+        other = 1 - axis
+        start = 0
+        while start < len(coords) - 2:
+            end = start
+            values = {coords[start][axis]}
+            direction = 0
+            while end + 1 < len(coords):
+                candidate = coords[end + 1][axis]
+                if max(values | {candidate}) - min(values | {candidate}) > wobble:
+                    break
+                step = coords[end + 1][other] - coords[end][other]
+                if step != 0:
+                    if direction == 0:
+                        direction = 1 if step > 0 else -1
+                    elif (step > 0) != (direction > 0):
+                        break
+                values.add(candidate)
+                end += 1
+            run_extent = abs(coords[end][other] - coords[start][other])
+            if end - start >= 2 and run_extent >= min_extent:
+                snapped = round(sum(coords[i][axis] for i in range(start, end + 1)) / (end - start + 1))
+                for i in range(start, end + 1):
+                    coords[i][axis] = snapped
+                # Absorb one curve peel-off CONTROL point per side: quad
+                # controls sit 1-2 units past the snapped column (O/Q counter
+                # walls, x=212 beside a 213 run) and pull the wall into a
+                # 0.1-0.2px dip just outside it. Snapping only the immediate
+                # control keeps tight hooks (question) undistorted.
+                probe = start - 1
+                if probe >= 0 and is_control[probe] and abs(coords[probe][axis] - snapped) <= 2.0:
+                    coords[probe][axis] = snapped
+                probe = end + 1
+                if probe < len(coords) and is_control[probe] and abs(coords[probe][axis] - snapped) <= 2.0:
+                    coords[probe][axis] = snapped
+                start = end
+            else:
+                start += 1
+
+    new_start = tuple(coords[0])
+    segment_points = [list(segment.points) for segment in contour.segments]
+    for (seg_index, pt_index), coord in zip(layout, coords[1:]):
+        segment_points[seg_index][pt_index] = tuple(coord)
+    return Contour(
+        new_start,
+        tuple(
+            Segment(segment.kind, tuple(pts))
+            for segment, pts in zip(contour.segments, segment_points)
+        ),
+    )
+
+
+def _merge_collinear_lines(contour: Contour, tolerance: float = 1.0) -> Contour:
+    """Drop line-run interior points within `tolerance` units of their chord.
+
+    The boolean pipeline leaves 1-3 unit facet chains where curve pieces were
+    clipped and re-rounded (glyph review round 5: faceted counter walls on
+    B C G O P Q R, 1-unit floor dips on P/R). Sub-unit wobble is invisible ink
+    but the alternating segment directions render as faint banding, so merge
+    interior points that sit within one grid unit of the straight line through
+    their neighbors. Curves are never touched, and a point is only dropped
+    when its projection lies strictly between the neighbors (no fold-backs).
+    """
+
+    segments = list(contour.segments)
+    changed = True
+    while changed and len(segments) > 2:
+        changed = False
+        for i in range(len(segments) - 1):
+            j = i + 1
+            if segments[i].kind != "line" or segments[j].kind != "line":
+                continue
+            prev_pt = contour.start if i == 0 else segments[i - 1].points[-1]
+            mid = segments[i].points[0]
+            nxt = segments[j].points[0]
+            dx, dy = nxt[0] - prev_pt[0], nxt[1] - prev_pt[1]
+            length_sq = dx * dx + dy * dy
+            if length_sq == 0:
+                continue
+            cross = abs(dx * (mid[1] - prev_pt[1]) - dy * (mid[0] - prev_pt[0]))
+            projection = ((mid[0] - prev_pt[0]) * dx + (mid[1] - prev_pt[1]) * dy) / length_sq
+            if cross / length_sq ** 0.5 <= tolerance and 0.0 < projection < 1.0:
+                segments[i] = Segment("line", (nxt,))
+                del segments[j]
+                changed = True
+                break
+    return Contour(contour.start, tuple(segments))
+
+
 def _draw_ufo_contour(pen, contour: Contour) -> None:
     pen.moveTo(contour.start)
     for segment in contour.segments:
@@ -1558,6 +1673,8 @@ def write_ufo(
             for contour in expanded.contours
         ]
         rounded_contours = _cleanup_rounded_contours(rounded_contours, expanded.name)
+        rounded_contours = [_snap_axis_flanks(contour) for contour in rounded_contours]
+        rounded_contours = [_merge_collinear_lines(contour) for contour in rounded_contours]
         for contour_index, rounded in enumerate(rounded_contours):
             flattened = flatten_contour(rounded, tolerance=0.1)
             if contour_self_intersects(flattened):
