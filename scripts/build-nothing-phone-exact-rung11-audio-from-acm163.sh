@@ -1,15 +1,16 @@
 #!/bin/bash
-# Expose OS - rung 11 "Sound" Phase 1: bring up the audio card + ADSP on top of
-# the known-good acm-163 baseline and probe whether a bare tinyplay makes any
-# speaker sound without the vendor AudioReach userspace/ACDB.
+# Expose OS - rung 11 "Sound" Phase 9: same 210 closure plus the BT ASoC
+# modules stock uses for qcom,wcn-bt (rfkill + cnss_utils + btpower +
+# slimbus + slim-ngd + btfm_slim_codec + bt_fm_swr). Phase 8 showed stub /
+# lpass-cdc / wcd9378 already bound; the card still EPROBE_DEFERs.
 #
 # @ref LLP 0157#11-sound - card enumeration is expected; the first success
 # condition is one bounded speaker tone. This image only PROBES: it loads the
 # ordered vendor closure (smp2p ahead of qcom_q6v5_pas, the AudioReach DLKMs
 # appended), stages the ADSP firmware, and runs tinymix/tinyplay. It does not
 # attempt the vendor AGM/PAL/GSL userspace.
-# @ref LLP 0026#audio-system-and-mixing-policy - AudioReach authors the DSP
-# graph from userspace + ACDB, so a bare tinyplay is expected to open silently.
+# @ref issues/20260812-rung11-audio-phase1-card-enumeration-blocked.md -
+# AudioReach/ACDB is the tracked next boundary if bare tinyplay opens silently.
 # @ref docs/nothing-phone-usb-host-static-findings.md - reuse the proven ADSP
 # recipe (runs 158-159): smp2p + qcom_q6v5_pas + staged adsp.mdt -> remoteproc up.
 # @ref docs/nothing-rung1-boot-failure-investigation.md - inherit the acm-163
@@ -32,7 +33,7 @@ BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
 BASE_MODULE_LIST_SHA256="98cd850a5932744319db1f4faf4444a1eaf7be235aba3c2319fdaceb03c10495"
-EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-206"
+EXPOSE_INIT_TAG="exactphone-n-silver-rung11-audio-from-acm163-211"
 
 # The COMPLETE AudioReach DLKM closure appended after the inherited closure, in
 # the vendor's own modules.load order (2603231635 vendor_dlkm). Phase 1a proved
@@ -51,7 +52,10 @@ AUDIO_DLKM_APPEND=(
     gpr_dlkm.ko audio_pkt_dlkm.ko q6_dlkm.ko adsp_loader_dlkm.ko
     audio_prm_dlkm.ko q6_pdr_dlkm.ko pinctrl_lpi_dlkm.ko swr_dlkm.ko
     swr_ctrl_dlkm.ko snd_event_dlkm.ko wcd_core_dlkm.ko mbhc_dlkm.ko
-    wcd9xxx_dlkm.ko stub_dlkm.ko machine_dlkm.ko swr_dmic_dlkm.ko
+    wcd9xxx_dlkm.ko stub_dlkm.ko
+    smem-mailbox.ko cnss_utils.ko rfkill.ko slimbus.ko slim-qcom-ngd-ctrl.ko
+    btpower.ko btfmcodec.ko btfm_slim_codec.ko bt_fm_swr.ko
+    machine_dlkm.ko swr_dmic_dlkm.ko
     swr_haptics_dlkm.ko hdmi_dlkm.ko lpass_cdc_wsa2_macro_dlkm.ko
     lpass_cdc_wsa_macro_dlkm.ko lpass_cdc_va_macro_dlkm.ko
     lpass_cdc_rx_macro_dlkm.ko lpass_cdc_tx_macro_dlkm.ko lpass_cdc_dlkm.ko
@@ -62,7 +66,7 @@ AUDIO_DLKM_APPEND=(
 SMP2P_INSERT=( smp2p.ko smp2p_sleepstate.ko )
 
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
-OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-206}"
+OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-exactphone-n-silver-rung11-audio-from-acm163-211}"
 AUDIO_STAGE="${AUDIO_STAGE:-/home/ccheever/expose-audio-stage}"
 TINYALSA_DIR="${TINYALSA_DIR:-/home/ccheever/tinyalsa-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
@@ -111,6 +115,7 @@ require_file "$PD_MAPPER"
 file "$PD_MAPPER" | grep -q 'ARM aarch64' || die "pd-mapper is not aarch64"
 file "$PD_MAPPER" | grep -q 'statically linked' || die "pd-mapper is not static"
 require_file "$AUDIO_STAGE/adsp-fw/adsp.mdt"
+require_file "$AUDIO_STAGE/modules/qti-fixed-regulator.ko"
 for m in "${SMP2P_INSERT[@]}" "${AUDIO_DLKM_APPEND[@]}"; do
     require_file "$AUDIO_STAGE/modules/$m"
 done
@@ -186,6 +191,9 @@ install -m 0755 "$TINYALSA_DIR/tinymix" "$NEW_ROOT/expose-tinymix"
 install -m 0755 "$TINYALSA_DIR/tinycap" "$NEW_ROOT/expose-tinycap"
 install -m 0644 "$TINYALSA_DIR/expose-sine.wav" "$NEW_ROOT/expose-sine.wav"
 install -m 0755 "$PD_MAPPER" "$NEW_ROOT/expose-pd-mapper"
+mkdir -p "$NEW_ROOT/expose-extra-modules"
+install -m 0644 "$AUDIO_STAGE/modules/qti-fixed-regulator.ko" \
+    "$NEW_ROOT/expose-extra-modules/qti-fixed-regulator.ko"
 
 # Stage the AudioReach modules into the vendor module root and the ADSP
 # firmware where qcom_q6v5_pas expects it.

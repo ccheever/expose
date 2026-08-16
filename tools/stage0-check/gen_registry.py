@@ -74,6 +74,25 @@ ANN = {
     "read-file-hex": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "read-file-hex-optional": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "sleep": {"risk": RO, "numeric_args": [0]},
+    "run-pd-mapper": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches fixed /expose-pd-mapper for bounded QRTR/PDR service discovery",
+    },
+    "run-tinymix": {
+        "risk": RT,
+        "out_arg": 3,
+        "hidden_dest": True,
+        "note": "runs fixed /expose-tinymix; arguments may change volatile ALSA controls",
+    },
+    "run-tinyplay": {
+        "risk": RT,
+        "out_arg": 4,
+        "numeric_args": [2, 3],
+        "hidden_dest": True,
+        "note": "runs fixed /expose-tinyplay for one bounded volatile PCM probe",
+    },
     "load-sgm-force-module": {
         "risk": RT,
         "numeric_args": [2, 3],
@@ -84,6 +103,11 @@ ANN = {
         "risk": RT,
         "hidden_dest": True,
         "note": "loads only fixed /expose-extra-modules/leds-aw20144.ko with flags=0 and verifies its module node",
+    },
+    "load-ko-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "loads one regular .ko only from /lib/modules or /expose-extra-modules with flags=0",
     },
     "load-noncredit-module-list": {
         "risk": RT,
@@ -145,6 +169,11 @@ ANN = {
 
     # runtime_mutation ---------------------------------------------------------
     "write-file-text": {"risk": RT, "dest_arg": 1, "note": "sysfs value write"},
+    "write-file-text-optional": {
+        "risk": RT,
+        "dest_arg": 1,
+        "note": "optional single sysfs value write",
+    },
     "write-file-line": {"risk": RT, "dest_arg": 1},
     "append-file-line": {"risk": RT, "dest_arg": 1},
     "write-file-line-optional": {"risk": RT, "dest_arg": 1},

@@ -1096,6 +1096,24 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "load-ko-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "loads one regular .ko only from /lib/modules or /expose-extra-modules with flags=0",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "load-noncredit-module-list": {
       "arity": {
         "kind": "exact",
@@ -1555,6 +1573,63 @@
       "risk": "persistent_filesystem_write",
       "uncertain": false
     },
+    "run-pd-mapper": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches fixed /expose-pd-mapper for bounded QRTR/PDR service discovery",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-tinymix": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          4
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs fixed /expose-tinymix; arguments may change volatile ALSA controls",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 3,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-tinyplay": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          5
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs fixed /expose-tinyplay for one bounded volatile PCM probe",
+      "numeric_args": [
+        2,
+        3
+      ],
+      "offset_arg": null,
+      "out_arg": 4,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "scan-file-string": {
       "arity": {
         "kind": "exact",
@@ -1965,6 +2040,24 @@
       "hidden_dest": false,
       "length_arg": null,
       "note": "sysfs value write",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "write-file-text-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          3
+        ]
+      },
+      "dest_arg": 1,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "optional single sysfs value write",
       "numeric_args": [],
       "offset_arg": null,
       "out_arg": null,

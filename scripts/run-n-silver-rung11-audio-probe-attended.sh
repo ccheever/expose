@@ -162,12 +162,14 @@ LOG="$EVIDENCE_ROOT/acm.log"
     grep -E "remoteproc|q6v5|adsp|is now up|pil|subsys" "$LOG" | grep -iE "remoteproc0|now up|state|adsp|q6v5" | head -40
     echo "=== module load summary (init) ==="
     grep -E "stage0_module_load_done|payload.*mod_|event=payload_stat.*sys/module" "$LOG" | head -60
+    echo "=== APM up / machine / deferred / bind ==="
+    grep -E "apm|deferred|register_card|Sound|msm_asoc|label=deferred|label=sound_|label=sun_|label=lpass_cdc|label=fsa_|label=usbss_|label=mod_|label=codec_|waiting_for_supplier|driver_override|probe_|load_ko|write_file_text|failed|modalias|compat" "$LOG" | head -200
     echo "=== /dev/snd + /proc/asound/cards + pcm ==="
     grep -E "label=dev_snd|label=asound_cards|label=asound_pcm|label=asound_devices|label=asound_card0_id" "$LOG" | head -80
     echo "=== tinymix dump result ==="
-    grep -E "event=payload_tinymix_result|label=amix_dump_read" "$LOG" | head -120
+    grep -E "event=payload_tinymix_result|label=amix_dump|event=payload_tool_output label=amix" "$LOG" | head -120
     echo "=== TINYPLAY VERDICT ==="
-    grep -E "event=payload_tinyplay_result|label=aplay_.*_read" "$LOG" | head -80
+    grep -E "event=payload_tinyplay_result|label=aplay_|event=payload_tool_output label=aplay" "$LOG" | head -80
     echo "=== fail-fast / unknown-command sanity ==="
     grep -E "payload_fail_fast_stop|payload_unknown_command|payload_command_failed" "$LOG" | head -20
 } | tee "$EVIDENCE_ROOT/review.txt"

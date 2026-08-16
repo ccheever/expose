@@ -2411,6 +2411,62 @@ emit:
     return result == 0 ? 0 : -1;
 }
 
+// @ref LLP 0157#11-sound — load one staged probe module without a force flag
+// so the kernel can retry the sound card's deferred probe. Restricting the
+// source roots keeps the recipe from turning this into a general module loader.
+static int cmd_load_ko_optional(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    struct stat st;
+    int fd;
+    int result = -1;
+    int saved_errno = 0;
+
+    if ((strncmp(path, "/lib/modules/", 13) != 0 &&
+            strncmp(path, "/expose-extra-modules/", 22) != 0) ||
+            strstr(path, "..") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=load-ko-optional path=%s",
+            line_number, path);
+        return 0;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        saved_errno = errno;
+        goto emit;
+    }
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        saved_errno = errno != 0 ? errno : EINVAL;
+        (void)close(fd);
+        goto emit;
+    }
+
+    kmsgf("event=payload_load_ko_begin line=%d label=%s path=%s",
+        line_number, label, path);
+    payload_acm_markerf("event=payload_load_ko_begin label=%s path=%s",
+        label, path);
+
+    result = (int)syscall(SYS_finit_module, fd, "", 0);
+    if (result != 0) {
+        saved_errno = errno;
+        if (saved_errno == EEXIST) {
+            result = 0;
+        }
+    }
+    (void)close(fd);
+
+emit:
+    kmsgf("event=payload_load_ko_result line=%d label=%s path=%s result=%s errno=%d",
+        line_number, label, path,
+        result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") : "failed",
+        saved_errno);
+    payload_acm_markerf("event=payload_load_ko_result label=%s result=%s errno=%d path=%s",
+        label,
+        result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") : "failed",
+        saved_errno, path);
+    return 0;
+}
+
 // @ref LLP 0157#3-glyph — load only the fixed exact-build AW20144 module;
 // whole-bank brightness remains owned by the authenticated Exact-tap child.
 static int cmd_load_glyph_led_module(int line_number, char **argv) {
@@ -2852,7 +2908,7 @@ static int cmd_wait_path_required(int line_number, char **argv) {
 }
 
 // @ref LLP 0120#d3-display-up-per-lane - controlled runtime debugfs writes test panel sequencing without installed-mode changes.
-static int cmd_write_file_text(int line_number, char **argv) {
+static int cmd_write_file_text(int line_number, char **argv, int optional) {
     const char *label = argv[0];
     const char *path = argv[1];
     const char *value = argv[2];
@@ -2868,7 +2924,7 @@ static int cmd_write_file_text(int line_number, char **argv) {
         pmsg_markerf("event=payload_write_file_text_failed label=%s errno=%d value=%s",
             label, saved_errno, value);
 #endif
-        return -1;
+        return optional ? 0 : -1;
     }
 
     kmsgf("event=payload_write_file_text line=%d label=%s path=%s bytes=%zu value=%s",
@@ -22515,6 +22571,9 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "load-sgm-force-module") == 0 && argc == 4) {
         return cmd_load_sgm_force_module(line_number, argv);
     }
+    if (strcmp(command, "load-ko-optional") == 0 && argc == 2) {
+        return cmd_load_ko_optional(line_number, argv);
+    }
     if (strcmp(command, "load-glyph-led-module") == 0 && argc == 1) {
         return cmd_load_glyph_led_module(line_number, argv);
     }
@@ -22548,7 +22607,10 @@ static int run_command(int line_number, char *line) {
         return cmd_create_rt6010_richtap_node(line_number, argv);
     }
     if (strcmp(command, "write-file-text") == 0 && argc == 3) {
-        return cmd_write_file_text(line_number, argv);
+        return cmd_write_file_text(line_number, argv, 0);
+    }
+    if (strcmp(command, "write-file-text-optional") == 0 && argc == 3) {
+        return cmd_write_file_text(line_number, argv, 1);
     }
     if (strcmp(command, "write-file-line") == 0 && argc == 3) {
         return cmd_write_file_line(line_number, argv, 0, 0);

@@ -635,6 +635,13 @@ island-eligible subsystem, but that only matters for quality, not for first
 sound. The first success condition is one bounded speaker tone or sample with
 an explicit stop, not tuned media playback.
 
+**2026-08-16 status (not complete).** Temporary-boot probes on N-SILVER
+through image 210 bring the ADSP up, get APM ready, enumerate soundwire /
+WCD9378 / AW882xx / stub-codec, and run `sun-asoc-snd` probe. Probe returns
+`-EPROBE_DEFER` (`devices_deferred` = `soc:spf_core_platform:sound`). There
+is still no ALSA card and no tone. See
+`issues/20260812-rung11-audio-phase1-card-enumeration-blocked.md`.
+
 ### 12. On-screen keyboard
 
 The first keyboard target is intentionally narrow: focus one Exact text field,

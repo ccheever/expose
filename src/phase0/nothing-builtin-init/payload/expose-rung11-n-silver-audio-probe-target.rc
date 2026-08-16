@@ -1,63 +1,66 @@
-# Expose rung 11 "Sound" Phase 4 audio-image-load + card probe for N-SILVER.
+# Expose rung 11 "Sound" Phase 9: stage BT ASoC for qcom,wcn-bt, retry card.
 # Interpreted by /expose-tool, not by a shell.
 #
-# @ref LLP 0157#11-sound - Phase 3 located the wall at APM not confirming ready.
-# Source analysis of adsp_loader (audio-kernel dsp/adsp-loader.c) shows the ADSP
-# audio image does NOT auto-load: adsp_loader_probe only INIT_WORKs adsp_load_fw;
-# writing BOOT_CMD (1) to /sys/kernel/boot_adsp/boot schedules adsp_load_fw, which
-# PIL/rproc-boots the audio image (qcom,proc-img-to-load). The Phase-3 EINVAL was
-# spurious - write_sysfs_line writes "1" (which triggers) then a second "\n" (which
-# adsp_boot_store rejects) - so the trigger fired but adsp_load_fw's RESULT was
-# never captured (its messages use __func__=adsp_load_fw, not "adsp_loader"). This
-# probe writes the trigger and captures the adsp_load_fw result + APM readiness +
-# whether the card finally enumerates.
-#
-# Every line is optional: so the whole probe runs. Reads bounded to 2048;
-# file-grep scans 131072; tool/pd-mapper output streams via payload_tool_output.
+# @ref LLP 0157#11-sound - Phase 8: stub / lpass-cdc / wcd9378 are already
+# bound; sound stays on devices_deferred with no register_card. Stock has
+# extra BT ASoC drivers (btpower, bt_fm_swr, btfm_slim_codec) and the sound
+# node has qcom,wcn-bt. This payload dumps those modules/devices, kicks
+# sound, and retries tinyplay.
+# @ref issues/20260812-rung11-audio-phase1-card-enumeration-blocked.md
 
-optional:log begin rung11 phase4 audio image load + card probe
+optional:log begin rung11 phase9 bt-asoc dump + sound retry
 optional:sleep 4
 optional:mount-debugfs debugfs /sys/kernel/debug
-
-# --- launch pd-mapper (locate the ADSP audio PD over QRTR) ---
+optional:write-file-line-optional fw_class_path /sys/module/firmware_class/parameters/path /lib/firmware
 optional:run-pd-mapper pd_mapper /tmp/expose-control/pd-mapper.txt
-optional:sleep 10
+optional:sleep 20
 
-# --- baseline before trigger ---
-optional:read-file-chunks-optional snd_card_state_pre /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state-pre.txt
-optional:kmsg-grep-optional kmsg_adsp_load_pre adsp_load 16384 60 /tmp/expose-control/kmsg-adsp-load-pre.txt
+# --- BT ASoC modules ---
+optional:list-dir-optional mod_rfkill /sys/module/rfkill 64 /tmp/expose-control/mod-rfkill.txt
+optional:list-dir-optional mod_cnss /sys/module/cnss_utils 64 /tmp/expose-control/mod-cnss.txt
+optional:list-dir-optional mod_btpower /sys/module/btpower 64 /tmp/expose-control/mod-btpower.txt
+optional:list-dir-optional mod_btfm /sys/module/btfmcodec 64 /tmp/expose-control/mod-btfm.txt
+optional:list-dir-optional mod_btfmswr /sys/module/bt_fm_swr 64 /tmp/expose-control/mod-btfmswr.txt
+optional:list-dir-optional mod_btfmslim /sys/module/btfm_slim_codec 64 /tmp/expose-control/mod-btfmslim.txt
+optional:list-dir-optional mod_slimbus /sys/module/slimbus 64 /tmp/expose-control/mod-slimbus.txt
+optional:file-grep-optional proc_bt /proc/modules btfm 8192 40 /tmp/expose-control/proc-btfm.txt
+optional:file-grep-optional proc_btp /proc/modules btpower 8192 20 /tmp/expose-control/proc-btpower.txt
+optional:file-grep-optional proc_slim /proc/modules slimbus 8192 20 /tmp/expose-control/proc-slimbus.txt
+optional:file-grep-optional proc_rfk /proc/modules rfkill 8192 20 /tmp/expose-control/proc-rfkill.txt
 
-# --- TRIGGER: write BOOT_CMD=1 (schedules adsp_load_fw -> loads ADSP audio image) ---
-optional:write-file-line boot_adsp_boot /sys/kernel/boot_adsp/boot 1
-optional:sleep 45
+# --- BT / slim platform devices + drivers ---
+optional:list-dir-optional bt_wcn /sys/bus/platform/devices/soc:bt_wcn6750 64 /tmp/expose-control/bt-wcn.txt
+optional:readlink-optional bt_wcn_drv /sys/bus/platform/devices/soc:bt_wcn6750/driver /tmp/expose-control/bt-wcn-drv.txt 256
+optional:list-dir-optional slim_dev /sys/bus/platform/devices/6c40000.slim 64 /tmp/expose-control/slim-dev.txt
+optional:readlink-optional slim_drv /sys/bus/platform/devices/6c40000.slim/driver /tmp/expose-control/slim-drv.txt 256
+optional:list-dir-optional drv_btfmswr /sys/bus/platform/drivers/bt_fm_swr 64 /tmp/expose-control/drv-btfmswr.txt
+optional:list-dir-optional drv_btfmslim /sys/bus/platform/drivers/btfm_slim_codec 64 /tmp/expose-control/drv-btfmslim.txt
+optional:list-dir-optional drv_btpower /sys/bus/platform/drivers/btpower 64 /tmp/expose-control/drv-btpower.txt
+optional:list-dir-optional drv_btfmcodec /sys/bus/platform/drivers/btfmcodec 64 /tmp/expose-control/drv-btfmcodec.txt
 
-# --- adsp_load_fw RESULT (the missing Phase-3 evidence) ---
-optional:kmsg-grep-optional kmsg_adsp_load_fw adsp_load 16384 120 /tmp/expose-control/kmsg-adsp-load-fw.txt
-optional:kmsg-grep-optional kmsg_q6_image "Q6 image" 16384 40 /tmp/expose-control/kmsg-q6-image.txt
-optional:kmsg-grep-optional kmsg_load_adsp "Load ADSP" 16384 40 /tmp/expose-control/kmsg-load-adsp.txt
-optional:kmsg-grep-optional kmsg_rproc rproc 16384 200 /tmp/expose-control/kmsg-rproc.txt
-optional:kmsg-grep-optional kmsg_adsp_state "ADSP state" 16384 40 /tmp/expose-control/kmsg-adsp-state.txt
-optional:kmsg-grep-optional kmsg_pil pil 16384 80 /tmp/expose-control/kmsg-pil.txt
-optional:kmsg-grep-optional kmsg_dtmissing "Device tree information missing" 16384 40 /tmp/expose-control/kmsg-dtmissing.txt
+# --- sound + deferred ---
+optional:readlink-optional sound_driver /sys/bus/platform/devices/soc:spf_core_platform:sound/driver /tmp/expose-control/sound-driver.txt 256
+optional:read-file-chunks-optional deferred /sys/kernel/debug/devices_deferred 2048 96 /tmp/expose-control/devices-deferred.txt
+optional:kmsg-grep-optional kmsg_defer deferred 16384 20 /tmp/expose-control/kmsg-defer.txt
+optional:kmsg-grep-optional kmsg_btfm btfm 16384 40 /tmp/expose-control/kmsg-btfm.txt
+optional:kmsg-grep-optional kmsg_btpower btpower 16384 20 /tmp/expose-control/kmsg-btpower.txt
+optional:kmsg-grep-optional kmsg_unknown Unknown 16384 40 /tmp/expose-control/kmsg-unknown.txt
 
-# --- APM readiness after the image load ---
-optional:kmsg-grep-optional kmsg_apm apm 16384 200 /tmp/expose-control/kmsg-apm.txt
-optional:kmsg-grep-optional kmsg_spf spf 16384 160 /tmp/expose-control/kmsg-spf.txt
-optional:kmsg-grep-optional kmsg_servreg servreg 16384 120 /tmp/expose-control/kmsg-servreg.txt
-optional:kmsg-grep-optional kmsg_audiopd audio_pd 16384 80 /tmp/expose-control/kmsg-audiopd.txt
-optional:kmsg-grep-optional kmsg_regcard register_card 16384 80 /tmp/expose-control/kmsg-regcard.txt
-optional:kmsg-grep-optional kmsg_asoc ASoC 16384 200 /tmp/expose-control/kmsg-asoc.txt
-optional:read-file-chunks-optional snd_card_state_post /sys/kernel/snd_card/card_state 64 64 /tmp/expose-control/snd-card-state-post.txt
+optional:write-file-text-optional drv_ovr /sys/bus/platform/devices/soc:spf_core_platform:sound/driver_override sun-asoc-snd
+optional:write-file-text-optional probe_sound /sys/bus/platform/drivers_probe soc:spf_core_platform:sound
+optional:sleep 8
 
-# --- ALSA card enumeration (the primary question) ---
+optional:readlink-optional sound_driver_post /sys/bus/platform/devices/soc:spf_core_platform:sound/driver /tmp/expose-control/sound-driver-post.txt 256
+optional:list-dir-optional sun_drv_post /sys/bus/platform/drivers/sun-asoc-snd 64 /tmp/expose-control/sun-drv-post.txt
+optional:read-file-chunks-optional deferred_post /sys/kernel/debug/devices_deferred 2048 96 /tmp/expose-control/devices-deferred-post.txt
+optional:kmsg-grep-optional kmsg_regcard register_card 16384 20 /tmp/expose-control/kmsg-regcard.txt
+optional:kmsg-grep-optional kmsg_dailink dailink 16384 20 /tmp/expose-control/kmsg-dailink.txt
+
 optional:list-dir-optional dev_snd /dev/snd 128 /tmp/expose-control/dev-snd.txt
 optional:read-file-chunks-optional asound_cards /proc/asound/cards 2048 120 /tmp/expose-control/asound-cards.txt
 optional:read-file-chunks-optional asound_pcm /proc/asound/pcm 2048 120 /tmp/expose-control/asound-pcm.txt
-
-# --- if a card came up: full tinymix dump, then the bare-tinyplay ACDB verdict ---
 optional:run-tinymix amix_dump - - /tmp/expose-control/tinymix-dump.txt
 optional:run-tinyplay aplay_c0d0 /expose-sine.wav 0 0 /tmp/expose-control/tinyplay-c0d0.txt
 optional:run-tinyplay aplay_c0d1 /expose-sine.wav 0 1 /tmp/expose-control/tinyplay-c0d1.txt
-
-optional:read-file-chunks-optional pd_mapper_out /tmp/expose-control/pd-mapper.txt 2048 120 /tmp/expose-control/pd-mapper-read.txt
-optional:log done rung11 phase4 audio image load + card probe
+optional:run-tinyplay aplay_c0d12 /expose-sine.wav 0 12 /tmp/expose-control/tinyplay-c0d12.txt
+optional:log done rung11 phase9 bt-asoc dump + sound retry

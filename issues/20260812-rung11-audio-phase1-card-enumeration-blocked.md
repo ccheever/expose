@@ -1,12 +1,10 @@
 # Rung 11 "Sound" Phase 1 — ADSP up, ALSA card does NOT enumerate
 
-Status: Open (1a symbols→1b; 1c→no service-locator; Phase 2 stood up qrtr-smd +
-pd-mapper so PD/clock/soundwire/codec now WORK; Phase 3+4 pin the last wall to the
-AudioReach APM never confirming ready — the legacy adsp_loader boot trigger is the
-WRONG mechanism for GPR (adsp_load_fw fails on the APR path), so the audio user-PD/
-APM must be started the AudioReach-native way, which remains the open Phase-5 item)
+Status: Open (Phase 8). Sound probe runs and `-EPROBE_DEFER`s. Stub,
+lpass-cdc, and wcd9378 are already bound on this image. Remaining named
+codec is `wsa-codec2`; DT also has `qcom,wcn-bt`.
 Opened: 2026-08-12
-Updated: 2026-08-12 (Phase 4)
+Updated: 2026-08-16 (Phase 8)
 Systems: Audio, Product
 Device: N-SILVER (Nothing 4a Pro, SM7750, AudioReach/GPR)
 Related: LLP 0157 §11 (Sound), LLP 0026 (audio system + mixing policy)
@@ -361,24 +359,122 @@ response to the PDR/servreg client locating the `audio_pd` service — so the op
 question is whether pd-mapper actually answers the `audio_pd` (adspua.jsn) lookup
 end-to-end and whether the kernel PDR then drives the audio_pd UP.
 
-### Phase 5 shape
+### Phase 5 (2026-08-12) — APM-up was already in Phase 4; wall is unbound sound device
 
-1. Trace the `audio_pd` servreg path end to end (this is the load-bearing lead):
-   instrument/observe whether pd-mapper answers the `audio_pd` (adspua.jsn)
-   get_domain_list / register on QRTR, and whether the kernel PDR client
-   (q6_pdr/pdr_interface) receives an `audio_pd = UP` indication. Phase 3/4 saw
-   the ADSP PDR lookup fire (charger_pd) but no audio_pd UP. If pd-mapper is not
-   answering the audio_pd service, the audio user-PD is never spawned → APM never
-   ready, regardless of any boot trigger. Consider running pd-mapper with a debug
-   build / verify its map registration; confirm the remoteproc firmware path so
-   pd-mapper finds adspua.jsn.
-2. If the audio_pd is located but still not spawned, investigate the
-   AudioReach-native audio-PD start (q6/spf/gpr side) rather than the legacy
-   adsp_loader — e.g. whether a DT audio-PD node or an spf/q6 trigger is needed.
-3. Once APM confirms ready and the card registers, bind the AW882xx i2c speaker
-   codec (N-SILVER's amp) for the speaker DAI, then run the bare-`tinyplay` ACDB
-   verdict (expected: opens+runs SILENT ⇒ ACDB/AGM-PAL-GSL userspace is the final
-   wall — a real, definitive milestone).
+Image `...-207`, boot.img sha256
+`10445af2f724a9e3deb5ed553939ba7efe2e9a1aa92b4c5eaaadc0b69f5a71f5`.
+Run `20260812T215209Z`.
+
+The Phase-4 write-up was wrong about APM: the same log already had
+`spf_core_add_child_devices: apm is up` plus `spf_core_callback: sucess
+response received`. Phase 5 reproduced that at ~5.6s. The remaining wall is
+the machine card, not APM:
+
+- `soc:spf_core_platform:sound` exists (`of_node`,
+  `supplier:platform:soc:vote_lpass_audio_hw`, `waiting_for_supplier=0`).
+- `sun-asoc-snd` is registered but its sysfs dir has only `module` + `uevent`
+  (no bind attrs, no bound device).
+- `drivers_probe` of the sound name returns ENODEV; `bind` is ENOENT.
+- Still `--- no soundcards ---`, `/dev/snd` absent, tinyplay status=1.
+- AW882xx i2c 6-0034/6-0035 **are** bound to `aw882xx_smartpa`.
+- Stock Android binds this same device name to the same `sun-asoc-snd` driver
+  and has `controlC0` plus many PCMs.
+
+### Phase 6 (2026-08-12) — match is perfect; probe still never runs
+
+Image `...-208`, boot.img sha256
+`44758d311186a194037baca127ce64b41f3aba1d8fda7323c8c9c20958e118e2`.
+Run `20260812T222003Z`.
+
+- sound `modalias=of:NsoundT(null)Cqcom,sun-asoc-snd`,
+  `OF_COMPATIBLE_0=qcom,sun-asoc-snd` (hex `qcom,sun-asoc-snd\0`). DT
+  decompile of vendor_boot DTB agrees: `compatible = "qcom,sun-asoc-snd"`.
+- of_node is the full machine node (`asoc-codec`, `asoc-codec-names`,
+  `qcom,audio-routing`, `fsa4480-i2c-handle`, `qcom,model`, …).
+- `lpass-cdc` **is bound** to `lpass-cdc` (children rx/tx/va-macro,
+  `wcd9378-codec`). `lpi_pinctrl` exists (`gpiochip7`). Both
+  `vote_lpass_{audio,core}_hw` are bound to `audio-ref-clk`.
+- `lpass_audio_hw_vote` is a live clk with consumers (lpass-cdc, lpi_pinctrl,
+  bt_swr, macros). The **sound device is not among them** — `clk_get` never
+  ran.
+- `driver_override=sun-asoc-snd` write succeeded. `drivers_probe` of both
+  `soc:spf_core_platform:sound` and `sound` still ENODEV (the
+  write-file-line helper also writes a trailing `\n` store, so the errno may
+  be from that second write). `uevent add` = EINVAL. After the kicks the
+  driver dir is still only `module`+`uevent`; no `snd_soc_register_card`, no
+  "failed to get", no "deferred probe pending".
+- Card verdict unchanged: no `/dev/snd`, tinyplay cannot open pcm 0,0 / 0,1 /
+  0,12.
+
+Stock contrast (same phone, same device name): `sun-asoc-snd` contains
+`soc:spf_core_platform:sound`, `lpass-cdc` is bound, `/dev/snd/controlC0` and
+playback PCMs exist, and `audioadsprpcd audiopd adsp` + `adsprpcd rootpd adsp`
+are running. Those daemons are **not** required for APM-up on this image
+(APM already answers), but they may be what makes `sun-asoc-snd` actually
+probe on stock.
+
+## Phase 7 (2026-08-16) — probe runs and defers; asoc-codec-names named
+
+Image `...-209`, boot.img sha256
+`4a69fd78d546f24ca61d659e06176b589091b4c496f1a9613e1f1317e98dd6bc`.
+Run `20260816T192157Z`. Added `btfmcodec.ko` (machine_dlkm softdep),
+`write-file-text` (single store), `load-ko-optional` of unused
+`qti-fixed-regulator.ko`, and dumps that Phase 6 could not take (quoted
+kmsg needles were tokenized as extra args).
+
+Results:
+
+- **`devices_deferred` = `soc:spf_core_platform:sound`.** Kernel also logs
+  `platform soc:spf_core_platform:sound: deferred probe pending`. Probe
+  *does* run and returns `-EPROBE_DEFER`. This was not an attach/match bug.
+- **`write-file-text` to `drivers_probe` of the full name succeeded.**
+  After the kick the device is still deferred; no `snd_soc_register_card`,
+  no bind. The Phase-6 ENODEV was the trailing-newline second write.
+- **`asoc-codec-names`** (NUL-separated): `msm-stub-codec.1`, `lpass-cdc`,
+  `wcd9378_codec`, `wsa-codec2`. `qcom,model` = `kera-qrd-snd-card`.
+  Three `asoc-codec` phandles (`0x4c7`, `0x4ce`, `0x639`).
+- **fsa4480 is bound** (`0-0042` → `fsa4480-driver`). `wcd_usbss_i2c` and
+  `btfmcodec` are loaded. `lpass-cdc` is bound. AW882xx still bound.
+- Stock contrast (same boot after recovery): `soc:qcom,msm-stub-codec` is
+  bound to `msm-stub-codec`; `lpass_cdc_wsa{,2}_macro` drivers have no
+  bound device (same as expose); soundwire is still only WCD9378 (no WSA
+  slave). So `wsa-codec2` is not a missing WSA amp. The distinctive stock
+  device expose has not yet dumped is **`soc:qcom,msm-stub-codec`**.
+
+## Phase 8 (2026-08-16) — stub-codec already bound; deferral is elsewhere
+
+Image `...-210`, boot.img sha256
+`1c135f38be51ed9d70f7d71918271cd2f60c0b897b9a2656b9cebc41ab40601f`.
+Run `20260816T193738Z`.
+
+The three phandle codecs are **already up** on this image:
+
+- `soc:qcom,msm-stub-codec` is bound to `msm-stub-codec` (same as stock).
+- `soc:spf_core_platform:lpass-cdc` is bound to `lpass-cdc`.
+- `wcd9378-codec` is bound to `wcd9378_codec`.
+
+`drivers_probe` of stub then sound both succeeded as stores. The sound
+device stayed on `devices_deferred`. Zero `register_card` / `phandle` /
+`dailink` messages. Still `--- no soundcards ---`.
+
+Stock contrast: `lpass_cdc_wsa{,2}_macro` are also unbound there, and
+soundwire still has only WCD9378, yet stock's card binds. So `wsa-codec2`
+is not a missing WSA amp device. Stock does have extra BT ASoC drivers
+that this image does not: `bt_fm_swr`, `btfm_slim_codec`, `btpower`. The
+sound node has `qcom,wcn-bt`, and `machine_dlkm` carries `btfmcodec_dev`
+plus `softdep=pre: btfmcodec`. `btfmcodec.ko` is loaded here, but the
+BT SWR/slim codec devices that would register the DAI may not be.
+
+### Phase 9 shape
+
+1. Stage `btpower` + `bt_fm_swr` (and `btfm_slim_codec` if `btpower` is
+   already in the inherited closure) so the `qcom,wcn-bt` DAI can appear,
+   then retry sound.
+2. If still deferred, dump every `asoc-codec` phandle target and the
+   machine driver's first `-EPROBE_DEFER` with `dev_dbg` / dyndbg on
+   `msm_populate_dai_link_component_of_node`.
+3. Once `/proc/asound/cards` is non-empty, run the bare-`tinyplay` ACDB
+   verdict. An attended listen is required before claiming rung 11.
 
 ## Reusable artifacts (committed)
 
