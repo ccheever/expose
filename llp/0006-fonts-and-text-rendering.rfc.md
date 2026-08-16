@@ -12,7 +12,7 @@
 
 This RFC defines Expose's font rendering strategy and the baseline fallback font stack. The goal is iOS-quality text rendering on high-DPI mobile screens. The approach: adopt the Apple rendering philosophy (trust the outline, minimal hinting, grayscale antialiasing) on top of the standard open-source text stack (FreeType + HarfBuzz + Skia), and maintain a curated fallback stack that covers system UI, code, reading, emoji, and internationalization.
 
-The rendering configuration in this RFC remains current. The primary branded font-family direction is now defined in LLP 0092 (Exposure Sans), LLP 0093 (Exposure Mono), LLP 0094 (Exposure Serif), LLP 0095 (Exposure Emoji), and LLP 0159 (Exciting, the display face). The older Inter / JetBrains Mono / Literata / Noto Color Emoji stack remains the fallback launch stack if that program slips or proves too ambitious.
+The rendering configuration in this RFC remains current. The primary branded font-family direction is now defined in LLP 0092 (Exposure Sans), LLP 0093 (Exposure Mono), LLP 0094 (Exposure Serif), LLP 0095 (Exposure Emoji), and LLP 0159 (Exciting, the display face). The fallback launch stack is upstream Inter / JetBrains Mono / Source Serif 4 / Noto Color Emoji if that program slips or proves too ambitious. (Literata was the fallback serif until 2026-08-12; LLP 0094 retired it when Source Serif 4 became both the interim serif and the Exposure Serif base.)
 
 Exposure Sans is a modified version of Inter, copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font License 1.1. That credit is required wherever the font is named (LLP 0158).
 
@@ -52,7 +52,7 @@ The primary direction for Expose's branded font families now lives in LLP 0092-0
 
 - **System UI sans:** Exposure Sans (LLP 0092), a modified version of Inter, copyright (c) 2016 The Inter Project Authors, used under the SIL Open Font License 1.1 (LLP 0158); fallback upstream Inter
 - **Monospace:** Exposure Mono (LLP 0093); fallback JetBrains Mono
-- **Serif:** Exposure Serif (LLP 0094); preferred placeholders Source Serif Pro or Lora, conservative fallback Literata
+- **Serif:** Exposure Serif (LLP 0094), a modified version of Source Serif 4 (Adobe, SIL Open Font License 1.1) tuned toward Charter's construction, credited per LLP 0158. Source Serif 4 is simultaneously the placeholder and the base — the interim ship is Source Serif with an x-height adjustment, not an unrelated font. Literata is retired as the fallback
 - **Display:** Exciting (LLP 0159), for alerts, boot and recovery screens, and other attention moments; no fallback — the system uses Exposure Sans at a heavier weight until Exciting exists
 - **Emoji:** Exposure Emoji (LLP 0095); fallback Noto Color Emoji
 
@@ -74,14 +74,24 @@ The goal is a vector font that captures the proportions and character of 9x15 �
 
 This is a medium-term project. In the interim, ship **JetBrains Mono** (SIL OFL) as the fallback monospace font.
 
-#### Fallback serif: Literata
+#### Interim serif: Source Serif 4
 
-**Literata** is the fallback serif font. It was designed by TypeTogether specifically for Google Play Books — reading on mobile screens is its primary use case. It has:
-- Variable font axes (weight, optical size)
-- Excellent readability at body text sizes on mobile displays
-- Good language coverage
+**Literata is retired** (2026-08-12, LLP 0094). It was a good choice under the
+old brief, where the target serif was an original four-reference synthesis and
+the placeholder therefore had to be something unrelated. Under the revised
+brief the target *is* a modified Source Serif 4, so shipping Literata in the
+interim would mean shipping a font with no relationship to what replaces it —
+a visible discontinuity for no benefit.
 
-LLP 0094 supersedes Literata as the target serif direction, but Literata remains a strong conservative fallback because it was literally designed for the exact use case we care about: reading long-form text on a phone screen. **Noto Serif** is available as a fallback and provides broader script coverage.
+**Source Serif 4** (Adobe, SIL OFL 1.1) is now both the interim and the base:
+screen-designed, low-to-moderate contrast, modern vertical metrics, real
+italics, actively maintained. The interim ship is Source Serif with its
+x-height matched to Exposure Sans's 0.527 and full attribution per LLP 0158;
+the eventual Exposure Serif is the same font with further tuning toward
+Charter's construction. Users see one continuous face that gets quieter, not
+two different ones.
+
+**Noto Serif** remains available for broader script coverage.
 
 #### Fallback emoji: Noto Color Emoji
 
@@ -148,7 +158,7 @@ Rejected. Full hinting distorts letterforms to fit the pixel grid. This was a re
 
 - Bundle Inter (variable, all weights)
 - Bundle JetBrains Mono (interim monospace)
-- Bundle Literata (variable, all weights)
+- Bundle Source Serif 4 (variable, all weights, roman + italic) — the interim serif and the Exposure Serif base (LLP 0094)
 - Bundle Noto Color Emoji
 - Bundle Noto Sans CJK + Noto Serif CJK
 - Bundle core Noto script fonts (Arabic, Devanagari, Thai, Bengali)

@@ -1,0 +1,125 @@
+{
+  "measured": "2026-08-12",
+  "source": "vendor/source-serif @ depth-1 clone, VAR/SourceSerif4Variable-Roman.ttf",
+  "upm": 1000,
+  "axes": {
+    "wght": [
+      200,
+      400,
+      900
+    ],
+    "opsz": [
+      8,
+      20,
+      60
+    ]
+  },
+  "license": "SIL Open Font License 1.1 (confirmed in name table ID 13)",
+  "italic": "present \u2014 VAR/SourceSerif4Variable-Italic.ttf",
+  "method": {
+    "vertical": "glyph bounds: x-height from 'x', cap from 'H', ascender from 'l', descender from 'p'",
+    "contrast": "bbox approximation on 'o': thick = inner_left - outer_left; thin = outer_top - inner_top. Approximates true thin when stress is near-vertical; overestimates slightly under diagonal stress. Directional, not definitive.",
+    "caveat": "stress angle, serif length, and bracket depth are NOT measured here \u2014 they need outline analysis, not bounding boxes"
+  },
+  "opsz_sweep_wght400": [
+    {
+      "opsz": 8,
+      "x_em": 0.508,
+      "cap_em": 0.67,
+      "thick": 104,
+      "thin": 60,
+      "contrast": 1.73,
+      "thin_em": 0.06
+    },
+    {
+      "opsz": 10,
+      "x_em": 0.5025,
+      "cap_em": 0.67,
+      "thick": 102,
+      "thin": 58,
+      "contrast": 1.78,
+      "thin_em": 0.0577
+    },
+    {
+      "opsz": 12,
+      "x_em": 0.497,
+      "cap_em": 0.67,
+      "thick": 101,
+      "thin": 55,
+      "contrast": 1.83,
+      "thin_em": 0.0553
+    },
+    {
+      "opsz": 14,
+      "x_em": 0.4915,
+      "cap_em": 0.67,
+      "thick": 100,
+      "thin": 53,
+      "contrast": 1.88,
+      "thin_em": 0.053
+    },
+    {
+      "opsz": 16,
+      "x_em": 0.486,
+      "cap_em": 0.67,
+      "thick": 98,
+      "thin": 51,
+      "contrast": 1.93,
+      "thin_em": 0.0507
+    },
+    {
+      "opsz": 20,
+      "x_em": 0.475,
+      "cap_em": 0.67,
+      "thick": 95,
+      "thin": 46,
+      "contrast": 2.07,
+      "thin_em": 0.046
+    },
+    {
+      "opsz": 28,
+      "x_em": 0.4704,
+      "cap_em": 0.67,
+      "thick": 91,
+      "thin": 41,
+      "contrast": 2.21,
+      "thin_em": 0.041
+    },
+    {
+      "opsz": 60,
+      "x_em": 0.452,
+      "cap_em": 0.67,
+      "thick": 73,
+      "thin": 21,
+      "contrast": 3.48,
+      "thin_em": 0.021
+    }
+  ],
+  "static_regular_opsz20": {
+    "x_em": 0.475,
+    "cap_em": 0.67,
+    "asc_l_em": 0.74,
+    "desc_p_em": -0.24,
+    "ascender_above_cap": true,
+    "overshoot_per1000": 13.0,
+    "contrast": 2.07
+  },
+  "anchors": {
+    "Georgia": {
+      "upm": 2048,
+      "x_em": 0.4814,
+      "cap_em": 0.6929,
+      "asc_l_em": 0.7559,
+      "desc_p_em": -0.2168,
+      "overshoot_per1000": 13.7,
+      "contrast": 2.72,
+      "thin_em": 0.0371
+    },
+    "Charter": "NOT PRESENT on this machine \u2014 must be sourced before it can serve as an anchor"
+  },
+  "pairing_target": {
+    "exposure_sans_x_em": 0.527,
+    "gap_from_opsz8": 0.019,
+    "gap_pct": 3.74
+  }
+}

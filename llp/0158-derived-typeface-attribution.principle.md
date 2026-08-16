@@ -131,11 +131,12 @@ attribution check is not ready to ship.
 
 - **Exposure Mono** (LLP 0093) — credits every upstream it derives from, on the
   same terms.
-- **Exposure Serif** (LLP 0094) — synthesizes from EB Garamond, Source Serif,
-  Lora, and Charter. Even where output is original drawing rather than modified
-  outlines, the references are named and their licenses honored. If any actual
-  outline data survives from a reference, that reference is credited exactly as
-  Inter is here.
+- **Exposure Serif** (LLP 0094) — a modified version of Source Serif 4 (Adobe,
+  OFL 1.1), credited on exactly the terms Inter is credited here, with the same
+  build gate. Charter is a design *target* and contributes no outline data; it
+  is named as inspiration, which is the lesser claim. Should Charter's outlines
+  ever be sampled — its license permits it — it moves to the derivation column
+  and gets full credit.
 - **Exciting** (LLP 0159) — an original drawing inspired by Chicago, deliberately
   built from no one else's outlines. It carries no derivation claim, and it must
   not acquire one by accident: no tracing, no cloned source, no "temporary"

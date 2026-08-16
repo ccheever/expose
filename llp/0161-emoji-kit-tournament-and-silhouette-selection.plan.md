@@ -28,7 +28,7 @@ LLP 0160 is the parent. This document borrows its machinery and adds only what e
 | Both presentation orders shown; disagreement measures position bias | Reused unchanged |
 | Bradley-Terry aggregation | Reused unchanged |
 | Anchors every round, including a deliberately degraded attention check | Reused unchanged |
-| Models rank and narrow; humans decide finalists and hold veto | Reused unchanged |
+| Models judge every round; the owner reviews at checkpoints, not rounds | Reused unchanged (LLP 0160 § Judges) |
 | Hard gates run *before* anything consumes judgment | Reused, with an emoji-specific gate set (LLP 0095) |
 | Render through the **shipping** rasterizer, not a convenient one | Reused, and load-bearing — see below |
 | Calibrate the tournament before it decides anything | Reused unchanged |
@@ -54,9 +54,9 @@ Typefaces have one question: is this good. Emoji have two, and they are not the 
 
 **1. Does it read?** Show the glyph at 20 px with no label and ask *"what is this, and what is the feeling?"* as free response. Score against the semantic brief from LLP 0095. This is objective, it is the failure mode that caused real miscommunication on old Samsung devices, and it is cheaply automatable with a VLM across thousands of glyphs.
 
-**2. Do we like it?** Pairwise, human, small n.
+**2. Do we like it?** Pairwise, model-judged per LLP 0160 § Judges, with the owner reviewing sampled sheets at checkpoints rather than per glyph.
 
-**Gate on (1) before spending any of (2).** Preference votes on a glyph that does not communicate are wasted, and human review — not generation — is the bottleneck in this entire program.
+**Gate on (1) before spending any of (2).** Preference votes on a glyph that does not communicate are wasted. Note that (1) is *also* model-run and cheaply automatable across thousands of glyphs — with the owner out of the per-item loop, the real bottleneck in this program is silhouette production, not review.
 
 ## Fork versus slider
 

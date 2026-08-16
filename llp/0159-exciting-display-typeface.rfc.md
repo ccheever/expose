@@ -5,7 +5,13 @@
 **Systems:** Typography, System UI
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-05
-**Related:** LLP 0006, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160
+**Revised:** 2026-08-12
+**Related:** LLP 0006, LLP 0016, LLP 0092, LLP 0093, LLP 0094, LLP 0158, LLP 0160, LLP 0164
+
+> **2026-08-12:** Construction method decided — **hybrid: parametric
+> skeleton-and-stroke construction first, designer refinement second**. The
+> executable process is [LLP 0164](./0164-exciting-build-runbook.plan.md). This
+> settles risk 1 below.
 
 ## Summary
 
@@ -197,10 +203,15 @@ and the distinction is stated wherever Exciting is described.
 
 ## Risks and open questions
 
-1. **Original drawing is real work.** Even 200 glyphs at one weight is
-   substantial, and the skeleton-and-stroke approach reduces effort without
-   eliminating judgment. Commissioning Nico or a type designer is a legitimate
-   path and possibly the better one. Decide before starting, not halfway.
+1. **Original drawing is real work.** ~~Decide before starting, not halfway.~~
+   **Decided 2026-08-12: hybrid.** Parametric skeleton-and-stroke construction
+   converges the global parameters and produces a complete alphabet cheaply;
+   Nico or a commissioned type designer then does the refinement pass that
+   parametric construction cannot — optical corrections, curve quality, and the
+   signature glyphs. The residual risk is that the parametric alphabet looks
+   good enough on a screenshot and the designer stage quietly gets skipped;
+   LLP 0164 puts an owner checkpoint before handoff specifically to ask whether
+   that stage is still funded.
 2. **Homage curdles easily.** The failure mode is a font that reads as a
    Macintosh tribute rather than as Expose's voice. The mitigation is the
    rejection list, and a willingness to move further from Chicago whenever the

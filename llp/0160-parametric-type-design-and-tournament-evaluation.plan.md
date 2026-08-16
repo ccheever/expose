@@ -201,9 +201,70 @@ Output is a labeled PNG grid per candidate, plus an unlabeled grid for judging.
 
 ### Judges
 
-Me, one or two other models, Charlie, and Nico. Model judgments are cheap and
-plentiful; human judgments are scarce and authoritative. Models rank the field
-and narrow it; humans decide the finalists and hold an unconditional veto.
+**Models judge every round. The owner reviews at checkpoints, not rounds.**
+
+Charlie has said plainly that he does not have nuanced visual acuity and does
+not want to be in the per-round loop. That is the right call — fine visual
+discrimination across hundreds of pairs is exactly the work to hand to a vision
+model, and a human forced through it produces noisy votes that look like signal.
+
+The panel:
+
+| Judge | Model ID | Role |
+|---|---|---|
+| Primary | `claude-opus-5` | Every pair, every round. High-resolution vision (2576px long edge) |
+| Secondary | `claude-sonnet-5` | Every pair. Also high-res; disagreement with the primary flags a genuinely close call |
+| Diversity | `claude-opus-4-8` | Sampled subset. A differently-tuned judge as a check on single-model taste |
+| Gate screen | `claude-haiku-4-5` | Cheap pre-screen for obvious failures before a pair reaches the panel |
+
+**Vision setup matters more than judge count.** Give judges a crop tool and let
+them zoom into glyphs rather than shipping one enormous specimen grid — on
+current Opus, iterative crop-and-verify is a markedly better lever than raising
+thinking, and a full-resolution image can cost ~4,800 visual tokens, so
+whole-grid-per-pair gets expensive fast. Render tight, targeted crops and let
+the judge ask for more.
+
+**Nico** remains welcome in any round and is the right reviewer for Exciting's
+design language (LLP 0016 asks for designer involvement in design work), but the
+loop must never *block* on human availability.
+
+### The owner's checkpoints
+
+Three points where Charlie looks, designed to be answerable without fine visual
+discrimination:
+
+1. **End of each phase** — three finalists, rendered as full phone screenshots
+   at real size, not glyph grids or magnified outlines.
+2. **Before freezing any value** — on a real bench device, live for a day.
+3. **Final acceptance** — the whole face in the actual OS.
+
+The question at each is deliberately coarse: *"does anything here bother you?"*
+An unexplained veto is valid and final. The tournament's job is to make sure
+that by the time something reaches this gate, all three candidates are good.
+
+### What replaces the per-round human veto
+
+Removing the human from the loop removes the main guard against converging on
+whatever a model finds attractive. Four things replace it, and all four are
+load-bearing rather than nice-to-have:
+
+1. **Anchors become a hard gate, not calibration.** A candidate that does not
+   beat upstream Inter is rejected automatically, whatever the knob values say.
+2. **Judge the decomposed question, not preference.** Ask "in which does the
+   word shape resolve faster?", "which has more even color?", "in which do
+   `c`/`e`/`s` stay open at 12px?" — checkable perceptual questions rather than
+   "which is better". This is the single biggest defense against drift toward
+   generic prettiness, because it never asks for taste in the first place.
+3. **Measured properties count equally.** Stem-width consistency, flat-tangent
+   extent, and 12px coverage are computed, not judged. Where a property can be
+   measured it outranks a vote.
+4. **Bounded search.** Knobs may only move within ranges pre-declared in LLP
+   0092. The panel picks a point on a ladder; it cannot wander the space.
+
+**The honest limitation:** every judge above is a Claude model, so their
+aesthetic priors are correlated. Multiple models reduce single-model idiosyncrasy;
+they do not deliver independent taste. That is precisely why guards 1, 3, and 4
+are automated and non-negotiable, and why the owner checkpoints exist at all.
 
 ### Anchors
 
@@ -251,7 +312,8 @@ Each of these has bitten similar pipelines and each has a specific mitigation:
 
 | Failure | Mitigation |
 |---|---|
-| Converges to a generic model-preferred mean | Anchors every round; human veto; reject anything losing to upstream Inter |
+| Converges to a generic model-preferred mean | Anchors as a hard gate (reject anything losing to upstream Inter); decomposed perceptual questions instead of preference; measured properties outrank votes; knob ranges bounded by LLP 0092 |
+| All judges are Claude models with correlated priors | Cannot be fixed by adding more of them — carried by the automated guards and the owner checkpoints |
 | Overfits the shipping rasterizer | Score across the full size ladder; hold out two sizes; sanity-check against FreeType |
 | Position bias in pairwise judging | Both orders shown; disagreement rate tracked and reported |
 | Judges drift or get lazy | Degraded anchor as attention check; discard rounds that fail it |
@@ -278,10 +340,21 @@ CI. Cheap, automatic, and immediately valuable regardless of the rest.
 the whole loop and expose the integration problems. Add the remainder after.
 
 **Stage D — Tournament, and calibrate it.** Build the pairwise judging harness,
-then **prove it works before trusting it**: it must reliably rank the degraded
-anchor last, and it must reproduce a known human judgment on a held-out pair.
+then **prove it works before trusting it**. Three calibration checks, all
+required:
+
+- It ranks the deliberately degraded anchor last, reliably, across repeats.
+- It reproduces a small set of judgments the owner *has* made — collect a dozen
+  deliberately easy pairs once, as a fixed calibration set. This is the only
+  human judgment the loop needs, and it is collected once rather than per round.
+- Its two primary judges agree at better than chance on clear pairs. Persistent
+  disagreement on easy material means the question is badly posed, not that the
+  pair is close.
+
 An uncalibrated judging harness that drives design decisions is worse than no
-harness, because it launders arbitrary choices as evidence.
+harness, because it launders arbitrary choices as evidence — and with the human
+out of the per-round loop, calibration is the only thing standing between the
+tournament and confident nonsense.
 
 **Stage E — Climb.** Coordinate ascent over the full knob set, freezing and
 recording each decision into LLP 0092's design-target table as it is made.
@@ -293,11 +366,15 @@ output drives any design decision.
 
 - **Exposure Sans** (LLP 0092) — transform-stack mode over Inter masters. The
   first target, and the one that validates the pipeline.
-- **Exciting** (LLP 0159) — skeleton-and-stroke mode. Same gates, same
-  tournament, different question asked of judges.
-- **Exposure Serif** (LLP 0094) — supersedes that document's generation-centric
-  Stage 2. Serif work should adopt transform-stack mode over a single chosen
-  base rather than latent-space blending of four references.
+- **Exciting** (LLP 0159, runbook LLP 0164) — skeleton-and-stroke mode, as the
+  first stage of a hybrid that hands off to a designer. Same tournament, a
+  different gate set, and no upstream to anchor against — LLP 0164 constructs an
+  anchor set and deliberately excludes Chicago from it.
+- **Exposure Serif** (LLP 0094) — transform-stack mode over **Source Serif 4**,
+  tuned toward Charter's construction. Supersedes that document's former
+  generation-centric synthesis of four references. Discriminability sits between
+  the Sans and Exciting: contrast and terminal shape judge cleanly, serif length
+  and bracket depth may fall below the noise floor.
 - **Exposure Mono** (LLP 0093) — skeleton mode, where stroke consistency is
   paramount and the parametric approach is strongest.
 - **Exposure Emoji** (LLP 0095, LLP 0161) — the tournament transfers to the

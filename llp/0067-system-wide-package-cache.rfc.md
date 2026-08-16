@@ -294,7 +294,7 @@ Tree shaking does not apply to native modules the same way it does to JS, so thi
 
 Beyond code, several categories of data are shareable:
 
-- **Fonts.** Inter, JetBrains Mono, Literata, and Noto (LLP 0006). Every app that uses these fonts references them from the shared cache.
+- **Fonts.** Exposure Sans, JetBrains Mono, Source Serif 4, and Noto (LLP 0006; Literata retired 2026-08-12 per LLP 0094). Every app that uses these fonts references them from the shared cache.
 - **ICU data.** Internationalization data is large (~20 MB for full CLDR). Every app that does anything locale-aware would otherwise bundle a subset of this. Shared ICU data means no bundling, better coverage, smaller apps.
 - **Shader sources / warm seeds.** Package-declared shader sources or warm-up seeds can be shared as immutable inputs.
 - **Icon sets.** Material Icons, Feather, Heroicons, SF Symbols-equivalent — typically bundled per-app, could be shared.
