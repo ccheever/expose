@@ -2,11 +2,11 @@
 
 **Type:** Plan
 **Status:** Active
-**Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Device Support
+**Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-08 (rungs 3 and 4 complete attended; rung-1 construction retired; next focus rungs 5–7)
-**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0034, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
+**Revised:** 2026-08-16 (rung 17 split into cellular data and phone call; rung 11 audio probe status)
+**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0019, LLP 0034, LLP 0040, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
 
@@ -151,7 +151,8 @@ person in the room sees.
 | 14 | One named real-app surface | Persistent state, touch, text, and live data work together | capstone | routine + attended run |
 | 15 | GPU-composited UI | The same accepted interaction is GPU-accelerated | months | routine |
 | 16 | Camera preview | A viewfinder frame | later trophy | Bar B native-only |
-| 17 | Modem | A call | deliberately last | see LLP 0019 |
+| 17 | Cellular data | With Wi-Fi disabled, Exact renders a changing value fetched over the modem | deliberately late | **Bar B native-only**; see LLP 0019 and LLP 0040 |
+| 17b | Phone call | A call connects with working two-way audio | deliberately last | **Bar B native-only**; see LLP 0019 |
 
 ## Per-rung notes
 
@@ -670,19 +671,43 @@ remains late because Skia/Vello/Adreno integration can consume months while
 producing no new human capability. Measurement may move it earlier if the CPU
 path cannot sustain rung 8, but prestige alone does not.
 
-### 16–17. Camera and modem
+### 16. Camera
 
-Named for completeness and deliberately last. Both are Bar B native-only per
-LLP 0104's authority note, both are shape-4-heavy per LLP 0156, and neither
-offers a payoff proportional to its cost at this stage. A successful modem
-registration is not a magical moment; a phone call is, and it is much further
-away than the track above.
+Named for completeness and deliberately late. Camera is Bar B native-only per
+LLP 0104's authority note, is shape-4-heavy per LLP 0156, and does not offer a
+payoff proportional to its cost at this stage.
+
+### 17. Cellular data
+
+This is the first modem checkpoint. With Wi-Fi disabled, the modem must register,
+bring up a cellular bearer, expose a working IP route through the modem data
+plane, and carry a recorded request whose changing result Exact renders. Modem
+registration, bearer activation, or a successful ping is useful machine evidence
+but does not complete the rung. The retained evidence must identify the network,
+request, route, and cellular interface so a fallback through Wi-Fi or USB cannot
+receive credit.
+
+LLP 0040 owns the networking path above the bearer; LLP 0019 owns modem control.
+On the Nothing Phone, their intended split is QMI/QRTR for control and `rmnet` for
+IP packets. This rung does not require voice, VoLTE/IMS, SMS, or call-audio
+routing. It proves the separate cellular-data capability required by LLP 0104
+Bar B.
+
+### 17b. Phone call
+
+The later modem checkpoint is a connected call with working two-way audio, not
+mere registration or a successful dial request. It owns the voice-specific
+VoLTE/IMS and call-audio work that rung 17 intentionally excludes. Completing
+17b does not substitute for rung 17's general-purpose cellular-data evidence.
+The modem remains Bar B native-only per LLP 0104 and shape-3/4-heavy per LLP
+0156, so this stays deliberately last.
 
 ## Owner decisions
 
 Recorded from Charlie's direct instructions in the retained project
-conversation on 2026-08-05 and 2026-08-07. The initial decisions moved this
-Plan from `Draft` to `Active`; the latest one defines how to operate it.
+conversation on 2026-08-05, 2026-08-07, and 2026-08-16. The initial decisions
+moved this Plan from `Draft` to `Active`; later decisions define how to operate
+it and how the modem checkpoint is split.
 
 **One flexible owner-facing track.** Product moments and platform-viability
 work share this list so Charlie can keep one focus model. The first incomplete
@@ -726,6 +751,13 @@ and deliberately does not resolve the native-only question LLP 0156 raised:
 LLP 0104's authority note still reserves both as native-only, and whether that
 survives contact with the modem is a question for inside those research
 projects rather than a precondition for starting them.
+
+**Cellular data and a phone call are separate modem checkpoints.** Rung 17
+proves general-purpose IP data over the cellular bearer with Wi-Fi disabled;
+rung 17b proves a connected call with two-way audio. Neither completion waives
+the other's evidence. This makes LLP 0104's separate Bar B requirements visible
+on the owner-facing track and keeps the likely-earlier data path from inheriting
+VoLTE/IMS and call-audio work.
 
 ## Governance
 
@@ -792,3 +824,6 @@ authority for a physical action.
 7. What specific small surface will define the real-app acceptance story?
 8. At what checkpoint should N-SILVER's noncredit diagnostics transfer to the
    credited N-CLEAR lane?
+9. On N-SILVER, what exact modem-firmware, QRTR/QMI, and `rmnet` closure is
+   required for a native cellular bearer, and can ModemManager drive it without
+   importing Tier 4 vendor policy?
