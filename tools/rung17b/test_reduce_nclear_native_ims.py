@@ -284,6 +284,64 @@ class NativeImsReducerTest(unittest.TestCase):
             )
         self.assertEqual(raised.exception.code, ErrorCode.IMSA_PRE_TUPLE)
 
+    def test_registration_order_failures_have_closed_distinct_codes(self) -> None:
+        dfs = b"\n".join(
+            (
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+            )
+        ) + b"\n"
+        pre = (
+            b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            b"registration=0 technology=1\n"
+        )
+        registration_0 = (
+            b"imsa_registration attempt=0 status=0 qmi_error=0 "
+            b"registration=0 technology=1\n"
+        )
+        voice_0 = (
+            b"imsa_voice attempt=0 status=0 qmi_error=0 "
+            b"service=0 technology=1\n"
+        )
+        timeout = (
+            b"imsa_ready result=timeout registration_required=2 "
+            b"service_required=2 technology_required=1\n"
+        )
+        registration_1 = registration_0.replace(b"attempt=0", b"attempt=1")
+        cases = (
+            (
+                registration_0,
+                ErrorCode.IMSA_REGISTRATION_BEFORE_DFS,
+            ),
+            (
+                dfs + registration_0,
+                ErrorCode.IMSA_REGISTRATION_WITHOUT_PRE,
+            ),
+            (
+                dfs + pre + registration_0 + voice_0 + timeout + registration_1,
+                ErrorCode.IMSA_REGISTRATION_AFTER_TERMINAL,
+            ),
+            (
+                dfs + pre + registration_1,
+                ErrorCode.IMSA_REGISTRATION_ATTEMPT_SEQUENCE,
+            ),
+            (
+                dfs + pre + registration_0 + registration_1,
+                ErrorCode.IMSA_REGISTRATION_PREVIOUS_VOICE,
+            ),
+        )
+        for source, expected in cases:
+            with self.subTest(expected=expected):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(BytesIO(source))
+                self.assertEqual(raised.exception.code, expected)
+
     def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
         secret = b"2025550123"
         result = subprocess.run(

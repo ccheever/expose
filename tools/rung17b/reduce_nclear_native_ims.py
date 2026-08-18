@@ -191,7 +191,11 @@ class ErrorCode(str, Enum):
     IMSA_PRE_TUPLE = "imsa_pre_tuple"
     IMSA_PRE_NO_REGISTRATION = "imsa_pre_no_registration"
     IMSA_REGISTRATION_SHAPE = "imsa_registration_shape"
-    IMSA_REGISTRATION_ORDER = "imsa_registration_order"
+    IMSA_REGISTRATION_BEFORE_DFS = "imsa_registration_before_dfs"
+    IMSA_REGISTRATION_WITHOUT_PRE = "imsa_registration_without_pre"
+    IMSA_REGISTRATION_AFTER_TERMINAL = "imsa_registration_after_terminal"
+    IMSA_REGISTRATION_ATTEMPT_SEQUENCE = "imsa_registration_attempt_sequence"
+    IMSA_REGISTRATION_PREVIOUS_VOICE = "imsa_registration_previous_voice"
     IMSA_REGISTRATION_DOMAIN = "imsa_registration_domain"
     IMSA_REGISTRATION_TUPLE = "imsa_registration_tuple"
     IMSA_REGISTRATION_NO_STATUS = "imsa_registration_no_status"
@@ -437,15 +441,20 @@ def reduce_stream(source: BinaryIO) -> bytes:
             qmi_error = int(match.group(3))
             registration = int(match.group(4))
             technology = int(match.group(5))
-            if (
-                dfs_phase_index != len(DFS_PHASE_ORDER)
-                or next_pre_attempt == 0
-                or final_terminal_seen
-                or attempt != next_registration_attempt
-                or attempt >= 16
-                or pending_voice_attempt is not None
-            ):
-                raise ReduceError(ErrorCode.IMSA_REGISTRATION_ORDER)
+            if dfs_phase_index != len(DFS_PHASE_ORDER):
+                raise ReduceError(ErrorCode.IMSA_REGISTRATION_BEFORE_DFS)
+            if next_pre_attempt == 0:
+                raise ReduceError(ErrorCode.IMSA_REGISTRATION_WITHOUT_PRE)
+            if final_terminal_seen:
+                raise ReduceError(ErrorCode.IMSA_REGISTRATION_AFTER_TERMINAL)
+            if attempt != next_registration_attempt or attempt >= 16:
+                raise ReduceError(
+                    ErrorCode.IMSA_REGISTRATION_ATTEMPT_SEQUENCE
+                )
+            if pending_voice_attempt is not None:
+                raise ReduceError(
+                    ErrorCode.IMSA_REGISTRATION_PREVIOUS_VOICE
+                )
             pre_closed = True
             final_started = True
             next_registration_attempt += 1
