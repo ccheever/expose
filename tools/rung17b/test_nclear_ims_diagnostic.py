@@ -92,6 +92,33 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertLess(diagnostic_guard, settings)
         self.assertIn("settings-diagnostic", function)
 
+    def test_post_dfs_settings_uses_the_retained_ims_owner(self) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        main = source[source.index("int main(void)") :]
+        start = main.index(
+            "run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos)"
+        )
+        dfs = main.index("bootstrap_dfs_policy(&dfs_policy_client)", start)
+        late = main.index(
+            "read_ims_owner_settings_post_dfs(&ims_wds_client)", dfs
+        )
+        sample = main.index("wait_imsa_registration_started(&imsa_secondary)", late)
+        self.assertLess(start, dfs)
+        self.assertLess(dfs, late)
+        self.assertLess(late, sample)
+        helper_start = source.index(
+            "static int read_ims_owner_settings_post_dfs("
+        )
+        helper_end = source.index("\n}\n#endif", helper_start)
+        helper = source[helper_start:helper_end]
+        self.assertIn("qmi_request(client, 0x002d", helper)
+        self.assertIn(
+            'puts("ims_wds phase=settings-post-dfs-diagnostic '
+            'owner=ims-ipv6 status=0 qmi_error=0")',
+            helper,
+        )
+        self.assertNotIn("print_hex", helper)
+
     def test_recipe_is_valid_and_preserves_remoteproc_order(self) -> None:
         sys.path.insert(0, str(REPO / "tools/stage0-check"))
         import cdispatch  # type: ignore
@@ -236,7 +263,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v2", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v3", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
@@ -515,6 +542,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         for required in (
             "EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1",
             'EXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"',
             "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
             "call_action=compile-time-disabled",
@@ -523,8 +551,15 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000",
             "imsa_pre_reverse_filter_attempts=60",
             "imsa_pre_reverse_filter_interval_us=1000000",
+            "diagnostic_experiment=",
+            "wds_policy_settings_request_count=",
+            "ims_owner_post_dfs_settings_request_count=",
         ):
             self.assertIn(required, text)
+        self.assertIn(
+            'die "diagnostic Current Settings hypotheses are mutually exclusive"',
+            text,
+        )
         manifest_start = text.index('sha256sum \\\n    "$BASE_ARTIFACT/boot.img"')
         manifest_end = text.index("integration_manifest_sha256=", manifest_start)
         manifest_block = text[manifest_start:manifest_end]

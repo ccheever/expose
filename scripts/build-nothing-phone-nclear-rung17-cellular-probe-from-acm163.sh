@@ -51,6 +51,7 @@ RUNG17B_PUBLIC_TEST_DIAL="${RUNG17B_PUBLIC_TEST_DIAL:-}"
 RUNG17B_TARGET_MANIFEST="${RUNG17B_TARGET_MANIFEST:-}"
 RUNG17B_IMS_DIAGNOSTIC="${RUNG17B_IMS_DIAGNOSTIC:-}"
 RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS:-}"
+RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 N_CLEAR_SERIAL="00339362A001843"
 N_CLEAR_PRODUCT="FroggerPro"
 N_CLEAR_MODEL="A069P"
@@ -116,6 +117,17 @@ command -v "$HOST_CC" >/dev/null 2>&1 || die "$HOST_CC is required"
 if [ -n "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ "$RUNG17B_IMS_DIAGNOSTIC" != "1" ]; then
     die "the WDS policy settings hypothesis is valid only in IMS diagnostic mode"
+fi
+[ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] ||
+    [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ] ||
+    die "RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS must be empty or 1"
+if [ -n "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
+        [ "$RUNG17B_IMS_DIAGNOSTIC" != "1" ]; then
+    die "the post-DFS IMS-owner settings hypothesis is valid only in IMS diagnostic mode"
+fi
+if [ -n "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
+        [ -n "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ]; then
+    die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
         { [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ] ||
@@ -361,6 +373,11 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS=1
         )
     fi
+    if [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ]; then
+        qmi_cellular_cppflags+=(
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
+        )
+    fi
 fi
 "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
     "${qmi_cellular_cppflags[@]}" \
@@ -464,11 +481,19 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "imsa_pre_reverse_filter_attempts=60"
         echo "imsa_pre_reverse_filter_interval_us=1000000"
         echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
+        diagnostic_experiment="disabled-baseline"
+        diagnostic_policy_settings_count=0
+        diagnostic_post_dfs_settings_count=0
         if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
-            echo "wds_policy_settings_hypothesis=all-settings-read-only"
-        else
-            echo "wds_policy_settings_hypothesis=disabled-baseline"
+            diagnostic_experiment="all-settings-read-only"
+            diagnostic_policy_settings_count=1
+        elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ]; then
+            diagnostic_experiment="ims-owner-post-dfs-settings-read-only"
+            diagnostic_post_dfs_settings_count=1
         fi
+        echo "diagnostic_experiment=$diagnostic_experiment"
+        echo "wds_policy_settings_request_count=$diagnostic_policy_settings_count"
+        echo "ims_owner_post_dfs_settings_request_count=$diagnostic_post_dfs_settings_count"
     else
         echo "variant=nclear-rung17-cellular-visible-data"
     fi
@@ -603,16 +628,26 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    diagnostic_wds_hypothesis="disabled-baseline"
+    diagnostic_experiment="disabled-baseline"
+    diagnostic_policy_settings_count=0
+    diagnostic_post_dfs_settings_count=0
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
-        diagnostic_wds_hypothesis="all-settings-read-only"
+        diagnostic_experiment="all-settings-read-only"
+        diagnostic_policy_settings_count=1
+    elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ]; then
+        diagnostic_experiment="ims-owner-post-dfs-settings-read-only"
+        diagnostic_post_dfs_settings_count=1
     fi
-    jq --arg wds_hypothesis "$diagnostic_wds_hypothesis" '. + {
+    jq --arg experiment "$diagnostic_experiment" \
+        --argjson policy_settings_count "$diagnostic_policy_settings_count" \
+        --argjson post_dfs_settings_count "$diagnostic_post_dfs_settings_count" '. + {
         call_action: "compile-time-disabled",
+        diagnostic_experiment: $experiment,
         diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
         dial_literal: "invalid-diagnostic-sentinel",
+        ims_owner_post_dfs_settings_request_count: $post_dfs_settings_count,
         target_credit: "none",
-        wds_policy_settings_hypothesis: $wds_hypothesis
+        wds_policy_settings_request_count: $policy_settings_count
     }' "$NEW_ROOT/expose-noncredit-image.json" \
         >"$NEW_ROOT/expose-noncredit-image.json.new"
     mv "$NEW_ROOT/expose-noncredit-image.json.new" \

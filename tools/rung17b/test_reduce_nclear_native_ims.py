@@ -40,6 +40,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+                b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 status=0 qmi_error=0",
                 b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1",
                 b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
                 b"imsa_registration attempt=0 status=0 qmi_error=0 registration=2 technology=1",
@@ -56,6 +57,7 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(result["diagnostic_mode"], 1)
         self.assertEqual(result["wds_policy_settings_success"], 1)
         self.assertEqual(result["dfs_policy_success_steps"], 5)
+        self.assertEqual(result["ims_owner_post_dfs_settings_success"], 1)
         self.assertEqual(result["imsa_pre_registration_max"], 1)
         self.assertEqual(result["imsa_registration_max"], 2)
         self.assertEqual(result["imsa_voice_samples"], 1)
@@ -139,6 +141,43 @@ class NativeImsReducerTest(unittest.TestCase):
         )
         with self.assertRaises(ReduceError):
             reduce_stream(BytesIO(source))
+
+    def test_post_dfs_settings_marker_is_exact_ordered_and_unique(self) -> None:
+        prefix = b"\n".join(
+            (
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+            )
+        ) + b"\n"
+        marker = (
+            b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 "
+            b"status=0 qmi_error=0\n"
+        )
+        self.assertEqual(
+            reduced(prefix + marker)["ims_owner_post_dfs_settings_success"], 1
+        )
+        for invalid in (
+            marker + marker,
+            marker.replace(b"qmi_error=0", b"qmi_error=1"),
+        ):
+            with self.assertRaises(ReduceError) as raised:
+                reduce_stream(BytesIO(prefix + invalid))
+            self.assertEqual(
+                raised.exception.code,
+                ErrorCode.IMS_OWNER_POST_DFS_SETTINGS_CONTRACT,
+            )
+        with self.assertRaises(ReduceError):
+            reduce_stream(BytesIO(marker + prefix))
+        replayed = prefix + b"EXPOSE payload " + marker
+        self.assertEqual(
+            reduced(replayed)["ims_owner_post_dfs_settings_success"], 0
+        )
 
     def test_partial_or_reordered_completion_records_earn_no_chain_credit(self) -> None:
         source = (

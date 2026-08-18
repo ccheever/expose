@@ -341,18 +341,23 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v2":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v3":
         fail()
     if document["experiment"] != experiment:
         fail()
-    request_count = {"disabled-baseline": 0, "all-settings-read-only": 1}.get(experiment)
-    if request_count is None or document["safety"] != {
+    request_counts = {
+        "disabled-baseline": (0, 0),
+        "all-settings-read-only": (1, 0),
+        "ims-owner-post-dfs-settings-read-only": (0, 1),
+    }.get(experiment)
+    if request_counts is None or document["safety"] != {
         "call_action": "compile-time-disabled",
         "dial_literal": "invalid-diagnostic-sentinel",
+        "ims_owner_post_dfs_settings_request_count": request_counts[1],
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
         "target_credit": "none",
-        "wds_policy_settings_request_count": request_count,
+        "wds_policy_settings_request_count": request_counts[0],
     }:
         fail()
     if not isinstance(document["files"], dict) or set(document["files"]) != EXPECTED_ROLES:
@@ -455,6 +460,7 @@ import sys
 expected = (
     "qmi_begin", "diagnostic_mode", "wds_policy_ready",
     "wds_policy_settings_success", "dfs_policy_success_steps",
+    "ims_owner_post_dfs_settings_success",
     "imsa_pre_samples", "imsa_pre_registration_max",
     "imsa_registration_samples", "imsa_registration_max",
     "imsa_voice_samples", "imsa_voice_available_wwan_samples",
@@ -505,7 +511,7 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 case "$EXPECTED_EXPERIMENT" in
-    disabled-baseline|all-settings-read-only) ;;
+    disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only) ;;
     *) die "EXPECTED_EXPERIMENT is invalid" ;;
 esac
 [[ "$CAPTURE_SECONDS" =~ ^[0-9]+$ ]] &&
@@ -545,7 +551,7 @@ ADMITTED_REDUCER_SHA256="${BASH_REMATCH[1]}"
 [[ "${admission_lines[3]}" =~ ^runner=([0-9a-f]{64})$ ]] ||
     die "diagnostic runner admission is malformed"
 ADMITTED_RUNNER_SHA256="${BASH_REMATCH[1]}"
-grep -Fqx "wds_policy_settings_hypothesis=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
+grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 if [ "$MODE" = "--verify-artifacts-only" ]; then
     echo "N-CLEAR diagnostic artifact admission verified"
@@ -712,8 +718,9 @@ validate_summary || die "privacy-filtered summary schema changed"
 [ "$(summary_value payload_fail_fast)" = 0 ] || die "stage0 fail-fast marker was observed"
 
 settings_count="$(summary_value wds_policy_settings_success)"
-case "$EXPECTED_EXPERIMENT:$settings_count" in
-    disabled-baseline:0|all-settings-read-only:1) ;;
+post_dfs_settings_count="$(summary_value ims_owner_post_dfs_settings_success)"
+case "$EXPECTED_EXPERIMENT:$settings_count:$post_dfs_settings_count" in
+    disabled-baseline:0:0|all-settings-read-only:1:0|ims-owner-post-dfs-settings-read-only:0:1) ;;
     *) die "observed Current Settings count does not match the admitted experiment" ;;
 esac
 pre_samples="$(summary_value imsa_pre_samples)"
@@ -766,7 +773,7 @@ case "$pre_registration_max:$registration_max" in
 esac
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v3"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v4"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "call_placed=false"
@@ -776,6 +783,8 @@ esac
     echo "build_identity_sha256=$build_identity_sha"
     echo "runner_sha256=$runner_sha"
     echo "reducer_sha256=$reducer_sha"
+    echo "wds_policy_settings_success=$settings_count"
+    echo "ims_owner_post_dfs_settings_success=$post_dfs_settings_count"
     echo "imsa_pre_samples=$pre_samples"
     echo "imsa_registration_samples=$registration_samples"
     echo "imsa_voice_samples=$voice_query_samples"

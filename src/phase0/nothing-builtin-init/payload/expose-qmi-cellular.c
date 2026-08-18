@@ -63,6 +63,14 @@
          defined(EXPOSE_RUNG17B_CALL_ENABLED))
 #error "the bootstrap-only diagnostic requires a disabled dial literal and forbids call-enabled target admission"
 #endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS) && \
+        !defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY)
+#error "the post-DFS IMS-owner settings read is diagnostic-only"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS)
+#error "diagnostic Current Settings experiments are mutually exclusive"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -7451,9 +7459,9 @@ failed:
     return 1;
 }
 
-static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
+static int run_wds_ims(struct qmi_client *client,
+        struct qmi_client *qos_client, int *qos_result) {
     struct qmi_client ipv4 = { .fd = -1 };
-    struct qmi_client client = { .fd = -1 };
     uint8_t request[64];
     uint8_t response[4096];
     size_t request_length = 0;
@@ -7474,7 +7482,7 @@ static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
     if (open_bind_wds_context_client(&ipv4, 2, 2,
             "ims_wds_ipv4") != 0)
         return 1;
-    if (open_bind_wds_context_client(&client, 2, 2, "ims_wds_ipv6") != 0)
+    if (open_bind_wds_context_client(client, 2, 2, "ims_wds_ipv6") != 0)
         goto failed;
     *qos_result = prepare_ims_qos(qos_client);
     if (*qos_result != 0)
@@ -7482,7 +7490,7 @@ static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
     if (finish_wds_context_client(&ipv4, 2, 2, 4,
             "ims_wds_ipv4") != 0)
         goto failed;
-    if (finish_wds_context_client(&client, 2, 2, 6,
+    if (finish_wds_context_client(client, 2, 2, 6,
             "ims_wds_ipv6") != 0)
         goto failed;
 
@@ -7508,7 +7516,7 @@ static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
     // the carrier's VZWIMS bearer.
     // @ref LLP 0157#17b-phone-call — reproduce the dedicated native IMS PDN
     // that causally precedes IMSA registration, separate from Internet data.
-    result = qmi_request(&client, 0x0020, request, request_length, response,
+    result = qmi_request(client, 0x0020, request, request_length, response,
         sizeof(response), &response_length);
     if (result != 0) {
         printf("ims_wds phase=start transport_failed errno=%d\n", errno);
@@ -7523,7 +7531,7 @@ static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
     for (attempt = 0; attempt < 20; attempt++) {
         response_length = 0;
         error = 0xffff;
-        if (qmi_request(&client, 0x0022, NULL, 0, response,
+        if (qmi_request(client, 0x0022, NULL, 0, response,
                 sizeof(response), &response_length) == 0 &&
                 response_result(response, response_length, &error) == 0 &&
                 parse_wds_status(response, response_length, &status) == 0) {
@@ -7546,7 +7554,7 @@ static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
         append_tlv(request, sizeof(request), &request_length, 0x10,
             &settings, sizeof(settings));
     }
-    if (qmi_request(&client, 0x002d, request, request_length, response,
+    if (qmi_request(client, 0x002d, request, request_length, response,
             sizeof(response), &response_length) != 0 ||
             (result = response_result(response, response_length, &error)) != 0) {
         printf("ims_wds phase=settings status=%d qmi_error=%u errno=%d\n",
@@ -7560,17 +7568,48 @@ static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
     if (configure_ims_link() != 0) goto failed;
     print_netdev_statistics("after-ims-link");
     retained_ims_wds_ipv4_fd = ipv4.fd;
-    retained_ims_wds_fd = client.fd;
+    retained_ims_wds_fd = client->fd;
     printf("ims_wds result=connected ipv4_fd=%d ipv6_fd=%d mux=2 family=ipv6 subscription=secondary interface=%s\n",
         retained_ims_wds_ipv4_fd, retained_ims_wds_fd,
         CELLULAR_IMS_INTERFACE);
     return 0;
 
 failed:
-    if (client.fd >= 0) close(client.fd);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
     if (ipv4.fd >= 0) close(ipv4.fd);
     return 1;
 }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS
+static int read_ims_owner_settings_post_dfs(struct qmi_client *client) {
+    uint8_t request[16];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    uint32_t settings = 0xffffffffu;
+    int result = -1;
+
+    if (client == NULL || client->fd < 0 ||
+            append_tlv(request, sizeof(request), &request_length, 0x10,
+                &settings, sizeof(settings)) != 0)
+        return 1;
+    if (qmi_request(client, 0x002d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        return 1;
+    // The diagnostic retains only the fixed success relation. Response
+    // bodies can contain live network configuration and never cross the
+    // privacy reducer for this causal experiment.
+    // @ref LLP 0157#17b-phone-call — test the retained stock ordering on the
+    // same IMS bearer owner without retaining addresses or subscriber data.
+    puts("ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 status=0 qmi_error=0");
+    return 0;
+}
+#endif
 #endif
 
 int main(void) {
@@ -7590,6 +7629,7 @@ int main(void) {
     struct qmi_client dfs_socket_client = { .fd = -1 };
     struct qmi_client ims_control_client = { .fd = -1 };
     struct qmi_client ims_qos_client = { .fd = -1 };
+    struct qmi_client ims_wds_client = { .fd = -1 };
     struct qmi_client ims_link_observer_client = { .fd = -1 };
     struct qmi_client wds_policy_client = { .fd = -1 };
 #endif
@@ -7821,7 +7861,7 @@ int main(void) {
         prepare_ims_control(&ims_control_client) : 1;
     ims_qos = 1;
     ims_wds = ims_control == 0 ?
-        run_wds_ims(&ims_qos_client, &ims_qos) : 1;
+        run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos) : 1;
     ims_link_observer = ims_wds == 0 ?
         prepare_ims_link_observer(&ims_link_observer_client) : 1;
     wds_policy = ims_link_observer == 0 ?
@@ -7834,6 +7874,11 @@ int main(void) {
         run_ipa_filter_request("ims-default", stock_ipa_default_filter_hex) : 1;
     dfs_policy = ipa_filter == 0 ?
         bootstrap_dfs_policy(&dfs_policy_client) : 1;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS
+    if (dfs_policy == 0 &&
+            read_ims_owner_settings_post_dfs(&ims_wds_client) != 0)
+        dfs_policy = 1;
+#endif
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary) : 1;
     // Stock does not create this mux-1 reverse-filter client until after IMSA

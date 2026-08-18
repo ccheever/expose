@@ -29,6 +29,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         payload_sha = hashlib.sha256(contents["payload"]).hexdigest()
         generic_sha = "1" * 64
         generic_commit = "1" * 40
+        experiment_counts = admission.EXPERIMENTS[experiment]
         paths["build_identity"].write_text(
             "\n".join(
                 (
@@ -39,7 +40,11 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "imsa_pre_reverse_filter_attempts=60",
                     "imsa_pre_reverse_filter_interval_us=1000000",
                     "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
-                    f"wds_policy_settings_hypothesis={experiment}",
+                    f"diagnostic_experiment={experiment}",
+                    "wds_policy_settings_request_count="
+                    f"{experiment_counts['wds_policy_settings_request_count']}",
+                    "ims_owner_post_dfs_settings_request_count="
+                    f"{experiment_counts['ims_owner_post_dfs_settings_request_count']}",
                     f"repo_commit={generic_commit}",
                     f"builder_sha256={builder_sha}",
                     f"qmi_cellular_source_sha256={source_sha}",
@@ -156,6 +161,29 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 admission.verify(arguments)
             arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
             arguments.experiment = "disabled-baseline"
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
+    def test_post_dfs_experiment_binds_both_request_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(
+                Path(temporary), "ims-owner-post-dfs-settings-read-only"
+            )
+            admission.create(arguments)
+            path = Path(arguments.output)
+            document = json.loads(path.read_bytes())
+            self.assertEqual(
+                document["safety"]["wds_policy_settings_request_count"], 0
+            )
+            self.assertEqual(
+                document["safety"][
+                    "ims_owner_post_dfs_settings_request_count"
+                ],
+                1,
+            )
+            document["safety"]["wds_policy_settings_request_count"] = 1
+            path.write_bytes(admission._canonical(document))
+            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
 

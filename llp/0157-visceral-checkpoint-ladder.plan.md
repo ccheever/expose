@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-18 (risk-retirement rungs added; rung 10 isolated retained-route wake candidate staged; rungs 11, 13, 15, 16, and 17 complete)
+**Revised:** 2026-08-18 (risk-retirement rungs added; rung 10 isolated retained-route wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and WDS-settings discriminator completed)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -829,16 +829,47 @@ Candidate 307 adds a dedicated child-to-parent readiness pipe. The parent does
 not enter DPMS-off until the child has sampled the monotonic start time and
 acknowledged that it is running the five-second deadline. It performs no
 out-fence wait, vblank query, second modeset, or redundant frame submit. Its
-`boot.img` SHA-256 is
-`60e1c946fab84cf0db155d6f5f3e60a1edc433e6d2bd039cd088d8d66efcf3c8`;
+software-only run reached `suspend=display-dpms-off-begin` but retained neither
+the readiness marker nor a later wake result before the 600-second watchdog.
+Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-307/runs/20260818T213946Z`.
+The watchdog reboot returned exact stock automatically after about three
+minutes, and ten further serial-pinned probes were clean.
+
+Candidate 308 replaces the child's post-readiness busy loop with an absolute
+`CLOCK_MONOTONIC` kernel sleep, allowing the parent to resume even under a
+constrained inherited scheduling class, and bounds readiness to three seconds
+so a failed handoff cannot consume the lifecycle watchdog once the parent can
+resume. Its software-only run produced the same pre-readiness boundary as
+candidate 307: no readiness marker or later wake result before the 600-second
+watchdog. This shows the new sleep was never proven to start and narrows the
+next candidate to the raw child's pre-ACK operations. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-308/runs/20260818T220947Z`.
+The reboot did not return through the runner's complete window, fifteen rapid
+serial-pinned probes, or five further ten-second probes; ADB, fastboot, and
+low-level `usb:3-2` were all absent. Its `boot.img` SHA-256 is
+`d152967bbb6ba002e7c143b0ae58f32aaf7e60ddd91d6da14669f40f73547191`;
 native integration passes 24/24 and the local DRM adapter suite passes 17/17.
 It is staged at
-`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-307` on the
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-308` on the
 Minisforum. Rung 10 remains incomplete until a clean software cycle and stock
 postflight pass, and the owner directly observes the panel off/on interval,
 unchanged Count: 0, then Count: 1 plus one physical haptic click from the first
 post-wake tap. The artifact remains noncredit-diagnostic under LLP 0137/0151
 because it retains the acknowledged adjacent-build module archive.
+
+Candidate 309 removes libc/vDSO wrappers from every raw-child operation around
+the readiness boundary: descriptor close, trigger read, monotonic sampling,
+readiness write, absolute sleep, DRM ioctl, and result write all use direct
+syscalls. This tests the remaining hypothesis that the post-clone child
+inherited an unusable libc runtime state before it could acknowledge. Its
+`boot.img` SHA-256 is
+`03dcb053b3ab67d238a00fb2665a3d13e97c251f93e2a83b6a5acbb8dc410fcc`;
+native integration passes 24/24 and the local DRM adapter suite passes 17/17.
+It is staged at
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-309` on the
+Minisforum and waits for exact serial-pinned stock recovery before its first
+software-only run.
 
 #### 10b. Event wake from idle
 
@@ -1276,7 +1307,38 @@ anonymous-inode ownership, and the pre-replay file-size cap, and the image
 builder runs that harness before creating either output directory. The closed
 host reducer also admits optional IMSA fields only through exact sentinel
 tuples and emits only a fixed error code on rejection. A new image and
-admission are required before the unattended experiment can resume.
+admission were required before the unattended experiment could resume.
+
+Image 116 closed that transport gap. Builder2 produced it from clean scratch
+commit `da2bc107d5bc3a3f7859dd93355f811883aa39c6`; the 100,663,296-byte
+baseline boot image has SHA-256
+`ee8c9aab6beac7746d0151412260d32a9a1afd2e8abce17708ffb10c577395a6`.
+Its independently checked 12-role `disabled-baseline` admission has SHA-256
+`2dd2507a62e8b89e00fca8cef2194ed23445c2cb6821e6a2576d9f19262167f3`.
+The unattended run at `20260818T220950Z` completed the full admitted chain,
+made sixty successful pre-boundary IMSA observations and sixteen successful
+final registration/voice observation pairs, reported zero query failures,
+placed no call, and restored exact stock. Every registration value remained
+zero and no voice-available-WWAN tuple appeared, so its retained result is the
+valid negative `unregistered`, not missing or malformed evidence. Its closed
+summary has SHA-256
+`7578ee0a0d09145b04a3c398efc259e3e3f075cac1ffeca38f46bb40aff79ac5`.
+
+Image 117 changed exactly the admitted WDS-policy-settings discriminator. Its
+100,663,296-byte `all-settings-read-only` boot image has SHA-256
+`a94ca91c93d3131c51cf6887f9ca6f76b2632dfc0a4bc2e2730775dc3f8a3943`;
+its independently checked 12-role admission has SHA-256
+`747f584309f70e31dad9fd3146450cebb2a85c7af19095245f6da93fe07345d3`.
+The unattended run at `20260818T222203Z` proved the single Current Settings
+request succeeded, then reproduced the baseline exactly: sixty successful
+pre-boundary IMSA observations, sixteen successful final registration/voice
+pairs, registration zero throughout, no voice-available-WWAN tuple, no query
+failure, no dial, and exact stock restoration. Its closed summary has SHA-256
+`0b26479abe890dbdef95c3ea5290958efe13e0714287e1389cca15b7e9120151`.
+This paired result rules out that read-only Current Settings request as the
+missing cause of N-CLEAR IMS registration. It earns no rung-17b credit and
+does not justify a call-capable image; any successor must isolate a different
+upstream stock/native-ordering hypothesis under the same no-dial boundary.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

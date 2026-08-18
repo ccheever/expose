@@ -18,10 +18,20 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v2"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v3"
 EXPERIMENTS = {
-    "disabled-baseline": 0,
-    "all-settings-read-only": 1,
+    "disabled-baseline": {
+        "ims_owner_post_dfs_settings_request_count": 0,
+        "wds_policy_settings_request_count": 0,
+    },
+    "all-settings-read-only": {
+        "ims_owner_post_dfs_settings_request_count": 0,
+        "wds_policy_settings_request_count": 1,
+    },
+    "ims-owner-post-dfs-settings-read-only": {
+        "ims_owner_post_dfs_settings_request_count": 1,
+        "wds_policy_settings_request_count": 0,
+    },
 }
 ROLES = (
     "boot_image",
@@ -51,7 +61,9 @@ IDENTITY_KEYS = frozenset(
         "imsa_pre_reverse_filter_attempts",
         "imsa_pre_reverse_filter_interval_us",
         "imsa_pre_reverse_filter_owner",
-        "wds_policy_settings_hypothesis",
+        "diagnostic_experiment",
+        "wds_policy_settings_request_count",
+        "ims_owner_post_dfs_settings_request_count",
         "repo_commit",
         "builder_sha256",
         "qmi_cellular_source_sha256",
@@ -205,7 +217,13 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         "imsa_pre_reverse_filter_attempts": "60",
         "imsa_pre_reverse_filter_interval_us": "1000000",
         "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
-        "wds_policy_settings_hypothesis": experiment,
+        "diagnostic_experiment": experiment,
+        "wds_policy_settings_request_count": str(
+            EXPERIMENTS[experiment]["wds_policy_settings_request_count"]
+        ),
+        "ims_owner_post_dfs_settings_request_count": str(
+            EXPERIMENTS[experiment]["ims_owner_post_dfs_settings_request_count"]
+        ),
         "qmi_cellular_binary_sha256": qmi_sha256,
         "rung17b_public_test_dial": "compile-time-disabled",
         "rung17b_call_ready_target": "absent-by-design",
@@ -370,7 +388,7 @@ def _validate_document(
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
         "target_credit": "none",
-        "wds_policy_settings_request_count": EXPERIMENTS[experiment],
+        **EXPERIMENTS[experiment],
     }
     if document.get("safety") != expected_safety:
         raise AdmissionError("admission safety contract changed")
@@ -404,7 +422,7 @@ def create(arguments: argparse.Namespace) -> None:
             "imsa_pre_reverse_filter_attempts": 60,
             "imsa_pre_reverse_filter_interval_us": 1000000,
             "target_credit": "none",
-            "wds_policy_settings_request_count": EXPERIMENTS[arguments.experiment],
+            **EXPERIMENTS[arguments.experiment],
         },
         "schema": SCHEMA,
     }
