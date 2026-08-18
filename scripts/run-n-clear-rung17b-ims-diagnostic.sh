@@ -341,7 +341,7 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v3":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v4":
         fail()
     if document["experiment"] != experiment:
         fail()
@@ -362,10 +362,35 @@ try:
         fail()
     if not isinstance(document["files"], dict) or set(document["files"]) != EXPECTED_ROLES:
         fail()
+    semantic_roles = {
+        "admission_tool", "build_identity", "builtin_initramfs_manifest",
+        "integration_inputs", "kernel_manifest",
+    }
+    rooted_snapshots = {}
     for role, path in paths.items():
-        _, identity = snapshot(path)
+        retained, identity = snapshot(path, retain=(role in semantic_roles))
         if document["files"].get(role) != identity:
             fail()
+        rooted_snapshots[role] = (retained, identity)
+
+    try:
+        admitted_verifier = {
+            "__name__": "admitted_nclear_ims_admission",
+            "__file__": paths["admission_tool"],
+        }
+        exec(
+            compile(
+                rooted_snapshots["admission_tool"][0],
+                paths["admission_tool"],
+                "exec",
+            ),
+            admitted_verifier,
+        )
+        admitted_verifier["_validate_document"](
+            document, experiment, rooted_snapshots
+        )
+    except BaseException:
+        fail()
     for role in ("boot_image", "build_identity", "reducer", "runner"):
         print(role + "=" + document["files"][role]["sha256"])
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):

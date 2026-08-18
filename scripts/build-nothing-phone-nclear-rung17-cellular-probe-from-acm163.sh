@@ -52,6 +52,7 @@ RUNG17B_TARGET_MANIFEST="${RUNG17B_TARGET_MANIFEST:-}"
 RUNG17B_IMS_DIAGNOSTIC="${RUNG17B_IMS_DIAGNOSTIC:-}"
 RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
+MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 N_CLEAR_SERIAL="00339362A001843"
 N_CLEAR_PRODUCT="FroggerPro"
 N_CLEAR_MODEL="A069P"
@@ -136,6 +137,31 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
 fi
 if [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ] || [ -n "$RUNG17B_TARGET_MANIFEST" ]; then
     die "this rung-17 data/IMS-diagnostic builder forbids call-enabled inputs; use a dedicated admitted rung-17b release builder"
+fi
+module_signing_cert_files=()
+module_signing_state_before=""
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
+        die "the paired IMS diagnostic requires a pinned module-signing state"
+    case "$MODULE_SIGNING_CERTS_STATE_DIR" in
+        /*) ;;
+        *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
+    esac
+    [ -d "$MODULE_SIGNING_CERTS_STATE_DIR" ] &&
+        [ ! -L "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
+        die "the module-signing state must be a real directory"
+    for certs_state_file in x509.genkey signing_key.pem \
+            .signing_key.pem.cmd signing_key.x509 .signing_key.x509.cmd; do
+        require_file "$MODULE_SIGNING_CERTS_STATE_DIR/$certs_state_file"
+        [ ! -L "$MODULE_SIGNING_CERTS_STATE_DIR/$certs_state_file" ] ||
+            die "the module-signing state must not contain symlinks"
+        module_signing_cert_files+=(
+            "$MODULE_SIGNING_CERTS_STATE_DIR/$certs_state_file"
+        )
+    done
+    # @ref LLP 0157#17b-phone-call — paired diagnostic images must embed one
+    # admitted trust state, not independently generated build entropy.
+    module_signing_state_before="$(sha256sum "${module_signing_cert_files[@]}")"
 fi
 command -v timeout >/dev/null 2>&1 || die "timeout is required"
 [ "$(git -C "$KERNEL_BASE" rev-parse "$BASE_KERNEL_COMMIT^{commit}")" = "$BASE_KERNEL_COMMIT" ] ||
@@ -571,6 +597,7 @@ sha256sum \
     "$NEW_ROOT/lib/modules/smp2p_sleepstate.ko" \
     "$NEW_ROOT/lib/modules/qrtr-smd.ko" \
     "$EXACT_MODULE_MANIFEST" \
+    "$TRUSTED_KEY" \
     "$RMTFS_PATCH" \
     "$PD_MAPPER_PATCH" \
     "$SSR_BRIDGE_PATCH" \
@@ -604,6 +631,10 @@ if [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ]; then
 fi
 if [ -n "$QMI_TRACE_PATCH" ]; then
     sha256sum "$QMI_TRACE_PATCH" >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
+fi
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    sha256sum "${module_signing_cert_files[@]}" \
+        >>"$OUTPUT_DIR/integration-evidence/integration-inputs.sha256"
 fi
 integration_manifest_sha256="$(
     sha256sum "$OUTPUT_DIR/integration-evidence/integration-inputs.sha256" |
@@ -671,6 +702,7 @@ KERNEL_PATCH_FILE="$SSR_BRIDGE_PATCH" \
 KERNEL_PATCH_FILE_2="$QMI_TRACE_PATCH" \
 CLANG_DIR="$CLANG_DIR" \
 SYSTEM_TRUSTED_KEYS="$TRUSTED_KEY" \
+MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR" \
 BUILTIN_INITRAMFS_DIR="$NEW_ROOT" \
 BOOT_CMDLINE_APPEND="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2" \
 DISABLE_MODULE_SIG_PROTECT=1 \
@@ -681,6 +713,12 @@ MAKE_JOBS="${MAKE_JOBS:-80}" \
 LABEL="$OUTPUT_LABEL" \
 "$KERNEL_BUILD_SCRIPT" \
     "$STOCK_BOOT" "$OUTPUT_DIR"
+
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
+        [ "$(sha256sum "${module_signing_cert_files[@]}")" !=
+          "$module_signing_state_before" ]; then
+    die "the pinned module-signing state changed during the build"
+fi
 
 sha256sum "$OUTPUT_DIR/boot.img" >"$OUTPUT_DIR/boot.img.sha256"
 echo "Built N-CLEAR rung 17 native QRTR inventory image:"

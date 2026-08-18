@@ -86,10 +86,33 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "payload": "expose-rung17b-n-clear-ims-diagnostic-target.rc",
             "builder": "build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh",
         }
+        generic_manifest_entries = {
+            "expose-rung17-cellular-fetch-input": generic_sha,
+            "expose-exact-native-host-gate": generic_sha,
+            "expose-pd-mapper": generic_sha,
+            "pd-mapper-uncompressed-jsn.patch": generic_sha,
+            "expose-qrtr-lookup": generic_sha,
+            "qrtr-smd.ko": generic_sha,
+            "expose-rmtfs": generic_sha,
+            "rmtfs-n-clear-direct-uio.patch": generic_sha,
+            "smp2p.ko": generic_sha,
+            "smp2p_sleepstate.ko": generic_sha,
+            "expose-tqftpserv": generic_sha,
+            ".signing_key.pem.cmd": generic_sha,
+            ".signing_key.x509.cmd": generic_sha,
+            "signing_key.pem": generic_sha,
+            "signing_key.x509": generic_sha,
+            "x509.genkey": generic_sha,
+            "cert-00-020a9b00.pem": generic_sha,
+        }
         paths["integration_inputs"].write_text(
             "".join(
                 f"{hashlib.sha256(paths[role].read_bytes()).hexdigest()}  /build/{basename}\n"
                 for role, basename in manifest_roles.items()
+            )
+            + "".join(
+                f"{digest}  /build/{basename}\n"
+                for basename, digest in generic_manifest_entries.items()
             ),
             encoding="ascii",
         )
@@ -98,7 +121,16 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "builtin_initramfs_manifest_version=2\n"
             "builtin_initramfs_dir=<normalized>\n"
             f"{qmi_sha}  expose-qmi-cellular\n"
-            f"{payload_sha}  expose-rc\n",
+            f"{payload_sha}  expose-rc\n"
+            f"{generic_sha}  expose-exact-native-host-gate\n"
+            f"{generic_sha}  expose-pd-mapper\n"
+            f"{generic_sha}  expose-qrtr-lookup\n"
+            f"{generic_sha}  expose-rmtfs\n"
+            f"{generic_sha}  expose-rung17-cellular-fetch-input\n"
+            f"{generic_sha}  expose-tqftpserv\n"
+            f"{generic_sha}  lib/modules/qrtr-smd.ko\n"
+            f"{generic_sha}  lib/modules/smp2p.ko\n"
+            f"{generic_sha}  lib/modules/smp2p_sleepstate.ko\n",
             encoding="ascii",
         )
         paths["builtin_initramfs_manifest"].chmod(0o600)
@@ -115,6 +147,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "disable_module_sig_protect=1",
                     "require_stock_kmi_hardening=0",
                     "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=n",
+                    "module_signing_key_pinned=yes",
+                    f"module_signing_key_sha256={generic_sha}",
+                    f"module_signing_cert_sha256={generic_sha}",
+                    f"system_trusted_keys_sha256={generic_sha}",
                     "replacement_kernel_marker=KBUILD_BUILD_HOST=expose-rung17-builder1000",
                     f"output_boot_image_sha256={boot_sha}",
                     f"output_boot_image_size_bytes={paths['boot_image'].stat().st_size}",
@@ -220,6 +256,71 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 path.read_text(encoding="ascii").replace(
                     "/build/expose-qmi-cellular\n",
                     "/build/unrelated-qmi-binary\n",
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.kernel_manifest)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "system_trusted_keys_sha256=" + "1" * 64,
+                    "system_trusted_keys_sha256=" + "2" * 64,
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.builtin_initramfs_manifest)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "1" * 64 + "  expose-pd-mapper\n",
+                    "2" * 64 + "  expose-pd-mapper\n",
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.kernel_manifest)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "module_signing_key_pinned=yes",
+                    "module_signing_key_pinned=no",
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.build_identity)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "pd_mapper_binary_sha256=" + "1" * 64,
+                    "pd_mapper_binary_sha256=" + "2" * 64,
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.integration_inputs)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "1" * 64 + "  /build/signing_key.x509\n",
+                    "2" * 64 + "  /build/signing_key.x509\n",
                 ),
                 encoding="ascii",
             )

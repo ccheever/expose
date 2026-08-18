@@ -263,7 +263,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v3", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v4", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
@@ -555,6 +555,9 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "wds_policy_settings_request_count=",
             "ims_owner_post_dfs_settings_request_count=",
             '"-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper"',
+            "the paired IMS diagnostic requires a pinned module-signing state",
+            'MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR"',
+            'sha256sum "${module_signing_cert_files[@]}"',
         ):
             self.assertIn(required, text)
         self.assertIn(
@@ -596,9 +599,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             fixture_root = root / "fixture"
             fixture_root.mkdir()
             fixture = NclearImsAdmissionTest().fixture(fixture_root)
-            Path(fixture.admission_tool).write_text(
-                "raise SystemExit(0)\n", encoding="ascii"
-            )
+            shutil.copyfile(Path(admission.__file__), Path(fixture.admission_tool))
             Path(fixture.admission_tool).chmod(0o600)
             fixture.runner = str(RUNNER)
             admission.create(fixture)
@@ -666,6 +667,20 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             )
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("diagnostic artifact admission failed", rejected.stderr)
+
+        runner = RUNNER.read_text(encoding="utf-8")
+        inline_start = runner.index("verify_admission() {")
+        inline_end = runner.index("\n}\n\npositive_remaining_seconds()", inline_start)
+        inline = runner[inline_start:inline_end]
+        rooted_bytes = inline.index(
+            'retained, identity = snapshot(path, retain=(role in semantic_roles))'
+        )
+        semantic = inline.index(
+            'admitted_verifier["_validate_document"](', rooted_bytes
+        )
+        output = inline.index('for role in ("boot_image",', semantic)
+        self.assertLess(rooted_bytes, semantic)
+        self.assertLess(semantic, output)
 
     def test_exact_boundary_wait_and_dsd_expected_error_are_structural(self) -> None:
         source = QMI.read_text(encoding="utf-8")

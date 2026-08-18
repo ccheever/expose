@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v3"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v4"
 EXPERIMENTS = {
     "disabled-baseline": {
         "ims_owner_post_dfs_settings_request_count": 0,
@@ -336,25 +336,61 @@ def _validate_build_relation(
         digest = str(snapshots[role][1]["sha256"])
         if _unique_manifest_digest(manifest_entries, basename) != digest:
             raise AdmissionError("integration manifest role digest changed")
-    expected_identity_roles = {
-        "builder_sha256": "builder",
-        "qmi_cellular_source_sha256": "qmi_source",
-        "payload_sha256": "payload",
-        "qmi_cellular_binary_sha256": "qmi_binary",
+    identity_manifest_basenames = {
+        "builder_sha256": "build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh",
+        "cellular_fetch_binary_sha256": "expose-rung17-cellular-fetch-input",
+        "exact_host_sha256": "expose-exact-native-host-gate",
+        "payload_sha256": "expose-rung17b-n-clear-ims-diagnostic-target.rc",
+        "pd_mapper_binary_sha256": "expose-pd-mapper",
+        "pd_mapper_patch_sha256": "pd-mapper-uncompressed-jsn.patch",
+        "qmi_cellular_binary_sha256": "expose-qmi-cellular",
+        "qmi_cellular_source_sha256": "expose-qmi-cellular.c",
+        "qrtr_binary_sha256": "expose-qrtr-lookup",
+        "qrtr_smd_sha256": "qrtr-smd.ko",
+        "rmtfs_binary_sha256": "expose-rmtfs",
+        "rmtfs_patch_sha256": "rmtfs-n-clear-direct-uio.patch",
+        "smp2p_sha256": "smp2p.ko",
+        "smp2p_sleepstate_sha256": "smp2p_sleepstate.ko",
+        "tqftpserv_binary_sha256": "expose-tqftpserv",
     }
-    for key, role in expected_identity_roles.items():
-        if identity.get(key) != str(snapshots[role][1]["sha256"]):
-            raise AdmissionError("build identity role digest changed")
+    for key, basename in identity_manifest_basenames.items():
+        if identity.get(key) != _unique_manifest_digest(manifest_entries, basename):
+            raise AdmissionError("build identity input digest changed")
+
+    signing_state = {
+        basename: _unique_manifest_digest(manifest_entries, basename)
+        for basename in (
+            ".signing_key.pem.cmd",
+            ".signing_key.x509.cmd",
+            "signing_key.pem",
+            "signing_key.x509",
+            "x509.genkey",
+        )
+    }
+    trusted_key_sha256 = _unique_manifest_digest(
+        manifest_entries, "cert-00-020a9b00.pem"
+    )
 
     builtin_entries = _builtin_manifest_entries(
         snapshots["builtin_initramfs_manifest"][0]
     )
-    if builtin_entries.get("expose-qmi-cellular") != str(
-        snapshots["qmi_binary"][1]["sha256"]
-    ) or builtin_entries.get("expose-rc") != str(
-        snapshots["payload"][1]["sha256"]
-    ):
-        raise AdmissionError("built-in initramfs does not bind the admitted QMI/payload")
+    expected_builtin = {
+        "expose-qmi-cellular": str(snapshots["qmi_binary"][1]["sha256"]),
+        "expose-rc": str(snapshots["payload"][1]["sha256"]),
+        "expose-exact-native-host-gate": identity["exact_host_sha256"],
+        "expose-pd-mapper": identity["pd_mapper_binary_sha256"],
+        "expose-qrtr-lookup": identity["qrtr_binary_sha256"],
+        "expose-rmtfs": identity["rmtfs_binary_sha256"],
+        "expose-rung17-cellular-fetch-input": identity[
+            "cellular_fetch_binary_sha256"
+        ],
+        "expose-tqftpserv": identity["tqftpserv_binary_sha256"],
+        "lib/modules/qrtr-smd.ko": identity["qrtr_smd_sha256"],
+        "lib/modules/smp2p.ko": identity["smp2p_sha256"],
+        "lib/modules/smp2p_sleepstate.ko": identity["smp2p_sleepstate_sha256"],
+    }
+    if any(builtin_entries.get(path) != digest for path, digest in expected_builtin.items()):
+        raise AdmissionError("built-in initramfs helper relation changed")
 
     kernel_manifest = snapshots["kernel_manifest"][0]
     expected_kernel_values = {
@@ -366,6 +402,10 @@ def _validate_build_relation(
         "disable_module_sig_protect": "1",
         "require_stock_kmi_hardening": "0",
         "diagnostic_config_delta": "CONFIG_MODULE_SIG_PROTECT=n",
+        "module_signing_key_pinned": "yes",
+        "module_signing_key_sha256": signing_state["signing_key.pem"],
+        "module_signing_cert_sha256": signing_state["signing_key.x509"],
+        "system_trusted_keys_sha256": trusted_key_sha256,
         "replacement_kernel_marker": "KBUILD_BUILD_HOST=expose-rung17-builder1000",
         "output_boot_image_sha256": str(snapshots["boot_image"][1]["sha256"]),
         "output_boot_image_size_bytes": str(snapshots["boot_image"][1]["size"]),
