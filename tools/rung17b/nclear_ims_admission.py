@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""Create or verify one closed N-CLEAR no-dial diagnostic admission.
+
+The admission is an out-of-band trust anchor for the unattended runner.  It
+binds the temporary boot image to the exact native binary, source/recipe,
+builder inputs, privacy reducer, runner, and verifier that are allowed to see
+the ACM stream.  It contains no modem output or subscriber/counterpart data.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import stat
+import sys
+
+
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v2"
+EXPERIMENTS = {
+    "disabled-baseline": 0,
+    "all-settings-read-only": 1,
+}
+ROLES = (
+    "boot_image",
+    "build_identity",
+    "integration_inputs",
+    "qmi_binary",
+    "qmi_source",
+    "payload",
+    "builder",
+    "runner",
+    "reducer",
+    "admission_tool",
+    "kernel_manifest",
+    "builtin_initramfs_manifest",
+)
+MAX_FILE_BYTES = 256 * 1024 * 1024
+MAX_JSON_BYTES = 128 * 1024
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
+COMMIT_RE = re.compile(r"[0-9a-f]{40}")
+
+IDENTITY_KEYS = frozenset(
+    {
+        "variant",
+        "call_action",
+        "dial_literal",
+        "target_credit",
+        "imsa_pre_reverse_filter_attempts",
+        "imsa_pre_reverse_filter_interval_us",
+        "imsa_pre_reverse_filter_owner",
+        "wds_policy_settings_hypothesis",
+        "repo_commit",
+        "builder_sha256",
+        "qmi_cellular_source_sha256",
+        "payload_sha256",
+        "base_kernel_commit",
+        "qrtr_source_commit",
+        "qrtr_binary_sha256",
+        "qmi_cellular_binary_sha256",
+        "rung17b_public_test_dial",
+        "rung17b_call_ready_target",
+        "diagnostic_purpose",
+        "cellular_fetch_binary_sha256",
+        "exact_host_sha256",
+        "rmtfs_source_commit",
+        "rmtfs_patch_sha256",
+        "rmtfs_binary_sha256",
+        "pd_mapper_source_commit",
+        "pd_mapper_patch_sha256",
+        "pd_mapper_binary_sha256",
+        "tqftpserv_source_commit",
+        "tqftpserv_binary_sha256",
+        "module_delta_from_base",
+        "runtime_installed_module",
+        "runtime_vendor_dlkm_offset",
+        "runtime_vendor_dlkm_size",
+        "smp2p_sha256",
+        "smp2p_sleepstate_sha256",
+        "qrtr_smd_sha256",
+        "module_delta_provenance",
+    }
+)
+IDENTITY_SHA_KEYS = frozenset(
+    key for key in IDENTITY_KEYS if key.endswith("_sha256")
+)
+IDENTITY_COMMIT_KEYS = frozenset(
+    {"repo_commit", "base_kernel_commit", "qrtr_source_commit", "rmtfs_source_commit", "pd_mapper_source_commit", "tqftpserv_source_commit"}
+)
+
+
+class AdmissionError(Exception):
+    """The admission or one of its bound artifacts is invalid."""
+
+
+def _snapshot(path: str) -> tuple[bytes, dict[str, int | str]]:
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as error:
+        raise AdmissionError("a diagnostic artifact could not be opened") from error
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_FILE_BYTES:
+            raise AdmissionError("a diagnostic artifact is not a bounded regular file")
+        if before.st_uid != os.geteuid() or before.st_nlink != 1:
+            raise AdmissionError("a diagnostic artifact has unsafe ownership or links")
+        if before.st_mode & 0o022:
+            raise AdmissionError("a diagnostic artifact is group/other writable")
+        digest = hashlib.sha256()
+        chunks: list[bytes] = []
+        consumed = 0
+        while True:
+            chunk = os.read(fd, min(1024 * 1024, MAX_FILE_BYTES - consumed + 1))
+            if not chunk:
+                break
+            consumed += len(chunk)
+            if consumed > MAX_FILE_BYTES:
+                raise AdmissionError("a diagnostic artifact exceeds its bound")
+            digest.update(chunk)
+            if before.st_size <= MAX_JSON_BYTES:
+                chunks.append(chunk)
+        after = os.fstat(fd)
+        stable = (
+            before.st_dev,
+            before.st_ino,
+            before.st_mode,
+            before.st_nlink,
+            before.st_uid,
+            before.st_gid,
+            before.st_size,
+            before.st_mtime_ns,
+            before.st_ctime_ns,
+        ) == (
+            after.st_dev,
+            after.st_ino,
+            after.st_mode,
+            after.st_nlink,
+            after.st_uid,
+            after.st_gid,
+            after.st_size,
+            after.st_mtime_ns,
+            after.st_ctime_ns,
+        )
+        if not stable or consumed != before.st_size:
+            raise AdmissionError("a diagnostic artifact changed while hashing")
+        return b"".join(chunks), {
+            "sha256": digest.hexdigest(),
+            "size": consumed,
+        }
+    finally:
+        os.close(fd)
+
+
+def _strict_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise AdmissionError("admission JSON has a duplicate key")
+        result[key] = value
+    return result
+
+
+def _canonical(document: object) -> bytes:
+    return (
+        json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        + "\n"
+    ).encode("ascii")
+
+
+def _parse_document(raw: bytes) -> dict[str, object]:
+    if not raw or len(raw) > MAX_JSON_BYTES or not raw.endswith(b"\n"):
+        raise AdmissionError("admission JSON has invalid framing")
+    try:
+        document = json.loads(raw, object_pairs_hook=_strict_object)
+    except (AdmissionError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as error:
+        raise AdmissionError("admission JSON is invalid") from error
+    if not isinstance(document, dict) or _canonical(document) != raw:
+        raise AdmissionError("admission JSON is not canonical")
+    return document
+
+
+def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as error:
+        raise AdmissionError("build identity is not ASCII") from error
+    values: dict[str, str] = {}
+    for line in lines:
+        if line.count("=") != 1:
+            raise AdmissionError("build identity has invalid framing")
+        key, value = line.split("=", 1)
+        if not key or key in values:
+            raise AdmissionError("build identity has duplicate or empty keys")
+        values[key] = value
+    if set(values) != IDENTITY_KEYS:
+        raise AdmissionError("build identity field set changed")
+    expected = {
+        "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
+        "call_action": "compile-time-disabled",
+        "dial_literal": "invalid-diagnostic-sentinel",
+        "target_credit": "none",
+        "imsa_pre_reverse_filter_attempts": "60",
+        "imsa_pre_reverse_filter_interval_us": "1000000",
+        "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
+        "wds_policy_settings_hypothesis": experiment,
+        "qmi_cellular_binary_sha256": qmi_sha256,
+        "rung17b_public_test_dial": "compile-time-disabled",
+        "rung17b_call_ready_target": "absent-by-design",
+        "diagnostic_purpose": "ims-bootstrap-runtime-mutation-no-dial",
+        "module_delta_from_base": "qrtr-smd.ko+smp2p.ko+smp2p_sleepstate.ko",
+        "runtime_installed_module": "msm_sharedmem.ko",
+        "runtime_vendor_dlkm_offset": "7610564608",
+        "runtime_vendor_dlkm_size": "57991168",
+        "module_delta_provenance": "byte-identical-to-2601281407-manifest",
+    }
+    if any(values.get(key) != value for key, value in expected.items()):
+        raise AdmissionError("build identity does not match the no-dial experiment")
+    if any(
+        SHA256_RE.fullmatch(values[key]) is None or values[key] == "0" * 64
+        for key in IDENTITY_SHA_KEYS
+    ):
+        raise AdmissionError("build identity contains an invalid SHA-256")
+    if any(COMMIT_RE.fullmatch(values[key]) is None for key in IDENTITY_COMMIT_KEYS):
+        raise AdmissionError("build identity contains an invalid source commit")
+
+
+def _identity_document(raw: bytes) -> dict[str, str]:
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as error:
+        raise AdmissionError("build identity is not ASCII") from error
+    values: dict[str, str] = {}
+    for line in lines:
+        if line.count("=") != 1:
+            raise AdmissionError("build identity has invalid framing")
+        key, value = line.split("=", 1)
+        if not key or key in values:
+            raise AdmissionError("build identity has duplicate or empty keys")
+        values[key] = value
+    return values
+
+
+def _manifest_entries(raw: bytes) -> dict[str, list[str]]:
+    try:
+        lines = raw.decode("ascii").splitlines()
+    except UnicodeDecodeError as error:
+        raise AdmissionError("integration manifest is not text") from error
+    entries: dict[str, list[str]] = {}
+    for line in lines:
+        if len(line) < 67 or line[64:66] != "  ":
+            raise AdmissionError("integration manifest has invalid framing")
+        digest = line[:64]
+        if SHA256_RE.fullmatch(digest) is None:
+            raise AdmissionError("integration manifest has invalid digest")
+        path = line[66:]
+        if not path or "\\" in path or "\x00" in path:
+            raise AdmissionError("integration manifest has an invalid path")
+        entries.setdefault(os.path.basename(path), []).append(digest)
+    return entries
+
+
+def _unique_manifest_digest(entries: dict[str, list[str]], basename: str) -> str:
+    values = entries.get(basename, [])
+    if len(values) != 1:
+        raise AdmissionError("integration manifest role mapping is ambiguous")
+    return values[0]
+
+
+def _manifest_value(raw: bytes, key: str) -> str:
+    prefix = (key + "=").encode("ascii")
+    matches = [
+        line[len(prefix) :].decode("utf-8")
+        for line in raw.splitlines()
+        if line.startswith(prefix)
+    ]
+    if len(matches) != 1:
+        raise AdmissionError("kernel manifest field is absent or duplicated")
+    return matches[0]
+
+
+def _builtin_manifest_entries(raw: bytes) -> dict[str, str]:
+    lines = raw.splitlines()
+    if lines[:2] != [
+        b"builtin_initramfs_manifest_version=2",
+        b"builtin_initramfs_dir=<normalized>",
+    ]:
+        raise AdmissionError("built-in initramfs manifest header changed")
+    entries: dict[str, str] = {}
+    for line in lines[2:]:
+        if len(line) < 67 or line[64:66] != b"  ":
+            continue
+        digest = line[:64].decode("ascii", errors="ignore")
+        try:
+            path = line[66:].decode("ascii")
+        except UnicodeDecodeError as error:
+            raise AdmissionError("built-in initramfs path is not ASCII") from error
+        if SHA256_RE.fullmatch(digest) is None or not path or path in entries:
+            raise AdmissionError("built-in initramfs digest row is invalid")
+        entries[path] = digest
+    return entries
+
+
+def _validate_build_relation(
+    snapshots: dict[str, tuple[bytes, dict[str, int | str]]]
+) -> None:
+    identity = _identity_document(snapshots["build_identity"][0])
+    manifest_entries = _manifest_entries(snapshots["integration_inputs"][0])
+    role_basenames = {
+        "qmi_binary": "expose-qmi-cellular",
+        "qmi_source": "expose-qmi-cellular.c",
+        "payload": "expose-rung17b-n-clear-ims-diagnostic-target.rc",
+        "builder": "build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh",
+    }
+    for role, basename in role_basenames.items():
+        digest = str(snapshots[role][1]["sha256"])
+        if _unique_manifest_digest(manifest_entries, basename) != digest:
+            raise AdmissionError("integration manifest role digest changed")
+    expected_identity_roles = {
+        "builder_sha256": "builder",
+        "qmi_cellular_source_sha256": "qmi_source",
+        "payload_sha256": "payload",
+        "qmi_cellular_binary_sha256": "qmi_binary",
+    }
+    for key, role in expected_identity_roles.items():
+        if identity.get(key) != str(snapshots[role][1]["sha256"]):
+            raise AdmissionError("build identity role digest changed")
+
+    builtin_entries = _builtin_manifest_entries(
+        snapshots["builtin_initramfs_manifest"][0]
+    )
+    if builtin_entries.get("expose-qmi-cellular") != str(
+        snapshots["qmi_binary"][1]["sha256"]
+    ) or builtin_entries.get("expose-rc") != str(
+        snapshots["payload"][1]["sha256"]
+    ):
+        raise AdmissionError("built-in initramfs does not bind the admitted QMI/payload")
+
+    kernel_manifest = snapshots["kernel_manifest"][0]
+    expected_kernel_values = {
+        "repo_commit": identity["repo_commit"],
+        "repo_dirty": "no",
+        "builtin_initramfs_manifest_sha256": str(
+            snapshots["builtin_initramfs_manifest"][1]["sha256"]
+        ),
+        "disable_module_sig_protect": "1",
+        "require_stock_kmi_hardening": "0",
+        "diagnostic_config_delta": "CONFIG_MODULE_SIG_PROTECT=n",
+        "replacement_kernel_marker": "KBUILD_BUILD_HOST=expose-rung17-builder1000",
+        "output_boot_image_sha256": str(snapshots["boot_image"][1]["sha256"]),
+        "output_boot_image_size_bytes": str(snapshots["boot_image"][1]["size"]),
+    }
+    for key, value in expected_kernel_values.items():
+        if _manifest_value(kernel_manifest, key) != value:
+            raise AdmissionError("kernel build manifest does not bind the admitted boot")
+
+
+def _validate_document(
+    document: dict[str, object], experiment: str, snapshots: dict[str, tuple[bytes, dict[str, int | str]]]
+) -> None:
+    if set(document) != {"experiment", "files", "safety", "schema"}:
+        raise AdmissionError("admission has an unexpected top-level schema")
+    if document.get("schema") != SCHEMA or document.get("experiment") != experiment:
+        raise AdmissionError("admission schema or experiment changed")
+    expected_safety = {
+        "call_action": "compile-time-disabled",
+        "dial_literal": "invalid-diagnostic-sentinel",
+        "imsa_pre_reverse_filter_attempts": 60,
+        "imsa_pre_reverse_filter_interval_us": 1000000,
+        "target_credit": "none",
+        "wds_policy_settings_request_count": EXPERIMENTS[experiment],
+    }
+    if document.get("safety") != expected_safety:
+        raise AdmissionError("admission safety contract changed")
+    files = document.get("files")
+    if not isinstance(files, dict) or tuple(sorted(files)) != tuple(sorted(ROLES)):
+        raise AdmissionError("admission file roles changed")
+    for role in ROLES:
+        if files.get(role) != snapshots[role][1]:
+            raise AdmissionError("an admitted diagnostic artifact changed")
+    qmi_sha = str(snapshots["qmi_binary"][1]["sha256"])
+    _identity_values(snapshots["build_identity"][0], experiment, qmi_sha)
+    _validate_build_relation(snapshots)
+
+
+def _role_paths(arguments: argparse.Namespace) -> dict[str, str]:
+    return {role: getattr(arguments, role) for role in ROLES}
+
+
+def _snapshots(paths: dict[str, str]) -> dict[str, tuple[bytes, dict[str, int | str]]]:
+    return {role: _snapshot(paths[role]) for role in ROLES}
+
+
+def create(arguments: argparse.Namespace) -> None:
+    snapshots = _snapshots(_role_paths(arguments))
+    document: dict[str, object] = {
+        "experiment": arguments.experiment,
+        "files": {role: snapshots[role][1] for role in ROLES},
+        "safety": {
+            "call_action": "compile-time-disabled",
+            "dial_literal": "invalid-diagnostic-sentinel",
+            "imsa_pre_reverse_filter_attempts": 60,
+            "imsa_pre_reverse_filter_interval_us": 1000000,
+            "target_credit": "none",
+            "wds_policy_settings_request_count": EXPERIMENTS[arguments.experiment],
+        },
+        "schema": SCHEMA,
+    }
+    _validate_document(document, arguments.experiment, snapshots)
+    payload = _canonical(document)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
+    try:
+        fd = os.open(arguments.output, flags, 0o600)
+    except OSError as error:
+        raise AdmissionError("refusing to replace an admission") from error
+    try:
+        written = 0
+        while written < len(payload):
+            written += os.write(fd, payload[written:])
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def verify(arguments: argparse.Namespace) -> None:
+    if SHA256_RE.fullmatch(arguments.expected_sha256) is None:
+        raise AdmissionError("expected admission SHA-256 is invalid")
+    raw, identity = _snapshot(arguments.input)
+    if identity["sha256"] != arguments.expected_sha256:
+        raise AdmissionError("admission is not the externally reviewed artifact")
+    document = _parse_document(raw)
+    snapshots = _snapshots(_role_paths(arguments))
+    _validate_document(document, arguments.experiment, snapshots)
+
+
+def _add_roles(parser: argparse.ArgumentParser) -> None:
+    for role in ROLES:
+        parser.add_argument("--" + role.replace("_", "-"), dest=role, required=True)
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser()
+    commands = result.add_subparsers(dest="command", required=True)
+    create_parser = commands.add_parser("create")
+    create_parser.add_argument("--output", required=True)
+    create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
+    _add_roles(create_parser)
+    verify_parser = commands.add_parser("verify")
+    verify_parser.add_argument("--input", required=True)
+    verify_parser.add_argument("--expected-sha256", required=True)
+    verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
+    _add_roles(verify_parser)
+    return result
+
+
+def main() -> int:
+    arguments = parser().parse_args()
+    try:
+        if arguments.command == "create":
+            create(arguments)
+        else:
+            verify(arguments)
+        return 0
+    except (AdmissionError, OSError):
+        print("N-CLEAR diagnostic admission validation failed", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

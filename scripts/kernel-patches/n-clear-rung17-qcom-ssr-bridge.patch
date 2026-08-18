@@ -1,0 +1,243 @@
+diff --git a/drivers/remoteproc/remoteproc_sysfs.c b/drivers/remoteproc/remoteproc_sysfs.c
+index 8066e5fa6d8f..78ead083b56b 100644
+--- a/drivers/remoteproc/remoteproc_sysfs.c
++++ b/drivers/remoteproc/remoteproc_sysfs.c
+@@ -3,6 +3,10 @@
+  * Remote Processor Framework
+  */
+ 
++#include <linux/err.h>
++#include <linux/kallsyms.h>
++#include <linux/module.h>
++#include <linux/notifier.h>
+ #include <linux/remoteproc.h>
+ #include <linux/slab.h>
+ #include <trace/hooks/remoteproc.h>
+@@ -192,6 +196,92 @@ static ssize_t state_show(struct device *dev, struct device_attribute *attr,
+ 	return sprintf(buf, "%s\n", rproc_state_string[state]);
+ }
+ 
++/*
++ * N-CLEAR's exact ipam.ko does not subscribe to qcom_common's private "mpss"
++ * SSR chain: an observer sees its normal power-up events while IPA sees none.
++ * The exact module imports qcom_register_ssr_notifier but its local-modem
++ * callback registers for the logical "modem" name. Resolve the private API at
++ * runtime, observe both chains, and bridge the successful "mpss" remoteproc
++ * boot onto the "modem" chain with an explicit kernel record.
++ *
++ * @ref LLP 0157#17-cellular-data — prove a real modem data path on N-CLEAR
++ */
++struct expose_r17_ssr_data {
++	const char *name;
++	bool crashed;
++};
++
++static unsigned int expose_r17_ssr_before;
++static unsigned int expose_r17_ssr_after;
++
++static int expose_r17_ssr_observer(struct notifier_block *nb,
++				   unsigned long code, void *data)
++{
++	if (code == 0)
++		expose_r17_ssr_before++;
++	else if (code == 1)
++		expose_r17_ssr_after++;
++
++	pr_info("EXPOSE_R17_SSR event=observer code=%lu before=%u after=%u data=%px\n",
++		code, expose_r17_ssr_before, expose_r17_ssr_after, data);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block expose_r17_ssr_nb = {
++	.notifier_call = expose_r17_ssr_observer,
++};
++
++static unsigned int expose_r17_modem_before;
++static unsigned int expose_r17_modem_after;
++
++static int expose_r17_modem_observer(struct notifier_block *nb,
++				     unsigned long code, void *data)
++{
++	if (code == 0)
++		expose_r17_modem_before++;
++	else if (code == 1)
++		expose_r17_modem_after++;
++
++	pr_info("EXPOSE_R17_SSR event=modem_observer code=%lu before=%u after=%u data=%px\n",
++		code, expose_r17_modem_before, expose_r17_modem_after, data);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block expose_r17_modem_nb = {
++	.notifier_call = expose_r17_modem_observer,
++};
++
++typedef void *(*expose_r17_ssr_register_fn)(const char *name,
++					     struct notifier_block *nb);
++typedef int (*expose_r17_ssr_unregister_fn)(void *handle,
++					     struct notifier_block *nb);
++typedef void *(*expose_r17_legacy_register_fn)(const char *name,
++						struct notifier_block *nb);
++typedef int (*expose_r17_legacy_unregister_fn)(void *handle,
++						struct notifier_block *nb);
++typedef int (*expose_r17_legacy_queue_fn)(void *handle, int notif_type,
++					   void *data);
++
++static unsigned int expose_r17_legacy_before;
++static unsigned int expose_r17_legacy_after;
++
++static int expose_r17_legacy_observer(struct notifier_block *nb,
++				      unsigned long code, void *data)
++{
++	if (code == 2)
++		expose_r17_legacy_before++;
++	else if (code == 3)
++		expose_r17_legacy_after++;
++
++	pr_info("EXPOSE_R17_SSR event=legacy_observer code=%lu before=%u after=%u data=%px\n",
++		code, expose_r17_legacy_before, expose_r17_legacy_after, data);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block expose_r17_legacy_nb = {
++	.notifier_call = expose_r17_legacy_observer,
++};
++
+ /* Change remote processor state via sysfs */
+ static ssize_t state_store(struct device *dev,
+ 			      struct device_attribute *attr,
+@@ -199,11 +289,134 @@ static ssize_t state_store(struct device *dev,
+ {
+ 	struct rproc *rproc = to_rproc(dev);
+ 	int ret = 0;
++	expose_r17_ssr_register_fn ssr_register = NULL;
++	expose_r17_ssr_unregister_fn ssr_unregister = NULL;
++	expose_r17_legacy_register_fn legacy_register = NULL;
++	expose_r17_legacy_unregister_fn legacy_unregister = NULL;
++	expose_r17_legacy_queue_fn legacy_queue = NULL;
++	void *ssr_handle = NULL;
++	void *modem_handle = NULL;
++	void *legacy_handle = NULL;
++	struct expose_r17_ssr_data modem_data = {
++		.name = "modem",
++		.crashed = false,
++	};
++	bool expose_mss = false;
+ 
+ 	if (sysfs_streq(buf, "start")) {
++		expose_mss = !strcmp(rproc->name, "4080000.remoteproc-mss");
++		if (expose_mss) {
++			ssr_register = (expose_r17_ssr_register_fn)
++				__symbol_get("qcom_register_ssr_notifier");
++			ssr_unregister = (expose_r17_ssr_unregister_fn)
++				__symbol_get("qcom_unregister_ssr_notifier");
++			legacy_register = (expose_r17_legacy_register_fn)
++				kallsyms_lookup_name("subsys_notif_register_notifier");
++			legacy_unregister = (expose_r17_legacy_unregister_fn)
++				kallsyms_lookup_name("subsys_notif_unregister_notifier");
++			legacy_queue = (expose_r17_legacy_queue_fn)
++				kallsyms_lookup_name("subsys_notif_queue_notification");
++			expose_r17_ssr_before = 0;
++			expose_r17_ssr_after = 0;
++			expose_r17_modem_before = 0;
++			expose_r17_modem_after = 0;
++			expose_r17_legacy_before = 0;
++			expose_r17_legacy_after = 0;
++			if (ssr_register)
++				ssr_handle = ssr_register("mpss",
++					&expose_r17_ssr_nb);
++			if (ssr_register)
++				modem_handle = ssr_register("modem",
++					&expose_r17_modem_nb);
++			pr_info("EXPOSE_R17_SSR event=register register=%ps unregister=%ps handle=%px error=%ld\n",
++				ssr_register, ssr_unregister, ssr_handle,
++				IS_ERR(ssr_handle) ? PTR_ERR(ssr_handle) : 0L);
++			pr_info("EXPOSE_R17_SSR event=modem_register handle=%px error=%ld\n",
++				modem_handle, IS_ERR(modem_handle) ?
++				PTR_ERR(modem_handle) : 0L);
++			if (!IS_ERR_OR_NULL(modem_handle)) {
++				int notify_ret = srcu_notifier_call_chain(modem_handle,
++					0, &modem_data);
++
++				pr_info("EXPOSE_R17_SSR event=modem_before ret=%d before=%u after=%u\n",
++					notify_ret, expose_r17_modem_before,
++					expose_r17_modem_after);
++			}
++			if (legacy_register)
++				legacy_handle = legacy_register("modem",
++					&expose_r17_legacy_nb);
++			pr_info("EXPOSE_R17_SSR event=legacy_symbols register=%ps unregister=%ps queue=%ps handle=%px error=%ld\n",
++				legacy_register, legacy_unregister, legacy_queue,
++				legacy_handle, IS_ERR(legacy_handle) ?
++				PTR_ERR(legacy_handle) : 0L);
++			if (legacy_queue && !IS_ERR_OR_NULL(legacy_handle)) {
++				int queue_ret = legacy_queue(legacy_handle, 2,
++					legacy_handle);
++
++				pr_info("EXPOSE_R17_SSR event=legacy_before ret=%d before=%u after=%u\n",
++					queue_ret, expose_r17_legacy_before,
++					expose_r17_legacy_after);
++			}
++		}
+ 		ret = rproc_boot(rproc);
+ 		if (ret)
+ 			dev_err(&rproc->dev, "Boot failed: %d\n", ret);
++		if (expose_mss) {
++			pr_info("EXPOSE_R17_SSR event=normal_boot_done ret=%d before=%u after=%u\n",
++				ret, expose_r17_ssr_before, expose_r17_ssr_after);
++			if (!ret && !IS_ERR_OR_NULL(modem_handle)) {
++				int notify_ret = srcu_notifier_call_chain(modem_handle,
++					1, &modem_data);
++
++				pr_info("EXPOSE_R17_SSR event=modem_after ret=%d before=%u after=%u\n",
++					notify_ret, expose_r17_modem_before,
++					expose_r17_modem_after);
++			}
++			if (!ret && legacy_queue &&
++			    !IS_ERR_OR_NULL(legacy_handle)) {
++				int queue_ret = legacy_queue(legacy_handle, 3,
++					legacy_handle);
++
++				pr_info("EXPOSE_R17_SSR event=legacy_after ret=%d before=%u after=%u\n",
++					queue_ret, expose_r17_legacy_before,
++					expose_r17_legacy_after);
++			}
++			if (!ret && !IS_ERR_OR_NULL(ssr_handle) &&
++			    expose_r17_ssr_before == 0 &&
++			    expose_r17_ssr_after == 0) {
++				struct expose_r17_ssr_data data = {
++					.name = "mpss",
++					.crashed = false,
++				};
++				int before_ret;
++				int after_ret;
++
++				/*
++				 * qcom_register_ssr_notifier returns the address of
++				 * qcom_common's SRCU notifier head. Values 0 and 1
++				 * are QCOM_SSR_BEFORE/AFTER_POWERUP respectively.
++				 */
++				before_ret = srcu_notifier_call_chain(ssr_handle, 0,
++					&data);
++				after_ret = srcu_notifier_call_chain(ssr_handle, 1,
++					&data);
++				pr_info("EXPOSE_R17_SSR event=fallback_replay before_ret=%d after_ret=%d before=%u after=%u\n",
++					before_ret, after_ret, expose_r17_ssr_before,
++					expose_r17_ssr_after);
++			}
++			if (ssr_unregister && !IS_ERR_OR_NULL(ssr_handle))
++				ssr_unregister(ssr_handle, &expose_r17_ssr_nb);
++			if (ssr_unregister && !IS_ERR_OR_NULL(modem_handle))
++				ssr_unregister(modem_handle, &expose_r17_modem_nb);
++			if (ssr_unregister)
++				__symbol_put("qcom_unregister_ssr_notifier");
++			if (ssr_register)
++				__symbol_put("qcom_register_ssr_notifier");
++			if (legacy_unregister &&
++			    !IS_ERR_OR_NULL(legacy_handle))
++				legacy_unregister(legacy_handle,
++					&expose_r17_legacy_nb);
++		}
+ 	} else if (sysfs_streq(buf, "stop")) {
+ 		ret = rproc_shutdown(rproc);
+ 	} else if (sysfs_streq(buf, "detach")) {

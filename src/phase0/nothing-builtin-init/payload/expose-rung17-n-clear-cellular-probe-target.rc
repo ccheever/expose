@@ -1,0 +1,247 @@
+# Expose rung 17 "Cellular data": native Qualcomm support daemons + QRTR/QMI.
+# Interpreted by /expose-tool, not by a shell.
+#
+# @ref LLP 0157#17-cellular-data — this noncredit discriminator starts the
+# modem remoteproc against N-CLEAR's own read-only modem_a firmware, loads the
+# exact installed shared-memory driver, serves its EFS partitions through the
+# open-source rmtfs daemon in shadow-write mode, and provides pd-mapper and
+# tqftpserv before MSS boot. It then keeps the native WDS bearer alive while
+# three nonce-bound rmnet requests gate Exact's visible Count: 1, 2, and 3
+# frames. Android telephony, Wi-Fi, and USB networking remain absent.
+
+optional:log begin rung17 n-clear native modem support + qrtr qmi
+optional:mount-debugfs debugfs /sys/kernel/debug
+
+# Preserve the acm-163 display path: DRM registration precedes the narrow SGM
+# rail helper and the strict Exact presentation transaction.
+wait-path-required msm_drm_ready /sys/module/msm_drm 30
+wait-path-required drm_card0_ready /dev/dri/card0 30
+wait-path-required drm_panel_ready /sys/class/drm/card0-DSI-1 30
+load-sgm-force-module sgm_force /expose-extra-modules/expose_sgm_force_regulators.ko 0 0
+
+# LP metadata captured from build 2601281407 fixes vendor_dlkm_a at sector
+# 14,864,384 for 113,264 sectors within super. Mount that exact range through
+# a read-only autoclearing loop, then load only N-CLEAR's installed
+# msm_sharedmem.ko with finit_module flags=0. Stock logs identify this driver
+# as creating the modem's rmtfs shared-memory client.
+optional:mount-block-range-erofs-ro vendor_dlkm_a /dev/block/by-name/super 7610564608 57991168 /dev/block/loop14 /lib/modules/exact-vendor-dlkm
+optional:stat-optional msm_sharedmem_source /lib/modules/exact-vendor-dlkm/lib/modules/msm_sharedmem.ko
+optional:file-grep-optional vendor_modules_rmnet /lib/modules/exact-vendor-dlkm/lib/modules/modules.dep rmnet 131072 80 /tmp/expose-control/vendor-modules-rmnet.txt
+optional:file-grep-optional vendor_modules_ipam /lib/modules/exact-vendor-dlkm/lib/modules/modules.dep ipam 131072 80 /tmp/expose-control/vendor-modules-ipam.txt
+optional:file-grep-optional vendor_modules_ipanetm /lib/modules/exact-vendor-dlkm/lib/modules/modules.dep ipanetm 131072 40 /tmp/expose-control/vendor-modules-ipanetm.txt
+optional:file-grep-optional vendor_modules_gsim /lib/modules/exact-vendor-dlkm/lib/modules/modules.dep gsim 131072 40 /tmp/expose-control/vendor-modules-gsim.txt
+optional:file-grep-optional vendor_modules_ipa /lib/modules/exact-vendor-dlkm/lib/modules/modules.dep ipa.ko 131072 80 /tmp/expose-control/vendor-modules-ipa.txt
+optional:read-file-chunks-optional vendor_modules_rmnet_result /tmp/expose-control/vendor-modules-rmnet.txt 2048 200 /tmp/expose-control/vendor-modules-rmnet-result.txt
+optional:read-file-chunks-optional vendor_modules_ipam_result /tmp/expose-control/vendor-modules-ipam.txt 2048 200 /tmp/expose-control/vendor-modules-ipam-result.txt
+optional:read-file-chunks-optional vendor_modules_ipanetm_result /tmp/expose-control/vendor-modules-ipanetm.txt 2048 200 /tmp/expose-control/vendor-modules-ipanetm-result.txt
+optional:read-file-chunks-optional vendor_modules_gsim_result /tmp/expose-control/vendor-modules-gsim.txt 2048 200 /tmp/expose-control/vendor-modules-gsim-result.txt
+optional:read-file-chunks-optional vendor_modules_ipa_result /tmp/expose-control/vendor-modules-ipa.txt 2048 200 /tmp/expose-control/vendor-modules-ipa-result.txt
+optional:load-ko-optional msm_sharedmem_exact /lib/modules/exact-vendor-dlkm/lib/modules/msm_sharedmem.ko
+optional:stat-optional msm_sharedmem_module /sys/module/msm_sharedmem
+optional:list-dir-optional rmtfs_platform_pre /sys/devices/platform/soc/0.qcom,rmtfs_sharedmem 128 /tmp/expose-control/rmtfs-platform-pre.txt
+optional:list-dir-optional rmtfs_uio_class /sys/class/uio/uio0 128 /tmp/expose-control/rmtfs-uio-class.txt
+optional:list-dir-optional rmtfs_uio_map /sys/class/uio/uio0/maps/map0 128 /tmp/expose-control/rmtfs-uio-map.txt
+optional:stage-rmtfs-uio-device rmtfs_uio
+optional:stat-optional rmtfs_uio_node /dev/qcom_rmtfs_uio1
+
+# Use only the firmware already installed on N-CLEAR; the partition is mounted
+# read-only/noexec and never copied from another device or build.
+optional:mount-block-ro-optional modem_fw /dev/block/by-name/modem_a /expose-modem vfat -
+optional:list-dir-optional modem_fw_root /expose-modem 128 /tmp/expose-control/modem-fw-root.txt
+optional:list-dir-optional modem_fw_image /expose-modem/image 256 /tmp/expose-control/modem-fw-image.txt
+optional:find-path-name-optional modem_mdt_find /expose-modem/image modem.mdt 8 2 /tmp/expose-control/modem-mdt-find.txt
+optional:read-file-chunks-optional modem_mdt_find_result /tmp/expose-control/modem-mdt-find.txt 2048 120 /tmp/expose-control/modem-mdt-find-result.txt
+optional:stat-optional modem_mdt_source /expose-modem/image/modem.mdt
+optional:stage-mss-firmware-links mss_firmware
+optional:stage-cellular-wpss-firmware-links cellular_wpss_firmware
+optional:stat-optional modem_mdt_staged /lib/firmware/modem.mdt
+optional:stat-optional adsp_mdt_staged /lib/firmware/adsp.mdt
+optional:stat-optional cdsp_mdt_staged /lib/firmware/cdsp.mdt
+optional:stat-optional wpss_mdt_staged /lib/firmware/qca6750/wpss.mdt
+optional:stat-optional ipa_fws_staged /lib/firmware/ipa_fws.mdt
+optional:read-file-hex-optional modem_mdt_header /lib/firmware/modem.mdt 64 32 /tmp/expose-control/modem-mdt-header.txt
+optional:write-file-line-optional fw_class_path /sys/module/firmware_class/parameters/path /lib/firmware
+optional:read-file-chunks-optional fw_class_path_readback /sys/module/firmware_class/parameters/path 256 64 /tmp/expose-control/fw-class-path.txt
+
+# Stock's observed cellular data-plane order is gsim/usb_f_gsi -> rmnet_mem ->
+# ipam -> rmnet_ctl -> rmnet_core. Load these after staging N-CLEAR's own IPA
+# firmware so the probe does not race the driver's request_firmware callback.
+# Keep ipanetm, which performs IPA's late platform-driver registration and QMI
+# lookup, deferred until the modem QRTR node is actually present. All module
+# loads use finit_module flags=0.
+optional:load-ko-optional gsim_exact /lib/modules/exact-vendor-dlkm/lib/modules/gsim.ko
+optional:load-ko-optional usb_f_gsi_exact /lib/modules/exact-vendor-dlkm/lib/modules/usb_f_gsi.ko
+optional:load-ko-optional rmnet_mem_exact /lib/modules/exact-vendor-dlkm/lib/modules/rmnet_mem.ko
+optional:load-ko-optional ipam_exact /lib/modules/exact-vendor-dlkm/lib/modules/ipam.ko
+optional:load-ko-optional rmnet_ctl_exact /lib/modules/exact-vendor-dlkm/lib/modules/rmnet_ctl.ko
+optional:load-ko-optional rmnet_core_exact /lib/modules/exact-vendor-dlkm/lib/modules/rmnet_core.ko
+optional:sleep 1
+optional:stat-optional gsim_module /sys/module/gsim
+optional:stat-optional usb_f_gsi_module /sys/module/usb_f_gsi
+optional:stat-optional rmnet_mem_module /sys/module/rmnet_mem
+optional:stat-optional ipam_module /sys/module/ipam
+optional:stat-optional rmnet_ctl_module /sys/module/rmnet_ctl
+optional:stat-optional rmnet_core_module /sys/module/rmnet_core
+optional:kmsg-grep-optional module_load_early payload_load_ko_result 32768 120 /tmp/expose-control/module-load-early.txt
+
+# @ref LLP 0157#17-cellular-data — the stock pre-DMS trace shows WPSS
+# completing its AP-side WLAN firmware-service QMI exchange before DMS is
+# published. Load only that exact-build infrastructure closure from N-CLEAR's
+# installed vendor_dlkm_a. Deliberately stop before rfkill/cfg80211/qca_cld3:
+# this test must not create wlan0 or authorize a Wi-Fi route.
+optional:load-ko-optional wlan_firmware_service_exact /lib/modules/exact-vendor-dlkm/lib/modules/wlan_firmware_service.ko
+optional:load-ko-optional cnss_prealloc_exact /lib/modules/exact-vendor-dlkm/lib/modules/cnss_prealloc.ko
+optional:load-ko-optional qcom_ramdump_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_ramdump.ko
+optional:load-ko-optional qcom_smd_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_smd.ko
+optional:load-ko-optional qcom_glink_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_glink.ko
+optional:load-ko-optional qcom_glink_smem_exact /lib/modules/exact-vendor-dlkm/lib/modules/qcom_glink_smem.ko
+optional:load-ko-optional rproc_qcom_common_exact /lib/modules/exact-vendor-dlkm/lib/modules/rproc_qcom_common.ko
+optional:load-ko-optional pdr_interface_exact /lib/modules/exact-vendor-dlkm/lib/modules/pdr_interface.ko
+optional:load-ko-optional q6_pdr_dlkm_exact /lib/modules/exact-vendor-dlkm/lib/modules/q6_pdr_dlkm.ko
+optional:load-ko-optional cnss_plat_ipc_qmi_svc_exact /lib/modules/exact-vendor-dlkm/lib/modules/cnss_plat_ipc_qmi_svc.ko
+optional:load-ko-optional icnss2_exact /lib/modules/exact-vendor-dlkm/lib/modules/icnss2.ko
+optional:stat-optional wlan_firmware_service_module /sys/module/wlan_firmware_service
+optional:stat-optional icnss2_module /sys/module/icnss2
+optional:stat-optional wlan0_pre_wpss /sys/class/net/wlan0
+optional:run-pd-mapper pd_mapper /tmp/expose-control/pd-mapper.log
+optional:run-tqftpserv tqftpserv /tmp/expose-control/tqftpserv.log
+optional:run-rmtfs-readonly rmtfs /tmp/expose-control/rmtfs.log
+# ipanetm installs ipam.ko's local-modem SSR notifier. It must be present
+# before MSS power-up so the kernel's mpss -> modem bridge reaches IPA.
+optional:load-ko-optional ipanetm_exact /lib/modules/exact-vendor-dlkm/lib/modules/ipanetm.ko
+# Stock's only kernel-originated thermal QMI clients before DMS come from
+# these exact-build modules: sensor service 23 and mitigation service 24.
+# Loading them before MSS lets their native service-notifier callbacks replay
+# the stock registration automatically when the modem publishes QRTR.
+# @ref LLP 0157#17-cellular-data — use the installed kernel/firmware substrate
+# for the pre-DMS thermal contract, without importing thermal-engine.
+optional:load-ko-optional qti_qmi_sensor_v2_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_sensor_v2.ko
+optional:load-ko-optional qti_qmi_cdev_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_cdev.ko
+optional:stat-optional qti_qmi_sensor_v2_module /sys/module/qti_qmi_sensor_v2
+optional:stat-optional qti_qmi_cdev_module /sys/module/qti_qmi_cdev
+optional:sleep 2
+optional:read-file-chunks-optional pd_mapper_early /tmp/expose-control/pd-mapper.log 2048 120 /tmp/expose-control/pd-mapper-early.txt
+optional:read-file-chunks-optional tqftpserv_early /tmp/expose-control/tqftpserv.log 2048 120 /tmp/expose-control/tqftpserv-early.txt
+optional:read-file-chunks-optional rmtfs_early /tmp/expose-control/rmtfs.log 2048 120 /tmp/expose-control/rmtfs-early.txt
+
+# @ref LLP 0157#17-cellular-data — N-CLEAR's stock kernel has CDSP, ADSP,
+# and WPSS running before MSS powers up; MSS records that all three subsystem
+# events were accepted. Reproduce only that remoteproc dependency. No WLAN
+# module is loaded, wlan0 must remain absent, and no Wi-Fi route is permitted.
+optional:start-cdsp-remoteproc cdsp
+optional:start-adsp-remoteproc adsp
+optional:start-wpss-remoteproc wpss
+optional:sleep 1
+optional:kmsg-grep-optional wpss_firmware_qmi icnss 32768 120 /tmp/expose-control/wpss-firmware-qmi.txt
+optional:stat-optional wlan0_after_wpss /sys/class/net/wlan0
+
+# @ref LLP 0157#17-cellular-data — arm the fixed native clients before the
+# blocking MSS boot. They retain stock's thermal/PDC/time/IPA-before-DMS order
+# at first service publication, then attempt the observed 5 -> 1 -> 0 sequence.
+optional:start-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
+optional:sleep 1
+optional:start-mss-remoteproc mss
+wait-path-required cellular_network_ready /tmp/expose-control/rung17-cellular-network.txt 120
+read-file-chunks cellular_network /tmp/expose-control/rung17-cellular-network.txt 2048 120 /tmp/expose-control/rung17-cellular-network-readback.txt
+stat-optional wlan0_absent_before_exact /sys/class/net/wlan0
+
+# The cellular-data selector admits only the rmnet_data2-bound sidecar. Each
+# nonce/sequence echo produces one real evdev action and one strict Exact DRM
+# counter commit; the sidecar itself rejects the run if wlan0 appears.
+# @ref LLP 0157#17-cellular-data — credit requires three changing network
+# results to reach Exact pixels through the identified modem route.
+run-exact-drm-touch rung17_cellular_exact fts_ts 90 exposure-sans off off cellular-data off
+read-file-chunks rung17_fetch_input_proof /tmp/expose-control/rung17-cellular-fetch-input-proof.txt 2048 120 /tmp/expose-control/rung17-cellular-fetch-input-proof-readback.txt
+read-file-chunks rung17_fetch_input_output /tmp/expose-control/rung17-cellular-fetch-input-output.txt 2048 120 /tmp/expose-control/rung17-cellular-fetch-input-output-readback.txt
+read-file-chunks exact_cellular_output /tmp/expose-control/exact-touch-output.txt 2048 120 /tmp/expose-control/exact-cellular-output-readback.txt
+read-file-chunks drm_profile /tmp/expose-control/drm-profile.txt 2048 120 /tmp/expose-control/drm-profile-readback.txt
+stat-optional wlan0_absent_after_exact /sys/class/net/wlan0
+optional:wait-qmi-cellular qmi_cellular /tmp/expose-control/qmi-cellular.txt
+# @ref LLP 0157#17-cellular-data — replay the diagnostic kernel's complete
+# native IPA-control transaction immediately after WDS.  Later broad kmsg
+# inventory replays can otherwise evict the filter-install records themselves.
+optional:kmsg-grep-optional kmsg_qmi_trace EXPOSE_QMI 65536 256 /tmp/expose-control/kmsg-qmi-trace.txt
+optional:kmsg-grep-optional kmsg_qmi_ipa_service service=49 65536 128 /tmp/expose-control/kmsg-qmi-ipa-service.txt
+optional:kmsg-grep-optional kmsg_qmi_ipa_server port=33 65536 128 /tmp/expose-control/kmsg-qmi-ipa-server.txt
+optional:kmsg-grep-optional kmsg_qmi_ipa_filter message=0x0037 65536 32 /tmp/expose-control/kmsg-qmi-ipa-filter.txt
+optional:kmsg-grep-optional rmtfs_child_early payload_rmtfs_child 32768 160 /tmp/expose-control/rmtfs-child-early.txt
+optional:kmsg-grep-optional rmtfs_trace_early EXPOSE_RMTFS 32768 160 /tmp/expose-control/rmtfs-trace-early.txt
+
+# @ref LLP 0157#17-cellular-data — ipam must observe MSS power-up through the
+# notifier installed by ipanetm. Successful power-up then allows the same
+# companion to complete its QMI handshake without importing Android userspace.
+optional:run-qrtr-lookup pre_ipa_qrtr /tmp/expose-control/pre-ipa-qrtr-lookup.txt
+optional:sleep 3
+optional:stat-optional ipanetm_module /sys/module/ipanetm
+optional:stat-optional rmnet_ipa0_pre_qmi /sys/class/net/rmnet_ipa0
+optional:kmsg-grep-optional ipa_powerup POWERUP 32768 80 /tmp/expose-control/ipa-powerup.txt
+optional:kmsg-grep-optional ssr_bridge EXPOSE_R17_SSR 32768 80 /tmp/expose-control/ssr-bridge.txt
+optional:kmsg-grep-optional ipa_qmi_init QMI_IPA 32768 80 /tmp/expose-control/ipa-qmi-init.txt
+optional:kmsg-grep-optional ipa_qmi_state QMI 32768 120 /tmp/expose-control/ipa-qmi-state.txt
+
+optional:sleep 3
+optional:stat-optional rmnet_ipa0_netdev /sys/class/net/rmnet_ipa0
+optional:stat-optional wlan0_absent /sys/class/net/wlan0
+optional:file-grep-optional net_dev_rmnet /proc/net/dev rmnet 16384 80 /tmp/expose-control/net-dev-rmnet.txt
+optional:file-grep-optional ipv4_routes_rmnet /proc/net/route rmnet 8192 80 /tmp/expose-control/ipv4-routes-rmnet.txt
+
+# Kernel/transport inventory after the bounded MSS start.
+optional:list-dir-optional net_classes /sys/class/net 256 /tmp/expose-control/net-classes.txt
+optional:read-file-chunks-optional net_dev /proc/net/dev 2048 200 /tmp/expose-control/net-dev.txt
+optional:list-dir-optional rpmsg_devices /sys/bus/rpmsg/devices 256 /tmp/expose-control/rpmsg-devices.txt
+optional:list-dir-optional qrtr_smd_driver /sys/bus/rpmsg/drivers/qcom_smd_qrtr 128 /tmp/expose-control/qrtr-smd-driver.txt
+optional:list-dir-optional rmtfs_platform_post /sys/devices/platform/soc/0.qcom,rmtfs_sharedmem 128 /tmp/expose-control/rmtfs-platform-post.txt
+optional:list-dir-optional remoteprocs /sys/class/remoteproc 32 /tmp/expose-control/remoteprocs.txt
+optional:read-file-chunks-optional rproc0_name /sys/class/remoteproc/remoteproc0/name 256 16 /tmp/expose-control/rproc0-name.txt
+optional:read-file-chunks-optional rproc0_state /sys/class/remoteproc/remoteproc0/state 256 16 /tmp/expose-control/rproc0-state.txt
+optional:read-file-chunks-optional rproc0_firmware /sys/class/remoteproc/remoteproc0/firmware 256 16 /tmp/expose-control/rproc0-firmware.txt
+optional:read-file-chunks-optional rproc1_name /sys/class/remoteproc/remoteproc1/name 256 16 /tmp/expose-control/rproc1-name.txt
+optional:read-file-chunks-optional rproc1_state /sys/class/remoteproc/remoteproc1/state 256 16 /tmp/expose-control/rproc1-state.txt
+optional:read-file-chunks-optional rproc1_firmware /sys/class/remoteproc/remoteproc1/firmware 256 16 /tmp/expose-control/rproc1-firmware.txt
+optional:read-file-chunks-optional rproc2_name /sys/class/remoteproc/remoteproc2/name 256 16 /tmp/expose-control/rproc2-name.txt
+optional:read-file-chunks-optional rproc2_state /sys/class/remoteproc/remoteproc2/state 256 16 /tmp/expose-control/rproc2-state.txt
+optional:read-file-chunks-optional rproc2_firmware /sys/class/remoteproc/remoteproc2/firmware 256 16 /tmp/expose-control/rproc2-firmware.txt
+optional:read-file-chunks-optional rproc3_name /sys/class/remoteproc/remoteproc3/name 256 16 /tmp/expose-control/rproc3-name.txt
+optional:read-file-chunks-optional rproc3_state /sys/class/remoteproc/remoteproc3/state 256 16 /tmp/expose-control/rproc3-state.txt
+optional:read-file-chunks-optional rproc3_firmware /sys/class/remoteproc/remoteproc3/firmware 256 16 /tmp/expose-control/rproc3-firmware.txt
+optional:read-file-chunks-optional deferred /sys/kernel/debug/devices_deferred 2048 200 /tmp/expose-control/devices-deferred.txt
+optional:file-grep-optional modules_qrtr /proc/modules qrtr 32768 80 /tmp/expose-control/modules-qrtr.txt
+optional:file-grep-optional modules_q6v5 /proc/modules q6v5 32768 80 /tmp/expose-control/modules-q6v5.txt
+optional:file-grep-optional modules_smp2p /proc/modules smp2p 32768 80 /tmp/expose-control/modules-smp2p.txt
+optional:file-grep-optional modules_rmnet /proc/modules rmnet 32768 80 /tmp/expose-control/modules-rmnet.txt
+optional:file-grep-optional modules_ipa /proc/modules ipa 32768 80 /tmp/expose-control/modules-ipa.txt
+optional:file-grep-optional modules_qmi /proc/modules qmi 32768 80 /tmp/expose-control/modules-qmi.txt
+
+# Route state must be recorded even when the expected Phase-2 result is empty.
+optional:read-file-chunks-optional ipv4_routes /proc/net/route 2048 120 /tmp/expose-control/ipv4-routes.txt
+optional:read-file-chunks-optional ipv6_routes /proc/net/ipv6_route 2048 120 /tmp/expose-control/ipv6-routes.txt
+
+optional:list-dir-optional ipa_debugfs /sys/kernel/debug/ipa 256 /tmp/expose-control/ipa-debugfs.txt
+
+# A positive result names QMI services 1/2/3/11/26/47/49 (WDS, DMS, NAS,
+# UIM, WDA, data-port mapper, IPA control) and their native QRTR node/ports.
+optional:run-qrtr-lookup modem_qrtr /tmp/expose-control/qrtr-lookup.txt
+optional:read-file-chunks-optional pd_mapper_result /tmp/expose-control/pd-mapper.log 2048 120 /tmp/expose-control/pd-mapper-result.txt
+optional:read-file-chunks-optional tqftpserv_result /tmp/expose-control/tqftpserv.log 2048 120 /tmp/expose-control/tqftpserv-result.txt
+optional:read-file-chunks-optional rmtfs_result /tmp/expose-control/rmtfs.log 2048 120 /tmp/expose-control/rmtfs-result.txt
+optional:file-grep-optional tqftp_readwrite /tmp/expose-control/tqftpserv.log readwrite 65536 64 /tmp/expose-control/tqftp-readwrite.txt
+optional:file-grep-optional tqftp_mcfg /tmp/expose-control/tqftpserv.log mcfg 65536 64 /tmp/expose-control/tqftp-mcfg.txt
+optional:file-grep-optional tqftp_transfer_done /tmp/expose-control/tqftpserv.log transfer 65536 64 /tmp/expose-control/tqftp-transfer-done.txt
+optional:file-grep-optional tqftp_reject /tmp/expose-control/tqftpserv.log reject 65536 64 /tmp/expose-control/tqftp-reject.txt
+optional:file-grep-optional tqftp_ack /tmp/expose-control/tqftpserv.log ack 65536 64 /tmp/expose-control/tqftp-ack.txt
+
+optional:kmsg-grep-optional kmsg_remoteproc remoteproc 32768 120 /tmp/expose-control/kmsg-remoteproc.txt
+optional:kmsg-grep-optional kmsg_q6v5 q6v5 32768 120 /tmp/expose-control/kmsg-q6v5.txt
+optional:kmsg-grep-optional kmsg_ipcrtr IPCRTR 32768 120 /tmp/expose-control/kmsg-ipcrtr.txt
+optional:kmsg-grep-optional kmsg_glink glink 32768 120 /tmp/expose-control/kmsg-glink.txt
+optional:kmsg-grep-optional kmsg_rpmsg rpmsg 32768 120 /tmp/expose-control/kmsg-rpmsg.txt
+optional:kmsg-grep-optional kmsg_sharedmem sharedmem 32768 120 /tmp/expose-control/kmsg-sharedmem.txt
+optional:kmsg-grep-optional kmsg_rmtfs rmtfs 32768 120 /tmp/expose-control/kmsg-rmtfs.txt
+optional:kmsg-grep-optional kmsg_firmware firmware 32768 120 /tmp/expose-control/kmsg-firmware.txt
+optional:kmsg-grep-optional kmsg_rmnet rmnet 32768 120 /tmp/expose-control/kmsg-rmnet.txt
+optional:kmsg-grep-optional kmsg_ipa_wan ipa-wan 32768 200 /tmp/expose-control/kmsg-ipa-wan.txt
+optional:kmsg-grep-optional kmsg_ipa3 ipa3_ 32768 200 /tmp/expose-control/kmsg-ipa3.txt
+optional:kmsg-grep-optional kmsg_ipa qcom,ipa 32768 120 /tmp/expose-control/kmsg-ipa.txt
+optional:kmsg-grep-optional kmsg_qmi_cellular qmi_cellular 65536 160 /tmp/expose-control/kmsg-qmi-cellular.txt
+optional:kmsg-grep-optional kmsg_unknown_symbol Unknown 32768 120 /tmp/expose-control/kmsg-unknown-symbol.txt
+optional:log done rung17 n-clear native modem support + qrtr qmi

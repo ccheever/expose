@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+from io import BytesIO
+import unittest
+
+from tools.rung17b.reduce_nclear_native_ims import MAX_INPUT_BYTES, ReduceError
+from tools.rung17b.reduce_nclear_native_ims import reduce_stream
+
+
+def reduced(text: bytes) -> dict[str, int]:
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1)
+            for line in reduce_stream(BytesIO(text)).decode("ascii").splitlines()
+        )
+    }
+
+
+class NativeImsReducerTest(unittest.TestCase):
+    def test_projects_only_fixed_safe_facts(self) -> None:
+        source = b"\n".join(
+            (
+                b"untrusted imsi=15555550123",
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"wds_policy phase=settings-diagnostic status=0 qmi_error=0 bytes=76",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1",
+                b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
+                b"imsa_registration attempt=0 status=0 qmi_error=0 registration=2 technology=1",
+                b"imsa_voice attempt=0 status=0 qmi_error=0 service=2 technology=1",
+                b"imsa_ready registration=registered service=available technology=wwan",
+                b"voice_dial result=compile-time-disabled diagnostic_bootstrap_only=1",
+                b"qmi_cellular_done pdc_primary=0 pdc_secondary=0 pdc_qms=0 time_sync=0 voice_global=0 voice_primary=0 voice_secondary=0 nas_primary=0 nas_secondary=0 wds_primary=0 wds_secondary=0 dsd_primary=0 dsd_secondary=0 uim_primary=0 uim=0 provisioning=0 dpm=0 wda=0 ipa=0 ipa_filter=0 syshealth=0 dms=0 nas=0 wds=0 ui_config=0 ui_proof=0",
+                b"qmi_call_done imss_primary=0 imss_secondary=0 imss_rebind=0 imsa_init=0 dfs_watch=0 dsd_secondary_rebind=0 admin_wds=0 dsd_primary_rebind=0 dsd_ims=0 ims_control=0 ims_qos=0 ims_wds=0 ims_link_observer=0 wds_policy=0 dfs_policy=0 imsa_pre_sockets=0 dfs_socket_prepare=0 dfs_sockets=0 prerequisites_ok=1 imsa_status=0 dial_authorization=1 outgoing_call=1 incoming_call=1 android_stack=false target=attended-peer",
+                b"EXPOSE payload event=payload_done script=/expose-rc lines=80 failures=0",
+            )
+        )
+        result = reduced(source)
+        self.assertEqual(result["qmi_begin"], 1)
+        self.assertEqual(result["diagnostic_mode"], 1)
+        self.assertEqual(result["wds_policy_settings_success"], 1)
+        self.assertEqual(result["dfs_policy_success_steps"], 5)
+        self.assertEqual(result["imsa_pre_registration_max"], 1)
+        self.assertEqual(result["imsa_registration_max"], 2)
+        self.assertEqual(result["imsa_voice_samples"], 1)
+        self.assertEqual(result["imsa_voice_available_wwan_samples"], 1)
+        self.assertEqual(result["imsa_ready"], 1)
+        self.assertEqual(result["voice_dial_records"], 0)
+        self.assertEqual(result["voice_dial_disabled_records"], 1)
+        self.assertEqual(result["dsd_initial_success"], 1)
+        self.assertEqual(result["ims_upstream_chain_success"], 1)
+        self.assertEqual(result["imsa_pre_gate_success"], 1)
+        self.assertEqual(result["dfs_socket_path_success"], 1)
+        self.assertEqual(result["imsa_final_status_success"], 1)
+        self.assertEqual(result["diagnostic_call_path_disabled"], 1)
+        self.assertEqual(result["qmi_call_done"], 1)
+        self.assertEqual(result["qmi_cellular_done"], 1)
+        output = reduce_stream(BytesIO(source))
+        self.assertNotIn(b"15555550123", output)
+        self.assertNotIn(b"imsi", output)
+
+    def test_unknown_malformed_and_secret_shaped_lines_are_not_echoed(self) -> None:
+        secret = b"2025550123"
+        source = (
+            b"imsa_registration attempt=0 status=0 qmi_error=0 "
+            b"registration=" + secret + b" technology=1\n"
+        )
+        with self.assertRaises(ReduceError):
+            reduce_stream(BytesIO(source))
+        safe_output = reduce_stream(
+            BytesIO(
+                b"voice_dial target=automated-test-peer digits=9 status=0\n"
+                b"raw=" + secret + b"\n"
+            )
+        )
+        self.assertNotIn(secret, safe_output)
+        result = {
+            key: int(value)
+            for key, value in (
+                line.split("=", 1)
+                for line in safe_output.decode("ascii").splitlines()
+            )
+        }
+        self.assertEqual(result["voice_dial_records"], 1)
+
+    def test_prefixed_and_failed_imsa_records_cannot_earn_samples(self) -> None:
+        prefixed = (
+            b"noise imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            b"registration=2 technology=1\n"
+        )
+        self.assertEqual(reduced(prefixed)["imsa_pre_samples"], 0)
+        prefix = b"\n".join(
+            (
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+            )
+        ) + b"\n"
+        failed = prefix + (
+            b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 "
+            b"registration=2 technology=1\n"
+        )
+        result = reduced(failed)
+        self.assertEqual(result["imsa_pre_samples"], 0)
+        self.assertEqual(result["imsa_query_failures"], 1)
+
+    def test_overlong_unterminated_line_fails_at_the_line_bound(self) -> None:
+        with self.assertRaises(ReduceError):
+            reduce_stream(BytesIO(b"x" * (64 * 1024 + 1)))
+
+    def test_duplicate_dfs_phase_fails_closed(self) -> None:
+        source = (
+            b"qmi_cellular_begin transport=qrtr android_stack=false\n"
+            b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none\n"
+            b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33\n"
+            b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14\n"
+            b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14\n"
+        )
+        with self.assertRaises(ReduceError):
+            reduce_stream(BytesIO(source))
+
+    def test_partial_or_reordered_completion_records_earn_no_chain_credit(self) -> None:
+        source = (
+            b"qmi_call_done imss_primary=0 imss_secondary=0\n"
+            b"qmi_cellular_done dsd_primary=0 dsd_secondary=0\n"
+        )
+        with self.assertRaises(ReduceError):
+            reduce_stream(BytesIO(source))
+
+    def test_complete_timeout_requires_all_canonical_observations(self) -> None:
+        lines = [
+            b"qmi_cellular_begin transport=qrtr android_stack=false",
+            b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+            b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+            b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+            b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+            b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+            b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+            b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+        ]
+        lines.extend(
+            f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1".encode()
+            for attempt in range(60)
+        )
+        for attempt in range(16):
+            lines.append(
+                f"imsa_registration attempt={attempt} status=0 qmi_error=0 registration=0 technology=1".encode()
+            )
+            lines.append(
+                f"imsa_voice attempt={attempt} status=0 qmi_error=0 service=0 technology=1".encode()
+            )
+        lines.extend(
+            (
+                b"imsa_ready result=timeout registration_required=2 service_required=2 technology_required=1",
+                b"qmi_cellular_done pdc_primary=0 pdc_secondary=0 pdc_qms=0 time_sync=0 voice_global=0 voice_primary=0 voice_secondary=0 nas_primary=0 nas_secondary=0 wds_primary=0 wds_secondary=0 dsd_primary=0 dsd_secondary=0 uim_primary=0 uim=0 provisioning=0 dpm=0 wda=0 ipa=0 ipa_filter=0 syshealth=0 dms=0 nas=0 wds=0 ui_config=0 ui_proof=0",
+                b"qmi_call_done imss_primary=0 imss_secondary=0 imss_rebind=0 imsa_init=0 dfs_watch=0 dsd_secondary_rebind=0 admin_wds=0 dsd_primary_rebind=0 dsd_ims=0 ims_control=0 ims_qos=0 ims_wds=0 ims_link_observer=0 wds_policy=0 dfs_policy=0 imsa_pre_sockets=1 dfs_socket_prepare=1 dfs_sockets=1 prerequisites_ok=0 imsa_status=1 dial_authorization=1 outgoing_call=1 incoming_call=1 android_stack=false target=attended-peer",
+                b"EXPOSE payload event=payload_done script=/expose-rc lines=80 failures=0",
+            )
+        )
+        result = reduced(b"\n".join(lines) + b"\n")
+        self.assertEqual(result["imsa_pre_samples"], 60)
+        self.assertEqual(result["imsa_registration_samples"], 16)
+        self.assertEqual(result["imsa_voice_samples"], 16)
+        self.assertEqual(result["imsa_timeout"], 1)
+        self.assertEqual(result["imsa_final_status_success"], 0)
+        self.assertEqual(result["dfs_socket_query_batches"], 0)
+
+    def test_marker_suffix_and_phase_reorder_fail_closed(self) -> None:
+        with self.assertRaises(ReduceError):
+            reduce_stream(
+                BytesIO(
+                    b"qmi_cellular_begin transport=qrtr android_stack=false extra=1\n"
+                )
+            )
+        with self.assertRaises(ReduceError):
+            reduce_stream(
+                BytesIO(
+                    b"qmi_cellular_begin transport=qrtr android_stack=false\n"
+                    b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none\n"
+                    b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14\n"
+                )
+            )
+
+    def test_input_limit_fails_without_echoing_input(self) -> None:
+        with self.assertRaises(ReduceError):
+            reduce_stream(BytesIO(b"x" * (MAX_INPUT_BYTES + 1)))
+
+
+if __name__ == "__main__":
+    unittest.main()

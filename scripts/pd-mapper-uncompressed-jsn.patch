@@ -1,0 +1,71 @@
+diff --git a/json.c b/json.c
+index 65a05fc..9faeb7a 100644
+--- a/json.c
++++ b/json.c
+@@ -32,7 +32,6 @@
+ #include <ctype.h>
+ #include <errno.h>
+ #include <fcntl.h>
+-#include <lzma.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -315,8 +314,6 @@ struct json_value *json_parse(const char *json)
+ 	return root;
+ }
+ 
+-extern int lzma_decomp(const char *file);
+-
+ struct json_value *json_parse_file(const char *file)
+ {
+ 	struct json_value *root;
+@@ -325,10 +322,7 @@ struct json_value *json_parse_file(const char *file)
+ 	int ret;
+ 	int fd;
+ 
+-	if ((strlen(file) > 3) && !strcmp(&file[strlen(file)-3], ".xz"))
+-	        fd = lzma_decomp(file);
+-	else
+-	        fd = open(file, O_RDONLY);
++	fd = open(file, O_RDONLY);
+ 
+ 	if (fd < 0) {
+ 		fprintf(stderr, "failed to open %s: %s\n", file, strerror(errno));
+diff --git a/pd-mapper.c b/pd-mapper.c
+index f694e3a..c6f94b8 100644
+--- a/pd-mapper.c
++++ b/pd-mapper.c
+@@ -260,7 +260,6 @@ err:
+ #endif
+ 
+ static char *known_extensions[] = {
+-  ".jsn.xz",
+   ".jsn",
+   NULL,
+ };
+@@ -285,6 +284,6 @@ static int pd_enumerate_jsons(struct assoc *json_set)
+ 	DIR *fw_dir;
+ 	size_t len;
+-	size_t n;
++	ssize_t n;
+ 
+ 	class_fd = open("/sys/class/remoteproc", O_RDONLY | O_DIRECTORY);
+ 	if (class_fd < 0) {
+@@ -314,7 +313,7 @@ static int pd_enumerate_jsons(struct assoc *json_set)
+ 		if (firmware_fd < 0)
+ 			continue;
+ 
+-		n = read(firmware_fd, firmware_value, sizeof(firmware_value));
++		n = read(firmware_fd, firmware_value, sizeof(firmware_value) - 1);
+ 		close(firmware_fd);
+ 		if (n < 0) {
+ 			continue;
+@@ -340,7 +339,7 @@ static int pd_enumerate_jsons(struct assoc *json_set)
+ 			len = strlen(fw_de->d_name);
+ 
+ 			for (extens_index = 0; known_extensions[extens_index] != NULL; extens_index++) {
+-				int extens_len = strlen(known_extensions[extens_index]);
++				size_t extens_len = strlen(known_extensions[extens_index]);
+ 				if (len > extens_len &&
+ 				    !strcmp(&fw_de->d_name[len - extens_len], known_extensions[extens_index])) {
+ 					found = true;

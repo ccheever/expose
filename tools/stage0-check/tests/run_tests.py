@@ -51,7 +51,7 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (104)", len(registry["commands"]) == 104,
+    check("all commands classified (148)", len(registry["commands"]) == 148,
           "got %d" % len(registry["commands"]))
 
     for command_name in ["remount-path-rw", "remount-path-ro"]:
@@ -69,6 +69,8 @@ def main():
           7 in scroll_command["arity"]["values"], str(scroll_command["arity"]))
     check("s1b marker eight-argument arity is admitted",
           8 in scroll_command["arity"]["values"], str(scroll_command["arity"]))
+    check("rung10 suspend nine-argument arity is admitted",
+          9 in scroll_command["arity"]["values"], str(scroll_command["arity"]))
     scroll_recipe = os.path.join(
         validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
         "expose-rung5-n-silver-scroll-target.rc")
@@ -77,8 +79,98 @@ def main():
           str(scroll_manifest["errors"]))
     run_target_admitted = scroll_command["enum_args"]["6"]
     check("registry carries the run_target scene allowlist at argv[6]",
-          run_target_admitted == ["counter", "direct-scroll"],
+          run_target_admitted == ["counter", "direct-scroll", "wifi-data",
+                                  "cellular-data"],
           repr(run_target_admitted))
+    rung13_recipe = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
+        "expose-rung13-n-pink-wifi-data-target.rc")
+    rung13_manifest = validate.validate_recipe(rung13_recipe, registry, dispatch)
+    check("rung13 wifi-data recipe parses clean", not rung13_manifest["errors"],
+          str(rung13_manifest["errors"]))
+    rung17_recipe = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
+        "expose-rung17-n-clear-cellular-probe-target.rc")
+    rung17_manifest = validate.validate_recipe(rung17_recipe, registry, dispatch)
+    check("rung17 cellular-data recipe parses clean",
+          not rung17_manifest["errors"], str(rung17_manifest["errors"]))
+    rung15_recipe = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
+        "expose-rung15-n-pink-gpu-target.rc")
+    rung15_manifest = validate.validate_recipe(rung15_recipe, registry, dispatch)
+    check("rung15 GPU recipe parses clean", not rung15_manifest["errors"],
+          str(rung15_manifest["errors"]))
+    rung10_recipe = os.path.join(
+        validate.REPO, "src", "phase0", "nothing-builtin-init", "payload",
+        "expose-rung10-n-silver-suspend-wake-target.rc")
+    rung10_manifest = validate.validate_recipe(rung10_recipe, registry, dispatch)
+    check("rung10 suspend/wake recipe parses clean",
+          not rung10_manifest["errors"], str(rung10_manifest["errors"]))
+    suspend_admitted = scroll_command["enum_args"]["8"]
+    check("registry carries the bounded suspend allowlist at argv[8]",
+          suspend_admitted == ["off", "display-timed-5", "system-freeze-5"],
+          repr(suspend_admitted))
+    wpss_start = registry["commands"]["start-wpss-remoteproc"]
+    check("rung13 WPSS start is fixed-path runtime mutation",
+          wpss_start["arity"] == {"kind": "exact", "values": [1]}
+          and wpss_start["risk"] == "runtime_mutation"
+          and wpss_start["hidden_dest"] is True,
+          repr(wpss_start))
+    wpss_links = registry["commands"]["stage-wpss-firmware-links"]
+    check("rung13 firmware links are fixed-path runtime mutation",
+          wpss_links["arity"] == {"kind": "exact", "values": [1]}
+          and wpss_links["risk"] == "runtime_mutation"
+          and wpss_links["hidden_dest"] is True,
+          repr(wpss_links))
+    adsp_links = registry["commands"]["stage-adsp-firmware-links"]
+    check("rung15 ADSP firmware links are fixed-path runtime mutation",
+          adsp_links["arity"] == {"kind": "exact", "values": [1]}
+          and adsp_links["risk"] == "runtime_mutation"
+          and adsp_links["hidden_dest"] is True,
+          repr(adsp_links))
+    gpu_links = registry["commands"]["stage-gpu-firmware-links"]
+    check("rung15 GPU firmware links are fixed-path runtime mutation",
+          gpu_links["arity"] == {"kind": "exact", "values": [1]}
+          and gpu_links["risk"] == "runtime_mutation"
+          and gpu_links["hidden_dest"] is True,
+          repr(gpu_links))
+    for command_name in (
+            "start-cdsp-remoteproc", "start-adsp-remoteproc"):
+        command = registry["commands"][command_name]
+        check(command_name + " is fixed-path runtime mutation",
+              command["arity"] == {"kind": "exact", "values": [1]}
+              and command["risk"] == "runtime_mutation"
+              and command["hidden_dest"] is True,
+              repr(command))
+    cellular_wpss_links = registry["commands"][
+        "stage-cellular-wpss-firmware-links"]
+    check("rung17 WPSS firmware links are fixed-path runtime mutation",
+          cellular_wpss_links["arity"] == {"kind": "exact", "values": [1]}
+          and cellular_wpss_links["risk"] == "runtime_mutation"
+          and cellular_wpss_links["hidden_dest"] is True,
+          repr(cellular_wpss_links))
+    call_audio_start = registry["commands"]["start-agm-call-audio"]
+    fastrpc_audio_start = registry["commands"]["start-open-fastrpc-audio"]
+    call_audio_wait = registry["commands"]["wait-rung17b-native-call"]
+    check("rung17b FastRPC start has exactly two bounded output paths",
+          fastrpc_audio_start["arity"] == {
+              "kind": "exact", "values": [3]}
+          and fastrpc_audio_start["risk"] == "runtime_mutation"
+          and fastrpc_audio_start["out_args"] == [1, 2]
+          and fastrpc_audio_start["hidden_dest"] is True,
+          repr(fastrpc_audio_start))
+    check("rung17b audio start is a fixed native runtime mutation",
+          call_audio_start["arity"] == {"kind": "exact", "values": [2]}
+          and call_audio_start["risk"] == "runtime_mutation"
+          and call_audio_start["out_arg"] == 1
+          and call_audio_start["hidden_dest"] is True,
+          repr(call_audio_start))
+    check("rung17b joint wait cannot accept output-path arguments",
+          call_audio_wait["arity"] == {"kind": "exact", "values": [1]}
+          and call_audio_wait["risk"] == "runtime_mutation"
+          and call_audio_wait["out_arg"] is None
+          and call_audio_wait["hidden_dest"] is True,
+          repr(call_audio_wait))
 
     m = run_fixture("ok_noncredit_module_list.rc", registry, dispatch)
     check("noncredit module-list command parses clean", not m["errors"],
@@ -106,6 +198,10 @@ def main():
 
     m = run_fixture("bad_s1b_marker_mode.rc", registry, dispatch)
     check("unadmitted S1b marker mode rejected",
+          has_error(m, "not in the fixed allowlist"), str(m["errors"]))
+
+    m = run_fixture("bad_suspend_mode.rc", registry, dispatch)
+    check("unadmitted suspend mode rejected",
           has_error(m, "not in the fixed allowlist"), str(m["errors"]))
 
     payload_dir = os.path.join(
@@ -161,6 +257,12 @@ def main():
     # -- malformed numbers -----------------------------------------------------
     m = run_fixture("malformed_number.rc", registry, dispatch)
     check("malformed number rejected", has_error(m, "not a valid number"),
+          str(m["errors"]))
+
+    m = run_fixture("bad_numeric_range.rc", registry, dispatch)
+    check("read-file chunk limits rejected before boot",
+          len(m["errors"]) == 1
+          and has_error(m, "argument 2 ('4096') is outside"),
           str(m["errors"]))
 
     # -- forbidden path (allowlist) -------------------------------------------
@@ -240,6 +342,13 @@ def main():
         ("reason=run_target_combination", "direct-scroll mode-combination rejection"),
         ("realpath(path, resolved)", "item 7 symlink-safe resolution"),
         ("EXPOSE_MARKER_MODE", "stage 7a marker environment guard"),
+        ('access("/expose-turnip-compositor", X_OK)',
+         "rung15 fixed GPU compositor admission"),
+        ('setenv("EXPOSE_GPU_DRIVER",', "rung15 fixed GPU driver environment"),
+        ('#define EXPOSE_RUNG15_GPU_MODULE_LIST "/expose-rung15-gpu-modules.load"',
+         "rung15 fixed GPU module-list admission"),
+        ('static int cmd_create_kgsl_node(',
+         "rung15 fixed KGSL device-node creation"),
     ]:
         check("C runner contains %s" % label, marker in csrc, marker)
 

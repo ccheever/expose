@@ -1,0 +1,2 @@
+version 1
+run-exact-drm-touch rung10_suspend fts_ts 300 exposure-sans rt6010-stock-rtp off counter off arbitrary-sleep

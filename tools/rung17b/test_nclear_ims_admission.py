@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from tools.rung17b import nclear_ims_admission as admission
+
+
+class NclearImsAdmissionTest(unittest.TestCase):
+    def fixture(self, root: Path, experiment: str = "disabled-baseline") -> argparse.Namespace:
+        paths = {role: root / role for role in admission.ROLES}
+        contents = {
+            role: ("artifact:" + role + "\n").encode("ascii")
+            for role in admission.ROLES
+        }
+        for role, path in paths.items():
+            path.write_bytes(contents[role])
+            path.chmod(0o600)
+        qmi_sha = hashlib.sha256(contents["qmi_binary"]).hexdigest()
+        builder_sha = hashlib.sha256(contents["builder"]).hexdigest()
+        source_sha = hashlib.sha256(contents["qmi_source"]).hexdigest()
+        payload_sha = hashlib.sha256(contents["payload"]).hexdigest()
+        generic_sha = "1" * 64
+        generic_commit = "1" * 40
+        paths["build_identity"].write_text(
+            "\n".join(
+                (
+                    "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
+                    "call_action=compile-time-disabled",
+                    "dial_literal=invalid-diagnostic-sentinel",
+                    "target_credit=none",
+                    "imsa_pre_reverse_filter_attempts=60",
+                    "imsa_pre_reverse_filter_interval_us=1000000",
+                    "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
+                    f"wds_policy_settings_hypothesis={experiment}",
+                    f"repo_commit={generic_commit}",
+                    f"builder_sha256={builder_sha}",
+                    f"qmi_cellular_source_sha256={source_sha}",
+                    f"payload_sha256={payload_sha}",
+                    f"base_kernel_commit={generic_commit}",
+                    f"qrtr_source_commit={generic_commit}",
+                    f"qrtr_binary_sha256={generic_sha}",
+                    f"qmi_cellular_binary_sha256={qmi_sha}",
+                    "rung17b_public_test_dial=compile-time-disabled",
+                    "rung17b_call_ready_target=absent-by-design",
+                    "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial",
+                    f"cellular_fetch_binary_sha256={generic_sha}",
+                    f"exact_host_sha256={generic_sha}",
+                    f"rmtfs_source_commit={generic_commit}",
+                    f"rmtfs_patch_sha256={generic_sha}",
+                    f"rmtfs_binary_sha256={generic_sha}",
+                    f"pd_mapper_source_commit={generic_commit}",
+                    f"pd_mapper_patch_sha256={generic_sha}",
+                    f"pd_mapper_binary_sha256={generic_sha}",
+                    f"tqftpserv_source_commit={generic_commit}",
+                    f"tqftpserv_binary_sha256={generic_sha}",
+                    "module_delta_from_base=qrtr-smd.ko+smp2p.ko+smp2p_sleepstate.ko",
+                    "runtime_installed_module=msm_sharedmem.ko",
+                    "runtime_vendor_dlkm_offset=7610564608",
+                    "runtime_vendor_dlkm_size=57991168",
+                    f"smp2p_sha256={generic_sha}",
+                    f"smp2p_sleepstate_sha256={generic_sha}",
+                    f"qrtr_smd_sha256={generic_sha}",
+                    "module_delta_provenance=byte-identical-to-2601281407-manifest",
+                )
+            )
+            + "\n",
+            encoding="ascii",
+        )
+        paths["build_identity"].chmod(0o600)
+        manifest_roles = {
+            "qmi_binary": "expose-qmi-cellular",
+            "qmi_source": "expose-qmi-cellular.c",
+            "payload": "expose-rung17b-n-clear-ims-diagnostic-target.rc",
+            "builder": "build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh",
+        }
+        paths["integration_inputs"].write_text(
+            "".join(
+                f"{hashlib.sha256(paths[role].read_bytes()).hexdigest()}  /build/{basename}\n"
+                for role, basename in manifest_roles.items()
+            ),
+            encoding="ascii",
+        )
+        paths["integration_inputs"].chmod(0o600)
+        paths["builtin_initramfs_manifest"].write_text(
+            "builtin_initramfs_manifest_version=2\n"
+            "builtin_initramfs_dir=<normalized>\n"
+            f"{qmi_sha}  expose-qmi-cellular\n"
+            f"{payload_sha}  expose-rc\n",
+            encoding="ascii",
+        )
+        paths["builtin_initramfs_manifest"].chmod(0o600)
+        builtin_sha = hashlib.sha256(
+            paths["builtin_initramfs_manifest"].read_bytes()
+        ).hexdigest()
+        boot_sha = hashlib.sha256(paths["boot_image"].read_bytes()).hexdigest()
+        paths["kernel_manifest"].write_text(
+            "\n".join(
+                (
+                    f"repo_commit={generic_commit}",
+                    "repo_dirty=no",
+                    f"builtin_initramfs_manifest_sha256={builtin_sha}",
+                    "disable_module_sig_protect=1",
+                    "require_stock_kmi_hardening=0",
+                    "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=n",
+                    "replacement_kernel_marker=KBUILD_BUILD_HOST=expose-rung17-builder1000",
+                    f"output_boot_image_sha256={boot_sha}",
+                    f"output_boot_image_size_bytes={paths['boot_image'].stat().st_size}",
+                )
+            )
+            + "\n",
+            encoding="ascii",
+        )
+        paths["kernel_manifest"].chmod(0o600)
+        arguments = argparse.Namespace(
+            command="create",
+            experiment=experiment,
+            output=str(root / "admission.json"),
+            input=str(root / "admission.json"),
+            expected_sha256="",
+        )
+        for role, path in paths.items():
+            setattr(arguments, role, str(path))
+        return arguments
+
+    def test_create_and_verify_bind_every_role(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            raw = Path(arguments.output).read_bytes()
+            self.assertEqual(os.stat(arguments.output).st_mode & 0o777, 0o600)
+            document = json.loads(raw)
+            self.assertEqual(document["schema"], admission.SCHEMA)
+            self.assertEqual(set(document["files"]), set(admission.ROLES))
+            arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
+            admission.verify(arguments)
+
+            Path(arguments.reducer).write_bytes(b"changed\n")
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
+    def test_wrong_experiment_and_digest_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary), "all-settings-read-only")
+            admission.create(arguments)
+            raw = Path(arguments.output).read_bytes()
+            arguments.expected_sha256 = "0" * 64
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+            arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
+            arguments.experiment = "disabled-baseline"
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
+    def test_noncanonical_or_extra_admission_field_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            path = Path(arguments.output)
+            document = json.loads(path.read_bytes())
+            document["unexpected"] = True
+            path.write_text(json.dumps(document) + "\n", encoding="ascii")
+            path.chmod(0o600)
+            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
+    def test_contradictory_or_extra_build_identity_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.build_identity)
+            path.write_text(
+                path.read_text(encoding="ascii")
+                + "rung17b_public_test_target=present\n",
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+    def test_manifest_role_mapping_and_boot_relation_are_mandatory(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.integration_inputs)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "/build/expose-qmi-cellular\n",
+                    "/build/unrelated-qmi-binary\n",
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.kernel_manifest)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "output_boot_image_sha256=",
+                    "output_boot_image_sha256=" + "0" * 64 + "#",
+                ),
+                encoding="ascii",
+            )
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -39,6 +39,8 @@ Important optional environment:
                              $KERNEL_OUT/certs; pins the key for byte-exact builds.
   PRINFO_MARKER              If set, inserts a pr_info marker after the stock linux_banner notice.
   KERNEL_PATCH_FILE          Optional git-apply patch for diagnostic builds.
+  KERNEL_PATCH_FILE_2        Optional second git-apply patch for diagnostics;
+                             applied after KERNEL_PATCH_FILE.
                              Tier 3 rejects this override and automatically
                              applies the exact repository-pinned sig_ok trace
                              and emergency-record integration patches, then
@@ -298,6 +300,11 @@ fi
 if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
     require_file "$KERNEL_PATCH_FILE"
 fi
+if [ -n "${KERNEL_PATCH_FILE_2:-}" ]; then
+    require_file "$KERNEL_PATCH_FILE_2"
+    [ -n "${KERNEL_PATCH_FILE:-}" ] ||
+        die "KERNEL_PATCH_FILE_2 requires KERNEL_PATCH_FILE"
+fi
 
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     require_file "$SYSTEM_TRUSTED_KEYS"
@@ -502,8 +509,8 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
         sha256sum "$STOCK_KMI_EMERGENCY_RECORD_DRIVER_SOURCE" |
             awk '{ print $1 }'
     )"
-    if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
-        echo "ERROR: Tier 3 hardening rejects KERNEL_PATCH_FILE; its exact two-patch plus driver set is automatic" >&2
+    if [ -n "${KERNEL_PATCH_FILE:-}" ] || [ -n "${KERNEL_PATCH_FILE_2:-}" ]; then
+        echo "ERROR: Tier 3 hardening rejects diagnostic kernel patch overrides; its exact two-patch plus driver set is automatic" >&2
         exit 1
     fi
     KERNEL_SOURCE_SHA256="$(
@@ -746,6 +753,9 @@ fi
 if [ -n "${KERNEL_PATCH_FILE:-}" ]; then
     echo "  patch_file:     $(realpath "$KERNEL_PATCH_FILE")"
 fi
+if [ -n "${KERNEL_PATCH_FILE_2:-}" ]; then
+    echo "  patch_file_2:   $(realpath "$KERNEL_PATCH_FILE_2")"
+fi
 if [ -n "${SYSTEM_TRUSTED_KEYS:-}" ]; then
     echo "  trusted_keys:   $SYSTEM_TRUSTED_KEYS"
     echo "  trusted_keys_sha256: $SYSTEM_TRUSTED_KEYS_SHA256"
@@ -817,9 +827,11 @@ if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
     chmod 0644 "$KERNEL_WORKTREE/drivers/char/expose_emergency_record.c"
     git -C "$KERNEL_WORKTREE" add drivers/char/expose_emergency_record.c
 elif [ -n "${KERNEL_PATCH_FILE:-}" ]; then
-    echo "Applying kernel patch file"
-    git -C "$KERNEL_WORKTREE" apply --check "$(realpath "$KERNEL_PATCH_FILE")"
-    git -C "$KERNEL_WORKTREE" apply "$(realpath "$KERNEL_PATCH_FILE")"
+    for diagnostic_patch in "$KERNEL_PATCH_FILE" ${KERNEL_PATCH_FILE_2:+"$KERNEL_PATCH_FILE_2"}; do
+        echo "Applying kernel patch file: $(realpath "$diagnostic_patch")"
+        git -C "$KERNEL_WORKTREE" apply --check "$(realpath "$diagnostic_patch")"
+        git -C "$KERNEL_WORKTREE" apply "$(realpath "$diagnostic_patch")"
+    done
 fi
 
 if [ "$REQUIRE_STOCK_KMI_HARDENING" = "1" ]; then
@@ -1358,6 +1370,7 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kernel_config=$KERNEL_CONFIG"
     echo "abi_symbollist=${ABI_SYMLIST:-}"
     echo "kernel_patch_file=${KERNEL_PATCH_FILE:-}"
+    echo "kernel_patch_file_2=${KERNEL_PATCH_FILE_2:-}"
     echo "prinfo_marker=${PRINFO_MARKER:-}"
     echo "system_trusted_keys=${SYSTEM_TRUSTED_KEYS:-}"
     echo "system_trusted_keys_sha256=$SYSTEM_TRUSTED_KEYS_SHA256"
@@ -1433,6 +1446,8 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "kernel_source_diff=$KERNEL_SOURCE_DIFF"
     echo "kernel_source_diff_sha256=$KERNEL_SOURCE_DIFF_SHA256"
     echo "kernel_source_diff_stat=$KERNEL_DIFF_STAT"
+    echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
+    echo "require_stock_kmi_hardening=$REQUIRE_STOCK_KMI_HARDENING"
     echo "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=$(if [ "$DISABLE_MODULE_SIG_PROTECT" = "1" ]; then echo n; else echo preserved; fi)"
     echo "builtin_initramfs_force=$(if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then echo y; else echo preserved; fi)"
     echo "bootloader_initrd_overlay=$(if [ "$BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY" = "1" ]; then echo skipped; else echo preserved; fi)"

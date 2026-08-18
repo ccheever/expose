@@ -43,6 +43,24 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "apply-speaker-mixer-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "changes bounded volatile speaker mixer controls using fixed /expose-tinymix",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "chmod-path": {
       "arity": {
         "kind": "exact",
@@ -194,6 +212,78 @@
       "risk": "persistent_filesystem_write",
       "uncertain": false
     },
+    "create-audio-misc-nodes-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only reviewed volatile audio character nodes and tmpfs data directories",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "create-dma-heap-nodes-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /dev/dma_heap nodes described by sysfs",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "create-fastrpc-nodes-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /dev/fastrpc-* nodes described by sysfs",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "create-kgsl-node": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "mknod of exact /dev/kgsl-3d0 from the runtime KGSL character major and fixed minor zero",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "create-rt6010-richtap-node": {
       "arity": {
         "kind": "exact",
@@ -206,6 +296,24 @@
       "hidden_dest": true,
       "length_arg": null,
       "note": "mknod of exact /dev/aw86927_haptic from its fixed misc sysfs dev number",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "create-snd-nodes-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /dev/snd nodes described by sysfs",
       "numeric_args": [],
       "offset_arg": null,
       "out_arg": null,
@@ -520,6 +628,26 @@
       "risk": "read_only",
       "uncertain": false
     },
+    "dump-file-hex-acm-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          3
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "reads one bounded regular file and emits its hexadecimal bytes to ACM",
+      "numeric_args": [
+        2
+      ],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "read_only",
+      "uncertain": false
+    },
     "dump-sysfs-to-durable": {
       "arity": {
         "kind": "exact",
@@ -556,6 +684,26 @@
       "offset_arg": null,
       "out_arg": null,
       "risk": "persistent_filesystem_write",
+      "uncertain": false
+    },
+    "elf-symbols": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          5
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "read-only ELF symbol-table inventory emitted to the evidence channel",
+      "numeric_args": [
+        4
+      ],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "read_only",
       "uncertain": false
     },
     "file-grep": {
@@ -1125,7 +1273,7 @@
       "dest_kind": "write",
       "hidden_dest": true,
       "length_arg": null,
-      "note": "loads only /expose-modules.load from /lib/modules with finit_module flags=0; noncredit item-12 status is explicit",
+      "note": "loads only /expose-modules.load or /expose-rung13-modules.load from /lib/modules with finit_module flags=0; noncredit item-12 status is explicit",
       "numeric_args": [],
       "offset_arg": null,
       "out_arg": null,
@@ -1180,6 +1328,27 @@
       "hidden_dest": false,
       "length_arg": null,
       "note": "read-only autoclearing loop mapping of an exact block range",
+      "numeric_args": [
+        2,
+        3
+      ],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "mount-block-range-erofs-ro-exec": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          6
+        ]
+      },
+      "dest_arg": 5,
+      "dest_kind": "mount",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "read-only executable EROFS mount of an exact autoclearing loop range",
       "numeric_args": [
         2,
         3
@@ -1292,6 +1461,42 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "place-acdb-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "places fixed read-only ACDB artifacts under volatile target data paths",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "place-pd-jsn-optional": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "places fixed PD JSON links under volatile firmware paths",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "read-block": {
       "arity": {
         "kind": "exact",
@@ -1346,6 +1551,12 @@
         2,
         3
       ],
+      "numeric_ranges": {
+        "2": {
+          "max": 2048,
+          "min": 1
+        }
+      },
       "offset_arg": null,
       "out_arg": 4,
       "risk": "read_only",
@@ -1366,6 +1577,12 @@
         2,
         3
       ],
+      "numeric_ranges": {
+        "2": {
+          "max": 2048,
+          "min": 1
+        }
+      },
       "offset_arg": null,
       "out_arg": 4,
       "risk": "read_only",
@@ -1387,6 +1604,12 @@
         3,
         4
       ],
+      "numeric_ranges": {
+        "2": {
+          "max": 2048,
+          "min": 1
+        }
+      },
       "offset_arg": null,
       "out_arg": 5,
       "risk": "read_only",
@@ -1522,6 +1745,118 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "run-agm-acoustic-probe": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          5
+        ]
+      },
+      "dest_arg": 1,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs the bounded diagnostic AGM capture/playback probe and changes volatile audio routes",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "out_args": [
+        3,
+        4
+      ],
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-agmplay": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          6
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs the fixed diagnostic agmplay path for one bounded PCM playback",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 5,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-audioadsprpcd": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches the fixed diagnostic ADSP root/audio-PD listeners and captures their output",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-camera-inventory": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "runs fixed /expose-camera-native --inventory for bounded native camera media-graph and capability discovery",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-camera-live-preview": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs the fixed continuous native IMX355 request loop and presents changing frames for sixty seconds through the strict Exact DRM route",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-camera-preview": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs the fixed native IMX355 replay corpus and presents its bounded RGBA frame through the strict Exact DRM route",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "run-exact-drm-touch": {
       "arity": {
         "kind": "exact",
@@ -1531,7 +1866,8 @@
           5,
           6,
           7,
-          8
+          8,
+          9
         ]
       },
       "dest_arg": null,
@@ -1553,18 +1889,25 @@
         ],
         "6": [
           "counter",
-          "direct-scroll"
+          "direct-scroll",
+          "wifi-data",
+          "cellular-data"
         ],
         "7": [
           "off",
           "s1b-dry",
           "s1b-mark",
           "s1b-readmark"
+        ],
+        "8": [
+          "off",
+          "display-timed-5",
+          "system-freeze-5"
         ]
       },
       "hidden_dest": true,
       "length_arg": null,
-      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph selectors plus the scene selector (argv[6]: counter/direct-scroll) and the fixed marker mode (argv[7]) remain closed-schema; the marker mode can durably replace /expose-metadata/d6/marker.txt and rides only on the counter scene",
+      "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, scene, marker, and bounded five-second display/system suspend selectors remain closed-schema; the marker mode can durably replace /expose-metadata/d6/marker.txt and rides only on the counter scene",
       "numeric_args": [
         2
       ],
@@ -1591,6 +1934,78 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "run-qmi-cellular": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs fixed /expose-qmi-cellular for bounded native QRTR/QMI registration and bearer control",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-qrtr-lookup": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": false,
+      "length_arg": null,
+      "note": "runs fixed /expose-qrtr-lookup for bounded native QRTR service enumeration",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "read_only",
+      "uncertain": false
+    },
+    "run-rmtfs-readonly": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches fixed /expose-rmtfs with read-only partition shadows for bounded native modem EFS service",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-rung13-wifi": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs fixed /expose-rung13-wifi with inherited ACM to establish only the ephemeral wlan0 Rung 13 path",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "run-tinymix": {
       "arity": {
         "kind": "exact",
@@ -1604,6 +2019,27 @@
       "length_arg": null,
       "note": "runs fixed /expose-tinymix; arguments may change volatile ALSA controls",
       "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 3,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-tinypcminfo": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          4
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs fixed /expose-tinypcminfo against one ALSA card/device pair",
+      "numeric_args": [
+        1,
+        2
+      ],
       "offset_arg": null,
       "out_arg": 3,
       "risk": "runtime_mutation",
@@ -1627,6 +2063,24 @@
       ],
       "offset_arg": null,
       "out_arg": 4,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "run-tqftpserv": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches fixed /expose-tqftpserv for bounded native modem firmware service",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
       "risk": "runtime_mutation",
       "uncertain": false
     },
@@ -1687,6 +2141,262 @@
       "offset_arg": null,
       "out_arg": null,
       "risk": "read_only",
+      "uncertain": false
+    },
+    "stage-adsp-firmware-links": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /lib/firmware symlinks to N-PINK's read-only modem_a files and requires adsp.mdt",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "stage-cellular-wpss-firmware-links": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /lib/firmware/qca6750 symlinks to N-CLEAR's read-only /expose-modem qca6750 files and requires WPSS's exact kernel-selected safe path",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "stage-gpu-firmware-links": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "volatile links from exact read-only N-PINK vendor_a firmware into /lib/firmware",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "stage-installed-audio-firmware-links": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /lib/firmware symlinks to the read-only installed ADSP firmware",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "stage-mss-firmware-links": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /lib/firmware symlinks to N-CLEAR's read-only /expose-modem/image files",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "stage-rmtfs-uio-device": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only /dev/qcom_rmtfs_uio1 from N-CLEAR's fixed msm_sharedmem uio0 identity",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "stage-wpss-firmware-links": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "creates only volatile /lib/firmware/qca6750 symlinks to N-PINK's read-only modem_a qca6750 files and requires WPSS's exact kernel-selected safe path",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-adsp-remoteproc": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "starts only the sysfs remoteproc whose name is exactly 3000000.remoteproc-adsp",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-agm-call-audio": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches fixed /expose-agm-call-audio and fails unless the native RX/TX voice graph and physical route report ready",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-cdsp-remoteproc": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "starts only the sysfs remoteproc whose name is exactly 32300000.remoteproc-cdsp",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-mss-remoteproc": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "starts only the sysfs remoteproc whose name is exactly 4080000.remoteproc-mss",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-open-fastrpc-audio": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          3
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches the two fixed fully open FastRPC root/audio-PD listeners and requires complete remote-listener readiness",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "out_args": [
+        1,
+        2
+      ],
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-qmi-cellular": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches fixed /expose-qmi-cellular before MSS so its bounded DMS lookup observes first publication",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-wpss-remoteproc": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "starts only the sysfs remoteproc whose name is exactly 97000000.remoteproc-wpss",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
       "uncertain": false
     },
     "stat": {
@@ -1813,6 +2523,42 @@
       "offset_arg": null,
       "out_arg": null,
       "risk": "read_only",
+      "uncertain": false
+    },
+    "wait-qmi-cellular": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "joins the previously launched fixed /expose-qmi-cellular and emits its bounded evidence",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "wait-rung17b-native-call": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "joins QMI, direct-AGM audio, and both open FastRPC listeners as one fail-closed transaction",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
       "uncertain": false
     },
     "write-block": {

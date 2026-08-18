@@ -83,6 +83,28 @@ def check_registry_in_sync(registry, c_path=C_PATH):
     for name, entry in reg.items():
         if entry.get("risk") not in RISK_RANK:
             problems.append("invalid risk class for %s: %r" % (name, entry.get("risk")))
+        arity = entry.get("arity", {})
+        if arity.get("kind") == "exact":
+            minimum_arity = min(arity.get("values", [-1]))
+        else:
+            minimum_arity = arity.get("min", -1)
+        out_arg = entry.get("out_arg")
+        out_args = entry.get("out_args", [])
+        if (not isinstance(out_args, list) or
+                any(not isinstance(idx, int) or isinstance(idx, bool)
+                    for idx in out_args) or
+                len(out_args) != len(set(out_args))):
+            problems.append("invalid out_args for %s: %r" % (name, out_args))
+        if out_arg is not None and out_args:
+            problems.append("%s declares both out_arg and out_args" % name)
+        for idx in ([out_arg] if out_arg is not None else []) + (
+                out_args if isinstance(out_args, list) else []):
+            if (not isinstance(idx, int) or isinstance(idx, bool) or idx < 0 or
+                    idx >= minimum_arity):
+                problems.append(
+                    "output argument index for %s is not present in every arity: %r"
+                    % (name, idx)
+                )
         for idx, values in entry.get("enum_args", {}).items():
             try:
                 int(idx)
@@ -91,6 +113,24 @@ def check_registry_in_sync(registry, c_path=C_PATH):
             if not values or len(values) != len(set(values)):
                 problems.append("invalid enum argument values for %s[%s]: %r" %
                                 (name, idx, values))
+        for idx, bounds in entry.get("numeric_ranges", {}).items():
+            try:
+                numeric_idx = int(idx)
+            except (TypeError, ValueError):
+                problems.append("invalid numeric range index for %s: %r" % (name, idx))
+                continue
+            if numeric_idx not in entry.get("numeric_args", []):
+                problems.append(
+                    "numeric range index for %s[%s] is not a numeric argument"
+                    % (name, idx)
+                )
+            if (not isinstance(bounds, dict) or
+                    set(bounds) != {"min", "max"} or
+                    not isinstance(bounds.get("min"), int) or
+                    not isinstance(bounds.get("max"), int) or
+                    bounds.get("min", 0) > bounds.get("max", -1)):
+                problems.append("invalid numeric range for %s[%s]: %r" %
+                                (name, idx, bounds))
     if problems:
         raise RegistryError("; ".join(problems))
     return dispatch
@@ -239,6 +279,18 @@ def validate_recipe(path, registry, dispatch):
                     % (lineno, command, idx, args[idx])
                 )
 
+        for raw_idx, bounds in entry.get("numeric_ranges", {}).items():
+            idx = int(raw_idx)
+            if idx < argc and is_c_number(args[idx]):
+                value = int(args[idx], 0)
+                if value < bounds["min"] or value > bounds["max"]:
+                    errors.append(
+                        "line %d: %s argument %d (%r) is outside the inclusive "
+                        "range %d..%d"
+                        % (lineno, command, idx, args[idx], bounds["min"],
+                           bounds["max"])
+                    )
+
         for raw_idx, admitted in entry.get("enum_args", {}).items():
             idx = int(raw_idx)
             if idx < argc and args[idx] not in admitted:
@@ -253,8 +305,8 @@ def validate_recipe(path, registry, dispatch):
             fail_fast_lines += 1
 
         # Collect and (for byte writes) allowlist-check destinations. dest_arg
-        # carries the command's dest_kind; out_arg is always an evidence byte
-        # write via write_payload_output_file. Only "write"-kind targets pass
+        # carries the command's dest_kind; out_arg/out_args are evidence byte
+        # writes via write_payload_output_file. Only "write"-kind targets pass
         # through the runner destination guard, so only those are checked here;
         # mount points and chmod/chown targets are recorded but not byte-gated.
         dest_checks = []
@@ -262,6 +314,8 @@ def validate_recipe(path, registry, dispatch):
             dest_checks.append((entry["dest_arg"], entry.get("dest_kind", "write")))
         if entry.get("out_arg") is not None:
             dest_checks.append((entry["out_arg"], "write"))
+        for out_idx in entry.get("out_args", []):
+            dest_checks.append((out_idx, "write"))
         for idx, kind in dest_checks:
             if idx < argc:
                 dest = args[idx]

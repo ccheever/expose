@@ -50,22 +50,42 @@ RB = "raw_block_write"
 #                   not a byte write), or "meta" (chmod/chown metadata change).
 #                   Default "write". Only "write" destinations are allowlist-
 #                   checked, mirroring where the C guard actually sits.
-#   out_arg         index of an evidence output-file path (read_only capture)
+#   out_arg         index of one evidence output-file path (read_only capture)
+#   out_args        indices of multiple evidence output-file paths
 #   offset_arg      raw_block byte offset argument index
 #   length_arg      raw_block length argument index (None => length is implicit)
 #   numeric_args    argument indices that must parse as C numbers
+#   numeric_ranges  numeric argument index -> inclusive {min, max}; mirrors
+#                   bounded parse_size() calls that would otherwise fail only
+#                   after a physical boot
 #   hidden_dest     True if it mutates a fixed/internal path not in the arguments
 #   uncertain       True if the class is a conservative UP guess
 #   note            free text
 ANN = {
+    "elf-symbols": {
+        "risk": RO,
+        "numeric_args": [4],
+        "note": "read-only ELF symbol-table inventory emitted to the evidence channel",
+    },
     "log": {"risk": RO},
     "read-file": {"risk": RO, "out_arg": 3, "numeric_args": [2]},
-    "read-file-chunks": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
-    "read-file-chunks-optional": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
+    "read-file-chunks": {
+        "risk": RO,
+        "out_arg": 4,
+        "numeric_args": [2, 3],
+        "numeric_ranges": {2: {"min": 1, "max": 2048}},
+    },
+    "read-file-chunks-optional": {
+        "risk": RO,
+        "out_arg": 4,
+        "numeric_args": [2, 3],
+        "numeric_ranges": {2: {"min": 1, "max": 2048}},
+    },
     "read-file-chunks-timeout-optional": {
         "risk": RO,
         "out_arg": 5,
         "numeric_args": [2, 3, 4],
+        "numeric_ranges": {2: {"min": 1, "max": 2048}},
     },
     "file-grep": {"risk": RO, "out_arg": 5, "numeric_args": [3, 4]},
     "file-grep-optional": {"risk": RO, "out_arg": 5, "numeric_args": [3, 4]},
@@ -80,6 +100,123 @@ ANN = {
         "hidden_dest": True,
         "note": "launches fixed /expose-pd-mapper for bounded QRTR/PDR service discovery",
     },
+    "run-tqftpserv": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches fixed /expose-tqftpserv for bounded native modem firmware service",
+    },
+    "stage-rmtfs-uio-device": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only /dev/qcom_rmtfs_uio1 from N-CLEAR's fixed msm_sharedmem uio0 identity",
+    },
+    "run-rmtfs-readonly": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches fixed /expose-rmtfs with read-only partition shadows for bounded native modem EFS service",
+    },
+    "run-qrtr-lookup": {
+        "risk": RO,
+        "out_arg": 1,
+        "note": "runs fixed /expose-qrtr-lookup for bounded native QRTR service enumeration",
+    },
+    "run-camera-inventory": {
+        "risk": RT,
+        "out_arg": 1,
+        "note": "runs fixed /expose-camera-native --inventory for bounded native camera media-graph and capability discovery",
+    },
+    "run-camera-preview": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "runs the fixed native IMX355 replay corpus and presents its bounded RGBA frame through the strict Exact DRM route",
+    },
+    "run-camera-live-preview": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "runs the fixed continuous native IMX355 request loop and presents changing frames for sixty seconds through the strict Exact DRM route",
+    },
+    "run-qmi-cellular": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "runs fixed /expose-qmi-cellular for bounded native QRTR/QMI registration and bearer control",
+    },
+    "start-qmi-cellular": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches fixed /expose-qmi-cellular before MSS so its bounded DMS lookup observes first publication",
+    },
+    "start-open-fastrpc-audio": {
+        "risk": RT,
+        "out_args": [1, 2],
+        "hidden_dest": True,
+        "note": "launches the two fixed fully open FastRPC root/audio-PD listeners and requires complete remote-listener readiness",
+    },
+    "start-agm-call-audio": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches fixed /expose-agm-call-audio and fails unless the native RX/TX voice graph and physical route report ready",
+    },
+    "wait-rung17b-native-call": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "joins QMI, direct-AGM audio, and both open FastRPC listeners as one fail-closed transaction",
+    },
+    "wait-qmi-cellular": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "joins the previously launched fixed /expose-qmi-cellular and emits its bounded evidence",
+    },
+    "run-rung13-wifi": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "runs fixed /expose-rung13-wifi with inherited ACM to establish only the ephemeral wlan0 Rung 13 path",
+    },
+    "start-mss-remoteproc": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "starts only the sysfs remoteproc whose name is exactly 4080000.remoteproc-mss",
+    },
+    "start-cdsp-remoteproc": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "starts only the sysfs remoteproc whose name is exactly 32300000.remoteproc-cdsp",
+    },
+    "start-adsp-remoteproc": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "starts only the sysfs remoteproc whose name is exactly 3000000.remoteproc-adsp",
+    },
+    "start-wpss-remoteproc": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "starts only the sysfs remoteproc whose name is exactly 97000000.remoteproc-wpss",
+    },
+    "stage-mss-firmware-links": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /lib/firmware symlinks to N-CLEAR's read-only /expose-modem/image files",
+    },
+    "stage-adsp-firmware-links": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /lib/firmware symlinks to N-PINK's read-only modem_a files and requires adsp.mdt",
+    },
+    "stage-wpss-firmware-links": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /lib/firmware/qca6750 symlinks to N-PINK's read-only modem_a qca6750 files and requires WPSS's exact kernel-selected safe path",
+    },
+    "stage-cellular-wpss-firmware-links": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /lib/firmware/qca6750 symlinks to N-CLEAR's read-only /expose-modem qca6750 files and requires WPSS's exact kernel-selected safe path",
+    },
     "run-tinymix": {
         "risk": RT,
         "out_arg": 3,
@@ -92,6 +229,77 @@ ANN = {
         "numeric_args": [2, 3],
         "hidden_dest": True,
         "note": "runs fixed /expose-tinyplay for one bounded volatile PCM probe",
+    },
+    "run-tinypcminfo": {
+        "risk": RT,
+        "out_arg": 3,
+        "numeric_args": [1, 2],
+        "hidden_dest": True,
+        "note": "runs fixed /expose-tinypcminfo against one ALSA card/device pair",
+    },
+    "apply-speaker-mixer-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "changes bounded volatile speaker mixer controls using fixed /expose-tinymix",
+    },
+    "run-agmplay": {
+        "risk": RT,
+        "out_arg": 5,
+        "hidden_dest": True,
+        "note": "runs the fixed diagnostic agmplay path for one bounded PCM playback",
+    },
+    "run-agm-acoustic-probe": {
+        "risk": RT,
+        "dest_arg": 1,
+        "out_args": [3, 4],
+        "hidden_dest": True,
+        "note": "runs the bounded diagnostic AGM capture/playback probe and changes volatile audio routes",
+    },
+    "run-audioadsprpcd": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches the fixed diagnostic ADSP root/audio-PD listeners and captures their output",
+    },
+    "create-snd-nodes-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /dev/snd nodes described by sysfs",
+    },
+    "create-fastrpc-nodes-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /dev/fastrpc-* nodes described by sysfs",
+    },
+    "create-dma-heap-nodes-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /dev/dma_heap nodes described by sysfs",
+    },
+    "create-audio-misc-nodes-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only reviewed volatile audio character nodes and tmpfs data directories",
+    },
+    "stage-installed-audio-firmware-links": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "creates only volatile /lib/firmware symlinks to the read-only installed ADSP firmware",
+    },
+    "place-acdb-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "places fixed read-only ACDB artifacts under volatile target data paths",
+    },
+    "place-pd-jsn-optional": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "places fixed PD JSON links under volatile firmware paths",
+    },
+    "dump-file-hex-acm-optional": {
+        "risk": RO,
+        "numeric_args": [2],
+        "note": "reads one bounded regular file and emits its hexadecimal bytes to ACM",
     },
     "load-sgm-force-module": {
         "risk": RT,
@@ -112,7 +320,7 @@ ANN = {
     "load-noncredit-module-list": {
         "risk": RT,
         "hidden_dest": True,
-        "note": "loads only /expose-modules.load from /lib/modules with finit_module flags=0; noncredit item-12 status is explicit",
+        "note": "loads only /expose-modules.load or /expose-rung13-modules.load from /lib/modules with finit_module flags=0; noncredit item-12 status is explicit",
     },
     "load-focaltech-touch-chain": {
         "risk": RT,
@@ -128,11 +336,12 @@ ANN = {
             3: ["fixture-5x7", "exposure-sans"],
             4: ["off", "qpnp-vibrator-ldo", "rt6010-stock-config", "rt6010-stock-rtp"],
             5: ["off", "glyph-aw20144"],
-            6: ["counter", "direct-scroll"],
+            6: ["counter", "direct-scroll", "wifi-data", "cellular-data"],
             7: ["off", "s1b-dry", "s1b-mark", "s1b-readmark"],
+            8: ["off", "display-timed-5", "system-freeze-5"],
         },
         "hidden_dest": True,
-        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, and Glyph selectors plus the scene selector (argv[6]: counter/direct-scroll) and the fixed marker mode (argv[7]) remain closed-schema; the marker mode can durably replace /expose-metadata/d6/marker.txt and rides only on the counter scene",
+        "note": "runs fixed DRM-probe and Exact binaries; optional allowlisted text, haptic, Glyph, scene, marker, and bounded five-second display/system suspend selectors remain closed-schema; the marker mode can durably replace /expose-metadata/d6/marker.txt and rides only on the counter scene",
     },
     "read-block": {"risk": RO, "out_arg": 4, "numeric_args": [2, 3]},
     "list-dir": {"risk": RO, "out_arg": 3, "numeric_args": [2, 4]},
@@ -204,10 +413,27 @@ ANN = {
         "numeric_args": [2, 3],
         "note": "read-only autoclearing loop mapping of an exact block range",
     },
+    "mount-block-range-erofs-ro-exec": {
+        "risk": RT,
+        "dest_arg": 5,
+        "dest_kind": "mount",
+        "numeric_args": [2, 3],
+        "note": "read-only executable EROFS mount of an exact autoclearing loop range",
+    },
     "create-rt6010-richtap-node": {
         "risk": RT,
         "hidden_dest": True,
         "note": "mknod of exact /dev/aw86927_haptic from its fixed misc sysfs dev number",
+    },
+    "create-kgsl-node": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "mknod of exact /dev/kgsl-3d0 from the runtime KGSL character major and fixed minor zero",
+    },
+    "stage-gpu-firmware-links": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "volatile links from exact read-only N-PINK vendor_a firmware into /lib/firmware",
     },
     "mount-block-rw": {"risk": RT, "dest_arg": 2, "dest_kind": "mount"},
     "mount-block-rw-optional": {"risk": RT, "dest_arg": 2, "dest_kind": "mount"},
@@ -319,6 +545,7 @@ DEFAULTS = {
     "offset_arg": None,
     "length_arg": None,
     "numeric_args": [],
+    "numeric_ranges": {},
     "hidden_dest": False,
     "uncertain": False,
     "note": "",
@@ -342,6 +569,8 @@ def build():
         # drop empty note for compactness
         if not entry["note"]:
             del entry["note"]
+        if not entry["numeric_ranges"]:
+            del entry["numeric_ranges"]
         commands[name] = entry
 
     doc = {

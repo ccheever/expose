@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 
 #include <dirent.h>
+#include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -38,8 +39,21 @@
 #define EXPOSE_TOOL_TAG "builtin-native-initramfs-tool"
 #endif
 
+#include "snd-speaker-controls.h"
+#include "snd-agmplay.h"
+#include "snd-agm-devnodes.h"
+
 #ifndef EXPOSE_ENABLE_PMSG_EVIDENCE
 #define EXPOSE_ENABLE_PMSG_EVIDENCE 0
+#endif
+
+/* Stock audio daemons and their vendor-library island are useful only as a
+ * diagnostic oracle. Credited native telephony images compile this command
+ * out completely instead of relying on recipe omission.
+ * @ref LLP 0104#required-for-bar-b-real-phone-viability — a Tier-4 vendor
+ * island cannot satisfy native Bar-B telephony. */
+#ifndef EXPOSE_ENABLE_VENDOR_AUDIO_DIAGNOSTIC
+#define EXPOSE_ENABLE_VENDOR_AUDIO_DIAGNOSTIC 1
 #endif
 
 // @ref LLP 0138#workstream-b-make-privileged-stage0-execution-fail-safely -
@@ -92,6 +106,7 @@
 #define EXPOSE_MSM_IOCTL_DEREGISTER_EVENT 0x40206482UL
 #define EXPOSE_MSM_IOCTL_DISPLAY_EARLY_WAKEUP 0x40106485UL
 #define EXPOSE_MSM_IOCTL_DISPLAY_EARLY_EPT 0x40186486UL
+#define EXPOSE_RPROC_SET_SHUTDOWN_ON_RELEASE _IOW(0xB7, 1, int32_t)
 #define EXPOSE_DRM_EVENT_HISTOGRAM 0x80000000U
 #define EXPOSE_DRM_EVENT_AD_BACKLIGHT 0x80000001U
 #define EXPOSE_DRM_EVENT_CRTC_POWER 0x80000002U
@@ -134,6 +149,7 @@
 
 static int kmsg_fd = -1;
 static int payload_acm_fd = -2;
+static int payload_acm_inherited_consumed = 0;
 static int payload_hid_fd = -2;
 static unsigned char payload_hid_seq = 0;
 static int g_drm_pmsg_property_markers_enabled = 1;
@@ -147,6 +163,7 @@ static void drm_log_mode(const char *phase, uint32_t connector_id, uint32_t inde
         const struct drm_mode_modeinfo *mode);
 static void drm_format_name(uint32_t format, char out[5]);
 static void payload_acm_markerf(const char *format, ...);
+static int file_contains_quiet(const char *path, const char *needle);
 
 struct expose_drm_mode_get_blob {
     uint32_t blob_id;
@@ -968,6 +985,91 @@ failed:
     return -1;
 }
 
+// KGSL registers its character-device range successfully, but this minimal
+// initramfs has no uevent daemon to materialize /dev/kgsl-3d0. Resolve the
+// runtime-assigned major from the kernel's character-device table and create
+// only the reviewed minor-zero node.
+// @ref LLP 0157#15-gpu-composited-ui — expose the Turnip/KGSL submission path
+// without admitting a recipe-controlled mknod target or device number.
+static int cmd_create_kgsl_node(int line_number, char **argv) {
+    static const char devices_path[] = "/proc/devices";
+    static const char node_path[] = "/dev/kgsl-3d0";
+    const char *label = argv[0];
+    char line[256];
+    unsigned int major_number = 0;
+    FILE *devices = 0;
+    dev_t expected_dev;
+    struct stat st;
+    int found = 0;
+    int saved_errno = 0;
+
+    devices = fopen(devices_path, "re");
+    if (devices == 0) {
+        saved_errno = errno;
+        goto failed;
+    }
+    while (fgets(line, sizeof(line), devices) != 0) {
+        unsigned int candidate;
+        char name[64];
+        char trailing;
+
+        if (sscanf(line, "%u %63s %c", &candidate, name, &trailing) == 2 &&
+                strcmp(name, "kgsl") == 0) {
+            major_number = candidate;
+            found = 1;
+            break;
+        }
+    }
+    if (ferror(devices)) {
+        saved_errno = errno != 0 ? errno : EIO;
+    }
+    (void)fclose(devices);
+    devices = 0;
+    if (saved_errno != 0) {
+        goto failed;
+    }
+    if (!found || major_number == 0 || major_number > 4095) {
+        saved_errno = ENODEV;
+        goto failed;
+    }
+
+    expected_dev = makedev(major_number, 0);
+    if (stat(node_path, &st) == 0) {
+        if (!S_ISCHR(st.st_mode) || st.st_rdev != expected_dev) {
+            saved_errno = EEXIST;
+            goto failed;
+        }
+    } else if (errno != ENOENT) {
+        saved_errno = errno;
+        goto failed;
+    } else if (mknod(node_path, S_IFCHR | 0600, expected_dev) != 0) {
+        saved_errno = errno;
+        goto failed;
+    }
+    if (stat(node_path, &st) != 0 || !S_ISCHR(st.st_mode) ||
+            st.st_rdev != expected_dev) {
+        saved_errno = errno != 0 ? errno : EIO;
+        goto failed;
+    }
+
+    kmsgf("event=payload_kgsl_node line=%d label=%s source=%s node=%s dev=%u:0 result=ok",
+        line_number, label, devices_path, node_path, major_number);
+    payload_acm_markerf("event=payload_kgsl_node label=%s node=%s dev=%u:0 result=ok",
+        label, node_path, major_number);
+    return 0;
+
+failed:
+    if (devices != 0) {
+        (void)fclose(devices);
+    }
+    errno = saved_errno;
+    kmsgf("event=payload_kgsl_node line=%d label=%s source=%s node=%s result=failed errno=%d",
+        line_number, label, devices_path, node_path, saved_errno);
+    payload_acm_markerf("event=payload_kgsl_node label=%s node=%s result=failed errno=%d",
+        label, node_path, saved_errno);
+    return -1;
+}
+
 static int payload_acm_create_node(void) {
     char dev_text[64];
     unsigned int major;
@@ -1014,6 +1116,8 @@ static int payload_acm_inherited_fd(void) {
     const char *fd_text = getenv("EXPOSE_STAGE0_ACM_FD");
     char *end = 0;
     long fd;
+    int flags;
+    int descriptor_flags;
 
     if (fd_text == 0 || *fd_text == '\0') {
         return -1;
@@ -1021,11 +1125,22 @@ static int payload_acm_inherited_fd(void) {
 
     errno = 0;
     fd = strtol(fd_text, &end, 10);
-    if (errno != 0 || end == fd_text || *end != '\0' || fd < 0 || fd > 1024) {
+    if (errno != 0 || end == fd_text || *end != '\0' || fd < 3 ||
+            fd > 1024) {
+        (void)unsetenv("EXPOSE_STAGE0_ACM_FD");
         return -1;
     }
-
-    if (fcntl((int)fd, F_GETFD) < 0) {
+    if (unsetenv("EXPOSE_STAGE0_ACM_FD") != 0) {
+        return -1;
+    }
+    descriptor_flags = fcntl((int)fd, F_GETFD);
+    flags = fcntl((int)fd, F_GETFL);
+    if (descriptor_flags < 0 || flags < 0) {
+        return -1;
+    }
+    /* Even an invalid/stale capability must not leak through exec. */
+    if (fcntl((int)fd, F_SETFD, descriptor_flags | FD_CLOEXEC) != 0 ||
+            (flags & O_ACCMODE) != O_RDWR) {
         return -1;
     }
 
@@ -1039,11 +1154,18 @@ static int payload_acm_ensure(void) {
         return 0;
     }
 
-    inherited_fd = payload_acm_inherited_fd();
-    if (inherited_fd >= 0) {
-        payload_acm_fd = inherited_fd;
-        kmsgf("event=payload_acm_inherited fd=%d result=ok", payload_acm_fd);
-        return 0;
+    // @ref LLP 0157#17-cellular-data — stage-0 may keep running after the
+    // host ACM reader disconnects.  Consume the inherited descriptor exactly
+    // once so a later read-only module fd that reuses its number cannot be
+    // mistaken for ACM and closed by the evidence writer.
+    if (!payload_acm_inherited_consumed) {
+        payload_acm_inherited_consumed = 1;
+        inherited_fd = payload_acm_inherited_fd();
+        if (inherited_fd >= 0) {
+            payload_acm_fd = inherited_fd;
+            kmsgf("event=payload_acm_inherited fd=%d result=ok", payload_acm_fd);
+            return 0;
+        }
     }
 
     (void)payload_acm_create_node();
@@ -1053,8 +1175,82 @@ static int payload_acm_ensure(void) {
         payload_acm_fd = -2;
         return -1;
     }
+    if (payload_acm_fd < 3) {
+        int normalized = fcntl(payload_acm_fd, F_DUPFD_CLOEXEC, 3);
+        int saved_errno = errno;
+
+        (void)close(payload_acm_fd);
+        payload_acm_fd = normalized;
+        if (normalized < 0) {
+            payload_acm_fd = -2;
+            errno = saved_errno;
+            return -1;
+        }
+    }
     kmsgf("event=payload_acm_open path=%s result=ok fd=%d",
         EXPOSE_PAYLOAD_ACM_DEV, payload_acm_fd);
+    return 0;
+}
+
+static int stage0_prepare_acm_lease(int required, int *lease_fd) {
+    int descriptor_flags;
+    int ensure_result;
+    int flags;
+
+    if ((required != 0 && required != 1) || lease_fd == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    *lease_fd = -1;
+    /* Consume and normalize PID1's inherited capability even for a NONE
+     * child. Otherwise its stale environment and non-CLOEXEC descriptor can
+     * leak before the first evidence marker happens to initialize ACM. */
+    ensure_result = payload_acm_ensure();
+    /* payload_acm_ensure() may return from an already-owned descriptor and
+     * therefore never consult the environment. Do not let a subsequently
+     * stale capability name survive in the parent or any later fork. */
+    if (unsetenv("EXPOSE_STAGE0_ACM_FD") != 0)
+        return -1;
+    if (ensure_result != 0) {
+        if (!required) return 0;
+        errno = ENOTCONN;
+        return -1;
+    }
+    descriptor_flags = fcntl(payload_acm_fd, F_GETFD);
+    flags = fcntl(payload_acm_fd, F_GETFL);
+    if (payload_acm_fd < 3 || descriptor_flags < 0 || flags < 0 ||
+            (descriptor_flags & FD_CLOEXEC) == 0 ||
+            (flags & O_ACCMODE) != O_RDWR) {
+        errno = ENOTCONN;
+        return -1;
+    }
+    if (!required) return 0;
+    *lease_fd = fcntl(payload_acm_fd, F_DUPFD_CLOEXEC, 4);
+    return *lease_fd >= 0 ? 0 : -1;
+}
+
+static int stage0_install_child_acm(int required, int lease_fd) {
+    int descriptor_flags;
+    int flags;
+
+    if ((required != 0 && required != 1) ||
+            unsetenv("EXPOSE_STAGE0_ACM_FD") != 0)
+        return -1;
+    if (payload_acm_fd >= 3 && payload_acm_fd != lease_fd)
+        (void)close(payload_acm_fd);
+    if (!required) {
+        if (lease_fd >= 0) (void)close(lease_fd);
+        return 0;
+    }
+    if (lease_fd < 3 || dup2(lease_fd, 3) < 0) return -1;
+    if (lease_fd != 3) (void)close(lease_fd);
+    descriptor_flags = fcntl(3, F_GETFD);
+    flags = fcntl(3, F_GETFL);
+    if (descriptor_flags < 0 || flags < 0 ||
+            (flags & O_ACCMODE) != O_RDWR ||
+            fcntl(3, F_SETFD, descriptor_flags & ~FD_CLOEXEC) != 0 ||
+            setenv("EXPOSE_STAGE0_ACM_FD", "3", 1) != 0)
+        return -1;
     return 0;
 }
 
@@ -2084,6 +2280,159 @@ static int cmd_read_file_hex_optional(int line_number, char **argv) {
         chunk_bytes, out_path);
 }
 
+// @ref LLP 0157#17-cellular-data — inspect the exact installed IPA module's
+// loader-visible ABI before choosing a modem power-event bridge.
+static int elf_range_valid(size_t file_size, uint64_t offset, uint64_t length) {
+    return offset <= file_size && length <= file_size - (size_t)offset;
+}
+
+static int cmd_elf_symbols(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *path = argv[1];
+    const char *mode = argv[2];
+    const char *needle = argv[3];
+    size_t max_hits;
+    struct stat st;
+    unsigned char *mapping = MAP_FAILED;
+    const Elf64_Ehdr *ehdr;
+    const Elf64_Shdr *sections;
+    size_t hits = 0;
+    size_t symbol_tables = 0;
+    int truncated = 0;
+    int fd = -1;
+    int result = -1;
+    size_t section_index;
+
+    if (parse_size(argv[4], &max_hits, 4096) != 0 || max_hits == 0 ||
+            (strcmp(mode, "undefined") != 0 &&
+             strcmp(mode, "contains") != 0) ||
+            (strcmp(mode, "contains") == 0 &&
+             (needle[0] == '\0' || strcmp(needle, "-") == 0))) {
+        kmsgf("event=payload_arg_failed line=%d command=elf-symbols",
+            line_number);
+        payload_acm_markerf("event=payload_elf_symbols_failed label=%s step=args",
+            label);
+        return -1;
+    }
+
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0 || fstat(fd, &st) != 0 || st.st_size < (off_t)sizeof(*ehdr) ||
+            (uintmax_t)st.st_size > SIZE_MAX) {
+        int saved_errno = errno;
+
+        payload_acm_markerf("event=payload_elf_symbols_failed label=%s step=open_or_stat errno=%d path=%s",
+            label, saved_errno, path);
+        goto out;
+    }
+    mapping = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (mapping == MAP_FAILED) {
+        payload_acm_markerf("event=payload_elf_symbols_failed label=%s step=mmap errno=%d path=%s",
+            label, errno, path);
+        goto out;
+    }
+
+    ehdr = (const Elf64_Ehdr *)mapping;
+    if (memcmp(ehdr->e_ident, ELFMAG, SELFMAG) != 0 ||
+            ehdr->e_ident[EI_CLASS] != ELFCLASS64 ||
+            ehdr->e_ident[EI_DATA] != ELFDATA2LSB ||
+            ehdr->e_shentsize != sizeof(Elf64_Shdr) || ehdr->e_shnum == 0 ||
+            !elf_range_valid((size_t)st.st_size, ehdr->e_shoff,
+                (uint64_t)ehdr->e_shnum * sizeof(Elf64_Shdr))) {
+        payload_acm_markerf("event=payload_elf_symbols_failed label=%s step=elf_header path=%s",
+            label, path);
+        goto out;
+    }
+    sections = (const Elf64_Shdr *)(mapping + ehdr->e_shoff);
+
+    for (section_index = 0; section_index < ehdr->e_shnum;
+            section_index++) {
+        const Elf64_Shdr *sym_section = &sections[section_index];
+        const Elf64_Shdr *str_section;
+        const unsigned char *symbols;
+        const char *strings;
+        size_t symbol_count;
+        size_t symbol_index;
+
+        if (sym_section->sh_type != SHT_SYMTAB &&
+                sym_section->sh_type != SHT_DYNSYM) {
+            continue;
+        }
+        symbol_tables++;
+        if (sym_section->sh_link >= ehdr->e_shnum ||
+                sym_section->sh_entsize < sizeof(Elf64_Sym) ||
+                sym_section->sh_entsize == 0 ||
+                !elf_range_valid((size_t)st.st_size, sym_section->sh_offset,
+                    sym_section->sh_size)) {
+            payload_acm_markerf("event=payload_elf_symbols_failed label=%s step=symbol_section section=%zu",
+                label, section_index);
+            goto out;
+        }
+        str_section = &sections[sym_section->sh_link];
+        if (str_section->sh_type != SHT_STRTAB ||
+                !elf_range_valid((size_t)st.st_size, str_section->sh_offset,
+                    str_section->sh_size)) {
+            payload_acm_markerf("event=payload_elf_symbols_failed label=%s step=string_section section=%zu",
+                label, section_index);
+            goto out;
+        }
+        symbols = mapping + sym_section->sh_offset;
+        strings = (const char *)(mapping + str_section->sh_offset);
+        symbol_count = (size_t)(sym_section->sh_size /
+            sym_section->sh_entsize);
+
+        for (symbol_index = 0; symbol_index < symbol_count; symbol_index++) {
+            const Elf64_Sym *symbol = (const Elf64_Sym *)(symbols +
+                symbol_index * sym_section->sh_entsize);
+            const char *name;
+            size_t remaining;
+            int matches;
+
+            if (symbol->st_name >= str_section->sh_size) {
+                continue;
+            }
+            name = strings + symbol->st_name;
+            remaining = (size_t)str_section->sh_size - symbol->st_name;
+            if (memchr(name, '\0', remaining) == NULL || name[0] == '\0') {
+                continue;
+            }
+            matches = strcmp(mode, "undefined") == 0 ?
+                symbol->st_shndx == SHN_UNDEF : strstr(name, needle) != NULL;
+            if (!matches) {
+                continue;
+            }
+            if (hits >= max_hits) {
+                truncated = 1;
+                goto done;
+            }
+            payload_acm_markerf("event=payload_elf_symbol label=%s idx=%zu table=%zu symbol=%zu shndx=%u bind=%u type=%u value=%llx name=%.220s",
+                label, hits, section_index, symbol_index, symbol->st_shndx,
+                ELF64_ST_BIND(symbol->st_info),
+                ELF64_ST_TYPE(symbol->st_info),
+                (unsigned long long)symbol->st_value, name);
+            // Keep the nonblocking ACM evidence writer below the host drain
+            // rate; a full module ABI can contain hundreds of symbols.
+            (void)usleep(25000);
+            hits++;
+        }
+    }
+
+done:
+    payload_acm_markerf("event=payload_elf_symbols label=%s mode=%s needle=%s bytes=%lld tables=%zu hits=%zu truncated=%d",
+        label, mode, needle, (long long)st.st_size, symbol_tables, hits,
+        truncated);
+    kmsgf("event=payload_elf_symbols line=%d label=%s mode=%s needle=%s bytes=%lld tables=%zu hits=%zu truncated=%d",
+        line_number, label, mode, needle, (long long)st.st_size,
+        symbol_tables, hits, truncated);
+    result = 0;
+
+out:
+    if (mapping != MAP_FAILED)
+        (void)munmap(mapping, (size_t)st.st_size);
+    if (fd >= 0)
+        (void)close(fd);
+    return result;
+}
+
 static int cmd_sleep_seconds(int line_number, char **argv) {
     size_t seconds;
 
@@ -2109,6 +2458,8 @@ static int cmd_sleep_seconds(int line_number, char **argv) {
 }
 
 #define EXPOSE_NONCREDIT_MODULE_LIST "/expose-modules.load"
+#define EXPOSE_RUNG13_MODULE_LIST "/expose-rung13-modules.load"
+#define EXPOSE_RUNG15_GPU_MODULE_LIST "/expose-rung15-gpu-modules.load"
 #define EXPOSE_NONCREDIT_MODULE_ROOT "/lib/modules"
 #define EXPOSE_NONCREDIT_MODULE_MAX_ROWS 4096U
 #define EXPOSE_NONCREDIT_MODULE_MAX_BYTES (128U * 1024U * 1024U)
@@ -2156,7 +2507,9 @@ static int cmd_load_noncredit_module_list(int line_number, char **argv) {
     int result = -1;
     int saved_errno = 0;
 
-    if (strcmp(list_path, EXPOSE_NONCREDIT_MODULE_LIST) != 0 ||
+    if ((strcmp(list_path, EXPOSE_NONCREDIT_MODULE_LIST) != 0 &&
+                strcmp(list_path, EXPOSE_RUNG13_MODULE_LIST) != 0 &&
+                strcmp(list_path, EXPOSE_RUNG15_GPU_MODULE_LIST) != 0) ||
             strcmp(module_root, EXPOSE_NONCREDIT_MODULE_ROOT) != 0) {
         kmsgf("event=payload_arg_failed line=%d command=load-noncredit-module-list list=%s root=%s",
             line_number, list_path, module_root);
@@ -2430,6 +2783,14 @@ static int cmd_load_ko_optional(int line_number, char **argv) {
         return 0;
     }
 
+    // Keep all evidence helpers outside the lifetime of the module fd.  In
+    // particular, reconnecting ACM must never inspect or close a descriptor
+    // that open(2) has just allocated for finit_module(2).
+    kmsgf("event=payload_load_ko_begin line=%d label=%s path=%s",
+        line_number, label, path);
+    payload_acm_markerf("event=payload_load_ko_begin label=%s path=%s",
+        label, path);
+
     fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
         saved_errno = errno;
@@ -2441,11 +2802,6 @@ static int cmd_load_ko_optional(int line_number, char **argv) {
         goto emit;
     }
 
-    kmsgf("event=payload_load_ko_begin line=%d label=%s path=%s",
-        line_number, label, path);
-    payload_acm_markerf("event=payload_load_ko_begin label=%s path=%s",
-        label, path);
-
     result = (int)syscall(SYS_finit_module, fd, "", 0);
     if (result != 0) {
         saved_errno = errno;
@@ -2456,10 +2812,10 @@ static int cmd_load_ko_optional(int line_number, char **argv) {
     (void)close(fd);
 
 emit:
-    kmsgf("event=payload_load_ko_result line=%d label=%s path=%s result=%s errno=%d",
-        line_number, label, path,
+    kmsgf("event=payload_load_ko_result line=%d label=%s result=%s errno=%d path=%s",
+        line_number, label,
         result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") : "failed",
-        saved_errno);
+        saved_errno, path);
     payload_acm_markerf("event=payload_load_ko_result label=%s result=%s errno=%d path=%s",
         label,
         result == 0 ? (saved_errno == EEXIST ? "present" : "loaded") : "failed",
@@ -3593,7 +3949,8 @@ out:
 // device-mapper nodes; the backing block device is never opened writable.
 // @ref LLP 0157#1-tappable-counter-with-haptic-feedback - acquire the exact
 // stock RT6010 config without booting stock userspace or writing storage.
-static int cmd_mount_block_range_erofs_ro(int line_number, char **argv) {
+static int cmd_mount_block_range_erofs_ro(int line_number, char **argv,
+        int executable) {
     const char *label = argv[0];
     const char *source = argv[1];
     const char *loop_path = argv[4];
@@ -3613,7 +3970,11 @@ static int cmd_mount_block_range_erofs_ro(int line_number, char **argv) {
     const char *status = "invalid";
     size_t loop_prefix_len = strlen("/dev/block/loop");
     size_t index;
-    unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC;
+    unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV;
+
+    if (!executable) {
+        flags |= MS_NOEXEC;
+    }
 
     if (parse_offset(argv[2], &offset) != 0 || offset < 0 ||
             parse_offset(argv[3], &size) != 0 || size <= 0 ||
@@ -5586,6 +5947,7 @@ struct expose_child_outcome {
     int status;
     int signal_number;
     int timed_out;
+    int reaped;
 };
 
 static int run_bounded_stage0_program(const char *program, char *const argv[],
@@ -5594,20 +5956,32 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
         const char *touch_wait_seconds, const char *text_rasterizer,
         const char *haptic_mode, const char *glyph_mode,
         const char *run_target, const char *marker_mode,
+        const char *suspend_mode, int inherit_acm,
         struct expose_child_outcome *outcome) {
     pid_t pid;
+    int acm_lease_fd = -1;
+    int acm_required;
     int stdout_fd = -1;
     int stderr_fd = -1;
     int status = 0;
     unsigned int waited_ms = 0;
 
+    if (inherit_acm != 0 && inherit_acm != 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    acm_required = touch_name != 0 || inherit_acm;
+    if (stage0_prepare_acm_lease(acm_required, &acm_lease_fd) != 0)
+        return -1;
     memset(outcome, 0, sizeof(*outcome));
     if (write_payload_output_file(stdout_path, "", 0) != 0 ||
             write_payload_output_file(stderr_path, "", 0) != 0) {
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
         return -1;
     }
     stdout_fd = open(stdout_path, O_WRONLY | O_APPEND | O_CLOEXEC);
     if (stdout_fd < 0) {
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
         return -1;
     }
     if (strcmp(stdout_path, stderr_path) == 0) {
@@ -5617,6 +5991,7 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
     }
     if (stderr_fd < 0) {
         (void)close(stdout_fd);
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
         return -1;
     }
 
@@ -5626,26 +6001,29 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
 
         (void)close(stdout_fd);
         (void)close(stderr_fd);
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
         errno = saved_errno;
         return -1;
     }
     if (pid == 0) {
-        char acm_fd_text[32];
-
         // PID 1 bounds the payload tool separately. Make that outer kill
         // cascade to the probe/Exact child instead of leaving an orphaned
         // device-mutating process until reboot.
         if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
             _exit(126);
         }
-        (void)setpgid(0, 0);
+        if (setpgid(0, 0) != 0) _exit(126);
         if (dup2(stdout_fd, STDOUT_FILENO) < 0 ||
                 dup2(stderr_fd, STDERR_FILENO) < 0) {
             _exit(126);
         }
         (void)close(stdout_fd);
         (void)close(stderr_fd);
-
+        if (stage0_install_child_acm(acm_required, acm_lease_fd) != 0) {
+            dprintf(STDERR_FILENO,
+                "stage0 ACM capability setup failed errno=%d\n", errno);
+            _exit(126);
+        }
         if (touch_name != 0) {
             (void)unsetenv("EXPOSE_TOUCH_EVDEV");
             if (setenv("EXPOSE_TOUCH_EVDEV_NAME", touch_name, 1) != 0 ||
@@ -5654,19 +6032,6 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                 dprintf(STDERR_FILENO,
                     "stage0 exact touch environment failed errno=%d\n", errno);
                 _exit(126);
-            }
-            if (payload_acm_fd >= 0) {
-                if (payload_acm_fd != 3 && dup2(payload_acm_fd, 3) < 0) {
-                    dprintf(STDERR_FILENO,
-                        "stage0 exact ACM fd duplication failed errno=%d\n",
-                        errno);
-                    _exit(126);
-                }
-                (void)fcntl(3, F_SETFD, 0);
-                (void)snprintf(acm_fd_text, sizeof(acm_fd_text), "%d", 3);
-                if (setenv("EXPOSE_STAGE0_ACM_FD", acm_fd_text, 1) != 0) {
-                    _exit(126);
-                }
             }
             (void)unsetenv("EXPOSE_TEXT_RASTERIZER");
             if (text_rasterizer != 0 &&
@@ -5708,6 +6073,32 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
                     errno);
                 _exit(126);
             }
+            (void)unsetenv("EXPOSE_SUSPEND_MODE");
+            if (suspend_mode != 0 && strcmp(suspend_mode, "off") != 0 &&
+                    setenv("EXPOSE_SUSPEND_MODE", suspend_mode, 1) != 0) {
+                dprintf(STDERR_FILENO,
+                    "stage0 Exact suspend-mode environment failed errno=%d\n",
+                    errno);
+                _exit(126);
+            }
+
+            // @ref LLP 0157#15-gpu-composited-ui — a rung-15 image opts into
+            // the fixed Turnip/KGSL compositor only by bundling both admitted
+            // artifacts. Earlier Exact images retain the CPU composition path.
+            (void)unsetenv("EXPOSE_GPU_COMPOSITOR");
+            (void)unsetenv("EXPOSE_GPU_DRIVER");
+            if (access("/expose-turnip-compositor", X_OK) == 0 &&
+                    access("/lib/libvulkan_freedreno.so", R_OK) == 0) {
+                if (setenv("EXPOSE_GPU_COMPOSITOR",
+                            "/expose-turnip-compositor", 1) != 0 ||
+                        setenv("EXPOSE_GPU_DRIVER",
+                            "/lib/libvulkan_freedreno.so", 1) != 0) {
+                    dprintf(STDERR_FILENO,
+                        "stage0 Exact GPU environment failed errno=%d\n",
+                        errno);
+                    _exit(126);
+                }
+            }
         }
         execv(program, argv);
         dprintf(STDERR_FILENO, "stage0 exec failed program=%s errno=%d\n",
@@ -5717,11 +6108,13 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
 
     (void)close(stdout_fd);
     (void)close(stderr_fd);
+    if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
     (void)setpgid(pid, pid);
     while (waited_ms <= timeout_seconds * 1000U) {
         pid_t waited = waitpid(pid, &status, WNOHANG);
 
         if (waited == pid) {
+            outcome->reaped = 1;
             if (WIFEXITED(status)) {
                 outcome->status = WEXITSTATUS(status);
             } else if (WIFSIGNALED(status)) {
@@ -5745,10 +6138,147 @@ static int run_bounded_stage0_program(const char *program, char *const argv[],
     outcome->timed_out = 1;
     (void)kill(-pid, SIGKILL);
     (void)kill(pid, SIGKILL);
-    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    for (waited_ms = 0; waited_ms < 2000U; waited_ms += 100U) {
+        pid_t reaped = waitpid(pid, &status, WNOHANG);
+
+        if (reaped == pid) {
+            outcome->reaped = 1;
+            break;
+        }
+        if (reaped < 0 && errno != EINTR) {
+            break;
+        }
+        (void)poll(0, 0, 100);
     }
-    if (WIFSIGNALED(status)) {
+    if (!outcome->reaped) {
+        outcome->signal_number = SIGKILL;
+    } else if (WIFSIGNALED(status)) {
         outcome->signal_number = WTERMSIG(status);
+    }
+    errno = ETIMEDOUT;
+    return -1;
+}
+
+static int input_name_present(const char *expected_name) {
+    DIR *dir = opendir("/sys/class/input");
+    struct dirent *entry;
+    int found = 0;
+    if (dir == 0) {
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char path[PATH_MAX];
+        char name[96];
+        if (strncmp(entry->d_name, "event", 5) != 0 ||
+                snprintf(path, sizeof(path), "/sys/class/input/%s/device/name",
+                    entry->d_name) >= (int)sizeof(path)) {
+            continue;
+        }
+        if (read_trimmed_file(path, name, sizeof(name)) == 0 &&
+                strcmp(name, expected_name) == 0) {
+            found = 1;
+            break;
+        }
+    }
+    (void)closedir(dir);
+    return found;
+}
+
+static pid_t start_bounded_stage0_child(const char *program,
+        char *const child_argv[], const char *output_path, int inherit_acm) {
+    int output_fd;
+    int acm_lease_fd = -1;
+    pid_t pid;
+
+    if (inherit_acm != 0 && inherit_acm != 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (stage0_prepare_acm_lease(inherit_acm, &acm_lease_fd) != 0)
+        return -1;
+    if (write_payload_output_file(output_path, "", 0) != 0) {
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+        return -1;
+    }
+    output_fd = open(output_path,
+        O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW);
+    if (output_fd < 0) {
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+        return -1;
+    }
+    pid = fork();
+    if (pid < 0) {
+        int saved_errno = errno;
+        (void)close(output_fd);
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (pid == 0) {
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        if (setpgid(0, 0) != 0) _exit(126);
+        if (dup2(output_fd, STDOUT_FILENO) < 0 ||
+                dup2(output_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(output_fd);
+        if (stage0_install_child_acm(inherit_acm, acm_lease_fd) != 0)
+            _exit(126);
+        execv(program, child_argv);
+        _exit(127);
+    }
+    (void)close(output_fd);
+    if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+    (void)setpgid(pid, pid);
+    return pid;
+}
+
+static pid_t start_network_fetch_input_sidecar(const char *program,
+        const char *output_path) {
+    char *child_argv[] = {(char *)program, 0};
+
+    return start_bounded_stage0_child(program, child_argv, output_path, 1);
+}
+
+static int finish_bounded_stage0_child(pid_t pid,
+        unsigned int timeout_seconds, struct expose_child_outcome *outcome) {
+    unsigned int waited_ms = 0;
+    int status = 0;
+    memset(outcome, 0, sizeof(*outcome));
+    while (waited_ms <= timeout_seconds * 1000U) {
+        pid_t waited = waitpid(pid, &status, WNOHANG);
+        if (waited == pid) {
+            outcome->reaped = 1;
+            if (WIFEXITED(status)) {
+                outcome->status = WEXITSTATUS(status);
+            } else if (WIFSIGNALED(status)) {
+                outcome->signal_number = WTERMSIG(status);
+            }
+            return outcome->status == 0 && outcome->signal_number == 0 ? 0 : -1;
+        }
+        if (waited < 0 && errno != EINTR) {
+            return -1;
+        }
+        (void)poll(0, 0, 100);
+        waited_ms += 100U;
+    }
+    outcome->timed_out = 1;
+    (void)kill(-pid, SIGKILL);
+    (void)kill(pid, SIGKILL);
+    {
+        pid_t waited;
+
+        do {
+            waited = waitpid(pid, &status, 0);
+        } while (waited < 0 && errno == EINTR);
+        outcome->reaped = waited == pid;
+    }
+    if (outcome->reaped && WIFSIGNALED(status)) {
+        outcome->signal_number = WTERMSIG(status);
+    } else if (!outcome->reaped) {
+        outcome->signal_number = SIGKILL;
     }
     errno = ETIMEDOUT;
     return -1;
@@ -5769,6 +6299,20 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
         "/tmp/expose-control/drm-probe-stderr.txt";
     static const char exact_output[] =
         "/tmp/expose-control/exact-touch-output.txt";
+    static const char rung13_sidecar_output[] =
+        "/tmp/expose-control/rung13-fetch-input-output.txt";
+    static const char rung13_proof[] =
+        "/tmp/expose-control/rung13-fetch-input-proof.txt";
+    static const char rung13_sidecar_program[] =
+        "/expose-rung13-fetch-input";
+    static const char rung13_input_name[] = "expose_rung13_wifi_input";
+    static const char rung17_sidecar_output[] =
+        "/tmp/expose-control/rung17-cellular-fetch-input-output.txt";
+    static const char rung17_proof[] =
+        "/tmp/expose-control/rung17-cellular-fetch-input-proof.txt";
+    static const char rung17_sidecar_program[] =
+        "/expose-rung17-cellular-fetch-input";
+    static const char rung17_input_name[] = "expose_rung17_cellular_input";
     const char *label = argv[0];
     const char *touch_name = argv[1];
     const char *text_rasterizer = argc >= 4 ? argv[3] : 0;
@@ -5776,6 +6320,15 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     const char *glyph_mode = argc >= 6 ? argv[5] : 0;
     const char *run_target = argc >= 7 ? argv[6] : 0;
     const char *marker_mode = argc >= 8 ? argv[7] : 0;
+    const char *suspend_mode = argc >= 9 ? argv[8] : 0;
+    const char *exact_touch_name = touch_name;
+    const char *exact_run_target = run_target;
+    const char *network_sidecar_output = rung13_sidecar_output;
+    const char *network_sidecar_proof = rung13_proof;
+    const char *network_sidecar_program = rung13_sidecar_program;
+    const char *network_transport = "wifi";
+    int network_data_target = 0;
+    pid_t rung13_sidecar_pid = -1;
     size_t touch_wait;
     char touch_wait_text[32];
     char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
@@ -5791,6 +6344,7 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     };
     struct expose_child_outcome probe_outcome;
     struct expose_child_outcome exact_outcome;
+    struct expose_child_outcome rung13_sidecar_outcome;
     struct stat profile_stat;
     size_t index;
 
@@ -5854,12 +6408,28 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             line_number);
         return -1;
     }
+    // @ref LLP 0157#10-suspend-and-wake — the recipe admits only reviewed,
+    // bounded five-second cycles: the state-preserving connector-DPMS path
+    // and the separately retained Linux suspend-to-idle diagnostic.
+    if (suspend_mode != 0 && strcmp(suspend_mode, "off") != 0 &&
+            strcmp(suspend_mode, "display-timed-5") != 0 &&
+            strcmp(suspend_mode, "system-freeze-5") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=suspend_mode",
+            line_number);
+        return -1;
+    }
     // @ref LLP 0157#5-direct-manipulation-scroll — direct-scroll is a
     // scene-only target: no haptic, glyph, or marker actuation rides on it.
+    // @ref LLP 0157#13-wi-fi-with-visible-data — wifi-data is likewise a
+    // fixed stage0 target; its value source is established before Exact runs.
+    // @ref LLP 0157#17-cellular-data — cellular-data reuses the closed Exact
+    // counter bridge but admits only the rmnet-bound sidecar and proof path.
     // 'counter' (or an absent run_target) is the default scene and the only
     // scene the marker path may run on.
     if (run_target != 0 && strcmp(run_target, "counter") != 0) {
-        if (strcmp(run_target, "direct-scroll") != 0 ||
+        if ((strcmp(run_target, "direct-scroll") != 0 &&
+                    strcmp(run_target, "wifi-data") != 0 &&
+                    strcmp(run_target, "cellular-data") != 0) ||
                 (haptic_mode != 0 && strcmp(haptic_mode, "off") != 0) ||
                 (glyph_mode != 0 && strcmp(glyph_mode, "off") != 0) ||
                 (marker_mode != 0 && strcmp(marker_mode, "off") != 0)) {
@@ -5871,36 +6441,64 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
         glyph_mode = 0;
         marker_mode = 0;
     }
+    if (suspend_mode != 0 && strcmp(suspend_mode, "off") != 0 &&
+            run_target != 0 && strcmp(run_target, "counter") != 0) {
+        kmsgf("event=payload_arg_failed line=%d command=run-exact-drm-touch reason=suspend_run_target_combination",
+            line_number);
+        return -1;
+    }
+    if (run_target != 0 && strcmp(run_target, "wifi-data") == 0) {
+        network_data_target = 1;
+        exact_touch_name = rung13_input_name;
+        // The reviewed c438 Exact binary already proves repeated counter
+        // states and real evdev routing. The closed sidecar gates that same
+        // counter with Wi-Fi values; do not claim a producer scene it lacks.
+        exact_run_target = "counter";
+    } else if (run_target != 0 &&
+            strcmp(run_target, "cellular-data") == 0) {
+        network_data_target = 1;
+        exact_touch_name = rung17_input_name;
+        exact_run_target = "counter";
+        network_sidecar_output = rung17_sidecar_output;
+        network_sidecar_proof = rung17_proof;
+        network_sidecar_program = rung17_sidecar_program;
+        network_transport = "cellular";
+    }
     if (marker_mode == 0 || strcmp(marker_mode, "off") == 0) {
-        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s",
+        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s suspend_mode=%s",
             line_number, label, touch_name, touch_wait,
             text_rasterizer != 0 ? text_rasterizer : "default",
             haptic_mode != 0 ? haptic_mode : "off",
             glyph_mode != 0 ? glyph_mode : "off",
-            run_target != 0 ? run_target : "counter");
-        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s",
+            run_target != 0 ? run_target : "counter",
+            suspend_mode != 0 ? suspend_mode : "off");
+        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s suspend_mode=%s",
             label, touch_name, touch_wait,
             text_rasterizer != 0 ? text_rasterizer : "default",
             haptic_mode != 0 ? haptic_mode : "off",
             glyph_mode != 0 ? glyph_mode : "off",
-            run_target != 0 ? run_target : "counter");
+            run_target != 0 ? run_target : "counter",
+            suspend_mode != 0 ? suspend_mode : "off");
     } else {
-        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s marker_mode=%s",
+        kmsgf("event=payload_exact_touch_begin line=%d label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s marker_mode=%s suspend_mode=%s",
             line_number, label, touch_name, touch_wait,
             text_rasterizer != 0 ? text_rasterizer : "default",
             haptic_mode != 0 ? haptic_mode : "off",
             glyph_mode != 0 ? glyph_mode : "off",
-            run_target != 0 ? run_target : "counter", marker_mode);
-        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s marker_mode=%s",
+            run_target != 0 ? run_target : "counter", marker_mode,
+            suspend_mode != 0 ? suspend_mode : "off");
+        payload_acm_markerf("event=payload_exact_touch_begin label=%s touch_name=%s touch_wait=%zu hold=0 force=0 text_rasterizer=%s haptic_mode=%s glyph_mode=%s run_target=%s marker_mode=%s suspend_mode=%s",
             label, touch_name, touch_wait,
             text_rasterizer != 0 ? text_rasterizer : "default",
             haptic_mode != 0 ? haptic_mode : "off",
             glyph_mode != 0 ? glyph_mode : "off",
-            run_target != 0 ? run_target : "counter", marker_mode);
+            run_target != 0 ? run_target : "counter", marker_mode,
+            suspend_mode != 0 ? suspend_mode : "off");
     }
 
     if (run_bounded_stage0_program(drm_probe, probe_argv, profile_path,
-                probe_stderr, 20, 0, 0, 0, 0, 0, 0, 0, &probe_outcome) != 0 ||
+                probe_stderr, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                &probe_outcome) != 0 ||
             stat(profile_path, &profile_stat) != 0 ||
             !S_ISREG(profile_stat.st_mode) || profile_stat.st_size == 0) {
         kmsgf("event=payload_drm_probe_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
@@ -5914,11 +6512,49 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
     payload_acm_markerf("event=payload_drm_probe_done label=%s result=ok profile=%s bytes=%lld",
         label, profile_path, (long long)profile_stat.st_size);
 
+    if (network_data_target) {
+        unsigned int waited;
+        (void)unlink(network_sidecar_proof);
+        rung13_sidecar_pid = start_network_fetch_input_sidecar(
+            network_sidecar_program, network_sidecar_output);
+        if (rung13_sidecar_pid < 0) {
+            payload_acm_markerf("event=payload_network_sidecar_result label=%s transport=%s result=start_failed errno=%d",
+                label, network_transport, errno);
+            return -1;
+        }
+        for (waited = 0; waited < 50; waited++) {
+            (void)input_ensure_event_nodes();
+            if (input_name_present(exact_touch_name)) {
+                break;
+            }
+            (void)poll(0, 0, 100);
+        }
+        if (!input_name_present(exact_touch_name)) {
+            (void)kill(-rung13_sidecar_pid, SIGKILL);
+            (void)kill(rung13_sidecar_pid, SIGKILL);
+            (void)finish_bounded_stage0_child(rung13_sidecar_pid, 2,
+                &rung13_sidecar_outcome);
+            payload_acm_markerf("event=payload_network_sidecar_result label=%s transport=%s result=input_not_ready",
+                label, network_transport);
+            return -1;
+        }
+        payload_acm_markerf("event=payload_network_sidecar_result label=%s transport=%s result=input_ready pid=%d input_name=%s",
+            label, network_transport, (int)rung13_sidecar_pid,
+            exact_touch_name);
+    }
+
     (void)input_ensure_event_nodes();
     if (run_bounded_stage0_program(exact_host, exact_argv, exact_output,
-                exact_output, (unsigned int)(touch_wait + 150), touch_name,
+                exact_output, (unsigned int)(touch_wait + 150), exact_touch_name,
                 touch_wait_text, text_rasterizer, haptic_mode, glyph_mode,
-                run_target, marker_mode, &exact_outcome) != 0) {
+                exact_run_target, marker_mode, suspend_mode, 1,
+                &exact_outcome) != 0) {
+        if (rung13_sidecar_pid > 0) {
+            (void)kill(-rung13_sidecar_pid, SIGKILL);
+            (void)kill(rung13_sidecar_pid, SIGKILL);
+            (void)finish_bounded_stage0_child(rung13_sidecar_pid, 2,
+                &rung13_sidecar_outcome);
+        }
         kmsgf("event=payload_exact_drm_done line=%d label=%s result=failed timed_out=%d status=%d signal=%d errno=%d",
             line_number, label, exact_outcome.timed_out,
             exact_outcome.status, exact_outcome.signal_number, errno);
@@ -5926,6 +6562,24 @@ static int cmd_run_exact_drm_touch(int line_number, int argc, char **argv) {
             label, exact_outcome.timed_out, exact_outcome.status,
             exact_outcome.signal_number, errno);
         return -1;
+    }
+
+    if (network_data_target) {
+        struct stat proof_status;
+        if (finish_bounded_stage0_child(rung13_sidecar_pid, 20,
+                    &rung13_sidecar_outcome) != 0 ||
+                stat(network_sidecar_proof, &proof_status) != 0 ||
+                !S_ISREG(proof_status.st_mode) || proof_status.st_size <= 0 ||
+                proof_status.st_size > 4096) {
+            payload_acm_markerf("event=payload_network_sidecar_result label=%s transport=%s result=failed status=%d signal=%d timed_out=%d errno=%d",
+                label, network_transport, rung13_sidecar_outcome.status,
+                rung13_sidecar_outcome.signal_number,
+                rung13_sidecar_outcome.timed_out, errno);
+            return -1;
+        }
+        payload_acm_markerf("event=payload_network_sidecar_result label=%s transport=%s result=ok status=0 signal=0 timed_out=0 proof=%s bytes=%lld",
+            label, network_transport, network_sidecar_proof,
+            (long long)proof_status.st_size);
     }
 
     kmsgf("event=payload_exact_drm_done line=%d label=%s result=ok timed_out=0 status=0 signal=0",
@@ -5974,6 +6628,10 @@ static void emit_tool_output_to_acm(const char *label, const char *path) {
                 label, idx, piece);
             kmsgf("event=payload_tool_output label=%s idx=%zu data=%s",
                 label, idx, piece);
+            // Keep consecutive ACM markers distinct on hosts whose CDC ACM
+            // receive path coalesces or drops a sustained early-boot burst.
+            // The same chunks remain mirrored to kmsg for durable recovery.
+            (void)usleep(25000);
             idx++;
             off += take;
         }
@@ -6038,6 +6696,1924 @@ static int cmd_run_pd_mapper(int line_number, char **argv) {
     return 0;
 }
 
+// Launch tqftpserv as a fire-and-forget daemon so the modem can retrieve its
+// installed read-only firmware auxiliaries and use bounded volatile scratch
+// files over QRTR. The executable and -d argument are fixed; the recipe only
+// chooses an evidence label and allowlisted output path. PDEATHSIG prevents it
+// from surviving the temporary stage0 payload.
+// @ref LLP 0157#17-cellular-data — serve the native modem's QRTR TFTP protocol
+// without Android's proprietary tftp_server or writes to installed storage.
+static int prepare_tqftpserv_rw_dir(void) {
+    static const struct {
+        const char *path;
+        mode_t mode;
+    } dirs[] = {
+        { "/var", 0755 },
+        { "/var/lib", 0755 },
+        { "/var/lib/tqftpserv", 0700 },
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+        int fd;
+
+        if (mkdir(dirs[i].path, dirs[i].mode) != 0 && errno != EEXIST)
+            return -1;
+        fd = open(dirs[i].path,
+            O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0)
+            return -1;
+        if (close(fd) != 0)
+            return -1;
+    }
+    return 0;
+}
+
+static int cmd_run_tqftpserv(int line_number, char **argv) {
+    static const char tqftpserv[] = "/expose-tqftpserv";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    pid_t pid;
+    int out_fd;
+    int child_status;
+
+    // tqftpserv maps /readwrite to this fixed initramfs-only directory. The
+    // modem probes that contract before requesting carrier configuration
+    // scratch files; without the parent directories the probe is rejected and
+    // the later MCFG exchange never starts.
+    // @ref LLP 0157#17-cellular-data — provide volatile modem TFTP scratch
+    // storage while keeping installed firmware and RMTFS backing read-only.
+    if (prepare_tqftpserv_rw_dir() != 0 ||
+            write_payload_output_file(out_path, "", 0) != 0) {
+        payload_acm_markerf("event=payload_tqftpserv label=%s result=prep_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    out_fd = open(out_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (out_fd < 0) {
+        payload_acm_markerf("event=payload_tqftpserv label=%s result=open_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    pid = fork();
+    if (pid < 0) {
+        payload_acm_markerf("event=payload_tqftpserv label=%s result=fork_failed errno=%d",
+            label, errno);
+        (void)close(out_fd);
+        return 0;
+    }
+    if (pid == 0) {
+        char *child_argv[] = {(char *)tqftpserv, (char *)"-d", 0};
+
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        if (dup2(out_fd, STDOUT_FILENO) < 0 ||
+                dup2(out_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(out_fd);
+        execv(tqftpserv, child_argv);
+        dprintf(STDERR_FILENO, "tqftpserv exec failed errno=%d\n", errno);
+        _exit(127);
+    }
+    (void)close(out_fd);
+    (void)usleep(100000);
+    if (waitpid(pid, &child_status, WNOHANG) == pid) {
+        payload_acm_markerf("event=payload_tqftpserv label=%s result=early_exit status=%d",
+            label, child_status);
+        return 0;
+    }
+    kmsgf("event=payload_tqftpserv line=%d label=%s result=launched pid=%d",
+        line_number, label, (int)pid);
+    payload_acm_markerf("event=payload_tqftpserv label=%s result=launched pid=%d",
+        label, (int)pid);
+    return 0;
+}
+
+// N-CLEAR's downstream msm_sharedmem driver registers the modem RMTFS region
+// as uio0 after the ordinary stage0 device-node scan has finished. Materialize
+// only that exact volatile character device, and reject any sysfs identity or
+// major/minor mismatch instead of exposing a general recipe-level mknod.
+// @ref LLP 0157#17-cellular-data — native rmtfs is required before the modem
+// can read its EFS state and publish the WDS/NAS QMI services used by rung 17.
+static int cmd_stage_rmtfs_uio_device(int line_number, char **argv) {
+    static const char class_device[] = "/sys/class/uio/uio0/device";
+    static const char expected_device[] =
+        "/sys/devices/platform/soc/0.qcom,rmtfs_sharedmem";
+    static const char dev_path[] = "/sys/class/uio/uio0/dev";
+    static const char addr_path[] = "/sys/class/uio/uio0/maps/map0/addr";
+    static const char size_path[] = "/sys/class/uio/uio0/maps/map0/size";
+    static const char node_path[] = "/dev/qcom_rmtfs_uio1";
+    const char *label = argv[0];
+    char resolved[PATH_MAX];
+    char dev_text[64];
+    char addr_text[64];
+    char size_text[64];
+    unsigned int major_number;
+    unsigned int minor_number;
+    char trailing;
+    dev_t expected_dev;
+    struct stat st;
+    int saved_errno = 0;
+
+    errno = 0;
+    if (realpath(class_device, resolved) == 0 ||
+            strcmp(resolved, expected_device) != 0) {
+        saved_errno = errno != 0 ? errno : ENODEV;
+        goto failed;
+    }
+    if (read_trimmed_file(dev_path, dev_text, sizeof(dev_text)) != 0 ||
+            sscanf(dev_text, "%u:%u%c", &major_number, &minor_number,
+                &trailing) != 2 ||
+            read_trimmed_file(addr_path, addr_text, sizeof(addr_text)) != 0 ||
+            read_trimmed_file(size_path, size_text, sizeof(size_text)) != 0) {
+        saved_errno = errno != 0 ? errno : EINVAL;
+        goto failed;
+    }
+    expected_dev = makedev(major_number, minor_number);
+    if (stat(node_path, &st) == 0) {
+        if (!S_ISCHR(st.st_mode) || st.st_rdev != expected_dev) {
+            saved_errno = EEXIST;
+            goto failed;
+        }
+    } else if (errno != ENOENT) {
+        saved_errno = errno;
+        goto failed;
+    } else if (mknod(node_path, S_IFCHR | 0600, expected_dev) != 0) {
+        saved_errno = errno;
+        goto failed;
+    }
+    if (stat(node_path, &st) != 0 || !S_ISCHR(st.st_mode) ||
+            st.st_rdev != expected_dev) {
+        saved_errno = errno != 0 ? errno : EIO;
+        goto failed;
+    }
+
+    kmsgf("event=payload_rmtfs_uio_device line=%d label=%s node=%s dev=%u:%u addr=%s size=%s result=ok",
+        line_number, label, node_path, major_number, minor_number, addr_text,
+        size_text);
+    payload_acm_markerf("event=payload_rmtfs_uio_device label=%s node=%s dev=%u:%u addr=%s size=%s result=ok",
+        label, node_path, major_number, minor_number, addr_text, size_text);
+    return 0;
+
+failed:
+    errno = saved_errno;
+    kmsgf("event=payload_rmtfs_uio_device line=%d label=%s node=%s result=failed errno=%d",
+        line_number, label, node_path, saved_errno);
+    payload_acm_markerf("event=payload_rmtfs_uio_device label=%s node=%s result=failed errno=%d",
+        label, node_path, saved_errno);
+    return -1;
+}
+
+// Launch the pinned open-source rmtfs daemon in shadow-write mode. Its fixed
+// arguments read modemst/fsg/fsc only through the recorded by-name links;
+// modem write requests change the daemon's in-memory shadows, never storage.
+// PDEATHSIG bounds it to the payload tool's temporary stage0 window.
+// @ref LLP 0157#17-cellular-data — supply native modem EFS over QRTR without
+// Android rmt_storage, RIL, or another vendor userspace policy component.
+static int cmd_run_rmtfs_readonly(int line_number, char **argv) {
+    static const char rmtfs[] = "/expose-rmtfs";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    pid_t pid;
+    int out_fd;
+    int child_status;
+
+    if (write_payload_output_file(out_path, "", 0) != 0) {
+        payload_acm_markerf("event=payload_rmtfs label=%s result=prep_failed errno=%d readonly=1",
+            label, errno);
+        return 0;
+    }
+    out_fd = open(out_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (out_fd < 0) {
+        payload_acm_markerf("event=payload_rmtfs label=%s result=open_failed errno=%d readonly=1",
+            label, errno);
+        return 0;
+    }
+    pid = fork();
+    if (pid < 0) {
+        payload_acm_markerf("event=payload_rmtfs label=%s result=fork_failed errno=%d readonly=1",
+            label, errno);
+        (void)close(out_fd);
+        return 0;
+    }
+    if (pid == 0) {
+        char *child_argv[] = {
+            (char *)rmtfs,
+            (char *)"-r",
+            (char *)"-P",
+            (char *)"-o",
+            (char *)"/dev/block/by-name",
+            (char *)"-S",
+            (char *)"a",
+            (char *)"-v",
+            0,
+        };
+
+        kmsgf("event=payload_rmtfs_child step=entered ppid=%d", (int)getppid());
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0) {
+            kmsgf("event=payload_rmtfs_child step=pdeathsig_failed errno=%d", errno);
+            _exit(126);
+        }
+        if (getppid() == 1) {
+            kmsgf("event=payload_rmtfs_child step=parent_lost");
+            _exit(126);
+        }
+        if (dup2(out_fd, STDOUT_FILENO) < 0 ||
+                dup2(out_fd, STDERR_FILENO) < 0) {
+            kmsgf("event=payload_rmtfs_child step=dup_failed errno=%d", errno);
+            _exit(126);
+        }
+        (void)close(out_fd);
+        kmsgf("event=payload_rmtfs_child step=exec_begin path=%s", rmtfs);
+        execv(rmtfs, child_argv);
+        kmsgf("event=payload_rmtfs_child step=exec_failed errno=%d", errno);
+        dprintf(STDERR_FILENO, "rmtfs exec failed errno=%d\n", errno);
+        _exit(127);
+    }
+    (void)close(out_fd);
+    (void)usleep(100000);
+    if (waitpid(pid, &child_status, WNOHANG) == pid) {
+        kmsgf("event=payload_rmtfs_child step=early_exit status=%d", child_status);
+        payload_acm_markerf("event=payload_rmtfs label=%s result=early_exit status=%d readonly=1",
+            label, child_status);
+        return 0;
+    }
+    kmsgf("event=payload_rmtfs line=%d label=%s result=launched pid=%d readonly=1 storage=/dev/block/by-name slot=a autostart=0",
+        line_number, label, (int)pid);
+    payload_acm_markerf("event=payload_rmtfs label=%s result=launched pid=%d readonly=1 storage=by-name slot=a autostart=0",
+        label, (int)pid);
+    return 0;
+}
+
+// @ref LLP 0157#17-cellular-data — enumerate the modem's native QRTR service
+// plane without Android telephony or a general-purpose stage0 exec primitive.
+// The executable and argument vector are fixed; the recipe controls only the
+// evidence label and allowlisted output path.
+static int cmd_run_qrtr_lookup(int line_number, char **argv) {
+    static const char qrtr_lookup[] = "/expose-qrtr-lookup";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {(char *)qrtr_lookup, 0};
+    struct expose_child_outcome outcome;
+    int rc;
+
+    rc = run_bounded_stage0_program(qrtr_lookup, child_argv, out_path,
+        out_path, 10U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_qrtr_lookup_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_qrtr_lookup_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+// @ref LLP 0166#freeze-the-device-graph-and-abi — enumerate and query the
+// released Qualcomm camera-kernel UAPI without exposing a general-purpose
+// stage0 exec primitive.  The executable and argument vector are fixed; the
+// recipe controls only the evidence label and allowlisted output path.
+static int cmd_run_camera_inventory(int line_number, char **argv) {
+    static const char camera_native[] = "/expose-camera-native";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {(char *)camera_native, "--inventory", 0};
+    struct expose_child_outcome outcome;
+    int rc;
+
+    rc = run_bounded_stage0_program(camera_native, child_argv, out_path,
+        out_path, 20U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_camera_inventory_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_camera_inventory_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+// @ref LLP 0166#implement-the-native-first-frame-client — bind the fixed
+// native replay corpus, exact IMX355 frame dimensions, live DRM profile, and
+// strict Exact presenter into one bounded recipe verb.  A recipe can select
+// only an evidence label; it cannot substitute a camera corpus, frame, DRM
+// node, presenter, or output path.
+static int cmd_run_camera_preview(int line_number, char **argv) {
+    static const char camera_replay[] = "/expose-camera-replay";
+    static const char camera_corpus[] = "/expose-camera-corpus";
+    static const char camera_frame[] =
+        "/tmp/expose-control/camera-imx355.rgba";
+    static const char camera_output[] =
+        "/tmp/expose-control/camera-replay-output.txt";
+    static const char drm_probe[] = "/expose-drm-probe";
+    static const char drm_node[] = "/dev/dri/card0";
+    static const char drm_profile[] =
+        "/tmp/expose-control/camera-drm-profile.txt";
+    static const char drm_probe_stderr[] =
+        "/tmp/expose-control/camera-drm-probe-stderr.txt";
+    static const char exact_presenter[] = "/expose-drm-presenter";
+    static const char presenter_output[] =
+        "/tmp/expose-control/camera-presenter-output.txt";
+    const char *label = argv[0];
+    char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
+    char *camera_argv[] = {
+        (char *)camera_replay,
+        (char *)"--corpus",
+        (char *)camera_corpus,
+        (char *)"--rgba",
+        (char *)camera_frame,
+        0,
+    };
+    char *presenter_argv[] = {
+        (char *)exact_presenter,
+        (char *)"--drm-camera-frame",
+        (char *)drm_node,
+        (char *)"--profile",
+        (char *)drm_profile,
+        (char *)"--rgba",
+        (char *)camera_frame,
+        (char *)"--width",
+        (char *)"315",
+        (char *)"--height",
+        (char *)"236",
+        0,
+    };
+    struct expose_child_outcome outcome;
+    struct stat frame_stat;
+    struct stat profile_stat;
+
+    (void)unlink(camera_frame);
+    (void)unlink(camera_output);
+    (void)unlink(drm_profile);
+    (void)unlink(drm_probe_stderr);
+    (void)unlink(presenter_output);
+    payload_acm_markerf("event=payload_camera_preview_begin label=%s sensor=imx355 native_only=1",
+        label);
+
+    if (run_bounded_stage0_program(drm_probe, probe_argv, drm_profile,
+                drm_probe_stderr, 20U, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                &outcome) != 0 ||
+            lstat(drm_profile, &profile_stat) != 0 ||
+            !S_ISREG(profile_stat.st_mode) || profile_stat.st_size <= 0) {
+        payload_acm_markerf("event=payload_camera_preview_result label=%s step=drm_probe result=failed status=%d signal=%d timed_out=%d errno=%d",
+            label, outcome.status, outcome.signal_number, outcome.timed_out,
+            errno);
+        emit_tool_output_to_acm("camera_drm_probe", drm_probe_stderr);
+        return -1;
+    }
+    payload_acm_markerf("event=payload_camera_preview_step label=%s step=drm_probe result=ok bytes=%lld",
+        label, (long long)profile_stat.st_size);
+
+    if (run_bounded_stage0_program(camera_replay, camera_argv, camera_output,
+                camera_output, 45U, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+                &outcome) != 0 ||
+            lstat(camera_frame, &frame_stat) != 0 ||
+            !S_ISREG(frame_stat.st_mode) || frame_stat.st_size != 315 * 236 * 4) {
+        payload_acm_markerf("event=payload_camera_preview_result label=%s step=native_replay result=failed status=%d signal=%d timed_out=%d errno=%d frame_bytes=%lld",
+            label, outcome.status, outcome.signal_number, outcome.timed_out,
+            errno, lstat(camera_frame, &frame_stat) == 0 ?
+                (long long)frame_stat.st_size : -1LL);
+        emit_tool_output_to_acm("camera_replay", camera_output);
+        return -1;
+    }
+    emit_tool_output_to_acm("camera_replay", camera_output);
+    payload_acm_markerf("event=payload_camera_preview_step label=%s step=native_replay result=ok sensor=imx355 width=315 height=236 rgba_bytes=%lld",
+        label, (long long)frame_stat.st_size);
+
+    if (run_bounded_stage0_program(exact_presenter, presenter_argv,
+                presenter_output, presenter_output, 90U, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, &outcome) != 0) {
+        payload_acm_markerf("event=payload_camera_preview_result label=%s step=drm_present result=failed status=%d signal=%d timed_out=%d errno=%d",
+            label, outcome.status, outcome.signal_number, outcome.timed_out,
+            errno);
+        emit_tool_output_to_acm("camera_presenter", presenter_output);
+        return -1;
+    }
+    emit_tool_output_to_acm("camera_presenter", presenter_output);
+    kmsgf("event=payload_camera_preview_result line=%d label=%s result=ok sensor=imx355 native_only=1 frame_bytes=%lld",
+        line_number, label, (long long)frame_stat.st_size);
+    payload_acm_markerf("event=payload_camera_preview_result label=%s result=ok sensor=imx355 native_only=1 frame_bytes=%lld",
+        label, (long long)frame_stat.st_size);
+    return 0;
+}
+
+// @ref LLP 0167#live-stream-contract — bind the fixed native camera replay
+// child and long-lived DRM presenter into one bounded 60-second transaction.
+// The recipe cannot substitute a corpus, executable, sensor, DRM route, frame
+// dimensions, or duration.
+static int cmd_run_camera_live_preview(int line_number, char **argv) {
+    static const char drm_probe[] = "/expose-drm-probe";
+    static const char drm_node[] = "/dev/dri/card0";
+    static const char drm_profile[] =
+        "/tmp/expose-control/camera-drm-profile.txt";
+    static const char drm_probe_stderr[] =
+        "/tmp/expose-control/camera-drm-probe-stderr.txt";
+    static const char exact_presenter[] = "/expose-drm-presenter";
+    static const char presenter_output[] =
+        "/tmp/expose-control/camera-live-presenter-output.txt";
+    static const char camera_output[] =
+        "/tmp/expose-control/camera-live-replay-output.txt";
+    const char *label = argv[0];
+    char *probe_argv[] = {(char *)drm_probe, (char *)drm_node, 0};
+    char *presenter_argv[] = {
+        (char *)exact_presenter,
+        (char *)"--drm-camera-live",
+        (char *)drm_node,
+        (char *)"--profile",
+        (char *)drm_profile,
+        (char *)"--seconds",
+        (char *)"60",
+        0,
+    };
+    struct expose_child_outcome outcome;
+    struct stat profile_stat;
+
+    (void)unlink(drm_profile);
+    (void)unlink(drm_probe_stderr);
+    (void)unlink(presenter_output);
+    (void)unlink(camera_output);
+    payload_acm_markerf("event=payload_camera_live_preview_begin label=%s sensor=imx355 native_only=1 requested_seconds=60",
+        label);
+
+    if (run_bounded_stage0_program(drm_probe, probe_argv, drm_profile,
+                drm_probe_stderr, 20U, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                &outcome) != 0 ||
+            lstat(drm_profile, &profile_stat) != 0 ||
+            !S_ISREG(profile_stat.st_mode) || profile_stat.st_size <= 0) {
+        payload_acm_markerf("event=payload_camera_live_preview_result label=%s step=drm_probe result=failed status=%d signal=%d timed_out=%d errno=%d",
+            label, outcome.status, outcome.signal_number, outcome.timed_out,
+            errno);
+        emit_tool_output_to_acm("camera_live_drm_probe", drm_probe_stderr);
+        return -1;
+    }
+    payload_acm_markerf("event=payload_camera_live_preview_step label=%s step=drm_probe result=ok bytes=%lld",
+        label, (long long)profile_stat.st_size);
+
+    if (run_bounded_stage0_program(exact_presenter, presenter_argv,
+                presenter_output, presenter_output, 110U, 0, 0, 0, 0, 0, 0,
+                0, 0, 1, &outcome) != 0) {
+        payload_acm_markerf("event=payload_camera_live_preview_result label=%s step=camera_and_drm result=failed status=%d signal=%d timed_out=%d errno=%d",
+            label, outcome.status, outcome.signal_number, outcome.timed_out,
+            errno);
+        emit_tool_output_to_acm("camera_live_presenter", presenter_output);
+        /*
+         * @ref LLP 0167#run-and-evidence — a failed live transition must
+         * retain the camera ioctl transcript, not only the presenter's child
+         * status, so a physical retry can be diagnosed without speculation.
+         */
+        emit_tool_output_to_acm("camera_live_replay", camera_output);
+        return -1;
+    }
+    /*
+     * The presenter and replay already emit bounded claim-bearing live
+     * markers to the inherited ACM descriptor. Re-streaming every per-frame
+     * line here takes longer than the stage0 transaction after a successful
+     * 60-second run; retain the files for the recipe's bounded readback and
+     * emit full transcripts only on failure above.
+     * @ref LLP 0167#run-and-evidence — success must reach its terminal marker
+     * without duplicating the temporal evidence stream.
+     */
+    kmsgf("event=payload_camera_live_preview_result line=%d label=%s result=ok sensor=imx355 native_only=1 requested_seconds=60",
+        line_number, label);
+    payload_acm_markerf("event=payload_camera_live_preview_result label=%s result=ok sensor=imx355 native_only=1 requested_seconds=60",
+        label);
+    return 0;
+}
+
+// @ref LLP 0157#17-cellular-data — query registration and request a data
+// bearer over native QRTR/QMI, without Android telephony or a general-purpose
+// stage0 exec primitive. The executable and argument vector are fixed.
+static int cmd_run_qmi_cellular(int line_number, char **argv) {
+    static const char qmi_cellular[] = "/expose-qmi-cellular";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {(char *)qmi_cellular, 0};
+    struct expose_child_outcome outcome;
+    int rc;
+
+    rc = run_bounded_stage0_program(qmi_cellular, child_argv, out_path,
+        out_path, 240U, 0, 0, 0, 0, 0, 0, 0, 0, 1, &outcome);
+    kmsgf("event=payload_qmi_cellular_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_qmi_cellular_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return rc;
+}
+
+// rproc_boot() returns only after the modem's short initial DMS mode-5 window
+// has elapsed. Launch the same fixed native client first so its QRTR lookup is
+// already waiting when MSS publishes DMS, then join it after the blocking boot.
+// @ref LLP 0157#17-cellular-data — the native DMS client must observe the
+// first service publication, matching stock's pre-existing notifier topology.
+static pid_t qmi_cellular_background_pid = -1;
+static char qmi_cellular_background_output[PATH_MAX];
+static pid_t agm_call_audio_background_pid = -1;
+static char agm_call_audio_background_output[PATH_MAX];
+static pid_t open_fastrpc_root_background_pid = -1;
+static char open_fastrpc_root_background_output[PATH_MAX];
+static pid_t open_fastrpc_audio_background_pid = -1;
+static char open_fastrpc_audio_background_output[PATH_MAX];
+
+static void record_stage0_child_status(int status,
+        struct expose_child_outcome *outcome)
+{
+    int timed_out = outcome->timed_out;
+
+    memset(outcome, 0, sizeof(*outcome));
+    outcome->timed_out = timed_out;
+    outcome->reaped = 1;
+    if (WIFEXITED(status)) {
+        outcome->status = WEXITSTATUS(status);
+    } else if (WIFSIGNALED(status)) {
+        outcome->signal_number = WTERMSIG(status);
+    }
+}
+
+static int reap_stage0_child_nonblocking(pid_t pid,
+        struct expose_child_outcome *outcome, int *reaped)
+{
+    int status = 0;
+    pid_t waited;
+
+    *reaped = 0;
+    do {
+        waited = waitpid(pid, &status, WNOHANG);
+    } while (waited < 0 && errno == EINTR);
+    if (waited == 0) return 0;
+    if (waited < 0) {
+        if (errno == ECHILD) {
+            outcome->reaped = 1;
+            *reaped = 1;
+        }
+        return -1;
+    }
+    record_stage0_child_status(status, outcome);
+    *reaped = 1;
+    return 0;
+}
+
+/* Both the QMI caller and the direct-AGM graph have explicit SIGTERM cleanup
+ * paths. Give those paths a bounded opportunity to hang up/disconnect and
+ * restore hardware state; SIGKILL is only the fail-closed last resort. */
+static int terminate_stage0_child_gracefully(pid_t pid,
+        unsigned int grace_seconds, struct expose_child_outcome *outcome)
+{
+    unsigned int waited_ms = 0;
+    int status = 0;
+    int reaped = 0;
+    pid_t waited;
+
+    memset(outcome, 0, sizeof(*outcome));
+    if (pid <= 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    (void)kill(-pid, SIGTERM);
+    (void)kill(pid, SIGTERM);
+    while (waited_ms <= grace_seconds * 1000U) {
+        if (reap_stage0_child_nonblocking(pid, outcome, &reaped) != 0)
+            return -1;
+        if (reaped)
+            return outcome->status == 0 && outcome->signal_number == 0 ?
+                0 : -1;
+        (void)poll(NULL, 0, 100);
+        waited_ms += 100U;
+    }
+
+    outcome->timed_out = 1;
+    (void)kill(-pid, SIGKILL);
+    (void)kill(pid, SIGKILL);
+    for (waited_ms = 0; waited_ms <= 2000U; waited_ms += 100U) {
+        do {
+            waited = waitpid(pid, &status, WNOHANG);
+        } while (waited < 0 && errno == EINTR);
+        if (waited == pid) {
+            record_stage0_child_status(status, outcome);
+            break;
+        }
+        if (waited < 0) break;
+        (void)poll(NULL, 0, 100);
+    }
+    if (waited != pid) outcome->signal_number = SIGKILL;
+    errno = ETIMEDOUT;
+    return -1;
+}
+
+/* A listener is ready only after all three remote opens have succeeded: its
+ * root/static PD, the default-listener registration endpoint, and geteventfd.
+ * The supervisor's own pre-open marker is deliberately insufficient.  Every
+ * unexpected AP dlopen request is a native-boundary violation even though the
+ * compatibility shim rejects it.
+ *
+ * @ref LLP 0104#required-for-bar-b-real-phone-viability — the complete
+ * telephony userspace closure must remain open/native for Bar B credit.
+ * @ref LLP 0157#17b-phone-call — the audio PD listeners are part of the live
+ * call-audio transaction and must remain one stable generation throughout.
+ */
+static int open_fastrpc_log_valid(const char *path,
+        const char *expected_pd, int require_stopped)
+{
+    FILE *file;
+    char line[1024];
+    char identity_marker[96];
+    const char *pd_open_marker = strcmp(expected_pd, "rootpd") == 0 ?
+        "attachguestos" : "createstaticpd:audiopd";
+    unsigned int starts = 0;
+    unsigned int returns = 0;
+    unsigned int results = 0;
+    int identity = 0;
+    int pd_open = 0;
+    int listener_open = 0;
+    int eventfd_open = 0;
+    int invalid = 0;
+
+    if (snprintf(identity_marker, sizeof(identity_marker),
+                "open_fastrpc_identity pd=%s ", expected_pd) >=
+            (int)sizeof(identity_marker))
+        return 0;
+    file = fopen(path, "r");
+    if (file == NULL) return 0;
+    while (fgets(line, sizeof(line), file) != NULL) {
+        char pd[32];
+        unsigned int generation;
+        int stop;
+
+        if (strstr(line, identity_marker) != NULL &&
+                strstr(line, "supplementary_groups=0") != NULL)
+            identity = 1;
+        if (strstr(line, "Successfully opened handle") != NULL &&
+                strstr(line, pd_open_marker) != NULL)
+            pd_open = 1;
+        if (strstr(line, "Successfully opened handle") != NULL &&
+                strstr(line, "libadsp_default_listener1_skel.so") != NULL)
+            listener_open = 1;
+        if (strstr(line, "Successfully opened handle") != NULL &&
+                strstr(line, "geteventfd") != NULL)
+            eventfd_open = 1;
+        if ((strstr(line, "open_fastrpc_forbidden_ap_loader") != NULL &&
+             !(strstr(line, "operation=dlopen") != NULL &&
+               strstr(line,
+                   "classification=expected_static_fallback") != NULL)) ||
+                strstr(line, "liblmclient.so") != NULL ||
+                strstr(line, "fdopen_decrypt") != NULL)
+            invalid = 1;
+        if (sscanf(line,
+                    "open_fastrpc_listener_start pd=%31s domain=adsp generation=%u",
+                    pd, &generation) == 2) {
+            starts++;
+            if (strcmp(pd, expected_pd) != 0 || generation != 1U)
+                invalid = 1;
+        }
+        if (sscanf(line,
+                    "open_fastrpc_listener_return pd=%31s domain=adsp generation=%u rc=%*d stop=%d",
+                    pd, &generation, &stop) == 3) {
+            returns++;
+            if (strcmp(pd, expected_pd) != 0 || generation != 1U ||
+                    !require_stopped || stop != 1)
+                invalid = 1;
+        }
+        if (sscanf(line,
+                    "open_fastrpc_result pd=%31s rc=%*d stop=%d generations=%u",
+                    pd, &stop, &generation) == 3) {
+            results++;
+            if (strcmp(pd, expected_pd) != 0 || generation != 1U ||
+                    !require_stopped || stop != 1)
+                invalid = 1;
+        }
+        if (strstr(line, "open_fastrpc_result status=") != NULL)
+            invalid = 1;
+    }
+    (void)fclose(file);
+    if (!identity || !pd_open || !listener_open || !eventfd_open ||
+            starts != 1U || invalid)
+        return 0;
+    return require_stopped ? returns == 1U && results == 1U :
+        returns == 0U && results == 0U;
+}
+
+static int wait_open_fastrpc_ready(pid_t pid, const char *path,
+        const char *expected_pd, unsigned int timeout_ms,
+        struct expose_child_outcome *outcome, int *reaped_out,
+        pid_t required_pid, const char *required_path,
+        const char *required_pd, struct expose_child_outcome *required_outcome,
+        int *required_reaped_out)
+{
+    unsigned int waited_ms;
+
+    memset(outcome, 0, sizeof(*outcome));
+    *reaped_out = 0;
+    if (required_reaped_out != NULL) *required_reaped_out = 0;
+    for (waited_ms = 0; waited_ms <= timeout_ms; waited_ms += 100U) {
+        int reaped = 0;
+
+        if (reap_stage0_child_nonblocking(pid, outcome, &reaped) != 0) {
+            if (reaped) *reaped_out = 1;
+            return -1;
+        }
+        if (reaped) {
+            *reaped_out = 1;
+            errno = ECHILD;
+            return -1;
+        }
+        if (required_pid > 1) {
+            int required_reaped = 0;
+
+            if (reap_stage0_child_nonblocking(required_pid,
+                        required_outcome, &required_reaped) != 0) {
+                if (required_reaped) *required_reaped_out = 1;
+                return -1;
+            }
+            if (required_reaped) {
+                *required_reaped_out = 1;
+                errno = ECHILD;
+                return -1;
+            }
+            if (!open_fastrpc_log_valid(required_path, required_pd, 0)) {
+                errno = EPIPE;
+                return -1;
+            }
+        }
+        if (open_fastrpc_log_valid(path, expected_pd, 0)) return 0;
+        (void)poll(NULL, 0, 100);
+    }
+    errno = ETIMEDOUT;
+    return -1;
+}
+
+static void clear_open_fastrpc_background_state(void)
+{
+    open_fastrpc_root_background_pid = -1;
+    open_fastrpc_audio_background_pid = -1;
+    open_fastrpc_root_background_output[0] = '\0';
+    open_fastrpc_audio_background_output[0] = '\0';
+}
+
+static int stage0_output_paths_distinct(const char *left, const char *right)
+{
+    char resolved_left[PATH_MAX];
+    char resolved_right[PATH_MAX];
+    struct stat left_stat;
+    struct stat right_stat;
+
+    if (!stage0_write_destination_allowed(left) ||
+            !stage0_write_destination_allowed(right) ||
+            stage0_resolve_write_target(left, resolved_left,
+                sizeof(resolved_left)) != 0 ||
+            stage0_resolve_write_target(right, resolved_right,
+                sizeof(resolved_right)) != 0 ||
+            strcmp(resolved_left, resolved_right) == 0) {
+        errno = EINVAL;
+        return 0;
+    }
+    if (stat(left, &left_stat) == 0 && stat(right, &right_stat) == 0 &&
+            left_stat.st_dev == right_stat.st_dev &&
+            left_stat.st_ino == right_stat.st_ino) {
+        errno = EINVAL;
+        return 0;
+    }
+    return 1;
+}
+
+struct rung17b_target_log_claim {
+    char id[65];
+    char manifest_sha256[65];
+    unsigned int runtime_lines;
+    unsigned int identity_lines;
+};
+
+static int rung17b_target_token_valid(const char *value, size_t length,
+        int hex_only)
+{
+    size_t index;
+
+    if (length == 0U || length > 64U) return 0;
+    for (index = 0; index < length; index++) {
+        unsigned char character = (unsigned char)value[index];
+
+        if (hex_only) {
+            if (!((character >= '0' && character <= '9') ||
+                  (character >= 'a' && character <= 'f')))
+                return 0;
+        } else if (!((character >= 'a' && character <= 'z') ||
+                     (character >= '0' && character <= '9') ||
+                     character == '-' || character == '.' ||
+                     character == '_')) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Parse the two target-boundary records directly from each child log.  The
+ * stage-0 supervisor does not need to know their generated values, but it
+ * must prove that QMI and AGM executed the same canonical manifest before it
+ * can report a joint call result.
+ *
+ * @ref LLP 0157#17b-phone-call — call state and call audio must be bound to
+ * one exact provisioned target rather than independently self-consistent.
+ */
+static int rung17b_target_claim_from_log(const char *path,
+        const char *component, struct rung17b_target_log_claim *claim)
+{
+    char runtime_prefix[96];
+    char runtime_expected[192];
+    char identity_prefix[96];
+    char component_prefix[96];
+    char topology_expected[192];
+    char *line = NULL;
+    size_t capacity = 0;
+    ssize_t count;
+    FILE *file;
+    int result = 0;
+
+    memset(claim, 0, sizeof(*claim));
+    if (snprintf(runtime_prefix, sizeof(runtime_prefix),
+                "rung17b_target component=%s runtime_result=", component) >=
+            (int)sizeof(runtime_prefix) ||
+            snprintf(runtime_expected, sizeof(runtime_expected),
+                "rung17b_target component=%s runtime_result=0 manifest_exact=1 boot_serial_slot_exact=1",
+                component) >= (int)sizeof(runtime_expected) ||
+            snprintf(identity_prefix, sizeof(identity_prefix),
+                "rung17b_target component=%s id=", component) >=
+            (int)sizeof(identity_prefix) ||
+            snprintf(component_prefix, sizeof(component_prefix),
+                "rung17b_target component=%s ", component) >=
+            (int)sizeof(component_prefix) ||
+            snprintf(topology_expected, sizeof(topology_expected),
+                "rung17b_target component=%s topology_supported=1 identity_runtime_check=pending",
+                component) >= (int)sizeof(topology_expected)) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    file = fopen(path, "r");
+    if (file == NULL) return 0;
+    while ((count = getline(&line, &capacity, file)) >= 0) {
+        char *identity;
+        char *separator;
+        const char *digest;
+        size_t identity_length;
+
+        if (count == 0 || memchr(line, '\0', (size_t)count) != NULL) {
+            result = -1;
+            goto out;
+        }
+        if (line[count - 1] != '\n') {
+            result = 0;
+            goto out;
+        }
+        line[--count] = '\0';
+        if (count > 0 && line[count - 1] == '\r') {
+            result = -1;
+            goto out;
+        }
+        if (strncmp(line, runtime_prefix, strlen(runtime_prefix)) == 0) {
+            claim->runtime_lines++;
+            if (strcmp(line, runtime_expected) != 0) {
+                result = -1;
+                goto out;
+            }
+            continue;
+        }
+        if (strncmp(line, identity_prefix, strlen(identity_prefix)) == 0) {
+            static const char suffix[] = " schema=1 manifest_sha256=";
+
+            claim->identity_lines++;
+            identity = line + strlen(identity_prefix);
+            separator = strstr(identity, suffix);
+            if (separator == NULL) {
+                result = -1;
+                goto out;
+            }
+            identity_length = (size_t)(separator - identity);
+            digest = separator + sizeof(suffix) - 1U;
+            if (!rung17b_target_token_valid(identity, identity_length, 0) ||
+                    strlen(digest) != 64U ||
+                    !rung17b_target_token_valid(digest, 64U, 1)) {
+                result = -1;
+                goto out;
+            }
+            memcpy(claim->id, identity, identity_length);
+            claim->id[identity_length] = '\0';
+            memcpy(claim->manifest_sha256, digest, 65U);
+            continue;
+        }
+        if (strncmp(line, component_prefix, strlen(component_prefix)) == 0 &&
+                !(strcmp(component, "qmi") == 0 &&
+                  strcmp(line, topology_expected) == 0)) {
+            result = -1;
+            goto out;
+        }
+    }
+    if (ferror(file)) {
+        result = -1;
+        goto out;
+    }
+    if (claim->runtime_lines == 1U && claim->identity_lines == 1U)
+        result = 1;
+    else if (claim->runtime_lines > 1U || claim->identity_lines > 1U)
+        result = -1;
+
+out:
+    free(line);
+    (void)fclose(file);
+    if (result < 0 && errno == 0) errno = EPROTO;
+    return result;
+}
+
+static int rung17b_target_logs_match(const char *qmi_path,
+        const char *audio_path, char target_id[65],
+        char manifest_sha256[65])
+{
+    struct rung17b_target_log_claim qmi;
+    struct rung17b_target_log_claim audio;
+    int qmi_result = rung17b_target_claim_from_log(qmi_path, "qmi", &qmi);
+    int audio_result = rung17b_target_claim_from_log(audio_path, "agm",
+        &audio);
+
+    if (qmi_result < 0 || audio_result < 0) return -1;
+    if (qmi_result == 0 || audio_result == 0) return 0;
+    if (strcmp(qmi.id, audio.id) != 0 ||
+            strcmp(qmi.manifest_sha256, audio.manifest_sha256) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    memcpy(target_id, qmi.id, sizeof(qmi.id));
+    memcpy(manifest_sha256, qmi.manifest_sha256,
+        sizeof(qmi.manifest_sha256));
+    return 1;
+}
+
+static int cmd_start_open_fastrpc_audio(int line_number, char **argv)
+{
+    static const char daemon[] = "/expose-open-adsprpcd";
+    const char *label = argv[0];
+    const char *root_output = argv[1];
+    const char *audio_output = argv[2];
+    char *root_argv[] = {(char *)daemon, (char *)"rootpd", (char *)"adsp",
+        NULL};
+    char *audio_argv[] = {(char *)daemon, (char *)"audiopd", (char *)"adsp",
+        NULL};
+    struct expose_child_outcome root_outcome;
+    struct expose_child_outcome audio_outcome;
+    size_t root_length = strlen(root_output);
+    size_t audio_length = strlen(audio_output);
+    int result = -1;
+    int root_reaped = 0;
+    int audio_reaped = 0;
+    int failure_errno = 0;
+
+    memset(&root_outcome, 0, sizeof(root_outcome));
+    memset(&audio_outcome, 0, sizeof(audio_outcome));
+    if (open_fastrpc_root_background_pid > 0 ||
+            open_fastrpc_audio_background_pid > 0 || root_length == 0 ||
+            audio_length == 0 ||
+            root_length >= sizeof(open_fastrpc_root_background_output) ||
+            audio_length >= sizeof(open_fastrpc_audio_background_output) ||
+            !stage0_output_paths_distinct(root_output, audio_output)) {
+        errno = open_fastrpc_root_background_pid > 0 ||
+            open_fastrpc_audio_background_pid > 0 ? EALREADY : EINVAL;
+        goto finish;
+    }
+
+    open_fastrpc_root_background_pid = start_bounded_stage0_child(daemon,
+        root_argv, root_output, 0);
+    if (open_fastrpc_root_background_pid < 0) goto finish;
+    memcpy(open_fastrpc_root_background_output, root_output, root_length + 1);
+    if (wait_open_fastrpc_ready(open_fastrpc_root_background_pid,
+                root_output, "rootpd", 30000U, &root_outcome, &root_reaped,
+                -1, NULL, NULL, NULL, NULL) != 0) {
+        if (root_reaped) open_fastrpc_root_background_pid = -1;
+        goto finish;
+    }
+
+    /* Retained target evidence showed audio-PD returning ENOTCONN when it was
+     * launched too close to root-PD.  Preserve a fixed post-readiness margin. */
+    (void)poll(NULL, 0, 2500);
+    {
+        int reaped = 0;
+
+        if (reap_stage0_child_nonblocking(open_fastrpc_root_background_pid,
+                    &root_outcome, &reaped) != 0 || reaped ||
+                !open_fastrpc_log_valid(root_output, "rootpd", 0)) {
+            if (reaped) open_fastrpc_root_background_pid = -1;
+            errno = reaped ? ECHILD : EIO;
+            goto finish;
+        }
+    }
+
+    open_fastrpc_audio_background_pid = start_bounded_stage0_child(daemon,
+        audio_argv, audio_output, 0);
+    if (open_fastrpc_audio_background_pid < 0) goto finish;
+    memcpy(open_fastrpc_audio_background_output, audio_output,
+        audio_length + 1);
+    if (wait_open_fastrpc_ready(open_fastrpc_audio_background_pid,
+                audio_output, "audiopd", 30000U, &audio_outcome,
+                &audio_reaped, open_fastrpc_root_background_pid,
+                root_output, "rootpd", &root_outcome, &root_reaped) != 0) {
+        if (audio_reaped) open_fastrpc_audio_background_pid = -1;
+        if (root_reaped) open_fastrpc_root_background_pid = -1;
+        goto finish;
+    }
+    result = 0;
+
+finish:
+    if (result != 0) {
+        failure_errno = errno != 0 ? errno : EIO;
+        if (open_fastrpc_audio_background_pid > 0) {
+            (void)terminate_stage0_child_gracefully(
+                open_fastrpc_audio_background_pid, 10U, &audio_outcome);
+            if (audio_outcome.reaped)
+                open_fastrpc_audio_background_pid = -1;
+        }
+        if (open_fastrpc_root_background_pid > 0) {
+            (void)terminate_stage0_child_gracefully(
+                open_fastrpc_root_background_pid, 10U, &root_outcome);
+            if (root_outcome.reaped)
+                open_fastrpc_root_background_pid = -1;
+        }
+        if (root_output[0] != '\0')
+            emit_tool_output_to_acm("rung17b_fastrpc_root", root_output);
+        if (audio_output[0] != '\0')
+            emit_tool_output_to_acm("rung17b_fastrpc_audio", audio_output);
+        if (open_fastrpc_audio_background_pid <= 0 &&
+                open_fastrpc_root_background_pid <= 0)
+            clear_open_fastrpc_background_state();
+        errno = failure_errno;
+    }
+    kmsgf("event=payload_open_fastrpc_audio_start line=%d label=%s result=%s root_pid=%d audio_pid=%d errno=%d",
+        line_number, label, result == 0 ? "ready" : "failed",
+        (int)open_fastrpc_root_background_pid,
+        (int)open_fastrpc_audio_background_pid, result == 0 ? 0 : errno);
+    payload_acm_markerf("event=payload_open_fastrpc_audio_start label=%s result=%s root_pid=%d audio_pid=%d errno=%d",
+        label, result == 0 ? "ready" : "failed",
+        (int)open_fastrpc_root_background_pid,
+        (int)open_fastrpc_audio_background_pid, result == 0 ? 0 : errno);
+    return result;
+}
+
+static int cmd_start_qmi_cellular(int line_number, char **argv) {
+    static const char qmi_cellular[] = "/expose-qmi-cellular";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {(char *)qmi_cellular, 0};
+    size_t out_length = strlen(out_path);
+
+    if (qmi_cellular_background_pid > 0 || out_length == 0 ||
+            out_length >= sizeof(qmi_cellular_background_output)) {
+        errno = qmi_cellular_background_pid > 0 ? EALREADY : ENAMETOOLONG;
+        kmsgf("event=payload_qmi_cellular_start line=%d label=%s result=failed errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_qmi_cellular_start label=%s result=failed errno=%d",
+            label, errno);
+        return -1;
+    }
+    qmi_cellular_background_pid = start_bounded_stage0_child(qmi_cellular,
+        child_argv, out_path, 1);
+    if (qmi_cellular_background_pid < 0) {
+        kmsgf("event=payload_qmi_cellular_start line=%d label=%s result=failed errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_qmi_cellular_start label=%s result=failed errno=%d",
+            label, errno);
+        return -1;
+    }
+    memcpy(qmi_cellular_background_output, out_path, out_length + 1);
+    kmsgf("event=payload_qmi_cellular_start line=%d label=%s result=launched pid=%d",
+        line_number, label, (int)qmi_cellular_background_pid);
+    payload_acm_markerf("event=payload_qmi_cellular_start label=%s result=launched pid=%d",
+        label, (int)qmi_cellular_background_pid);
+    return 0;
+}
+
+// Build and runtime packaging must provide /expose-agm-call-audio as a fully
+// open-source executable closure. Starting a stock libagm-backed helper here
+// would remain a Tier-4 diagnostic and cannot earn Bar-B credit.
+// @ref LLP 0104#required-for-bar-b-real-phone-viability — the call-audio
+// process is part of the native telephony implementation, not an oracle.
+// @ref LLP 0157#17b-phone-call — readiness means both hostless voice sessions,
+// their AIF graphs, and the physical speaker/microphone route are live.
+static int cmd_start_agm_call_audio(int line_number, char **argv)
+{
+    static const char call_audio[] = "/expose-agm-call-audio";
+    static const char ready_marker[] = "agm_call_audio_ready ";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {(char *)call_audio, NULL};
+    struct expose_child_outcome outcome;
+    struct expose_child_outcome fastrpc_root_outcome;
+    struct expose_child_outcome fastrpc_audio_outcome;
+    size_t out_length = strlen(out_path);
+    unsigned int waited_ms;
+
+    memset(&outcome, 0, sizeof(outcome));
+    memset(&fastrpc_root_outcome, 0, sizeof(fastrpc_root_outcome));
+    memset(&fastrpc_audio_outcome, 0, sizeof(fastrpc_audio_outcome));
+    if (qmi_cellular_background_pid <= 0 ||
+            qmi_cellular_background_output[0] == '\0' ||
+            open_fastrpc_root_background_pid <= 0 ||
+            open_fastrpc_audio_background_pid <= 0 ||
+            !open_fastrpc_log_valid(open_fastrpc_root_background_output,
+                "rootpd", 0) ||
+            !open_fastrpc_log_valid(open_fastrpc_audio_background_output,
+                "audiopd", 0)) {
+        errno = ESRCH;
+        payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=qmi_or_fastrpc_not_ready errno=%d",
+            label, errno);
+        return -1;
+    }
+    if (agm_call_audio_background_pid > 0 || out_length == 0 ||
+            out_length >= sizeof(agm_call_audio_background_output)) {
+        errno = agm_call_audio_background_pid > 0 ? EALREADY : ENAMETOOLONG;
+        payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=failed errno=%d",
+            label, errno);
+        return -1;
+    }
+    agm_call_audio_background_pid = start_bounded_stage0_child(call_audio,
+        child_argv, out_path, 0);
+    if (agm_call_audio_background_pid < 0) {
+        payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=failed errno=%d",
+            label, errno);
+        return -1;
+    }
+    memcpy(agm_call_audio_background_output, out_path, out_length + 1);
+
+    for (waited_ms = 0; waited_ms <= 120000U; waited_ms += 100U) {
+        int reaped = 0;
+        int fastrpc_root_reaped = 0;
+        int fastrpc_audio_reaped = 0;
+
+        if (reap_stage0_child_nonblocking(
+                    open_fastrpc_root_background_pid,
+                    &fastrpc_root_outcome, &fastrpc_root_reaped) != 0 ||
+                reap_stage0_child_nonblocking(
+                    open_fastrpc_audio_background_pid,
+                    &fastrpc_audio_outcome, &fastrpc_audio_reaped) != 0 ||
+                fastrpc_root_reaped || fastrpc_audio_reaped ||
+                !open_fastrpc_log_valid(open_fastrpc_root_background_output,
+                    "rootpd", 0) ||
+                !open_fastrpc_log_valid(open_fastrpc_audio_background_output,
+                    "audiopd", 0)) {
+            if (fastrpc_root_reaped)
+                open_fastrpc_root_background_pid = -1;
+            if (fastrpc_audio_reaped)
+                open_fastrpc_audio_background_pid = -1;
+            (void)terminate_stage0_child_gracefully(
+                agm_call_audio_background_pid, 20U, &outcome);
+            payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=fastrpc_failed_before_audio_ready",
+                label);
+            emit_tool_output_to_acm("rung17b_audio", out_path);
+            agm_call_audio_background_pid = -1;
+            agm_call_audio_background_output[0] = '\0';
+            errno = EPIPE;
+            return -1;
+        }
+        if (reap_stage0_child_nonblocking(agm_call_audio_background_pid,
+                    &outcome, &reaped) != 0 || reaped) {
+            int saved_errno = reaped ? ECHILD : errno;
+
+            payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=exited_before_ready status=%d signal=%d errno=%d",
+                label, outcome.status, outcome.signal_number, saved_errno);
+            emit_tool_output_to_acm("rung17b_audio", out_path);
+            agm_call_audio_background_pid = -1;
+            agm_call_audio_background_output[0] = '\0';
+            errno = saved_errno;
+            return -1;
+        }
+        if (file_contains_quiet(out_path, ready_marker)) {
+            char target_id[65];
+            char manifest_sha256[65];
+            int target_match = rung17b_target_logs_match(
+                qmi_cellular_background_output, out_path, target_id,
+                manifest_sha256);
+
+            if (target_match < 0) {
+                (void)terminate_stage0_child_gracefully(
+                    agm_call_audio_background_pid, 20U, &outcome);
+                payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=target_mismatch",
+                    label);
+                emit_tool_output_to_acm("rung17b_audio", out_path);
+                agm_call_audio_background_pid = -1;
+                agm_call_audio_background_output[0] = '\0';
+                errno = EPROTO;
+                return -1;
+            }
+            if (target_match == 0) {
+                (void)poll(NULL, 0, 100);
+                continue;
+            }
+            kmsgf("event=payload_agm_call_audio_start line=%d label=%s result=ready pid=%d",
+                line_number, label, (int)agm_call_audio_background_pid);
+            payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=ready pid=%d",
+                label, (int)agm_call_audio_background_pid);
+            return 0;
+        }
+        (void)poll(NULL, 0, 100);
+    }
+
+    (void)terminate_stage0_child_gracefully(agm_call_audio_background_pid,
+        20U, &outcome);
+    payload_acm_markerf("event=payload_agm_call_audio_start label=%s result=readiness_timeout status=%d signal=%d cleanup_timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm("rung17b_audio", out_path);
+    agm_call_audio_background_pid = -1;
+    agm_call_audio_background_output[0] = '\0';
+    errno = ETIMEDOUT;
+    return -1;
+}
+
+// Join the call controller and the call-audio graph as one transaction. If
+// either child fails or audio disappears before the call controller's bounded
+// connected hold completes, stop the other child and fail. A successful QMI
+// call is followed by graceful AGM teardown; both exit statuses are required.
+// @ref LLP 0157#17b-phone-call — call state and audio routing are inseparable,
+// and neither child may leave the other live after a partial failure.
+#ifndef EXPOSE_RUNG17B_SUPERVISOR_TIMEOUT_SECONDS
+#define EXPOSE_RUNG17B_SUPERVISOR_TIMEOUT_SECONDS 1500U
+#endif
+#if EXPOSE_RUNG17B_SUPERVISOR_TIMEOUT_SECONDS < 1200U || \
+        EXPOSE_RUNG17B_SUPERVISOR_TIMEOUT_SECONDS > 1800U
+#error "rung17b supervisor timeout must preserve the bounded attended protocol"
+#endif
+static int cmd_wait_rung17b_native_call(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    struct expose_child_outcome qmi_outcome;
+    struct expose_child_outcome audio_outcome;
+    struct expose_child_outcome fastrpc_root_outcome;
+    struct expose_child_outcome fastrpc_audio_outcome;
+    unsigned int waited_ms;
+    int qmi_reaped = 0;
+    int audio_reaped = 0;
+    int fastrpc_root_reaped = 0;
+    int fastrpc_audio_reaped = 0;
+    int supervisor_timed_out = 0;
+    int target_join_result = 0;
+    char target_id[65] = "";
+    char target_manifest_sha256[65] = "";
+    int result = -1;
+
+    memset(&qmi_outcome, 0, sizeof(qmi_outcome));
+    memset(&audio_outcome, 0, sizeof(audio_outcome));
+    memset(&fastrpc_root_outcome, 0, sizeof(fastrpc_root_outcome));
+    memset(&fastrpc_audio_outcome, 0, sizeof(fastrpc_audio_outcome));
+    if (qmi_cellular_background_pid <= 0 ||
+            agm_call_audio_background_pid <= 0 ||
+            open_fastrpc_root_background_pid <= 0 ||
+            open_fastrpc_audio_background_pid <= 0 ||
+            qmi_cellular_background_output[0] == '\0' ||
+            agm_call_audio_background_output[0] == '\0' ||
+            open_fastrpc_root_background_output[0] == '\0' ||
+            open_fastrpc_audio_background_output[0] == '\0') {
+        errno = ESRCH;
+        payload_acm_markerf("event=payload_rung17b_native_call_state label=%s result=not_fully_started errno=%d",
+            label, errno);
+        goto finish;
+    }
+
+    /* Five independent attended responses alone may consume ten minutes at
+     * their fail-closed bounds; incoming arm, both call connects, holds, and
+     * six data phases sit outside those waits. Keep one outer bound, but do
+     * not let it preempt the smaller protocol deadlines.
+     * @ref LLP 0157#17b-phone-call — the supervisor owns the complete MO+MT,
+     * audio, peer-termination, and data transaction as one bounded unit. */
+    for (waited_ms = 0;
+            waited_ms <= EXPOSE_RUNG17B_SUPERVISOR_TIMEOUT_SECONDS * 1000U;
+            waited_ms += 100U) {
+        if (!qmi_reaped && reap_stage0_child_nonblocking(
+                    qmi_cellular_background_pid, &qmi_outcome,
+                    &qmi_reaped) != 0)
+            goto finish;
+        if (!audio_reaped && reap_stage0_child_nonblocking(
+                    agm_call_audio_background_pid, &audio_outcome,
+                    &audio_reaped) != 0)
+            goto finish;
+        if (!fastrpc_audio_reaped && reap_stage0_child_nonblocking(
+                    open_fastrpc_audio_background_pid,
+                    &fastrpc_audio_outcome, &fastrpc_audio_reaped) != 0)
+            goto finish;
+        if (!fastrpc_root_reaped && reap_stage0_child_nonblocking(
+                    open_fastrpc_root_background_pid,
+                    &fastrpc_root_outcome, &fastrpc_root_reaped) != 0)
+            goto finish;
+
+        /* None of the three audio-side services has a normal self-termination
+         * path. Even exit 0 before the QMI hold ends invalidates the proof. */
+        if (audio_reaped || fastrpc_audio_reaped || fastrpc_root_reaped)
+            goto finish;
+        if (waited_ms % 1000U == 0U &&
+                (!open_fastrpc_log_valid(
+                    open_fastrpc_root_background_output, "rootpd", 0) ||
+                 !open_fastrpc_log_valid(
+                    open_fastrpc_audio_background_output, "audiopd", 0)))
+            goto finish;
+        if (qmi_reaped) {
+            result = terminate_stage0_child_gracefully(
+                agm_call_audio_background_pid, 20U, &audio_outcome);
+            audio_reaped = audio_outcome.reaped;
+            if (!audio_reaped) goto finish;
+            if (terminate_stage0_child_gracefully(
+                        open_fastrpc_audio_background_pid, 10U,
+                        &fastrpc_audio_outcome) != 0)
+                result = -1;
+            fastrpc_audio_reaped = fastrpc_audio_outcome.reaped;
+            if (terminate_stage0_child_gracefully(
+                        open_fastrpc_root_background_pid, 10U,
+                        &fastrpc_root_outcome) != 0)
+                result = -1;
+            fastrpc_root_reaped = fastrpc_root_outcome.reaped;
+            if (qmi_outcome.status != 0 || qmi_outcome.signal_number != 0 ||
+                    result != 0 || audio_outcome.status != 0 ||
+                    audio_outcome.signal_number != 0 ||
+                    fastrpc_audio_outcome.status != 0 ||
+                    fastrpc_audio_outcome.signal_number != 0 ||
+                    fastrpc_root_outcome.status != 0 ||
+                    fastrpc_root_outcome.signal_number != 0 ||
+                    !open_fastrpc_log_valid(
+                        open_fastrpc_audio_background_output, "audiopd", 1) ||
+                    !open_fastrpc_log_valid(
+                        open_fastrpc_root_background_output, "rootpd", 1))
+                result = -1;
+            else
+                result = 0;
+            goto finish;
+        }
+        (void)poll(NULL, 0, 100);
+    }
+
+    supervisor_timed_out = 1;
+    errno = ETIMEDOUT;
+
+finish:
+    if (!qmi_reaped && qmi_cellular_background_pid > 0) {
+        (void)terminate_stage0_child_gracefully(qmi_cellular_background_pid,
+            30U, &qmi_outcome);
+        qmi_reaped = qmi_outcome.reaped;
+    }
+    if ((qmi_reaped || qmi_cellular_background_pid <= 0) &&
+            !audio_reaped && agm_call_audio_background_pid > 0) {
+        (void)terminate_stage0_child_gracefully(
+            agm_call_audio_background_pid, 20U, &audio_outcome);
+        audio_reaped = audio_outcome.reaped;
+    }
+    if ((audio_reaped || agm_call_audio_background_pid <= 0) &&
+            !fastrpc_audio_reaped &&
+            open_fastrpc_audio_background_pid > 0) {
+        (void)terminate_stage0_child_gracefully(
+            open_fastrpc_audio_background_pid, 10U,
+            &fastrpc_audio_outcome);
+        fastrpc_audio_reaped = fastrpc_audio_outcome.reaped;
+    }
+    if ((fastrpc_audio_reaped ||
+                open_fastrpc_audio_background_pid <= 0) &&
+            !fastrpc_root_reaped &&
+            open_fastrpc_root_background_pid > 0) {
+        (void)terminate_stage0_child_gracefully(
+            open_fastrpc_root_background_pid, 10U, &fastrpc_root_outcome);
+        fastrpc_root_reaped = fastrpc_root_outcome.reaped;
+    }
+    if (supervisor_timed_out) result = -1;
+
+    if (qmi_reaped) qmi_cellular_background_pid = -1;
+    if (audio_reaped) agm_call_audio_background_pid = -1;
+    if (fastrpc_root_reaped) open_fastrpc_root_background_pid = -1;
+    if (fastrpc_audio_reaped) open_fastrpc_audio_background_pid = -1;
+    if (qmi_cellular_background_output[0] != '\0' &&
+            agm_call_audio_background_output[0] != '\0')
+        target_join_result = rung17b_target_logs_match(
+            qmi_cellular_background_output, agm_call_audio_background_output,
+            target_id, target_manifest_sha256);
+    if (result == 0 && target_join_result != 1) result = -1;
+    if (target_join_result == 1) {
+        payload_acm_markerf("event=payload_rung17b_native_target_join label=%s result=ok id=%s schema=1 manifest_sha256=%s qmi_runtime=1 agm_runtime=1",
+            label, target_id, target_manifest_sha256);
+    } else {
+        payload_acm_markerf("event=payload_rung17b_native_target_join label=%s result=failed errno=%d",
+            label, errno != 0 ? errno : EPROTO);
+    }
+    kmsgf("event=payload_rung17b_native_call_result line=%d label=%s result=%s qmi_status=%d qmi_signal=%d qmi_cleanup_timed_out=%d audio_status=%d audio_signal=%d audio_cleanup_timed_out=%d fastrpc_root_status=%d fastrpc_root_signal=%d fastrpc_root_cleanup_timed_out=%d fastrpc_audio_status=%d fastrpc_audio_signal=%d fastrpc_audio_cleanup_timed_out=%d supervisor_timed_out=%d",
+        line_number, label, result == 0 ? "ok" : "failed",
+        qmi_outcome.status, qmi_outcome.signal_number, qmi_outcome.timed_out,
+        audio_outcome.status, audio_outcome.signal_number,
+        audio_outcome.timed_out, fastrpc_root_outcome.status,
+        fastrpc_root_outcome.signal_number,
+        fastrpc_root_outcome.timed_out, fastrpc_audio_outcome.status,
+        fastrpc_audio_outcome.signal_number,
+        fastrpc_audio_outcome.timed_out, supervisor_timed_out);
+    payload_acm_markerf("event=payload_rung17b_native_call_result label=%s result=%s qmi_status=%d qmi_signal=%d qmi_cleanup_timed_out=%d audio_status=%d audio_signal=%d audio_cleanup_timed_out=%d fastrpc_root_status=%d fastrpc_root_signal=%d fastrpc_root_cleanup_timed_out=%d fastrpc_audio_status=%d fastrpc_audio_signal=%d fastrpc_audio_cleanup_timed_out=%d supervisor_timed_out=%d",
+        label, result == 0 ? "ok" : "failed", qmi_outcome.status,
+        qmi_outcome.signal_number, qmi_outcome.timed_out,
+        audio_outcome.status, audio_outcome.signal_number,
+        audio_outcome.timed_out, fastrpc_root_outcome.status,
+        fastrpc_root_outcome.signal_number,
+        fastrpc_root_outcome.timed_out, fastrpc_audio_outcome.status,
+        fastrpc_audio_outcome.signal_number,
+        fastrpc_audio_outcome.timed_out, supervisor_timed_out);
+    /* The call-enabled QMI child mirrors every line live over its exclusive
+     * fd3 capability. Re-emitting its file here would duplicate the exact
+     * call/nonce evidence and make generation joins ambiguous. */
+    emit_tool_output_to_acm("rung17b_audio",
+        agm_call_audio_background_output);
+    emit_tool_output_to_acm("rung17b_fastrpc_root",
+        open_fastrpc_root_background_output);
+    emit_tool_output_to_acm("rung17b_fastrpc_audio",
+        open_fastrpc_audio_background_output);
+    payload_acm_markerf("event=payload_rung17b_native_call_capsule_end label=%s result=%s qmi_live_evidence=1 tool_tail_emission_attempted=1",
+        label, result == 0 ? "ok" : "failed");
+    if (qmi_reaped) qmi_cellular_background_output[0] = '\0';
+    if (audio_reaped) agm_call_audio_background_output[0] = '\0';
+    if (fastrpc_root_reaped)
+        open_fastrpc_root_background_output[0] = '\0';
+    if (fastrpc_audio_reaped)
+        open_fastrpc_audio_background_output[0] = '\0';
+    return result;
+}
+
+static int cmd_wait_qmi_cellular(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    struct expose_child_outcome outcome;
+    int rc;
+
+    if (qmi_cellular_background_pid <= 0 ||
+            strcmp(out_path, qmi_cellular_background_output) != 0) {
+        errno = ESRCH;
+        kmsgf("event=payload_qmi_cellular_result line=%d label=%s result=not_started errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_qmi_cellular_result label=%s result=not_started errno=%d",
+            label, errno);
+        return -1;
+    }
+    rc = finish_bounded_stage0_child(qmi_cellular_background_pid, 600U,
+        &outcome);
+    qmi_cellular_background_pid = -1;
+    qmi_cellular_background_output[0] = '\0';
+    kmsgf("event=payload_qmi_cellular_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_qmi_cellular_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    // @ref LLP 0157#17b-phone-call — a failed native call process must stop
+    // the recipe; merely joining the child cannot turn its nonzero exit into
+    // rung evidence.
+    return rc;
+}
+
+static int find_named_remoteproc(const char *expected_name, char *entry_out,
+        size_t entry_capacity, char *firmware_out,
+        size_t firmware_capacity) {
+    static const char remoteproc_class[] = "/sys/class/remoteproc";
+    DIR *dir;
+    struct dirent *entry;
+
+    if (entry_capacity == 0 || firmware_capacity == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    (void)snprintf(entry_out, entry_capacity, "none");
+    (void)snprintf(firmware_out, firmware_capacity, "unknown");
+    dir = opendir(remoteproc_class);
+    if (dir == 0) {
+        return -1;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char name_path[PATH_MAX];
+        char firmware_path[PATH_MAX];
+        char name[128];
+
+        if (strncmp(entry->d_name, "remoteproc", 10) != 0) {
+            continue;
+        }
+        if (snprintf(name_path, sizeof(name_path), "%s/%s/name",
+                remoteproc_class, entry->d_name) >= (int)sizeof(name_path) ||
+                snprintf(firmware_path, sizeof(firmware_path), "%s/%s/firmware",
+                remoteproc_class, entry->d_name) >=
+                    (int)sizeof(firmware_path)) {
+            continue;
+        }
+        if (read_trimmed_file(name_path, name, sizeof(name)) != 0 ||
+                strcmp(name, expected_name) != 0) {
+            continue;
+        }
+        if (strlen(entry->d_name) >= entry_capacity) {
+            continue;
+        }
+        memcpy(entry_out, entry->d_name, strlen(entry->d_name) + 1);
+        (void)read_trimmed_file(firmware_path, firmware_out,
+            firmware_capacity);
+        (void)closedir(dir);
+        return 0;
+    }
+    (void)closedir(dir);
+    errno = ENOENT;
+    return -1;
+}
+
+static int ensure_remoteproc_cdev_node(const char *remoteproc_entry,
+        const char *node_path) {
+    static const char remoteproc_class[] = "/sys/class/remoteproc";
+    char dev_path[PATH_MAX];
+    char dev_text[64];
+    unsigned int major_number;
+    unsigned int minor_number;
+    char trailing;
+    dev_t expected_dev;
+    struct stat st;
+
+    if (snprintf(dev_path, sizeof(dev_path), "%s/%s/dev",
+            remoteproc_class, remoteproc_entry) >= (int)sizeof(dev_path)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    errno = 0;
+    if (read_trimmed_file(dev_path, dev_text, sizeof(dev_text)) != 0 ||
+            sscanf(dev_text, "%u:%u%c", &major_number, &minor_number,
+                &trailing) != 2) {
+        if (errno == 0) {
+            errno = EINVAL;
+        }
+        return -1;
+    }
+    expected_dev = makedev(major_number, minor_number);
+    if (stat(node_path, &st) == 0) {
+        if (!S_ISCHR(st.st_mode) || st.st_rdev != expected_dev) {
+            errno = EEXIST;
+            return -1;
+        }
+        return 0;
+    }
+    if (errno != ENOENT) {
+        return -1;
+    }
+    if (mknod(node_path, S_IFCHR | 0600, expected_dev) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+// Start one caller-selected, build-fixed remote processor by its immutable
+// sysfs name. This deliberately stays narrower than a general sysfs-write verb
+// and does not rely on the unstable remoteproc index assigned at probe time.
+static int cmd_start_named_remoteproc(int line_number, char **argv,
+        const char *expected_name, const char *event_component,
+        int hold_cdev_open) {
+    static const char remoteproc_class[] = "/sys/class/remoteproc";
+    static int held_remoteproc_cdev_fd = -1;
+    const char *label = argv[0];
+    int result = -1;
+    int saved_errno = ENOENT;
+    int cdev_errno = 0;
+    int shutdown_on_release_errno = 0;
+    int held_fd = -1;
+    char matched_entry[64] = "none";
+    char firmware[128] = "unknown";
+    char method[16] = "none";
+    char cdev_path[PATH_MAX];
+    char state_path[PATH_MAX];
+    char state[64];
+    char final_state[64] = "unknown";
+
+    if (find_named_remoteproc(expected_name, matched_entry,
+            sizeof(matched_entry), firmware, sizeof(firmware)) != 0) {
+        saved_errno = errno;
+        goto out;
+    }
+    if (snprintf(state_path, sizeof(state_path), "%s/%s/state",
+            remoteproc_class, matched_entry) >= (int)sizeof(state_path)) {
+        saved_errno = ENAMETOOLONG;
+        goto out;
+    }
+    if (read_trimmed_file(state_path, state, sizeof(state)) == 0 &&
+            strcmp(state, "running") == 0) {
+        (void)snprintf(final_state, sizeof(final_state), "%s", state);
+        result = 0;
+        saved_errno = 0;
+        goto out;
+    }
+
+    // @ref LLP 0157#17-cellular-data — the stock Peripheral Manager starts
+    // MSS through remoteproc's character device and retains the power vote.
+    // The minimal initramfs has no device manager, so materialize only the
+    // matching kernel-advertised cdev and preserve that descriptor lifetime
+    // without importing Android userspace.
+    if (hold_cdev_open &&
+            snprintf(cdev_path, sizeof(cdev_path), "/dev/%s",
+                matched_entry) < (int)sizeof(cdev_path)) {
+        int shutdown_on_release = 1;
+        int fd = -1;
+
+        if (ensure_remoteproc_cdev_node(matched_entry, cdev_path) == 0) {
+            fd = open(cdev_path, O_RDWR | O_CLOEXEC);
+        } else {
+            cdev_errno = errno;
+        }
+
+        if (fd >= 0) {
+            ssize_t written = write(fd, "start", 5);
+
+            if (written == 5) {
+                if (ioctl(fd, EXPOSE_RPROC_SET_SHUTDOWN_ON_RELEASE,
+                        &shutdown_on_release) != 0) {
+                    shutdown_on_release_errno = errno;
+                }
+                held_remoteproc_cdev_fd = fd;
+                held_fd = held_remoteproc_cdev_fd;
+                (void)snprintf(method, sizeof(method), "cdev");
+                saved_errno = 0;
+                result = 0;
+                if (read_trimmed_file(state_path, final_state,
+                        sizeof(final_state)) != 0) {
+                    (void)snprintf(final_state, sizeof(final_state),
+                        "unreadable");
+                }
+                goto out;
+            }
+            cdev_errno = written < 0 ? errno : EIO;
+            saved_errno = cdev_errno;
+            (void)close(fd);
+        } else if (cdev_errno == 0) {
+            cdev_errno = errno;
+            saved_errno = cdev_errno;
+        }
+    }
+
+    saved_errno = write_sysfs_value_errno(state_path, "start");
+    if (saved_errno != 0) {
+        goto out;
+    }
+    (void)snprintf(method, sizeof(method), "sysfs");
+    saved_errno = 0;
+    result = 0;
+    if (read_trimmed_file(state_path, final_state,
+            sizeof(final_state)) != 0) {
+        (void)snprintf(final_state, sizeof(final_state), "unreadable");
+    }
+
+out:
+    kmsgf("event=payload_start_%s_remoteproc line=%d label=%s entry=%s firmware=%s state=%s method=%s held_fd=%d cdev_errno=%d shutdown_on_release_errno=%d result=%s errno=%d",
+        event_component, line_number, label, matched_entry, firmware, final_state,
+        method, held_fd, cdev_errno, shutdown_on_release_errno,
+        result == 0 ? "ok" : "failed", saved_errno);
+    payload_acm_markerf("event=payload_start_%s_remoteproc label=%s entry=%s firmware=%s state=%s method=%s held_fd=%d cdev_errno=%d shutdown_on_release_errno=%d result=%s errno=%d",
+        event_component, label, matched_entry, firmware, final_state,
+        method, held_fd, cdev_errno, shutdown_on_release_errno,
+        result == 0 ? "ok" : "failed", saved_errno);
+    return result;
+}
+
+// @ref LLP 0157#17-cellular-data — start only the modem remote processor
+// after N-CLEAR's own modem_a firmware has been mounted read-only.
+static int cmd_start_mss_remoteproc(int line_number, char **argv) {
+    return cmd_start_named_remoteproc(line_number, argv,
+        "4080000.remoteproc-mss", "mss", 1);
+}
+
+// @ref LLP 0157#17-cellular-data — stock N-CLEAR has CDSP and ADSP running
+// before MSS power-up; MSS then records their subsystem-event acceptance.
+// Start only these build-fixed processors, using N-CLEAR's own staged firmware.
+static int cmd_start_cdsp_remoteproc(int line_number, char **argv) {
+    return cmd_start_named_remoteproc(line_number, argv,
+        "32300000.remoteproc-cdsp", "cdsp", 0);
+}
+
+static int cmd_start_adsp_remoteproc(int line_number, char **argv) {
+    // @ref LLP 0157#15-gpu-composited-ui — the battery comparison needs the
+    // ADSP-backed charger service, so retain the remoteproc power vote for the
+    // full temporary Rung 15 payload lifetime.
+    return cmd_start_named_remoteproc(line_number, argv,
+        "3000000.remoteproc-adsp", "adsp", 1);
+}
+
+// @ref LLP 0157#13-wi-fi-with-visible-data — N-PINK probes WPSS before the
+// temporary initramfs can mount its stock modem_a firmware. N-CLEAR also has
+// WPSS running before MSS, but its cellular probe does not load WLAN or create
+// a Wi-Fi route.
+static int cmd_start_wpss_remoteproc(int line_number, char **argv) {
+    return cmd_start_named_remoteproc(line_number, argv,
+        "97000000.remoteproc-wpss", "wpss", 0);
+}
+
+// Expose one caller-selected, build-fixed read-only firmware directory through
+// the loader's conventional /lib/firmware path. Existing entries are never
+// replaced, and every link vanishes with the temporary initramfs boot. MSS may
+// also expose installed subdirectories because tqftpserv resolves modem_pr and
+// related requests below this path; their source partition remains read-only.
+// @ref LLP 0157#17-cellular-data — native TFTP must see the complete installed
+// modem firmware namespace, not only the top-level files used by remoteproc.
+static int cmd_stage_named_firmware_links(int line_number, char **argv,
+        const char *source_dir, const char *target_dir,
+        const char *required_filename, const char *event_component,
+        int link_directories) {
+    const char *label = argv[0];
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int linked = 0;
+    unsigned int existing = 0;
+    unsigned int skipped = 0;
+    unsigned int failed = 0;
+    int saved_errno = 0;
+    char required_path[PATH_MAX];
+
+    if (snprintf(required_path, sizeof(required_path), "%s/%s", target_dir,
+            required_filename) >= (int)sizeof(required_path)) {
+        saved_errno = ENAMETOOLONG;
+        goto out;
+    }
+
+    if (mkdir(target_dir, 0755) != 0 && errno != EEXIST) {
+        saved_errno = errno;
+        goto out;
+    }
+    dir = opendir(source_dir);
+    if (dir == 0) {
+        saved_errno = errno;
+        goto out;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char source[PATH_MAX];
+        char target[PATH_MAX];
+        struct stat st;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (snprintf(source, sizeof(source), "%s/%s", source_dir,
+                entry->d_name) >= (int)sizeof(source) ||
+                snprintf(target, sizeof(target), "%s/%s", target_dir,
+                entry->d_name) >= (int)sizeof(target)) {
+            skipped++;
+            continue;
+        }
+        if (lstat(source, &st) != 0 ||
+                (!S_ISREG(st.st_mode) &&
+                    !(link_directories && S_ISDIR(st.st_mode)))) {
+            skipped++;
+            continue;
+        }
+        if (symlink(source, target) == 0) {
+            linked++;
+        } else if (errno == EEXIST) {
+            existing++;
+        } else {
+            failed++;
+            if (saved_errno == 0) {
+                saved_errno = errno;
+            }
+        }
+        if (linked + existing + skipped + failed >= 1024U) {
+            saved_errno = E2BIG;
+            break;
+        }
+    }
+    (void)closedir(dir);
+    if (access(required_path, R_OK) != 0 && saved_errno == 0) {
+        saved_errno = errno != 0 ? errno : ENOENT;
+    }
+
+out:
+    kmsgf("event=payload_stage_%s_firmware_links line=%d label=%s linked=%u existing=%u skipped=%u failed=%u required=%s readable=%s errno=%d",
+        event_component, line_number, label, linked, existing, skipped, failed,
+        required_filename,
+        saved_errno == 0 ? "readable" : "missing", saved_errno);
+    payload_acm_markerf("event=payload_stage_%s_firmware_links label=%s linked=%u existing=%u skipped=%u failed=%u required=%s readable=%s errno=%d",
+        event_component, label, linked, existing, skipped, failed,
+        required_filename,
+        saved_errno == 0 ? "readable" : "missing", saved_errno);
+    return saved_errno == 0 ? 0 : -1;
+}
+
+// @ref LLP 0157#17-cellular-data — expose N-CLEAR's own read-only modem_a
+// image for the modem remote processor.
+static int cmd_stage_mss_firmware_links(int line_number, char **argv) {
+    return cmd_stage_named_firmware_links(line_number, argv,
+        "/expose-modem/image", "/lib/firmware", "modem.mdt", "mss", 1);
+}
+
+// @ref LLP 0157#15-gpu-composited-ui — expose N-PINK's own read-only ADSP
+// firmware through the conventional loader path so the charger service can
+// supply CPU/GPU power samples. Every link is volatile and source-backed by
+// the already read-only modem_a mount.
+static int cmd_stage_adsp_firmware_links(int line_number, char **argv) {
+    return cmd_stage_named_firmware_links(line_number, argv,
+        "/vendor/firmware_mnt/image", "/lib/firmware", "adsp.mdt", "adsp", 0);
+}
+
+// N-PINK's firmware_class custom-path parameter accepts writes but exposes an
+// empty readback and does not service KGSL requests from that path. Publish
+// the regular files in the immutable, exact vendor_a extent through the
+// conventional fallback directory instead. Existing modem-backed entries are
+// never replaced, and all links disappear with the temporary initramfs.
+// @ref LLP 0157#15-gpu-composited-ui — GPU admission requires the kernel's
+// own gen70e00 SQE firmware from N-PINK stock, not a host-supplied substitute.
+static int cmd_stage_gpu_firmware_links(int line_number, char **argv) {
+    return cmd_stage_named_firmware_links(line_number, argv,
+        "/expose-vendor/firmware", "/lib/firmware", "gen70e00_sqe.fw",
+        "gpu", 0);
+}
+
+// @ref LLP 0157#13-wi-fi-with-visible-data — expose N-PINK's own read-only
+// modem_a image through the default loader path before explicitly starting
+// WPSS. This avoids depending solely on the mutable firmware_class path hint.
+static int cmd_stage_wpss_firmware_links_from(int line_number, char **argv,
+        const char *source_dir, const char *event_component) {
+    static const char expected_name[] = "97000000.remoteproc-wpss";
+    static const char firmware_prefix[] = "qca6750/";
+    const char *firmware_basename;
+    char entry[64];
+    char firmware[128];
+    size_t index;
+
+    if (find_named_remoteproc(expected_name, entry, sizeof(entry), firmware,
+            sizeof(firmware)) != 0) {
+        int saved_errno = errno;
+        payload_acm_markerf("event=payload_stage_%s_firmware_links label=%s entry=none required=unknown readable=missing result=failed errno=%d",
+            event_component, argv[0], saved_errno);
+        return -1;
+    }
+    if (strncmp(firmware, firmware_prefix,
+            sizeof(firmware_prefix) - 1) != 0) {
+        errno = EINVAL;
+        goto invalid_firmware;
+    }
+    firmware_basename = firmware + sizeof(firmware_prefix) - 1;
+    if (firmware_basename[0] == '\0' ||
+            strcmp(firmware_basename, ".") == 0 ||
+            strcmp(firmware_basename, "..") == 0) {
+        errno = EINVAL;
+        goto invalid_firmware;
+    }
+    for (index = 0; firmware_basename[index] != '\0'; index++) {
+        unsigned char byte = (unsigned char)firmware_basename[index];
+        if (!((byte >= 'a' && byte <= 'z') ||
+                (byte >= 'A' && byte <= 'Z') ||
+                (byte >= '0' && byte <= '9') || byte == '.' ||
+                byte == '_' || byte == '-')) {
+            errno = EINVAL;
+            goto invalid_firmware;
+        }
+    }
+    return cmd_stage_named_firmware_links(line_number, argv,
+        source_dir, "/lib/firmware/qca6750", firmware_basename,
+        event_component, 0);
+
+invalid_firmware:
+    payload_acm_markerf("event=payload_stage_%s_firmware_links label=%s entry=%s required=%s readable=missing result=failed errno=%d",
+        event_component, argv[0], entry, firmware, errno);
+    return -1;
+}
+
+static int cmd_stage_wpss_firmware_links(int line_number, char **argv) {
+    return cmd_stage_wpss_firmware_links_from(line_number, argv,
+        "/vendor/firmware_mnt/image/qca6750", "wpss");
+}
+
+// @ref LLP 0157#17-cellular-data — expose only WPSS's kernel-selected
+// qca6750 subtree from N-CLEAR's already read-only modem_a mount. These links
+// are volatile and do not authorize loading WLAN or using a Wi-Fi route.
+static int cmd_stage_cellular_wpss_firmware_links(int line_number,
+        char **argv) {
+    return cmd_stage_wpss_firmware_links_from(line_number, argv,
+        "/expose-modem/image/qca6750", "cellular_wpss");
+}
+
+// Fixed-purpose association transaction for Rung 13. The helper reads one
+// strictly framed network configuration from inherited ACM fd 3, starts only
+// the packaged supplicant/DHCP programs, erases its credential file, and
+// writes the non-secret, live association identity consumed by Exact.
+// @ref LLP 0157#13-wi-fi-with-visible-data — association alone earns no rung;
+// it is a prerequisite for Exact's wlan0-bound value fetch and visible update.
+static int cmd_run_rung13_wifi(int line_number, char **argv) {
+    static const char helper[] = "/expose-rung13-wifi";
+    static const char out_path[] =
+        "/tmp/expose-control/rung13-wifi-helper-output.txt";
+    const char *label = argv[0];
+    char *child_argv[] = {(char *)helper, 0};
+    struct expose_child_outcome outcome;
+    int rc;
+
+    if (payload_acm_ensure() != 0) {
+        kmsgf("event=payload_rung13_wifi_result line=%d label=%s result=acm_unavailable errno=%d",
+            line_number, label, errno);
+        return -1;
+    }
+    kmsgf("event=payload_rung13_wifi_begin line=%d label=%s protocol=EXPOSE_RUNG13_CONFIG_V2",
+        line_number, label);
+    payload_acm_markerf("event=payload_rung13_wifi_begin label=%s protocol=EXPOSE_RUNG13_CONFIG_V2 action=await-config",
+        label);
+    rc = run_bounded_stage0_program(helper, child_argv, out_path, out_path,
+        240U, 0, 0, 0, 0, 0, 0, 0, 0, 1, &outcome);
+    kmsgf("event=payload_rung13_wifi_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_rung13_wifi_result label=%s status=%d signal=%d timed_out=%d result=%s",
+        label, outcome.status, outcome.signal_number, outcome.timed_out,
+        rc == 0 ? "ok" : "failed");
+    emit_tool_output_to_acm(label, out_path);
+    return rc;
+}
+
 static int cmd_run_tinymix(int line_number, char **argv) {
     static const char tinymix[] = "/expose-tinymix";
     const char *label = argv[0];
@@ -6059,7 +8635,7 @@ static int cmd_run_tinymix(int line_number, char **argv) {
     child_argv[child_argc] = 0;
 
     rc = run_bounded_stage0_program(tinymix, child_argv, out_path, out_path,
-        20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+        20U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
     kmsgf("event=payload_tinymix_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
         line_number, label, outcome.status, outcome.signal_number,
         outcome.timed_out, rc);
@@ -6089,7 +8665,7 @@ static int cmd_run_tinyplay(int line_number, char **argv) {
     child_argv[6] = 0;
 
     rc = run_bounded_stage0_program(tinyplay, child_argv, out_path, out_path,
-        20U, 0, 0, 0, 0, 0, 0, 0, &outcome);
+        20U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
     kmsgf("event=payload_tinyplay_result line=%d label=%s card=%s device=%s status=%d signal=%d timed_out=%d rc=%d",
         line_number, label, card, device, outcome.status,
         outcome.signal_number, outcome.timed_out, rc);
@@ -22490,6 +25066,1414 @@ static int cmd_drm_keyboard_shell_static_display(int line_number,
         "drm-keyboard-shell-static-display", 1);
 }
 
+static int create_sysfs_char_nodes(int line_number, const char *label,
+    const char *class_root, const char *node_root,
+    int (*should_create)(const char *name));
+
+static int cmd_dump_file_hex_acm_optional(int line_number, char **argv) {
+    enum { DUMP_CHUNK_BYTES = 48, MAX_DUMP_BYTES = 8 * 1024 * 1024 };
+    const char *label = argv[0];
+    const char *path = argv[1];
+    unsigned char buffer[DUMP_CHUNK_BYTES];
+    char hex[DUMP_CHUNK_BYTES * 2 + 1];
+    size_t max_bytes;
+    size_t offset = 0;
+    struct stat file_status;
+    int fd;
+
+    (void)line_number;
+
+    if (parse_size(argv[2], &max_bytes, MAX_DUMP_BYTES) != 0 ||
+            max_bytes == 0) {
+        payload_acm_markerf("event=payload_dump_file_hex_failed label=%s step=args",
+            label);
+        return -1;
+    }
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) {
+        payload_acm_markerf("event=payload_dump_file_hex_missing label=%s errno=%d path=%s",
+            label, errno, path);
+        return 0;
+    }
+    memset(&file_status, 0, sizeof(file_status));
+    errno = 0;
+    if (fstat(fd, &file_status) != 0 || !S_ISREG(file_status.st_mode) ||
+            file_status.st_size < 0 ||
+            (uint64_t)file_status.st_size > (uint64_t)max_bytes) {
+        int saved_errno = errno != 0 ? errno : EFBIG;
+
+        (void)close(fd);
+        payload_acm_markerf("event=payload_dump_file_hex_failed label=%s step=stat errno=%d size=%lld max=%zu",
+            label, saved_errno, (long long)file_status.st_size, max_bytes);
+        return -1;
+    }
+    payload_acm_markerf("event=payload_dump_file_hex_begin label=%s size=%lld",
+        label, (long long)file_status.st_size);
+    for (;;) {
+        ssize_t read_len = read(fd, buffer, sizeof(buffer));
+
+        if (read_len < 0 && errno == EINTR) {
+            continue;
+        }
+        if (read_len < 0) {
+            int saved_errno = errno;
+
+            (void)close(fd);
+            payload_acm_markerf("event=payload_dump_file_hex_failed label=%s step=read errno=%d off=%zu",
+                label, saved_errno, offset);
+            return -1;
+        }
+        if (read_len == 0) {
+            break;
+        }
+        bytes_to_hex(buffer, (size_t)read_len, hex, sizeof(hex));
+        payload_acm_markerf("event=payload_dump_file_hex_chunk label=%s off=%zu hex=%s",
+            label, offset, hex);
+        offset += (size_t)read_len;
+    }
+    (void)close(fd);
+    payload_acm_markerf("event=payload_dump_file_hex_done label=%s bytes=%zu",
+        label, offset);
+    return 0;
+}
+
+static int snd_fastrpc_misc_node_should_create(const char *name)
+{
+    return name != 0 && strncmp(name, "fastrpc-", 8) == 0;
+}
+
+static int cmd_create_fastrpc_nodes(int line_number, char **argv)
+{
+    return create_sysfs_char_nodes(line_number, argv[0],
+        "/sys/class/misc", "/dev", snd_fastrpc_misc_node_should_create);
+}
+
+#if EXPOSE_ENABLE_VENDOR_AUDIO_DIAGNOSTIC
+static int cmd_run_audioadsprpcd(int line_number, char **argv)
+{
+    static const char daemon[] = "/vendor/bin/audioadsprpcd";
+    static const char root_daemon[] = "/vendor/bin/adsprpcd";
+    static const char daemon_source[] = "/expose-vendor/bin/audioadsprpcd";
+    static const char root_daemon_source[] = "/expose-vendor/bin/adsprpcd";
+    static const char log_preload[] =
+        "/vendor/lib64/libexpose-fastrpc-log.so";
+    static const char root_out_path[] =
+        "/tmp/expose-control/adsprpcd.txt";
+    static const char library_path[] =
+        "/expose-system/system/lib64:/expose-system/lib64:"
+        "/expose-vendor/lib64:/vendor/lib64:/system/lib64";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    pid_t pid;
+    pid_t root_pid;
+    int out_fd;
+    int root_out_fd;
+    int status = 0;
+    pid_t waited;
+    int rfsa_errno = 0;
+    int bin_errno = 0;
+
+    if (mkdir("/vendor/lib", 0755) != 0 && errno != EEXIST) {
+        rfsa_errno = errno;
+    } else if (symlink("/expose-vendor/lib/rfsa", "/vendor/lib/rfsa") != 0 &&
+            errno != EEXIST) {
+        rfsa_errno = errno;
+    }
+    kmsgf("event=payload_audioadsprpcd_rfsa line=%d label=%s result=%s errno=%d",
+        line_number, label, rfsa_errno == 0 ? "ready" : "failed",
+        rfsa_errno);
+    payload_acm_markerf("event=payload_audioadsprpcd_rfsa label=%s result=%s errno=%d",
+        label, rfsa_errno == 0 ? "ready" : "failed", rfsa_errno);
+
+    /* Match the stock init service's executable and argv[0] paths.  The files
+     * themselves remain on the phone's exact, read-only vendor_a mount. */
+    if (mkdir("/vendor/bin", 0755) != 0 && errno != EEXIST) {
+        bin_errno = errno;
+    } else if (symlink(daemon_source, daemon) != 0 && errno != EEXIST) {
+        bin_errno = errno;
+    } else if (symlink(root_daemon_source, root_daemon) != 0 &&
+            errno != EEXIST) {
+        bin_errno = errno;
+    }
+    payload_acm_markerf("event=payload_audioadsprpcd_bins label=%s result=%s errno=%d",
+        label, bin_errno == 0 ? "ready" : "failed", bin_errno);
+
+    /* The Nothing audio wrapper consults this stock data directory before it
+     * dlopens libadsprpc.  It may be empty in a temporary boot, but absence is
+     * a distinct error path in the daemon. */
+    (void)mkdir("/data", 0771);
+    (void)mkdir("/data/vendor", 0771);
+    (void)mkdir("/data/vendor/audio_dsp", 0770);
+    if (chown("/data/vendor/audio_dsp", 1013, 1013) != 0) {
+        payload_acm_markerf("event=payload_audioadsprpcd_data_owner label=%s result=failed errno=%d",
+            label, errno);
+    }
+
+    /* The root-PD listener owns the reverse-RPC apps_std file service.  Start
+     * it first and give it a bounded readiness window before audiopd is
+     * created; starting audiopd first produces ENOTCONN until this listener
+     * has attached to guestos. */
+    if (write_payload_output_file(root_out_path, "", 0) != 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=prep_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    root_out_fd = open(root_out_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (root_out_fd < 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=open_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    root_pid = fork();
+    if (root_pid < 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=fork_failed errno=%d",
+            label, errno);
+        (void)close(root_out_fd);
+        return 0;
+    }
+    if (root_pid == 0) {
+        char *child_argv[8];
+
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        if (dup2(root_out_fd, STDOUT_FILENO) < 0 ||
+                dup2(root_out_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(root_out_fd);
+        if (setenv("ADSP_LIBRARY_PATH",
+                    "/vendor/lib/rfsa/adsp;/vendor/dsp/adsp;/vendor/dsp",
+                    1) != 0 ||
+                setenv("LD_LIBRARY_PATH", library_path, 1) != 0 ||
+                setenv("LD_PRELOAD", log_preload, 1) != 0) {
+            dprintf(STDERR_FILENO,
+                "adsprpcd environment failed errno=%d\n", errno);
+            _exit(126);
+        }
+        if (setgid(1013) != 0 || setuid(1000) != 0) {
+            dprintf(STDERR_FILENO,
+                "adsprpcd identity failed errno=%d\n", errno);
+            _exit(126);
+        }
+        child_argv[0] = (char *)root_daemon;
+        child_argv[1] = (char *)"rootpd";
+        child_argv[2] = (char *)"adsp";
+        child_argv[3] = 0;
+        execv(root_daemon, child_argv);
+        dprintf(STDERR_FILENO, "adsprpcd exec failed errno=%d\n", errno);
+        _exit(127);
+    }
+    (void)close(root_out_fd);
+    payload_acm_markerf("event=payload_adsprpcd label=%s result=launched_root_first pid=%d",
+        label, (int)root_pid);
+    (void)poll(0, 0, 2500);
+    status = 0;
+    waited = waitpid(root_pid, &status, WNOHANG);
+    if (waited == 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=running_root_first pid=%d",
+            label, (int)root_pid);
+    } else if (waited == root_pid) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=exited_root_first pid=%d status=%d signal=%d",
+            label, (int)root_pid,
+            WIFEXITED(status) ? WEXITSTATUS(status) : -1,
+            WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+    }
+    emit_tool_output_to_acm("adsprpcd", root_out_path);
+
+    if (write_payload_output_file(out_path, "", 0) != 0) {
+        payload_acm_markerf("event=payload_audioadsprpcd label=%s result=prep_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    out_fd = open(out_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (out_fd < 0) {
+        payload_acm_markerf("event=payload_audioadsprpcd label=%s result=open_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    pid = fork();
+    if (pid < 0) {
+        payload_acm_markerf("event=payload_audioadsprpcd label=%s result=fork_failed errno=%d",
+            label, errno);
+        (void)close(out_fd);
+        return 0;
+    }
+    if (pid == 0) {
+        char *child_argv[8];
+
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        if (dup2(out_fd, STDOUT_FILENO) < 0 ||
+                dup2(out_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(out_fd);
+        if (setenv("ADSP_LIBRARY_PATH",
+                    "/vendor/lib/rfsa/adsp;/vendor/dsp/adsp;/vendor/dsp",
+                    1) != 0) {
+            dprintf(STDERR_FILENO,
+                "audioadsprpcd environment failed errno=%d\n", errno);
+            _exit(126);
+        }
+        if (setenv("LD_LIBRARY_PATH", library_path, 1) != 0) {
+            dprintf(STDERR_FILENO,
+                "audioadsprpcd library environment failed errno=%d\n",
+                errno);
+            _exit(126);
+        }
+        if (setenv("LD_PRELOAD", log_preload, 1) != 0) {
+            dprintf(STDERR_FILENO,
+                "audioadsprpcd preload environment failed errno=%d\n",
+                errno);
+            _exit(126);
+        }
+        /* Match vendor.qti.audio-adsprpc-service.rc exactly. FastRPC uses the
+         * daemon's Android identity when it opens the secure audio PD; root is
+         * not equivalent to the stock media/media service identity. */
+        if (setgid(1013) != 0 || setuid(1013) != 0) {
+            dprintf(STDERR_FILENO,
+                "audioadsprpcd identity failed errno=%d\n", errno);
+            _exit(126);
+        }
+        child_argv[0] = (char *)daemon;
+        child_argv[1] = (char *)"audiopd";
+        child_argv[2] = (char *)"adsp";
+        child_argv[3] = 0;
+        execv(daemon, child_argv);
+        dprintf(STDERR_FILENO,
+            "audioadsprpcd exec failed errno=%d\n", errno);
+        _exit(127);
+    }
+    (void)close(out_fd);
+    kmsgf("event=payload_audioadsprpcd line=%d label=%s result=launched pid=%d daemon=%s",
+        line_number, label, (int)pid, daemon);
+    payload_acm_markerf("event=payload_audioadsprpcd label=%s result=launched pid=%d",
+        label, (int)pid);
+
+    /* A launch marker alone cannot distinguish a live file server from a
+     * linker/permission failure. Give the child one bounded second to fail
+     * fast, report its state, and stream any diagnostic output to ACM. */
+    (void)poll(0, 0, 1000);
+    waited = waitpid(pid, &status, WNOHANG);
+    if (waited == 0) {
+        payload_acm_markerf("event=payload_audioadsprpcd label=%s result=running pid=%d",
+            label, (int)pid);
+    } else if (waited == pid) {
+        payload_acm_markerf("event=payload_audioadsprpcd label=%s result=exited pid=%d status=%d signal=%d",
+            label, (int)pid, WIFEXITED(status) ? WEXITSTATUS(status) : -1,
+            WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+    } else {
+        payload_acm_markerf("event=payload_audioadsprpcd label=%s result=wait_failed pid=%d errno=%d",
+            label, (int)pid, errno);
+    }
+    emit_tool_output_to_acm(label, out_path);
+
+    /* Root-PD was intentionally launched before audiopd above. */
+    return 0;
+
+    /* Stock also runs adsprpcd rootpd adsp. Launch that exact companion from
+     * the same read-only vendor image so AMDB module service does not depend
+     * on an omitted stock PD. */
+    if (write_payload_output_file(root_out_path, "", 0) != 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=prep_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    root_out_fd = open(root_out_path, O_WRONLY | O_APPEND | O_CLOEXEC);
+    if (root_out_fd < 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=open_failed errno=%d",
+            label, errno);
+        return 0;
+    }
+    root_pid = fork();
+    if (root_pid < 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=fork_failed errno=%d",
+            label, errno);
+        (void)close(root_out_fd);
+        return 0;
+    }
+    if (root_pid == 0) {
+        char *child_argv[8];
+
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        if (dup2(root_out_fd, STDOUT_FILENO) < 0 ||
+                dup2(root_out_fd, STDERR_FILENO) < 0) {
+            _exit(126);
+        }
+        (void)close(root_out_fd);
+        if (setenv("ADSP_LIBRARY_PATH",
+                    "/vendor/lib/rfsa/adsp;/vendor/dsp/adsp;/vendor/dsp",
+                    1) != 0) {
+            dprintf(STDERR_FILENO,
+                "adsprpcd environment failed errno=%d\n", errno);
+            _exit(126);
+        }
+        if (setenv("LD_LIBRARY_PATH", library_path, 1) != 0) {
+            dprintf(STDERR_FILENO,
+                "adsprpcd library environment failed errno=%d\n", errno);
+            _exit(126);
+        }
+        if (setenv("LD_PRELOAD", log_preload, 1) != 0) {
+            dprintf(STDERR_FILENO,
+                "adsprpcd preload environment failed errno=%d\n", errno);
+            _exit(126);
+        }
+        /* Match vendor.qti.adsprpc-guestos-service.rc: system/media. */
+        if (setgid(1013) != 0 || setuid(1000) != 0) {
+            dprintf(STDERR_FILENO,
+                "adsprpcd identity failed errno=%d\n", errno);
+            _exit(126);
+        }
+        child_argv[0] = (char *)root_daemon;
+        child_argv[1] = (char *)"rootpd";
+        child_argv[2] = (char *)"adsp";
+        child_argv[3] = 0;
+        execv(root_daemon, child_argv);
+        dprintf(STDERR_FILENO,
+            "adsprpcd exec failed errno=%d\n", errno);
+        _exit(127);
+    }
+    (void)close(root_out_fd);
+    payload_acm_markerf("event=payload_adsprpcd label=%s result=launched pid=%d",
+        label, (int)root_pid);
+    (void)poll(0, 0, 1000);
+    status = 0;
+    waited = waitpid(root_pid, &status, WNOHANG);
+    if (waited == 0) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=running pid=%d",
+            label, (int)root_pid);
+    } else if (waited == root_pid) {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=exited pid=%d status=%d signal=%d",
+            label, (int)root_pid,
+            WIFEXITED(status) ? WEXITSTATUS(status) : -1,
+            WIFSIGNALED(status) ? WTERMSIG(status) : 0);
+    } else {
+        payload_acm_markerf("event=payload_adsprpcd label=%s result=wait_failed pid=%d errno=%d",
+            label, (int)root_pid, errno);
+    }
+    emit_tool_output_to_acm("adsprpcd", root_out_path);
+    return 0;
+}
+#endif
+
+static int cmd_create_snd_nodes(int line_number, char **argv) {
+    const char *label = argv[0];
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int created = 0;
+    unsigned int skipped = 0;
+    unsigned int failed = 0;
+
+    (void)mkdir("/dev/snd", 0755);
+    dir = opendir("/sys/class/sound");
+    if (dir == 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_snd_nodes_failed line=%d label=%s step=opendir errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_snd_nodes_failed label=%s step=opendir errno=%d",
+            label, saved_errno);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char sysfs_dev[128];
+        char node_path[128];
+        char dev_text[64];
+        unsigned int major = 0;
+        unsigned int minor = 0;
+        int written;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        written = snprintf(sysfs_dev, sizeof(sysfs_dev),
+            "/sys/class/sound/%s/dev", entry->d_name);
+        if (written < 0 || written >= (int)sizeof(sysfs_dev)) {
+            failed++;
+            continue;
+        }
+        if (read_trimmed_file(sysfs_dev, dev_text, sizeof(dev_text)) != 0 ||
+                sscanf(dev_text, "%u:%u", &major, &minor) != 2) {
+            skipped++;
+            continue;
+        }
+        written = snprintf(node_path, sizeof(node_path),
+            "/dev/snd/%s", entry->d_name);
+        if (written < 0 || written >= (int)sizeof(node_path)) {
+            failed++;
+            continue;
+        }
+        if (path_exists_quiet(node_path)) {
+            skipped++;
+            continue;
+        }
+        if (mknod(node_path, S_IFCHR | 0666, makedev(major, minor)) != 0 &&
+                errno != EEXIST) {
+            kmsgf("event=payload_snd_node_failed line=%d label=%s path=%s dev=%s errno=%d",
+                line_number, label, node_path, dev_text, errno);
+            payload_acm_markerf("event=payload_snd_node_failed label=%s path=%s errno=%d",
+                label, node_path, errno);
+            failed++;
+            continue;
+        }
+        created++;
+        kmsgf("event=payload_snd_node line=%d label=%s path=%s dev=%s",
+            line_number, label, node_path, dev_text);
+        payload_acm_markerf("event=payload_snd_node label=%s path=%s dev=%s",
+            label, node_path, dev_text);
+    }
+    (void)closedir(dir);
+    kmsgf("event=payload_snd_nodes line=%d label=%s created=%u skipped=%u failed=%u",
+        line_number, label, created, skipped, failed);
+    payload_acm_markerf("event=payload_snd_nodes label=%s created=%u skipped=%u failed=%u",
+        label, created, skipped, failed);
+    return 0;
+}
+
+static int mkdir_p_quiet(const char *path)
+{
+    char buf[160];
+    size_t len;
+    size_t i;
+
+    if (path == 0 || path[0] != '/') {
+        errno = EINVAL;
+        return -1;
+    }
+    len = strlen(path);
+    if (len == 0 || len >= sizeof(buf)) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memcpy(buf, path, len + 1);
+    for (i = 1; i <= len; i++) {
+        if (buf[i] != '/' && buf[i] != '\0') {
+            continue;
+        }
+        buf[i] = '\0';
+        if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+            return -1;
+        }
+        if (i < len) {
+            buf[i] = '/';
+        }
+    }
+    return 0;
+}
+
+static int create_sysfs_char_nodes(int line_number, const char *label,
+        const char *sysfs_class, const char *dest_dir,
+        int (*want)(const char *))
+{
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int created = 0;
+    unsigned int skipped = 0;
+    unsigned int failed = 0;
+
+    if (mkdir_p_quiet(dest_dir) != 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_char_nodes_failed line=%d label=%s step=mkdir dest=%s errno=%d",
+            line_number, label, dest_dir, saved_errno);
+        payload_acm_markerf("event=payload_char_nodes_failed label=%s step=mkdir dest=%s errno=%d",
+            label, dest_dir, saved_errno);
+        return 0;
+    }
+    dir = opendir(sysfs_class);
+    if (dir == 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_char_nodes_failed line=%d label=%s step=opendir class=%s errno=%d",
+            line_number, label, sysfs_class, saved_errno);
+        payload_acm_markerf("event=payload_char_nodes_failed label=%s step=opendir class=%s errno=%d",
+            label, sysfs_class, saved_errno);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char sysfs_dev[160];
+        char node_path[160];
+        char dev_text[64];
+        unsigned int major = 0;
+        unsigned int minor = 0;
+        int written;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (want != 0 && !want(entry->d_name)) {
+            skipped++;
+            continue;
+        }
+        written = snprintf(sysfs_dev, sizeof(sysfs_dev),
+            "%s/%s/dev", sysfs_class, entry->d_name);
+        if (written < 0 || written >= (int)sizeof(sysfs_dev)) {
+            failed++;
+            continue;
+        }
+        if (read_trimmed_file(sysfs_dev, dev_text, sizeof(dev_text)) != 0 ||
+                sscanf(dev_text, "%u:%u", &major, &minor) != 2) {
+            skipped++;
+            continue;
+        }
+        written = snprintf(node_path, sizeof(node_path),
+            "%s/%s", dest_dir, entry->d_name);
+        if (written < 0 || written >= (int)sizeof(node_path)) {
+            failed++;
+            continue;
+        }
+        if (path_exists_quiet(node_path)) {
+            skipped++;
+            continue;
+        }
+        if (mknod(node_path, S_IFCHR | 0666, makedev(major, minor)) != 0 &&
+                errno != EEXIST) {
+            kmsgf("event=payload_char_node_failed line=%d label=%s path=%s dev=%s errno=%d",
+                line_number, label, node_path, dev_text, errno);
+            payload_acm_markerf("event=payload_char_node_failed label=%s path=%s errno=%d",
+                label, node_path, errno);
+            failed++;
+            continue;
+        }
+        created++;
+        kmsgf("event=payload_char_node line=%d label=%s path=%s dev=%s",
+            line_number, label, node_path, dev_text);
+        payload_acm_markerf("event=payload_char_node label=%s path=%s dev=%s",
+            label, node_path, dev_text);
+    }
+    (void)closedir(dir);
+    kmsgf("event=payload_char_nodes line=%d label=%s class=%s dest=%s created=%u skipped=%u failed=%u",
+        line_number, label, sysfs_class, dest_dir, created, skipped, failed);
+    payload_acm_markerf("event=payload_char_nodes label=%s class=%s dest=%s created=%u skipped=%u failed=%u",
+        label, sysfs_class, dest_dir, created, skipped, failed);
+    return 0;
+}
+
+static int cmd_create_dma_heap_nodes(int line_number, char **argv)
+{
+    return create_sysfs_char_nodes(line_number, argv[0],
+        "/sys/class/dma_heap", "/dev/dma_heap", 0);
+}
+
+static int cmd_create_audio_misc_nodes(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    DIR *dir;
+    struct dirent *entry;
+    unsigned int classes = 0;
+
+    (void)mkdir_p_quiet("/data/vendor/audio/acdbdata/delta");
+    (void)mkdir_p_quiet("/data/vendor/etc/audio");
+
+    /* @ref LLP 0157#11-sound - audio_pkt/ion use dedicated classes, not
+     * /sys/class/misc. Phase 13 scanned only misc and created zero nodes. */
+    dir = opendir("/sys/class");
+    if (dir == 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_char_nodes_failed line=%d label=%s step=opendir class=/sys/class errno=%d",
+            line_number, label, saved_errno);
+        payload_acm_markerf("event=payload_char_nodes_failed label=%s step=opendir class=/sys/class errno=%d",
+            label, saved_errno);
+        return 0;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char class_path[160];
+        int written;
+        int (*want)(const char *);
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (!snd_audio_char_class_should_scan(entry->d_name)) {
+            continue;
+        }
+        written = snprintf(class_path, sizeof(class_path),
+            "/sys/class/%s", entry->d_name);
+        if (written < 0 || written >= (int)sizeof(class_path)) {
+            continue;
+        }
+        want = strcmp(entry->d_name, "misc") == 0 ?
+            snd_audio_misc_node_should_create : 0;
+        kmsgf("event=payload_char_class line=%d label=%s class=%s",
+            line_number, label, class_path);
+        payload_acm_markerf("event=payload_char_class label=%s class=%s",
+            label, class_path);
+        (void)create_sysfs_char_nodes(line_number, label, class_path,
+            "/dev", want);
+        classes++;
+    }
+    (void)closedir(dir);
+    kmsgf("event=payload_char_classes line=%d label=%s scanned=%u",
+        line_number, label, classes);
+    payload_acm_markerf("event=payload_char_classes label=%s scanned=%u",
+        label, classes);
+    return 0;
+}
+
+static void rtrim_spaces(char *text)
+{
+    size_t length;
+
+    if (text == 0) {
+        return;
+    }
+    length = strlen(text);
+    while (length > 0 && isspace((unsigned char)text[length - 1])) {
+        text[--length] = '\0';
+    }
+}
+
+static int run_tinymix_argv(int line_number, const char *label, char **child_argv,
+        const char *out_path)
+{
+    struct expose_child_outcome outcome;
+    int rc;
+
+    rc = run_bounded_stage0_program("/expose-tinymix", child_argv, out_path,
+        out_path, 20U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_tinymix_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_tinymix_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return rc;
+}
+
+static int cmd_run_tinypcminfo(int line_number, char **argv)
+{
+    static const char tinypcminfo[] = "/expose-tinypcminfo";
+    const char *label = argv[0];
+    const char *card = argv[1];
+    const char *device = argv[2];
+    const char *out_path = argv[3];
+    char *child_argv[6];
+    struct expose_child_outcome outcome;
+    int rc;
+
+    child_argv[0] = (char *)tinypcminfo;
+    child_argv[1] = (char *)"-D";
+    child_argv[2] = (char *)card;
+    child_argv[3] = (char *)"-d";
+    child_argv[4] = (char *)device;
+    child_argv[5] = 0;
+    rc = run_bounded_stage0_program(tinypcminfo, child_argv, out_path, out_path,
+        20U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    kmsgf("event=payload_tinypcminfo_result line=%d label=%s card=%s device=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, card, device, outcome.status,
+        outcome.signal_number, outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_tinypcminfo_result label=%s card=%s device=%s status=%d signal=%d timed_out=%d",
+        label, card, device, outcome.status, outcome.signal_number,
+        outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+static int cmd_apply_speaker_mixer(int line_number, char **argv)
+{
+    static const char tinymix[] = "/expose-tinymix";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char contents_path[] = "/tmp/expose-control/tinymix-contents-apply.txt";
+    char line[512];
+    FILE *contents;
+    char *dump_argv[3];
+    unsigned int raised = 0;
+    unsigned int enabled = 0;
+    unsigned int routed = 0;
+    unsigned int skipped = 0;
+
+    dump_argv[0] = (char *)tinymix;
+    dump_argv[1] = (char *)"contents";
+    dump_argv[2] = 0;
+    (void)run_tinymix_argv(line_number, "amix_contents_apply", dump_argv,
+        contents_path);
+
+    contents = fopen(contents_path, "r");
+    if (contents == 0) {
+        kmsgf("event=payload_speaker_mixer_failed line=%d label=%s step=open errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_speaker_mixer_failed label=%s step=open",
+            label);
+        return 0;
+    }
+    while (fgets(line, sizeof(line), contents) != 0) {
+        char *fields[6];
+        char *cursor;
+        char *saveptr = 0;
+        int field_count = 0;
+        char set_out[128];
+        char enum_value[32];
+        char *set_argv[5];
+
+        cursor = line;
+        while (field_count < 6 &&
+                (fields[field_count] = strtok_r(cursor, "\t\n", &saveptr)) != 0) {
+            field_count++;
+            cursor = 0;
+        }
+        if (field_count < 5 || fields[0][0] < '0' || fields[0][0] > '9') {
+            skipped++;
+            continue;
+        }
+        rtrim_spaces(fields[3]);
+        if (snd_mixer_ctl_speaker_enum_target(fields[1], fields[3],
+                enum_value, sizeof(enum_value))) {
+            snprintf(set_out, sizeof(set_out),
+                "/tmp/expose-control/tinymix-set-enum-%u.txt", routed);
+            set_argv[0] = (char *)tinymix;
+            set_argv[1] = (char *)"set";
+            set_argv[2] = fields[3];
+            set_argv[3] = enum_value;
+            set_argv[4] = 0;
+            kmsgf("event=payload_speaker_mixer_set line=%d label=%s kind=enum name=%s value=%s",
+                line_number, label, fields[3], enum_value);
+            payload_acm_markerf("event=payload_speaker_mixer_set label=%s kind=enum name=%s value=%s",
+                label, fields[3], enum_value);
+            (void)run_tinymix_argv(line_number, "amix_set_enum", set_argv, set_out);
+            routed++;
+        } else if (snd_mixer_ctl_should_raise_volume(fields[1], fields[3])) {
+            snprintf(set_out, sizeof(set_out),
+                "/tmp/expose-control/tinymix-set-vol-%u.txt", raised);
+            set_argv[0] = (char *)tinymix;
+            set_argv[1] = (char *)"set";
+            set_argv[2] = fields[3];
+            set_argv[3] = (char *)"100%";
+            set_argv[4] = 0;
+            kmsgf("event=payload_speaker_mixer_set line=%d label=%s kind=volume name=%s",
+                line_number, label, fields[3]);
+            payload_acm_markerf("event=payload_speaker_mixer_set label=%s kind=volume name=%s",
+                label, fields[3]);
+            (void)run_tinymix_argv(line_number, "amix_set_vol", set_argv, set_out);
+            raised++;
+        } else if (snd_mixer_ctl_should_enable_switch(fields[1], fields[3])) {
+            snprintf(set_out, sizeof(set_out),
+                "/tmp/expose-control/tinymix-set-sw-%u.txt", enabled);
+            set_argv[0] = (char *)tinymix;
+            set_argv[1] = (char *)"set";
+            set_argv[2] = fields[3];
+            set_argv[3] = (char *)"1";
+            set_argv[4] = 0;
+            kmsgf("event=payload_speaker_mixer_set line=%d label=%s kind=switch name=%s",
+                line_number, label, fields[3]);
+            payload_acm_markerf("event=payload_speaker_mixer_set label=%s kind=switch name=%s",
+                label, fields[3]);
+            (void)run_tinymix_argv(line_number, "amix_set_sw", set_argv, set_out);
+            enabled++;
+        } else {
+            skipped++;
+        }
+    }
+    (void)fclose(contents);
+    kmsgf("event=payload_speaker_mixer line=%d label=%s raised=%u enabled=%u routed=%u skipped=%u out=%s",
+        line_number, label, raised, enabled, routed, skipped, out_path);
+    payload_acm_markerf("event=payload_speaker_mixer label=%s raised=%u enabled=%u routed=%u skipped=%u",
+        label, raised, enabled, routed, skipped);
+    return 0;
+}
+
+static int cmd_stage_installed_audio_firmware_links(int line_number,
+        char **argv) {
+    static const char source_dir[] = "/expose-modem/image";
+    static const char target_dir[] = "/lib/firmware";
+    static const char required_path[] = "/lib/firmware/adsp.mdt";
+    const char *label = argv[0];
+    DIR *dir = 0;
+    struct dirent *entry;
+    unsigned int linked = 0;
+    unsigned int existing = 0;
+    unsigned int skipped = 0;
+    unsigned int failed = 0;
+    int saved_errno = 0;
+
+    if (mkdir(target_dir, 0755) != 0 && errno != EEXIST) {
+        saved_errno = errno;
+        goto out;
+    }
+    dir = opendir(source_dir);
+    if (dir == 0) {
+        saved_errno = errno;
+        goto out;
+    }
+    while ((entry = readdir(dir)) != 0) {
+        char source[PATH_MAX];
+        char target[PATH_MAX];
+        struct stat st;
+
+        if (strncmp(entry->d_name, "adsp", 4) != 0) {
+            skipped++;
+            continue;
+        }
+        if (snprintf(source, sizeof(source), "%s/%s", source_dir,
+                    entry->d_name) >= (int)sizeof(source) ||
+                snprintf(target, sizeof(target), "%s/%s", target_dir,
+                    entry->d_name) >= (int)sizeof(target)) {
+            skipped++;
+            continue;
+        }
+        if (lstat(source, &st) != 0 || !S_ISREG(st.st_mode)) {
+            skipped++;
+            continue;
+        }
+        if (symlink(source, target) == 0) {
+            linked++;
+        } else if (errno == EEXIST) {
+            existing++;
+        } else {
+            failed++;
+            if (saved_errno == 0) {
+                saved_errno = errno;
+            }
+        }
+    }
+    (void)closedir(dir);
+    dir = 0;
+    if (access(required_path, R_OK) != 0 && saved_errno == 0) {
+        saved_errno = errno != 0 ? errno : ENOENT;
+    }
+
+out:
+    if (dir != 0) {
+        (void)closedir(dir);
+    }
+    kmsgf("event=payload_stage_installed_audio_firmware_links line=%d label=%s linked=%u existing=%u skipped=%u failed=%u readable=%s errno=%d",
+        line_number, label, linked, existing, skipped, failed,
+        saved_errno == 0 ? "yes" : "no", saved_errno);
+    payload_acm_markerf("event=payload_stage_installed_audio_firmware_links label=%s linked=%u existing=%u skipped=%u failed=%u readable=%s errno=%d",
+        label, linked, existing, skipped, failed,
+        saved_errno == 0 ? "yes" : "no", saved_errno);
+    return saved_errno == 0 ? 0 : -1;
+}
+
+static int cmd_run_agmplay(int line_number, char **argv) {
+    const char *label = argv[0];
+    const char *wav = argv[1];
+    const char *card = snd_agmplay_card_or_default(argv[2]);
+    const char *device = snd_agmplay_device_or_default(argv[3]);
+    const char *intf = snd_agmplay_intf_or_default(argv[4]);
+    const char *out_path = argv[5];
+    char program[] = SND_AGMPLAY_PATH;
+    char wav_buf[128];
+    char card_buf[16];
+    char device_buf[16];
+    char intf_buf[80];
+    char *child_argv[11];
+    struct expose_child_outcome outcome;
+    int filled;
+    int rc;
+
+    if (snprintf(wav_buf, sizeof(wav_buf), "%s", wav) >= (int)sizeof(wav_buf) ||
+            snprintf(card_buf, sizeof(card_buf), "%s", card) >=
+                (int)sizeof(card_buf) ||
+            snprintf(device_buf, sizeof(device_buf), "%s", device) >=
+                (int)sizeof(device_buf) ||
+            snprintf(intf_buf, sizeof(intf_buf), "%s", intf) >=
+                (int)sizeof(intf_buf)) {
+        kmsgf("event=payload_agmplay_failed line=%d label=%s step=argv errno=36",
+            line_number, label);
+        payload_acm_markerf("event=payload_agmplay_failed label=%s step=argv",
+            label);
+        return 0;
+    }
+    filled = snd_agmplay_fill_argv(child_argv, 11, program, wav_buf, card_buf,
+        device_buf, intf_buf);
+    if (filled == 0) {
+        kmsgf("event=payload_agmplay_failed line=%d label=%s step=fill",
+            line_number, label);
+        payload_acm_markerf("event=payload_agmplay_failed label=%s step=fill",
+            label);
+        return 0;
+    }
+
+    /* Plugin never calls agm_init; preload a constructor that does.
+     * @ref LLP 0157#11-sound */
+    if (setenv("LD_PRELOAD", SND_AGM_INIT_SO, 1) != 0) {
+        kmsgf("event=payload_agmplay_preload_failed line=%d label=%s errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_agmplay_preload_failed label=%s",
+            label);
+    } else {
+        kmsgf("event=payload_agmplay_preload line=%d label=%s path=%s",
+            line_number, label, SND_AGM_INIT_SO);
+        payload_acm_markerf("event=payload_agmplay_preload label=%s path=%s",
+            label, SND_AGM_INIT_SO);
+    }
+    rc = run_bounded_stage0_program(program, child_argv, out_path, out_path,
+        8U, 0, 0, 0, 0, 0, 0, 0, 0, 0, &outcome);
+    (void)unsetenv("LD_PRELOAD");
+    kmsgf("event=payload_agmplay_result line=%d label=%s card=%s device=%s intf=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, card_buf, device_buf, intf_buf, outcome.status,
+        outcome.signal_number, outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_agmplay_result label=%s card=%s device=%s intf=%s status=%d signal=%d timed_out=%d",
+        label, card_buf, device_buf, intf_buf, outcome.status,
+        outcome.signal_number, outcome.timed_out);
+    emit_tool_output_to_acm(label, out_path);
+    return 0;
+}
+
+static int cmd_run_agm_acoustic_probe(int line_number, char **argv) {
+    static const char agmcap[] = "/vendor/bin/agmcap";
+    static const char tinycap[] = "/expose-tinycap";
+    static const char capture_card[] = "100";
+    static const char capture_device[] = "101";
+    static const char playback_card[] = "100";
+    static const char playback_device[] = "100";
+    static const char playback_intf[] = "MI2S-LPAIF-RX-PRIMARY";
+    static const char playback_wav[] = "/expose-sine-attended.wav";
+    static const struct {
+        const char *name;
+        const char *value;
+    } route[] = {
+        {"TX DEC2 MUX", "SWR_MIC"},
+        {"TX SMIC MUX2", "SWR_MIC0"},
+        {"TX_AIF1_CAP Mixer DEC2", "1"},
+        {"ADC1 ChMap", "SWRM_TX1_CH1"},
+        {"TX0 MODE", "ADC_NORMAL"},
+        {"ADC1 MUX", "CH1_AMIC1"},
+        {"AMIC1_MIXER Switch", "1"},
+        {"ADC1 Volume", "20"},
+    };
+    /* Match the stock speaker-mono policy exactly.  In particular, do not
+     * feed the same mono waveform to both spatially separated transducers:
+     * the vendor route enables dev 0 and disables dev 1.  Awinic's integer
+     * volume is attenuation, so zero is the loudest non-attenuated value. */
+    static const struct {
+        const char *name;
+        const char *value;
+    } playback_route[] = {
+        {"aw882xx_rx_switch", "Enable"},
+        {"aw_dev_0_prof", "Music"},
+        {"aw_dev_0_switch", "Enable"},
+        {"aw_dev_1_switch", "Disable"},
+        {"aw_dev_0_volume", "0"},
+        {"aw_dev_1_volume", "0"},
+    };
+    const char *label = argv[0];
+    const char *capture_wav = argv[1];
+    const char *capture_intf = argv[2];
+    const char *capture_log = argv[3];
+    const char *playback_log = argv[4];
+    char *capture_argv[] = {
+        (char *)agmcap,
+        (char *)capture_wav,
+        (char *)"-D", (char *)capture_card,
+        (char *)"-d", (char *)capture_device,
+        (char *)"-c", (char *)"1",
+        (char *)"-r", (char *)"48000",
+        (char *)"-b", (char *)"16",
+        (char *)"-p", (char *)"1024",
+        (char *)"-n", (char *)"4",
+        (char *)"-T", (char *)"8",
+        (char *)"-i", (char *)capture_intf,
+        0,
+    };
+    char *direct_capture_argv[] = {
+        (char *)tinycap,
+        (char *)capture_wav,
+        (char *)"-D", (char *)"0",
+        (char *)"-d", (char *)"15",
+        (char *)"-c", (char *)"1",
+        (char *)"-r", (char *)"48000",
+        (char *)"-b", (char *)"16",
+        (char *)"-p", (char *)"1024",
+        (char *)"-n", (char *)"4",
+        (char *)"-t", (char *)"8",
+        0,
+    };
+    char *playback_argv[] = {
+        (char *)label,
+        (char *)playback_wav,
+        (char *)playback_card,
+        (char *)playback_device,
+        (char *)playback_intf,
+        (char *)playback_log,
+    };
+    struct expose_child_outcome capture_outcome;
+    const char *capture_program = agmcap;
+    char **capture_child_argv = capture_argv;
+    pid_t capture_pid;
+    int capture_status = 0;
+    unsigned int waited_ms = 0;
+    unsigned int route_failures = 0;
+    unsigned int playback_route_failures = 0;
+    size_t i;
+
+    if (strlen(capture_wav) >= 128 || strlen(capture_intf) >= 80 ||
+            strlen(capture_log) >= 128 || strlen(playback_log) >= 128) {
+        payload_acm_markerf("event=payload_agm_acoustic_failed label=%s step=args",
+            label);
+        return 0;
+    }
+    if (strcmp(capture_intf, "direct-card0-device15") == 0) {
+        capture_program = tinycap;
+        capture_child_argv = direct_capture_argv;
+    }
+    for (i = 0; i < sizeof(route) / sizeof(route[0]); i++) {
+        char route_label[48];
+        char route_out[128];
+        char *route_argv[] = {
+            (char *)"/expose-tinymix",
+            (char *)"set",
+            (char *)route[i].name,
+            (char *)route[i].value,
+            0,
+        };
+
+        (void)snprintf(route_label, sizeof(route_label),
+            "acoustic_route_%zu", i);
+        (void)snprintf(route_out, sizeof(route_out),
+            "/tmp/expose-control/acoustic-route-%zu.txt", i);
+        if (run_tinymix_argv(line_number, route_label, route_argv,
+                route_out) != 0) {
+            route_failures++;
+        }
+    }
+    payload_acm_markerf("event=payload_agm_acoustic_routes label=%s total=%zu failures=%u",
+        label, sizeof(route) / sizeof(route[0]), route_failures);
+
+    for (i = 0; i < sizeof(playback_route) / sizeof(playback_route[0]); i++) {
+        char route_label[48];
+        char route_out[128];
+        char *route_argv[] = {
+            (char *)"/expose-tinymix",
+            (char *)"set",
+            (char *)playback_route[i].name,
+            (char *)playback_route[i].value,
+            0,
+        };
+
+        (void)snprintf(route_label, sizeof(route_label),
+            "acoustic_playback_route_%zu", i);
+        (void)snprintf(route_out, sizeof(route_out),
+            "/tmp/expose-control/acoustic-playback-route-%zu.txt", i);
+        if (run_tinymix_argv(line_number, route_label, route_argv,
+                route_out) != 0) {
+            playback_route_failures++;
+        }
+    }
+    payload_acm_markerf("event=payload_agm_acoustic_playback_routes label=%s total=%zu failures=%u",
+        label, sizeof(playback_route) / sizeof(playback_route[0]),
+        playback_route_failures);
+
+    if (setenv("LD_PRELOAD", SND_AGM_INIT_SO, 1) != 0) {
+        payload_acm_markerf("event=payload_agm_acoustic_failed label=%s step=preload errno=%d",
+            label, errno);
+        return 0;
+    }
+    capture_pid = fork();
+    if (capture_pid < 0) {
+        int saved_errno = errno;
+
+        (void)unsetenv("LD_PRELOAD");
+        payload_acm_markerf("event=payload_agm_acoustic_failed label=%s step=fork errno=%d",
+            label, saved_errno);
+        return 0;
+    }
+    if (capture_pid == 0) {
+        struct expose_child_outcome child_outcome;
+        int child_rc;
+
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
+            _exit(126);
+        }
+        child_rc = run_bounded_stage0_program(capture_program,
+            capture_child_argv,
+            capture_log, capture_log, 12U, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            &child_outcome);
+        _exit(child_rc == 0 && child_outcome.status == 0 &&
+            child_outcome.signal_number == 0 && !child_outcome.timed_out ?
+            0 : 1);
+    }
+
+    /* Leave a full second of microphone-only baseline before playback. */
+    (void)poll(0, 0, 1000);
+    payload_acm_markerf("event=payload_agm_acoustic_playback_begin label=%s capture_pid=%d",
+        label, (int)capture_pid);
+    (void)cmd_run_agmplay(line_number, playback_argv);
+    (void)unsetenv("LD_PRELOAD");
+
+    memset(&capture_outcome, 0, sizeof(capture_outcome));
+    while (waited_ms <= 14000U) {
+        pid_t waited = waitpid(capture_pid, &capture_status, WNOHANG);
+
+        if (waited == capture_pid) {
+            if (WIFEXITED(capture_status)) {
+                capture_outcome.status = WEXITSTATUS(capture_status);
+            } else if (WIFSIGNALED(capture_status)) {
+                capture_outcome.signal_number = WTERMSIG(capture_status);
+            }
+            break;
+        }
+        if (waited < 0 && errno != EINTR) {
+            capture_outcome.status = 125;
+            break;
+        }
+        if (waited_ms == 14000U) {
+            capture_outcome.timed_out = 1;
+            (void)kill(capture_pid, SIGKILL);
+            while (waitpid(capture_pid, &capture_status, 0) < 0 &&
+                    errno == EINTR) {
+            }
+            if (WIFSIGNALED(capture_status)) {
+                capture_outcome.signal_number = WTERMSIG(capture_status);
+            }
+            break;
+        }
+        (void)poll(0, 0, 100);
+        waited_ms += 100U;
+    }
+    payload_acm_markerf("event=payload_agm_acoustic_result label=%s intf=%s route_failures=%u status=%d signal=%d timed_out=%d",
+        label, capture_intf, route_failures, capture_outcome.status,
+        capture_outcome.signal_number, capture_outcome.timed_out);
+    emit_tool_output_to_acm("acoustic_capture", capture_log);
+    return 0;
+}
+
+static int cmd_place_acdb(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    const char *cards_path = argv[1];
+    char cards[1024];
+    char suffixes[SND_AGM_ACDB_SUFFIX_CAP][SND_AGM_ACDB_SUFFIX_LEN];
+    char dest[192];
+    char src_acdb[192];
+    char src_qwsp[192];
+    char dst_acdb[192];
+    char dst_qwsp[192];
+    int fd;
+    ssize_t got;
+    int n;
+    int i;
+    unsigned int placed = 0;
+    unsigned int linked = 0;
+
+    (void)mkdir_p_quiet(SND_AGM_DELTA_DIR);
+    (void)mkdir_p_quiet(SND_AGM_GSL_LOG_DIR);
+
+    fd = open(cards_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=open path=%s errno=%d",
+            line_number, label, cards_path, errno);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=open path=%s errno=%d",
+            label, cards_path, errno);
+        return 0;
+    }
+    got = read(fd, cards, sizeof(cards) - 1);
+    (void)close(fd);
+    if (got < 0) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=read errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=read",
+            label);
+        return 0;
+    }
+    cards[got] = '\0';
+
+    n = snd_agm_fill_acdb_suffixes(cards, suffixes, SND_AGM_ACDB_SUFFIX_CAP);
+    if (n == 0) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=parse",
+            line_number, label);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=parse",
+            label);
+        return 0;
+    }
+
+    if (snprintf(src_acdb, sizeof(src_acdb), "%s%s",
+            SND_AGM_ACDB_PATH_PREFIX, SND_AGM_ACDB_FILE) >=
+            (int)sizeof(src_acdb) ||
+            snprintf(src_qwsp, sizeof(src_qwsp), "%s%s",
+                SND_AGM_ACDB_PATH_PREFIX, SND_AGM_QWSP_FILE) >=
+                (int)sizeof(src_qwsp)) {
+        kmsgf("event=payload_place_acdb_failed line=%d label=%s step=src",
+            line_number, label);
+        payload_acm_markerf("event=payload_place_acdb_failed label=%s step=src",
+            label);
+        return 0;
+    }
+
+    for (i = 0; i < n; i++) {
+        int dest_len;
+        int acdb_rc;
+        int qwsp_rc;
+
+        dest_len = snd_agm_join_acdb_path(dest, (int)sizeof(dest),
+            suffixes[i]);
+        if (dest_len == 0) {
+            continue;
+        }
+        if (mkdir_p_quiet(dest) != 0) {
+            kmsgf("event=payload_place_acdb_mkdir_failed line=%d label=%s dest=%s errno=%d",
+                line_number, label, dest, errno);
+            payload_acm_markerf("event=payload_place_acdb_mkdir_failed label=%s dest=%s errno=%d",
+                label, dest, errno);
+            continue;
+        }
+        if (snprintf(dst_acdb, sizeof(dst_acdb), "%s/%s", dest,
+                SND_AGM_ACDB_FILE) >= (int)sizeof(dst_acdb) ||
+                snprintf(dst_qwsp, sizeof(dst_qwsp), "%s/%s", dest,
+                    SND_AGM_QWSP_FILE) >= (int)sizeof(dst_qwsp)) {
+            continue;
+        }
+        acdb_rc = link(src_acdb, dst_acdb);
+        if (acdb_rc != 0 && errno == EEXIST) {
+            acdb_rc = 0;
+        }
+        qwsp_rc = link(src_qwsp, dst_qwsp);
+        if (qwsp_rc != 0 && errno == EEXIST) {
+            qwsp_rc = 0;
+        }
+        if (acdb_rc == 0) {
+            linked++;
+        }
+        if (qwsp_rc == 0) {
+            linked++;
+        }
+        if (acdb_rc == 0 || qwsp_rc == 0) {
+            placed++;
+        }
+        kmsgf("event=payload_place_acdb line=%d label=%s extn=%s dest=%s acdb=%d qwsp=%d",
+            line_number, label, suffixes[i], dest, acdb_rc == 0 ? 1 : 0,
+            qwsp_rc == 0 ? 1 : 0);
+        payload_acm_markerf("event=payload_place_acdb label=%s extn=%s dest=%s acdb=%d qwsp=%d",
+            label, suffixes[i], dest, acdb_rc == 0 ? 1 : 0,
+            qwsp_rc == 0 ? 1 : 0);
+    }
+    kmsgf("event=payload_place_acdb_done line=%d label=%s suffixes=%d placed=%u linked=%u",
+        line_number, label, n, placed, linked);
+    payload_acm_markerf("event=payload_place_acdb_done label=%s suffixes=%d placed=%u linked=%u",
+        label, n, placed, linked);
+    return 0;
+}
+
+static int cmd_place_pd_jsn(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    DIR *rproc;
+    DIR *fw;
+    struct dirent *entry;
+    unsigned int procs = 0;
+    unsigned int placed = 0;
+    unsigned int linked = 0;
+
+    (void)mkdir_p_quiet(SND_AGM_FIRMWARE_DIR);
+    if (symlink(SND_AGM_FIRMWARE_DIR, "/firmware") != 0 && errno != EEXIST) {
+        kmsgf("event=payload_place_pd_jsn_symlink line=%d label=%s errno=%d",
+            line_number, label, errno);
+    }
+
+    rproc = opendir(SND_AGM_RPROC_CLASS);
+    if (rproc == 0) {
+        kmsgf("event=payload_place_pd_jsn_failed line=%d label=%s step=rproc errno=%d",
+            line_number, label, errno);
+        payload_acm_markerf("event=payload_place_pd_jsn_failed label=%s step=rproc errno=%d",
+            label, errno);
+        return 0;
+    }
+    while ((entry = readdir(rproc)) != 0) {
+        char fw_attr_path[192];
+        char fw_attr[128];
+        char subdir[80];
+        char dest[192];
+        int fd;
+        ssize_t got;
+        int sub_len;
+
+        if (strcmp(entry->d_name, ".") == 0 ||
+                strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        if (snprintf(fw_attr_path, sizeof(fw_attr_path),
+                "%s/%s/firmware", SND_AGM_RPROC_CLASS,
+                entry->d_name) >= (int)sizeof(fw_attr_path)) {
+            continue;
+        }
+        fd = open(fw_attr_path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        got = read(fd, fw_attr, sizeof(fw_attr) - 1);
+        (void)close(fd);
+        if (got < 0) {
+            continue;
+        }
+        fw_attr[got] = '\0';
+        procs++;
+        sub_len = snd_agm_firmware_subdir(fw_attr, subdir, (int)sizeof(subdir));
+        kmsgf("event=payload_place_pd_jsn_rproc line=%d label=%s name=%s firmware=%s subdir=%s",
+            line_number, label, entry->d_name, fw_attr,
+            sub_len > 0 ? subdir : ".");
+        payload_acm_markerf("event=payload_place_pd_jsn_rproc label=%s name=%s firmware=%.80s subdir=%s",
+            label, entry->d_name, fw_attr, sub_len > 0 ? subdir : ".");
+        if (sub_len <= 0) {
+            continue;
+        }
+        if (snprintf(dest, sizeof(dest), "%s/%s", SND_AGM_FIRMWARE_DIR,
+                subdir) >= (int)sizeof(dest)) {
+            continue;
+        }
+        if (mkdir_p_quiet(dest) != 0) {
+            kmsgf("event=payload_place_pd_jsn_mkdir_failed line=%d label=%s dest=%s errno=%d",
+                line_number, label, dest, errno);
+            continue;
+        }
+        fw = opendir(SND_AGM_FIRMWARE_DIR);
+        if (fw == 0) {
+            continue;
+        }
+        {
+        struct dirent *fw_ent;
+        while ((fw_ent = readdir(fw)) != 0) {
+            const char *name = fw_ent->d_name;
+            size_t nlen;
+            char src[192];
+            char dst[192];
+            int rc;
+
+            if (name[0] == '.') {
+                continue;
+            }
+            nlen = strlen(name);
+            if (nlen < 4 || strcmp(name + nlen - 4, ".jsn") != 0) {
+                continue;
+            }
+            if (snprintf(src, sizeof(src), "%s/%s", SND_AGM_FIRMWARE_DIR,
+                    name) >= (int)sizeof(src) ||
+                    snprintf(dst, sizeof(dst), "%s/%s", dest, name) >=
+                        (int)sizeof(dst)) {
+                continue;
+            }
+            rc = link(src, dst);
+            if (rc != 0 && errno == EEXIST) {
+                rc = 0;
+            }
+            if (rc == 0) {
+                linked++;
+            }
+        }
+        }
+        (void)closedir(fw);
+        placed++;
+        kmsgf("event=payload_place_pd_jsn line=%d label=%s dest=%s",
+            line_number, label, dest);
+        payload_acm_markerf("event=payload_place_pd_jsn label=%s dest=%s",
+            label, dest);
+    }
+    (void)closedir(rproc);
+    kmsgf("event=payload_place_pd_jsn_done line=%d label=%s procs=%u placed=%u linked=%u",
+        line_number, label, procs, placed, linked);
+    payload_acm_markerf("event=payload_place_pd_jsn_done label=%s procs=%u placed=%u linked=%u",
+        label, procs, placed, linked);
+    return 0;
+}
+
 static int run_command(int line_number, char *line) {
     char *command;
     char *argv[32];
@@ -22562,6 +26546,12 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "read-file-hex-optional") == 0 && argc == 5) {
         return cmd_read_file_hex_optional(line_number, argv);
     }
+    if (strcmp(command, "dump-file-hex-acm-optional") == 0 && argc == 3) {
+        return cmd_dump_file_hex_acm_optional(line_number, argv);
+    }
+    if (strcmp(command, "elf-symbols") == 0 && argc == 5) {
+        return cmd_elf_symbols(line_number, argv);
+    }
     if (strcmp(command, "sleep") == 0 && argc == 1) {
         return cmd_sleep_seconds(line_number, argv);
     }
@@ -22591,8 +26581,30 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "run-exact-drm-touch") == 0 &&
             (argc == 3 || argc == 4 || argc == 5 || argc == 6 || argc == 7 ||
-                    argc == 8)) {
+                    argc == 8 || argc == 9)) {
         return cmd_run_exact_drm_touch(line_number, argc, argv);
+    }
+    if (strcmp(command, "run-rung13-wifi") == 0 && argc == 1) {
+        return cmd_run_rung13_wifi(line_number, argv);
+    }
+    if (strcmp(command, "create-snd-nodes-optional") == 0 && argc == 1) {
+        return cmd_create_snd_nodes(line_number, argv);
+    }
+    if (strcmp(command, "create-dma-heap-nodes-optional") == 0 && argc == 1) {
+        return cmd_create_dma_heap_nodes(line_number, argv);
+    }
+    if (strcmp(command, "create-audio-misc-nodes-optional") == 0 &&
+            argc == 1) {
+        return cmd_create_audio_misc_nodes(line_number, argv);
+    }
+    if (strcmp(command, "create-fastrpc-nodes-optional") == 0 && argc == 1) {
+        return cmd_create_fastrpc_nodes(line_number, argv);
+    }
+    if (strcmp(command, "apply-speaker-mixer-optional") == 0 && argc == 2) {
+        return cmd_apply_speaker_mixer(line_number, argv);
+    }
+    if (strcmp(command, "run-tinypcminfo") == 0 && argc == 4) {
+        return cmd_run_tinypcminfo(line_number, argv);
     }
     if (strcmp(command, "run-tinymix") == 0 && argc == 4) {
         return cmd_run_tinymix(line_number, argv);
@@ -22603,8 +26615,99 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "run-pd-mapper") == 0 && argc == 2) {
         return cmd_run_pd_mapper(line_number, argv);
     }
+    if (strcmp(command, "stage-installed-audio-firmware-links") == 0 &&
+            argc == 1) {
+        return cmd_stage_installed_audio_firmware_links(line_number, argv);
+    }
+    if (strcmp(command, "run-agmplay") == 0 && argc == 6) {
+        return cmd_run_agmplay(line_number, argv);
+    }
+    if (strcmp(command, "run-agm-acoustic-probe") == 0 && argc == 5) {
+        return cmd_run_agm_acoustic_probe(line_number, argv);
+    }
+    if (strcmp(command, "place-acdb-optional") == 0 && argc == 2) {
+        return cmd_place_acdb(line_number, argv);
+    }
+    if (strcmp(command, "place-pd-jsn-optional") == 0 && argc == 1) {
+        return cmd_place_pd_jsn(line_number, argv);
+    }
+#if EXPOSE_ENABLE_VENDOR_AUDIO_DIAGNOSTIC
+    if (strcmp(command, "run-audioadsprpcd") == 0 && argc == 2) {
+        return cmd_run_audioadsprpcd(line_number, argv);
+    }
+#endif
+    if (strcmp(command, "run-tqftpserv") == 0 && argc == 2) {
+        return cmd_run_tqftpserv(line_number, argv);
+    }
+    if (strcmp(command, "stage-rmtfs-uio-device") == 0 && argc == 1) {
+        return cmd_stage_rmtfs_uio_device(line_number, argv);
+    }
+    if (strcmp(command, "run-rmtfs-readonly") == 0 && argc == 2) {
+        return cmd_run_rmtfs_readonly(line_number, argv);
+    }
+    if (strcmp(command, "run-qrtr-lookup") == 0 && argc == 2) {
+        return cmd_run_qrtr_lookup(line_number, argv);
+    }
+    if (strcmp(command, "run-camera-inventory") == 0 && argc == 2) {
+        return cmd_run_camera_inventory(line_number, argv);
+    }
+    if (strcmp(command, "run-camera-preview") == 0 && argc == 1) {
+        return cmd_run_camera_preview(line_number, argv);
+    }
+    if (strcmp(command, "run-camera-live-preview") == 0 && argc == 1) {
+        return cmd_run_camera_live_preview(line_number, argv);
+    }
+    if (strcmp(command, "run-qmi-cellular") == 0 && argc == 2) {
+        return cmd_run_qmi_cellular(line_number, argv);
+    }
+    if (strcmp(command, "start-qmi-cellular") == 0 && argc == 2) {
+        return cmd_start_qmi_cellular(line_number, argv);
+    }
+    if (strcmp(command, "start-open-fastrpc-audio") == 0 && argc == 3) {
+        return cmd_start_open_fastrpc_audio(line_number, argv);
+    }
+    if (strcmp(command, "start-agm-call-audio") == 0 && argc == 2) {
+        return cmd_start_agm_call_audio(line_number, argv);
+    }
+    if (strcmp(command, "wait-rung17b-native-call") == 0 && argc == 1) {
+        return cmd_wait_rung17b_native_call(line_number, argv);
+    }
+    if (strcmp(command, "wait-qmi-cellular") == 0 && argc == 2) {
+        return cmd_wait_qmi_cellular(line_number, argv);
+    }
+    if (strcmp(command, "start-mss-remoteproc") == 0 && argc == 1) {
+        return cmd_start_mss_remoteproc(line_number, argv);
+    }
+    if (strcmp(command, "start-cdsp-remoteproc") == 0 && argc == 1) {
+        return cmd_start_cdsp_remoteproc(line_number, argv);
+    }
+    if (strcmp(command, "start-adsp-remoteproc") == 0 && argc == 1) {
+        return cmd_start_adsp_remoteproc(line_number, argv);
+    }
+    if (strcmp(command, "start-wpss-remoteproc") == 0 && argc == 1) {
+        return cmd_start_wpss_remoteproc(line_number, argv);
+    }
+    if (strcmp(command, "stage-mss-firmware-links") == 0 && argc == 1) {
+        return cmd_stage_mss_firmware_links(line_number, argv);
+    }
+    if (strcmp(command, "stage-adsp-firmware-links") == 0 && argc == 1) {
+        return cmd_stage_adsp_firmware_links(line_number, argv);
+    }
+    if (strcmp(command, "stage-gpu-firmware-links") == 0 && argc == 1) {
+        return cmd_stage_gpu_firmware_links(line_number, argv);
+    }
+    if (strcmp(command, "stage-wpss-firmware-links") == 0 && argc == 1) {
+        return cmd_stage_wpss_firmware_links(line_number, argv);
+    }
+    if (strcmp(command, "stage-cellular-wpss-firmware-links") == 0 &&
+            argc == 1) {
+        return cmd_stage_cellular_wpss_firmware_links(line_number, argv);
+    }
     if (strcmp(command, "create-rt6010-richtap-node") == 0 && argc == 1) {
         return cmd_create_rt6010_richtap_node(line_number, argv);
+    }
+    if (strcmp(command, "create-kgsl-node") == 0 && argc == 1) {
+        return cmd_create_kgsl_node(line_number, argv);
     }
     if (strcmp(command, "write-file-text") == 0 && argc == 3) {
         return cmd_write_file_text(line_number, argv, 0);
@@ -22662,7 +26765,11 @@ static int run_command(int line_number, char *line) {
         return cmd_mount_block_ro(line_number, argv, 1);
     }
     if (strcmp(command, "mount-block-range-erofs-ro") == 0 && argc == 6) {
-        return cmd_mount_block_range_erofs_ro(line_number, argv);
+        return cmd_mount_block_range_erofs_ro(line_number, argv, 0);
+    }
+    if (strcmp(command, "mount-block-range-erofs-ro-exec") == 0 &&
+            argc == 6) {
+        return cmd_mount_block_range_erofs_ro(line_number, argv, 1);
     }
     if (strcmp(command, "mount-block-rw") == 0 && argc == 5) {
         return cmd_mount_block_rw(line_number, argv, 0);
@@ -22878,6 +26985,87 @@ static int run_command(int line_number, char *line) {
     return -1;
 }
 
+/* A fail-fast recipe exit must not leave a live modem call, an authored voice
+ * graph, or either ADSP listener behind.  Normal joint-wait success clears all
+ * four PIDs first, so reaching this path with a PID is itself a failed native
+ * call transaction.
+ *
+ * @ref LLP 0157#17b-phone-call — every partial call path terminates cleanly
+ * from the AP side before the stage0 runner returns.
+ */
+static int cleanup_partial_rung17b_children(void)
+{
+    struct expose_child_outcome outcome;
+    int found = 0;
+    int cleanup_incomplete = 0;
+
+    if (qmi_cellular_background_pid > 0) {
+        found = 1;
+        (void)terminate_stage0_child_gracefully(
+            qmi_cellular_background_pid, 30U, &outcome);
+        if (outcome.reaped)
+            qmi_cellular_background_pid = -1;
+        else
+            cleanup_incomplete = 1;
+    }
+    if (qmi_cellular_background_pid <= 0 &&
+            agm_call_audio_background_pid > 0) {
+        found = 1;
+        (void)terminate_stage0_child_gracefully(
+            agm_call_audio_background_pid, 20U, &outcome);
+        if (outcome.reaped)
+            agm_call_audio_background_pid = -1;
+        else
+            cleanup_incomplete = 1;
+    }
+    if (qmi_cellular_background_pid <= 0 &&
+            agm_call_audio_background_pid <= 0 &&
+            open_fastrpc_audio_background_pid > 0) {
+        found = 1;
+        (void)terminate_stage0_child_gracefully(
+            open_fastrpc_audio_background_pid, 10U, &outcome);
+        if (outcome.reaped)
+            open_fastrpc_audio_background_pid = -1;
+        else
+            cleanup_incomplete = 1;
+    }
+    if (qmi_cellular_background_pid <= 0 &&
+            agm_call_audio_background_pid <= 0 &&
+            open_fastrpc_audio_background_pid <= 0 &&
+            open_fastrpc_root_background_pid > 0) {
+        found = 1;
+        (void)terminate_stage0_child_gracefully(
+            open_fastrpc_root_background_pid, 10U, &outcome);
+        if (outcome.reaped)
+            open_fastrpc_root_background_pid = -1;
+        else
+            cleanup_incomplete = 1;
+    }
+    if (qmi_cellular_background_output[0] != '\0')
+        emit_tool_output_to_acm("rung17b_qmi",
+            qmi_cellular_background_output);
+    if (agm_call_audio_background_output[0] != '\0')
+        emit_tool_output_to_acm("rung17b_audio",
+            agm_call_audio_background_output);
+    if (open_fastrpc_audio_background_output[0] != '\0')
+        emit_tool_output_to_acm("rung17b_fastrpc_audio",
+            open_fastrpc_audio_background_output);
+    if (open_fastrpc_root_background_output[0] != '\0')
+        emit_tool_output_to_acm("rung17b_fastrpc_root",
+            open_fastrpc_root_background_output);
+    if (qmi_cellular_background_pid <= 0)
+        qmi_cellular_background_output[0] = '\0';
+    if (agm_call_audio_background_pid <= 0)
+        agm_call_audio_background_output[0] = '\0';
+    if (open_fastrpc_audio_background_pid <= 0 &&
+            open_fastrpc_root_background_pid <= 0)
+        clear_open_fastrpc_background_state();
+    if (found)
+        payload_acm_markerf("event=payload_rung17b_partial_children_cleanup result=%s",
+            cleanup_incomplete ? "incomplete" : "reaped_all");
+    return found ? -1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *script_path = argc > 1 ? argv[1] : "/expose-rc";
     FILE *script;
@@ -23013,6 +27201,12 @@ int main(int argc, char **argv) {
         failures++;
     }
     (void)fclose(script);
+
+    if (cleanup_partial_rung17b_children() != 0) {
+        failures++;
+        kmsgf("event=payload_rung17b_partial_cleanup result=failed_transaction");
+        payload_acm_markerf("event=payload_rung17b_partial_cleanup result=failed_transaction");
+    }
 
     kmsgf("event=payload_done script=%s lines=%d failures=%d", script_path, line_number, failures);
     payload_acm_markerf("event=payload_done script=%s lines=%d failures=%d",

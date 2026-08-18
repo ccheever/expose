@@ -1,0 +1,185 @@
+--- a/sharedmem.c
++++ b/sharedmem.c
+@@ -11 +11 @@
+-#include <sys/endian.h>
++#include <endian.h>
+@@ -260,7 +260,71 @@
+ static int rmtfs_mem_open_uio(struct rmtfs_mem *rmem, int client_id)
+ {
+-	fprintf(stderr, "uio access is not supported on ANDROID yet\n");
+-	return -EINVAL;
++	static const char uio_sysfs[] =
++		"/sys/devices/platform/soc/0.qcom,rmtfs_sharedmem/uio/uio0/maps/map0";
++	char path[PATH_MAX];
++	char val[PAGE_SIZE];
++	char *endptr;
++	ssize_t n;
++	int saved_errno;
++	int fd;
++
++	/*
++	 * N-CLEAR's downstream msm_sharedmem driver exposes the rmtfs region as
++	 * uio0, while Android's proprietary daemon consumes the same mapping
++	 * through libmdm.  The upstream Android build deliberately leaves UIO
++	 * unsupported, so use the kernel's fixed sysfs identity directly.
++	 */
++	snprintf(path, sizeof(path), "/dev/qcom_rmtfs_uio%d", client_id);
++	rmem->fd = open(path, O_RDWR | O_SYNC);
++	if (rmem->fd < 0) {
++		saved_errno = errno;
++		fprintf(stderr, "failed to open %s: %s\n", path, strerror(errno));
++		return -saved_errno;
++	}
++
++	snprintf(path, sizeof(path), "%s/addr", uio_sysfs);
++	fd = open(path, O_RDONLY | O_CLOEXEC);
++	if (fd < 0)
++		goto err;
++	n = read(fd, val, sizeof(val) - 1);
++	close(fd);
++	if (n <= 0)
++		goto err;
++	val[n] = '\0';
++	errno = 0;
++	rmem->address = strtoull(val, &endptr, 16);
++	if (errno || endptr == val)
++		goto err;
++
++	snprintf(path, sizeof(path), "%s/size", uio_sysfs);
++	fd = open(path, O_RDONLY | O_CLOEXEC);
++	if (fd < 0)
++		goto err;
++	n = read(fd, val, sizeof(val) - 1);
++	close(fd);
++	if (n <= 0)
++		goto err;
++	val[n] = '\0';
++	errno = 0;
++	rmem->size = strtoull(val, &endptr, 16);
++	if (errno || endptr == val || rmem->size == 0)
++		goto err;
++
++	rmem->base = mmap(0, rmem->size, PROT_READ | PROT_WRITE, MAP_SHARED,
++		rmem->fd, 0);
++	if (rmem->base == MAP_FAILED) {
++		rmem->base = NULL;
++		goto err;
++	}
++	return 0;
++
++err:
++	saved_errno = errno ? errno : EIO;
++	fprintf(stderr, "failed to prepare N-CLEAR rmtfs UIO mapping: %s\n",
++		strerror(saved_errno));
++	close(rmem->fd);
++	rmem->fd = -1;
++	return -saved_errno;
+ }
+ 
+ #endif
+
+--- a/rproc.c
++++ b/rproc.c
+@@ -154,7 +154,10 @@
+ 	int state_fd;
+ 	int ret;
+ 
+-	state_fd = rproc_init_by_modalias();
++	/* N-CLEAR's downstream MSS lacks the modalias shape upstream scans for. */
++	state_fd = open("/sys/class/remoteproc/remoteproc2/state", O_WRONLY);
++	if (state_fd < 0)
++		state_fd = rproc_init_by_modalias();
+ 	if (state_fd < 0) {
+ 		state_fd = rproc_init_by_mss_driver();
+ 		if (state_fd < 0)
+
+--- a/rmtfs.c
++++ b/rmtfs.c
+@@ -33,13 +33,43 @@
+ static void dbgprintf(const char *fmt, ...)
+ {
+ 	va_list ap;
++	va_list kmsg_ap;
++	int kmsg_fd;
++	char kmsg_line[512];
+ 
+ 	if (!dbgprintf_enabled)
+ 		return;
+ 
+ 	va_start(ap, fmt);
++	va_copy(kmsg_ap, ap);
+ 	vprintf(fmt, ap);
++	va_end(ap);
++	kmsg_fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
++	if (kmsg_fd >= 0) {
++		snprintf(kmsg_line, sizeof(kmsg_line), "<6>EXPOSE_RMTFS ");
++		vsnprintf(kmsg_line + strlen(kmsg_line),
++			sizeof(kmsg_line) - strlen(kmsg_line), fmt, kmsg_ap);
++		write(kmsg_fd, kmsg_line, strlen(kmsg_line));
++		close(kmsg_fd);
++	}
++	va_end(kmsg_ap);
++}
++
++static void expose_trace(const char *fmt, ...)
++{
++	va_list ap;
++	int fd;
++	char line[512];
++
++	fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
++	if (fd < 0)
++		return;
++	snprintf(line, sizeof(line), "<6>EXPOSE_RMTFS ");
++	va_start(ap, fmt);
++	vsnprintf(line + strlen(line), sizeof(line) - strlen(line), fmt, ap);
+ 	va_end(ap);
++	write(fd, line, strlen(line));
++	close(fd);
+ }
+ 
+ static void qmi_result_error(struct rmtfs_qmi_result *result, unsigned error)
+@@ -431,6 +461,8 @@
+ 	char done;
+ 	int nfds;
+ 	int ret;
++
++	expose_trace("event=run_begin rprocfd=%d\n", rprocfd);
+ 
+ 	rmtfs_fd = qrtr_open(RMTFS_QMI_SERVICE);
+ 	if (rmtfs_fd < 0) {
+@@ -439,6 +471,8 @@
+ 
+ 	dbgprintf("registering services\n");
+ 
++	expose_trace("event=socket_open fd=%d\n", rmtfs_fd);
++
+ 	ret = qrtr_publish(rmtfs_fd, RMTFS_QMI_SERVICE,
+ 			   RMTFS_QMI_VERSION, RMTFS_QMI_INSTANCE);
+ 	if (ret < 0) {
+@@ -446,8 +480,12 @@
+ 		return ret;
+ 	}
+ 
+-	if (rprocfd >= 0)
+-		rproc_start();
++	expose_trace("event=service_published service=14 version=1 instance=0\n");
++	if (rprocfd >= 0) {
++		ret = rproc_start();
++		expose_trace("event=rproc_start result=%d errno=%d\n", ret,
++			ret ? errno : 0);
++	}
+ 
+ 	for (;;) {
+ 		if (sig_int_count == 1 && !sig_int_handled) {
+@@ -505,6 +543,10 @@
+ 	int option;
+ 	const char *storage_root = NULL;
+ 
++	/* Preserve verbose transaction evidence when stage0 redirects to a file. */
++	setvbuf(stdout, NULL, _IONBF, 0);
++	setvbuf(stderr, NULL, _IONBF, 0);
++
+ 	while ((option = getopt(argc, argv, "o:S:Prsv")) != -1) {
+ 		switch (option) {
+ 		/*

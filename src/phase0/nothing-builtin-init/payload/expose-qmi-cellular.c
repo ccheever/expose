@@ -1,0 +1,7992 @@
+// Native QRTR/QMI cellular control probe for the N-CLEAR rung-17 lane.
+//
+// This intentionally speaks the small wire subset needed to establish the
+// modem boundary without Android RIL, Binder, or a borrowed telephony stack.
+// It first records NAS registration, then asks WDS for its state and starts
+// the installed 3GPP profile for IPv4. All output is line oriented so the
+// stage-0 evidence wrapper can retain it without a shell or dynamic runtime.
+//
+// @ref LLP 0157#17-cellular-data — registration and bearer activation must be
+// native QMI/QRTR evidence and cannot receive credit through Android services.
+
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <endian.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <net/if.h>
+#include <net/route.h>
+#include <linux/if_link.h>
+#include <linux/netlink.h>
+#include <linux/qrtr.h>
+#include <linux/rtc.h>
+#include <linux/rtnetlink.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <sys/time.h>
+#include <sys/prctl.h>
+#include <time.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "expose-qmi-pdc-wire.h"
+#include "expose-qmi-voice-wire.h"
+#include "expose-qmi-wds-wire.h"
+#include "expose-rung17b-data-wire.h"
+
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+#include <expose-rung17b-target.generated.h>
+#include "expose-rung17b-target-runtime.h"
+#endif
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+#include "expose-rung17b-peer-wire.h"
+#endif
+
+#if defined(EXPOSE_RUNG17B_PUBLIC_TEST_DIAL) && \
+        !defined(EXPOSE_RUNG17B_CALL_ENABLED) && \
+        !defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY)
+#error "a public call requires a generated call-ready rung17b target"
+#endif
+#if defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) && \
+        (!defined(EXPOSE_RUNG17B_PUBLIC_TEST_DIAL) || \
+         defined(EXPOSE_RUNG17B_CALL_ENABLED))
+#error "the bootstrap-only diagnostic requires a disabled dial literal and forbids call-enabled target admission"
+#endif
+
+#ifndef AF_QIPCRTR
+#define AF_QIPCRTR 42
+#endif
+#ifndef QRTR_PORT_CTRL
+#define QRTR_PORT_CTRL 0xfffffffeu
+#endif
+#ifndef QRTR_TYPE_NEW_SERVER
+#define QRTR_TYPE_NEW_SERVER 4
+#define QRTR_TYPE_NEW_LOOKUP 10
+#endif
+
+static int qmi_evidence_fd = -1;
+
+static int qmi_init_evidence(void) {
+    const char *fd_text = getenv("EXPOSE_STAGE0_ACM_FD");
+    char *end = NULL;
+    long fd_value;
+    int flags;
+
+    qmi_evidence_fd = -1;
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+    if (fd_text == NULL || strcmp(fd_text, "3") != 0) {
+        errno = ENOTCONN;
+        return -1;
+    }
+#else
+    if (fd_text == NULL || *fd_text == '\0') return 0;
+#endif
+    errno = 0;
+    fd_value = strtol(fd_text, &end, 10);
+    if (errno != 0 || end == fd_text || *end != '\0' || fd_value < 0 ||
+            fd_value > INT32_MAX ||
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+            fd_value != 3 ||
+#endif
+            fcntl((int)fd_value, F_GETFD) < 0 ||
+            (flags = fcntl((int)fd_value, F_GETFL)) < 0 ||
+            (flags & O_ACCMODE) != O_RDWR) {
+        errno = ENOTCONN;
+        return -1;
+    }
+    qmi_evidence_fd = (int)fd_value;
+    return 0;
+}
+
+static int qmi_printf(const char *format, ...) {
+    va_list output_args;
+    va_list evidence_args;
+    int result;
+
+    va_start(output_args, format);
+    va_copy(evidence_args, output_args);
+    result = vprintf(format, output_args);
+    va_end(output_args);
+    (void)fflush(stdout);
+    if (qmi_evidence_fd >= 0)
+        (void)vdprintf(qmi_evidence_fd, format, evidence_args);
+    va_end(evidence_args);
+    return result;
+}
+
+static int qmi_puts(const char *text) {
+    return qmi_printf("%s\n", text);
+}
+
+static int qmi_putchar(int character) {
+    return qmi_printf("%c", character);
+}
+
+#define printf qmi_printf
+#define puts qmi_puts
+#define putchar qmi_putchar
+
+struct qmi_header {
+    uint8_t type;
+    uint16_t transaction;
+    uint16_t message;
+    uint16_t length;
+} __attribute__((packed));
+
+struct qmi_client {
+    int fd;
+    uint32_t service;
+    uint32_t node;
+    uint32_t port;
+    uint16_t transaction;
+};
+
+static uint8_t provisioning_slot;
+static uint8_t provisioning_aid[32];
+static size_t provisioning_aid_length;
+static struct qmi_client retained_wds_client = { .fd = -1 };
+static uint32_t retained_wds_packet_data_handle;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+struct wds_continuity_guard {
+    int owner_fd;
+    uint32_t packet_data_handle;
+    struct expose_qmi_wds_continuity wire;
+    int armed;
+};
+
+static int retained_admin_wds_ipv4_fd = -1;
+static int retained_admin_wds_ipv6_fd = -1;
+static int retained_ims_wds_ipv4_fd = -1;
+static int retained_ims_wds_fd = -1;
+static volatile sig_atomic_t qmi_stop_requested;
+static struct wds_continuity_guard retained_wds_guard;
+
+static int prove_general_data_phase(const char *phase, int call_id_present,
+    uint8_t call_id);
+
+static void qmi_stop_handler(int signal_number) {
+    (void)signal_number;
+    qmi_stop_requested = 1;
+}
+
+static int qmi_install_stop_handlers(void) {
+    struct sigaction action;
+
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = qmi_stop_handler;
+    if (sigemptyset(&action.sa_mask) != 0 ||
+            sigaction(SIGTERM, &action, NULL) != 0 ||
+            sigaction(SIGINT, &action, NULL) != 0)
+        return -1;
+    return 0;
+}
+#endif
+static int retained_dpm_fd = -1;
+static int retained_wda_fd = -1;
+static struct qmi_client ipa_filter_client = { .fd = -1 };
+
+// These are the complete TLV bodies of the three service-49 message 0x0037
+// requests observed between stock IPA initialization and its mux-3 IPv4 WDS
+// client. They install the Q6-side default and bearer filters that connect the
+// AP IPA pipes to the modem data path; Linux rmnet setup alone cannot create
+// this state.
+// @ref LLP 0157#17-cellular-data — native data must reproduce the stock IPA
+// extended-filter handoff without importing IPACM or another Android daemon.
+static const char stock_ipa_default_filter_hex[] =
+    "10b502040200000002800000010600000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000103000000010c00000001ff0000000000000001020000000800000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000118ffc00000000000000000000000000000fec0000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000001"
+    "0c00000001ff000000000000000102000000080000000000000000000000000000000000000000000000000000000000"
+    "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000118ffc00000"
+    "000000000000000000000000fe8000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000000000000000000000000000000000000000000003000000010c00000001ff00000000000000010200000008"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000000000000000000000000000000000000000000118ff000000000000000000000000000000ff000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000003000000010c00000001ff0000000000000001";
+
+static const char stock_ipa_bearer_filter_hex[] =
+    "100f04060100000020000000000000000000000000000000000110ffffffffffffffff00000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000003000000010c00000001ff0000000000000001010000002000000000000000000000"
+    "0000000000000110000000f0000000e00000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000001"
+    "0c00000001ff000000000000000102000000028000000106000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000000000000000000000000000000000000000000103000000010c00000001ff00000000000000010200000008"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000000000000000000000000000000000000000000118ffc00000000000000000000000000000fec00000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000003000000010c00000001ff0000000000000001020000000800000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000118ffc00000000000000000000000000000fe80000000000000000000000000000000000000000000000000"
+    "0000000000000000000000000000000000000000000000000000000000000000000003000000010c00000001ff000000"
+    "000000000102000000080000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "0000000000000000000000000000000000000000000000000000000000000000000118ff000000000000000000000000"
+    "000000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000000000000000000000000003000000010c00000001ff0000000000000001";
+
+#define CELLULAR_BASE_INTERFACE "rmnet_ipa0"
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+#define CELLULAR_DATA_INTERFACE EXPOSE_RUNG17B_INTERNET_WDS_INTERFACE
+#define CELLULAR_IMS_INTERFACE EXPOSE_RUNG17B_IMS_WDS_INTERFACE
+#define EXPOSE_QMI_INTERNET_WDS_BINDING EXPOSE_RUNG17B_INTERNET_WDS_BINDING
+#define EXPOSE_QMI_INTERNET_WDS_MUX EXPOSE_RUNG17B_INTERNET_WDS_MUX
+#define EXPOSE_QMI_INTERNET_WDS_FAMILY EXPOSE_RUNG17B_INTERNET_WDS_FAMILY
+#define EXPOSE_QMI_INTERNET_WDS_PROFILE EXPOSE_RUNG17B_INTERNET_WDS_PROFILE
+#define EXPOSE_QMI_INTERNET_WDS_APN EXPOSE_RUNG17B_INTERNET_WDS_APN
+#define EXPOSE_QMI_PROVISIONED_BINDING EXPOSE_RUNG17B_QMI_VOICE_BINDING
+#if EXPOSE_RUNG17B_QMI_VOICE_BINDING != 1 || \
+        EXPOSE_RUNG17B_QMI_NAS_BINDING != 1 || \
+        EXPOSE_RUNG17B_QMI_DSD_BINDING != 1 || \
+        EXPOSE_RUNG17B_QMI_IMSS_BINDING != 1 || \
+        EXPOSE_RUNG17B_QMI_IMSA_BINDING != 1
+#error "the current native call topology supports only an explicitly attested binding-1 tuple"
+#endif
+_Static_assert(EXPOSE_RUNG17B_TARGET_CALL_READY == 1,
+    "a call build requires a call-ready target contract");
+_Static_assert(EXPOSE_RUNG17B_UIM_PHYSICAL_SLOT == 2,
+    "the current UIM parser/activation topology supports physical slot 2 only");
+_Static_assert(EXPOSE_RUNG17B_UIM_SESSION_TYPE == 2,
+    "the current UIM activation topology supports secondary GW provisioning only");
+_Static_assert(EXPOSE_RUNG17B_UIM_APPLICATION_TYPE == 2,
+    "the current UIM activation topology supports an attested USIM application only");
+_Static_assert(EXPOSE_RUNG17B_IMSA_REGISTRATION == 2 &&
+    EXPOSE_RUNG17B_IMSA_REGISTRATION_TECHNOLOGY == 1 &&
+    EXPOSE_RUNG17B_IMSA_VOICE_SERVICE == 2 &&
+    EXPOSE_RUNG17B_IMSA_VOICE_TECHNOLOGY == 1,
+    "the current IMSA readiness parser supports registered/available WWAN only");
+_Static_assert(EXPOSE_RUNG17B_ADMIN_WDS_BINDING == 0xff &&
+    EXPOSE_RUNG17B_ADMIN_WDS_MUX == 1 &&
+    EXPOSE_RUNG17B_ADMIN_WDS_FAMILY == 6 &&
+    EXPOSE_RUNG17B_ADMIN_WDS_EXTENDED_TECHNOLOGY == 0x8888 &&
+    EXPOSE_RUNG17B_ADMIN_WDS_CALL_TYPE == 1,
+    "the current native Verizon administration PDN tuple is fixed by trace evidence");
+_Static_assert(EXPOSE_RUNG17B_IMS_WDS_BINDING == 2 &&
+    EXPOSE_RUNG17B_IMS_WDS_QOS_BINDING == 2 &&
+    EXPOSE_RUNG17B_IMS_WDS_MUX == 2 &&
+    EXPOSE_RUNG17B_IMS_WDS_FAMILY == 6 &&
+    EXPOSE_RUNG17B_IMS_WDS_PROFILE_3GPP == 1 &&
+    EXPOSE_RUNG17B_IMS_WDS_PROFILE_3GPP2 == 0xff &&
+    EXPOSE_RUNG17B_IMS_WDS_CALL_TYPE == 1 &&
+    EXPOSE_RUNG17B_IMS_WDS_ROUTE == 2,
+    "the current native Verizon IMS PDN tuple is fixed by trace evidence");
+_Static_assert(EXPOSE_RUNG17B_INTERNET_WDS_BINDING == 2 &&
+    EXPOSE_RUNG17B_INTERNET_WDS_MUX == 3 &&
+    EXPOSE_RUNG17B_INTERNET_WDS_FAMILY == 4 &&
+    EXPOSE_RUNG17B_INTERNET_WDS_PROFILE == 1,
+    "the current native Internet PDN tuple is fixed by trace evidence");
+#else
+#define CELLULAR_DATA_INTERFACE "rmnet_data2"
+#define CELLULAR_IMS_INTERFACE "rmnet_data1"
+#define EXPOSE_QMI_INTERNET_WDS_BINDING 2u
+#define EXPOSE_QMI_INTERNET_WDS_MUX 3u
+#define EXPOSE_QMI_INTERNET_WDS_FAMILY 4u
+#define EXPOSE_QMI_INTERNET_WDS_PROFILE 1u
+#define EXPOSE_QMI_INTERNET_WDS_APN "VZWINTERNET"
+#define EXPOSE_QMI_PROVISIONED_BINDING 1u
+#endif
+#define CELLULAR_NETWORK_PATH "/tmp/expose-control/rung17-cellular-network.txt"
+#define CELLULAR_UI_PROOF_PATH "/tmp/expose-control/rung17-cellular-fetch-input-proof.txt"
+
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+static int validate_compiled_call_target(void) {
+    int valid =
+        strcmp(EXPOSE_RUNG17B_TARGET_PRODUCT, "FroggerPro") == 0 &&
+        strcmp(EXPOSE_RUNG17B_TARGET_MODEL, "A069P") == 0 &&
+        strcmp(EXPOSE_RUNG17B_CARRIER_PLMN, "311480") == 0 &&
+        strcmp(EXPOSE_RUNG17B_CARRIER_LABEL, "Verizon") == 0 &&
+        strcmp(EXPOSE_RUNG17B_ADMIN_WDS_APN, "VZWADMIN") == 0 &&
+        strcmp(EXPOSE_RUNG17B_IMS_WDS_INTERFACE, "rmnet_data1") == 0 &&
+        strcmp(EXPOSE_RUNG17B_IMS_WDS_APN_TLV_POLICY, "absent") == 0 &&
+        strcmp(EXPOSE_RUNG17B_IMS_WDS_EXPECTED_APN, "VZWIMS") == 0 &&
+        strcmp(EXPOSE_RUNG17B_INTERNET_WDS_INTERFACE, "rmnet_data2") == 0 &&
+        strcmp(EXPOSE_RUNG17B_INTERNET_WDS_APN, "VZWINTERNET") == 0;
+
+    printf("rung17b_target component=qmi topology_supported=%d identity_runtime_check=pending\n",
+        valid);
+    return valid ? 0 : 1;
+}
+#endif
+
+#define RMNET_IOCTL_EXTENDED 0x000089fdUL
+#define RMNET_IOCTL_EXTENDED_V2 0x000089feUL
+#define RMNET_IOCTL_GET_SUPPORTED_FEATURES 0x0000U
+#define RMNET_IOCTL_SET_MRU 0x0001U
+#define RMNET_IOCTL_GET_EPID 0x0003U
+#define RMNET_IOCTL_ADD_MUX_CHANNEL 0x0005U
+#define RMNET_IOCTL_GET_EP_PAIR 0x0010U
+#define RMNET_IOCTL_GET_SG_SUPPORT 0x0017U
+#define RMNET_IOCTL_GET_EPID_LL 0x0021U
+#define RMNET_IOCTL_GET_EP_PAIR_LL 0x0022U
+#define RMNET_IOCTL_SET_EGRESS_DATA_FORMAT_V2 0x0000U
+#define RMNET_IOCTL_SET_INGRESS_DATA_FORMAT_V2 0x0001U
+
+#define RMNET_EGRESS_DEFAULT 0U
+#define RMNET_EGRESS_LOW_LAT_CTRL 1U
+#define RMNET_EGRESS_LOW_LAT_DATA 2U
+#define RMNET_INGRESS_COALS 0U
+#define RMNET_INGRESS_DEFAULT 1U
+#define RMNET_INGRESS_LOW_LAT_CTRL 2U
+#define RMNET_INGRESS_LOW_LAT_DATA 3U
+#define IPA_PIPE_SETUP_FAILURE 1U
+
+struct rmnet_ioctl_extended {
+    uint32_t extended_ioctl;
+    union {
+        uint32_t data;
+        int8_t if_name[IFNAMSIZ];
+        struct {
+            uint32_t mux_id;
+            int8_t vchannel_name[IFNAMSIZ];
+        } rmnet_mux_val;
+        struct {
+            uint32_t consumer_pipe_num;
+            uint32_t producer_pipe_num;
+        } ipa_ep_pair;
+        struct {
+            uint32_t reserved;
+            uint32_t agg_size;
+            uint32_t agg_count;
+        } ingress_format;
+    } value;
+};
+
+struct rmnet_egress_param {
+    uint32_t egress_ep_type;
+    uint32_t pipe_setup_status;
+    uint32_t cs_offload_en;
+    uint32_t aggr_en;
+    uint32_t ulso_en;
+    uint32_t ipid_min_max_idx;
+    uint32_t int_modt;
+    uint32_t int_modc;
+};
+
+struct rmnet_ingress_param {
+    uint32_t ingress_ep_type;
+    uint32_t pipe_setup_status;
+    uint32_t cs_offload_en;
+    uint32_t buff_size;
+    uint32_t agg_byte_limit;
+    uint32_t agg_time_limit;
+    uint32_t agg_pkt_limit;
+    uint32_t int_modt;
+    uint32_t int_modc;
+    uint32_t padding;
+};
+
+struct rmnet_format_v2 {
+    uint64_t param_ptr;
+    uint32_t param_size;
+    uint32_t number_of_eps;
+};
+
+struct rmnet_ioctl_extended_v2 {
+    uint64_t ioctl_ptr;
+    uint32_t ioctl_data_size;
+    uint32_t extended_v2_ioctl_type;
+};
+
+struct wds_ipv4_settings {
+    uint32_t address;
+    uint32_t gateway;
+    uint32_t netmask;
+    uint32_t dns_primary;
+    uint32_t dns_secondary;
+    uint32_t mtu;
+    unsigned int present;
+};
+
+static struct wds_ipv4_settings wds_ipv4;
+
+struct wds_ipv6_settings {
+    struct in6_addr address;
+    struct in6_addr gateway;
+    struct in6_addr dns_primary;
+    struct in6_addr dns_secondary;
+    uint8_t prefix_length;
+    uint8_t gateway_prefix_length;
+    uint32_t mtu;
+    unsigned int present;
+};
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static struct wds_ipv6_settings wds_ipv6;
+#endif
+
+static uint16_t get_le16(const void *ptr) {
+    const uint8_t *p = ptr;
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static uint32_t get_le32(const void *ptr) {
+    const uint8_t *p = ptr;
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+        ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+#endif
+
+static void put_le16(void *ptr, uint16_t value) {
+    uint8_t *p = ptr;
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)(value >> 8);
+}
+
+static void put_le32(void *ptr, uint32_t value) {
+    uint8_t *p = ptr;
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)(value >> 8);
+    p[2] = (uint8_t)(value >> 16);
+    p[3] = (uint8_t)(value >> 24);
+}
+
+static void put_le64(void *ptr, uint64_t value) {
+    uint8_t *p = ptr;
+    unsigned int byte;
+
+    for (byte = 0; byte < 8; byte++)
+        p[byte] = (uint8_t)(value >> (byte * 8));
+}
+
+static int run_syshealth_server(void) {
+    struct sockaddr_qrtr local;
+    struct sockaddr_qrtr control;
+    struct qrtr_ctrl_pkt publish;
+    socklen_t local_length = sizeof(local);
+    struct timeval timeout = { .tv_sec = 30, .tv_usec = 0 };
+    uint8_t request[256];
+    uint8_t response[14];
+    int fd;
+    unsigned int handled = 0;
+    unsigned int idle = 0;
+
+    fd = socket(AF_QIPCRTR, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0 || setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+            sizeof(timeout)) != 0) {
+        printf("syshealth result=socket-failed errno=%d\n", errno);
+        if (fd >= 0) close(fd);
+        return 1;
+    }
+    memset(&local, 0, sizeof(local));
+    if (getsockname(fd, (struct sockaddr *)&local, &local_length) != 0) {
+        printf("syshealth result=getname-failed errno=%d\n", errno);
+        close(fd);
+        return 1;
+    }
+    memset(&publish, 0, sizeof(publish));
+    publish.cmd = htole32(QRTR_TYPE_NEW_SERVER);
+    publish.server.service = htole32(60);
+    publish.server.instance = htole32(1);
+    memset(&control, 0, sizeof(control));
+    control.sq_family = AF_QIPCRTR;
+    control.sq_node = local.sq_node;
+    control.sq_port = QRTR_PORT_CTRL;
+    if (sendto(fd, &publish, sizeof(publish), 0,
+            (struct sockaddr *)&control, sizeof(control)) !=
+            (ssize_t)sizeof(publish)) {
+        printf("syshealth result=publish-failed errno=%d\n", errno);
+        close(fd);
+        return 1;
+    }
+    printf("syshealth result=published service=60 version=1 instance=0 node=%u port=%u\n",
+        local.sq_node, local.sq_port);
+
+    while (idle < 3 && handled < 8) {
+        struct sockaddr_qrtr remote;
+        socklen_t remote_length = sizeof(remote);
+        ssize_t length;
+        uint16_t message;
+
+        memset(&remote, 0, sizeof(remote));
+        length = recvfrom(fd, request, sizeof(request), 0,
+            (struct sockaddr *)&remote, &remote_length);
+        if (length < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                idle++;
+                continue;
+            }
+            if (errno == EINTR) continue;
+            printf("syshealth result=receive-failed errno=%d handled=%u\n",
+                errno, handled);
+            close(fd);
+            return 1;
+        }
+        if ((size_t)length < sizeof(struct qmi_header) || request[0] != 0)
+            continue;
+        message = get_le16(request + 3);
+        memset(response, 0, sizeof(response));
+        response[0] = 2;
+        memcpy(response + 1, request + 1, 4);
+        put_le16(response + 5, 7);
+        response[7] = 2;
+        put_le16(response + 8, 4);
+        put_le16(response + 10, 0);
+        put_le16(response + 12, 0);
+        if (sendto(fd, response, sizeof(response), 0,
+                (struct sockaddr *)&remote, sizeof(remote)) !=
+                (ssize_t)sizeof(response)) {
+            printf("syshealth message=0x%04x request_bytes=%zd result=reply-failed errno=%d\n",
+                message, length, errno);
+            continue;
+        }
+        handled++;
+        idle = 0;
+        printf("syshealth message=0x%04x request_bytes=%zd result=acknowledged node=%u port=%u handled=%u\n",
+            message, length, remote.sq_node, remote.sq_port, handled);
+    }
+    printf("syshealth result=done handled=%u idle=%u\n", handled, idle);
+    close(fd);
+    return 0;
+}
+
+static int start_syshealth_server(void) {
+    pid_t pid = fork();
+
+    if (pid < 0) {
+        printf("syshealth result=fork-failed errno=%d\n", errno);
+        return 1;
+    }
+    if (pid == 0) {
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1)
+            _exit(126);
+        _exit(run_syshealth_server());
+    }
+    printf("syshealth result=launched pid=%d\n", (int)pid);
+    return 0;
+}
+
+static int set_timeout(int fd, int seconds) {
+    struct timeval timeout = { .tv_sec = seconds, .tv_usec = 0 };
+    return setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+        sizeof(timeout));
+}
+
+static int lookup_service(uint32_t service, uint32_t *node,
+        uint32_t *port) {
+    struct qrtr_ctrl_pkt request;
+    struct qrtr_ctrl_pkt response;
+    struct sockaddr_qrtr local;
+    struct sockaddr_qrtr control;
+    socklen_t local_len = sizeof(local);
+    int fd;
+    int count;
+
+    fd = socket(AF_QIPCRTR, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0 || set_timeout(fd, 3) != 0) {
+        if (fd >= 0) close(fd);
+        return -1;
+    }
+    memset(&local, 0, sizeof(local));
+    if (getsockname(fd, (struct sockaddr *)&local, &local_len) != 0) {
+        close(fd);
+        return -1;
+    }
+    memset(&request, 0, sizeof(request));
+    request.cmd = htole32(QRTR_TYPE_NEW_LOOKUP);
+    request.server.service = htole32(service);
+    memset(&control, 0, sizeof(control));
+    control.sq_family = AF_QIPCRTR;
+    control.sq_node = local.sq_node;
+    control.sq_port = QRTR_PORT_CTRL;
+    if (sendto(fd, &request, sizeof(request), 0,
+            (struct sockaddr *)&control, sizeof(control)) < 0) {
+        close(fd);
+        return -1;
+    }
+
+    for (count = 0; count < 256; count++) {
+        ssize_t length = recv(fd, &response, sizeof(response), 0);
+        uint32_t found_service;
+
+        if (length < 0) break;
+        if ((size_t)length < sizeof(response) ||
+                le32toh(response.cmd) != QRTR_TYPE_NEW_SERVER) continue;
+        found_service = le32toh(response.server.service);
+        if (found_service == 0) break;
+        if (found_service != service) continue;
+        *node = le32toh(response.server.node);
+        *port = le32toh(response.server.port);
+        close(fd);
+        return 0;
+    }
+    close(fd);
+    return -1;
+}
+
+static int client_open(struct qmi_client *client, uint32_t service) {
+    unsigned int attempt;
+
+    memset(client, 0, sizeof(*client));
+    client->fd = -1;
+    client->service = service;
+    // MSS publishes QRTR services asynchronously. Stock qcrild already has a
+    // service notifier active when DMS appears; make the standalone client
+    // wait at the same boundary so it observes the initial mode-5 transition
+    // instead of either failing early or arriving after mode 3 settles.
+    // @ref LLP 0157#17-cellular-data — operating-mode setup must begin at the
+    // first DMS publication during the bounded native modem bootstrap.
+    for (attempt = 0; attempt < 150; attempt++) {
+        if (lookup_service(service, &client->node, &client->port) == 0)
+            break;
+        usleep(100000);
+    }
+    if (attempt == 150) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    client->fd = socket(AF_QIPCRTR, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (client->fd < 0 || set_timeout(client->fd, 30) != 0) {
+        if (client->fd >= 0) close(client->fd);
+        client->fd = -1;
+        return -1;
+    }
+    client->transaction = 1;
+    printf("qmi_service service=%u node=%u port=%u\n", service,
+        client->node, client->port);
+    return 0;
+}
+
+static int append_tlv(uint8_t *message, size_t capacity, size_t *length,
+        uint8_t type, const void *value, uint16_t value_length) {
+    if (*length + 3u + value_length > capacity) return -1;
+    message[(*length)++] = type;
+    put_le16(message + *length, value_length);
+    *length += 2;
+    memcpy(message + *length, value, value_length);
+    *length += value_length;
+    return 0;
+}
+
+typedef int (*qmi_indication_fn)(uint16_t message_id, const uint8_t *packet,
+    size_t packet_length, void *opaque);
+
+static int64_t monotonic_milliseconds(void) {
+    struct timespec now;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return -1;
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+static int qmi_request_observed(struct qmi_client *client,
+        uint16_t message_id,
+        const uint8_t *tlvs, size_t tlv_length, uint8_t *response,
+        size_t response_capacity, size_t *response_length,
+        unsigned int timeout_ms, qmi_indication_fn indication_fn,
+        void *indication_opaque) {
+    uint8_t request[2048];
+    uint8_t packet[8192];
+    struct qmi_header *header = (struct qmi_header *)request;
+    struct sockaddr_qrtr remote;
+    size_t request_length = sizeof(*header) + tlv_length;
+    uint16_t transaction;
+    int64_t deadline;
+    ssize_t sent;
+
+    if (request_length > sizeof(request) || response == NULL ||
+            response_length == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    memset(header, 0, sizeof(*header));
+    header->type = 0;
+    transaction = client->transaction++;
+    put_le16(&header->transaction, transaction);
+    put_le16(&header->message, message_id);
+    put_le16(&header->length, (uint16_t)tlv_length);
+    if (tlv_length != 0)
+        memcpy(request + sizeof(*header), tlvs, tlv_length);
+    memset(&remote, 0, sizeof(remote));
+    remote.sq_family = AF_QIPCRTR;
+    remote.sq_node = client->node;
+    remote.sq_port = client->port;
+    sent = sendto(client->fd, request, request_length, 0,
+        (struct sockaddr *)&remote, sizeof(remote));
+    if (sent != (ssize_t)request_length) {
+        if (sent >= 0) errno = EIO;
+        return -1;
+    }
+    deadline = monotonic_milliseconds();
+    if (deadline < 0) return -1;
+    deadline += timeout_ms;
+
+    for (;;) {
+        struct pollfd pollfd = { .fd = client->fd, .events = POLLIN };
+        struct sockaddr_qrtr sender;
+        socklen_t sender_length = sizeof(sender);
+        struct qmi_header *reply;
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        int ready;
+        ssize_t length;
+
+        if (now < 0) return -1;
+        remaining = deadline - now;
+        if (remaining <= 0) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
+        ready = poll(&pollfd, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR) {
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+                if (qmi_stop_requested) {
+                    errno = ECANCELED;
+                    return -1;
+                }
+#endif
+                continue;
+            }
+            return -1;
+        }
+        if (ready == 0) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+            errno = EIO;
+            return -1;
+        }
+        if ((pollfd.revents & POLLIN) == 0) continue;
+
+        memset(&sender, 0, sizeof(sender));
+        length = recvfrom(client->fd, packet, sizeof(packet), MSG_TRUNC,
+            (struct sockaddr *)&sender, &sender_length);
+        if (length < 0) {
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+                continue;
+            return -1;
+        }
+        if (sender_length < sizeof(sender) ||
+                sender.sq_family != AF_QIPCRTR ||
+                sender.sq_node != client->node ||
+                sender.sq_port != client->port)
+            continue;
+        if ((size_t)length > sizeof(packet)) {
+            errno = EMSGSIZE;
+            return -1;
+        }
+        if (expose_qmi_wire_validate(packet, (size_t)length) != 0) {
+            errno = EPROTO;
+            return -1;
+        }
+        reply = (struct qmi_header *)packet;
+        if (reply->type == 4) {
+            if (indication_fn != NULL && indication_fn(
+                    get_le16(&reply->message), packet, (size_t)length,
+                    indication_opaque) != 0) {
+                errno = EPROTO;
+                return -1;
+            }
+            continue;
+        }
+        if (reply->type != 2) continue;
+        if (get_le16(&reply->transaction) != transaction) continue;
+        if (get_le16(&reply->message) != message_id) {
+            errno = EPROTO;
+            return -1;
+        }
+        if ((size_t)length > response_capacity) {
+            errno = EMSGSIZE;
+            return -1;
+        }
+        memcpy(response, packet, (size_t)length);
+        *response_length = (size_t)length;
+        return 0;
+    }
+}
+
+static int qmi_request(struct qmi_client *client, uint16_t message_id,
+        const uint8_t *tlvs, size_t tlv_length, uint8_t *response,
+        size_t response_capacity, size_t *response_length) {
+    return qmi_request_observed(client, message_id, tlvs, tlv_length,
+        response, response_capacity, response_length, 30000, NULL, NULL);
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int qmi_send_request_nowait(struct qmi_client *client,
+        uint16_t message_id, const uint8_t *tlvs, size_t tlv_length) {
+    uint8_t request[2048];
+    struct qmi_header *header = (struct qmi_header *)request;
+    struct sockaddr_qrtr remote;
+    size_t request_length = sizeof(*header) + tlv_length;
+
+    if (request_length > sizeof(request)) {
+        errno = EMSGSIZE;
+        return -1;
+    }
+    memset(header, 0, sizeof(*header));
+    header->type = 0;
+    put_le16(&header->transaction, client->transaction++);
+    put_le16(&header->message, message_id);
+    put_le16(&header->length, (uint16_t)tlv_length);
+    if (tlv_length != 0)
+        memcpy(request + sizeof(*header), tlvs, tlv_length);
+    memset(&remote, 0, sizeof(remote));
+    remote.sq_family = AF_QIPCRTR;
+    remote.sq_node = client->node;
+    remote.sq_port = client->port;
+    {
+        ssize_t sent = sendto(client->fd, request, request_length, 0,
+            (struct sockaddr *)&remote, sizeof(remote));
+
+        if (sent == (ssize_t)request_length) return 0;
+        if (sent >= 0) errno = EIO;
+        return -1;
+    }
+}
+#endif
+
+static int qmi_wait_indication(struct qmi_client *client, uint16_t message_id,
+        uint8_t *indication, size_t indication_capacity,
+        size_t *indication_length) {
+    uint8_t packet[8192];
+    int64_t deadline = monotonic_milliseconds();
+
+    if (deadline < 0) return -1;
+    deadline += 8000;
+    for (;;) {
+        struct pollfd pollfd = { .fd = client->fd, .events = POLLIN };
+        struct sockaddr_qrtr sender;
+        socklen_t sender_length = sizeof(sender);
+        struct qmi_header *header;
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        ssize_t length;
+        int ready;
+
+        if (now < 0) return -1;
+        remaining = deadline - now;
+        if (remaining <= 0) break;
+        ready = poll(&pollfd, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (ready == 0) break;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+            errno = EIO;
+            return -1;
+        }
+        if ((pollfd.revents & POLLIN) == 0) continue;
+        memset(&sender, 0, sizeof(sender));
+        length = recvfrom(client->fd, packet, sizeof(packet), MSG_TRUNC,
+            (struct sockaddr *)&sender, &sender_length);
+        if (length < 0) {
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+                continue;
+            return -1;
+        }
+        if (sender_length < sizeof(sender) ||
+                sender.sq_family != AF_QIPCRTR ||
+                sender.sq_node != client->node ||
+                sender.sq_port != client->port)
+            continue;
+        if ((size_t)length > sizeof(packet) ||
+                expose_qmi_wire_validate(packet, (size_t)length) != 0) {
+            errno = EPROTO;
+            return -1;
+        }
+        header = (struct qmi_header *)packet;
+        if (header->type != 4 || get_le16(&header->message) != message_id)
+            continue;
+        if ((size_t)length > indication_capacity) {
+            errno = EMSGSIZE;
+            return -1;
+        }
+        memcpy(indication, packet, (size_t)length);
+        *indication_length = (size_t)length;
+        return 0;
+    }
+    errno = ETIMEDOUT;
+    return -1;
+}
+
+static int response_result(const uint8_t *response, size_t length,
+        uint16_t *error) {
+    size_t offset = sizeof(struct qmi_header);
+    uint16_t result = 0xffff;
+    unsigned int seen = 0;
+
+    *error = 0xffff;
+    if (expose_qmi_wire_validate(response, length) != 0) return -1;
+    while (offset < length) {
+        uint8_t type = response[offset++];
+        uint16_t tlv_length = get_le16(response + offset);
+        offset += 2;
+        if (type == 0x02) {
+            if (tlv_length != 4 || seen != 0) return -1;
+            result = get_le16(response + offset);
+            *error = get_le16(response + offset + 2);
+            seen++;
+        }
+        offset += tlv_length;
+    }
+    if (seen != 1) return -1;
+    if (result == 0 && *error == 0) return 0;
+    return result != 0 ? 1 : -1;
+}
+
+static void print_hex(const char *label, const uint8_t *data, size_t length) {
+    size_t i;
+    printf("%s len=%zu hex=", label, length);
+    for (i = 0; i < length && i < 512; i++) printf("%02x", data[i]);
+    if (length > 512) printf("...");
+    putchar('\n');
+}
+
+static int hex_nibble(char digit) {
+    if (digit >= '0' && digit <= '9') return digit - '0';
+    if (digit >= 'a' && digit <= 'f') return digit - 'a' + 10;
+    if (digit >= 'A' && digit <= 'F') return digit - 'A' + 10;
+    return -1;
+}
+
+static int decode_hex(const char *hex, uint8_t *output, size_t capacity,
+        size_t *output_length) {
+    size_t length = strlen(hex);
+    size_t i;
+
+    if ((length & 1u) != 0 || length / 2 > capacity) return -1;
+    for (i = 0; i < length; i += 2) {
+        int high = hex_nibble(hex[i]);
+        int low = hex_nibble(hex[i + 1]);
+        if (high < 0 || low < 0) return -1;
+        output[i / 2] = (uint8_t)((high << 4) | low);
+    }
+    *output_length = length / 2;
+    return 0;
+}
+
+static int run_ipa_filter_request(const char *phase, const char *hex) {
+    uint8_t request[1200];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    if (decode_hex(hex, request, sizeof(request), &request_length) != 0) {
+        printf("ipa_filter phase=%s decode_failed hex_bytes=%zu\n", phase,
+            strlen(hex));
+        return 1;
+    }
+    if (ipa_filter_client.fd < 0 &&
+            client_open(&ipa_filter_client, 49) != 0) {
+        printf("ipa_filter phase=%s lookup_failed errno=%d\n", phase, errno);
+        return 1;
+    }
+    if (qmi_request(&ipa_filter_client, 0x0037, request, request_length,
+            response, sizeof(response), &response_length) == 0)
+        result = response_result(response, response_length, &error);
+    printf("ipa_filter phase=%s request_bytes=%zu status=%d qmi_error=%u response_bytes=%zu errno=%d\n",
+        phase, request_length, result, error, response_length, errno);
+    if (response_length != 0)
+        print_hex("ipa_filter_response", response, response_length);
+    return result;
+}
+
+static int parse_nas(const uint8_t *response, size_t length) {
+    size_t offset = sizeof(struct qmi_header);
+    int registration = -1;
+    while (offset + 3 <= length) {
+        uint8_t type = response[offset++];
+        uint16_t tlv_length = get_le16(response + offset);
+        const uint8_t *value;
+        offset += 2;
+        if (offset + tlv_length > length) break;
+        value = response + offset;
+        if (type == 0x01 && tlv_length >= 5) {
+            unsigned int radio_count = value[4];
+            unsigned int radio = radio_count != 0 && tlv_length >= 6 ?
+                value[5] : 0;
+            printf("nas_serving registration=%u cs_attached=%u ps_attached=%u selected_network=%u radio=%u radio_count=%u\n",
+                value[0], value[1], value[2], value[3], radio,
+                radio_count);
+            registration = value[0];
+        } else if (type == 0x12 && tlv_length >= 4) {
+            uint16_t mcc = get_le16(value);
+            uint16_t mnc = get_le16(value + 2);
+            char description[96];
+            size_t text_offset = 4;
+            size_t text_length;
+            if (tlv_length > 4 && value[4] <= tlv_length - 5) {
+                text_offset = 5;
+                text_length = value[4];
+            } else {
+                text_length = tlv_length - 4;
+            }
+            if (text_length >= sizeof(description))
+                text_length = sizeof(description) - 1;
+            memcpy(description, value + text_offset, text_length);
+            description[text_length] = '\0';
+            printf("nas_plmn mcc=%u mnc=%u description=%s\n", mcc, mnc,
+                description);
+        }
+        offset += tlv_length;
+    }
+    return registration;
+}
+
+static int parse_dms_mode(const uint8_t *response, size_t response_length,
+        unsigned int *mode, unsigned int *offline_reason) {
+    size_t offset;
+
+    *mode = 0xff;
+    *offline_reason = 0;
+    for (offset = sizeof(struct qmi_header); offset + 3 <= response_length;) {
+        uint8_t type = response[offset++];
+        uint16_t tlv_length = get_le16(response + offset);
+        offset += 2;
+        if (offset + tlv_length > response_length) return -1;
+        if (type == 0x01 && tlv_length >= 1) *mode = response[offset];
+        else if (type == 0x10 && tlv_length >= 2)
+            *offline_reason = get_le16(response + offset);
+        offset += tlv_length;
+    }
+    return *mode == 0xff ? -1 : 0;
+}
+
+static int dms_checked_request(struct qmi_client *client, uint16_t message,
+        const uint8_t *request, size_t request_length, const char *phase,
+        uint8_t *response, size_t response_capacity,
+        size_t *response_length) {
+    uint16_t error = 0xffff;
+    int result;
+
+    if (qmi_request(client, message, request, request_length, response,
+            response_capacity, response_length) != 0) {
+        printf("dms_setup phase=%s message=0x%04x transport_failed errno=%d\n",
+            phase, message, errno);
+        return -1;
+    }
+    result = response_result(response, *response_length, &error);
+    printf("dms_setup phase=%s message=0x%04x status=%d qmi_error=%u bytes=%zu\n",
+        phase, message, result, error, *response_length);
+    if (message == 0x0020)
+        print_hex("dms_capabilities_response", response, *response_length);
+    return result;
+}
+
+static int run_dms_radio_sequence(int allow_offline_reset) {
+    struct qmi_client client;
+    struct qmi_client secondary = { .fd = -1 };
+    uint8_t response[1024];
+    static const uint8_t bind_primary[] = {
+        0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t bind_secondary[] = {
+        0x01, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t event_report[] = {
+        0x14, 0x01, 0x00, 0x01,
+        0x17, 0x01, 0x00, 0x01,
+        0x19, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t indication_register[] = {
+        0x12, 0x01, 0x00, 0x01,
+        0x17, 0x01, 0x00, 0x01,
+        0x18, 0x01, 0x00, 0x01,
+        0x19, 0x01, 0x00, 0x01,
+        0x1a, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t ui_ready[] = {
+        0x10, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t client_version[] = {
+        0x11, 0x29, 0x00,
+        'E', 'l', 'i', 'z', 'a', '.', 'L', 'A', '.', '2', '.', '0', '.',
+        'r', '1', '-', '0', '0', '0', '8', '3', '-', 'S', 'T', 'D', '.',
+        'P', 'R', 'O', 'D', '-', '1', '.', '1', '4', '1', '2', '6', '6',
+        '.', '1',
+    };
+    static const uint8_t boot_client_version[] = {
+        0x13, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t low_power[] = {
+        0x01, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t online[] = {
+        0x01, 0x01, 0x00, 0x00,
+    };
+    static const uint8_t reset[] = {
+        0x01, 0x01, 0x00, 0x04,
+    };
+    static const uint8_t transition_begin[] = {
+        0x10, 0x01, 0x00, 0x00,
+    };
+    static const uint8_t transition_done[] = {
+        0x10, 0x01, 0x00, 0x01,
+    };
+    size_t response_length = 0;
+    unsigned int mode = 0xff;
+    unsigned int offline_reason = 0;
+    int result;
+
+    // @ref LLP 0157#17-cellular-data — stock opens a short nicmd DMS client,
+    // then fully initializes subscription value 1 and changes operating mode
+    // before opening the subscription-value-2 client. Each client gets its own
+    // QRTR socket and transaction sequence, matching those observed boundaries.
+    if (client_open(&secondary, 2) != 0) {
+        printf("dms_result boot-client-lookup-failed errno=%d\n", errno);
+        return -1;
+    }
+    result = dms_checked_request(&secondary, 0x0069, boot_client_version,
+        sizeof(boot_client_version), "boot-client-version", response,
+        sizeof(response), &response_length);
+    close(secondary.fd);
+    if (result != 0) return result;
+
+    if (client_open(&client, 2) != 0) {
+        printf("dms_result lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // @ref LLP 0157#17-cellular-data — N-CLEAR stock performs these DMS
+    // registrations on one primary-bound client before changing operating
+    // mode. Error 60 is returned when only Bind Subscription is replayed.
+    if (dms_checked_request(&client, 0x0054, bind_primary,
+                sizeof(bind_primary), "bind-primary", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0001, event_report,
+                sizeof(event_report), "event-report", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0003, indication_register,
+                sizeof(indication_register), "indication-register", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0020, NULL, 0, "capabilities-before",
+                response, sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0063, NULL, 0, "prl-info", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x005e, ui_ready, sizeof(ui_ready),
+                "ui-ready", response, sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0020, NULL, 0, "capabilities-after",
+                response, sizeof(response), &response_length) != 0) {
+        close(client.fd);
+        return 1;
+    }
+    result = dms_checked_request(&client, 0x002d, NULL, 0, "mode-before",
+        response, sizeof(response), &response_length);
+    if (result != 0) {
+        close(client.fd);
+        return result;
+    }
+    parse_dms_mode(response, response_length, &mode, &offline_reason);
+    printf("dms_mode phase=before status=0 mode=%u offline_reason=%u\n",
+        mode, offline_reason);
+    print_hex("dms_mode_response", response, response_length);
+
+    if (mode == 0) {
+        goto secondary_setup;
+    }
+
+    // OFFLINE admits neither LOW_POWER nor ONLINE on this firmware. libqmi's
+    // own update flow exits OFFLINE through RESET; do that at most once now
+    // that the MSS cdev, native RMTFS/PDR/TFTP services, and kernel SSR bridge
+    // remain alive across a bounded modem restart. The caller reopens fresh
+    // DMS clients after service republish and never loops another reset.
+    // @ref LLP 0157#17-cellular-data — the supervised native modem graph may
+    // use the standard OFFLINE -> RESET recovery before stock's 5 -> 1 -> 0
+    // operating-mode sequence.
+    if (mode == 3 && allow_offline_reset) {
+        result = dms_checked_request(&client, 0x002e, reset, sizeof(reset),
+            "set-reset-from-offline", response, sizeof(response),
+            &response_length);
+        printf("dms_reset phase=offline result=%d republish_required=%d\n",
+            result, result == 0);
+        close(client.fd);
+        return result == 0 ? 2 : 1;
+    }
+
+    // @ref LLP 0157#17-cellular-data — stock stages the modem through low
+    // power before ONLINE once it is in the recoverable mode-5 state.
+
+    result = dms_checked_request(&client, 0x002e, low_power,
+        sizeof(low_power), "set-low-power", response, sizeof(response),
+        &response_length);
+    if (result != 0) {
+        // A minimal stage0 boot begins in OFFLINE (3), whereas stock's full
+        // service graph happens to reach SHUTTING_DOWN (5) before qcrild asks
+        // for LOW_POWER. Error 60 means only that 3 -> 1 is not admitted. Try
+        // the ordinary 3 -> ONLINE transition directly; registration and WDS
+        // remain gated below, so a rejection cannot reach bearer startup.
+        // @ref LLP 0157#17-cellular-data — the proof requires an online radio,
+        // but does not require reproducing Android's incidental intermediate.
+        result = dms_checked_request(&client, 0x002e, online, sizeof(online),
+            "set-online-direct", response, sizeof(response),
+            &response_length);
+        if (result == 0) {
+            sleep(3);
+            result = dms_checked_request(&client, 0x002d, NULL, 0,
+                "mode-online-direct", response, sizeof(response),
+                &response_length);
+            if (result == 0) {
+                parse_dms_mode(response, response_length, &mode,
+                    &offline_reason);
+                printf("dms_mode phase=online-direct status=0 mode=%u offline_reason=%u\n",
+                    mode, offline_reason);
+            }
+        }
+        if (result != 0 || mode != 0) {
+            close(client.fd);
+            return 1;
+        }
+        goto secondary_setup;
+    }
+    if (dms_checked_request(&client, 0x0021, NULL, 0, "manufacturer",
+                response, sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0069, client_version,
+                sizeof(client_version), "client-version", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x002d, NULL, 0, "mode-low-power",
+                response, sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x0064, transition_begin,
+                sizeof(transition_begin), "transition-begin", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&client, 0x002e, online, sizeof(online),
+                "set-online", response, sizeof(response),
+                &response_length) != 0) {
+        close(client.fd);
+        return 1;
+    }
+    sleep(3);
+    result = dms_checked_request(&client, 0x002d, NULL, 0, "mode-online",
+        response, sizeof(response), &response_length);
+    if (result == 0) {
+        parse_dms_mode(response, response_length, &mode, &offline_reason);
+        printf("dms_mode phase=online status=0 mode=%u offline_reason=%u\n",
+            mode, offline_reason);
+    }
+    if (result == 0)
+        result = dms_checked_request(&client, 0x0064, transition_done,
+            sizeof(transition_done), "transition-done", response,
+            sizeof(response), &response_length);
+    if (result != 0 || mode != 0) {
+        close(client.fd);
+        return 1;
+    }
+
+secondary_setup:
+    // Stock waits until the value-1 client has made the radio ONLINE before
+    // creating the value-2 client. Keep that global-mode boundary exact: an
+    // earlier value-2 UI-ready registration can otherwise change admission of
+    // the primary client's Set Operating Mode request.
+    // @ref LLP 0157#17-cellular-data — preserve N-CLEAR's observed DMS client
+    // ordering, including manufacturer before the secondary mode query.
+    if (client_open(&secondary, 2) != 0) {
+        printf("dms_result secondary-lookup-failed errno=%d\n", errno);
+        close(client.fd);
+        return -1;
+    }
+    if (dms_checked_request(&secondary, 0x0054, bind_secondary,
+                sizeof(bind_secondary), "secondary-bind", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x0001, event_report,
+                sizeof(event_report), "secondary-event-report", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x0003, indication_register,
+                sizeof(indication_register), "secondary-indication-register",
+                response, sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x0020, NULL, 0,
+                "secondary-capabilities-before", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x0063, NULL, 0,
+                "secondary-prl-info", response, sizeof(response),
+                &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x005e, ui_ready,
+                sizeof(ui_ready), "secondary-ui-ready", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x0020, NULL, 0,
+                "secondary-capabilities-after", response,
+                sizeof(response), &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x0021, NULL, 0,
+                "secondary-manufacturer", response, sizeof(response),
+                &response_length) != 0 ||
+            dms_checked_request(&secondary, 0x002d, NULL, 0,
+                "secondary-mode", response, sizeof(response),
+                &response_length) != 0) {
+        close(client.fd);
+        close(secondary.fd);
+        return 1;
+    }
+    parse_dms_mode(response, response_length, &mode, &offline_reason);
+    printf("dms_mode phase=secondary status=0 mode=%u offline_reason=%u\n",
+        mode, offline_reason);
+    result = dms_checked_request(&secondary, 0x0069, client_version,
+        sizeof(client_version), "secondary-client-version", response,
+        sizeof(response), &response_length);
+    close(client.fd);
+    close(secondary.fd);
+    return result == 0 && mode == 0 ? 0 : 1;
+}
+
+static int parse_uim_card_status(const uint8_t *response, size_t length) {
+    size_t offset = sizeof(struct qmi_header);
+
+    while (offset + 3 <= length) {
+        uint8_t type = response[offset++];
+        uint16_t tlv_length = get_le16(response + offset);
+        const uint8_t *value;
+        size_t pos;
+        unsigned int card_count;
+        unsigned int card;
+        offset += 2;
+        if (offset + tlv_length > length) return -1;
+        value = response + offset;
+        if (type != 0x10 || tlv_length < 9) {
+            offset += tlv_length;
+            continue;
+        }
+        card_count = value[8];
+        pos = 9;
+        printf("uim_cards count=%u gw_primary=0x%04x gw_secondary=0x%04x\n",
+            card_count, get_le16(value), get_le16(value + 4));
+        for (card = 0; card < card_count && pos + 6 <= tlv_length;
+                card++) {
+            unsigned int state = value[pos++];
+            unsigned int upin = value[pos++];
+            unsigned int apps;
+            unsigned int app;
+            pos += 3;
+            apps = value[pos++];
+            printf("uim_card index=%u state=%u upin=%u apps=%u\n", card,
+                state, upin, apps);
+            for (app = 0; app < apps && pos + 7 <= tlv_length; app++) {
+                unsigned int app_type = value[pos++];
+                unsigned int app_state = value[pos++];
+                unsigned int aid_length;
+                unsigned int pin1;
+                pos += 4;
+                aid_length = value[pos++];
+                if (pos + aid_length + 7 > tlv_length) return -1;
+                pos += aid_length;
+                pos++;
+                pin1 = value[pos++];
+                pos += 5;
+                printf("uim_app card=%u index=%u type=%u state=%u pin1=%u aid_bytes=%u\n",
+                    card, app, app_type, app_state, pin1, aid_length);
+                if (state == 1 &&
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+                        card + 1u == EXPOSE_RUNG17B_UIM_PHYSICAL_SLOT &&
+                        app_type == EXPOSE_RUNG17B_UIM_APPLICATION_TYPE &&
+#else
+                        (app_type == 1 || app_type == 2) &&
+#endif
+                        app_state == 7 && (pin1 == 2 || pin1 == 3)) {
+                    provisioning_slot = (uint8_t)(card + 1);
+                    provisioning_aid_length = aid_length;
+                    if (provisioning_aid_length > sizeof(provisioning_aid))
+                        provisioning_aid_length = sizeof(provisioning_aid);
+                    memcpy(provisioning_aid, value + pos - aid_length - 7,
+                        provisioning_aid_length);
+                    print_hex("uim_selected_aid", provisioning_aid,
+                        provisioning_aid_length);
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
+    return -1;
+}
+
+static int activate_uim_provisioning(void) {
+    struct qmi_client client;
+    uint8_t request[64];
+    uint8_t response[1024];
+    uint8_t session_change[2] = {
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+        EXPOSE_RUNG17B_UIM_SESSION_TYPE,
+#else
+        2,
+#endif
+        1,
+    };
+    uint8_t application[34];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    if (provisioning_slot == 0 || provisioning_aid_length == 0) {
+        puts("uim_provisioning result=no_ready_application");
+        return 1;
+    }
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+    if (provisioning_slot != EXPOSE_RUNG17B_UIM_PHYSICAL_SLOT) {
+        puts("uim_provisioning result=target_slot_mismatch");
+        return 1;
+    }
+#endif
+    if (client_open(&client, 11) != 0) {
+        printf("uim_provisioning lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    application[0] = provisioning_slot;
+    application[1] = (uint8_t)provisioning_aid_length;
+    memcpy(application + 2, provisioning_aid, provisioning_aid_length);
+    append_tlv(request, sizeof(request), &request_length, 0x01,
+        session_change, sizeof(session_change));
+    append_tlv(request, sizeof(request), &request_length, 0x10,
+        application, (uint16_t)(provisioning_aid_length + 2));
+    if (qmi_request(&client, 0x0038, request, request_length, response,
+            sizeof(response), &response_length) != 0) {
+        printf("uim_provisioning transport_failed errno=%d\n", errno);
+        close(client.fd);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("uim_provisioning session=secondary-gw slot=%u status=%d qmi_error=%u bytes=%zu\n",
+        provisioning_slot, result, error, response_length);
+    print_hex("uim_provisioning_response", response, response_length);
+    close(client.fd);
+    return result;
+}
+
+static int bootstrap_checked_request(struct qmi_client *client,
+        const char *domain, uint16_t message, const uint8_t *request,
+        size_t request_length) {
+    uint8_t response[1024];
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result;
+
+    if (qmi_request(client, message, request, request_length, response,
+            sizeof(response), &response_length) != 0) {
+        printf("bootstrap domain=%s message=0x%04x transport_failed errno=%d\n",
+            domain, message, errno);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("bootstrap domain=%s message=0x%04x status=%d qmi_error=%u bytes=%zu\n",
+        domain, message, result, error, response_length);
+    return result;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int bootstrap_expected_qmi_error(struct qmi_client *client,
+        const char *domain, uint16_t message, uint16_t expected_error) {
+    uint8_t response[1024];
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result;
+
+    if (qmi_request(client, message, NULL, 0, response, sizeof(response),
+            &response_length) != 0) {
+        printf("bootstrap domain=%s message=0x%04x transport_failed errno=%d\n",
+            domain, message, errno);
+        return 1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("bootstrap domain=%s message=0x%04x status=%s qmi_error=%u bytes=%zu\n",
+        domain, message,
+        result == 1 && error == expected_error ? "expected-failure" :
+            "unexpected-result",
+        error, response_length);
+    return result == 1 && error == expected_error ? 0 : 1;
+}
+#endif
+
+static int bootstrap_pdc(struct qmi_client *client, const char *domain) {
+    static const uint8_t enable_refresh[] = { 0x11, 0x01, 0x00, 0x01 };
+
+    if (client_open(client, 36) != 0) {
+        printf("bootstrap domain=pdc lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // Stock's first two PDC clients only register for refresh notification.
+    // @ref LLP 0157#17-cellular-data — replay only the non-mutating native
+    // registration that precedes stock's radio operating-mode transition.
+    return bootstrap_checked_request(client, domain, 0x0020,
+        enable_refresh, sizeof(enable_refresh));
+}
+
+struct pdc_qms_indication_snapshot {
+    uint16_t message_id;
+    uint8_t packet[1024];
+    size_t packet_length;
+    int available;
+};
+
+static int observe_pdc_qms_indication(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    struct pdc_qms_indication_snapshot *snapshot = opaque;
+
+    if (snapshot == NULL || message_id != snapshot->message_id) return 0;
+    if (snapshot->available || packet_length > sizeof(snapshot->packet))
+        return -1;
+    memcpy(snapshot->packet, packet, packet_length);
+    snapshot->packet_length = packet_length;
+    snapshot->available = 1;
+    return 0;
+}
+
+static int pdc_qms_exchange(struct qmi_client *client, const char *phase,
+        uint16_t message, const uint8_t *request, size_t request_length,
+        int expect_indication, uint8_t *completion,
+        size_t completion_capacity, size_t *completion_length) {
+    struct pdc_qms_indication_snapshot observed = {
+        .message_id = message,
+    };
+    struct expose_qmi_pdc_result response_result_fields;
+    uint8_t response[1024];
+    uint8_t indication[1024];
+    size_t response_length = 0;
+    size_t indication_length = 0;
+    uint16_t indication_result = UINT16_MAX;
+
+    if (expect_indication && (completion == NULL ||
+            completion_length == NULL || completion_capacity == 0u)) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    /* PDC QMS may publish the operation indication before its matching
+     * response. Observe it while waiting for the transaction-bound response
+     * so the shared QRTR socket cannot silently discard the only completion
+     * event.
+     * @ref LLP 0157#17b-phone-call — the IMS bootstrap preceding a native
+     * call must remain ordered and fail closed across interleaved QMI traffic. */
+    if (qmi_request_observed(client, message, request, request_length,
+            response, sizeof(response), &response_length, 30000,
+            expect_indication ? observe_pdc_qms_indication : NULL,
+            expect_indication ? &observed : NULL) != 0) {
+        printf("pdc_qms phase=%s message=0x%04x transport_failed errno=%d\n",
+            phase, message, errno);
+        return -1;
+    }
+    if (expose_qmi_pdc_parse_response_result(response, response_length,
+            message, &response_result_fields) != 0) {
+        printf("pdc_qms phase=%s message=0x%04x response=malformed bytes=%zu\n",
+            phase, message, response_length);
+        return -1;
+    }
+    printf("pdc_qms phase=%s message=0x%04x status=%d qmi_error=%u bytes=%zu\n",
+        phase, message, response_result_fields.result == 0u ? 0 : 1,
+        response_result_fields.error, response_length);
+    if (!expose_qmi_pdc_result_is_success(&response_result_fields)) return 1;
+    if (!expect_indication) return 0;
+    if (observed.available) {
+        memcpy(indication, observed.packet, observed.packet_length);
+        indication_length = observed.packet_length;
+    } else if (qmi_wait_indication(client, message, indication,
+            sizeof(indication), &indication_length) != 0) {
+        printf("pdc_qms phase=%s indication=0x%04x wait_failed errno=%d\n",
+            phase, message, errno);
+        return -1;
+    }
+    if (expose_qmi_pdc_parse_indication_result(indication,
+            indication_length, message, &indication_result) != 0) {
+        printf("pdc_qms phase=%s indication=0x%04x status=malformed bytes=%zu\n",
+            phase, message, indication_length);
+        return -1;
+    }
+    printf("pdc_qms phase=%s indication=0x%04x result=%u bytes=%zu\n",
+        phase, message, indication_result, indication_length);
+    if (indication_result != 0u) return 1;
+    if (indication_length > completion_capacity) {
+        errno = EMSGSIZE;
+        return -1;
+    }
+    memcpy(completion, indication, indication_length);
+    *completion_length = indication_length;
+    return 0;
+}
+
+#ifndef EXPOSE_RUNG17B_PDC_TARGET_SELECTOR
+#define EXPOSE_RUNG17B_PDC_TARGET_SELECTOR (-1)
+#endif
+
+#if EXPOSE_RUNG17B_PDC_TARGET_SELECTOR < -1 || \
+        EXPOSE_RUNG17B_PDC_TARGET_SELECTOR > 2
+#error "EXPOSE_RUNG17B_PDC_TARGET_SELECTOR must be -1 or an attested selector 0..2"
+#endif
+
+static int bootstrap_pdc_qms_selector(uint32_t selector,
+        int target_required) {
+    struct expose_qmi_pdc_selected_config selected;
+    struct qmi_client query = { .fd = -1 };
+    uint8_t request[3u + 5u + EXPOSE_QMI_PDC_MAX_CONFIG_ID];
+    uint8_t indication[1024];
+    size_t request_length = 0;
+    size_t indication_length = 0;
+    char phase[48];
+    int result = 0;
+
+    /* PDC 0x22 has no request token that is echoed by its indication. Use a
+     * fresh QRTR client for every selector so a delayed completion from a
+     * previous selector can never be admitted as the next selector's result.
+     * @ref LLP 0157#17b-phone-call — modem configuration identity must be
+     * unambiguous before native IMS call admission. */
+    if (client_open(&query, 36) != 0) {
+        printf("pdc_qms selector=%u lookup_failed errno=%d admission=%s\n",
+            selector, errno, target_required ? "blocked" : "informational");
+        return target_required ? 1 : 0;
+    }
+
+    if (expose_qmi_pdc_build_get_selected_config(selector, request,
+            sizeof(request), &request_length) != 0) {
+        errno = EPROTO;
+        result = -1;
+        goto finish;
+    }
+    snprintf(phase, sizeof(phase), "selected-selector-%u", selector);
+    if (pdc_qms_exchange(&query, phase, EXPOSE_QMI_PDC_GET_SELECTED_CONFIG,
+            request, request_length, 1, indication, sizeof(indication),
+            &indication_length) != 0) {
+        printf("pdc_qms selector=%u result=query_failed admission=%s\n",
+            selector, target_required ? "blocked" : "informational");
+        result = target_required ? 1 : 0;
+        goto finish;
+    }
+    if (expose_qmi_pdc_parse_selected_indication(indication,
+            indication_length, EXPOSE_QMI_PDC_GET_SELECTED_CONFIG,
+            &selected) != 0 || selected.indication_result != 0u) {
+        printf("pdc_qms selector=%u selected=malformed admission=%s\n",
+            selector, target_required ? "blocked" : "informational");
+        result = target_required ? 1 : 0;
+        goto finish;
+    }
+    printf("pdc_qms selector=%u active=%d active_id_length=%zu pending=%d pending_id_length=%zu target_required=%d\n",
+        selector, selected.active_present, selected.active_id_length,
+        selected.pending_present, selected.pending_id_length, target_required);
+    if (selected.pending_present) {
+        printf("pdc_qms selector=%u result=pending_transition admission=%s\n",
+            selector, target_required ? "blocked" : "informational");
+        result = target_required ? 1 : 0;
+        goto finish;
+    }
+    if (!selected.active_present) {
+        if (target_required)
+            printf("pdc_qms selector=%u result=target_active_id_absent\n",
+                selector);
+        result = target_required ? 1 : 0;
+        goto finish;
+    }
+
+    if (expose_qmi_pdc_build_get_config_info(selected.active_id,
+            selected.active_id_length, request, sizeof(request),
+            &request_length) != 0) {
+        errno = EPROTO;
+        result = -1;
+        goto finish;
+    }
+    snprintf(phase, sizeof(phase), "info-selector-%u", selector);
+    if (pdc_qms_exchange(&query, phase, EXPOSE_QMI_PDC_GET_CONFIG_INFO,
+            request, request_length, 1, indication, sizeof(indication),
+            &indication_length) != 0) {
+        printf("pdc_qms selector=%u result=active_info_failed admission=%s\n",
+            selector, target_required ? "blocked" : "informational");
+        result = target_required ? 1 : 0;
+        goto finish;
+    }
+    printf("pdc_qms selector=%u result=active_info_ok active_id_length=%zu\n",
+        selector, selected.active_id_length);
+finish:
+    close(query.fd);
+    return result;
+}
+
+static int bootstrap_pdc_qms(struct qmi_client *control) {
+    static const uint8_t register_events[] = {
+        0x10, 0x01, 0x00, 0x01,
+        0x11, 0x01, 0x00, 0x01,
+    };
+    uint32_t selector;
+    int result = 0;
+
+    if (client_open(control, 36) != 0) {
+        printf("pdc_qms lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // The expanded serial-pinned stock trace places this complete, read-only
+    // QMS selected-config discovery before Voice, NAS, and the first DMS
+    // capability query. Configuration IDs are read at runtime from 0x22 and
+    // passed directly to 0x28; embedding an ID copied from another handset is
+    // forbidden even when the carrier is the same.
+    // @ref LLP 0157#17-cellular-data — reproduce the retained pre-DMS PDC/QMS
+    // contract exactly while keeping installed modem configuration read-only.
+    if (pdc_qms_exchange(control, "register-events", 0x0020,
+            register_events, sizeof(register_events), 0, NULL, 0, NULL) != 0)
+        result = 1;
+    for (selector = 0; selector <= 2; selector++) {
+        int target_required =
+            EXPOSE_RUNG17B_PDC_TARGET_SELECTOR == (int)selector;
+
+        if (bootstrap_pdc_qms_selector(selector,
+                target_required) != 0)
+            result = 1;
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (EXPOSE_RUNG17B_PDC_TARGET_SELECTOR < 0) {
+        puts("pdc_qms result=target_selector_unset call_admission=blocked");
+        result = 1;
+    }
+#endif
+    return result;
+}
+
+#ifndef EXPOSE_RUNG17B_CALL_ENABLED
+#ifndef EXPOSE_QMI_TIME_GENOFF_OFFSET
+#define EXPOSE_QMI_TIME_GENOFF_OFFSET UINT64_C(1468905512473)
+#endif
+#endif
+
+#define EXPOSE_QMI_TIME_EPOCH_DELTA_MS UINT64_C(315964800000)
+#define EXPOSE_QMI_TIME_MAX_RTC_SKEW_MS UINT64_C(300000)
+#define EXPOSE_QMI_TIME_SECONDARY_PERSISTENCE "/data/vendor/time/ats_2"
+
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+static int read_time_persistence(const char *path, uint64_t *value) {
+    struct stat status;
+    uint8_t bytes[8];
+    size_t offset = 0;
+    int fd;
+    int saved_errno;
+
+    if (path == NULL || value == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    if (fstat(fd, &status) != 0) {
+        saved_errno = errno;
+        close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (!S_ISREG(status.st_mode) || status.st_size != (off_t)sizeof(bytes)) {
+        saved_errno = EINVAL;
+        close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    while (offset < sizeof(bytes)) {
+        ssize_t count = read(fd, bytes + offset, sizeof(bytes) - offset);
+
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            saved_errno = count == 0 ? EIO : errno;
+            close(fd);
+            errno = saved_errno;
+            return -1;
+        }
+        offset += (size_t)count;
+    }
+    if (close(fd) != 0) return -1;
+    *value = (uint64_t)get_le32(bytes) |
+        ((uint64_t)get_le32(bytes + 4) << 32);
+    return 0;
+}
+
+static int read_arch_qtimer(uint64_t *counter, uint32_t *frequency) {
+#if defined(__aarch64__)
+    uint64_t raw_counter;
+    uint64_t raw_frequency;
+
+    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(raw_frequency));
+    __asm__ volatile("isb\n\tmrs %0, cntvct_el0" : "=r"(raw_counter));
+    if (raw_frequency < UINT64_C(1000000) ||
+            raw_frequency > UINT64_C(1000000000) ||
+            raw_frequency > UINT32_MAX) {
+        errno = ERANGE;
+        return -1;
+    }
+    *counter = raw_counter;
+    *frequency = (uint32_t)raw_frequency;
+    return 0;
+#else
+    (void)counter;
+    (void)frequency;
+    errno = ENOTSUP;
+    return -1;
+#endif
+}
+
+static int qtimer_milliseconds(uint64_t counter, uint32_t frequency,
+        uint64_t *milliseconds) {
+    uint64_t seconds;
+    uint64_t remainder;
+
+    if (frequency == 0 || milliseconds == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    seconds = counter / frequency;
+    remainder = counter % frequency;
+    if (seconds > UINT64_MAX / UINT64_C(1000)) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    *milliseconds = seconds * UINT64_C(1000) +
+        (remainder * UINT64_C(1000)) / frequency;
+    return 0;
+}
+
+static int rtc_days_in_month(int year, int month) {
+    static const uint8_t days[] = {
+        31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+    };
+    int result;
+
+    if (month < 1 || month > 12) return -1;
+    result = days[month - 1];
+    if (month == 2 && (year % 4 == 0) &&
+            (year % 100 != 0 || year % 400 == 0))
+        result++;
+    return result;
+}
+
+static int rtc_to_unix_milliseconds(const struct rtc_time *rtc,
+        uint64_t *milliseconds) {
+    int year;
+    int month;
+    int day;
+    int adjusted_year;
+    unsigned int era_year;
+    unsigned int day_of_year;
+    unsigned int day_of_era;
+    int64_t era;
+    int64_t days;
+    uint64_t seconds;
+
+    if (rtc == NULL || milliseconds == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    year = rtc->tm_year + 1900;
+    month = rtc->tm_mon + 1;
+    day = rtc->tm_mday;
+    if (year < 2020 || year > 2100 || month < 1 || month > 12 ||
+            day < 1 || day > rtc_days_in_month(year, month) ||
+            rtc->tm_hour < 0 || rtc->tm_hour > 23 || rtc->tm_min < 0 ||
+            rtc->tm_min > 59 || rtc->tm_sec < 0 || rtc->tm_sec > 60) {
+        errno = ERANGE;
+        return -1;
+    }
+
+    /* Gregorian civil date to days since 1970-01-01. */
+    adjusted_year = year - (month <= 2 ? 1 : 0);
+    era = adjusted_year >= 0 ? adjusted_year / 400 :
+        (adjusted_year - 399) / 400;
+    era_year = (unsigned int)(adjusted_year - (int)(era * 400));
+    day_of_year = (153u * (unsigned int)(month + (month > 2 ? -3 : 9)) +
+        2u) / 5u + (unsigned int)day - 1u;
+    day_of_era = era_year * 365u + era_year / 4u - era_year / 100u +
+        day_of_year;
+    days = era * 146097 + (int64_t)day_of_era - 719468;
+    if (days < 0) {
+        errno = ERANGE;
+        return -1;
+    }
+    seconds = (uint64_t)days * UINT64_C(86400) +
+        (uint64_t)rtc->tm_hour * UINT64_C(3600) +
+        (uint64_t)rtc->tm_min * UINT64_C(60) + (uint64_t)rtc->tm_sec;
+    if (seconds > UINT64_MAX / UINT64_C(1000)) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    *milliseconds = seconds * UINT64_C(1000);
+    return 0;
+}
+
+static int derive_time_wire_offset(uint64_t *wire_offset,
+        uint64_t *rtc_skew, uint32_t *timer_frequency) {
+    struct rtc_time rtc;
+    struct stat secondary_status;
+    uint64_t persistent_genoff;
+    uint64_t secondary_genoff;
+    uint64_t before;
+    uint64_t after;
+    uint64_t midpoint;
+    uint64_t qtimer_ms;
+    uint64_t rtc_ms;
+    uint64_t reconstructed;
+    uint32_t before_frequency;
+    uint32_t after_frequency;
+    int rtc_fd;
+    int saved_errno;
+
+    if (read_time_persistence(EXPOSE_RUNG17B_TIME_PERSISTENCE_PATH,
+            &persistent_genoff) != 0)
+        return -1;
+    if (lstat(EXPOSE_QMI_TIME_SECONDARY_PERSISTENCE, &secondary_status) == 0) {
+        if (!S_ISREG(secondary_status.st_mode) ||
+                read_time_persistence(EXPOSE_QMI_TIME_SECONDARY_PERSISTENCE,
+                    &secondary_genoff) != 0 ||
+                secondary_genoff != persistent_genoff) {
+            errno = EPROTO;
+            return -1;
+        }
+    } else if (errno != ENOENT) {
+        return -1;
+    }
+    if (wire_offset == NULL || rtc_skew == NULL || timer_frequency == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (persistent_genoff <= EXPOSE_QMI_TIME_EPOCH_DELTA_MS) {
+        errno = ERANGE;
+        return -1;
+    }
+    if (read_arch_qtimer(&before, &before_frequency) != 0)
+        return -1;
+
+    rtc_fd = open("/dev/rtc0", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (rtc_fd < 0) return -1;
+    if (fstat(rtc_fd, &secondary_status) != 0 ||
+            !S_ISCHR(secondary_status.st_mode) ||
+            ioctl(rtc_fd, RTC_RD_TIME, &rtc) != 0) {
+        saved_errno = errno != 0 ? errno : EINVAL;
+        close(rtc_fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (close(rtc_fd) != 0 ||
+            read_arch_qtimer(&after, &after_frequency) != 0)
+        return -1;
+    if (before_frequency != after_frequency || after < before ||
+            after - before > before_frequency) {
+        errno = EPROTO;
+        return -1;
+    }
+    midpoint = before + (after - before) / 2u;
+    if (qtimer_milliseconds(midpoint, before_frequency, &qtimer_ms) != 0 ||
+            rtc_to_unix_milliseconds(&rtc, &rtc_ms) != 0)
+        return -1;
+    if (persistent_genoff > UINT64_MAX - qtimer_ms) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    reconstructed = persistent_genoff + qtimer_ms;
+    *rtc_skew = reconstructed > rtc_ms ? reconstructed - rtc_ms :
+        rtc_ms - reconstructed;
+    if (*rtc_skew > EXPOSE_QMI_TIME_MAX_RTC_SKEW_MS) {
+        errno = ERANGE;
+        return -1;
+    }
+    *timer_frequency = before_frequency;
+    *wire_offset = persistent_genoff - EXPOSE_QMI_TIME_EPOCH_DELTA_MS;
+    return 0;
+}
+#endif
+
+static int bootstrap_time(struct qmi_client *client) {
+    uint64_t device_genoff_offset;
+    uint8_t request[18];
+    uint8_t base[4];
+    uint8_t offset[8];
+    size_t request_length = 0;
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+    uint64_t rtc_skew = 0;
+    uint32_t timer_frequency = 0;
+
+    if (derive_time_wire_offset(&device_genoff_offset, &rtc_skew,
+            &timer_frequency) != 0) {
+        printf("time_sync source=persist-read-only result=failed errno=%d\n",
+            errno);
+        return -1;
+    }
+#else
+    device_genoff_offset = EXPOSE_QMI_TIME_GENOFF_OFFSET;
+#endif
+
+    put_le32(base,
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+        EXPOSE_RUNG17B_TIME_BASE
+#else
+        2u
+#endif
+    );
+    put_le64(offset, device_genoff_offset);
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            base, sizeof(base)) != 0 ||
+            append_tlv(request, sizeof(request), &request_length, 0x02,
+            offset, sizeof(offset)) != 0) {
+        errno = EMSGSIZE;
+        return -1;
+    }
+    if (client_open(client, 22) != 0) {
+        printf("bootstrap domain=time-genoff lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // The stock pre-DMS trace identifies service 22/message 0x0020 as the
+    // first time-daemon request before qcrild observes DMS mode 5. Independent
+    // N-PINK boots proved that ATS_USER is persisted state: one boot's final
+    // value was exactly the next boot's initial value. A credited build reads
+    // that target-owned file without modifying it, validates the reconstructed
+    // wall clock against RTC+architectural qtimer, then converts from the Unix
+    // epoch domain to the modem wire domain. Captured numeric offsets are not
+    // call-admissible.
+    // @ref LLP 0157#17-cellular-data — reproduce the smallest native modem
+    // boot contract demonstrated by serial-pinned stock traces.
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+    printf("time_sync source=persist-read-only base=%u qtimer_frequency=%u rtc_skew_ms=%llu\n",
+        EXPOSE_RUNG17B_TIME_BASE, timer_frequency,
+        (unsigned long long)rtc_skew);
+#else
+    puts("time_sync source=diagnostic-captured-offset base=2");
+#endif
+    return bootstrap_checked_request(client, "time-genoff", 0x0020,
+        request, request_length);
+}
+
+static int bootstrap_voice_global(struct qmi_client *client) {
+    static const uint8_t indication_register[] = {
+        0x13, 0x01, 0x00, 0x01,
+        0x14, 0x01, 0x00, 0x01,
+        0x18, 0x01, 0x00, 0x01,
+    };
+
+    if (client_open(client, 9) != 0) {
+        printf("bootstrap domain=voice-global lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    if (bootstrap_checked_request(client, "voice-global-query", 0x002f,
+            NULL, 0) != 0)
+        return 1;
+    return bootstrap_checked_request(client, "voice-global-indications",
+        0x0003, indication_register, sizeof(indication_register));
+}
+
+static int bootstrap_voice(struct qmi_client *client,
+        unsigned int subscription, int full_sequence) {
+    static const uint8_t bind_primary[] = { 0x01, 0x01, 0x00, 0x00 };
+    static const uint8_t bind_secondary[] = { 0x01, 0x01, 0x00, 0x01 };
+    static const uint8_t config_selector[] = { 0x01, 0x01, 0x00, 0x05 };
+    static const uint8_t query_selector[] = { 0x01, 0x01, 0x00, 0x11 };
+    static const uint8_t indication_types[] = {
+        0x11, 0x1c, 0x15, 0x14, 0x1b, 0x20, 0x1e, 0x24, 0x23,
+        0x27, 0x1f, 0x17, 0x29, 0x2f, 0x30, 0x2d, 0x10, 0x31,
+    };
+    const uint8_t *bind = subscription == 0 ? bind_primary : bind_secondary;
+    int needs_bind = client->fd < 0;
+    int result = 0;
+    size_t i;
+
+    if (needs_bind && client_open(client, 9) != 0) {
+        printf("bootstrap domain=voice lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("bootstrap_voice subscription=%u full=%d\n", subscription,
+        full_sequence);
+    if (needs_bind &&
+            bootstrap_checked_request(client, "voice-bind", 0x0044, bind,
+                sizeof(bind_primary)) != 0)
+        result = 1;
+    if (!full_sequence) return result;
+
+    // Stock receives QMI error 90 for this selector on both retained clients,
+    // then continues with the indication stream. Preserve that observed error
+    // as part of the protocol rather than making it a bootstrap failure.
+    (void)bootstrap_checked_request(client, "voice-config-selector", 0x004e,
+        config_selector, sizeof(config_selector));
+    for (i = 0; i < sizeof(indication_types); i++) {
+        uint8_t indication[] = { indication_types[i], 0x01, 0x00, 0x01 };
+
+        if (bootstrap_checked_request(client, "voice-indication", 0x0003,
+                indication, sizeof(indication)) != 0)
+            result = 1;
+    }
+    if (bootstrap_checked_request(client, "voice-query", 0x001e,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "voice-query-selector", 0x0080,
+            query_selector, sizeof(query_selector)) != 0)
+        result = 1;
+    return result;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int parse_imsa_u32_tlv(const uint8_t *message, size_t length,
+        uint8_t wanted_type, uint32_t *value) {
+    size_t offset = sizeof(struct qmi_header);
+
+    while (offset + 3 <= length) {
+        uint8_t type = message[offset++];
+        uint16_t tlv_length = get_le16(message + offset);
+
+        offset += 2;
+        if (offset + tlv_length > length) return -1;
+        if (type == wanted_type && tlv_length >= 4) {
+            *value = get_le32(message + offset);
+            return 0;
+        }
+        offset += tlv_length;
+    }
+    return -1;
+}
+
+static int bind_imss(struct qmi_client *client, uint32_t binding,
+        const char *domain) {
+    uint8_t request[16];
+    size_t request_length = 0;
+
+    put_le32(&binding, binding);
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            &binding, sizeof(binding)) != 0)
+        return -1;
+    return bootstrap_checked_request(client, domain, 0x0098, request,
+        request_length);
+}
+
+static int bootstrap_imss(struct qmi_client *client, uint32_t binding) {
+    static const uint16_t field_selectors[] = { 0x008f, 0x008f, 0x00a2 };
+    static const uint8_t indications[] = {
+        0x11, 0x01, 0x00, 0x01,
+        0x1f, 0x01, 0x00, 0x01,
+        0x2d, 0x01, 0x00, 0x01,
+        0x31, 0x01, 0x00, 0x01,
+    };
+    size_t i;
+    int result = 0;
+
+    if (client_open(client, 18) != 0) {
+        printf("bootstrap domain=imss lookup_failed binding=%u errno=%d\n",
+            binding, errno);
+        return -1;
+    }
+    printf("bootstrap_imss binding=%u\n", binding);
+    if (bind_imss(client, binding, "imss-bind") != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "imss-supported-messages", 0x001e,
+            NULL, 0) != 0)
+        result = 1;
+    for (i = 0; i < sizeof(field_selectors) /
+            sizeof(field_selectors[0]); i++) {
+        uint8_t request[8];
+        size_t request_length = 0;
+        uint16_t selector = field_selectors[i];
+
+        put_le16(&selector, selector);
+        if (append_tlv(request, sizeof(request), &request_length, 0x01,
+                &selector, sizeof(selector)) != 0 ||
+                bootstrap_checked_request(client, "imss-supported-fields",
+                    0x001f, request, request_length) != 0)
+            result = 1;
+    }
+    if (bootstrap_checked_request(client, "imss-indications", 0x002a,
+            indications, sizeof(indications)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "imss-services-enabled", 0x0090,
+            NULL, 0) != 0)
+        result = 1;
+    // Stock retains one IMS Settings client per subscription and performs
+    // this read-only discovery/indication prefix before creating either IMS
+    // WDS context. No service settings or carrier configuration are written.
+    // @ref LLP 0157#17b-phone-call — reproduce the native modem-owned IMS
+    // control channel without admitting Android or proprietary IMS daemons.
+    return result;
+}
+
+static int bootstrap_dfs_policy(struct qmi_client *client) {
+    static const uint8_t endpoint_mux[] = {
+        0x12, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x13, 0x01, 0x00, 0x02,
+    };
+    static const uint8_t ipv6_subscription[] = {
+        0x11, 0x01, 0x00, 0x06,
+        0x14, 0x04, 0x00, 0xff, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t enable_policy[] = { 0x01, 0x01, 0x00, 0x01 };
+    static const uint8_t indications[] = { 0x10, 0x01, 0x00, 0x00 };
+    int result = 0;
+
+    if (client_open(client, 48) != 0) {
+        printf("bootstrap domain=dfs-policy lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    if (bootstrap_checked_request(client, "dfs-policy-endpoint", 0x0021,
+            endpoint_mux, sizeof(endpoint_mux)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "dfs-policy-ipv6", 0x0021,
+            ipv6_subscription, sizeof(ipv6_subscription)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "dfs-policy-enable", 0x002b,
+            enable_policy, sizeof(enable_policy)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "dfs-policy-indications", 0x0003,
+            indications, sizeof(indications)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "dfs-policy-query", 0x002a,
+            NULL, 0) != 0)
+        result = 1;
+    // Stock's data-policy manager sends this exact, read-only DFS prefix
+    // after the IPv6 IMS bearer connects. It is the causal boundary at which
+    // IMSA changes from unregistered to registering.
+    // @ref LLP 0157#17b-phone-call — reproduce the native modem data-policy
+    // contract without running vendor.dpmd or importing a vendor island.
+    return result;
+}
+
+static int prepare_dfs_watch(struct qmi_client *client) {
+    static const uint8_t indications[] = {
+        0x11, 0x01, 0x00, 0x01,
+    };
+
+    if (client_open(client, 48) != 0) {
+        printf("bootstrap domain=dfs-watch lookup_failed errno=%d\n", errno);
+        return 1;
+    }
+    // Stock retains this notification-only DFS owner beside the IMSA/IMSS
+    // clients well before any PDN exists. It is distinct from the later
+    // endpoint-bound reverse-filter query client.
+    // @ref LLP 0157#17b-phone-call — preserve the native DFS client topology,
+    // not merely the later policy messages sent through another owner.
+    return bootstrap_checked_request(client, "dfs-watch-indications", 0x0003,
+        indications, sizeof(indications));
+}
+
+static int dfs_query_tag(const uint8_t *indication, size_t length,
+        uint8_t tag[2], uint8_t *query_items) {
+    size_t offset = sizeof(struct qmi_header);
+    int tag_found = 0;
+    int items_found = 0;
+
+    while (offset + 3 <= length) {
+        uint8_t type = indication[offset++];
+        uint16_t tlv_length = get_le16(indication + offset);
+
+        offset += 2;
+        if (offset + tlv_length > length)
+            return -1;
+        if (type == 0x01 && tlv_length >= 1) {
+            *query_items = indication[offset];
+            items_found = 1;
+        } else if (type == 0x10 && tlv_length == 2) {
+            memcpy(tag, indication + offset, 2);
+            tag_found = 1;
+        }
+        offset += tlv_length;
+    }
+    return tag_found && items_found ? 0 : -1;
+}
+
+static int prepare_dfs_socket_queries(struct qmi_client *client) {
+    static const uint8_t endpoint_mux[] = {
+        0x12, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x13, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t indications[] = {
+        0x13, 0x01, 0x00, 0x01,
+        0x14, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    if (client_open(client, 48) != 0) {
+        printf("bootstrap domain=dfs-sockets lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    if (bootstrap_checked_request(client, "dfs-sockets-endpoint", 0x0021,
+            endpoint_mux, sizeof(endpoint_mux)) != 0 ||
+            bootstrap_checked_request(client, "dfs-sockets-indications",
+                0x0003, indications, sizeof(indications)) != 0)
+        return 1;
+    puts("dfs_socket_queries result=prepared");
+    return 0;
+}
+
+static int handle_dfs_socket_queries(struct qmi_client *client) {
+    unsigned int query;
+
+    for (query = 0; query < 8; query++) {
+        uint8_t indication[2048];
+        uint8_t response[16];
+        uint8_t empty_matches = 0;
+        uint8_t tag[2];
+        uint8_t query_items = 0;
+        size_t indication_length = 0;
+        size_t response_length = 0;
+
+        if (qmi_wait_indication(client, 0x0032, indication,
+                sizeof(indication), &indication_length) != 0) {
+            if (errno == ETIMEDOUT && query > 0) {
+                printf("dfs_socket_queries result=idle-complete batches=%u\n",
+                    query);
+                return 0;
+            }
+            printf("dfs_socket_query index=%u result=failed errno=%d\n",
+                query, errno);
+            return 1;
+        }
+        print_hex("dfs_socket_query_indication", indication,
+            indication_length);
+        if (dfs_query_tag(indication, indication_length, tag,
+                    &query_items) != 0 ||
+                append_tlv(response, sizeof(response), &response_length,
+                    0x01, &empty_matches, sizeof(empty_matches)) != 0 ||
+                append_tlv(response, sizeof(response), &response_length,
+                    0x10, tag, sizeof(tag)) != 0 ||
+                qmi_send_request_nowait(client, 0x0033, response,
+                    response_length) != 0) {
+            printf("dfs_socket_query index=%u result=failed errno=%d\n",
+                query, errno);
+            return 1;
+        }
+        printf("dfs_socket_query index=%u modem_items=%u native_matches=0 result=replied\n",
+            query, query_items);
+    }
+    // DFS asks the AP to report live sockets matching modem filter templates.
+    // This native image has no Android/vendor telephony sockets, so an empty
+    // list is the truthful response; stock handles are deliberately not
+    // replayed. The query tag is echoed exactly as required by the wire ABI.
+    // @ref LLP 0157#17b-phone-call — satisfy the modem-owned reverse-filter
+    // handshake from native userspace without borrowing nicmd state.
+    printf("dfs_socket_queries result=max-batches batches=%u\n", query);
+    return 0;
+}
+
+static int bootstrap_imsa(struct qmi_client *client) {
+    uint8_t request[16];
+    size_t request_length = 0;
+    uint32_t secondary_subscription = EXPOSE_QMI_PROVISIONED_BINDING;
+    static const uint8_t indications[] = {
+        0x10, 0x01, 0x00, 0x01,
+        0x11, 0x01, 0x00, 0x01,
+    };
+
+    if (client_open(client, 33) != 0) {
+        printf("bootstrap domain=imsa lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    put_le32(&secondary_subscription, EXPOSE_QMI_PROVISIONED_BINDING);
+    if (append_tlv(request, sizeof(request), &request_length, 0x10,
+            &secondary_subscription, sizeof(secondary_subscription)) != 0)
+        return -1;
+    // Stock binds the provisioned second subscription before registering for
+    // IMS registration and service-status changes. These are read-only client
+    // controls; the modem retains IMS policy and registration authority.
+    // @ref LLP 0157#17b-phone-call — establish a native, subscription-pinned
+    // IMS status channel without Android RIL, Binder, or vendor userspace.
+    if (bootstrap_checked_request(client, "imsa-bind", 0x0033, request,
+            request_length) != 0)
+        return 1;
+    return bootstrap_checked_request(client, "imsa-indications", 0x0022,
+        indications, sizeof(indications));
+}
+
+static int query_imsa_voice_ready(struct qmi_client *client) {
+    uint8_t response[1024];
+    size_t response_length;
+    uint16_t error;
+    int attempt;
+
+    for (attempt = 0; attempt < 16; attempt++) {
+        uint32_t registration = UINT32_MAX;
+        uint32_t registration_technology = UINT32_MAX;
+        uint32_t voice_service = UINT32_MAX;
+        uint32_t voice_technology = UINT32_MAX;
+        int registration_result;
+        int services_result;
+
+        response_length = 0;
+        error = 0xffff;
+        registration_result = qmi_request(client, 0x0020, NULL, 0, response,
+            sizeof(response), &response_length);
+        if (registration_result == 0)
+            registration_result = response_result(response, response_length,
+                &error);
+        if (registration_result == 0) {
+            (void)parse_imsa_u32_tlv(response, response_length, 0x12,
+                &registration);
+            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
+                &registration_technology);
+        }
+        printf("imsa_registration attempt=%d status=%d qmi_error=%u registration=%u technology=%u\n",
+            attempt, registration_result, error, registration,
+            registration_technology);
+
+        response_length = 0;
+        error = 0xffff;
+        services_result = qmi_request(client, 0x0021, NULL, 0, response,
+            sizeof(response), &response_length);
+        if (services_result == 0)
+            services_result = response_result(response, response_length,
+                &error);
+        if (services_result == 0) {
+            (void)parse_imsa_u32_tlv(response, response_length, 0x11,
+                &voice_service);
+            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
+                &voice_technology);
+        }
+        printf("imsa_voice attempt=%d status=%d qmi_error=%u service=%u technology=%u\n",
+            attempt, services_result, error, voice_service, voice_technology);
+        if (registration_result == 0 && services_result == 0 &&
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+                registration == EXPOSE_RUNG17B_IMSA_REGISTRATION &&
+                voice_service == EXPOSE_RUNG17B_IMSA_VOICE_SERVICE &&
+                registration_technology ==
+                    EXPOSE_RUNG17B_IMSA_REGISTRATION_TECHNOLOGY &&
+                voice_technology == EXPOSE_RUNG17B_IMSA_VOICE_TECHNOLOGY) {
+#else
+                registration == 2 && voice_service == 2 &&
+                registration_technology == 1 && voice_technology == 1) {
+#endif
+            puts("imsa_ready registration=registered service=available technology=wwan");
+            return 0;
+        }
+        sleep(3);
+    }
+    puts("imsa_ready result=timeout registration_required=2 service_required=2 technology_required=1");
+    return 1;
+}
+
+#ifndef EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+#define EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS 60
+#else
+#define EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS 12
+#endif
+#endif
+#ifndef EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+#define EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US 1000000
+#else
+#define EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US 100000
+#endif
+#endif
+#if EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS < 1 || \
+        EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS > 300
+#error EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS is outside 1..300
+#endif
+#if EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US < 10000 || \
+        EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US > 5000000
+#error EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US is outside 10000..5000000
+#endif
+
+static int wait_imsa_registration_started(struct qmi_client *client) {
+    uint8_t response[1024];
+    int attempt;
+
+    for (attempt = 0; attempt < EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS;
+            attempt++) {
+        size_t response_length = 0;
+        uint16_t error = 0xffff;
+        uint32_t registration = UINT32_MAX;
+        uint32_t technology = UINT32_MAX;
+        int result;
+
+        result = qmi_request(client, 0x0020, NULL, 0, response,
+            sizeof(response), &response_length);
+        if (result == 0)
+            result = response_result(response, response_length, &error);
+        if (result == 0) {
+            (void)parse_imsa_u32_tlv(response, response_length, 0x12,
+                &registration);
+            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
+                &technology);
+        }
+        printf("imsa_pre_sockets attempt=%d status=%d qmi_error=%u registration=%u technology=%u\n",
+            attempt, result, error, registration, technology);
+        if (result == 0 && (registration == 1 || registration == 2)) {
+            // Stock opens the mux-1 reverse-filter client about 0.48 seconds
+            // after the registering indication. Keep the native client on the
+            // same side of that modem transition instead of racing the policy.
+            // @ref LLP 0157#17b-phone-call — preserve the observed IMSA/DFS
+            // causal boundary while replacing nicmd with native ownership.
+            usleep(450000);
+            return 0;
+        }
+        usleep(EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US);
+    }
+    puts("imsa_pre_sockets result=timeout registration_required=1-or-2");
+    return 1;
+}
+
+#ifndef EXPOSE_RUNG17B_CALL_HOLD_SECONDS
+#define EXPOSE_RUNG17B_CALL_HOLD_SECONDS 30
+#endif
+#if EXPOSE_RUNG17B_CALL_HOLD_SECONDS < 15
+#error EXPOSE_RUNG17B_CALL_HOLD_SECONDS must be at least 15
+#endif
+#ifndef EXPOSE_RUNG17B_INCOMING_WAIT_SECONDS
+#define EXPOSE_RUNG17B_INCOMING_WAIT_SECONDS 180
+#endif
+#if EXPOSE_RUNG17B_INCOMING_WAIT_SECONDS < 30
+#error EXPOSE_RUNG17B_INCOMING_WAIT_SECONDS must be at least 30
+#endif
+#ifndef EXPOSE_RUNG17B_INCOMING_END_WAIT_SECONDS
+#define EXPOSE_RUNG17B_INCOMING_END_WAIT_SECONDS 120
+#endif
+#if EXPOSE_RUNG17B_INCOMING_END_WAIT_SECONDS < 15
+#error EXPOSE_RUNG17B_INCOMING_END_WAIT_SECONDS must be at least 15
+#endif
+#ifndef EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS
+#define EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS 120
+#endif
+#if EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS < 15
+#error EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS must be at least 15
+#endif
+#ifndef EXPOSE_RUNG17B_DIAL_CONFIRM_WAIT_SECONDS
+#define EXPOSE_RUNG17B_DIAL_CONFIRM_WAIT_SECONDS 1500
+#endif
+#if EXPOSE_RUNG17B_DIAL_CONFIRM_WAIT_SECONDS < 60
+#error EXPOSE_RUNG17B_DIAL_CONFIRM_WAIT_SECONDS must be at least 60
+#endif
+
+struct voice_indication_snapshot {
+    uint8_t packet[2048];
+    size_t packet_length;
+    uint8_t response[4096];
+    size_t response_length;
+    int available;
+    int rejected;
+};
+
+static int observe_voice_call_indication(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    struct voice_indication_snapshot *snapshot = opaque;
+    struct expose_qmi_voice_call_record unused;
+    size_t call_count = 0;
+    int target_found = 0;
+
+    if (message_id != 0x002e) return 0;
+    if (snapshot == NULL) return -1;
+    if (snapshot->available || packet_length > sizeof(snapshot->packet) ||
+            expose_qmi_voice_call_list(packet, packet_length, 0x01, 0,
+                0, &call_count, &target_found, &unused) != 0) {
+        snapshot->rejected = 1;
+        return -1;
+    }
+    memcpy(snapshot->packet, packet, packet_length);
+    snapshot->packet_length = packet_length;
+    snapshot->available = 1;
+    return 0;
+}
+
+static int voice_public_target_valid(const char *number, size_t *length) {
+    size_t index;
+
+    *length = strlen(number);
+    if (*length < 9 || *length > 16 || number[0] != '+') return 0;
+    for (index = 1; index < *length; index++)
+        if (number[index] < '0' || number[index] > '9') return 0;
+    return 1;
+}
+
+static int voice_query_snapshot(struct qmi_client *voice_client,
+        struct voice_indication_snapshot *indications, int match_target,
+        uint8_t target_call_id, size_t *call_count, int *target_found,
+        struct expose_qmi_voice_call_record *target, int *single_found,
+        struct expose_qmi_voice_call_record *single) {
+    uint8_t response[4096];
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result;
+
+    if (indications == NULL || call_count == NULL || target_found == NULL ||
+            target == NULL || single_found == NULL || single == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    *single_found = 0;
+    indications->available = 0;
+    indications->rejected = 0;
+    indications->response_length = 0;
+    result = qmi_request_observed(voice_client, 0x002f, NULL, 0, response,
+        sizeof(response), &response_length, 5000,
+        observe_voice_call_indication, indications);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    if (result == 0)
+        result = expose_qmi_voice_call_list(response, response_length, 0x10,
+            target_call_id, match_target, call_count, target_found, target);
+    if (result == 0 && *call_count == 1) {
+        size_t decoded_count = 0;
+        int decoded = expose_qmi_voice_call_at(response, response_length,
+            0x10, 0, &decoded_count, single);
+
+        if (decoded != 0 || decoded_count != 1) result = -1;
+        else *single_found = 1;
+    }
+    if (result == 0) {
+        memcpy(indications->response, response, response_length);
+        indications->response_length = response_length;
+    }
+    if (result != 0)
+        printf("voice_snapshot status=%d qmi_error=%u errno=%d\n", result,
+            error, errno);
+    return result;
+}
+
+static int observe_voice_clean_boundary(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    (void)packet;
+    (void)packet_length;
+    (void)opaque;
+    return message_id == 0x002eu ? -1 : 0;
+}
+
+static int voice_require_clean_snapshot(struct qmi_client *voice_client) {
+    struct expose_qmi_voice_call_record unused = { 0 };
+    uint8_t number[17] = { 0 };
+    uint8_t response[4096];
+    size_t response_length = 0;
+    size_t call_count = 0;
+    size_t remote_count = 0;
+    size_t number_length = 0;
+    size_t end_count = 0;
+    uint8_t presentation = UINT8_MAX;
+    uint16_t error = 0xffff;
+    uint16_t end_reason = UINT16_MAX;
+    int target_found = 0;
+    int remote_found = 0;
+    int end_found = 0;
+    int result;
+
+    result = qmi_request_observed(voice_client, 0x002f, NULL, 0, response,
+        sizeof(response), &response_length, 5000,
+        observe_voice_clean_boundary, NULL);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    if (result == 0)
+        result = expose_qmi_voice_call_list(response, response_length, 0x10,
+            0u, 0, &call_count, &target_found, &unused);
+    if (result == 0)
+        result = expose_qmi_voice_query_remote_party(response,
+            response_length, 0u, &remote_count, &remote_found,
+            &presentation, number, sizeof(number), &number_length);
+    if (result == 0)
+        result = expose_qmi_voice_query_end_reason(response, response_length,
+            0u, &end_count, &end_found, &end_reason);
+    printf("voice_clean_boundary status=%d qmi_error=%u active_calls=%zu remote_records=%zu end_records=%zu interleaved_indication=%d\n",
+        result, error, call_count, remote_count, end_count,
+        result != 0 && errno == EPROTO);
+    return result == 0 && call_count == 0u && remote_count == 0u &&
+        end_count == 0u ? 0 : 1;
+}
+
+struct voice_generation_guard {
+    const char *expected_peer;
+    size_t expected_peer_length;
+    uint8_t call_id;
+    uint8_t direction;
+    uint8_t call_type;
+    uint8_t multipart;
+    uint8_t als;
+    uint8_t last_state;
+    uint8_t last_state_rank;
+    uint16_t end_reason;
+    unsigned int indications_seen;
+    int identity_verified;
+    int tuple_pinned;
+    int lte_seen;
+    int conversation_seen;
+    int terminating_seen;
+    int terminal_seen;
+    int exact_end_seen;
+    int empty_seen;
+    int end_reason_seen;
+    int failed;
+};
+
+static int voice_guard_fail(struct voice_generation_guard *guard) {
+    if (guard != NULL) guard->failed = 1;
+    errno = EPROTO;
+    return -1;
+}
+
+static int voice_generation_guard_init(struct voice_generation_guard *guard,
+        uint8_t call_id, uint8_t direction, const char *expected_peer,
+        size_t expected_peer_length) {
+    size_t checked_length = 0;
+
+    if (guard == NULL || call_id == 0u ||
+            (direction != EXPOSE_QMI_VOICE_DIRECTION_MO &&
+             direction != EXPOSE_QMI_VOICE_DIRECTION_MT) ||
+            !voice_public_target_valid(expected_peer, &checked_length) ||
+            checked_length != expected_peer_length) {
+        errno = EINVAL;
+        return -1;
+    }
+    memset(guard, 0, sizeof(*guard));
+    guard->expected_peer = expected_peer;
+    guard->expected_peer_length = expected_peer_length;
+    guard->call_id = call_id;
+    guard->direction = direction;
+    guard->last_state = UINT8_MAX;
+    guard->last_state_rank = UINT8_MAX;
+    return 0;
+}
+
+static int voice_generation_state_rank(uint8_t direction, uint8_t state,
+        uint8_t *rank) {
+    if (rank == NULL) return -1;
+    if (direction == EXPOSE_QMI_VOICE_DIRECTION_MO) {
+        switch (state) {
+        case EXPOSE_QMI_VOICE_STATE_ORIGINATION: *rank = 0u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_CC_IN_PROGRESS: *rank = 1u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_ALERTING: *rank = 2u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_CONVERSATION:
+        case EXPOSE_QMI_VOICE_STATE_HOLD: *rank = 3u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_DISCONNECTING: *rank = 4u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_END: *rank = 5u; return 0;
+        default: return -1;
+        }
+    }
+    if (direction == EXPOSE_QMI_VOICE_DIRECTION_MT) {
+        switch (state) {
+        case EXPOSE_QMI_VOICE_STATE_SETUP: *rank = 0u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_INCOMING:
+        case EXPOSE_QMI_VOICE_STATE_WAITING: *rank = 1u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_CONVERSATION:
+        case EXPOSE_QMI_VOICE_STATE_HOLD: *rank = 2u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_DISCONNECTING: *rank = 3u; return 0;
+        case EXPOSE_QMI_VOICE_STATE_END: *rank = 4u; return 0;
+        default: return -1;
+        }
+    }
+    return -1;
+}
+
+/* Bind every post-ID Voice sample to one sticky observed lifecycle. A queued
+ * terminal/empty indication makes any later live record with the same 8-bit
+ * ID a hard failure. QMI exposes no atomic generation token, so an entirely
+ * unobserved same-ID/same-peer reuse remains indistinguishable and all cleanup
+ * Ends are non-credit best effort. Query records must carry the exact
+ * allowed-presentation E.164 RPN; later indications are checked when present.
+ *
+ * @ref LLP 0157#17b-phone-call — connected state earns credit only for the
+ * exact call generation and attended peer, not for an arbitrary active call.
+ */
+static int voice_generation_accept_packet(struct voice_generation_guard *guard,
+        const uint8_t *packet, size_t packet_length, int indication) {
+    struct expose_qmi_voice_call_record target = { 0 };
+    uint8_t number[17] = { 0 };
+    size_t call_count = 0;
+    size_t remote_count = 0;
+    size_t number_length = 0;
+    size_t end_count = 0;
+    uint8_t presentation = UINT8_MAX;
+    uint16_t end_reason = 0;
+    int target_found = 0;
+    int remote_found = 0;
+    int end_found = 0;
+    int remote_result;
+    int end_result;
+    uint8_t state_rank = UINT8_MAX;
+
+    if (guard == NULL || guard->failed || packet == NULL ||
+            (indication && !expose_qmi_wire_has_envelope(packet,
+                packet_length, 0x04u, 0x002eu)) ||
+            (!indication &&
+             (!expose_qmi_wire_has_envelope(packet, packet_length, 0x02u,
+                 0x002fu) ||
+              expose_qmi_wire_success_result(packet, packet_length) != 0)) ||
+            expose_qmi_voice_call_list(packet, packet_length,
+                indication ? 0x01u : 0x10u, guard->call_id, 1,
+                &call_count, &target_found, &target) != 0)
+        return voice_guard_fail(guard);
+    if (indication) guard->indications_seen++;
+    if (indication) {
+        remote_result = expose_qmi_voice_indication_remote_party(packet,
+            packet_length, guard->call_id, &remote_count, &remote_found,
+            &presentation, number, sizeof(number), &number_length);
+        end_result = expose_qmi_voice_indication_end_reason(packet,
+            packet_length, guard->call_id, &end_count, &end_found,
+            &end_reason);
+    } else {
+        remote_result = expose_qmi_voice_query_remote_party(packet,
+            packet_length, guard->call_id, &remote_count, &remote_found,
+            &presentation, number, sizeof(number), &number_length);
+        end_result = expose_qmi_voice_query_end_reason(packet, packet_length,
+            guard->call_id, &end_count, &end_found, &end_reason);
+    }
+    if (remote_result != 0 || end_result != 0)
+        return voice_guard_fail(guard);
+    if (call_count == 0u) {
+        if (remote_count != 0u || end_count != 0u)
+            return voice_guard_fail(guard);
+        guard->terminal_seen = 1;
+        guard->empty_seen = 1;
+        guard->last_state = EXPOSE_QMI_VOICE_STATE_END;
+        return 0;
+    }
+    if (call_count != 1u || !target_found ||
+            target.direction != guard->direction ||
+            (target.call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE &&
+             target.call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE_IP))
+        return voice_guard_fail(guard);
+    if (target.mode == EXPOSE_QMI_VOICE_MODE_LTE) {
+        guard->lte_seen = 1;
+    } else if (target.mode != 0u || guard->lte_seen ||
+            target.state == EXPOSE_QMI_VOICE_STATE_CONVERSATION ||
+            target.state == EXPOSE_QMI_VOICE_STATE_DISCONNECTING ||
+            target.state == EXPOSE_QMI_VOICE_STATE_END) {
+        return voice_guard_fail(guard);
+    }
+    if (guard->empty_seen ||
+            voice_generation_state_rank(guard->direction, target.state,
+                &state_rank) != 0 ||
+            (guard->last_state_rank != UINT8_MAX &&
+             state_rank < guard->last_state_rank))
+        return voice_guard_fail(guard);
+    if (!guard->tuple_pinned) {
+        guard->call_type = target.call_type;
+        guard->multipart = target.multipart;
+        guard->als = target.als;
+        guard->tuple_pinned = 1;
+    } else if (target.call_type != guard->call_type ||
+            target.multipart != guard->multipart || target.als != guard->als) {
+        return voice_guard_fail(guard);
+    }
+    if (guard->terminal_seen && target.state != EXPOSE_QMI_VOICE_STATE_END)
+        return voice_guard_fail(guard);
+
+    if (target.state != EXPOSE_QMI_VOICE_STATE_END) {
+        if (remote_count == 0u) {
+            if (!indication)
+                return voice_guard_fail(guard);
+        } else if (remote_count != 1u || !remote_found ||
+                   !expose_qmi_voice_remote_party_matches_e164(presentation,
+                       number, number_length, guard->expected_peer,
+                       guard->expected_peer_length)) {
+            return voice_guard_fail(guard);
+        } else {
+            guard->identity_verified = 1;
+        }
+    } else if (remote_count != 0u &&
+            (remote_count != 1u || !remote_found ||
+             !expose_qmi_voice_remote_party_matches_e164(presentation,
+                 number, number_length, guard->expected_peer,
+                 guard->expected_peer_length))) {
+        return voice_guard_fail(guard);
+    } else if (!guard->identity_verified) {
+        return voice_guard_fail(guard);
+    }
+    if (end_count != 0u) {
+        if (target.state != EXPOSE_QMI_VOICE_STATE_END ||
+                end_count != 1u || !end_found ||
+                (guard->end_reason_seen && guard->end_reason != end_reason))
+            return voice_guard_fail(guard);
+        guard->end_reason = end_reason;
+        guard->end_reason_seen = 1;
+    }
+
+    if (target.state == EXPOSE_QMI_VOICE_STATE_CONVERSATION) {
+        if (guard->terminating_seen || guard->terminal_seen)
+            return voice_guard_fail(guard);
+        guard->conversation_seen = 1;
+    } else if (target.state == EXPOSE_QMI_VOICE_STATE_DISCONNECTING) {
+        guard->terminating_seen = 1;
+    } else if (target.state == EXPOSE_QMI_VOICE_STATE_END) {
+        guard->terminating_seen = 1;
+        guard->terminal_seen = 1;
+        if (end_count == 1u && end_found && guard->end_reason_seen)
+            guard->exact_end_seen = 1;
+    } else if (guard->conversation_seen || guard->terminating_seen) {
+        return voice_guard_fail(guard);
+    }
+    guard->last_state = target.state;
+    guard->last_state_rank = state_rank;
+    return 0;
+}
+
+static int observe_voice_guarded_indication(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    if (message_id != 0x002eu) return 0;
+    return voice_generation_accept_packet(opaque, packet, packet_length, 1);
+}
+
+static int voice_query_guarded_snapshot(struct qmi_client *voice_client,
+        struct voice_generation_guard *guard, size_t *call_count,
+        int *target_found, struct expose_qmi_voice_call_record *target,
+        int *single_found, struct expose_qmi_voice_call_record *single) {
+    uint8_t response[4096];
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result;
+
+    if (guard == NULL || call_count == NULL || target_found == NULL ||
+            target == NULL || single_found == NULL || single == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    *single_found = 0;
+    result = qmi_request_observed(voice_client, 0x002f, NULL, 0, response,
+        sizeof(response), &response_length, 5000,
+        observe_voice_guarded_indication, guard);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    if (result == 0)
+        result = expose_qmi_voice_call_list(response, response_length, 0x10,
+            guard->call_id, 1, call_count, target_found, target);
+    if (result == 0 && *call_count == 1u) {
+        size_t decoded_count = 0;
+        int decoded = expose_qmi_voice_call_at(response, response_length,
+            0x10, 0, &decoded_count, single);
+
+        if (decoded != 0 || decoded_count != 1u) result = -1;
+        else *single_found = 1;
+    }
+    if (result == 0)
+        result = voice_generation_accept_packet(guard, response,
+            response_length, 0);
+    if (result != 0) {
+        guard->failed = 1;
+        printf("voice_generation status=%d qmi_error=%u failed=1 indications=%u identity=%d terminal=%d errno=%d\n",
+            result, error, guard->indications_seen,
+            guard->identity_verified, guard->terminal_seen, errno);
+    }
+    return result;
+}
+
+static uint64_t voice_end_attempts;
+
+static int voice_request_end(struct qmi_client *voice_client,
+        struct voice_generation_guard *guard, uint16_t *qmi_error,
+        int *response_id_match) {
+    uint8_t request[8];
+    uint8_t response[1024];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint8_t response_call_id = 0;
+    int result;
+
+    if (qmi_error == NULL || response_id_match == NULL || guard == NULL ||
+            guard->failed || !guard->tuple_pinned ||
+            !guard->identity_verified || voice_end_attempts == UINT64_MAX) {
+        errno = EINVAL;
+        return -1;
+    }
+    *qmi_error = UINT16_MAX;
+    *response_id_match = 0;
+    voice_end_attempts++;
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            &guard->call_id, sizeof(guard->call_id)) != 0)
+        return -1;
+    result = qmi_request_observed(voice_client, 0x0021, request,
+        request_length, response, sizeof(response), &response_length, 30000,
+        observe_voice_guarded_indication, guard);
+    if (result == 0)
+        result = response_result(response, response_length, qmi_error);
+    if (result == 0 && expose_qmi_wire_exact_u8_tlv(response,
+            response_length, 0x10, &response_call_id) == 0 &&
+            response_call_id == guard->call_id)
+        *response_id_match = 1;
+    else if (result == 0)
+        result = -1;
+    return result;
+}
+
+struct voice_peer_attestation_session {
+    uint8_t run_nonce[EXPOSE_RUNG17B_PEER_NONCE_BYTES];
+    uint8_t ready_nonce[EXPOSE_RUNG17B_PEER_NONCE_BYTES];
+    uint8_t final_nonce[EXPOSE_RUNG17B_PEER_NONCE_BYTES];
+    char run_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u];
+    char ready_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u];
+    char final_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u];
+    int armed;
+    int ready;
+    int final_ready;
+};
+
+struct voice_dial_authorization {
+    uint8_t nonce[EXPOSE_RUNG17B_PEER_NONCE_BYTES];
+    char dial_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u];
+    int ready;
+    int accepted;
+};
+
+static int voice_peer_random_bytes(uint8_t *output, size_t length) {
+    struct stat status;
+    size_t offset = 0;
+    int fd;
+    int saved_errno;
+
+    fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    if (fstat(fd, &status) != 0 || !S_ISCHR(status.st_mode)) {
+        saved_errno = errno != 0 ? errno : EINVAL;
+        close(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    while (offset < length) {
+        ssize_t count = read(fd, output + offset, length - offset);
+
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            saved_errno = count == 0 ? EIO : errno;
+            close(fd);
+            errno = saved_errno;
+            return -1;
+        }
+        offset += (size_t)count;
+    }
+    return close(fd);
+}
+
+static int voice_peer_acm_write_exact(const uint8_t *frame,
+        size_t frame_length, unsigned int timeout_ms) {
+    size_t offset = 0;
+    int64_t deadline;
+
+    if (qmi_evidence_fd < 0 || frame == NULL || frame_length == 0u ||
+            frame_length > EXPOSE_RUNG17B_PEER_FRAME_MAX ||
+            (fcntl(qmi_evidence_fd, F_GETFL) & O_ACCMODE) != O_RDWR) {
+        errno = ENOTCONN;
+        return -1;
+    }
+    deadline = monotonic_milliseconds();
+    if (deadline < 0) return -1;
+    deadline += timeout_ms;
+    while (offset < frame_length) {
+        struct pollfd descriptor = {
+            .fd = qmi_evidence_fd,
+            .events = POLLOUT,
+        };
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        int ready;
+        ssize_t count;
+
+        if (now < 0) return -1;
+        remaining = deadline - now;
+        if (remaining <= 0) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
+        ready = poll(&descriptor, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready <= 0 ||
+                (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (descriptor.revents & POLLOUT) == 0) {
+            if (ready == 0) errno = ETIMEDOUT;
+            else if (ready > 0) errno = EIO;
+            return -1;
+        }
+        count = write(qmi_evidence_fd, frame + offset,
+            frame_length - offset);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN ||
+                errno == EWOULDBLOCK))
+            continue;
+        if (count <= 0) {
+            if (count == 0) errno = EIO;
+            return -1;
+        }
+        offset += (size_t)count;
+    }
+    return 0;
+}
+
+static int voice_peer_acm_require_no_pending_input(void) {
+    struct pollfd descriptor = {
+        .fd = qmi_evidence_fd,
+        .events = POLLIN,
+    };
+    uint8_t byte;
+    int ready;
+
+    if (qmi_evidence_fd < 0 ||
+            (fcntl(qmi_evidence_fd, F_GETFL) & O_ACCMODE) != O_RDWR) {
+        errno = ENOTCONN;
+        return -1;
+    }
+    ready = poll(&descriptor, 1, 0);
+    if (ready < 0) return -1;
+    if (ready == 0) return 0;
+    if ((descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+        errno = EIO;
+        return -1;
+    }
+    if ((descriptor.revents & POLLIN) == 0) return 0;
+    if (read(qmi_evidence_fd, &byte, sizeof(byte)) < 0 &&
+            (errno == EAGAIN || errno == EWOULDBLOCK))
+        return 0;
+    errno = EALREADY;
+    return -1;
+}
+
+static int voice_peer_acm_read_frame(uint8_t *frame, size_t frame_capacity,
+        size_t *frame_length, unsigned int timeout_ms) {
+    size_t used = 0;
+    int64_t deadline;
+
+    if (frame == NULL || frame_length == NULL || frame_capacity == 0u ||
+            frame_capacity > EXPOSE_RUNG17B_PEER_FRAME_MAX ||
+            qmi_evidence_fd < 0 ||
+            (fcntl(qmi_evidence_fd, F_GETFL) & O_ACCMODE) != O_RDWR) {
+        errno = EINVAL;
+        return -1;
+    }
+    *frame_length = 0;
+    deadline = monotonic_milliseconds();
+    if (deadline < 0) return -1;
+    deadline += timeout_ms;
+    while (used < frame_capacity) {
+        struct pollfd descriptor = {
+            .fd = qmi_evidence_fd,
+            .events = POLLIN,
+        };
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        int ready;
+        ssize_t count;
+        size_t index;
+
+        if (qmi_stop_requested) {
+            errno = ECANCELED;
+            return -1;
+        }
+        if (now < 0) return -1;
+        remaining = deadline - now;
+        if (remaining <= 0) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
+        ready = poll(&descriptor, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready <= 0 ||
+                (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (descriptor.revents & POLLIN) == 0) {
+            if (ready == 0) errno = ETIMEDOUT;
+            else if (ready > 0) errno = EIO;
+            return -1;
+        }
+        count = read(qmi_evidence_fd, frame + used, frame_capacity - used);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN ||
+                errno == EWOULDBLOCK))
+            continue;
+        if (count <= 0) {
+            if (count == 0) errno = EIO;
+            return -1;
+        }
+        for (index = 0; index < (size_t)count; index++) {
+            uint8_t value = frame[used + index];
+
+            if (value == 0u || value == (uint8_t)'\r' ||
+                    (value == (uint8_t)'\n' &&
+                     index + 1u != (size_t)count)) {
+                errno = EPROTO;
+                return -1;
+            }
+        }
+        used += (size_t)count;
+        if (frame[used - 1u] == (uint8_t)'\n') break;
+    }
+    if (used == 0u || used > frame_capacity ||
+            frame[used - 1u] != (uint8_t)'\n') {
+        errno = EPROTO;
+        return -1;
+    }
+    {
+        struct pollfd descriptor = {
+            .fd = qmi_evidence_fd,
+            .events = POLLIN,
+        };
+        int ready = poll(&descriptor, 1, 250);
+
+        if (ready != 0) {
+            errno = ready < 0 ? errno : EPROTO;
+            return -1;
+        }
+    }
+    *frame_length = used;
+    return 0;
+}
+
+static int voice_dial_authorization_receive(
+        struct voice_dial_authorization *authorization,
+        size_t target_digits) {
+    uint8_t challenge[160];
+    uint8_t response[EXPOSE_RUNG17B_PEER_FRAME_MAX];
+    size_t response_length = 0;
+    int challenge_length;
+
+    if (authorization == NULL || target_digits < 9u || target_digits > 16u ||
+            voice_peer_acm_require_no_pending_input() != 0 ||
+            voice_peer_random_bytes(authorization->nonce,
+                sizeof(authorization->nonce)) != 0)
+        return -1;
+    expose_rung17b_peer_encode_hex(authorization->nonce,
+        sizeof(authorization->nonce), authorization->dial_hex);
+    challenge_length = snprintf((char *)challenge, sizeof(challenge),
+        "EXPOSE_RUNG17B_DIAL_READY_V1 dial=%s\n",
+        authorization->dial_hex);
+    if (challenge_length <= 0 ||
+            (size_t)challenge_length >= sizeof(challenge) ||
+            voice_peer_acm_write_exact(challenge,
+                (size_t)challenge_length, 5000) != 0)
+        return -1;
+    authorization->ready = 1;
+    printf("voice_dial_authorization phase=ready status=challenge-sent dial=%s target=attended-peer digits=%zu\n",
+        authorization->dial_hex, target_digits);
+    if (voice_peer_acm_read_frame(response, sizeof(response),
+            &response_length,
+            EXPOSE_RUNG17B_DIAL_CONFIRM_WAIT_SECONDS * 1000u) != 0)
+        return -1;
+    if (expose_rung17b_peer_parse_dial_go(response, response_length,
+            authorization->dial_hex) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    authorization->accepted = 1;
+    printf("voice_dial_authorization phase=go status=accepted dial=%s\n",
+        authorization->dial_hex);
+    return 0;
+}
+
+static int voice_audio_confirmation_receive(const char *phase,
+        uint8_t call_id, char nonce_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u]) {
+    uint8_t nonce[EXPOSE_RUNG17B_PEER_NONCE_BYTES];
+    uint8_t challenge[256];
+    uint8_t confirmation[EXPOSE_RUNG17B_PEER_FRAME_MAX];
+    size_t confirmation_length = 0;
+    int challenge_length;
+
+    if (!expose_rung17b_peer_phase_valid(phase) || call_id == 0u ||
+            nonce_hex == NULL || voice_peer_acm_require_no_pending_input() != 0 ||
+            voice_peer_random_bytes(nonce, sizeof(nonce)) != 0)
+        return -1;
+    expose_rung17b_peer_encode_hex(nonce, sizeof(nonce), nonce_hex);
+    challenge_length = snprintf((char *)challenge, sizeof(challenge),
+        "EXPOSE_RUNG17B_AUDIO_CHALLENGE_V1 phase=%s call=%02x nonce=%s\n",
+        phase, call_id, nonce_hex);
+    if (challenge_length <= 0 ||
+            (size_t)challenge_length >= sizeof(challenge) ||
+            voice_peer_acm_write_exact(challenge,
+                (size_t)challenge_length, 5000) != 0)
+        return -1;
+    printf("voice_audio_confirmation phase=%s status=challenge-sent call_id=%u nonce=%s\n",
+        phase, call_id, nonce_hex);
+    if (voice_peer_acm_read_frame(confirmation, sizeof(confirmation),
+            &confirmation_length,
+            EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS * 1000u) != 0)
+        return -1;
+    if (expose_rung17b_peer_parse_audio_confirmation(confirmation,
+            confirmation_length, phase, call_id, nonce_hex) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    return 0;
+}
+
+static int voice_peer_attestation_arm(
+        struct voice_peer_attestation_session *session) {
+    uint8_t frame[160];
+    int length;
+
+    if (session == NULL || voice_peer_acm_require_no_pending_input() != 0 ||
+            voice_peer_random_bytes(session->run_nonce,
+                sizeof(session->run_nonce)) != 0)
+        return -1;
+    expose_rung17b_peer_encode_hex(session->run_nonce,
+        sizeof(session->run_nonce), session->run_hex);
+    length = snprintf((char *)frame, sizeof(frame),
+        "EXPOSE_RUNG17B_PEER_ARM_V1 run=%s\n", session->run_hex);
+    if (length <= 0 || (size_t)length >= sizeof(frame) ||
+            voice_peer_acm_write_exact(frame, (size_t)length, 5000) != 0)
+        return -1;
+    session->armed = 1;
+    printf("voice_peer_attestation phase=arm status=sent run=%s nonce_bytes=%u\n",
+        session->run_hex, EXPOSE_RUNG17B_PEER_NONCE_BYTES);
+    return 0;
+}
+
+static int voice_peer_callback_go_receive(
+        const struct voice_peer_attestation_session *session) {
+    uint8_t frame[EXPOSE_RUNG17B_PEER_FRAME_MAX];
+    size_t frame_length = 0;
+
+    if (session == NULL || !session->armed) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (voice_peer_acm_read_frame(frame, sizeof(frame), &frame_length,
+            EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS * 1000u) != 0)
+        return -1;
+    if (expose_rung17b_peer_parse_callback_go(frame, frame_length,
+            session->run_hex) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    return 0;
+}
+
+static int voice_peer_attestation_ready(
+        struct voice_peer_attestation_session *session, uint8_t call_id) {
+    uint8_t frame[256];
+    int length;
+
+    if (session == NULL || !session->armed || session->ready ||
+            voice_peer_random_bytes(session->ready_nonce,
+                sizeof(session->ready_nonce)) != 0)
+        return -1;
+    expose_rung17b_peer_encode_hex(session->ready_nonce,
+        sizeof(session->ready_nonce), session->ready_hex);
+    length = snprintf((char *)frame, sizeof(frame),
+        "EXPOSE_RUNG17B_PEER_HANGUP_READY_V1 run=%s ready=%s call=%02x\n",
+        session->run_hex, session->ready_hex, call_id);
+    if (length <= 0 || (size_t)length >= sizeof(frame) ||
+            voice_peer_acm_write_exact(frame, (size_t)length, 5000) != 0)
+        return -1;
+    session->ready = 1;
+    printf("voice_peer_attestation phase=hangup-ready status=sent run=%s ready=%s call_id=%u\n",
+        session->run_hex, session->ready_hex, call_id);
+    return 0;
+}
+
+static int voice_peer_hangup_go_receive(
+        const struct voice_peer_attestation_session *session,
+        uint8_t call_id) {
+    uint8_t frame[EXPOSE_RUNG17B_PEER_FRAME_MAX];
+    size_t frame_length = 0;
+
+    if (session == NULL || !session->armed || !session->ready ||
+            call_id == 0u) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (voice_peer_acm_read_frame(frame, sizeof(frame), &frame_length,
+            EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS * 1000u) != 0)
+        return -1;
+    if (expose_rung17b_peer_parse_hangup_go(frame, frame_length,
+            session->run_hex, session->ready_hex, call_id) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    return 0;
+}
+
+static int voice_peer_attestation_final_ready(
+        struct voice_peer_attestation_session *session, uint8_t call_id) {
+    uint8_t frame[320];
+    int length;
+
+    if (session == NULL || !session->armed || !session->ready ||
+            session->final_ready || call_id == 0u ||
+            voice_peer_acm_require_no_pending_input() != 0 ||
+            voice_peer_random_bytes(session->final_nonce,
+                sizeof(session->final_nonce)) != 0)
+        return -1;
+    expose_rung17b_peer_encode_hex(session->final_nonce,
+        sizeof(session->final_nonce), session->final_hex);
+    length = snprintf((char *)frame, sizeof(frame),
+        "EXPOSE_RUNG17B_PEER_ATTEST_READY_V1 run=%s ready=%s final=%s call=%02x\n",
+        session->run_hex, session->ready_hex, session->final_hex, call_id);
+    if (length <= 0 || (size_t)length >= sizeof(frame) ||
+            voice_peer_acm_write_exact(frame, (size_t)length, 5000) != 0)
+        return -1;
+    session->final_ready = 1;
+    printf("voice_peer_attestation phase=attest-ready status=sent run=%s ready=%s final=%s call_id=%u\n",
+        session->run_hex, session->ready_hex, session->final_hex, call_id);
+    return 0;
+}
+
+static int voice_peer_attestation_receive(
+        const struct voice_peer_attestation_session *session,
+        uint8_t call_id, char transcript_sha256[65]) {
+    struct expose_rung17b_peer_attestation parsed;
+    uint8_t frame[EXPOSE_RUNG17B_PEER_FRAME_MAX];
+    size_t used = 0;
+
+    if (session == NULL || !session->armed || !session->ready ||
+            !session->final_ready ||
+            transcript_sha256 == NULL || qmi_evidence_fd < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (voice_peer_acm_read_frame(frame, sizeof(frame), &used,
+            EXPOSE_RUNG17B_AUDIO_CONFIRM_WAIT_SECONDS * 1000u) != 0)
+        return -1;
+    if (expose_rung17b_peer_parse_attestation(frame, used,
+            session->run_hex, session->ready_hex, session->final_hex,
+            call_id, &parsed) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    memcpy(transcript_sha256, parsed.transcript_sha256,
+        sizeof(parsed.transcript_sha256));
+    return 0;
+}
+
+static int voice_record_is_dial_candidate(
+        const struct expose_qmi_voice_call_record *call) {
+    return call->direction == EXPOSE_QMI_VOICE_DIRECTION_MO &&
+        (call->call_type == EXPOSE_QMI_VOICE_CALL_TYPE_VOICE ||
+         call->call_type == EXPOSE_QMI_VOICE_CALL_TYPE_VOICE_IP);
+}
+
+static int voice_record_status(
+        const struct expose_qmi_voice_call_record *call,
+        const char *phase, unsigned int sample) {
+    int eligible = expose_qmi_voice_is_mo_lte_conversation(call);
+
+    printf("voice_target phase=%s sample=%u state=%u call_type=%u direction=%u mode=%u eligible=%d\n",
+        phase, sample, call->state, call->call_type, call->direction,
+        call->mode, eligible);
+    if (!voice_record_is_dial_candidate(call)) return -1;
+    if (call->state == EXPOSE_QMI_VOICE_STATE_DISCONNECTING ||
+            call->state == EXPOSE_QMI_VOICE_STATE_END)
+        return -1;
+    if (call->state == EXPOSE_QMI_VOICE_STATE_CONVERSATION && !eligible)
+        return -1;
+    return eligible ? 1 : 0;
+}
+
+static int voice_record_is_incoming_candidate(
+        const struct expose_qmi_voice_call_record *call) {
+    return call != NULL &&
+        call->direction == EXPOSE_QMI_VOICE_DIRECTION_MT &&
+        call->mode == EXPOSE_QMI_VOICE_MODE_LTE &&
+        (call->call_type == EXPOSE_QMI_VOICE_CALL_TYPE_VOICE ||
+         call->call_type == EXPOSE_QMI_VOICE_CALL_TYPE_VOICE_IP) &&
+        (call->state == EXPOSE_QMI_VOICE_STATE_SETUP ||
+         call->state == EXPOSE_QMI_VOICE_STATE_INCOMING);
+}
+
+static int voice_incoming_record_status(
+        const struct expose_qmi_voice_call_record *call,
+        const char *phase, unsigned int sample) {
+    int eligible = expose_qmi_voice_is_mt_lte_conversation(call);
+
+    printf("voice_incoming_target phase=%s sample=%u state=%u call_type=%u direction=%u mode=%u eligible=%d\n",
+        phase, sample, call->state, call->call_type, call->direction,
+        call->mode, eligible);
+    if (call->direction != EXPOSE_QMI_VOICE_DIRECTION_MT ||
+            call->mode != EXPOSE_QMI_VOICE_MODE_LTE ||
+            (call->call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE &&
+             call->call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE_IP))
+        return -1;
+    if (call->state == EXPOSE_QMI_VOICE_STATE_DISCONNECTING ||
+            call->state == EXPOSE_QMI_VOICE_STATE_END)
+        return -1;
+    if (call->state == EXPOSE_QMI_VOICE_STATE_CONVERSATION && !eligible)
+        return -1;
+    return eligible ? 1 : 0;
+}
+
+static int run_public_test_call(struct qmi_client *voice_client,
+        int *dial_authorization_status) {
+    static const char public_test_number[] = EXPOSE_RUNG17B_PUBLIC_TEST_DIAL;
+    static const uint8_t call_notifications[] = {
+        0x13, 0x01, 0x00, 0x01,
+    };
+    struct voice_indication_snapshot indications = { 0 };
+    struct voice_generation_guard guard = { 0 };
+    struct voice_dial_authorization authorization = { 0 };
+    struct expose_qmi_voice_call_record target = { 0 };
+    struct expose_qmi_voice_call_record single = { 0 };
+    char audio_nonce_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u] = { 0 };
+    uint8_t request[96];
+    uint8_t response[1024];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    size_t target_length = 0;
+    size_t call_count = 0;
+    uint16_t error = 0xffff;
+    uint8_t call_id = 0;
+    int call_id_present = 0;
+    int guard_initialized = 0;
+    int single_found = 0;
+    int target_found = 0;
+    int before_data_verified = 0;
+    int connected = 0;
+    int during_data_verified = 0;
+    int hold_verified = 0;
+    int cleanup_verified = 0;
+    int after_data_verified = 0;
+    int result;
+    unsigned int sample = 0;
+    int64_t connect_deadline;
+
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    /* The diagnostic lane exercises only the pre-call IMS bootstrap.  Its
+     * compile-time dial literal is deliberately invalid, and this earlier
+     * structural barrier makes the sole Voice Dial request unreachable even
+     * if every modem prerequisite unexpectedly becomes ready.
+     * @ref LLP 0157#17b-phone-call — native IMS discovery may run unattended,
+     * but no diagnostic artifact is authorized to originate a call. */
+    (void)voice_client;
+    if (dial_authorization_status != NULL)
+        *dial_authorization_status = 1;
+    puts("voice_dial result=compile-time-disabled diagnostic_bootstrap_only=1");
+    return 1;
+#endif
+
+    if (dial_authorization_status == NULL) {
+        errno = EINVAL;
+        return 1;
+    }
+    *dial_authorization_status = 1;
+    if (qmi_stop_requested) {
+        puts("voice_dial result=cancelled_before_dial");
+        return 1;
+    }
+    if (!voice_public_target_valid(public_test_number, &target_length)) {
+        puts("voice_dial result=invalid_public_test_target");
+        return 1;
+    }
+    // Call notifications must be registered on the same subscription-bound
+    // Voice client that originates and observes the call.
+    // @ref LLP 0157#17b-phone-call — a connected-call claim is bound to one
+    // exact native Voice client and one dial response call ID.
+    if (bootstrap_checked_request(voice_client,
+            "voice-secondary-call-notifications", 0x0003,
+            call_notifications, sizeof(call_notifications)) != 0)
+        return 1;
+    result = voice_require_clean_snapshot(voice_client);
+    printf("voice_preflight status=%d clean=%d\n", result, result == 0);
+    if (result != 0) return 1;
+    if (prove_general_data_phase("before-outgoing", 0, 0) != 0)
+        return 1;
+    if (voice_require_clean_snapshot(voice_client) != 0) {
+        puts("voice_preflight phase=after-data clean=0");
+        return 1;
+    }
+    before_data_verified = 1;
+    puts("voice_preflight phase=after-data clean=1");
+
+    /* This is the sole path to Voice Dial 0x0020.  Keep the fresh attended
+     * command inside the call routine and immediately before request
+     * construction, so a future caller cannot bypass it and the human-to-dial
+     * interval contains no long bootstrap transaction.
+     * @ref LLP 0157#17b-phone-call — boot and IMS readiness authorize no call;
+     * the exact native run must receive a fresh post-readiness human permit. */
+    if (voice_dial_authorization_receive(&authorization, target_length) != 0) {
+        printf("voice_dial_authorization phase=go status=failed dial=%s errno=%d\n",
+            authorization.dial_hex[0] != '\0' ?
+                authorization.dial_hex : "none",
+            errno);
+        return 1;
+    }
+    if (!authorization.ready || !authorization.accepted ||
+            qmi_stop_requested) {
+        puts("voice_dial result=authorization_refused_or_cancelled");
+        return 1;
+    }
+    *dial_authorization_status = 0;
+
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            public_test_number, (uint16_t)target_length) != 0)
+        return 1;
+    // The compile-time target is a reviewed automated test peer. Never print
+    // the dial string or raw Voice payload; evidence retains only its label,
+    // length, response status, and non-content call-state enums.
+    // @ref LLP 0157#17b-phone-call — originate the carrier call directly over
+    // the retained native Voice QMI client and prove its exact MO/LTE identity.
+    result = qmi_request_observed(voice_client, 0x0020, request,
+        request_length, response, sizeof(response), &response_length, 30000,
+        observe_voice_call_indication, &indications);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    if (result == 0 && expose_qmi_wire_exact_u8_tlv(response,
+            response_length, 0x10, &call_id) == 0 && call_id != 0u &&
+            voice_generation_guard_init(&guard, call_id,
+                EXPOSE_QMI_VOICE_DIRECTION_MO, public_test_number,
+                target_length) == 0) {
+        call_id_present = 1;
+        guard_initialized = 1;
+    }
+    else if (result == 0)
+        result = -1;
+    printf("voice_dial target=automated-test-peer digits=%zu status=%d qmi_error=%u call_id_present=%d\n",
+        target_length, result, error, call_id_present);
+
+    if (!call_id_present) {
+        struct voice_indication_snapshot dial_indications = indications;
+
+        /* Dial may have reached the modem even if its response was lost. The
+         * clean preflight allows cleanup only when exactly one new MO voice
+         * call can be recovered; an incoming or ambiguous call is untouched. */
+        if (dial_indications.rejected) {
+            puts("voice_cleanup recovery=multiple-early-indications-refused");
+            goto cleanup;
+        }
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_snapshot(voice_client, &indications, 0, 0,
+                &call_count, &target_found, &target, &single_found,
+                &single) == 0) {
+            if (call_count == 0) {
+                cleanup_verified = 1;
+            } else if (call_count == 1 && single_found &&
+                    single.call_id != 0u &&
+                    voice_record_is_dial_candidate(&single) &&
+                    voice_generation_guard_init(&guard, single.call_id,
+                        EXPOSE_QMI_VOICE_DIRECTION_MO, public_test_number,
+                        target_length) == 0) {
+                call_id = single.call_id;
+                guard_initialized = 1;
+                if (dial_indications.available &&
+                        voice_generation_accept_packet(&guard,
+                            dial_indications.packet,
+                            dial_indications.packet_length, 1) != 0) {
+                    puts("voice_cleanup recovery=dial-generation-refused");
+                } else if (indications.rejected) {
+                    puts("voice_cleanup recovery=query-indications-refused");
+                } else if (indications.available &&
+                        voice_generation_accept_packet(&guard,
+                            indications.packet, indications.packet_length,
+                            1) != 0) {
+                    puts("voice_cleanup recovery=early-generation-refused");
+                } else if (voice_query_guarded_snapshot(voice_client, &guard,
+                        &call_count, &target_found, &target, &single_found,
+                        &single) == 0 && call_count == 1u && target_found &&
+                        guard.identity_verified) {
+                    call_id_present = 1;
+                    puts("voice_cleanup recovery=single-new-exact-peer-mo-voice-call");
+                }
+            } else {
+                puts("voice_cleanup recovery=ambiguous-refused");
+            }
+        }
+        goto cleanup;
+    }
+
+    if (indications.available) {
+        if (voice_generation_accept_packet(&guard, indications.packet,
+                indications.packet_length, 1) != 0)
+            goto cleanup;
+        printf("voice_early_indication generation_exact=1 indications=%u identity=%d terminal=%d\n",
+            guard.indications_seen, guard.identity_verified,
+            guard.terminal_seen);
+        if (guard.terminal_seen) goto cleanup;
+    }
+
+    connect_deadline = monotonic_milliseconds();
+    if (connect_deadline < 0) goto cleanup;
+    connect_deadline += 45000;
+    while (!qmi_stop_requested &&
+            monotonic_milliseconds() < connect_deadline) {
+        int status;
+
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) != 0)
+            goto cleanup;
+        sample++;
+        if (!target_found) {
+            printf("voice_target phase=connect sample=%u active_calls=%zu found=0\n",
+                sample, call_count);
+            if (call_count != 0u) goto cleanup;
+            usleep(500000);
+            continue;
+        }
+        if (call_count != 1u) goto cleanup;
+        status = voice_record_status(&target, "connect", sample);
+        if (status < 0) goto cleanup;
+        if (status > 0) {
+            connected = 1;
+            break;
+        }
+        usleep(500000);
+    }
+    if (!connected) {
+        puts("voice_connected result=timeout");
+        goto cleanup;
+    }
+    printf("voice_data_bracket phase=before-during call_id=%u tuple=mo-lte-voice\n",
+        call_id);
+    if (prove_general_data_phase("during-outgoing", 1, call_id) != 0)
+        goto cleanup;
+    call_count = 0;
+    target_found = 0;
+    single_found = 0;
+    if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+            &target_found, &target, &single_found, &single) != 0 ||
+            call_count != 1u || !target_found ||
+            voice_record_status(&target, "during-data-post", 0) != 1)
+        goto cleanup;
+    printf("voice_data_bracket phase=after-during call_id=%u tuple=mo-lte-voice\n",
+        call_id);
+    during_data_verified = 1;
+    printf("voice_conversation_begin tuple=mo-lte-voice hold_seconds=%d\n",
+        EXPOSE_RUNG17B_CALL_HOLD_SECONDS);
+    if (voice_audio_confirmation_receive("outgoing", call_id,
+            audio_nonce_hex) != 0) {
+        printf("voice_audio_confirmation phase=outgoing status=failed call_id=%u errno=%d\n",
+            call_id, errno);
+        goto cleanup;
+    }
+    call_count = 0;
+    target_found = 0;
+    single_found = 0;
+    if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+            &target_found, &target, &single_found, &single) != 0 ||
+            call_count != 1u || !target_found ||
+            voice_record_status(&target, "audio-confirm", 0) != 1)
+        goto cleanup;
+    printf("voice_audio_confirmation phase=outgoing status=accepted call_id=%u nonce=%s\n",
+        call_id, audio_nonce_hex);
+    for (sample = 1; sample <= EXPOSE_RUNG17B_CALL_HOLD_SECONDS; sample++) {
+        sleep(1);
+        if (qmi_stop_requested) goto cleanup;
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) != 0 ||
+                call_count != 1u || !target_found ||
+                voice_record_status(&target, "hold", sample) != 1)
+            goto cleanup;
+    }
+    hold_verified = 1;
+    puts("voice_conversation_verified tuple=mo-lte-voice uninterrupted=true");
+
+cleanup:
+    if (call_id_present && guard_initialized && !guard.failed) {
+        int end_status;
+        int end_response_verified = 0;
+        int safe_to_end = 0;
+        unsigned int cleanup_sample;
+
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) == 0 &&
+                call_count == 1u && target_found &&
+                voice_record_is_dial_candidate(&target) &&
+                guard.identity_verified && guard.tuple_pinned &&
+                target.state != EXPOSE_QMI_VOICE_STATE_DISCONNECTING &&
+                target.state != EXPOSE_QMI_VOICE_STATE_END)
+            safe_to_end = 1;
+        if (!safe_to_end) {
+            printf("voice_end result=identity-refused active_calls=%zu target_found=%d state=%u\n",
+                call_count, target_found,
+                target_found ? target.state : UINT8_MAX);
+        } else {
+            end_status = voice_request_end(voice_client, &guard, &error,
+                &end_response_verified);
+            printf("voice_end status=%d qmi_error=%u response_id_verified=%d call_id_match=%d\n",
+                end_status, error, end_response_verified,
+                end_response_verified);
+
+            for (cleanup_sample = 1; cleanup_sample <= 10;
+                    cleanup_sample++) {
+                call_count = 0;
+                target_found = 0;
+                single_found = 0;
+                if (voice_query_guarded_snapshot(voice_client, &guard,
+                        &call_count, &target_found, &target, &single_found,
+                        &single) != 0)
+                    break;
+                if ((!target_found && call_count == 0u) ||
+                        (target_found && call_count == 1u &&
+                         target.state == EXPOSE_QMI_VOICE_STATE_END)) {
+                    cleanup_verified = end_status == 0 &&
+                        end_response_verified && guard.exact_end_seen &&
+                        guard.end_reason_seen;
+                    break;
+                }
+                usleep(250000);
+            }
+        }
+    }
+    if (connected && during_data_verified && hold_verified &&
+            cleanup_verified &&
+            prove_general_data_phase("after-outgoing", 0, 0) == 0) {
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) == 0 &&
+                call_count == 0 && guard.terminal_seen)
+            after_data_verified = 1;
+    }
+    printf("voice_call_result before_data_verified=%d connected=%d during_data_verified=%d hold_verified=%d cleanup_verified=%d after_data_verified=%d peer_identity_verified=%d generation_indications=%u generation_failed=%d\n",
+        before_data_verified, connected, during_data_verified, hold_verified,
+        cleanup_verified, after_data_verified, guard.identity_verified,
+        guard.indications_seen, guard.failed);
+    return before_data_verified && connected && during_data_verified &&
+        hold_verified && cleanup_verified && after_data_verified &&
+        guard.identity_verified && guard.indications_seen > 0u &&
+        !guard.failed ? 0 : 1;
+}
+
+static int run_incoming_test_call(struct qmi_client *voice_client) {
+    static const char expected_peer[] = EXPOSE_RUNG17B_PUBLIC_TEST_DIAL;
+    struct voice_indication_snapshot indications = { 0 };
+    struct voice_generation_guard guard = { 0 };
+    struct voice_peer_attestation_session peer_session = { 0 };
+    struct expose_qmi_voice_call_record target = { 0 };
+    struct expose_qmi_voice_call_record single = { 0 };
+    char audio_nonce_hex[EXPOSE_RUNG17B_PEER_HEX_BYTES + 1u] = { 0 };
+    char peer_transcript_sha256[65] = { 0 };
+    uint8_t request[8];
+    uint8_t response[1024];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    size_t call_count = 0;
+    size_t expected_peer_length = 0;
+    uint64_t end_attempts_at_arm = 0;
+    uint16_t error = 0xffff;
+    uint8_t call_id = 0;
+    uint8_t answer_call_id = 0;
+    int single_found = 0;
+    int target_found = 0;
+    int call_id_present = 0;
+    int guard_initialized = 0;
+    int before_data_verified = 0;
+    int answer_verified = 0;
+    int connected = 0;
+    int during_data_verified = 0;
+    int hold_verified = 0;
+    int terminal_observed = 0;
+    int peer_attested = 0;
+    int after_data_verified = 0;
+    int recovery_result = 0;
+    int result;
+    unsigned int sample = 0;
+    int64_t deadline;
+
+    if (qmi_stop_requested) {
+        puts("voice_incoming result=cancelled_before_wait");
+        return 1;
+    }
+    if (!voice_public_target_valid(expected_peer, &expected_peer_length)) {
+        puts("voice_incoming result=invalid_expected_peer");
+        return 1;
+    }
+    result = voice_require_clean_snapshot(voice_client);
+    printf("voice_incoming_preflight status=%d clean=%d\n",
+        result, result == 0);
+    if (result != 0) return 1;
+    if (prove_general_data_phase("before-incoming", 0, 0) != 0)
+        return 1;
+    if (voice_require_clean_snapshot(voice_client) != 0) {
+        puts("voice_incoming_preflight phase=after-data clean=0");
+        return 1;
+    }
+    before_data_verified = 1;
+    if (voice_peer_attestation_arm(&peer_session) != 0) {
+        printf("voice_peer_attestation phase=arm status=failed errno=%d\n",
+            errno);
+        return 1;
+    }
+    end_attempts_at_arm = voice_end_attempts;
+    if (voice_peer_callback_go_receive(&peer_session) != 0 ||
+            voice_end_attempts != end_attempts_at_arm) {
+        printf("voice_peer_attestation phase=callback-go status=failed errno=%d local_end_attempts_unchanged=%d\n",
+            errno, voice_end_attempts == end_attempts_at_arm);
+        return 1;
+    }
+    printf("voice_peer_attestation phase=callback-go status=accepted run=%s local_end_attempts_unchanged=true\n",
+        peer_session.run_hex);
+    printf("voice_incoming_wait result=armed seconds=%d expected=single-mt-lte-voice\n",
+        EXPOSE_RUNG17B_INCOMING_WAIT_SECONDS);
+
+    deadline = monotonic_milliseconds();
+    if (deadline < 0) return 1;
+    deadline += (int64_t)EXPOSE_RUNG17B_INCOMING_WAIT_SECONDS * 1000;
+    while (!qmi_stop_requested && monotonic_milliseconds() < deadline) {
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (guard_initialized) {
+            if (voice_query_guarded_snapshot(voice_client, &guard,
+                    &call_count, &target_found, &target, &single_found,
+                    &single) != 0)
+                return 1;
+        } else if (voice_query_snapshot(voice_client, &indications, 0, 0,
+                &call_count, &target_found, &target, &single_found,
+                &single) != 0) {
+            return 1;
+        }
+        sample++;
+        if (call_count == 0) {
+            if (guard_initialized || indications.available ||
+                    indications.rejected) {
+                puts("voice_incoming_wait result=transient-generation-refused");
+                return 1;
+            }
+            usleep(500000);
+            continue;
+        }
+        if (call_count != 1 || !single_found ||
+                !voice_record_is_incoming_candidate(&single)) {
+            printf("voice_incoming_wait sample=%u result=unexpected_call active_calls=%zu\n",
+                sample, call_count);
+            return 1;
+        }
+        printf("voice_incoming_wait sample=%u state=%u direction=%u mode=%u\n",
+            sample, single.state, single.direction, single.mode);
+        if (!guard_initialized) {
+            call_id = single.call_id;
+            if (call_id == 0u || voice_generation_guard_init(&guard, call_id,
+                    EXPOSE_QMI_VOICE_DIRECTION_MT, expected_peer,
+                    expected_peer_length) != 0)
+                return 1;
+            guard_initialized = 1;
+            /* SETUP is already part of the target generation. Arm the sticky
+             * guard at first sight instead of discarding an interleaved END or
+             * empty indication and later accepting a reused 8-bit call ID. A
+             * guarded GetAll on the next iteration also requires exact RPN
+             * before Answer can become eligible.
+             * @ref LLP 0157#17b-phone-call — every observed boundary between
+             * clean preflight and Answer belongs to one fail-closed lifecycle. */
+            if (indications.available &&
+                    voice_generation_accept_packet(&guard,
+                        indications.packet, indications.packet_length,
+                        1) != 0)
+                return 1;
+            if (indications.response_length == 0u ||
+                    voice_generation_accept_packet(&guard,
+                        indications.response, indications.response_length,
+                        0) != 0)
+                return 1;
+            continue;
+        }
+        if (expose_qmi_voice_is_mt_lte_incoming(&single)) {
+            if (call_count != 1u || !target_found ||
+                    target.call_id != call_id ||
+                    !voice_record_is_incoming_candidate(&target) ||
+                    !guard.identity_verified || guard.indications_seen == 0u) {
+                puts("voice_incoming_wait result=peer-generation-refused");
+                return 1;
+            }
+            call_id_present = 1;
+            break;
+        }
+        usleep(250000);
+    }
+    if (!call_id_present) {
+        puts("voice_incoming_wait result=timeout");
+        return 1;
+    }
+
+    if (append_tlv(request, sizeof(request), &request_length, 0x01,
+            &call_id, sizeof(call_id)) != 0)
+        goto cleanup;
+    result = qmi_request_observed(voice_client, 0x0022, request,
+        request_length, response, sizeof(response), &response_length, 30000,
+        observe_voice_guarded_indication, &guard);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    if (result == 0 && expose_qmi_wire_exact_u8_tlv(response,
+            response_length, 0x10, &answer_call_id) == 0 &&
+            answer_call_id == call_id)
+        answer_verified = 1;
+    else if (result == 0)
+        result = -1;
+    printf("voice_answer status=%d qmi_error=%u response_id_verified=%d call_id_match=%d\n",
+        result, error, answer_verified,
+        answer_verified && answer_call_id == call_id);
+    if (!answer_verified) goto cleanup;
+
+    deadline = monotonic_milliseconds();
+    if (deadline < 0) goto cleanup;
+    deadline += 45000;
+    sample = 0;
+    while (!qmi_stop_requested && monotonic_milliseconds() < deadline) {
+        int status;
+
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) != 0)
+            goto cleanup;
+        sample++;
+        if (!target_found || call_count != 1) {
+            printf("voice_incoming_target phase=connect sample=%u active_calls=%zu found=%d\n",
+                sample, call_count, target_found);
+            goto cleanup;
+        }
+        status = voice_incoming_record_status(&target, "connect", sample);
+        if (status < 0) goto cleanup;
+        if (status > 0) {
+            connected = 1;
+            break;
+        }
+        usleep(500000);
+    }
+    if (!connected) {
+        puts("voice_incoming_connected result=timeout");
+        goto cleanup;
+    }
+
+    printf("voice_data_bracket phase=before-during-incoming call_id=%u tuple=mt-lte-voice\n",
+        call_id);
+    if (prove_general_data_phase("during-incoming", 1, call_id) != 0)
+        goto cleanup;
+    call_count = 0;
+    target_found = 0;
+    single_found = 0;
+    if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+            &target_found, &target, &single_found, &single) != 0 ||
+            call_count != 1 || !target_found ||
+            voice_incoming_record_status(&target, "during-data-post", 0) != 1)
+        goto cleanup;
+    during_data_verified = 1;
+    printf("voice_data_bracket phase=after-during-incoming call_id=%u tuple=mt-lte-voice\n",
+        call_id);
+    printf("voice_incoming_conversation_begin hold_seconds=%d termination=peer-required\n",
+        EXPOSE_RUNG17B_CALL_HOLD_SECONDS);
+    if (voice_audio_confirmation_receive("incoming", call_id,
+            audio_nonce_hex) != 0) {
+        printf("voice_audio_confirmation phase=incoming status=failed call_id=%u errno=%d\n",
+            call_id, errno);
+        goto cleanup;
+    }
+    call_count = 0;
+    target_found = 0;
+    single_found = 0;
+    if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+            &target_found, &target, &single_found, &single) != 0 ||
+            call_count != 1u || !target_found ||
+            voice_incoming_record_status(&target, "audio-confirm", 0) != 1)
+        goto cleanup;
+    printf("voice_audio_confirmation phase=incoming status=accepted call_id=%u nonce=%s\n",
+        call_id, audio_nonce_hex);
+    for (sample = 1; sample <= EXPOSE_RUNG17B_CALL_HOLD_SECONDS; sample++) {
+        sleep(1);
+        if (qmi_stop_requested) goto cleanup;
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) != 0 ||
+                call_count != 1 || !target_found ||
+                voice_incoming_record_status(&target, "hold", sample) != 1)
+            goto cleanup;
+    }
+    hold_verified = 1;
+    puts("voice_incoming_conversation_verified tuple=mt-lte-voice uninterrupted=true");
+    if (voice_end_attempts != end_attempts_at_arm) {
+        puts("voice_peer_attestation phase=hangup-ready status=local-end-attempt-detected");
+        goto cleanup;
+    }
+    if (voice_peer_attestation_ready(&peer_session, call_id) != 0) {
+        printf("voice_peer_attestation phase=hangup-ready status=failed errno=%d\n",
+            errno);
+        goto cleanup;
+    }
+    if (voice_peer_hangup_go_receive(&peer_session, call_id) != 0) {
+        printf("voice_peer_attestation phase=hangup-go status=failed errno=%d\n",
+            errno);
+        goto cleanup;
+    }
+    call_count = 0;
+    target_found = 0;
+    single_found = 0;
+    if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+            &target_found, &target, &single_found, &single) != 0 ||
+            call_count != 1u || !target_found ||
+            target.state != EXPOSE_QMI_VOICE_STATE_CONVERSATION ||
+            voice_incoming_record_status(&target, "hangup-go", 0) != 1 ||
+            voice_end_attempts != end_attempts_at_arm) {
+        puts("voice_peer_attestation phase=hangup-go status=call-not-conversation");
+        goto cleanup;
+    }
+    printf("voice_peer_attestation phase=hangup-go status=accepted run=%s ready=%s call_id=%u\n",
+        peer_session.run_hex, peer_session.ready_hex, call_id);
+
+    deadline = monotonic_milliseconds();
+    if (deadline < 0) goto cleanup;
+    deadline += (int64_t)EXPOSE_RUNG17B_INCOMING_END_WAIT_SECONDS * 1000;
+    sample = 0;
+    while (!qmi_stop_requested && monotonic_milliseconds() < deadline) {
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) != 0)
+            goto cleanup;
+        sample++;
+        if (!target_found && call_count == 0) {
+            if (guard.exact_end_seen && guard.end_reason_seen &&
+                    expose_qmi_voice_end_reason_peer_compatible(
+                        guard.end_reason))
+                terminal_observed = 1;
+            break;
+        }
+        if (!target_found || call_count != 1 ||
+                target.direction != EXPOSE_QMI_VOICE_DIRECTION_MT ||
+                target.mode != EXPOSE_QMI_VOICE_MODE_LTE ||
+                (target.call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE &&
+                 target.call_type != EXPOSE_QMI_VOICE_CALL_TYPE_VOICE_IP))
+            goto cleanup;
+        printf("voice_incoming_peer_end sample=%u state=%u\n", sample,
+            target.state);
+        if (target.state == EXPOSE_QMI_VOICE_STATE_END) {
+            if (guard.exact_end_seen && guard.end_reason_seen &&
+                    expose_qmi_voice_end_reason_peer_compatible(
+                        guard.end_reason))
+                terminal_observed = 1;
+            break;
+        }
+        if (target.state != EXPOSE_QMI_VOICE_STATE_CONVERSATION &&
+                target.state != EXPOSE_QMI_VOICE_STATE_DISCONNECTING)
+            goto cleanup;
+        usleep(250000);
+    }
+    if (!terminal_observed) {
+        puts("voice_incoming_terminal result=timeout");
+        goto cleanup;
+    }
+    if (voice_end_attempts != end_attempts_at_arm) {
+        puts("voice_incoming_terminal result=local-end-attempt-detected");
+        terminal_observed = 0;
+        goto cleanup;
+    }
+    /* The native client can prove that it sent no End request and observed the
+     * exact call ID become terminal. It cannot, from call state alone,
+     * distinguish peer hangup from a network/modem release. Credit for "the
+     * other side ended the call" therefore also requires a correlated
+     * peer-side transcript in the attended evidence capsule. */
+    puts("voice_incoming_terminal result=observed local_end_request=false external_peer_attribution_required=true");
+
+    if (prove_general_data_phase("after-incoming", 0, 0) == 0) {
+        call_count = 0;
+        target_found = 0;
+        single_found = 0;
+        if (voice_query_guarded_snapshot(voice_client, &guard, &call_count,
+                &target_found, &target, &single_found, &single) == 0 &&
+                ((!target_found && call_count == 0) ||
+                 (target_found && call_count == 1 &&
+                  target.state == EXPOSE_QMI_VOICE_STATE_END)) &&
+                guard.exact_end_seen)
+            after_data_verified = 1;
+    }
+    if (terminal_observed && after_data_verified &&
+            voice_end_attempts == end_attempts_at_arm &&
+            voice_peer_attestation_final_ready(&peer_session, call_id) == 0 &&
+            voice_peer_attestation_receive(&peer_session, call_id,
+                peer_transcript_sha256) == 0) {
+        peer_attested = 1;
+        printf("voice_peer_attestation phase=attest status=accepted transcript_sha256=%s local_end_attempts_unchanged=true\n",
+            peer_transcript_sha256);
+    } else {
+        printf("voice_peer_attestation phase=attest status=failed terminal=%d after_data=%d local_end_attempts_unchanged=%d errno=%d\n",
+            terminal_observed, after_data_verified,
+            voice_end_attempts == end_attempts_at_arm, errno);
+    }
+
+cleanup:
+    if (call_id_present && guard_initialized && !terminal_observed) {
+        /* Voice End carries only an 8-bit call ID. A guarded GetAll followed
+         * by End is still racy: the modem may release and reuse that ID before
+         * processing the mutator. Incoming failure cleanup is therefore
+         * deliberately read-only and delegated to the attended peer; no
+         * best-effort mutation may terminate a replacement call.
+         * @ref LLP 0157#17b-phone-call — cleanup cannot weaken exact-peer
+         * attribution or mutate a generation the native client cannot own. */
+        recovery_result = 1;
+        puts("voice_recovery_end phase=incoming-failure result=delegated-to-attended-peer local_end_request=false");
+    }
+    printf("voice_incoming_result before_data_verified=%d answer_verified=%d connected=%d during_data_verified=%d hold_verified=%d terminal_observed=%d exact_end_seen=%d end_reason_present=%d end_reason=%u peer_identity_verified=%d generation_indications=%u generation_failed=%d peer_attested=%d local_end_attempts_at_arm=%llu local_end_attempts_final=%llu peer_end_attributed_by_native=false external_peer_attribution_required=true after_data_verified=%d recovery_result=%d\n",
+        before_data_verified, answer_verified, connected,
+        during_data_verified, hold_verified, terminal_observed,
+        guard.exact_end_seen, guard.end_reason_seen,
+        guard.end_reason_seen ? guard.end_reason : UINT16_MAX,
+        guard.identity_verified, guard.indications_seen, guard.failed,
+        peer_attested, (unsigned long long)end_attempts_at_arm,
+        (unsigned long long)voice_end_attempts, after_data_verified,
+        recovery_result);
+    return before_data_verified && answer_verified && connected &&
+        during_data_verified && hold_verified && terminal_observed &&
+        peer_attested && after_data_verified && !guard.failed &&
+        voice_end_attempts == end_attempts_at_arm ? 0 : 1;
+}
+#endif
+
+static int bootstrap_nas(struct qmi_client *client, unsigned int subscription,
+        int full_sequence) {
+    static const uint8_t bind_primary[] = { 0x01, 0x01, 0x00, 0x00 };
+    static const uint8_t bind_secondary[] = { 0x01, 0x01, 0x00, 0x01 };
+    static const uint8_t configure_signal_info[] = {
+        0x11, 0x02, 0x00, 0xff, 0xff,
+        0x13, 0x02, 0x00, 0x0a, 0x00,
+        0x15, 0x02, 0x00, 0xff, 0xff,
+        0x17, 0x02, 0x00, 0x0a, 0x00,
+        0x19, 0x02, 0x00, 0x01, 0x00,
+        0x1d, 0x02, 0x00, 0xff, 0xff,
+        0x1f, 0x02, 0x00, 0xff, 0xff,
+        0x21, 0x02, 0x00, 0x0a, 0x00,
+        0x23, 0x02, 0x00, 0xff, 0xff,
+        0x25, 0x02, 0x00, 0x28, 0x00,
+        0x27, 0x02, 0x00, 0x14, 0x00,
+        0x29, 0x02, 0x00, 0x3c, 0x00,
+        0x2a, 0x02, 0x00, 0x03, 0x05,
+        0x2c, 0x02, 0x00, 0x28, 0x00,
+        0x2e, 0x04, 0x00, 0x00, 0x00, 0xa0, 0x40,
+        0x30, 0x04, 0x00, 0x00, 0x00, 0x80, 0x3f,
+        0x32, 0x04, 0x00, 0x00, 0x00, 0x80, 0x3f,
+        0x34, 0x02, 0x00, 0x28, 0x00,
+        0x36, 0x02, 0x00, 0x3c, 0x00,
+        0x37, 0x02, 0x00, 0x03, 0x05,
+    };
+    static const uint8_t event_report[] = { 0x12, 0x01, 0x00, 0x01 };
+    static const uint8_t system_info[] = {
+        0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t indication_register[] = {
+        0x10, 0x01, 0x00, 0x01,
+        0x13, 0x01, 0x00, 0x00,
+        0x14, 0x01, 0x00, 0x01,
+        0x15, 0x01, 0x00, 0x01,
+        0x17, 0x01, 0x00, 0x01,
+        0x18, 0x01, 0x00, 0x01,
+        0x19, 0x01, 0x00, 0x01,
+        0x1a, 0x01, 0x00, 0x01,
+        0x1e, 0x01, 0x00, 0x01,
+        0x22, 0x01, 0x00, 0x00,
+        0x24, 0x01, 0x00, 0x01,
+        0x27, 0x01, 0x00, 0x01,
+        0x2c, 0x01, 0x00, 0x01,
+        0x30, 0x01, 0x00, 0x01,
+        0x38, 0x01, 0x00, 0x01,
+        0x4c, 0x01, 0x00, 0x01,
+        0x4d, 0x01, 0x00, 0x01,
+        0x5e, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t dual_standby[] = { 0x01, 0x01, 0x00, 0x01 };
+    const uint8_t *bind = subscription == 0 ? bind_primary : bind_secondary;
+    int result = 0;
+    int needs_bind = client->fd < 0;
+
+    if (needs_bind && client_open(client, 3) != 0) {
+        printf("bootstrap domain=nas lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("bootstrap_nas subscription=%u full=%d\n", subscription,
+        full_sequence);
+    // @ref LLP 0157#17-cellular-data — stock completes this exact request
+    // stream on two retained NAS clients before DMS first reports mode 5.
+    // Requests which stock itself answers with NOT_SUPPORTED are observational
+    // queries and deliberately do not fail the bootstrap.
+    if (needs_bind &&
+            bootstrap_checked_request(client, "nas-bind", 0x0045, bind,
+                sizeof(bind_primary)) != 0)
+        result = 1;
+    if (!full_sequence) return result;
+    if (bootstrap_checked_request(client, "nas-serving", 0x0034,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-signal", 0x006c,
+            configure_signal_info, sizeof(configure_signal_info)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-event", 0x0002,
+            event_report, sizeof(event_report)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-system-info", 0x0070,
+            system_info, sizeof(system_info)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-indications", 0x0003,
+            indication_register, sizeof(indication_register)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-dual-standby", 0x0075,
+            dual_standby, sizeof(dual_standby)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-query-cc", 0x00cc,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-query-4d", 0x004d,
+            NULL, 0) != 0)
+        result = 1;
+    (void)bootstrap_checked_request(client, "nas-query-ac", 0x00ac,
+        NULL, 0);
+    (void)bootstrap_checked_request(client, "nas-query-31", 0x0031,
+        NULL, 0);
+    (void)bootstrap_checked_request(client, "nas-query-43a", 0x0043,
+        NULL, 0);
+    (void)bootstrap_checked_request(client, "nas-query-43b", 0x0043,
+        NULL, 0);
+    if (bootstrap_checked_request(client, "nas-query-150", 0x0150,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-query-7e", 0x007e,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "nas-query-7c", 0x007c,
+            NULL, 0) != 0)
+        result = 1;
+    return result;
+}
+
+static int bootstrap_wds(struct qmi_client *client,
+        unsigned int subscription) {
+    static const uint8_t bind_primary[] = {
+        0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t bind_secondary[] = {
+        0x01, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+    };
+    const uint8_t *bind = subscription == 0 ? bind_primary : bind_secondary;
+
+    if (client_open(client, 1) != 0) {
+        printf("bootstrap domain=wds lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("bootstrap_wds subscription=%u\n", subscription);
+    return bootstrap_checked_request(client, "wds", 0x00af, bind,
+        sizeof(bind_primary));
+}
+
+static int bootstrap_dsd(struct qmi_client *client,
+        unsigned int subscription) {
+    static const uint8_t bind_primary[] = {
+        0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t bind_secondary[] = {
+        0x01, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+    };
+    const uint8_t *bind = subscription == 0 ? bind_primary : bind_secondary;
+
+    if (client_open(client, 42) != 0) {
+        printf("bootstrap domain=dsd lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("bootstrap_dsd subscription=%u\n", subscription);
+    // Stock retains one DSD client for each subscription before its first DMS
+    // online transition.
+    // @ref LLP 0157#17-cellular-data — complete the native dual-subscription
+    // data-system bootstrap without importing Android's DataModule.
+    if (bootstrap_checked_request(client, "dsd-bind", 0x0027, bind,
+            sizeof(bind_primary)) != 0)
+        return 1;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    {
+        static const uint8_t service_options[] = {
+            0x11, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+            0x12, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+        };
+        static const uint8_t indications_78a[] = {
+            0x10, 0x01, 0x00, 0x01,
+        };
+        static const uint8_t indications_38a[] = {
+            0x15, 0x01, 0x00, 0x01,
+        };
+        static const uint8_t indications_25[] = {
+            0x13, 0x01, 0x00, 0x01,
+        };
+        static const uint8_t indications_69[] = {
+            0x10, 0x01, 0x00, 0x01,
+            0x11, 0x01, 0x00, 0x01,
+            0x12, 0x01, 0x00, 0x01,
+        };
+        static const uint8_t indications_38b[] = {
+            0x25, 0x01, 0x00, 0x01,
+        };
+        static const uint8_t indications_78b[] = {
+            0x11, 0x01, 0x00, 0x01,
+        };
+        static const uint8_t service_ready[] = {
+            0x10, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+        };
+        static const uint8_t ims_selector[] = {
+            0x12, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+        };
+        int result = 0;
+
+        if (bootstrap_checked_request(client, "dsd-service-options", 0x0065,
+                service_options, sizeof(service_options)) != 0 ||
+                bootstrap_checked_request(client, "dsd-indications-78a",
+                    0x0078, indications_78a,
+                    sizeof(indications_78a)) != 0 ||
+                bootstrap_checked_request(client, "dsd-indications-38a",
+                    0x0038, indications_38a,
+                    sizeof(indications_38a)) != 0 ||
+                bootstrap_checked_request(client, "dsd-query-6d", 0x006d,
+                    NULL, 0) != 0)
+            result = 1;
+        // Stock receives QMI error 74 for this unsupported discovery query and
+        // continues on the same DSD owner. Treat any other outcome as a
+        // different bootstrap rather than silently accepting it.
+        if (bootstrap_expected_qmi_error(client, "dsd-query-47", 0x0047,
+                74) != 0)
+            result = 1;
+        if (bootstrap_checked_request(client, "dsd-indications-25", 0x0025,
+                indications_25, sizeof(indications_25)) != 0 ||
+                bootstrap_checked_request(client, "dsd-indications-69",
+                    0x0069, indications_69,
+                    sizeof(indications_69)) != 0 ||
+                bootstrap_checked_request(client, "dsd-indications-38b",
+                    0x0038, indications_38b,
+                    sizeof(indications_38b)) != 0)
+            result = 1;
+        if (subscription == 1 &&
+                bootstrap_checked_request(client, "dsd-query-68a", 0x0068,
+                    NULL, 0) != 0)
+            result = 1;
+        if (bootstrap_checked_request(client, "dsd-indications-78b", 0x0078,
+                indications_78b, sizeof(indications_78b)) != 0 ||
+                bootstrap_checked_request(client, "dsd-query-68b", 0x0068,
+                    NULL, 0) != 0)
+            result = 1;
+        if (subscription == 0) {
+            if (bootstrap_checked_request(client, "dsd-ims-selector",
+                    0x0034, ims_selector, sizeof(ims_selector)) != 0 ||
+                    bootstrap_checked_request(client, "dsd-service-ready",
+                        0x0065, service_ready,
+                        sizeof(service_ready)) != 0)
+                result = 1;
+        } else if (bootstrap_checked_request(client, "dsd-service-ready",
+                0x0065, service_ready, sizeof(service_ready)) != 0 ||
+                bootstrap_checked_request(client, "dsd-ims-selector",
+                    0x0034, ims_selector, sizeof(ims_selector)) != 0) {
+            result = 1;
+        }
+        // These fixed discovery and indication requests are the complete
+        // stock prefix on both retained DSD subscription owners. The
+        // provisioned secondary owner is initialized first by main().
+        // @ref LLP 0157#17b-phone-call — reproduce the native DSD ownership
+        // graph that precedes the modem's IMS data-system transition.
+        return result;
+    }
+#else
+    return 0;
+#endif
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int rebind_dsd(struct qmi_client *client, unsigned int subscription,
+        const char *phase) {
+    uint8_t request[8];
+    size_t request_length = 0;
+    uint32_t binding = subscription == 0 ? 1 : 2;
+
+    put_le32(&binding, binding);
+    append_tlv(request, sizeof(request), &request_length, 0x01, &binding,
+        sizeof(binding));
+    if (bootstrap_checked_request(client, phase, 0x0027, request,
+            request_length) != 0 ||
+            bootstrap_checked_request(client, phase, 0x0027, request,
+                request_length) != 0)
+        return 1;
+    return 0;
+}
+
+static int prepare_dsd_ims(struct qmi_client *client) {
+    uint8_t request[8];
+    size_t request_length = 0;
+    uint32_t selector = 1;
+
+    put_le32(&selector, 1);
+    append_tlv(request, sizeof(request), &request_length, 0x12, &selector,
+        sizeof(selector));
+    // Stock repeats this fixed DSD query on its retained, subscription-2
+    // client immediately before the IMS WDS control prefix. It contains no
+    // APN, address, or subscriber payload.
+    // @ref LLP 0157#17b-phone-call — preserve the data-system/IMS handoff on
+    // the native secondary-subscription owner without importing DataModule.
+    return bootstrap_checked_request(client, "dsd-ims", 0x0034, request,
+        request_length);
+}
+#endif
+
+static int bootstrap_uim(struct qmi_client *client) {
+    static const uint8_t disable_recovery[] = {
+        0x01, 0x01, 0x00, 0x00,
+    };
+    static const uint8_t event_mask[] = {
+        0x01, 0x04, 0x00, 0x97, 0xc8, 0x01, 0x00,
+    };
+    static const uint8_t get_terminal_capability[] = {
+        0x01, 0x01, 0x00, 0x02,
+    };
+    static const uint8_t refresh_register[] = {
+        0x01, 0x02, 0x00, 0x07, 0x00,
+        0x02, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t configuration_mask[] = {
+        0x10, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+    };
+    int result = 0;
+
+    if (client_open(client, 11) != 0) {
+        printf("bootstrap domain=uim lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // These request bodies are the bounded, non-secret registrations observed
+    // before stock's first successful DMS transition. Keep the socket alive so
+    // their client-scoped event subscriptions remain active.
+    // @ref LLP 0157#17-cellular-data — UIM readiness is established over
+    // native QRTR/QMI without Android RIL or Binder.
+    if (bootstrap_checked_request(client, "uim-disable-recovery", 0x0076,
+            disable_recovery, sizeof(disable_recovery)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "uim-events", 0x002e,
+            event_mask, sizeof(event_mask)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "uim-slot-status", 0x0047,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "uim-card-status", 0x002f,
+            NULL, 0) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "uim-terminal-capability", 0x0041,
+            get_terminal_capability, sizeof(get_terminal_capability)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "uim-refresh", 0x002a,
+            refresh_register, sizeof(refresh_register)) != 0)
+        result = 1;
+    if (bootstrap_checked_request(client, "uim-configuration", 0x003a,
+            configuration_mask, sizeof(configuration_mask)) != 0)
+        result = 1;
+    return result;
+}
+
+static int run_dpm_open(void) {
+    struct qmi_client client;
+    uint8_t response[1024];
+    static const uint8_t event_request[] = {
+        0x10, 0x01, 0x00, 0x01,
+        0x11, 0x11, 0x00, 0x02,
+        0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x04, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t open_request[] = {
+        0x11, 0x21, 0x00, 0x02,
+        0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x02, 0x00, 0x00, 0x00, 0x18, 0x00, 0x00, 0x00,
+        0x04, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00,
+        0x0a, 0x00, 0x00, 0x00, 0x21, 0x00, 0x00, 0x00,
+    };
+    size_t response_length = 0;
+    uint16_t error;
+    int result;
+
+    if (client_open(&client, 47) != 0) {
+        printf("dpm_open lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // @ref LLP 0157#17-cellular-data — these two IPA endpoint tuples are the
+    // exact successful DPM initialization recorded from N-CLEAR stock.
+    if (qmi_request(&client, 0x0001, event_request, sizeof(event_request),
+            response, sizeof(response), &response_length) != 0) {
+        printf("dpm_event transport_failed errno=%d\n", errno);
+        close(client.fd);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("dpm_event endpoints=4:1,4:5 status=%d qmi_error=%u bytes=%zu\n",
+        result, error, response_length);
+    if (result != 0) {
+        close(client.fd);
+        return result;
+    }
+    if (qmi_request(&client, 0x0020, open_request, sizeof(open_request), response,
+            sizeof(response), &response_length) != 0) {
+        printf("dpm_open transport_failed errno=%d\n", errno);
+        close(client.fd);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("dpm_open endpoints=4:1(rx2,tx24),4:5(rx10,tx33) status=%d qmi_error=%u bytes=%zu\n",
+        result, error, response_length);
+    print_hex("dpm_open_response", response, response_length);
+    if (result == 0) {
+        retained_dpm_fd = client.fd;
+        printf("dpm_client retained_fd=%d\n", retained_dpm_fd);
+    } else {
+        close(client.fd);
+    }
+    return result;
+}
+
+static int query_uim(void) {
+    struct qmi_client client;
+    uint8_t response[4096];
+    size_t response_length = 0;
+    uint16_t error;
+    int ready = 0;
+    int attempt;
+    int result;
+
+    if (client_open(&client, 11) != 0) {
+        printf("uim_result lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    if (qmi_request(&client, 0x0047, NULL, 0, response, sizeof(response),
+            &response_length) == 0) {
+        result = response_result(response, response_length, &error);
+        printf("uim_slot_status status=%d qmi_error=%u bytes=%zu\n", result,
+            error, response_length);
+        print_hex("uim_slot_response", response, response_length);
+    }
+    /* @ref LLP 0157#17-cellular-data — cold native MSS boots can expose the
+     * secondary UICC before its applications finish initializing.  Keep the
+     * bounded probe alive long enough for that real hardware transition. */
+    for (attempt = 0; attempt < 12; attempt++) {
+        if (qmi_request(&client, 0x002f, NULL, 0, response,
+                sizeof(response), &response_length) != 0) {
+            printf("uim_result transport_failed attempt=%d errno=%d\n",
+                attempt, errno);
+            close(client.fd);
+            return -1;
+        }
+        result = response_result(response, response_length, &error);
+        printf("uim_result attempt=%d status=%d qmi_error=%u bytes=%zu\n",
+            attempt, result, error, response_length);
+        print_hex("uim_response", response, response_length);
+        ready = result == 0 ? parse_uim_card_status(response,
+            response_length) : 0;
+        printf("uim_ready attempt=%d ready=%d\n", attempt, ready);
+        if (ready == 1) break;
+        sleep(3);
+    }
+    close(client.fd);
+    return result == 0 && ready == 1 ? 0 : 1;
+}
+
+static int run_wda_format(void) {
+    struct qmi_client client;
+    uint8_t response[1024];
+    static const uint8_t capability_ipa1[] = {
+        0x01, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x10, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x12, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t capability_ipa5[] = {
+        0x01, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x05, 0x00, 0x00, 0x00,
+        0x11, 0x01, 0x00, 0x01,
+    };
+    static const uint8_t format_ipa1[] = {
+        0x11, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x12, 0x04, 0x00, 0x09, 0x00, 0x00, 0x00,
+        0x13, 0x04, 0x00, 0x09, 0x00, 0x00, 0x00,
+        0x15, 0x04, 0x00, 0x3f, 0x00, 0x00, 0x00,
+        0x16, 0x04, 0x00, 0x4c, 0xfd, 0x00, 0x00,
+        0x17, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x1a, 0x01, 0x00, 0x01,
+        0x1b, 0x04, 0x00, 0x20, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t format_ipa5[] = {
+        0x11, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x12, 0x04, 0x00, 0x09, 0x00, 0x00, 0x00,
+        0x13, 0x04, 0x00, 0x09, 0x00, 0x00, 0x00,
+        0x15, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x16, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x17, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x05, 0x00, 0x00, 0x00,
+        0x1a, 0x01, 0x00, 0x01,
+        0x1b, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t coalescing_ipa1[] = {
+        0x11, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+        0x12, 0x01, 0x00, 0x01,
+    };
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    if (client_open(&client, 26) != 0) {
+        printf("wda_result lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    // @ref LLP 0157#17-cellular-data — retain stock's successful endpoint
+    // capability and raw-IP/QMAP negotiation byte-for-byte.
+    if (qmi_request(&client, 0x0030, capability_ipa1,
+            sizeof(capability_ipa1), response, sizeof(response),
+            &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("wda_capability endpoint=4:1 status=%d qmi_error=%u errno=%d\n",
+            result, error, errno);
+        close(client.fd);
+        return 1;
+    }
+    printf("wda_capability endpoint=4:1 status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+    if (qmi_request(&client, 0x0030, capability_ipa5,
+            sizeof(capability_ipa5), response, sizeof(response),
+            &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("wda_capability endpoint=4:5 status=%d qmi_error=%u errno=%d\n",
+            result, error, errno);
+        close(client.fd);
+        return 1;
+    }
+    printf("wda_capability endpoint=4:5 status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+    if (qmi_request(&client, 0x0020, format_ipa1, sizeof(format_ipa1), response,
+            sizeof(response), &response_length) != 0) {
+        printf("wda_set_format endpoint=4:1 transport_failed errno=%d\n", errno);
+        close(client.fd);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("wda_set_format endpoint=4:1 status=%d qmi_error=%u bytes=%zu\n",
+        result, error, response_length);
+    if (result != 0) {
+        close(client.fd);
+        return result;
+    }
+    if (qmi_request(&client, 0x0020, format_ipa5, sizeof(format_ipa5), response,
+            sizeof(response), &response_length) != 0) {
+        printf("wda_set_format endpoint=4:5 transport_failed errno=%d\n", errno);
+        close(client.fd);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("wda_set_format endpoint=4:5 status=%d qmi_error=%u bytes=%zu\n",
+        result, error, response_length);
+    if (result == 0) {
+        if (qmi_request(&client, 0x002b, coalescing_ipa1,
+                sizeof(coalescing_ipa1), response, sizeof(response),
+                &response_length) != 0) {
+            printf("wda_coalescing endpoint=4:1 transport_failed errno=%d\n",
+                errno);
+            close(client.fd);
+            return -1;
+        }
+        result = response_result(response, response_length, &error);
+    }
+    printf("wda_coalescing endpoint=4:1 status=%d qmi_error=%u bytes=%zu\n",
+        result, error, response_length);
+    if (result == 0) {
+        retained_wda_fd = client.fd;
+        printf("wda_client retained_fd=%d\n", retained_wda_fd);
+    } else {
+        close(client.fd);
+    }
+    return result;
+}
+
+static void query_nas_observations(struct qmi_client *client, int attempt) {
+    static const struct {
+        uint16_t message;
+        const char *label;
+    } observations[] = {
+        { 0x004d, "system-info" },
+        { 0x004f, "signal-info" },
+        { 0x0031, "rf-band" },
+    };
+    uint8_t response[4096];
+    size_t i;
+
+    for (i = 0; i < sizeof(observations) / sizeof(observations[0]); i++) {
+        size_t response_length = 0;
+        uint16_t error = 0xffff;
+        int result = qmi_request(client, observations[i].message, NULL, 0,
+            response, sizeof(response), &response_length);
+
+        if (result != 0) {
+            printf("nas_observation attempt=%d kind=%s transport_failed errno=%d\n",
+                attempt, observations[i].label, errno);
+            continue;
+        }
+        result = response_result(response, response_length, &error);
+        printf("nas_observation attempt=%d kind=%s status=%d qmi_error=%u bytes=%zu\n",
+            attempt, observations[i].label, result, error,
+            response_length);
+        print_hex("nas_observation_response", response, response_length);
+    }
+}
+
+static int query_nas(void) {
+    struct qmi_client client;
+    uint8_t request[8];
+    uint8_t response[4096];
+    uint8_t secondary_subscription = 1;
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int registration = -1;
+    int attempt;
+    int result = -1;
+
+    if (client_open(&client, 3) != 0) {
+        printf("nas_result lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    append_tlv(request, sizeof(request), &request_length, 0x01,
+        &secondary_subscription, sizeof(secondary_subscription));
+    if (qmi_request(&client, 0x0045, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("nas_bind subscription=secondary status=%d qmi_error=%u errno=%d\n",
+            result, error, errno);
+        close(client.fd);
+        return 1;
+    }
+    printf("nas_bind subscription=secondary status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+    for (attempt = 0; attempt < 7; attempt++) {
+        result = qmi_request(&client, 0x0024, NULL, 0, response,
+            sizeof(response), &response_length);
+        if (result != 0) {
+            printf("nas_result transport_failed attempt=%d errno=%d\n",
+                attempt, errno);
+            close(client.fd);
+            return -1;
+        }
+        result = response_result(response, response_length, &error);
+        printf("nas_result attempt=%d status=%d qmi_error=%u bytes=%zu\n",
+            attempt, result, error, response_length);
+        print_hex("nas_response", response, response_length);
+        if (result == 0) registration = parse_nas(response, response_length);
+        query_nas_observations(&client, attempt);
+        if (registration == 1) break;
+        if (attempt == 0) {
+            uint8_t request[8];
+            size_t request_length = 0;
+            uint8_t automatic = 1;
+            append_tlv(request, sizeof(request), &request_length, 0x01,
+                &automatic, sizeof(automatic));
+            if (qmi_request(&client, 0x0022, request, request_length,
+                    response, sizeof(response), &response_length) == 0) {
+                int register_result = response_result(response,
+                    response_length, &error);
+                printf("nas_register status=%d qmi_error=%u\n",
+                    register_result, error);
+            } else {
+                printf("nas_register transport_failed errno=%d\n", errno);
+            }
+        }
+        sleep(8);
+    }
+    close(client.fd);
+    return result == 0 && registration == 1 ? 0 : 1;
+}
+
+static int parse_wds_status(const uint8_t *response, size_t length,
+        unsigned int *status) {
+    uint8_t wire_status = 0xffu;
+
+    if (status == NULL || expose_qmi_wds_parse_connection_status(response,
+            length, &wire_status) != 0)
+        return -1;
+    *status = wire_status;
+    return 0;
+}
+
+static void print_ipv4(const char *label, uint32_t address) {
+    struct in_addr in = { .s_addr = htonl(address) };
+    char text[INET_ADDRSTRLEN];
+    if (inet_ntop(AF_INET, &in, text, sizeof(text)) != NULL)
+        printf("wds_setting %s=%s raw=0x%08x\n", label, text, address);
+}
+
+static int parse_wds_settings(const uint8_t *response, size_t length) {
+    struct expose_qmi_wds_ipv4_settings settings;
+
+    if (expose_qmi_wds_parse_ipv4_settings(response, length, &settings) != 0)
+        return -1;
+    memset(&wds_ipv4, 0, sizeof(wds_ipv4));
+    wds_ipv4.address = settings.address;
+    wds_ipv4.gateway = settings.gateway;
+    wds_ipv4.netmask = settings.netmask;
+    wds_ipv4.dns_primary = settings.dns_primary;
+    wds_ipv4.dns_secondary = settings.dns_secondary;
+    wds_ipv4.mtu = settings.mtu;
+    wds_ipv4.present = 0x2fu;
+    if (settings.dns_secondary_present) wds_ipv4.present |= 1u << 4;
+    print_ipv4("address", wds_ipv4.address);
+    print_ipv4("gateway", wds_ipv4.gateway);
+    print_ipv4("netmask", wds_ipv4.netmask);
+    print_ipv4("dns_primary", wds_ipv4.dns_primary);
+    if (settings.dns_secondary_present)
+        print_ipv4("dns_secondary", wds_ipv4.dns_secondary);
+    printf("wds_setting mtu=%u family=4 strict=1 secondary_dns_present=%d\n",
+        wds_ipv4.mtu, settings.dns_secondary_present);
+    return 0;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static void print_ipv6(const char *label, const struct in6_addr *address,
+        uint8_t prefix_length) {
+    char text[INET6_ADDRSTRLEN];
+
+    if (inet_ntop(AF_INET6, address, text, sizeof(text)) != NULL)
+        printf("ims_wds_setting %s=%s prefix=%u\n", label, text,
+            prefix_length);
+}
+
+static void parse_wds_ipv6_settings(const uint8_t *response, size_t length) {
+    size_t offset = sizeof(struct qmi_header);
+
+    memset(&wds_ipv6, 0, sizeof(wds_ipv6));
+    while (offset + 3 <= length) {
+        uint8_t type = response[offset++];
+        uint16_t tlv_length = get_le16(response + offset);
+        const uint8_t *value;
+
+        offset += 2;
+        if (offset + tlv_length > length) break;
+        value = response + offset;
+        if (type == 0x25 && tlv_length == 17) {
+            memcpy(&wds_ipv6.address, value, 16);
+            wds_ipv6.prefix_length = value[16];
+            wds_ipv6.present |= 1U << 0;
+            print_ipv6("address", &wds_ipv6.address,
+                wds_ipv6.prefix_length);
+        } else if (type == 0x26 && tlv_length == 17) {
+            memcpy(&wds_ipv6.gateway, value, 16);
+            wds_ipv6.gateway_prefix_length = value[16];
+            wds_ipv6.present |= 1U << 1;
+            print_ipv6("gateway", &wds_ipv6.gateway,
+                wds_ipv6.gateway_prefix_length);
+        } else if (type == 0x27 && tlv_length == 16) {
+            memcpy(&wds_ipv6.dns_primary, value, 16);
+            wds_ipv6.present |= 1U << 2;
+            print_ipv6("dns_primary", &wds_ipv6.dns_primary, 128);
+        } else if (type == 0x28 && tlv_length == 16) {
+            memcpy(&wds_ipv6.dns_secondary, value, 16);
+            wds_ipv6.present |= 1U << 3;
+            print_ipv6("dns_secondary", &wds_ipv6.dns_secondary, 128);
+        } else if (type == 0x29 && tlv_length == 4) {
+            wds_ipv6.mtu = get_le32(value);
+            wds_ipv6.present |= 1U << 4;
+            printf("ims_wds_setting mtu=%u\n", wds_ipv6.mtu);
+        }
+        offset += tlv_length;
+    }
+}
+#endif
+
+static void print_netdev_statistics(const char *phase) {
+    FILE *file;
+    char line[512];
+
+    file = fopen("/proc/net/dev", "r");
+    if (file == NULL) {
+        printf("netdev_stats phase=%s result=failed errno=%d\n", phase, errno);
+        return;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned long long value[16];
+        char *colon = strchr(line, ':');
+        char *name = line;
+        char *cursor;
+        unsigned int field;
+
+        if (colon == NULL) continue;
+        *colon = '\0';
+        while (*name == ' ' || *name == '\t') name++;
+        if (strcmp(name, CELLULAR_BASE_INTERFACE) != 0 &&
+                strcmp(name, CELLULAR_DATA_INTERFACE) != 0 &&
+                strcmp(name, CELLULAR_IMS_INTERFACE) != 0) continue;
+        cursor = colon + 1;
+        for (field = 0; field < 16; field++) {
+            char *end = NULL;
+            errno = 0;
+            value[field] = strtoull(cursor, &end, 10);
+            if (errno != 0 || end == cursor) break;
+            cursor = end;
+        }
+        if (field != 16) {
+            printf("netdev_stats phase=%s interface=%s result=parse-failed field=%u\n",
+                phase, name, field);
+            continue;
+        }
+        printf("netdev_stats phase=%s interface=%s rx_bytes=%llu rx_packets=%llu rx_errors=%llu rx_dropped=%llu tx_bytes=%llu tx_packets=%llu tx_errors=%llu tx_dropped=%llu\n",
+            phase, name, value[0], value[1], value[2], value[3], value[8],
+            value[9], value[10], value[11]);
+    }
+    fclose(file);
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+struct expose_cellular_netdev_statistics {
+    uint64_t rx_bytes;
+    uint64_t rx_packets;
+    uint64_t tx_bytes;
+    uint64_t tx_packets;
+};
+
+static int read_cellular_netdev_statistics(const char *interface,
+        struct expose_cellular_netdev_statistics *statistics) {
+    FILE *file;
+    char line[512];
+    unsigned int matches = 0;
+
+    if (interface == NULL || statistics == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    memset(statistics, 0, sizeof(*statistics));
+    file = fopen("/proc/net/dev", "r");
+    if (file == NULL) return -1;
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned long long value[16];
+        char *colon = strchr(line, ':');
+        char *name = line;
+        char *cursor;
+        unsigned int field;
+
+        if (colon == NULL) continue;
+        *colon = '\0';
+        while (*name == ' ' || *name == '\t') name++;
+        if (strcmp(name, interface) != 0) continue;
+        if (matches++ != 0u) {
+            fclose(file);
+            errno = EPROTO;
+            return -1;
+        }
+        cursor = colon + 1;
+        for (field = 0; field < 16u; field++) {
+            char *end = NULL;
+
+            errno = 0;
+            value[field] = strtoull(cursor, &end, 10);
+            if (errno != 0 || end == cursor) break;
+            cursor = end;
+        }
+        if (field != 16u) {
+            fclose(file);
+            errno = EPROTO;
+            return -1;
+        }
+        statistics->rx_bytes = value[0];
+        statistics->rx_packets = value[1];
+        statistics->tx_bytes = value[8];
+        statistics->tx_packets = value[9];
+    }
+    if (ferror(file)) {
+        int saved = errno != 0 ? errno : EIO;
+        fclose(file);
+        errno = saved;
+        return -1;
+    }
+    fclose(file);
+    if (matches != 1u) {
+        errno = ENODEV;
+        return -1;
+    }
+    return 0;
+}
+
+static int cellular_netdev_statistics_increased(
+        const struct expose_cellular_netdev_statistics *before,
+        const struct expose_cellular_netdev_statistics *after) {
+    return before != NULL && after != NULL &&
+        after->rx_bytes > before->rx_bytes &&
+        after->rx_packets > before->rx_packets &&
+        after->tx_bytes > before->tx_bytes &&
+        after->tx_packets > before->tx_packets;
+}
+
+static int cellular_interface_matches_lease(unsigned int expected_ifindex) {
+    struct ifreq request;
+    struct sockaddr_in *address;
+    int fd;
+
+    if (expected_ifindex == 0u ||
+            if_nametoindex(CELLULAR_DATA_INTERFACE) != expected_ifindex) {
+        errno = ENODEV;
+        return -1;
+    }
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    memset(&request, 0, sizeof(request));
+    snprintf(request.ifr_name, sizeof(request.ifr_name), "%s",
+        CELLULAR_DATA_INTERFACE);
+    if (ioctl(fd, SIOCGIFFLAGS, &request) != 0 ||
+            (request.ifr_flags & IFF_UP) == 0)
+        goto failed;
+    if (ioctl(fd, SIOCGIFADDR, &request) != 0) goto failed;
+    address = (struct sockaddr_in *)&request.ifr_addr;
+    if (address->sin_family != AF_INET ||
+            ntohl(address->sin_addr.s_addr) != wds_ipv4.address) {
+        errno = EADDRNOTAVAIL;
+        goto failed;
+    }
+    if (ioctl(fd, SIOCGIFNETMASK, &request) != 0) goto failed;
+    address = (struct sockaddr_in *)&request.ifr_netmask;
+    if (address->sin_family != AF_INET ||
+            ntohl(address->sin_addr.s_addr) != wds_ipv4.netmask) {
+        errno = EPROTO;
+        goto failed;
+    }
+    if (ioctl(fd, SIOCGIFMTU, &request) != 0 ||
+            request.ifr_mtu != (int)wds_ipv4.mtu) {
+        errno = EPROTO;
+        goto failed;
+    }
+    if (if_nametoindex(CELLULAR_DATA_INTERFACE) != expected_ifindex) {
+        errno = ENODEV;
+        goto failed;
+    }
+    if (close(fd) != 0) return -1;
+    printf("cellular_interface result=lease_match interface=%s ifindex=%u mtu=%u\n",
+        CELLULAR_DATA_INTERFACE, expected_ifindex, wds_ipv4.mtu);
+    return 0;
+
+failed:
+    {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+}
+
+static int cellular_route_is_exclusive(void) {
+    FILE *file;
+    char line[512];
+    unsigned int cellular_defaults = 0;
+    unsigned int alternate_defaults = 0;
+
+    file = fopen("/proc/net/route", "r");
+    if (file == NULL) return -1;
+    while (fgets(line, sizeof(line), file) != NULL) {
+        char interface[IFNAMSIZ];
+        unsigned long destination;
+        unsigned long gateway;
+        unsigned long mask;
+        unsigned int flags;
+
+        if (sscanf(line, "%15s %lx %lx %x %*u %*u %*u %lx", interface,
+                &destination, &gateway, &flags, &mask) != 5)
+            continue;
+        if (destination != 0ul || (flags & RTF_UP) == 0u) continue;
+        if (strcmp(interface, CELLULAR_DATA_INTERFACE) == 0 &&
+                flags == (RTF_UP | RTF_GATEWAY) &&
+                gateway == (unsigned long)htonl(wds_ipv4.gateway) &&
+                mask == 0ul)
+            cellular_defaults++;
+        else
+            alternate_defaults++;
+    }
+    if (ferror(file)) {
+        int saved = errno != 0 ? errno : EIO;
+        fclose(file);
+        errno = saved;
+        return -1;
+    }
+    fclose(file);
+    if (cellular_defaults != 1u || alternate_defaults != 0u) {
+        printf("cellular_route result=nonexclusive cellular_defaults=%u alternate_defaults=%u\n",
+            cellular_defaults, alternate_defaults);
+        errno = EHOSTUNREACH;
+        return -1;
+    }
+    printf("cellular_route result=exclusive interface=%s cellular_defaults=%u alternate_defaults=0\n",
+        CELLULAR_DATA_INTERFACE, cellular_defaults);
+    return 0;
+}
+#endif
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int observe_wds_continuity_indication(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    struct wds_continuity_guard *guard = opaque;
+
+    if (message_id != EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS) return 0;
+    if (guard == NULL || !guard->armed) return 0;
+    expose_qmi_wds_continuity_observe(&guard->wire, packet, packet_length);
+    return 0;
+}
+
+static int prepare_wds_continuity(struct qmi_client *client) {
+    if (client == NULL || client->fd < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    memset(&retained_wds_guard, 0, sizeof(retained_wds_guard));
+    retained_wds_guard.owner_fd = client->fd;
+    retained_wds_guard.armed = 1;
+    return 0;
+}
+
+static int bind_wds_continuity_handle(struct qmi_client *client,
+        uint32_t handle) {
+    if (client == NULL || client->fd < 0 || handle == 0u ||
+            !retained_wds_guard.armed ||
+            retained_wds_guard.owner_fd != client->fd ||
+            retained_wds_guard.packet_data_handle != 0u) {
+        errno = EINVAL;
+        return -1;
+    }
+    retained_wds_guard.packet_data_handle = handle;
+    return 0;
+}
+
+static void clear_wds_continuity(void) {
+    memset(&retained_wds_guard, 0, sizeof(retained_wds_guard));
+    retained_wds_guard.owner_fd = -1;
+}
+#endif
+
+static int qmi_request_wds_continuity(struct qmi_client *client,
+        uint16_t message_id, const uint8_t *tlvs, size_t tlv_length,
+        uint8_t *response, size_t response_capacity,
+        size_t *response_length) {
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    int result;
+
+    if (retained_wds_guard.armed && client != NULL &&
+            client->fd == retained_wds_guard.owner_fd) {
+        result = qmi_request_observed(client, message_id, tlvs, tlv_length,
+            response, response_capacity, response_length, 30000,
+            observe_wds_continuity_indication, &retained_wds_guard);
+        if (result != 0) retained_wds_guard.wire.failed = 1;
+        return result;
+    }
+#endif
+    return qmi_request(client, message_id, tlvs, tlv_length, response,
+        response_capacity, response_length);
+}
+
+static int query_wds_statistics(struct qmi_client *client, const char *phase,
+        struct expose_qmi_wds_statistics *statistics) {
+    uint8_t request[16];
+    uint8_t response[1024];
+    uint8_t mask[4];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result;
+
+    /* Request only the four counters that are independently parsed and
+     * credited: TX/RX packets and TX/RX bytes (mask bits 0,1,6,7). */
+    put_le32(mask, 0x000000c3u);
+    append_tlv(request, sizeof(request), &request_length, 0x01, mask,
+        sizeof(mask));
+    if (qmi_request_wds_continuity(client, 0x0024, request, request_length,
+            response, sizeof(response), &response_length) != 0) {
+        printf("wds_stats phase=%s transport_failed errno=%d\n", phase, errno);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("wds_stats phase=%s status=%d qmi_error=%u bytes=%zu\n", phase,
+        result, error, response_length);
+    print_hex("wds_stats_response", response, response_length);
+    if (result != 0 || expose_qmi_wds_parse_statistics(response,
+            response_length, statistics) != 0) {
+        printf("wds_stats phase=%s result=invalid_required_counters\n", phase);
+        return 1;
+    }
+    printf("wds_stats_value phase=%s tx_packets=%u rx_packets=%u tx_bytes=%llu rx_bytes=%llu strict=1\n",
+        phase, statistics->tx_packets, statistics->rx_packets,
+        (unsigned long long)statistics->tx_bytes,
+        (unsigned long long)statistics->rx_bytes);
+    return 0;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int query_wds_connected(struct qmi_client *client,
+        const char *phase) {
+    uint8_t response[1024];
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    unsigned int status = UINT_MAX;
+    int result;
+
+    result = qmi_request_wds_continuity(client,
+        EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS, NULL, 0, response,
+        sizeof(response), &response_length);
+    if (result == 0)
+        result = response_result(response, response_length, &error);
+    if (result == 0)
+        result = parse_wds_status(response, response_length, &status);
+    printf("wds_connected phase=%s status_result=%d qmi_error=%u connection_status=%u\n",
+        phase, result, error, status);
+    return result == 0 &&
+        status == EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED ? 0 : 1;
+}
+
+static int query_wds_ipv4_settings(struct qmi_client *client,
+        const char *phase, struct expose_qmi_wds_ipv4_settings *settings) {
+    uint8_t request[16];
+    uint8_t response[1024];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    int result;
+
+    if (expose_qmi_wds_build_current_settings_request(request,
+            sizeof(request), &request_length) != 0)
+        return -1;
+    result = qmi_request_wds_continuity(client,
+        EXPOSE_QMI_WDS_GET_CURRENT_SETTINGS, request, request_length,
+        response, sizeof(response),
+        &response_length);
+    if (result == 0)
+        result = expose_qmi_wds_parse_ipv4_settings(response,
+            response_length, settings);
+    printf("wds_settings_phase phase=%s result=%d bytes=%zu strict=1\n",
+        phase, result, response_length);
+    return result;
+}
+
+static int wds_ipv4_settings_equal(
+        const struct expose_qmi_wds_ipv4_settings *left,
+        const struct expose_qmi_wds_ipv4_settings *right) {
+    return left != NULL && right != NULL &&
+        left->address == right->address &&
+        left->gateway == right->gateway &&
+        left->netmask == right->netmask &&
+        left->dns_primary == right->dns_primary &&
+        left->dns_secondary_present == right->dns_secondary_present &&
+        (!left->dns_secondary_present ||
+            left->dns_secondary == right->dns_secondary) &&
+        left->mtu == right->mtu;
+}
+#endif
+
+static int netlink_add_attr(struct nlmsghdr *header, size_t capacity,
+        uint16_t type, const void *data, size_t length) {
+    size_t offset = NLMSG_ALIGN(header->nlmsg_len);
+    size_t attribute_length = RTA_LENGTH(length);
+    size_t total = offset + RTA_ALIGN(attribute_length);
+    struct rtattr *attribute;
+
+    if (total > capacity) {
+        errno = ENOSPC;
+        return -1;
+    }
+    attribute = (struct rtattr *)((uint8_t *)header + offset);
+    attribute->rta_type = type;
+    attribute->rta_len = (uint16_t)attribute_length;
+    if (length > 0) memcpy(RTA_DATA(attribute), data, length);
+    header->nlmsg_len = (uint32_t)total;
+    return 0;
+}
+
+static struct rtattr *netlink_nest_start(struct nlmsghdr *header,
+        size_t capacity, uint16_t type) {
+    size_t offset = NLMSG_ALIGN(header->nlmsg_len);
+    struct rtattr *attribute;
+
+    if (netlink_add_attr(header, capacity, type, NULL, 0) != 0) return NULL;
+    attribute = (struct rtattr *)((uint8_t *)header + offset);
+    attribute->rta_type |= NLA_F_NESTED;
+    return attribute;
+}
+
+static void netlink_nest_end(struct nlmsghdr *header,
+        struct rtattr *attribute) {
+    attribute->rta_len = (uint16_t)((uint8_t *)header + header->nlmsg_len -
+        (uint8_t *)attribute);
+}
+
+static int netlink_exchange(struct nlmsghdr *request) {
+    struct sockaddr_nl address = { .nl_family = AF_NETLINK };
+    uint8_t response[4096];
+    struct timeval timeout = { .tv_sec = 5 };
+    int fd;
+    ssize_t count;
+
+    fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
+    if (fd < 0) return -1;
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) != 0 ||
+            sendto(fd, request, request->nlmsg_len, 0,
+                (struct sockaddr *)&address, sizeof(address)) < 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    count = recv(fd, response, sizeof(response), 0);
+    if (count < 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    close(fd);
+    for (struct nlmsghdr *message = (struct nlmsghdr *)response;
+            NLMSG_OK(message, count); message = NLMSG_NEXT(message, count)) {
+        if (message->nlmsg_type == NLMSG_ERROR) {
+            const struct nlmsgerr *error = NLMSG_DATA(message);
+            if (error->error == 0) return 0;
+            errno = -error->error;
+            return -1;
+        }
+    }
+    errno = EPROTO;
+    return -1;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int cellular_effective_route(uint32_t destination,
+        unsigned int expected_ifindex, uint8_t protocol,
+        uint16_t source_port, uint16_t destination_port,
+        const char *purpose) {
+    uint8_t request[128];
+    size_t request_length = 0;
+    struct expose_rung17b_route_proof proof;
+    struct sockaddr_nl local;
+    struct sockaddr_nl kernel = { .nl_family = AF_NETLINK };
+    struct sockaddr_nl sender;
+    uint8_t response[8192];
+    uint32_t sequence;
+    socklen_t local_length = sizeof(local);
+    socklen_t sender_length = sizeof(sender);
+    struct pollfd descriptor;
+    int64_t now;
+    int fd;
+    int ready;
+    ssize_t sent;
+    ssize_t received;
+
+    if (destination == 0u || wds_ipv4.address == 0u ||
+            wds_ipv4.gateway == 0u || expected_ifindex == 0u ||
+            purpose == NULL || *purpose == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
+    if (fd < 0) return -1;
+    memset(&local, 0, sizeof(local));
+    local.nl_family = AF_NETLINK;
+    if (bind(fd, (struct sockaddr *)&local, sizeof(local)) != 0 ||
+            getsockname(fd, (struct sockaddr *)&local, &local_length) != 0 ||
+            local_length < sizeof(local) || local.nl_family != AF_NETLINK ||
+            local.nl_pid == 0u)
+        goto failed;
+    now = monotonic_milliseconds();
+    if (now < 0) goto failed;
+    sequence = (uint32_t)now ^ destination ^ local.nl_pid;
+    if (sequence == 0u) sequence = 1u;
+    if (expose_rung17b_route_build_request(request, sizeof(request),
+            &request_length, sequence, local.nl_pid, destination,
+            wds_ipv4.address, expected_ifindex, protocol, source_port,
+            destination_port) != 0)
+        goto failed;
+    sent = sendto(fd, request, request_length, 0,
+        (struct sockaddr *)&kernel, sizeof(kernel));
+    if (sent != (ssize_t)request_length) {
+        if (sent >= 0) errno = EIO;
+        goto failed;
+    }
+    descriptor.fd = fd;
+    descriptor.events = POLLIN;
+    descriptor.revents = 0;
+    ready = poll(&descriptor, 1, 5000);
+    if (ready != 1 || (descriptor.revents & POLLIN) == 0 ||
+            (descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+        if (ready == 0) errno = ETIMEDOUT;
+        else if (ready > 0) errno = EIO;
+        goto failed;
+    }
+    memset(&sender, 0, sizeof(sender));
+    received = recvfrom(fd, response, sizeof(response), MSG_TRUNC,
+        (struct sockaddr *)&sender, &sender_length);
+    if (received < 0 || (size_t)received > sizeof(response) ||
+            sender_length < sizeof(sender) || sender.nl_family != AF_NETLINK ||
+            sender.nl_pid != 0u || sender.nl_groups != 0u)
+        goto failed;
+    if (close(fd) != 0) return -1;
+    if (expose_rung17b_route_parse_response(response, (size_t)received,
+            sequence, local.nl_pid, &proof) != 0 ||
+            proof.destination != destination ||
+            proof.source != wds_ipv4.address ||
+            proof.gateway != wds_ipv4.gateway ||
+            proof.output_ifindex != expected_ifindex ||
+            proof.table != RT_TABLE_MAIN) {
+        errno = EHOSTUNREACH;
+        return -1;
+    }
+    printf("cellular_effective_route purpose=%s result=verified interface=%s ifindex=%u table=%u protocol=%u source_port_pinned=true destination_port=%u\n",
+        purpose, CELLULAR_DATA_INTERFACE, expected_ifindex, proof.table,
+        protocol, destination_port);
+    return 0;
+
+failed:
+    {
+        int saved = errno != 0 ? errno : EPROTO;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+}
+#endif
+
+static int create_rmnet_interface(const char *name, uint16_t mux_id) {
+    struct {
+        struct nlmsghdr header;
+        struct ifinfomsg info;
+        uint8_t attributes[512];
+    } request;
+    struct rtattr *link_info;
+    struct rtattr *info_data;
+    struct ifla_rmnet_flags flags;
+    unsigned int parent_index = if_nametoindex(CELLULAR_BASE_INTERFACE);
+    static const char kind[] = "rmnet";
+
+    if (parent_index == 0) return -1;
+    memset(&request, 0, sizeof(request));
+    request.header.nlmsg_len = NLMSG_LENGTH(sizeof(request.info));
+    request.header.nlmsg_type = RTM_NEWLINK;
+    request.header.nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE |
+        NLM_F_EXCL;
+    request.header.nlmsg_seq = 1;
+    request.info.ifi_family = AF_UNSPEC;
+    if (netlink_add_attr(&request.header, sizeof(request), IFLA_LINK,
+            &parent_index, sizeof(parent_index)) != 0 ||
+            netlink_add_attr(&request.header, sizeof(request), IFLA_IFNAME,
+                name, strlen(name) + 1) != 0) return -1;
+    link_info = netlink_nest_start(&request.header, sizeof(request),
+        IFLA_LINKINFO);
+    if (link_info == NULL ||
+            netlink_add_attr(&request.header, sizeof(request), IFLA_INFO_KIND,
+                kind, sizeof(kind)) != 0) return -1;
+    info_data = netlink_nest_start(&request.header, sizeof(request),
+        IFLA_INFO_DATA);
+    if (info_data == NULL ||
+            netlink_add_attr(&request.header, sizeof(request),
+                IFLA_RMNET_MUX_ID, &mux_id, sizeof(mux_id)) != 0) return -1;
+    flags.flags = RMNET_FLAGS_INGRESS_DEAGGREGATION |
+        RMNET_FLAGS_INGRESS_MAP_COMMANDS |
+        RMNET_FLAGS_INGRESS_MAP_CKSUMV5 |
+        RMNET_FLAGS_EGRESS_MAP_CKSUMV5;
+    flags.mask = flags.flags;
+    if (netlink_add_attr(&request.header, sizeof(request), IFLA_RMNET_FLAGS,
+            &flags, sizeof(flags)) != 0) return -1;
+    netlink_nest_end(&request.header, info_data);
+    netlink_nest_end(&request.header, link_info);
+    return netlink_exchange(&request.header);
+}
+
+static int set_interface_up(int fd, const char *name) {
+    struct ifreq request;
+
+    memset(&request, 0, sizeof(request));
+    snprintf(request.ifr_name, sizeof(request.ifr_name), "%s", name);
+    if (ioctl(fd, SIOCGIFFLAGS, &request) != 0) return -1;
+    request.ifr_flags |= IFF_UP;
+    return ioctl(fd, SIOCSIFFLAGS, &request);
+}
+
+static int set_interface_ipv4(int fd, const char *name, unsigned long command,
+        uint32_t address) {
+    struct ifreq request;
+    struct sockaddr_in *ipv4;
+
+    memset(&request, 0, sizeof(request));
+    snprintf(request.ifr_name, sizeof(request.ifr_name), "%s", name);
+    ipv4 = (struct sockaddr_in *)&request.ifr_addr;
+    ipv4->sin_family = AF_INET;
+    ipv4->sin_addr.s_addr = htonl(address);
+    return ioctl(fd, command, &request);
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int set_interface_ipv6(const char *name,
+        const struct in6_addr *address, uint8_t prefix_length) {
+    struct {
+        struct nlmsghdr header;
+        struct ifaddrmsg info;
+        uint8_t attributes[128];
+    } request;
+    unsigned int index = if_nametoindex(name);
+
+    if (index == 0 || prefix_length > 128) {
+        errno = index == 0 ? ENODEV : EINVAL;
+        return -1;
+    }
+    memset(&request, 0, sizeof(request));
+    request.header.nlmsg_len = NLMSG_LENGTH(sizeof(request.info));
+    request.header.nlmsg_type = RTM_NEWADDR;
+    request.header.nlmsg_flags = NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE |
+        NLM_F_REPLACE;
+    request.header.nlmsg_seq = 1;
+    request.info.ifa_family = AF_INET6;
+    request.info.ifa_prefixlen = prefix_length;
+    request.info.ifa_scope = RT_SCOPE_UNIVERSE;
+    request.info.ifa_index = index;
+    if (netlink_add_attr(&request.header, sizeof(request), IFA_ADDRESS,
+            address, sizeof(*address)) != 0 ||
+            netlink_add_attr(&request.header, sizeof(request), IFA_LOCAL,
+                address, sizeof(*address)) != 0)
+        return -1;
+    return netlink_exchange(&request.header);
+}
+#endif
+
+static int add_default_route(int fd, const char *name, uint32_t gateway) {
+    struct rtentry route;
+    struct sockaddr_in *destination;
+    struct sockaddr_in *route_gateway;
+    struct sockaddr_in *mask;
+
+    memset(&route, 0, sizeof(route));
+    destination = (struct sockaddr_in *)&route.rt_dst;
+    route_gateway = (struct sockaddr_in *)&route.rt_gateway;
+    mask = (struct sockaddr_in *)&route.rt_genmask;
+    destination->sin_family = AF_INET;
+    route_gateway->sin_family = AF_INET;
+    route_gateway->sin_addr.s_addr = htonl(gateway);
+    mask->sin_family = AF_INET;
+    route.rt_flags = RTF_UP | RTF_GATEWAY;
+    route.rt_dev = (char *)name;
+    return ioctl(fd, SIOCADDRT, &route);
+}
+
+static int rmnet_ipa_ioctl(int fd, struct rmnet_ioctl_extended *extended) {
+    struct ifreq request;
+
+    memset(&request, 0, sizeof(request));
+    snprintf(request.ifr_name, sizeof(request.ifr_name), "%s",
+        CELLULAR_BASE_INTERFACE);
+    request.ifr_data = (char *)extended;
+    return ioctl(fd, RMNET_IOCTL_EXTENDED, &request);
+}
+
+static int rmnet_ipa_ioctl_v2(int fd,
+        struct rmnet_ioctl_extended_v2 *extended) {
+    struct ifreq request;
+
+    memset(&request, 0, sizeof(request));
+    snprintf(request.ifr_name, sizeof(request.ifr_name), "%s",
+        CELLULAR_BASE_INTERFACE);
+    request.ifr_data = (char *)extended;
+    return ioctl(fd, RMNET_IOCTL_EXTENDED_V2, &request);
+}
+
+static int configure_ipa_pipes(int fd) {
+    struct rmnet_ioctl_extended extended;
+    struct rmnet_ioctl_extended_v2 extended_v2;
+    struct rmnet_format_v2 format;
+    struct rmnet_egress_param egress[] = {
+        { RMNET_EGRESS_DEFAULT, IPA_PIPE_SETUP_FAILURE, 1, 1, 1, 0, 16, 20 },
+        { RMNET_EGRESS_LOW_LAT_CTRL, IPA_PIPE_SETUP_FAILURE, 0, 0, 0, 0, 16, 1 },
+        { RMNET_EGRESS_LOW_LAT_DATA, IPA_PIPE_SETUP_FAILURE, 1, 0, 0, 0, 16, 20 },
+    };
+    struct rmnet_ingress_param ingress[] = {
+        { RMNET_INGRESS_COALS, IPA_PIPE_SETUP_FAILURE, 1, 16384, 64844, 500, 63, 16, 20, 0 },
+        { RMNET_INGRESS_DEFAULT, IPA_PIPE_SETUP_FAILURE, 1, 16384, 64844, 500, 63, 16, 20, 0 },
+        { RMNET_INGRESS_LOW_LAT_CTRL, IPA_PIPE_SETUP_FAILURE, 0, 4096, 0, 0, 0, 16, 1, 0 },
+        { RMNET_INGRESS_LOW_LAT_DATA, IPA_PIPE_SETUP_FAILURE, 1, 4096, 0, 0, 1, 16, 20, 0 },
+    };
+    size_t index;
+
+    _Static_assert(sizeof(struct rmnet_egress_param) == 32,
+        "rmnet egress V2 ABI changed");
+    _Static_assert(sizeof(struct rmnet_ingress_param) == 40,
+        "rmnet ingress V2 ABI changed");
+    _Static_assert(sizeof(struct rmnet_format_v2) == 16,
+        "rmnet format V2 ABI changed");
+    _Static_assert(sizeof(struct rmnet_ioctl_extended_v2) == 16,
+        "rmnet extended V2 ABI changed");
+
+    // Stock discovers both the default and low-latency IPA endpoint pairs,
+    // sets the modem MRU, and checks scatter-gather support before its format
+    // calls. Preserve that causal prefix even though the returned endpoints
+    // are observational here.
+    // @ref LLP 0157#17-cellular-data — use the exact serial-pinned stock rmnet
+    // V2 pipe topology and parameters, including its low-latency data path.
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_GET_EPID;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=get-epid result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=get-epid result=ok epid=%u\n",
+        extended.value.data);
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_GET_EP_PAIR;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=get-ep-pair result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=get-ep-pair result=ok consumer=%u producer=%u\n",
+        extended.value.ipa_ep_pair.consumer_pipe_num,
+        extended.value.ipa_ep_pair.producer_pipe_num);
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_GET_EPID_LL;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=get-epid-ll result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=get-epid-ll result=ok epid=%u\n",
+        extended.value.data);
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_GET_EP_PAIR_LL;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=get-ep-pair-ll result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=get-ep-pair-ll result=ok consumer=%u producer=%u\n",
+        extended.value.ipa_ep_pair.consumer_pipe_num,
+        extended.value.ipa_ep_pair.producer_pipe_num);
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_SET_MRU;
+    extended.value.data = 64844;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=set-mru result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=set-mru result=ok size=%u\n", extended.value.data);
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_GET_SG_SUPPORT;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=get-sg-support result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=get-sg-support result=ok enabled=%u\n",
+        extended.value.data);
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_GET_SUPPORTED_FEATURES;
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=features result=failed errno=%d\n", errno);
+        return -1;
+    }
+    printf("ipa_pipe phase=features result=ok mask=0x%x\n",
+        extended.value.data);
+
+    memset(&format, 0, sizeof(format));
+    format.param_ptr = (uint64_t)(uintptr_t)egress;
+    format.param_size = sizeof(egress[0]);
+    format.number_of_eps = sizeof(egress) / sizeof(egress[0]);
+    memset(&extended_v2, 0, sizeof(extended_v2));
+    extended_v2.ioctl_ptr = (uint64_t)(uintptr_t)&format;
+    extended_v2.ioctl_data_size = sizeof(format);
+    extended_v2.extended_v2_ioctl_type =
+        RMNET_IOCTL_SET_EGRESS_DATA_FORMAT_V2;
+    if (rmnet_ipa_ioctl_v2(fd, &extended_v2) != 0) {
+        printf("ipa_pipe phase=egress-v2 result=failed errno=%d\n", errno);
+        return -1;
+    }
+    for (index = 0; index < sizeof(egress) / sizeof(egress[0]); index++)
+        printf("ipa_pipe phase=egress-v2 result=ok ep=%u status=%u\n",
+            egress[index].egress_ep_type, egress[index].pipe_setup_status);
+
+    memset(&format, 0, sizeof(format));
+    format.param_ptr = (uint64_t)(uintptr_t)ingress;
+    format.param_size = sizeof(ingress[0]);
+    format.number_of_eps = sizeof(ingress) / sizeof(ingress[0]);
+    memset(&extended_v2, 0, sizeof(extended_v2));
+    extended_v2.ioctl_ptr = (uint64_t)(uintptr_t)&format;
+    extended_v2.ioctl_data_size = sizeof(format);
+    extended_v2.extended_v2_ioctl_type =
+        RMNET_IOCTL_SET_INGRESS_DATA_FORMAT_V2;
+    if (rmnet_ipa_ioctl_v2(fd, &extended_v2) != 0) {
+        printf("ipa_pipe phase=ingress-v2 result=failed errno=%d\n", errno);
+        return -1;
+    }
+    for (index = 0; index < sizeof(ingress) / sizeof(ingress[0]); index++)
+        printf("ipa_pipe phase=ingress-v2 result=ok ep=%u status=%u\n",
+            ingress[index].ingress_ep_type,
+            ingress[index].pipe_setup_status);
+    return 0;
+}
+
+static int register_ipa_mux(int fd, uint32_t mux_id, const char *name) {
+    struct rmnet_ioctl_extended extended;
+
+    memset(&extended, 0, sizeof(extended));
+    extended.extended_ioctl = RMNET_IOCTL_ADD_MUX_CHANNEL;
+    extended.value.rmnet_mux_val.mux_id = mux_id;
+    snprintf((char *)extended.value.rmnet_mux_val.vchannel_name,
+        sizeof(extended.value.rmnet_mux_val.vchannel_name), "%s",
+        name);
+    if (rmnet_ipa_ioctl(fd, &extended) != 0) {
+        printf("ipa_pipe phase=add-mux result=failed errno=%d mux=%u interface=%s\n",
+            errno, mux_id, name);
+        return -1;
+    }
+    printf("ipa_pipe phase=add-mux result=ok mux=%u interface=%s\n",
+        mux_id, name);
+    return 0;
+}
+
+static int prepare_cellular_link(void) {
+    int fd;
+    int result = 0;
+
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    // WDA negotiates QMAPv5 with MSS, but the IPA WAN netdev also needs its
+    // two local system pipes created through the driver's documented extended
+    // rmnet ioctls. Without this, rmnet_ipa0 accepts the skb and drops it with
+    // EPIPE before it can reach the modem.
+    // @ref LLP 0157#17-cellular-data — the native data plane includes both the
+    // modem-side QMI format and the AP-side IPA pipe contract.
+    if (configure_ipa_pipes(fd) != 0) {
+        close(fd);
+        return -1;
+    }
+    if (create_rmnet_interface(CELLULAR_DATA_INTERFACE, 3) != 0 &&
+            errno != EEXIST) {
+        printf("cellular_link phase=create-rmnet result=failed errno=%d\n",
+            errno);
+        close(fd);
+        return -1;
+    }
+    if (create_rmnet_interface(CELLULAR_IMS_INTERFACE, 2) != 0 &&
+            errno != EEXIST) {
+        printf("cellular_link phase=create-ims-rmnet result=failed errno=%d\n",
+            errno);
+        close(fd);
+        return -1;
+    }
+    if (set_interface_up(fd, CELLULAR_BASE_INTERFACE) != 0) result = -1;
+    if (result == 0 && set_interface_up(fd, CELLULAR_DATA_INTERFACE) != 0)
+        result = -1;
+    if (result == 0 && set_interface_up(fd, CELLULAR_IMS_INTERFACE) != 0)
+        result = -1;
+    if (result != 0)
+        printf("cellular_link phase=prepare result=failed errno=%d\n", errno);
+    else
+        printf("cellular_link phase=prepare result=ok base=%s data_interface=%s ims_interface=%s\n",
+            CELLULAR_BASE_INTERFACE, CELLULAR_DATA_INTERFACE,
+            CELLULAR_IMS_INTERFACE);
+    close(fd);
+    return result;
+}
+
+static int configure_cellular_link(void) {
+    struct ifreq request;
+    int fd;
+    int result = 0;
+
+    if ((wds_ipv4.present & 0x27U) != 0x27U) {
+        printf("cellular_link result=missing-settings present=0x%x\n",
+            wds_ipv4.present);
+        errno = EPROTO;
+        return -1;
+    }
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    // The Q6 uplink filter that associates mux 3 with this WDS bearer arrives
+    // as part of data-call establishment. Register the mux only after WDS has
+    // returned its live settings; registering it during pipe preparation can
+    // leave the channel cached without an uplink filter.
+    // @ref LLP 0157#17-cellular-data — bind the native rmnet mux at the Q6
+    // bearer-readiness boundary, after preparing the underlying IPA pipes.
+    if (register_ipa_mux(fd, EXPOSE_QMI_INTERNET_WDS_MUX,
+            CELLULAR_DATA_INTERFACE) != 0)
+        result = -1;
+    if (set_interface_up(fd, CELLULAR_BASE_INTERFACE) != 0) result = -1;
+    if (result == 0 && set_interface_up(fd, CELLULAR_DATA_INTERFACE) != 0)
+        result = -1;
+    if (result == 0 && set_interface_ipv4(fd, CELLULAR_DATA_INTERFACE,
+            SIOCSIFADDR, wds_ipv4.address) != 0) result = -1;
+    if (result == 0 && set_interface_ipv4(fd, CELLULAR_DATA_INTERFACE,
+            SIOCSIFNETMASK, wds_ipv4.netmask) != 0) result = -1;
+    if (result == 0 && wds_ipv4.mtu != 0) {
+        memset(&request, 0, sizeof(request));
+        snprintf(request.ifr_name, sizeof(request.ifr_name), "%s",
+            CELLULAR_DATA_INTERFACE);
+        request.ifr_mtu = (int)wds_ipv4.mtu;
+        if (ioctl(fd, SIOCSIFMTU, &request) != 0) result = -1;
+    }
+    if (result == 0 && add_default_route(fd, CELLULAR_DATA_INTERFACE,
+            wds_ipv4.gateway) != 0 && errno != EEXIST) result = -1;
+    if (result != 0)
+        printf("cellular_link phase=configure result=failed errno=%d\n", errno);
+    else
+        printf("cellular_link result=ok base=%s interface=%s mux=%u mtu=%u\n",
+            CELLULAR_BASE_INTERFACE, CELLULAR_DATA_INTERFACE,
+            EXPOSE_QMI_INTERNET_WDS_MUX, wds_ipv4.mtu);
+    close(fd);
+    return result;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int configure_ims_link(void) {
+    struct ifreq request;
+    int fd;
+    int result = 0;
+
+    if ((wds_ipv6.present & (1U << 0)) == 0) {
+        printf("ims_link result=missing-address present=0x%x\n",
+            wds_ipv6.present);
+        errno = EPROTO;
+        return -1;
+    }
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    // The dedicated IMS bearer has a distinct mux-2 AP interface on stock.
+    // Materialize it only from the live WDS IPv6 lease so the modem's DFS
+    // socket/filter handshake refers to a real native data path.
+    // @ref LLP 0157#17b-phone-call — the native IMS PDN includes its AP-side
+    // rmnet mux and leased address; bearer-connect status alone is not proof.
+    if (register_ipa_mux(fd, 2, CELLULAR_IMS_INTERFACE) != 0) result = -1;
+    if (set_interface_up(fd, CELLULAR_BASE_INTERFACE) != 0) result = -1;
+    if (result == 0 && set_interface_up(fd, CELLULAR_IMS_INTERFACE) != 0)
+        result = -1;
+    if (result == 0 && wds_ipv6.mtu != 0) {
+        memset(&request, 0, sizeof(request));
+        snprintf(request.ifr_name, sizeof(request.ifr_name), "%s",
+            CELLULAR_IMS_INTERFACE);
+        request.ifr_mtu = (int)wds_ipv6.mtu;
+        if (ioctl(fd, SIOCSIFMTU, &request) != 0) result = -1;
+    }
+    close(fd);
+    if (result == 0 && set_interface_ipv6(CELLULAR_IMS_INTERFACE,
+            &wds_ipv6.address, wds_ipv6.prefix_length) != 0 &&
+            errno != EEXIST)
+        result = -1;
+    if (result != 0)
+        printf("ims_link phase=configure result=failed errno=%d present=0x%x\n",
+            errno, wds_ipv6.present);
+    else
+        printf("ims_link result=ok base=%s interface=%s mux=2 prefix=%u mtu=%u\n",
+            CELLULAR_BASE_INTERFACE, CELLULAR_IMS_INTERFACE,
+            wds_ipv6.prefix_length, wds_ipv6.mtu);
+    return result;
+}
+#endif
+
+static int cellular_random_bytes(void *output, size_t length) {
+    uint8_t *bytes = output;
+    size_t offset = 0;
+    int fd;
+
+    if (output == NULL || length == 0u) {
+        errno = EINVAL;
+        return -1;
+    }
+    fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    while (offset < length) {
+        ssize_t count = read(fd, bytes + offset, length - offset);
+
+        if (count < 0) {
+            if (errno == EINTR) continue;
+            close(fd);
+            return -1;
+        }
+        if (count == 0) {
+            close(fd);
+            errno = EIO;
+            return -1;
+        }
+        offset += (size_t)count;
+    }
+    return close(fd);
+}
+
+static int cellular_dns_lookup(uint32_t *resolved) {
+    static const char hostname[] = "postman-echo.com";
+    uint8_t query[256];
+    uint8_t response[1024];
+    struct sockaddr_in server;
+    struct sockaddr_in source;
+    struct sockaddr_in local;
+    socklen_t source_length = sizeof(source);
+    socklen_t local_length = sizeof(local);
+    struct pollfd ready;
+    size_t query_length = 12;
+    size_t label_start = 0;
+    int fd;
+    ssize_t count;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    unsigned int proof_ifindex;
+#endif
+
+    if ((wds_ipv4.present & (1U << 3)) == 0) {
+        errno = EPROTO;
+        return -1;
+    }
+    memset(query, 0, sizeof(query));
+    do {
+        if (cellular_random_bytes(query, 2u) != 0) return -1;
+    } while (query[0] == 0u && query[1] == 0u);
+    query[2] = 0x01;
+    query[5] = 0x01;
+    for (size_t index = 0; index <= strlen(hostname); index++) {
+        if (hostname[index] != '.' && hostname[index] != '\0') continue;
+        if (index == label_start || index - label_start > 63 ||
+                query_length + 1 + index - label_start + 4 >= sizeof(query)) {
+            errno = EINVAL;
+            return -1;
+        }
+        query[query_length++] = (uint8_t)(index - label_start);
+        memcpy(query + query_length, hostname + label_start,
+            index - label_start);
+        query_length += index - label_start;
+        label_start = index + 1;
+    }
+    query[query_length++] = 0;
+    query[query_length++] = 0;
+    query[query_length++] = 1;
+    query[query_length++] = 0;
+    query[query_length++] = 1;
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    if (setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, CELLULAR_DATA_INTERFACE,
+            sizeof(CELLULAR_DATA_INTERFACE)) != 0) goto failed;
+    memset(&local, 0, sizeof(local));
+    local.sin_family = AF_INET;
+    local.sin_addr.s_addr = htonl(wds_ipv4.address);
+    if (bind(fd, (struct sockaddr *)&local, sizeof(local)) != 0 ||
+            getsockname(fd, (struct sockaddr *)&local, &local_length) != 0 ||
+            local_length < sizeof(local) || local.sin_family != AF_INET ||
+            ntohl(local.sin_addr.s_addr) != wds_ipv4.address ||
+            local.sin_port == 0u)
+        goto failed;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    proof_ifindex = if_nametoindex(CELLULAR_DATA_INTERFACE);
+    if (proof_ifindex == 0u || cellular_effective_route(
+            wds_ipv4.dns_primary, proof_ifindex, IPPROTO_UDP,
+            ntohs(local.sin_port), 53u, "dns-before") != 0)
+        goto failed;
+#endif
+    memset(&server, 0, sizeof(server));
+    server.sin_family = AF_INET;
+    server.sin_port = htons(53);
+    server.sin_addr.s_addr = htonl(wds_ipv4.dns_primary);
+    if (sendto(fd, query, query_length, 0, (struct sockaddr *)&server,
+            sizeof(server)) != (ssize_t)query_length) goto failed;
+    ready.fd = fd;
+    ready.events = POLLIN;
+    ready.revents = 0;
+    if (poll(&ready, 1, 10000) != 1 || (ready.revents & POLLIN) == 0) {
+        errno = ETIMEDOUT;
+        goto failed;
+    }
+    memset(&source, 0, sizeof(source));
+    count = recvfrom(fd, response, sizeof(response), MSG_TRUNC,
+        (struct sockaddr *)&source, &source_length);
+    if (count < 12 || (size_t)count > sizeof(response) ||
+            getsockname(fd, (struct sockaddr *)&local, &local_length) != 0) {
+        errno = EPROTO;
+        goto failed;
+    }
+    close(fd);
+    if (source_length < sizeof(source) || source.sin_family != AF_INET ||
+            source.sin_port != server.sin_port ||
+            source.sin_addr.s_addr != server.sin_addr.s_addr ||
+            local_length < sizeof(local) || local.sin_family != AF_INET ||
+            ntohl(local.sin_addr.s_addr) != wds_ipv4.address ||
+            expose_rung17b_dns_parse_a_response(query, query_length,
+                response, (size_t)count, resolved) != 0) {
+        errno = EPROTO;
+        return -1;
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (cellular_effective_route(wds_ipv4.dns_primary, proof_ifindex,
+            IPPROTO_UDP, ntohs(local.sin_port), 53u, "dns-after") != 0)
+        return -1;
+#endif
+    print_ipv4("resolved_postman_echo", *resolved);
+    return 0;
+
+failed:
+    {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+}
+
+static int cellular_random_nonce(char output[65]);
+
+static int cellular_send_all(int fd, const void *data, size_t length) {
+    const uint8_t *bytes = data;
+    size_t sent = 0;
+
+    while (sent < length) {
+        ssize_t count = send(fd, bytes + sent, length - sent, 0);
+
+        if (count < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        if (count == 0) {
+            errno = EIO;
+            return -1;
+        }
+        sent += (size_t)count;
+    }
+    return 0;
+}
+
+static int cellular_http_probe_phase(const char *phase) {
+    char request[1024];
+    char nonce[65];
+    uint8_t response[4097];
+    struct sockaddr_in peer;
+    struct sockaddr_in actual_peer;
+    struct sockaddr_in local;
+    char bound_device[IFNAMSIZ];
+    struct timeval timeout = { .tv_sec = 12 };
+    socklen_t local_length = sizeof(local);
+    socklen_t peer_length = sizeof(actual_peer);
+    socklen_t bound_device_length = sizeof(bound_device);
+    uint32_t resolved;
+    size_t body_offset = 0;
+    size_t body_length = 0;
+    size_t used = 0;
+    size_t phase_index;
+    int request_length;
+    int response_complete = 0;
+    int fd;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    unsigned int proof_ifindex;
+#endif
+
+    if (phase == NULL || *phase == '\0' || strlen(phase) > 48u)
+        return -1;
+    for (phase_index = 0; phase[phase_index] != '\0'; phase_index++)
+        if ((phase[phase_index] < 'a' || phase[phase_index] > 'z') &&
+                (phase[phase_index] < '0' || phase[phase_index] > '9') &&
+                phase[phase_index] != '-') {
+            errno = EINVAL;
+            return -1;
+        }
+    if (cellular_random_nonce(nonce) != 0) return -1;
+    request_length = snprintf(request, sizeof(request),
+        "GET /get?expose_rung17_phase=%s&expose_rung17_nonce=%s HTTP/1.0\r\n"
+        "Host: postman-echo.com\r\n"
+        "Connection: close\r\n"
+        "User-Agent: expose-rung17b-data/1\r\n\r\n",
+        phase, nonce);
+    if (request_length < 0 || (size_t)request_length >= sizeof(request)) {
+        errno = ENOSPC;
+        return -1;
+    }
+    if (cellular_dns_lookup(&resolved) != 0) {
+        printf("cellular_network phase=%s step=dns result=failed errno=%d\n",
+            phase, errno);
+        return -1;
+    }
+    fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    if (setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, CELLULAR_DATA_INTERFACE,
+            sizeof(CELLULAR_DATA_INTERFACE)) != 0 ||
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+                sizeof(timeout)) != 0 ||
+            setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout,
+                sizeof(timeout)) != 0) goto failed;
+    memset(&local, 0, sizeof(local));
+    local.sin_family = AF_INET;
+    local.sin_addr.s_addr = htonl(wds_ipv4.address);
+    if (bind(fd, (struct sockaddr *)&local, sizeof(local)) != 0 ||
+            getsockname(fd, (struct sockaddr *)&local, &local_length) != 0 ||
+            local_length < sizeof(local) || local.sin_family != AF_INET ||
+            ntohl(local.sin_addr.s_addr) != wds_ipv4.address ||
+            local.sin_port == 0u)
+        goto failed;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    proof_ifindex = if_nametoindex(CELLULAR_DATA_INTERFACE);
+    if (proof_ifindex == 0u || cellular_effective_route(resolved,
+            proof_ifindex, IPPROTO_TCP, ntohs(local.sin_port), 80u,
+            "http-before") != 0)
+        goto failed;
+#endif
+    memset(&peer, 0, sizeof(peer));
+    peer.sin_family = AF_INET;
+    peer.sin_port = htons(80);
+    peer.sin_addr.s_addr = htonl(resolved);
+    if (connect(fd, (struct sockaddr *)&peer, sizeof(peer)) != 0 ||
+            cellular_send_all(fd, request, (size_t)request_length) != 0)
+        goto failed;
+    while (used < sizeof(response) - 1) {
+        ssize_t count = recv(fd, response + used, sizeof(response) - 1 - used,
+            0);
+        if (count < 0) {
+            if (errno == EINTR) continue;
+            goto failed;
+        }
+        if (count == 0) {
+            response_complete = 1;
+            break;
+        }
+        used += (size_t)count;
+    }
+    response[used] = '\0';
+    memset(&actual_peer, 0, sizeof(actual_peer));
+    memset(bound_device, 0, sizeof(bound_device));
+    if (getsockname(fd, (struct sockaddr *)&local, &local_length) != 0 ||
+            getpeername(fd, (struct sockaddr *)&actual_peer,
+                &peer_length) != 0 ||
+            getsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, bound_device,
+                &bound_device_length) != 0 ||
+            bound_device_length == 0u ||
+            strcmp(bound_device, CELLULAR_DATA_INTERFACE) != 0 ||
+            ntohl(local.sin_addr.s_addr) != wds_ipv4.address ||
+            actual_peer.sin_family != AF_INET ||
+            actual_peer.sin_port != htons(80) ||
+            actual_peer.sin_addr.s_addr != htonl(resolved) ||
+            !response_complete || expose_rung17b_http_parse_response(response,
+                used, &body_offset, &body_length) != 0 ||
+            body_length == 0u ||
+            expose_rung17b_json_exact_args(response + body_offset,
+                body_length, phase, nonce) != 0) {
+        errno = EPROTO;
+        goto failed;
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (cellular_effective_route(resolved, proof_ifindex,
+            IPPROTO_TCP, ntohs(local.sin_port), 80u, "http-after") != 0)
+        goto failed;
+#endif
+    close(fd);
+    printf("cellular_network phase=%s result=ok interface=%s local=", phase,
+        CELLULAR_DATA_INTERFACE);
+    print_ipv4("socket", ntohl(local.sin_addr.s_addr));
+    printf("cellular_http phase=%s status=200 response_bytes=%zu endpoint=postman-echo.com:80 validation=exact-fresh-nonce nonce_bytes=64\n",
+        phase, used);
+    return 0;
+
+failed:
+    {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        printf("cellular_network phase=%s step=http result=failed errno=%d\n",
+            phase, errno);
+        return -1;
+    }
+}
+
+static int cellular_http_probe(void) {
+    return cellular_http_probe_phase("rung17-initial");
+}
+
+#ifndef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int cellular_ipv4_text(uint32_t address, char output[INET_ADDRSTRLEN]) {
+    struct in_addr in = { .s_addr = htonl(address) };
+
+    return inet_ntop(AF_INET, &in, output, INET_ADDRSTRLEN) != NULL ? 0 : -1;
+}
+#endif
+
+static int cellular_random_nonce(char output[65]) {
+    uint8_t random[32];
+    static const char hex[] = "0123456789abcdef";
+    size_t offset = 0;
+
+    if (cellular_random_bytes(random, sizeof(random)) != 0) return -1;
+    for (offset = 0; offset < sizeof(random); offset++) {
+        output[offset * 2] = hex[random[offset] >> 4];
+        output[offset * 2 + 1] = hex[random[offset] & 0x0fU];
+    }
+    output[64] = '\0';
+    return 0;
+}
+
+#ifndef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int publish_cellular_network(void) {
+    char address[INET_ADDRSTRLEN];
+    char gateway[INET_ADDRSTRLEN];
+    char netmask[INET_ADDRSTRLEN];
+    char dns_primary[INET_ADDRSTRLEN];
+    char dns_secondary[INET_ADDRSTRLEN];
+    char server[INET_ADDRSTRLEN];
+    char nonce[65];
+    char document[1024];
+    uint32_t resolved;
+    size_t offset = 0;
+    int length;
+    int fd;
+
+    if ((wds_ipv4.present & 0x3fU) != 0x3fU ||
+            cellular_dns_lookup(&resolved) != 0 ||
+            cellular_ipv4_text(wds_ipv4.address, address) != 0 ||
+            cellular_ipv4_text(wds_ipv4.gateway, gateway) != 0 ||
+            cellular_ipv4_text(wds_ipv4.netmask, netmask) != 0 ||
+            cellular_ipv4_text(wds_ipv4.dns_primary, dns_primary) != 0 ||
+            cellular_ipv4_text(wds_ipv4.dns_secondary, dns_secondary) != 0 ||
+            cellular_ipv4_text(resolved, server) != 0 ||
+            cellular_random_nonce(nonce) != 0) {
+        printf("cellular_network_publish result=failed errno=%d present=0x%x\n",
+            errno, wds_ipv4.present);
+        return -1;
+    }
+    length = snprintf(document, sizeof(document),
+        "version=1\n"
+        "interface=%s\n"
+        "transport=cellular\n"
+        "operator=Verizon\n"
+        "plmn=311480\n"
+        "apn=VZWINTERNET\n"
+        "server_ipv4=%s\n"
+        "server_port=80\n"
+        "run_nonce=%s\n"
+        "local_ipv4=%s\n"
+        "gateway_ipv4=%s\n"
+        "netmask_ipv4=%s\n"
+        "dns_primary_ipv4=%s\n"
+        "dns_secondary_ipv4=%s\n"
+        "mtu=%u\n",
+        CELLULAR_DATA_INTERFACE, server, nonce, address, gateway, netmask,
+        dns_primary, dns_secondary, wds_ipv4.mtu);
+    if (length < 0 || (size_t)length >= sizeof(document)) {
+        errno = ENOSPC;
+        return -1;
+    }
+    (void)unlink(CELLULAR_NETWORK_PATH);
+    fd = open(CELLULAR_NETWORK_PATH,
+        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0644);
+    if (fd < 0) return -1;
+    while (offset < (size_t)length) {
+        ssize_t count = write(fd, document + offset, (size_t)length - offset);
+        if (count < 0) {
+            if (errno == EINTR) continue;
+            goto failed;
+        }
+        if (count == 0) {
+            errno = EIO;
+            goto failed;
+        }
+        offset += (size_t)count;
+    }
+    if (fsync(fd) != 0) goto failed;
+    if (close(fd) != 0) goto failed_closed;
+    printf("cellular_network_publish result=ok interface=%s operator=Verizon plmn=311480 apn=VZWINTERNET local=%s gateway=%s server=%s:80 mtu=%u nonce=retained-only\n",
+        CELLULAR_DATA_INTERFACE, address, gateway, server, wds_ipv4.mtu);
+    return 0;
+
+failed:
+    {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+    }
+failed_closed:
+    (void)unlink(CELLULAR_NETWORK_PATH);
+    return -1;
+}
+
+static int wait_cellular_ui_proof(void) {
+    unsigned int seconds;
+
+    for (seconds = 0; seconds < 150; seconds++) {
+        if (access(CELLULAR_UI_PROOF_PATH, R_OK) == 0) {
+            printf("cellular_ui_proof result=observed seconds=%u path=%s\n",
+                seconds, CELLULAR_UI_PROOF_PATH);
+            sleep(5);
+            return 0;
+        }
+        sleep(1);
+    }
+    errno = ETIMEDOUT;
+    printf("cellular_ui_proof result=timeout seconds=150 path=%s\n",
+        CELLULAR_UI_PROOF_PATH);
+    return -1;
+}
+#endif
+
+static int run_wds(void) {
+    struct qmi_client client;
+    struct expose_qmi_wds_statistics statistics_before;
+    struct expose_qmi_wds_statistics statistics_after;
+    uint8_t request[64];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    uint32_t packet_data_handle = 0;
+    unsigned int status = 0;
+    int connected_status_verified = 0;
+    int link_result = 1;
+    int statistics_before_result = 1;
+    int statistics_after_result = 1;
+    int result = -1;
+
+    // Stock installs two identical bearer-rule sets immediately before the
+    // mux-3 WDS client binds its endpoint. Retain the service-49 client across
+    // both transactions so the modem sees the same owner and chronology.
+    // @ref LLP 0157#17-cellular-data — the native WDS bearer depends on its
+    // preceding Q6 IPA filter rules, not just AP-side rmnet configuration.
+    if (run_ipa_filter_request("bearer-0",
+            stock_ipa_bearer_filter_hex) != 0 ||
+            run_ipa_filter_request("bearer-1",
+                stock_ipa_bearer_filter_hex) != 0)
+        return 1;
+    if (client_open(&client, 1) != 0) {
+        printf("wds_result lookup_failed errno=%d\n", errno);
+        return -1;
+    }
+    request_length = 0;
+    {
+        uint8_t endpoint[8];
+        uint8_t mux_id = EXPOSE_QMI_INTERNET_WDS_MUX;
+        put_le32(endpoint, 4);
+        put_le32(endpoint + 4, 1);
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            endpoint, sizeof(endpoint));
+        append_tlv(request, sizeof(request), &request_length, 0x11,
+            &mux_id, sizeof(mux_id));
+    }
+    if (qmi_request(&client, 0x00a2, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("wds_bind_mux endpoint=4:1 mux=%u status=%d qmi_error=%u errno=%d\n",
+            EXPOSE_QMI_INTERNET_WDS_MUX, result, error, errno);
+        close(client.fd);
+        return 1;
+    }
+    printf("wds_bind_mux endpoint=4:1 mux=%u status=0 qmi_error=0 bytes=%zu\n",
+        EXPOSE_QMI_INTERNET_WDS_MUX, response_length);
+    request_length = 0;
+    {
+        uint8_t subscription[4];
+        put_le32(subscription, EXPOSE_QMI_INTERNET_WDS_BINDING);
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            subscription, sizeof(subscription));
+    }
+    if (qmi_request(&client, 0x00af, request, request_length, response,
+            sizeof(response), &response_length) == 0) {
+        result = response_result(response, response_length, &error);
+        printf("wds_bind_subscription binding=%u status=%d qmi_error=%u bytes=%zu\n",
+            EXPOSE_QMI_INTERNET_WDS_BINDING, result, error, response_length);
+        print_hex("wds_bind_subscription_response", response,
+            response_length);
+    }
+    // Stock's mux-3 IPv4 call client fixes its client address family before
+    // starting the bearer, queries the resulting data-call capability, and
+    // then repeats the subscription-2 bind. A Start Network family TLV alone
+    // can still grant a lease while leaving IPA packets unattributed to this
+    // WDS bearer.
+    // @ref LLP 0157#17-cellular-data — reproduce the serial-pinned stock WDS
+    // mux-3 IPv4 pre-start prefix, including the second subscription bind.
+    request_length = 0;
+    {
+        uint8_t family = EXPOSE_QMI_INTERNET_WDS_FAMILY;
+        append_tlv(request, sizeof(request), &request_length, 0x01, &family,
+            sizeof(family));
+    }
+    if (qmi_request(&client, 0x004d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("wds_set_family family=ipv4 status=%d qmi_error=%u errno=%d\n",
+            result, error, errno);
+        close(client.fd);
+        return 1;
+    }
+    printf("wds_set_family family=ipv4 status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+    if (qmi_request(&client, 0x00b0, NULL, 0, response, sizeof(response),
+            &response_length) == 0) {
+        result = response_result(response, response_length, &error);
+        printf("wds_call_capability status=%d qmi_error=%u bytes=%zu\n",
+            result, error, response_length);
+        print_hex("wds_call_capability_response", response, response_length);
+    }
+    request_length = 0;
+    {
+        uint8_t subscription[4];
+        put_le32(subscription, EXPOSE_QMI_INTERNET_WDS_BINDING);
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            subscription, sizeof(subscription));
+    }
+    if (qmi_request(&client, 0x00af, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("wds_rebind_subscription binding=%u status=%d qmi_error=%u errno=%d\n",
+            EXPOSE_QMI_INTERNET_WDS_BINDING, result, error, errno);
+        close(client.fd);
+        return 1;
+    }
+    printf("wds_rebind_subscription binding=%u status=0 qmi_error=0 bytes=%zu\n",
+        EXPOSE_QMI_INTERNET_WDS_BINDING, response_length);
+    if (qmi_request(&client, 0x0022, NULL, 0, response, sizeof(response),
+            &response_length) == 0 &&
+            response_result(response, response_length, &error) == 0 &&
+            parse_wds_status(response, response_length, &status) == 0)
+        printf("wds_status phase=before status=%u\n", status);
+
+    request_length = 0;
+    {
+        uint8_t profile = EXPOSE_QMI_INTERNET_WDS_PROFILE;
+        uint8_t family = EXPOSE_QMI_INTERNET_WDS_FAMILY;
+        const char apn[] = EXPOSE_QMI_INTERNET_WDS_APN;
+        append_tlv(request, sizeof(request), &request_length, 0x31,
+            &profile, sizeof(profile));
+        append_tlv(request, sizeof(request), &request_length, 0x19,
+            &family, sizeof(family));
+        append_tlv(request, sizeof(request), &request_length, 0x14,
+            apn, sizeof(apn) - 1);
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    /* Arm before Start Network is transmitted so an interleaved status
+     * indication cannot disappear while the response handle is in flight. */
+    if (prepare_wds_continuity(&client) != 0) {
+        printf("wds_continuity result=prepare-failed errno=%d\n", errno);
+        close(client.fd);
+        return 1;
+    }
+#endif
+    result = qmi_request_wds_continuity(&client, 0x0020, request,
+        request_length, response, sizeof(response), &response_length);
+    if (result != 0) {
+        printf("wds_start transport_failed errno=%d\n", errno);
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+        clear_wds_continuity();
+#endif
+        close(client.fd);
+        return -1;
+    }
+    result = response_result(response, response_length, &error);
+    printf("wds_start status=%d qmi_error=%u bytes=%zu\n", result, error,
+        response_length);
+    print_hex("wds_start_response", response, response_length);
+    if (result != 0 || expose_qmi_wds_parse_start_network_response(response,
+            response_length, &packet_data_handle) != 0) {
+        if (result == 0) result = -1;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+        clear_wds_continuity();
+#endif
+        close(client.fd);
+        return result;
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (bind_wds_continuity_handle(&client, packet_data_handle) != 0) {
+        printf("wds_continuity result=handle-bind-failed errno=%d\n", errno);
+        clear_wds_continuity();
+        close(client.fd);
+        return 1;
+    }
+#endif
+    printf("wds_start_handle present=1 nonzero=%d\n",
+        packet_data_handle != 0u);
+
+    sleep(2);
+    if (qmi_request_wds_continuity(&client, 0x0022, NULL, 0, response,
+            sizeof(response), &response_length) == 0 &&
+            response_result(response, response_length, &error) == 0 &&
+            parse_wds_status(response, response_length, &status) == 0) {
+        printf("wds_status phase=after status=%u\n", status);
+        connected_status_verified =
+            status == EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED;
+    }
+    if (!connected_status_verified
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+            || retained_wds_guard.wire.failed
+#endif
+            ) {
+        puts("wds_status phase=after result=not_strictly_connected");
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+        clear_wds_continuity();
+#endif
+        close(client.fd);
+        return 1;
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    puts("wds_continuity result=armed status=connected reconfiguration=0");
+#endif
+
+    request_length = 0;
+    if (expose_qmi_wds_build_current_settings_request(request,
+            sizeof(request), &request_length) != 0) {
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+        clear_wds_continuity();
+#endif
+        close(client.fd);
+        return 1;
+    }
+    if (qmi_request_wds_continuity(&client, 0x002d, request, request_length,
+            response, sizeof(response), &response_length) == 0) {
+        result = response_result(response, response_length, &error);
+        printf("wds_settings status=%d qmi_error=%u bytes=%zu\n", result,
+            error, response_length);
+        if (result == 0 &&
+                parse_wds_settings(response, response_length) == 0) {
+            statistics_before_result = query_wds_statistics(&client,
+                "before-network-probe", &statistics_before);
+            link_result = configure_cellular_link();
+            if (link_result == 0) {
+                print_netdev_statistics("before-network-probe");
+                link_result = cellular_http_probe();
+                print_netdev_statistics("after-network-probe");
+            }
+            statistics_after_result = query_wds_statistics(&client,
+                "after-network-probe", &statistics_after);
+            if (statistics_before_result != 0 ||
+                    statistics_after_result != 0 ||
+                    !expose_qmi_wds_statistics_increased(&statistics_before,
+                        &statistics_after)) {
+                puts("wds_initial_data result=counter_proof_failed");
+                link_result = 1;
+            }
+        }
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (retained_wds_guard.wire.failed) {
+        puts("wds_continuity result=failed_during_initial_data");
+        link_result = 1;
+    }
+#endif
+    // Keep the owning WDS client alive while NAS attachment is observed. QMI
+    // tears down a data call when its owning client disappears, so closing it
+    // here would erase the attach context this probe is testing.
+    // @ref LLP 0157#17-cellular-data — retain the native cellular bearer owner
+    // through registration and visible-data proof.
+    retained_wds_client = client;
+    retained_wds_packet_data_handle = packet_data_handle;
+    printf("wds_client retained_fd=%d transaction=%u packet_data_handle_present=%d\n",
+        retained_wds_client.fd, retained_wds_client.transaction,
+        retained_wds_packet_data_handle != 0u);
+    return link_result;
+}
+
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+static int prove_general_data_phase(const char *phase, int call_id_present,
+        uint8_t call_id) {
+    static const char *const expected_phases[] = {
+        "before-outgoing", "during-outgoing", "after-outgoing",
+        "before-incoming", "during-incoming", "after-incoming",
+    };
+    static const int expected_call_presence[] = { 0, 1, 0, 0, 1, 0 };
+    static struct expose_qmi_wds_statistics previous_wds_after;
+    static struct expose_cellular_netdev_statistics previous_netdev_after;
+    static struct expose_qmi_wds_ipv4_settings pinned_lease;
+    static unsigned int pinned_ifindex;
+    static size_t next_phase;
+    static int previous_valid;
+    struct expose_qmi_wds_statistics wds_before;
+    struct expose_qmi_wds_statistics wds_after;
+    struct expose_qmi_wds_ipv4_settings lease_before;
+    struct expose_qmi_wds_ipv4_settings lease_after;
+    struct expose_cellular_netdev_statistics netdev_before;
+    struct expose_cellular_netdev_statistics netdev_after;
+    int result = 0;
+    unsigned int current_ifindex;
+
+    if (phase == NULL || retained_wds_client.fd < 0) {
+        printf("rung17b_general_data phase=%s result=owner_absent\n",
+            phase != NULL ? phase : "invalid");
+        return 1;
+    }
+    if (next_phase >= sizeof(expected_phases) / sizeof(expected_phases[0]) ||
+            strcmp(phase, expected_phases[next_phase]) != 0) {
+        printf("rung17b_general_data phase=%s result=unexpected_phase expected=%s index=%zu\n",
+            phase, next_phase < sizeof(expected_phases) /
+                sizeof(expected_phases[0]) ? expected_phases[next_phase] :
+                "none", next_phase);
+        return 1;
+    }
+    if (call_id_present != expected_call_presence[next_phase] ||
+            (call_id_present && call_id == 0u)) {
+        printf("rung17b_general_data phase=%s result=call_presence_mismatch expected=%d observed=%d\n",
+            phase, expected_call_presence[next_phase], call_id_present);
+        return 1;
+    }
+    if (!retained_wds_guard.armed || retained_wds_guard.wire.failed ||
+            retained_wds_guard.owner_fd != retained_wds_client.fd ||
+            retained_wds_packet_data_handle == 0u ||
+            retained_wds_guard.packet_data_handle !=
+                retained_wds_packet_data_handle) {
+        printf("rung17b_general_data phase=%s result=continuity_guard_invalid armed=%d failed=%d handle_match=%d\n",
+            phase, retained_wds_guard.armed,
+            retained_wds_guard.wire.failed,
+            retained_wds_guard.packet_data_handle != 0u &&
+                retained_wds_guard.packet_data_handle ==
+                    retained_wds_packet_data_handle);
+        return 1;
+    }
+    current_ifindex = if_nametoindex(CELLULAR_DATA_INTERFACE);
+    if (current_ifindex == 0u || (wds_ipv4.present & 0x2fu) != 0x2fu) {
+        printf("rung17b_general_data phase=%s result=lease_or_ifindex_absent present=0x%x ifindex=%u\n",
+            phase, wds_ipv4.present, current_ifindex);
+        return 1;
+    }
+    if (query_wds_ipv4_settings(&retained_wds_client, phase,
+            &lease_before) != 0)
+        return 1;
+    if (lease_before.address != wds_ipv4.address ||
+            lease_before.gateway != wds_ipv4.gateway ||
+            lease_before.netmask != wds_ipv4.netmask ||
+            lease_before.dns_primary != wds_ipv4.dns_primary ||
+            lease_before.mtu != wds_ipv4.mtu ||
+            lease_before.dns_secondary_present !=
+                ((wds_ipv4.present & (1u << 4)) != 0u) ||
+            (lease_before.dns_secondary_present &&
+                lease_before.dns_secondary != wds_ipv4.dns_secondary)) {
+        printf("rung17b_general_data phase=%s result=initial_lease_changed\n",
+            phase);
+        return 1;
+    }
+    if (next_phase == 0u) {
+        pinned_ifindex = current_ifindex;
+        pinned_lease = lease_before;
+    } else if (current_ifindex != pinned_ifindex ||
+            !wds_ipv4_settings_equal(&lease_before, &pinned_lease)) {
+        printf("rung17b_general_data phase=%s result=lease_identity_changed ifindex=%u pinned_ifindex=%u\n",
+            phase, current_ifindex, pinned_ifindex);
+        return 1;
+    }
+    printf("rung17b_general_data phase=%s result=begin call_id_present=%d call_id=%u\n",
+        phase, call_id_present, call_id_present ? call_id : 0u);
+    if (query_wds_connected(&retained_wds_client, phase) != 0 ||
+            query_wds_statistics(&retained_wds_client, phase,
+                &wds_before) != 0 ||
+            read_cellular_netdev_statistics(CELLULAR_DATA_INTERFACE,
+                &netdev_before) != 0 ||
+            cellular_interface_matches_lease(pinned_ifindex) != 0 ||
+            cellular_route_is_exclusive() != 0 ||
+            cellular_http_probe_phase(phase) != 0 ||
+            cellular_interface_matches_lease(pinned_ifindex) != 0 ||
+            cellular_route_is_exclusive() != 0 ||
+            query_wds_statistics(&retained_wds_client, phase,
+                &wds_after) != 0 ||
+            query_wds_ipv4_settings(&retained_wds_client, phase,
+                &lease_after) != 0 ||
+            !wds_ipv4_settings_equal(&lease_after, &pinned_lease) ||
+            read_cellular_netdev_statistics(CELLULAR_DATA_INTERFACE,
+                &netdev_after) != 0 ||
+            query_wds_connected(&retained_wds_client, phase) != 0)
+        result = 1;
+    if (retained_wds_guard.wire.failed) result = 1;
+    if (result == 0 && previous_valid &&
+            (wds_before.tx_packets < previous_wds_after.tx_packets ||
+             wds_before.rx_packets < previous_wds_after.rx_packets ||
+             wds_before.tx_bytes < previous_wds_after.tx_bytes ||
+             wds_before.rx_bytes < previous_wds_after.rx_bytes ||
+             netdev_before.tx_packets < previous_netdev_after.tx_packets ||
+             netdev_before.rx_packets < previous_netdev_after.rx_packets ||
+             netdev_before.tx_bytes < previous_netdev_after.tx_bytes ||
+             netdev_before.rx_bytes < previous_netdev_after.rx_bytes)) {
+        printf("rung17b_general_data phase=%s result=cross_phase_counter_reset\n",
+            phase);
+        result = 1;
+    }
+    if (result == 0 &&
+            !expose_qmi_wds_statistics_increased(&wds_before, &wds_after)) {
+        printf("rung17b_general_data phase=%s result=wds_counters_not_increased\n",
+            phase);
+        result = 1;
+    }
+    if (result == 0 &&
+            !cellular_netdev_statistics_increased(&netdev_before,
+                &netdev_after)) {
+        printf("rung17b_general_data phase=%s result=netdev_counters_not_increased\n",
+            phase);
+        result = 1;
+    }
+    printf("rung17b_general_data phase=%s result=%s call_id_present=%d call_id=%u wds_continuity_indications=%u wds_bearer_id_present=%d wds_delta_tx_packets=%llu wds_delta_rx_packets=%llu wds_delta_tx_bytes=%llu wds_delta_rx_bytes=%llu netdev_delta_tx_packets=%llu netdev_delta_rx_packets=%llu netdev_delta_tx_bytes=%llu netdev_delta_rx_bytes=%llu\n",
+        phase, result == 0 ? "verified" : "failed", call_id_present,
+        call_id_present ? call_id : 0u,
+        retained_wds_guard.wire.indications_seen,
+        retained_wds_guard.wire.bearer_id_present,
+        result == 0 ? (unsigned long long)(wds_after.tx_packets -
+            wds_before.tx_packets) : 0ull,
+        result == 0 ? (unsigned long long)(wds_after.rx_packets -
+            wds_before.rx_packets) : 0ull,
+        result == 0 ? (unsigned long long)(wds_after.tx_bytes -
+            wds_before.tx_bytes) : 0ull,
+        result == 0 ? (unsigned long long)(wds_after.rx_bytes -
+            wds_before.rx_bytes) : 0ull,
+        result == 0 ? (unsigned long long)(netdev_after.tx_packets -
+            netdev_before.tx_packets) : 0ull,
+        result == 0 ? (unsigned long long)(netdev_after.rx_packets -
+            netdev_before.rx_packets) : 0ull,
+        result == 0 ? (unsigned long long)(netdev_after.tx_bytes -
+            netdev_before.tx_bytes) : 0ull,
+        result == 0 ? (unsigned long long)(netdev_after.rx_bytes -
+            netdev_before.rx_bytes) : 0ull);
+    if (result == 0) {
+        previous_wds_after = wds_after;
+        previous_netdev_after = netdev_after;
+        previous_valid = 1;
+        next_phase++;
+    }
+    return result;
+}
+
+static int open_bind_wds_context_client(struct qmi_client *client,
+        uint8_t mux_id, uint32_t subscription, const char *phase) {
+    uint8_t request[64];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    if (client_open(client, 1) != 0) {
+        printf("%s result=lookup_failed errno=%d\n", phase, errno);
+        return 1;
+    }
+    {
+        uint8_t endpoint[8];
+
+        put_le32(endpoint, 4);
+        put_le32(endpoint + 4, 1);
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            endpoint, sizeof(endpoint));
+        append_tlv(request, sizeof(request), &request_length, 0x11,
+            &mux_id, sizeof(mux_id));
+    }
+    if (qmi_request(client, 0x00a2, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    request_length = 0;
+    put_le32(&subscription, subscription);
+    append_tlv(request, sizeof(request), &request_length, 0x01,
+        &subscription, sizeof(subscription));
+    if (qmi_request(client, 0x00af, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    printf("%s phase=bound mux=%u subscription=%u fd=%d\n", phase, mux_id,
+        subscription, client->fd);
+    return 0;
+
+failed:
+    printf("%s phase=bind result=failed mux=%u subscription=%u status=%d qmi_error=%u errno=%d\n",
+        phase, mux_id, subscription, result, error, errno);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
+    return 1;
+}
+
+static int finish_wds_context_client(struct qmi_client *client,
+        uint8_t mux_id, uint32_t subscription, uint8_t family,
+        const char *phase) {
+    uint8_t request[64];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    append_tlv(request, sizeof(request), &request_length, 0x01, &family,
+        sizeof(family));
+    if (qmi_request(client, 0x004d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    if (qmi_request(client, 0x00b0, NULL, 0, response, sizeof(response),
+            &response_length) == 0) {
+        result = response_result(response, response_length, &error);
+        printf("%s phase=call-capability status=%d qmi_error=%u bytes=%zu\n",
+            phase, result, error, response_length);
+    }
+
+    request_length = 0;
+    put_le32(&subscription, subscription);
+    append_tlv(request, sizeof(request), &request_length, 0x01,
+        &subscription, sizeof(subscription));
+    if (qmi_request(client, 0x00af, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    printf("%s result=ready mux=%u subscription=%u family=%u fd=%d\n", phase,
+        mux_id, subscription, family, client->fd);
+    return 0;
+
+failed:
+    printf("%s result=failed mux=%u subscription=%u family=%u status=%d qmi_error=%u errno=%d\n",
+        phase, mux_id, subscription, family, result, error, errno);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
+    return 1;
+}
+
+static int setup_wds_context_client(struct qmi_client *client, uint8_t mux_id,
+        uint32_t subscription, uint8_t family, const char *phase) {
+    if (open_bind_wds_context_client(client, mux_id, subscription, phase) != 0)
+        return 1;
+    return finish_wds_context_client(client, mux_id, subscription, family,
+        phase);
+}
+
+static int wait_wds_connected(struct qmi_client *client, const char *phase) {
+    uint8_t response[4096];
+    size_t response_length;
+    uint16_t error;
+    unsigned int status;
+    int attempt;
+
+    for (attempt = 0; attempt < 20; attempt++) {
+        response_length = 0;
+        error = 0xffff;
+        status = 0;
+        if (qmi_request(client, 0x0022, NULL, 0, response,
+                sizeof(response), &response_length) == 0 &&
+                response_result(response, response_length, &error) == 0 &&
+                parse_wds_status(response, response_length, &status) == 0) {
+            printf("%s phase=status attempt=%d status=%u\n", phase, attempt,
+                status);
+            if (status == 2) return 0;
+        }
+        sleep(1);
+    }
+    errno = ETIMEDOUT;
+    printf("%s result=timeout required_status=2\n", phase);
+    return 1;
+}
+
+static int prepare_ims_control(struct qmi_client *client) {
+    uint8_t request[64];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    unsigned int status = 0;
+    const char *phase = "open";
+    int result = -1;
+
+    if (client_open(client, 1) != 0) {
+        printf("ims_control phase=open result=lookup_failed errno=%d\n",
+            errno);
+        return 1;
+    }
+
+    phase = "bind-subscription";
+    {
+        uint32_t secondary_subscription = 2;
+
+        put_le32(&secondary_subscription, 2);
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &secondary_subscription, sizeof(secondary_subscription));
+    }
+    if (qmi_request(client, 0x00af, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "private-ipv6";
+    request_length = 0;
+    {
+        uint8_t enabled = 1;
+        uint8_t profile_3gpp = 1;
+        uint8_t profile_3gpp2 = 0xff;
+        uint8_t family = 6;
+        uint8_t call_type = 1;
+
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &enabled, sizeof(enabled));
+        append_tlv(request, sizeof(request), &request_length, 0x31,
+            &profile_3gpp, sizeof(profile_3gpp));
+        append_tlv(request, sizeof(request), &request_length, 0x32,
+            &profile_3gpp2, sizeof(profile_3gpp2));
+        append_tlv(request, sizeof(request), &request_length, 0x19,
+            &family, sizeof(family));
+        append_tlv(request, sizeof(request), &request_length, 0x35,
+            &call_type, sizeof(call_type));
+    }
+    if (qmi_request(client, 0xfff2, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    printf("ims_control phase=private-ipv6 status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+
+    phase = "private-ipv4";
+    request_length = 0;
+    {
+        uint8_t enabled = 1;
+        uint8_t profile_3gpp = 1;
+        uint8_t profile_3gpp2 = 0xff;
+        uint8_t family = 4;
+        uint8_t call_type = 1;
+
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &enabled, sizeof(enabled));
+        append_tlv(request, sizeof(request), &request_length, 0x31,
+            &profile_3gpp, sizeof(profile_3gpp));
+        append_tlv(request, sizeof(request), &request_length, 0x32,
+            &profile_3gpp2, sizeof(profile_3gpp2));
+        append_tlv(request, sizeof(request), &request_length, 0x19,
+            &family, sizeof(family));
+        append_tlv(request, sizeof(request), &request_length, 0x35,
+            &call_type, sizeof(call_type));
+    }
+    if (qmi_request(client, 0xfff2, request, request_length, response,
+            sizeof(response), &response_length) != 0)
+        goto failed;
+    result = response_result(response, response_length, &error);
+    if (result != 1 || error != 43) goto failed;
+    printf("ims_control phase=private-ipv4 status=expected-failure qmi_error=%u bytes=%zu\n",
+        error, response_length);
+
+    phase = "private-route";
+    request_length = 0;
+    {
+        uint32_t route = 2;
+        uint8_t family = 6;
+        uint8_t endpoint[8];
+        uint8_t mux_id = 2;
+        uint8_t disabled = 0;
+
+        put_le32(&route, 2);
+        put_le32(endpoint, 4);
+        put_le32(endpoint + 4, 1);
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            &route, sizeof(route));
+        append_tlv(request, sizeof(request), &request_length, 0x11,
+            &family, sizeof(family));
+        append_tlv(request, sizeof(request), &request_length, 0x12,
+            endpoint, sizeof(endpoint));
+        append_tlv(request, sizeof(request), &request_length, 0x13,
+            &mux_id, sizeof(mux_id));
+        append_tlv(request, sizeof(request), &request_length, 0x14,
+            &disabled, sizeof(disabled));
+    }
+    if (qmi_request(client, 0x0118, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "status-before-family";
+    if (qmi_request(client, 0x0022, NULL, 0, response, sizeof(response),
+            &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    if (parse_wds_status(response, response_length, &status) == 0)
+        printf("ims_control phase=status-before-family status=%u\n", status);
+
+    phase = "family-ipv4";
+    request_length = 0;
+    {
+        uint8_t family = 4;
+
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &family, sizeof(family));
+    }
+    if (qmi_request(client, 0x004d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "status-after-family";
+    status = 0;
+    if (qmi_request(client, 0x0022, NULL, 0, response, sizeof(response),
+            &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    if (parse_wds_status(response, response_length, &status) == 0)
+        printf("ims_control phase=status-after-family status=%u\n", status);
+
+    // Stock's retained radio process sends this otherwise-private WDS prefix
+    // immediately before opening the paired mux-2 IMS owners. The requests
+    // contain only fixed bearer selectors; response bodies remain unlogged.
+    // @ref LLP 0157#17b-phone-call — reproduce the modem-side IMS context
+    // handoff natively without admitting the stock telephony process.
+    printf("ims_control result=ready subscription=secondary mux=2 family=ipv6 fd=%d\n",
+        client->fd);
+    return 0;
+
+failed:
+    printf("ims_control phase=%s result=failed status=%d qmi_error=%u errno=%d\n",
+        phase, result, error, errno);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
+    return 1;
+}
+
+static int prepare_ims_qos(struct qmi_client *client) {
+    uint8_t request[32];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    if (client_open(client, 4) != 0) {
+        printf("ims_qos result=lookup_failed errno=%d\n", errno);
+        return 1;
+    }
+    {
+        uint8_t endpoint[8];
+        uint8_t mux_id = 2;
+
+        put_le32(endpoint, 4);
+        put_le32(endpoint + 4, 1);
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            endpoint, sizeof(endpoint));
+        append_tlv(request, sizeof(request), &request_length, 0x11,
+            &mux_id, sizeof(mux_id));
+    }
+    if (qmi_request(client, 0x002b, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    request_length = 0;
+    {
+        uint32_t secondary_subscription = 2;
+
+        put_le32(&secondary_subscription, 2);
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &secondary_subscription, sizeof(secondary_subscription));
+    }
+    if (qmi_request(client, 0x002d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    // Stock binds a retained QoS owner to the IMS mux and provisioned second
+    // subscription between creating its paired WDS owners and starting IMS.
+    // @ref LLP 0157#17b-phone-call — keep the native IMS bearer associated
+    // with its modem QoS control plane, not just its best-effort rmnet path.
+    printf("ims_qos result=ready mux=2 subscription=secondary fd=%d\n",
+        client->fd);
+    return 0;
+
+failed:
+    printf("ims_qos result=failed status=%d qmi_error=%u errno=%d\n",
+        result, error, errno);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
+    return 1;
+}
+
+static int prepare_ims_link_observer(struct qmi_client *client) {
+    uint8_t request[32];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    const char *phase = "open";
+    int result = -1;
+
+    if (client_open(client, 1) != 0) {
+        printf("ims_link_observer phase=open result=lookup_failed errno=%d\n",
+            errno);
+        return 1;
+    }
+    phase = "bind-mux";
+    {
+        uint8_t endpoint[8];
+        uint8_t mux_id = 2;
+
+        put_le32(endpoint, 4);
+        put_le32(endpoint + 4, 1);
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            endpoint, sizeof(endpoint));
+        append_tlv(request, sizeof(request), &request_length, 0x11,
+            &mux_id, sizeof(mux_id));
+    }
+    if (qmi_request(client, 0x00a2, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "family-ipv4";
+    request_length = 0;
+    {
+        uint8_t family = 4;
+
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &family, sizeof(family));
+    }
+    if (qmi_request(client, 0x004d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "settings-ipv4";
+    request_length = 0;
+    {
+        uint32_t settings = 0xffffffffu;
+
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            &settings, sizeof(settings));
+    }
+    if (qmi_request(client, 0x002d, request, request_length, response,
+            sizeof(response), &response_length) != 0)
+        goto failed;
+    result = response_result(response, response_length, &error);
+    if (result != 1 || error != 15) goto failed;
+    printf("ims_link_observer phase=settings-ipv4 status=expected-failure qmi_error=%u bytes=%zu\n",
+        error, response_length);
+
+    phase = "family-ipv6";
+    request_length = 0;
+    {
+        uint8_t family = 6;
+
+        append_tlv(request, sizeof(request), &request_length, 0x01,
+            &family, sizeof(family));
+    }
+    if (qmi_request(client, 0x004d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    phase = "settings-ipv6";
+    request_length = 0;
+    {
+        uint32_t settings = 0xffffffffu;
+
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            &settings, sizeof(settings));
+    }
+    if (qmi_request(client, 0x002d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+
+    // Stock retains this mux-2 observer between the IMS bearer owner and the
+    // later dormancy-policy client. Its failed IPv4 read followed by a valid
+    // IPv6 read makes the bearer-family handoff explicit to the modem.
+    // @ref LLP 0157#17b-phone-call — preserve the native WDS client topology
+    // and family transition that immediately precede IMSA registration.
+    printf("ims_link_observer result=ready mux=2 family=ipv6 settings_bytes=%zu fd=%d\n",
+        response_length, client->fd);
+    return 0;
+
+failed:
+    printf("ims_link_observer phase=%s result=failed status=%d qmi_error=%u errno=%d\n",
+        phase, result, error, errno);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
+    return 1;
+}
+
+static int prepare_wds_policy(struct qmi_client *client) {
+    uint8_t request[32];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result = -1;
+
+    if (client_open(client, 1) != 0) {
+        printf("wds_policy result=lookup_failed errno=%d\n", errno);
+        return 1;
+    }
+    {
+        uint8_t endpoint[8];
+        uint8_t mux_id = 2;
+
+        put_le32(endpoint, 4);
+        put_le32(endpoint + 4, 1);
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            endpoint, sizeof(endpoint));
+        append_tlv(request, sizeof(request), &request_length, 0x11,
+            &mux_id, sizeof(mux_id));
+    }
+    if (qmi_request(client, 0x00a2, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    request_length = 0;
+    {
+        uint8_t family = 6;
+
+        append_tlv(request, sizeof(request), &request_length, 0x01, &family,
+            sizeof(family));
+    }
+    if (qmi_request(client, 0x004d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    if (qmi_request(client, 0x0030, NULL, 0, response, sizeof(response),
+            &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
+    request_length = 0;
+    {
+        uint32_t settings = 0xffffffffu;
+
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            &settings, sizeof(settings));
+    }
+    if (qmi_request(client, 0x002d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0)
+        goto failed;
+    printf("wds_policy phase=settings-diagnostic status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+#endif
+    // Stock's data-policy process opens a third mux-2 WDS owner after the IMS
+    // bearer connects, fixes IPv6, and reads dormancy immediately before the
+    // IPA default-filter and DFS policy transactions. The retained N-CLEAR
+    // stock header trace also places one 14-byte Current Settings request at
+    // this boundary. Its all-settings selector is still a diagnostic
+    // hypothesis, so it remains compile-time isolated until a no-dial run
+    // confirms the resulting IMSA transition.
+    // @ref LLP 0157#17b-phone-call — materialize the retained WDS policy owner
+    // at the observed pre-registration boundary without importing dpmd.
+    printf("wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=%zu fd=%d\n",
+        response_length, client->fd);
+    return 0;
+
+failed:
+    printf("wds_policy result=failed status=%d qmi_error=%u errno=%d\n",
+        result, error, errno);
+    if (client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+    }
+    return 1;
+}
+
+static int run_wds_admin(void) {
+    struct qmi_client ipv4 = { .fd = -1 };
+    struct qmi_client ipv6 = { .fd = -1 };
+    uint8_t request[64];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    int result;
+
+    if (setup_wds_context_client(&ipv4, 1, 0xff, 4,
+            "admin_wds_ipv4") != 0 ||
+            setup_wds_context_client(&ipv6, 1, 0xff, 6,
+                "admin_wds_ipv6") != 0)
+        goto failed;
+    {
+        const char apn[] = "VZWADMIN";
+        uint8_t family = 6;
+        uint16_t extended_technology = 0x8888;
+        uint8_t call_type = 1;
+
+        append_tlv(request, sizeof(request), &request_length, 0x14,
+            apn, sizeof(apn) - 1);
+        append_tlv(request, sizeof(request), &request_length, 0x19,
+            &family, sizeof(family));
+        append_tlv(request, sizeof(request), &request_length, 0x34,
+            &extended_technology, sizeof(extended_technology));
+        append_tlv(request, sizeof(request), &request_length, 0x35,
+            &call_type, sizeof(call_type));
+    }
+    // Stock establishes this modem-administration context on mux 1 before
+    // creating the subscription-2 IMS context. The request contains only the
+    // reviewed carrier APN and fixed bearer selectors, never credentials.
+    // @ref LLP 0157#17b-phone-call — native IMS registration must reproduce
+    // its carrier-administration predecessor rather than borrow Android data.
+    result = qmi_request(&ipv6, 0x0020, request, request_length, response,
+        sizeof(response), &response_length);
+    if (result != 0) goto failed;
+    result = response_result(response, response_length, &error);
+    printf("admin_wds phase=start status=%d qmi_error=%u bytes=%zu\n", result,
+        error, response_length);
+    if (result != 0 || wait_wds_connected(&ipv6, "admin_wds") != 0)
+        goto failed;
+    retained_admin_wds_ipv4_fd = ipv4.fd;
+    retained_admin_wds_ipv6_fd = ipv6.fd;
+    printf("admin_wds result=connected ipv4_fd=%d ipv6_fd=%d mux=1 family=ipv6 subscription=global\n",
+        retained_admin_wds_ipv4_fd, retained_admin_wds_ipv6_fd);
+    return 0;
+
+failed:
+    if (ipv4.fd >= 0) close(ipv4.fd);
+    if (ipv6.fd >= 0) close(ipv6.fd);
+    return 1;
+}
+
+static int run_wds_ims(struct qmi_client *qos_client, int *qos_result) {
+    struct qmi_client ipv4 = { .fd = -1 };
+    struct qmi_client client = { .fd = -1 };
+    uint8_t request[64];
+    uint8_t response[4096];
+    size_t request_length = 0;
+    size_t response_length = 0;
+    uint16_t error = 0xffff;
+    unsigned int status = 0;
+    int attempt;
+    int result = -1;
+
+    *qos_result = 1;
+    // Stock retains paired mux-2 WDS owners. It opens and binds both clients,
+    // binds the retained QoS owner, and only then selects each WDS family. The
+    // IPv4 owner is configured but does not start a bearer; the IPv6 owner
+    // below owns the VZWIMS call.
+    // @ref LLP 0157#17b-phone-call — reproduce both native WDS family owners
+    // and their observed QoS interleave without conflating the unused IPv4
+    // companion with an IPv4 IMS bearer.
+    if (open_bind_wds_context_client(&ipv4, 2, 2,
+            "ims_wds_ipv4") != 0)
+        return 1;
+    if (open_bind_wds_context_client(&client, 2, 2, "ims_wds_ipv6") != 0)
+        goto failed;
+    *qos_result = prepare_ims_qos(qos_client);
+    if (*qos_result != 0)
+        goto failed;
+    if (finish_wds_context_client(&ipv4, 2, 2, 4,
+            "ims_wds_ipv4") != 0)
+        goto failed;
+    if (finish_wds_context_client(&client, 2, 2, 6,
+            "ims_wds_ipv6") != 0)
+        goto failed;
+
+    request_length = 0;
+    {
+        uint8_t family = 6;
+        uint8_t profile_3gpp = 1;
+        uint8_t profile_3gpp2 = 0xff;
+        uint8_t call_type = 1;
+
+        append_tlv(request, sizeof(request), &request_length, 0x19,
+            &family, sizeof(family));
+        append_tlv(request, sizeof(request), &request_length, 0x31,
+            &profile_3gpp, sizeof(profile_3gpp));
+        append_tlv(request, sizeof(request), &request_length, 0x32,
+            &profile_3gpp2, sizeof(profile_3gpp2));
+        append_tlv(request, sizeof(request), &request_length, 0x35,
+            &call_type, sizeof(call_type));
+    }
+    // Stock's subscription-2 IMS context is an IPv6 WDS call on mux 2. Its
+    // exact start request selects the installed 3GPP profile and deliberately
+    // carries no APN or credential TLV; the modem-owned profile resolves to
+    // the carrier's VZWIMS bearer.
+    // @ref LLP 0157#17b-phone-call — reproduce the dedicated native IMS PDN
+    // that causally precedes IMSA registration, separate from Internet data.
+    result = qmi_request(&client, 0x0020, request, request_length, response,
+        sizeof(response), &response_length);
+    if (result != 0) {
+        printf("ims_wds phase=start transport_failed errno=%d\n", errno);
+        goto failed;
+    }
+    result = response_result(response, response_length, &error);
+    printf("ims_wds phase=start status=%d qmi_error=%u bytes=%zu\n", result,
+        error, response_length);
+    print_hex("ims_wds_start_response", response, response_length);
+    if (result != 0) goto failed;
+
+    for (attempt = 0; attempt < 20; attempt++) {
+        response_length = 0;
+        error = 0xffff;
+        if (qmi_request(&client, 0x0022, NULL, 0, response,
+                sizeof(response), &response_length) == 0 &&
+                response_result(response, response_length, &error) == 0 &&
+                parse_wds_status(response, response_length, &status) == 0) {
+            printf("ims_wds phase=status attempt=%d status=%u\n", attempt,
+                status);
+            if (status == 2) break;
+        }
+        sleep(1);
+    }
+    if (status != 2) {
+        errno = ETIMEDOUT;
+        puts("ims_wds result=timeout required_status=2");
+        goto failed;
+    }
+
+    request_length = 0;
+    {
+        uint32_t settings = 0xffffffffu;
+
+        append_tlv(request, sizeof(request), &request_length, 0x10,
+            &settings, sizeof(settings));
+    }
+    if (qmi_request(&client, 0x002d, request, request_length, response,
+            sizeof(response), &response_length) != 0 ||
+            (result = response_result(response, response_length, &error)) != 0) {
+        printf("ims_wds phase=settings status=%d qmi_error=%u errno=%d\n",
+            result, error, errno);
+        goto failed;
+    }
+    printf("ims_wds phase=settings status=0 qmi_error=0 bytes=%zu\n",
+        response_length);
+    print_hex("ims_wds_settings_response", response, response_length);
+    parse_wds_ipv6_settings(response, response_length);
+    if (configure_ims_link() != 0) goto failed;
+    print_netdev_statistics("after-ims-link");
+    retained_ims_wds_ipv4_fd = ipv4.fd;
+    retained_ims_wds_fd = client.fd;
+    printf("ims_wds result=connected ipv4_fd=%d ipv6_fd=%d mux=2 family=ipv6 subscription=secondary interface=%s\n",
+        retained_ims_wds_ipv4_fd, retained_ims_wds_fd,
+        CELLULAR_IMS_INTERFACE);
+    return 0;
+
+failed:
+    if (client.fd >= 0) close(client.fd);
+    if (ipv4.fd >= 0) close(ipv4.fd);
+    return 1;
+}
+#endif
+
+int main(void) {
+    struct qmi_client pdc_primary = { .fd = -1 };
+    struct qmi_client pdc_secondary = { .fd = -1 };
+    struct qmi_client pdc_qms_control = { .fd = -1 };
+    struct qmi_client time_client = { .fd = -1 };
+    struct qmi_client voice_global = { .fd = -1 };
+    struct qmi_client voice_primary = { .fd = -1 };
+    struct qmi_client voice_secondary = { .fd = -1 };
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    struct qmi_client imss_primary = { .fd = -1 };
+    struct qmi_client imss_secondary = { .fd = -1 };
+    struct qmi_client imsa_secondary = { .fd = -1 };
+    struct qmi_client dfs_watch_client = { .fd = -1 };
+    struct qmi_client dfs_policy_client = { .fd = -1 };
+    struct qmi_client dfs_socket_client = { .fd = -1 };
+    struct qmi_client ims_control_client = { .fd = -1 };
+    struct qmi_client ims_qos_client = { .fd = -1 };
+    struct qmi_client ims_link_observer_client = { .fd = -1 };
+    struct qmi_client wds_policy_client = { .fd = -1 };
+#endif
+    struct qmi_client nas_primary = { .fd = -1 };
+    struct qmi_client nas_secondary = { .fd = -1 };
+    struct qmi_client wds_primary = { .fd = -1 };
+    struct qmi_client wds_secondary = { .fd = -1 };
+    struct qmi_client dsd_primary = { .fd = -1 };
+    struct qmi_client dsd_secondary = { .fd = -1 };
+    struct qmi_client uim_primary = { .fd = -1 };
+    int pdc_primary_init;
+    int pdc_secondary_init;
+    int pdc_qms_init;
+    int time_sync;
+    int voice_global_init;
+    int voice_primary_init;
+    int voice_secondary_init;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    int imss_primary_init;
+    int imss_secondary_init;
+    int imss_rebind;
+    int imsa_init;
+    int dfs_watch;
+    int dsd_secondary_rebind;
+    int admin_wds;
+    int dsd_primary_rebind;
+    int dsd_ims;
+    int ims_control;
+    int ims_qos;
+    int ims_wds;
+    int ims_link_observer;
+    int wds_policy;
+    int dfs_policy;
+    int imsa_pre_sockets;
+    int dfs_socket_prepare;
+    int dfs_sockets;
+    int voice_prerequisites_ok;
+    int imsa_status;
+    int dial_authorization_status;
+    int voice_call;
+    int incoming_call;
+#endif
+    int nas_primary_init;
+    int nas_secondary_init;
+    int wds_primary_init;
+    int wds_secondary_init;
+    int dsd_primary_init;
+    int dsd_secondary_init;
+    int uim_primary_init;
+    int dms;
+    int uim;
+    int provisioning;
+    int dpm;
+    int wda;
+    int ipa;
+    int ipa_filter;
+    int syshealth;
+    int nas;
+    int wds;
+    int ui_config;
+    int ui_proof;
+    int final_result;
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    if (qmi_init_evidence() != 0) {
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+        fprintf(stderr,
+            "qmi_cellular_begin result=acm_fd3_required errno=%d\n", errno);
+        return 1;
+#endif
+    }
+#ifdef EXPOSE_RUNG17B_CALL_ENABLED
+    {
+        int target_result = expose_rung17b_validate_runtime_target();
+
+        printf("rung17b_target component=qmi runtime_result=%d manifest_exact=%d boot_serial_slot_exact=%d\n",
+            target_result,
+            target_result != EXPOSE_RUNG17B_TARGET_RUNTIME_MANIFEST,
+            target_result == EXPOSE_RUNG17B_TARGET_RUNTIME_OK);
+        if (target_result != EXPOSE_RUNG17B_TARGET_RUNTIME_OK)
+            return 1;
+    }
+    printf("rung17b_target component=qmi id=%s schema=%u manifest_sha256=%s\n",
+        EXPOSE_RUNG17B_TARGET_ID, EXPOSE_RUNG17B_TARGET_SCHEMA,
+        EXPOSE_RUNG17B_TARGET_MANIFEST_SHA256);
+    if (validate_compiled_call_target() != 0)
+        return 1;
+#else
+    puts("rung17b_target component=qmi status=diagnostic-default noncredit=1");
+#endif
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (qmi_install_stop_handlers() != 0) {
+        printf("qmi_cellular_begin result=signal_handler_failed errno=%d\n",
+            errno);
+        return 1;
+    }
+#endif
+    puts("qmi_cellular_begin transport=qrtr android_stack=false");
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    puts("qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none");
+#endif
+    // N-CLEAR stock publishes this host-side service before MSS. The modem
+    // registers its subsystem-health deadline with message 0x0020 and stock
+    // returns only the standard success result. Reproduce that narrow native
+    // contract before waiting for DMS; no Android Binder or vendor code runs.
+    // @ref LLP 0157#17-cellular-data — complete the native modem boot graph at
+    // the QRTR boundary without admitting a Tier-4 vendor island.
+    syshealth = start_syshealth_server();
+    // The stock trace synchronizes modem time, registers two PDC clients, and
+    // completes its retained dual-subscription radio/data/UIM bootstrap before
+    // the first DMS capability and operating-mode requests. This process is
+    // armed before MSS, so preserve that order while the kernel's thermal and
+    // IPA clients complete concurrently.
+    // @ref LLP 0157#17-cellular-data — native operating-mode setup follows the
+    // smallest retained pre-DMS platform bootstrap observed on N-CLEAR.
+    time_sync = bootstrap_time(&time_client);
+    pdc_primary_init = bootstrap_pdc(&pdc_primary, "pdc-primary");
+    pdc_secondary_init = bootstrap_pdc(&pdc_secondary, "pdc-secondary");
+    pdc_qms_init = bootstrap_pdc_qms(&pdc_qms_control);
+    // Stock binds subscription 1 before subscription 0 on two retained Voice
+    // clients, then initializes both before its secondary NAS bind is accepted.
+    // Native 066 proved that reversing those otherwise identical Voice binds
+    // makes subscription 1 fail with QMI error 94.
+    // @ref LLP 0157#17-cellular-data — reproduce the smallest causal prefix of
+    // the serial-pinned stock radio bootstrap before querying DMS mode.
+    voice_global_init = bootstrap_voice_global(&voice_global);
+    voice_secondary_init = bootstrap_voice(&voice_secondary,
+        EXPOSE_QMI_PROVISIONED_BINDING, 0);
+    voice_primary_init = bootstrap_voice(&voice_primary, 0, 0);
+    if (voice_secondary_init == 0)
+        voice_secondary_init = bootstrap_voice(&voice_secondary,
+            EXPOSE_QMI_PROVISIONED_BINDING, 1);
+    if (voice_primary_init == 0)
+        voice_primary_init = bootstrap_voice(&voice_primary, 0, 1);
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    imss_primary_init = bootstrap_imss(&imss_primary, 0);
+    imss_secondary_init = bootstrap_imss(&imss_secondary,
+        EXPOSE_QMI_PROVISIONED_BINDING);
+    imsa_init = bootstrap_imsa(&imsa_secondary);
+    dfs_watch = prepare_dfs_watch(&dfs_watch_client);
+#endif
+    // Stock keeps the two NAS clients concurrent: both subscription binds are
+    // accepted before either client reaches the dual-standby registration.
+    // Completing the primary stream first makes the modem reject the otherwise
+    // byte-identical secondary bind with QMI error 95.
+    // @ref LLP 0157#17-cellular-data — preserve the serial-pinned stock NAS
+    // client lifetime and ordering, not merely its individual request bytes.
+    nas_primary_init = bootstrap_nas(&nas_primary, 0, 0);
+    nas_secondary_init = bootstrap_nas(&nas_secondary,
+        EXPOSE_QMI_PROVISIONED_BINDING, 0);
+    if (nas_primary_init == 0)
+        nas_primary_init = bootstrap_nas(&nas_primary, 0, 1);
+    if (nas_secondary_init == 0)
+        nas_secondary_init = bootstrap_nas(&nas_secondary,
+            EXPOSE_QMI_PROVISIONED_BINDING, 1);
+    wds_primary_init = bootstrap_wds(&wds_primary, 0);
+    wds_secondary_init = bootstrap_wds(&wds_secondary, 1);
+    dsd_secondary_init = bootstrap_dsd(&dsd_secondary,
+        EXPOSE_QMI_PROVISIONED_BINDING);
+    dsd_primary_init = bootstrap_dsd(&dsd_primary, 0);
+    dpm = run_dpm_open();
+    wda = run_wda_format();
+    // Stock makes the AP-side IPA system pipes and mux channel available
+    // before asking WDS to start the modem bearer. Creating those pipes only
+    // after WDS reports connected leaves rmnet_ipa0 with no valid transmit
+    // pipe for the first packet, even though every individual ioctl succeeds.
+    // @ref LLP 0157#17-cellular-data — provision the AP and modem halves of
+    // the QMAP data path before establishing the native cellular bearer.
+    ipa = dpm == 0 && wda == 0 ? prepare_cellular_link() : 1;
+    // Stock's first extended-filter transaction installs the persistent
+    // default rules after IPA has initialized and before its data client is
+    // created. This direct QMI request replaces only that IPACM wire contract.
+    // @ref LLP 0157#17-cellular-data — cross the IPA/Q6 ownership boundary
+    // natively while keeping Android userspace absent from the proof lane.
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    // The stock IMS boot establishes this retained filter client immediately
+    // after the IMS WDS lease, so defer the transaction to that boundary.
+    ipa_filter = ipa == 0 ? 0 : 1;
+#else
+    ipa_filter = ipa == 0 ? run_ipa_filter_request("default",
+        stock_ipa_default_filter_hex) : 1;
+#endif
+    uim_primary_init = bootstrap_uim(&uim_primary);
+    // @ref LLP 0157#17-cellular-data — retain stock's early control clients
+    // while the native USIM and packet-data sessions are established. Stock
+    // has slot 2's USIM ready before its first DMS online transition; preserve
+    // that causal boundary so RF comes online with a provisioned subscription.
+    uim = query_uim();
+    if (uim == 0) {
+        provisioning = activate_uim_provisioning();
+        dms = provisioning == 0 ? run_dms_radio_sequence(0) : 1;
+    } else {
+        // Repeated temporary cold boots can leave the modem in low-power mode
+        // with the physical card visible but all applications still in the
+        // detected state. Bring the radio through the already-proven stock DMS
+        // transition, then require the same ready + provisioning boundary
+        // before WDS. This recovery remains bounded and never starts a bearer
+        // against an unprovisioned subscription.
+        // @ref LLP 0157#17-cellular-data — recover cold UIM initialization
+        // without weakening the native cellular admission gate.
+        puts("uim_recovery phase=dms-online result=begin");
+        dms = run_dms_radio_sequence(0);
+        if (dms == 0) {
+            uim = query_uim();
+            provisioning = uim == 0 ? activate_uim_provisioning() : 1;
+        } else {
+            provisioning = 1;
+        }
+        printf("uim_recovery phase=post-online uim=%d provisioning=%d\n",
+            uim, provisioning);
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    imss_rebind = imss_primary_init == 0 && imss_secondary_init == 0 ? 0 : 1;
+    if (imss_rebind == 0 &&
+            (bind_imss(&imss_secondary, EXPOSE_QMI_PROVISIONED_BINDING,
+                "imss-rebind-secondary") != 0 ||
+             bind_imss(&imss_primary, 0, "imss-rebind-primary-a") != 0 ||
+             bind_imss(&imss_primary, 0, "imss-rebind-primary-b") != 0))
+        imss_rebind = 1;
+    dsd_secondary_rebind = dms == 0 && dsd_secondary_init == 0 ?
+        rebind_dsd(&dsd_secondary, EXPOSE_QMI_PROVISIONED_BINDING,
+            "dsd-rebind-secondary") : 1;
+    admin_wds = dsd_secondary_rebind == 0 && ipa == 0 ? run_wds_admin() : 1;
+    dsd_primary_rebind = admin_wds == 0 && dsd_primary_init == 0 ?
+        rebind_dsd(&dsd_primary, 0, "dsd-rebind-primary") : 1;
+    dsd_ims = dsd_primary_rebind == 0 ?
+        prepare_dsd_ims(&dsd_secondary) : 1;
+    ims_control = dsd_ims == 0 ?
+        prepare_ims_control(&ims_control_client) : 1;
+    ims_qos = 1;
+    ims_wds = ims_control == 0 ?
+        run_wds_ims(&ims_qos_client, &ims_qos) : 1;
+    ims_link_observer = ims_wds == 0 ?
+        prepare_ims_link_observer(&ims_link_observer_client) : 1;
+    wds_policy = ims_link_observer == 0 ?
+        prepare_wds_policy(&wds_policy_client) : 1;
+    // Stock installs its one persistent service-49 default rule after the IMS
+    // bearer connects and immediately before its data-policy DFS prefix.
+    // @ref LLP 0157#17b-phone-call — retain the stock causal ordering between
+    // the IMS lease, IPA/Q6 default filter, and modem data-policy trigger.
+    ipa_filter = wds_policy == 0 ?
+        run_ipa_filter_request("ims-default", stock_ipa_default_filter_hex) : 1;
+    dfs_policy = ipa_filter == 0 ?
+        bootstrap_dfs_policy(&dfs_policy_client) : 1;
+    imsa_pre_sockets = dfs_policy == 0 ?
+        wait_imsa_registration_started(&imsa_secondary) : 1;
+    // Stock does not create this mux-1 reverse-filter client until after IMSA
+    // reports registering. Opening it before the policy suppresses the first
+    // single-filter query and leaves IMSA at state 0.
+    // @ref LLP 0157#17b-phone-call — place the native reverse-filter owner at
+    // the observed post-registering boundary instead of merely replaying TLVs.
+    dfs_socket_prepare = imsa_pre_sockets == 0 ?
+        prepare_dfs_socket_queries(&dfs_socket_client) : 1;
+    dfs_sockets = dfs_socket_prepare == 0 ?
+        handle_dfs_socket_queries(&dfs_socket_client) : 1;
+#endif
+    sleep(8);
+    // The installed USIM is in physical slot 2, and QMS reports Verizon's
+    // selected carrier configuration on subscription 2. Keep the registration
+    // and packet-data claims on that same subscription; querying subscription
+    // 1 observes the intentionally empty slot and cannot establish data.
+    // @ref LLP 0157#17-cellular-data — bind the Rung 17 data plane to the
+    // serial-pinned device's provisioned SIM subscription.
+    // LTE packet attachment may consume the initial APN/data-call context.
+    // Stock creates its subscription-2 WDS clients while registration settles,
+    // so do not make WDS circularly depend on an already-registered NAS result.
+    // @ref LLP 0157#17-cellular-data — establish and retain the stock-shaped
+    // secondary IPv4 bearer while observing network registration.
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    /* Rung 17b requires the general Internet bearer to survive the VoLTE
+     * session. Retain its exact WDS owner alongside the separate IMS bearer;
+     * the call state machine performs fresh nonce traffic before, during, and
+     * after its exact call ID.
+     * @ref LLP 0157#17b-phone-call — usable cellular data is an explicit part
+     * of phone-call acceptance, not inherited from rung 17. */
+    wds = dms == 0 && provisioning == 0 && ipa == 0 && ipa_filter == 0 ?
+        run_wds() : 1;
+    ui_config = 0;
+    printf("rung17b_general_data result=%s general_owner_fd=%d ims_bearer=separate\n",
+        wds == 0 ? "connected" : "failed", retained_wds_client.fd);
+#else
+    wds = dms == 0 && provisioning == 0 && ipa == 0 && ipa_filter == 0 ?
+        run_wds() : 1;
+    // Publish the verified bearer identity before the longer NAS observation
+    // loop. The stage0 parent can start Exact as soon as this file appears,
+    // while this process retains every QMI owner and the live WDS data call.
+    // @ref LLP 0157#17-cellular-data — the changing Exact values must remain
+    // causally bound to this modem-owned rmnet route.
+    ui_config = wds == 0 ? publish_cellular_network() : 1;
+#endif
+    nas = dms == 0 ? query_nas() : 1;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    /* Never place a call after a failed bootstrap step. IMSA remains the
+     * authoritative readiness query, while the legacy NAS result is excluded
+     * because its generation-specific enum can lag an otherwise ready IMS
+     * bearer. Every owner and transport that causally precedes IMSA is still
+     * required here.
+     * @ref LLP 0157#17b-phone-call — an accepted dial request cannot mask a
+     * failed native IMS/bootstrap prerequisite. */
+    voice_prerequisites_ok =
+        syshealth == 0 && time_sync == 0 &&
+        pdc_primary_init == 0 && pdc_secondary_init == 0 &&
+        pdc_qms_init == 0 && voice_global_init == 0 &&
+        voice_primary_init == 0 && voice_secondary_init == 0 &&
+        imss_primary_init == 0 && imss_secondary_init == 0 &&
+        imss_rebind == 0 && imsa_init == 0 && dfs_watch == 0 &&
+        dsd_secondary_rebind == 0 && admin_wds == 0 &&
+        dsd_primary_rebind == 0 && dsd_ims == 0 && ims_control == 0 &&
+        ims_qos == 0 && ims_wds == 0 && ims_link_observer == 0 &&
+        wds_policy == 0 && dfs_policy == 0 && imsa_pre_sockets == 0 &&
+        dfs_socket_prepare == 0 && dfs_sockets == 0 &&
+        uim_primary_init == 0 && uim == 0 && provisioning == 0 &&
+        dms == 0 && dpm == 0 && wda == 0 && ipa == 0 &&
+        ipa_filter == 0 && wds == 0;
+    printf("voice_dial_gate prerequisites_ok=%d\n",
+        voice_prerequisites_ok);
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    /* Query the read-only IMS state even when another target-credit
+     * prerequisite is intentionally unresolved.  This lane asks only whether
+     * the candidate WDS/DFS sequence advances IMSA and cannot reach Dial.
+     * @ref LLP 0157#17b-phone-call — isolate the registration discriminator
+     * from the later call-ready manifest and attended-call acceptance gate. */
+    imsa_status = imsa_init == 0 ?
+        query_imsa_voice_ready(&imsa_secondary) : 1;
+#else
+    imsa_status = voice_prerequisites_ok ?
+        query_imsa_voice_ready(&imsa_secondary) : 1;
+#endif
+    dial_authorization_status = 1;
+    voice_call = voice_prerequisites_ok && imsa_status == 0 ?
+        run_public_test_call(&voice_secondary,
+            &dial_authorization_status) : 1;
+    incoming_call = voice_call == 0 ?
+        run_incoming_test_call(&voice_secondary) : 1;
+#endif
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    ui_proof = 0;
+#else
+    ui_proof = ui_config == 0 ? wait_cellular_ui_proof() : 1;
+#endif
+    if (retained_wds_client.fd >= 0) {
+        close(retained_wds_client.fd);
+        memset(&retained_wds_client, 0, sizeof(retained_wds_client));
+        retained_wds_client.fd = -1;
+        retained_wds_packet_data_handle = 0u;
+    }
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    clear_wds_continuity();
+    if (retained_ims_wds_fd >= 0) {
+        close(retained_ims_wds_fd);
+        retained_ims_wds_fd = -1;
+    }
+    if (retained_ims_wds_ipv4_fd >= 0) {
+        close(retained_ims_wds_ipv4_fd);
+        retained_ims_wds_ipv4_fd = -1;
+    }
+    if (retained_admin_wds_ipv6_fd >= 0) {
+        close(retained_admin_wds_ipv6_fd);
+        retained_admin_wds_ipv6_fd = -1;
+    }
+    if (retained_admin_wds_ipv4_fd >= 0) {
+        close(retained_admin_wds_ipv4_fd);
+        retained_admin_wds_ipv4_fd = -1;
+    }
+#endif
+    if (retained_wda_fd >= 0) {
+        close(retained_wda_fd);
+        retained_wda_fd = -1;
+    }
+    if (retained_dpm_fd >= 0) {
+        close(retained_dpm_fd);
+        retained_dpm_fd = -1;
+    }
+    if (ipa_filter_client.fd >= 0) {
+        close(ipa_filter_client.fd);
+        ipa_filter_client.fd = -1;
+    }
+    if (pdc_primary.fd >= 0) close(pdc_primary.fd);
+    if (pdc_secondary.fd >= 0) close(pdc_secondary.fd);
+    if (pdc_qms_control.fd >= 0) close(pdc_qms_control.fd);
+    if (time_client.fd >= 0) close(time_client.fd);
+    if (voice_global.fd >= 0) close(voice_global.fd);
+    if (voice_primary.fd >= 0) close(voice_primary.fd);
+    if (voice_secondary.fd >= 0) close(voice_secondary.fd);
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    if (imss_primary.fd >= 0) close(imss_primary.fd);
+    if (imss_secondary.fd >= 0) close(imss_secondary.fd);
+    if (imsa_secondary.fd >= 0) close(imsa_secondary.fd);
+    if (dfs_watch_client.fd >= 0) close(dfs_watch_client.fd);
+    if (dfs_policy_client.fd >= 0) close(dfs_policy_client.fd);
+    if (dfs_socket_client.fd >= 0) close(dfs_socket_client.fd);
+    if (ims_control_client.fd >= 0) close(ims_control_client.fd);
+    if (ims_qos_client.fd >= 0) close(ims_qos_client.fd);
+    if (ims_link_observer_client.fd >= 0)
+        close(ims_link_observer_client.fd);
+    if (wds_policy_client.fd >= 0) close(wds_policy_client.fd);
+#endif
+    if (nas_primary.fd >= 0) close(nas_primary.fd);
+    if (nas_secondary.fd >= 0) close(nas_secondary.fd);
+    if (wds_primary.fd >= 0) close(wds_primary.fd);
+    if (wds_secondary.fd >= 0) close(wds_secondary.fd);
+    if (dsd_primary.fd >= 0) close(dsd_primary.fd);
+    if (dsd_secondary.fd >= 0) close(dsd_secondary.fd);
+    if (uim_primary.fd >= 0) close(uim_primary.fd);
+    printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas=%d wds=%d ui_config=%d ui_proof=%d\n",
+        pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
+        voice_primary_init, voice_secondary_init, nas_primary_init,
+        nas_secondary_init, wds_primary_init, wds_secondary_init,
+        dsd_primary_init, dsd_secondary_init,
+        uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
+        syshealth, dms, nas, wds, ui_config, ui_proof);
+#ifndef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    final_result = pdc_primary_init == 0 && pdc_secondary_init == 0 &&
+        pdc_qms_init == 0 &&
+        time_sync == 0 &&
+        voice_global_init == 0 && voice_primary_init == 0 &&
+        voice_secondary_init == 0 &&
+        nas_primary_init == 0 && nas_secondary_init == 0 &&
+        wds_primary_init == 0 && wds_secondary_init == 0 &&
+        dsd_primary_init == 0 && dsd_secondary_init == 0 &&
+        uim_primary_init == 0 && uim == 0 && provisioning == 0 && dpm == 0 &&
+        wda == 0 && ipa == 0 && ipa_filter == 0 && syshealth == 0 && dms == 0 &&
+        nas == 0 && wds == 0 && ui_config == 0 && ui_proof == 0 ?
+        0 : 1;
+#else
+    printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_sockets=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=attended-peer\n",
+        imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
+        dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
+        dsd_ims, ims_control, ims_qos, ims_wds, ims_link_observer,
+        wds_policy, dfs_policy, imsa_pre_sockets, dfs_socket_prepare,
+        dfs_sockets, voice_prerequisites_ok, imsa_status,
+        dial_authorization_status, voice_call, incoming_call);
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    /* A registration discriminator completes successfully whether IMSA is
+     * ready or cleanly times out.  Its exit status names execution integrity,
+     * not target credit: the host reducer separately validates every bounded
+     * observation and the exact terminal/cardinality relation.
+     * @ref LLP 0157#17b-phone-call — no-dial discovery must distinguish a
+     * completed negative experiment from a broken native bootstrap. */
+    final_result = 0;
+    if (imss_primary_init != 0 || imss_secondary_init != 0 ||
+            imss_rebind != 0 || imsa_init != 0 || dfs_watch != 0 ||
+            dsd_secondary_rebind != 0 || admin_wds != 0 ||
+            dsd_primary_rebind != 0 || dsd_ims != 0 || ims_control != 0 ||
+            ims_qos != 0 || ims_wds != 0 ||
+            ims_link_observer != 0 || wds_policy != 0 || dfs_policy != 0 ||
+            !((imsa_pre_sockets == 0 && dfs_socket_prepare == 0 &&
+               dfs_sockets == 0) ||
+              (imsa_pre_sockets == 1 && dfs_socket_prepare == 1 &&
+               dfs_sockets == 1)) ||
+            (imsa_status != 0 && imsa_status != 1) ||
+            dial_authorization_status != 1 || voice_call != 1 ||
+            incoming_call != 1)
+        final_result = 1;
+#else
+    final_result = 0;
+    if (imss_primary_init != 0 || imss_secondary_init != 0 ||
+            imss_rebind != 0 || imsa_init != 0 || dfs_watch != 0 ||
+            dsd_secondary_rebind != 0 || admin_wds != 0 ||
+            dsd_primary_rebind != 0 || dsd_ims != 0 || ims_control != 0 ||
+            ims_qos != 0 ||
+            ims_wds != 0 || ims_link_observer != 0 ||
+            wds_policy != 0 ||
+            dfs_policy != 0 || imsa_pre_sockets != 0 ||
+            dfs_socket_prepare != 0 ||
+            dfs_sockets != 0 || !voice_prerequisites_ok ||
+            imsa_status != 0 || dial_authorization_status != 0 ||
+            voice_call != 0 || incoming_call != 0)
+        final_result = 1;
+#endif
+#endif
+    return final_result;
+}
