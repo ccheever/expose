@@ -564,6 +564,21 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             'die "diagnostic Current Settings hypotheses are mutually exclusive"',
             text,
         )
+        self.assertIn(
+            'module_signing_state_after="$(\n'
+            '        sha256sum "${module_signing_cert_files[@]}"\n'
+            '    )"',
+            text,
+        )
+        self.assertIn(
+            '[ "$module_signing_state_after" = "$module_signing_state_before" ] ||\n'
+            '        die "the pinned module-signing state changed during the build"',
+            text,
+        )
+        self.assertNotIn(
+            '[ "$(sha256sum "${module_signing_cert_files[@]}")" !=',
+            text,
+        )
         manifest_start = text.index('sha256sum \\\n    "$BASE_ARTIFACT/boot.img"')
         manifest_end = text.index("integration_manifest_sha256=", manifest_start)
         manifest_block = text[manifest_start:manifest_end]
@@ -576,6 +591,63 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         ):
             self.assertIn(direct_input, manifest_block)
         self.assertTrue(REDUCER.is_file())
+
+    def test_builder_signing_state_recheck_fails_closed(self) -> None:
+        text = BUILDER.read_text(encoding="utf-8")
+        guard_start = text.index(
+            'if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then\n'
+            '    module_signing_state_after='
+        )
+        guard_end = text.index("\nfi", guard_start) + len("\nfi")
+        guard = text[guard_start:guard_end]
+        harness = (
+            "set -euo pipefail\n"
+            'die() { echo "ERROR: $*" >&2; exit 1; }\n'
+            'module_signing_cert_files=("$@")\n'
+            'module_signing_state_before="$(sha256sum '
+            '"${module_signing_cert_files[@]}")"\n'
+            'case "$MUTATION" in\n'
+            '  none) ;;\n'
+            '  change) printf x >>"${module_signing_cert_files[0]}" ;;\n'
+            '  remove) rm "${module_signing_cert_files[0]}" ;;\n'
+            '  *) exit 99 ;;\n'
+            "esac\n"
+            'RUNG17B_IMS_DIAGNOSTIC=1\n'
+            f"{guard}\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            paths = []
+            for index in range(5):
+                path = Path(temporary) / f"cert-state-{index}"
+                path.write_bytes(f"state-{index}\n".encode("ascii"))
+                paths.append(str(path))
+
+            def run(mutation: str) -> subprocess.CompletedProcess[str]:
+                environment = os.environ.copy()
+                environment["MUTATION"] = mutation
+                return subprocess.run(
+                    ["bash", "-c", harness, "signing-recheck", *paths],
+                    cwd=REPO,
+                    env=environment,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+
+            unchanged = run("none")
+            self.assertEqual(unchanged.returncode, 0, unchanged.stderr)
+            self.assertEqual(unchanged.stderr, "")
+
+            changed = run("change")
+            self.assertNotEqual(changed.returncode, 0)
+            self.assertEqual(
+                changed.stderr,
+                "ERROR: the pinned module-signing state changed during the build\n",
+            )
+
+            removed = run("remove")
+            self.assertNotEqual(removed.returncode, 0)
+            self.assertIn("No such file or directory", removed.stderr)
 
     def test_kernel_manifest_retains_diagnostic_policy_switches(self) -> None:
         text = KERNEL_BUILDER.read_text(encoding="utf-8")

@@ -714,10 +714,12 @@ LABEL="$OUTPUT_LABEL" \
 "$KERNEL_BUILD_SCRIPT" \
     "$STOCK_BOOT" "$OUTPUT_DIR"
 
-if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
-        [ "$(sha256sum "${module_signing_cert_files[@]}")" !=
-          "$module_signing_state_before" ]; then
-    die "the pinned module-signing state changed during the build"
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    module_signing_state_after="$(
+        sha256sum "${module_signing_cert_files[@]}"
+    )"
+    [ "$module_signing_state_after" = "$module_signing_state_before" ] ||
+        die "the pinned module-signing state changed during the build"
 fi
 
 sha256sum "$OUTPUT_DIR/boot.img" >"$OUTPUT_DIR/boot.img.sha256"
