@@ -554,6 +554,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "diagnostic_experiment=",
             "wds_policy_settings_request_count=",
             "ims_owner_post_dfs_settings_request_count=",
+            '"-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper"',
         ):
             self.assertIn(required, text)
         self.assertIn(

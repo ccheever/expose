@@ -389,7 +389,10 @@ install -m 0755 "$EXACT_HOST" "$NEW_ROOT/expose-exact-native-host-gate"
 git -C "$PD_MAPPER_SOURCE" archive "$PD_MAPPER_SOURCE_COMMIT" |
     tar -x -C "$tmp_pd_mapper_source"
 patch --fuzz=0 --batch --forward -d "$tmp_pd_mapper_source" -p1 <"$PD_MAPPER_PATCH"
+# @ref LLP 0157#17b-phone-call — paired diagnostics must not acquire
+# experiment-irrelevant bytes from the builder's random extraction path.
 "$AARCH64_CC" -static -Os -s -Wall -Wextra \
+    "-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper" \
     -I"$QRTR_SOURCE/include" -I"$tmp_pd_mapper_source" \
     -o "$NEW_ROOT/expose-pd-mapper" \
     "$tmp_pd_mapper_source/pd-mapper.c" \
