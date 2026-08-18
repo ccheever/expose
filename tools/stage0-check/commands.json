@@ -2006,6 +2006,24 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "run-ssc-sensor-probe": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "runs fixed /expose-ssc-sensors for bounded native SSC discovery, streaming, and explicit close",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "run-tinymix": {
       "arity": {
         "kind": "exact",
@@ -2363,6 +2381,24 @@
       "risk": "runtime_mutation",
       "uncertain": false
     },
+    "start-open-fastrpc-sensors": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches the fixed fully open FastRPC sensor-PD listener and requires complete remote-listener readiness",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
     "start-qmi-cellular": {
       "arity": {
         "kind": "exact",
@@ -2375,6 +2411,24 @@
       "hidden_dest": true,
       "length_arg": null,
       "note": "launches fixed /expose-qmi-cellular before MSS so its bounded DMS lookup observes first publication",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "start-qmi-cellular-buffered": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "launches the fixed no-dial IMS diagnostic without ACM inheritance and caps its private output file",
       "numeric_args": [],
       "offset_arg": null,
       "out_arg": 1,
@@ -2431,6 +2485,24 @@
       "offset_arg": null,
       "out_arg": null,
       "risk": "read_only",
+      "uncertain": false
+    },
+    "stop-open-fastrpc-sensors": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          1
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "stops and joins the fixed FastRPC sensor-PD listener and emits its bounded evidence",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": null,
+      "risk": "runtime_mutation",
       "uncertain": false
     },
     "umount-path": {
@@ -2537,6 +2609,24 @@
       "hidden_dest": true,
       "length_arg": null,
       "note": "joins the previously launched fixed /expose-qmi-cellular and emits its bounded evidence",
+      "numeric_args": [],
+      "offset_arg": null,
+      "out_arg": 1,
+      "risk": "runtime_mutation",
+      "uncertain": false
+    },
+    "wait-qmi-cellular-buffered": {
+      "arity": {
+        "kind": "exact",
+        "values": [
+          2
+        ]
+      },
+      "dest_arg": null,
+      "dest_kind": "write",
+      "hidden_dest": true,
+      "length_arg": null,
+      "note": "joins the no-dial IMS diagnostic and losslessly emits one exact bounded output snapshot",
       "numeric_args": [],
       "offset_arg": null,
       "out_arg": 1,

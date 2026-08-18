@@ -36,6 +36,7 @@
 #include <sys/prctl.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "expose-qmi-pdc-wire.h"
@@ -467,6 +468,13 @@ static void put_le64(void *ptr, uint64_t value) {
         p[byte] = (uint8_t)(value >> (byte * 8));
 }
 
+static volatile sig_atomic_t syshealth_stop_requested;
+
+static void handle_syshealth_stop(int signal_number) {
+    (void)signal_number;
+    syshealth_stop_requested = 1;
+}
+
 static int run_syshealth_server(void) {
     struct sockaddr_qrtr local;
     struct sockaddr_qrtr control;
@@ -510,7 +518,7 @@ static int run_syshealth_server(void) {
     printf("syshealth result=published service=60 version=1 instance=0 node=%u port=%u\n",
         local.sq_node, local.sq_port);
 
-    while (idle < 3 && handled < 8) {
+    while (!syshealth_stop_requested && idle < 3 && handled < 8) {
         struct sockaddr_qrtr remote;
         socklen_t remote_length = sizeof(remote);
         ssize_t length;
@@ -558,19 +566,83 @@ static int run_syshealth_server(void) {
     return 0;
 }
 
-static int start_syshealth_server(void) {
+static int start_syshealth_server(pid_t *pid_out) {
     pid_t pid = fork();
+
+    if (pid_out == NULL) {
+        errno = EINVAL;
+        return 1;
+    }
+    *pid_out = -1;
 
     if (pid < 0) {
         printf("syshealth result=fork-failed errno=%d\n", errno);
         return 1;
     }
     if (pid == 0) {
+        struct sigaction action;
+
         if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1)
             _exit(126);
+        memset(&action, 0, sizeof(action));
+        action.sa_handler = handle_syshealth_stop;
+        if (sigemptyset(&action.sa_mask) != 0 ||
+                sigaction(SIGTERM, &action, NULL) != 0)
+            _exit(126);
+        syshealth_stop_requested = 0;
         _exit(run_syshealth_server());
     }
+    *pid_out = pid;
     printf("syshealth result=launched pid=%d\n", (int)pid);
+    return 0;
+}
+
+/* The bounded syshealth responder shares this process's output description.
+ * Join it before the terminal QMI record so the Stage0 parent can prove that
+ * no descendant can mutate the buffered transcript during replay.
+ *
+ * @ref LLP 0157#17-cellular-data — the native modem-health responder is a
+ * bounded bootstrap dependency, not a detached background service. */
+static int stop_syshealth_server(pid_t pid) {
+    unsigned int waited_ms;
+    int status = 0;
+    pid_t reaped;
+
+    if (pid <= 1) {
+        errno = EINVAL;
+        return 1;
+    }
+    do {
+        reaped = waitpid(pid, &status, WNOHANG);
+    } while (reaped < 0 && errno == EINTR);
+    if (reaped == 0 && kill(pid, SIGTERM) != 0 && errno != ESRCH)
+        return 1;
+    for (waited_ms = 0; reaped == 0 && waited_ms <= 2000U;
+            waited_ms += 50U) {
+        do {
+            reaped = waitpid(pid, &status, WNOHANG);
+        } while (reaped < 0 && errno == EINTR);
+        if (reaped != 0 || waited_ms == 2000U)
+            break;
+        /* Close the condition-check -> recvfrom race in the child: if the
+         * first signal arrived just before its blocking call, a later signal
+         * must still interrupt that call and expose the already-set flag. */
+        if (kill(pid, SIGTERM) != 0 && errno != ESRCH)
+            return 1;
+        (void)poll(NULL, 0, 50);
+    }
+    if (reaped == 0) {
+        (void)kill(pid, SIGKILL);
+        do {
+            reaped = waitpid(pid, &status, 0);
+        } while (reaped < 0 && errno == EINTR);
+        errno = ETIMEDOUT;
+        return 1;
+    }
+    if (reaped != pid || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        errno = ECHILD;
+        return 1;
+    }
     return 0;
 }
 
@@ -7575,6 +7647,7 @@ int main(void) {
     int ipa;
     int ipa_filter;
     int syshealth;
+    pid_t syshealth_pid = -1;
     int nas;
     int wds;
     int ui_config;
@@ -7624,7 +7697,7 @@ int main(void) {
     // contract before waiting for DMS; no Android Binder or vendor code runs.
     // @ref LLP 0157#17-cellular-data — complete the native modem boot graph at
     // the QRTR boundary without admitting a Tier-4 vendor island.
-    syshealth = start_syshealth_server();
+    syshealth = start_syshealth_server(&syshealth_pid);
     // The stock trace synchronizes modem time, registers two PDC clients, and
     // completes its retained dual-subscription radio/data/UIM bootstrap before
     // the first DMS capability and operating-mode requests. This process is
@@ -7921,6 +7994,8 @@ int main(void) {
     if (dsd_primary.fd >= 0) close(dsd_primary.fd);
     if (dsd_secondary.fd >= 0) close(dsd_secondary.fd);
     if (uim_primary.fd >= 0) close(uim_primary.fd);
+    if (syshealth == 0)
+        syshealth = stop_syshealth_server(syshealth_pid);
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas=%d wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
         voice_primary_init, voice_secondary_init, nas_primary_init,

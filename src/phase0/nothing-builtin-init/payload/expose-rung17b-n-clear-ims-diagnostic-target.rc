@@ -65,16 +65,16 @@ optional:load-ko-optional qti_qmi_sensor_v2_exact /lib/modules/exact-vendor-dlkm
 optional:load-ko-optional qti_qmi_cdev_exact /lib/modules/exact-vendor-dlkm/lib/modules/qti_qmi_cdev.ko
 
 # Preserve N-CLEAR's proven dependency order: CDSP -> ADSP -> WPSS, arm the
-# native QMI client, then start MSS. wait-qmi emits its volatile output to ACM;
-# the host retains only the closed aggregate reducer projection.
+# native QMI client, then start MSS. It has no ACM descriptor; the matching
+# wait joins every writer and losslessly emits one bounded tmpfs snapshot.
 optional:start-cdsp-remoteproc cdsp
 optional:start-adsp-remoteproc adsp
 optional:start-wpss-remoteproc wpss
 optional:sleep 1
 optional:stat-optional wlan0_absent_before_mss /sys/class/net/wlan0
-optional:start-qmi-cellular ims_diagnostic /tmp/expose-control/qmi-cellular.txt
+optional:start-qmi-cellular-buffered ims_diagnostic /tmp/expose-control/qmi-cellular.txt
 optional:sleep 1
 optional:start-mss-remoteproc mss
-optional:wait-qmi-cellular ims_diagnostic /tmp/expose-control/qmi-cellular.txt
+optional:wait-qmi-cellular-buffered ims_diagnostic /tmp/expose-control/qmi-cellular.txt
 optional:stat-optional wlan0_absent_after_qmi /sys/class/net/wlan0
 optional:log done rung17b n-clear ims bootstrap diagnostic no-dial

@@ -20,6 +20,7 @@
 #include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/reboot.h>
+#include <sys/resource.h>
 #include <sys/time.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -77,6 +78,8 @@
 #define EXPOSE_KMSG_GREP_MAX_HITS 256
 #define EXPOSE_INPUT_MAX_DEVICES 16
 #define EXPOSE_INPUT_SCAN_MAX_INDEX 64
+#define EXPOSE_QMI_BUFFERED_OUTPUT_MAX_BYTES (1024U * 1024U)
+#define EXPOSE_QMI_BUFFERED_ACM_TIMEOUT_MS 120000U
 #define EXPOSE_PIXEL_TYPEC_LADDER_STEP_SECONDS 15U
 #define EXPOSE_PIXEL_TYPEC_LADDER_LAST_STEP 5U
 #define EXPOSE_KEYBOARD_DURABLE_MARKER_INTERVAL_SECONDS 5U
@@ -150,6 +153,9 @@
 static int kmsg_fd = -1;
 static int payload_acm_fd = -2;
 static int payload_acm_inherited_consumed = 0;
+static int payload_acm_reliable_mode = 0;
+static int payload_acm_required_write_failed = 0;
+static uint64_t payload_acm_reliable_deadline_ms = 0;
 static int payload_hid_fd = -2;
 static unsigned char payload_hid_seq = 0;
 static int g_drm_pmsg_property_markers_enabled = 1;
@@ -481,6 +487,86 @@ static int write_all(int fd, const void *data, size_t length) {
         }
         cursor += written;
         length -= (size_t)written;
+    }
+    return 0;
+}
+
+static int monotonic_milliseconds(uint64_t *milliseconds_out) {
+    struct timespec now;
+
+    if (milliseconds_out == 0 || clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+        return -1;
+    *milliseconds_out = (uint64_t)now.tv_sec * 1000U +
+        (uint64_t)now.tv_nsec / 1000000U;
+    return 0;
+}
+
+/* ttyGS0 is deliberately nonblocking in PID 1.  A short write or EAGAIN is
+ * therefore normal backpressure, not permission to drop a semantic record.
+ * Keep one absolute bound across all retries so a missing host reader still
+ * fails the recipe instead of hanging Stage0.
+ *
+ * @ref LLP 0157#17b-phone-call — the no-dial IMS discriminator transports
+ * one exact, bounded child transcript; damaged evidence earns no result. */
+static int write_all_poll_timeout(int fd, const void *data, size_t length,
+        unsigned int timeout_ms) {
+    const unsigned char *cursor = (const unsigned char *)data;
+    uint64_t started_ms;
+
+    if (timeout_ms == 0 || monotonic_milliseconds(&started_ms) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    while (length > 0) {
+        uint64_t now_ms;
+        uint64_t elapsed_ms;
+        unsigned int remaining_ms;
+        ssize_t written;
+
+        if (monotonic_milliseconds(&now_ms) != 0)
+            return -1;
+        elapsed_ms = now_ms >= started_ms ? now_ms - started_ms : timeout_ms;
+        if (elapsed_ms >= timeout_ms) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
+        remaining_ms = timeout_ms - (unsigned int)elapsed_ms;
+        written = write(fd, cursor, length);
+        if (written > 0) {
+            cursor += (size_t)written;
+            length -= (size_t)written;
+            continue;
+        }
+        if (written == 0) {
+            errno = EIO;
+            return -1;
+        }
+        if (errno == EINTR)
+            continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            struct pollfd descriptor = {
+                .fd = fd,
+                .events = POLLOUT,
+            };
+            int polled = poll(&descriptor, 1,
+                remaining_ms > (unsigned int)INT_MAX ? INT_MAX :
+                (int)remaining_ms);
+
+            if (polled < 0 && errno == EINTR)
+                continue;
+            if (polled == 0) {
+                errno = ETIMEDOUT;
+                return -1;
+            }
+            if (polled < 0)
+                return -1;
+            if ((descriptor.revents & POLLOUT) == 0) {
+                errno = EPIPE;
+                return -1;
+            }
+            continue;
+        }
+        return -1;
     }
     return 0;
 }
@@ -1192,6 +1278,150 @@ static int payload_acm_ensure(void) {
     return 0;
 }
 
+static int payload_acm_enable_reliable_mode(unsigned int timeout_ms) {
+    uint64_t now_ms;
+
+    if (timeout_ms == 0 || monotonic_milliseconds(&now_ms) != 0 ||
+            now_ms > UINT64_MAX - timeout_ms) {
+        errno = EINVAL;
+        return -1;
+    }
+    payload_acm_reliable_deadline_ms = now_ms + timeout_ms;
+    payload_acm_required_write_failed = 0;
+    payload_acm_reliable_mode = 1;
+    return 0;
+}
+
+static int payload_acm_reliable_write(const void *data, size_t length) {
+    uint64_t now_ms;
+    uint64_t remaining_ms;
+
+    if (!payload_acm_reliable_mode ||
+            monotonic_milliseconds(&now_ms) != 0 ||
+            now_ms >= payload_acm_reliable_deadline_ms) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    remaining_ms = payload_acm_reliable_deadline_ms - now_ms;
+    return write_all_poll_timeout(payload_acm_fd, data, length,
+        remaining_ms > UINT_MAX ? UINT_MAX : (unsigned int)remaining_ms);
+}
+
+static void wipe_volatile_bytes(void *data, size_t length) {
+    volatile unsigned char *cursor = (volatile unsigned char *)data;
+
+    while (length-- > 0)
+        *cursor++ = 0;
+}
+
+static int regular_snapshot_equal(const struct stat *before,
+        const struct stat *after) {
+    return before->st_dev == after->st_dev &&
+        before->st_ino == after->st_ino &&
+        before->st_mode == after->st_mode &&
+        before->st_uid == after->st_uid &&
+        before->st_gid == after->st_gid &&
+        before->st_nlink == after->st_nlink &&
+        before->st_size == after->st_size &&
+        before->st_mtim.tv_sec == after->st_mtim.tv_sec &&
+        before->st_mtim.tv_nsec == after->st_mtim.tv_nsec &&
+        before->st_ctim.tv_sec == after->st_ctim.tv_sec &&
+        before->st_ctim.tv_nsec == after->st_ctim.tv_nsec;
+}
+
+/* Read the reaped diagnostic child's private tmpfs output into one stable,
+ * bounded snapshot, then copy those exact bytes once.  Unlike
+ * emit_tool_output_to_acm(), this path does not sanitize, wrap, or relabel the
+ * stream, because the closed host reducer needs the child's original record
+ * boundaries. */
+static int emit_regular_fd_to_acm_lossless(int fd, size_t max_bytes) {
+    struct stat before;
+    struct stat after;
+    unsigned char *buffer = 0;
+    size_t offset = 0;
+    size_t line_length = 0;
+    int result = -1;
+    int saved_errno;
+
+    if (fd < 0 || max_bytes == 0 ||
+            max_bytes > EXPOSE_QMI_BUFFERED_OUTPUT_MAX_BYTES) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (lseek(fd, 0, SEEK_SET) != 0)
+        return -1;
+    if (fstat(fd, &before) != 0 || !S_ISREG(before.st_mode) ||
+            (before.st_mode & 0777) != 0600 || before.st_uid != geteuid() ||
+            before.st_nlink != 0 || before.st_size <= 0 ||
+            (uint64_t)before.st_size > max_bytes) {
+        errno = EINVAL;
+        goto out;
+    }
+    buffer = malloc((size_t)before.st_size);
+    if (buffer == 0)
+        goto out;
+    while (offset < (size_t)before.st_size) {
+        ssize_t count = read(fd, buffer + offset,
+            (size_t)before.st_size - offset);
+
+        if (count > 0) {
+            offset += (size_t)count;
+            continue;
+        }
+        if (count < 0 && errno == EINTR)
+            continue;
+        errno = count == 0 ? EIO : errno;
+        goto out;
+    }
+    {
+        unsigned char extra;
+        ssize_t count;
+
+        do {
+            count = read(fd, &extra, 1);
+        } while (count < 0 && errno == EINTR);
+        if (count != 0) {
+            errno = count > 0 ? EFBIG : errno;
+            goto out;
+        }
+    }
+    if (fstat(fd, &after) != 0 || !regular_snapshot_equal(&before, &after)) {
+        errno = ESTALE;
+        goto out;
+    }
+    for (offset = 0; offset < (size_t)before.st_size; offset++) {
+        if (buffer[offset] == '\0') {
+            errno = EPROTO;
+            goto out;
+        }
+        line_length++;
+        if (line_length > 64U * 1024U) {
+            errno = EOVERFLOW;
+            goto out;
+        }
+        if (buffer[offset] == '\n')
+            line_length = 0;
+    }
+    if (line_length != 0) {
+        errno = EPROTO;
+        goto out;
+    }
+    if (payload_acm_ensure() != 0)
+        goto out;
+    if (payload_acm_reliable_write(buffer, (size_t)before.st_size) != 0)
+        goto out;
+    result = 0;
+
+out:
+    saved_errno = errno;
+    if (buffer != 0) {
+        wipe_volatile_bytes(buffer, (size_t)before.st_size);
+        free(buffer);
+    }
+    errno = saved_errno;
+    return result;
+}
+
 static int stage0_prepare_acm_lease(int required, int *lease_fd) {
     int descriptor_flags;
     int ensure_result;
@@ -1281,9 +1511,13 @@ static void payload_acm_markerf(const char *format, ...) {
         line[sizeof(line) - 1] = '\0';
         line_len = (int)strlen(line);
     }
-    if (write_all(payload_acm_fd, line, (size_t)line_len) != 0) {
+    if ((payload_acm_reliable_mode ?
+            payload_acm_reliable_write(line, (size_t)line_len) :
+            write_all(payload_acm_fd, line, (size_t)line_len)) != 0) {
         int saved_errno = errno;
 
+        if (payload_acm_reliable_mode)
+            payload_acm_required_write_failed = 1;
         (void)close(payload_acm_fd);
         payload_acm_fd = -2;
         kmsgf("event=payload_acm_write_failed errno=%d", saved_errno);
@@ -6184,37 +6418,87 @@ static int input_name_present(const char *expected_name) {
     return found;
 }
 
-static pid_t start_bounded_stage0_child(const char *program,
-        char *const child_argv[], const char *output_path, int inherit_acm) {
+static pid_t start_bounded_stage0_child_retaining_output(const char *program,
+        char *const child_argv[], const char *output_path, int inherit_acm,
+        rlim_t output_limit, int retire_output_path,
+        int *retained_output_fd) {
+    struct stat output_stat;
     int output_fd;
+    int retained_fd = -1;
     int acm_lease_fd = -1;
     pid_t pid;
 
-    if (inherit_acm != 0 && inherit_acm != 1) {
+    if ((inherit_acm != 0 && inherit_acm != 1) ||
+            (retire_output_path != 0 && retire_output_path != 1) ||
+            output_path == 0) {
         errno = EINVAL;
         return -1;
     }
+    if (retained_output_fd != 0)
+        *retained_output_fd = -1;
     if (stage0_prepare_acm_lease(inherit_acm, &acm_lease_fd) != 0)
         return -1;
-    if (write_payload_output_file(output_path, "", 0) != 0) {
+    if (!stage0_write_destination_allowed(output_path)) {
         if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
         return -1;
     }
     output_fd = open(output_path,
-        O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW);
+        O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW |
+            (retire_output_path ? O_EXCL : 0), 0600);
     if (output_fd < 0) {
         if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+        return -1;
+    }
+    if (fstat(output_fd, &output_stat) != 0 ||
+            !S_ISREG(output_stat.st_mode) || output_stat.st_uid != geteuid() ||
+            output_stat.st_nlink != 1 || fchmod(output_fd, 0600) != 0 ||
+            ftruncate(output_fd, 0) != 0 || lseek(output_fd, 0, SEEK_SET) != 0) {
+        int saved_errno = errno != 0 ? errno : EINVAL;
+
+        (void)close(output_fd);
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (retained_output_fd != 0) {
+        retained_fd = fcntl(output_fd, F_DUPFD_CLOEXEC, 4);
+        if (retained_fd < 0) {
+            int saved_errno = errno;
+
+            (void)close(output_fd);
+            if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+            errno = saved_errno;
+            return -1;
+        }
+    }
+    if (retire_output_path && unlink(output_path) != 0) {
+        int saved_errno = errno;
+
+        (void)close(output_fd);
+        if (retained_fd >= 0) (void)close(retained_fd);
+        if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
+        errno = saved_errno;
         return -1;
     }
     pid = fork();
     if (pid < 0) {
         int saved_errno = errno;
         (void)close(output_fd);
+        if (retained_fd >= 0) (void)close(retained_fd);
         if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
         errno = saved_errno;
         return -1;
     }
     if (pid == 0) {
+        if (output_limit > 0) {
+            struct rlimit limit = {
+                .rlim_cur = output_limit,
+                .rlim_max = output_limit,
+            };
+
+            if (setrlimit(RLIMIT_FSIZE, &limit) != 0)
+                _exit(126);
+        }
         if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) {
             _exit(126);
         }
@@ -6232,7 +6516,22 @@ static pid_t start_bounded_stage0_child(const char *program,
     (void)close(output_fd);
     if (acm_lease_fd >= 0) (void)close(acm_lease_fd);
     (void)setpgid(pid, pid);
+    if (retained_output_fd != 0)
+        *retained_output_fd = retained_fd;
     return pid;
+}
+
+static pid_t start_bounded_stage0_child_with_output_limit(const char *program,
+        char *const child_argv[], const char *output_path, int inherit_acm,
+        rlim_t output_limit) {
+    return start_bounded_stage0_child_retaining_output(program, child_argv,
+        output_path, inherit_acm, output_limit, 0, 0);
+}
+
+static pid_t start_bounded_stage0_child(const char *program,
+        char *const child_argv[], const char *output_path, int inherit_acm) {
+    return start_bounded_stage0_child_with_output_limit(program, child_argv,
+        output_path, inherit_acm, 0);
 }
 
 static pid_t start_network_fetch_input_sidecar(const char *program,
@@ -6281,6 +6580,31 @@ static int finish_bounded_stage0_child(pid_t pid,
         outcome->signal_number = SIGKILL;
     }
     errno = ETIMEDOUT;
+    return -1;
+}
+
+static int require_stage0_process_group_quiescent(pid_t leader,
+        unsigned int timeout_ms) {
+    unsigned int waited_ms;
+
+    if (leader <= 1 || timeout_ms == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (waited_ms = 0; waited_ms <= timeout_ms; waited_ms += 50U) {
+        if (kill(-leader, 0) != 0) {
+            if (errno == ESRCH)
+                return 0;
+            return -1;
+        }
+        if (waited_ms == timeout_ms)
+            break;
+        (void)poll(NULL, 0, 50);
+    }
+    /* A descendant still owns the child's process group and may retain the
+     * output fd. Stop it, but reject this run rather than racing its bytes. */
+    (void)kill(-leader, SIGKILL);
+    errno = EBUSY;
     return -1;
 }
 
@@ -6970,6 +7294,35 @@ static int cmd_run_qrtr_lookup(int line_number, char **argv) {
     return 0;
 }
 
+// @ref LLP 0168#C-implement-four-native-streams — run the fixed, bounded SSC
+// client directly over QRTR service 400. The recipe controls only an evidence
+// label and allowlisted output path; sensor set, rate, and duration are fixed.
+static int cmd_run_ssc_sensor_probe(int line_number, char **argv) {
+    static const char ssc_sensors[] = "/expose-ssc-sensors";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {
+        (char *)ssc_sensors,
+        (char *)"--seconds",
+        (char *)"20",
+        0,
+    };
+    struct expose_child_outcome outcome;
+    int rc;
+
+    rc = run_bounded_stage0_program(ssc_sensors, child_argv, out_path,
+        out_path, 90U, 0, 0, 0, 0, 0, 0, 0, 0, 1, &outcome);
+    kmsgf("event=payload_ssc_sensor_probe_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
+        line_number, label, outcome.status, outcome.signal_number,
+        outcome.timed_out, rc);
+    payload_acm_markerf("event=payload_ssc_sensor_probe_result label=%s status=%d signal=%d timed_out=%d",
+        label, outcome.status, outcome.signal_number, outcome.timed_out);
+    // A discriminator run must retain later transport/kernel evidence even
+    // when the service is present but its registry is not ready yet. The host
+    // runner gates success on this marker's child outcome.
+    return 0;
+}
+
 // @ref LLP 0166#freeze-the-device-graph-and-abi — enumerate and query the
 // released Qualcomm camera-kernel UAPI without exposing a general-purpose
 // stage0 exec primitive.  The executable and argument vector are fixed; the
@@ -7209,12 +7562,16 @@ static int cmd_run_qmi_cellular(int line_number, char **argv) {
 // first service publication, matching stock's pre-existing notifier topology.
 static pid_t qmi_cellular_background_pid = -1;
 static char qmi_cellular_background_output[PATH_MAX];
+static int qmi_cellular_background_buffered = 0;
+static int qmi_cellular_buffered_output_fd = -1;
 static pid_t agm_call_audio_background_pid = -1;
 static char agm_call_audio_background_output[PATH_MAX];
 static pid_t open_fastrpc_root_background_pid = -1;
 static char open_fastrpc_root_background_output[PATH_MAX];
 static pid_t open_fastrpc_audio_background_pid = -1;
 static char open_fastrpc_audio_background_output[PATH_MAX];
+static pid_t open_fastrpc_sensor_background_pid = -1;
+static char open_fastrpc_sensor_background_output[PATH_MAX];
 
 static void record_stage0_child_status(int status,
         struct expose_child_outcome *outcome)
@@ -7319,7 +7676,11 @@ static int open_fastrpc_log_valid(const char *path,
     char line[1024];
     char identity_marker[96];
     const char *pd_open_marker = strcmp(expected_pd, "rootpd") == 0 ?
-        "attachguestos" : "createstaticpd:audiopd";
+        "attachguestos" :
+        (strcmp(expected_pd, "sensorspd") == 0 ?
+         "createstaticpd:sensorspd" : "createstaticpd:audiopd");
+    const char *group_marker = strcmp(expected_pd, "sensorspd") == 0 ?
+        "supplementary_groups=3010" : "supplementary_groups=0";
     unsigned int starts = 0;
     unsigned int returns = 0;
     unsigned int results = 0;
@@ -7341,7 +7702,7 @@ static int open_fastrpc_log_valid(const char *path,
         int stop;
 
         if (strstr(line, identity_marker) != NULL &&
-                strstr(line, "supplementary_groups=0") != NULL)
+                strstr(line, group_marker) != NULL)
             identity = 1;
         if (strstr(line, "Successfully opened handle") != NULL &&
                 strstr(line, pd_open_marker) != NULL)
@@ -7446,8 +7807,10 @@ static void clear_open_fastrpc_background_state(void)
 {
     open_fastrpc_root_background_pid = -1;
     open_fastrpc_audio_background_pid = -1;
+    open_fastrpc_sensor_background_pid = -1;
     open_fastrpc_root_background_output[0] = '\0';
     open_fastrpc_audio_background_output[0] = '\0';
+    open_fastrpc_sensor_background_output[0] = '\0';
 }
 
 static int stage0_output_paths_distinct(const char *left, const char *right)
@@ -7667,13 +8030,15 @@ static int cmd_start_open_fastrpc_audio(int line_number, char **argv)
     memset(&root_outcome, 0, sizeof(root_outcome));
     memset(&audio_outcome, 0, sizeof(audio_outcome));
     if (open_fastrpc_root_background_pid > 0 ||
-            open_fastrpc_audio_background_pid > 0 || root_length == 0 ||
+            open_fastrpc_audio_background_pid > 0 ||
+            open_fastrpc_sensor_background_pid > 0 || root_length == 0 ||
             audio_length == 0 ||
             root_length >= sizeof(open_fastrpc_root_background_output) ||
             audio_length >= sizeof(open_fastrpc_audio_background_output) ||
             !stage0_output_paths_distinct(root_output, audio_output)) {
         errno = open_fastrpc_root_background_pid > 0 ||
-            open_fastrpc_audio_background_pid > 0 ? EALREADY : EINVAL;
+            open_fastrpc_audio_background_pid > 0 ||
+            open_fastrpc_sensor_background_pid > 0 ? EALREADY : EINVAL;
         goto finish;
     }
 
@@ -7753,6 +8118,107 @@ finish:
     return result;
 }
 
+// Start only the sensor protection-domain listener. Unlike the audio path,
+// sensorspd is a standalone stock service and does not need a root-PD listener
+// beside it. Readiness still requires the static PD, default-listener skel,
+// and eventfd opens to have all completed.
+// @ref LLP 0168#B-bootstrap-only-the-required-sensor-service — reproduce the
+// narrow native sscrpcd role without Android's sensor HAL or service manager.
+static int cmd_start_open_fastrpc_sensors(int line_number, char **argv)
+{
+    static const char daemon[] = "/expose-open-adsprpcd";
+    const char *label = argv[0];
+    const char *output = argv[1];
+    char *sensor_argv[] = {(char *)daemon, (char *)"sensorspd",
+        (char *)"adsp", NULL};
+    struct expose_child_outcome outcome;
+    size_t output_length = strlen(output);
+    int reaped = 0;
+    int result = -1;
+    int failure_errno = 0;
+
+    memset(&outcome, 0, sizeof(outcome));
+    if (open_fastrpc_root_background_pid > 0 ||
+            open_fastrpc_audio_background_pid > 0 ||
+            open_fastrpc_sensor_background_pid > 0 || output_length == 0 ||
+            output_length >= sizeof(open_fastrpc_sensor_background_output) ||
+            !stage0_write_destination_allowed(output)) {
+        errno = open_fastrpc_root_background_pid > 0 ||
+            open_fastrpc_audio_background_pid > 0 ||
+            open_fastrpc_sensor_background_pid > 0 ? EALREADY : EINVAL;
+        goto finish;
+    }
+
+    open_fastrpc_sensor_background_pid = start_bounded_stage0_child(daemon,
+        sensor_argv, output, 0);
+    if (open_fastrpc_sensor_background_pid < 0) goto finish;
+    memcpy(open_fastrpc_sensor_background_output, output, output_length + 1);
+    if (wait_open_fastrpc_ready(open_fastrpc_sensor_background_pid, output,
+                "sensorspd", 30000U, &outcome, &reaped,
+                -1, NULL, NULL, NULL, NULL) != 0) {
+        if (reaped) open_fastrpc_sensor_background_pid = -1;
+        goto finish;
+    }
+    result = 0;
+
+finish:
+    if (result != 0) {
+        failure_errno = errno != 0 ? errno : EIO;
+        if (open_fastrpc_sensor_background_pid > 0) {
+            (void)terminate_stage0_child_gracefully(
+                open_fastrpc_sensor_background_pid, 10U, &outcome);
+            if (outcome.reaped) open_fastrpc_sensor_background_pid = -1;
+        }
+        if (output[0] != '\0')
+            emit_tool_output_to_acm("rung20_fastrpc_sensors", output);
+        if (open_fastrpc_sensor_background_pid <= 0)
+            clear_open_fastrpc_background_state();
+        errno = failure_errno;
+    }
+    kmsgf("event=payload_open_fastrpc_sensors_start line=%d label=%s result=%s sensor_pid=%d errno=%d",
+        line_number, label, result == 0 ? "ready" : "failed",
+        (int)open_fastrpc_sensor_background_pid, result == 0 ? 0 : errno);
+    payload_acm_markerf("event=payload_open_fastrpc_sensors_start label=%s result=%s sensor_pid=%d errno=%d",
+        label, result == 0 ? "ready" : "failed",
+        (int)open_fastrpc_sensor_background_pid, result == 0 ? 0 : errno);
+    return result;
+}
+
+static int cmd_stop_open_fastrpc_sensors(int line_number, char **argv)
+{
+    const char *label = argv[0];
+    struct expose_child_outcome outcome;
+    int result;
+
+    memset(&outcome, 0, sizeof(outcome));
+    if (open_fastrpc_sensor_background_pid <= 0 ||
+            open_fastrpc_sensor_background_output[0] == '\0') {
+        errno = ESRCH;
+        result = -1;
+    } else {
+        result = terminate_stage0_child_gracefully(
+            open_fastrpc_sensor_background_pid, 10U, &outcome);
+        if (outcome.reaped) open_fastrpc_sensor_background_pid = -1;
+        if (result == 0 && !open_fastrpc_log_valid(
+                    open_fastrpc_sensor_background_output, "sensorspd", 1)) {
+            errno = EPROTO;
+            result = -1;
+        }
+        emit_tool_output_to_acm("rung20_fastrpc_sensors",
+            open_fastrpc_sensor_background_output);
+        if (open_fastrpc_sensor_background_pid <= 0)
+            clear_open_fastrpc_background_state();
+    }
+    kmsgf("event=payload_open_fastrpc_sensors_stop line=%d label=%s result=%s status=%d signal=%d timed_out=%d errno=%d",
+        line_number, label, result == 0 ? "stopped" : "failed",
+        outcome.status, outcome.signal_number, outcome.timed_out,
+        result == 0 ? 0 : errno);
+    payload_acm_markerf("event=payload_open_fastrpc_sensors_stop label=%s result=%s status=%d signal=%d timed_out=%d errno=%d",
+        label, result == 0 ? "stopped" : "failed", outcome.status,
+        outcome.signal_number, outcome.timed_out, result == 0 ? 0 : errno);
+    return result;
+}
+
 static int cmd_start_qmi_cellular(int line_number, char **argv) {
     static const char qmi_cellular[] = "/expose-qmi-cellular";
     const char *label = argv[0];
@@ -7778,11 +8244,64 @@ static int cmd_start_qmi_cellular(int line_number, char **argv) {
             label, errno);
         return -1;
     }
+    qmi_cellular_background_buffered = 0;
     memcpy(qmi_cellular_background_output, out_path, out_length + 1);
     kmsgf("event=payload_qmi_cellular_start line=%d label=%s result=launched pid=%d",
         line_number, label, (int)qmi_cellular_background_pid);
     payload_acm_markerf("event=payload_qmi_cellular_start label=%s result=launched pid=%d",
         label, (int)qmi_cellular_background_pid);
+    return 0;
+}
+
+/* The unattended IMS discriminator has no interactive peer protocol.  Keep
+ * its verbose QMI process completely off the nonblocking gadget and replay
+ * the reaped regular-file snapshot exactly once from the matching wait
+ * command.  The fixed label/path prevent another recipe from turning this
+ * diagnostic transport into a general raw-file sender.
+ *
+ * @ref LLP 0157#17b-phone-call — raw diagnostic bytes may cross only the
+ * volatile host reducer boundary and cannot become retained evidence. */
+static int cmd_start_qmi_cellular_buffered(int line_number, char **argv) {
+    static const char qmi_cellular[] = "/expose-qmi-cellular";
+    static const char expected_label[] = "ims_diagnostic";
+    static const char expected_output[] =
+        "/tmp/expose-control/qmi-cellular.txt";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    char *child_argv[] = {(char *)qmi_cellular, 0};
+    size_t out_length = strlen(out_path);
+
+    if (strcmp(label, expected_label) != 0 ||
+            strcmp(out_path, expected_output) != 0 ||
+            qmi_cellular_background_pid > 0 || out_length == 0 ||
+            out_length >= sizeof(qmi_cellular_background_output)) {
+        errno = qmi_cellular_background_pid > 0 ? EALREADY : EINVAL;
+        kmsgf("event=payload_qmi_cellular_buffered_start line=%d result=failed errno=%d",
+            line_number, errno);
+        payload_acm_markerf("event=payload_qmi_cellular_buffered_start result=failed errno=%d",
+            errno);
+        return -1;
+    }
+    qmi_cellular_background_pid = start_bounded_stage0_child_retaining_output(
+        qmi_cellular, child_argv, out_path, 0,
+        (rlim_t)EXPOSE_QMI_BUFFERED_OUTPUT_MAX_BYTES,
+        1,
+        &qmi_cellular_buffered_output_fd);
+    if (qmi_cellular_background_pid < 0) {
+        int saved_errno = errno;
+
+        kmsgf("event=payload_qmi_cellular_buffered_start line=%d result=failed errno=%d",
+            line_number, saved_errno);
+        payload_acm_markerf("event=payload_qmi_cellular_buffered_start result=failed errno=%d",
+            saved_errno);
+        errno = saved_errno;
+        return -1;
+    }
+    qmi_cellular_background_buffered = 1;
+    memcpy(qmi_cellular_background_output, out_path, out_length + 1);
+    kmsgf("event=payload_qmi_cellular_buffered_start line=%d result=launched pid=%d live_acm=0",
+        line_number, (int)qmi_cellular_background_pid);
+    payload_acm_markerf("event=payload_qmi_cellular_buffered_start result=launched live_acm=0");
     return 0;
 }
 
@@ -8136,6 +8655,7 @@ static int cmd_wait_qmi_cellular(int line_number, char **argv) {
     int rc;
 
     if (qmi_cellular_background_pid <= 0 ||
+            qmi_cellular_background_buffered ||
             strcmp(out_path, qmi_cellular_background_output) != 0) {
         errno = ESRCH;
         kmsgf("event=payload_qmi_cellular_result line=%d label=%s result=not_started errno=%d",
@@ -8148,6 +8668,7 @@ static int cmd_wait_qmi_cellular(int line_number, char **argv) {
         &outcome);
     qmi_cellular_background_pid = -1;
     qmi_cellular_background_output[0] = '\0';
+    qmi_cellular_background_buffered = 0;
     kmsgf("event=payload_qmi_cellular_result line=%d label=%s status=%d signal=%d timed_out=%d rc=%d",
         line_number, label, outcome.status, outcome.signal_number,
         outcome.timed_out, rc);
@@ -8158,6 +8679,67 @@ static int cmd_wait_qmi_cellular(int line_number, char **argv) {
     // the recipe; merely joining the child cannot turn its nonzero exit into
     // rung evidence.
     return rc;
+}
+
+static int cmd_wait_qmi_cellular_buffered(int line_number, char **argv) {
+    static const char expected_label[] = "ims_diagnostic";
+    static const char expected_output[] =
+        "/tmp/expose-control/qmi-cellular.txt";
+    const char *label = argv[0];
+    const char *out_path = argv[1];
+    struct expose_child_outcome outcome;
+    pid_t leader;
+    int child_rc;
+    int group_rc;
+    int replay_rc;
+    int saved_errno;
+    int result;
+
+    memset(&outcome, 0, sizeof(outcome));
+    if (strcmp(label, expected_label) != 0 ||
+            strcmp(out_path, expected_output) != 0 ||
+            qmi_cellular_background_pid <= 0 ||
+            !qmi_cellular_background_buffered ||
+            qmi_cellular_buffered_output_fd < 0 ||
+            strcmp(out_path, qmi_cellular_background_output) != 0) {
+        errno = ESRCH;
+        kmsgf("event=payload_qmi_cellular_buffered_result line=%d result=not_started errno=%d",
+            line_number, errno);
+        return -1;
+    }
+    leader = qmi_cellular_background_pid;
+    child_rc = finish_bounded_stage0_child(leader, 600U, &outcome);
+    qmi_cellular_background_pid = -1;
+    group_rc = outcome.reaped ?
+        require_stage0_process_group_quiescent(leader, 2000U) : -1;
+    if (!outcome.reaped)
+        errno = ECHILD;
+    if (outcome.reaped && group_rc == 0) {
+        replay_rc = payload_acm_enable_reliable_mode(
+            EXPOSE_QMI_BUFFERED_ACM_TIMEOUT_MS);
+        if (replay_rc == 0)
+            replay_rc = emit_regular_fd_to_acm_lossless(
+                qmi_cellular_buffered_output_fd,
+                EXPOSE_QMI_BUFFERED_OUTPUT_MAX_BYTES);
+    } else {
+        replay_rc = -1;
+    }
+    saved_errno = replay_rc == 0 ? 0 : errno;
+    (void)close(qmi_cellular_buffered_output_fd);
+    qmi_cellular_buffered_output_fd = -1;
+    qmi_cellular_background_output[0] = '\0';
+    qmi_cellular_background_buffered = 0;
+    result = child_rc == 0 && group_rc == 0 && replay_rc == 0 ? 0 : -1;
+    kmsgf("event=payload_qmi_cellular_buffered_result line=%d status=%d signal=%d timed_out=%d group_quiescent=%s replay=%s retired_at_start=yes rc=%d errno=%d",
+        line_number, outcome.status, outcome.signal_number,
+        outcome.timed_out, group_rc == 0 ? "yes" : "no",
+        replay_rc == 0 ? "exact" : "failed", result, saved_errno);
+    payload_acm_markerf("event=payload_qmi_cellular_buffered_result status=%d signal=%d timed_out=%d group_quiescent=%s replay=%s retired_at_start=yes",
+        outcome.status, outcome.signal_number, outcome.timed_out,
+        group_rc == 0 ? "yes" : "no",
+        replay_rc == 0 ? "exact" : "failed");
+    errno = saved_errno;
+    return result;
 }
 
 static int find_named_remoteproc(const char *expected_name, char *entry_out,
@@ -26648,6 +27230,9 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "run-qrtr-lookup") == 0 && argc == 2) {
         return cmd_run_qrtr_lookup(line_number, argv);
     }
+    if (strcmp(command, "run-ssc-sensor-probe") == 0 && argc == 2) {
+        return cmd_run_ssc_sensor_probe(line_number, argv);
+    }
     if (strcmp(command, "run-camera-inventory") == 0 && argc == 2) {
         return cmd_run_camera_inventory(line_number, argv);
     }
@@ -26663,8 +27248,17 @@ static int run_command(int line_number, char *line) {
     if (strcmp(command, "start-qmi-cellular") == 0 && argc == 2) {
         return cmd_start_qmi_cellular(line_number, argv);
     }
+    if (strcmp(command, "start-qmi-cellular-buffered") == 0 && argc == 2) {
+        return cmd_start_qmi_cellular_buffered(line_number, argv);
+    }
     if (strcmp(command, "start-open-fastrpc-audio") == 0 && argc == 3) {
         return cmd_start_open_fastrpc_audio(line_number, argv);
+    }
+    if (strcmp(command, "start-open-fastrpc-sensors") == 0 && argc == 2) {
+        return cmd_start_open_fastrpc_sensors(line_number, argv);
+    }
+    if (strcmp(command, "stop-open-fastrpc-sensors") == 0 && argc == 1) {
+        return cmd_stop_open_fastrpc_sensors(line_number, argv);
     }
     if (strcmp(command, "start-agm-call-audio") == 0 && argc == 2) {
         return cmd_start_agm_call_audio(line_number, argv);
@@ -26674,6 +27268,9 @@ static int run_command(int line_number, char *line) {
     }
     if (strcmp(command, "wait-qmi-cellular") == 0 && argc == 2) {
         return cmd_wait_qmi_cellular(line_number, argv);
+    }
+    if (strcmp(command, "wait-qmi-cellular-buffered") == 0 && argc == 2) {
+        return cmd_wait_qmi_cellular_buffered(line_number, argv);
     }
     if (strcmp(command, "start-mss-remoteproc") == 0 && argc == 1) {
         return cmd_start_mss_remoteproc(line_number, argv);
@@ -26999,6 +27596,15 @@ static int cleanup_partial_rung17b_children(void)
     int found = 0;
     int cleanup_incomplete = 0;
 
+    if (open_fastrpc_sensor_background_pid > 0) {
+        found = 1;
+        (void)terminate_stage0_child_gracefully(
+            open_fastrpc_sensor_background_pid, 10U, &outcome);
+        if (outcome.reaped)
+            open_fastrpc_sensor_background_pid = -1;
+        else
+            cleanup_incomplete = 1;
+    }
     if (qmi_cellular_background_pid > 0) {
         found = 1;
         (void)terminate_stage0_child_gracefully(
@@ -27041,9 +27647,16 @@ static int cleanup_partial_rung17b_children(void)
         else
             cleanup_incomplete = 1;
     }
-    if (qmi_cellular_background_output[0] != '\0')
+    if (qmi_cellular_background_output[0] != '\0' &&
+            !qmi_cellular_background_buffered)
         emit_tool_output_to_acm("rung17b_qmi",
             qmi_cellular_background_output);
+    if (qmi_cellular_background_buffered) {
+        if (qmi_cellular_buffered_output_fd >= 0) {
+            (void)close(qmi_cellular_buffered_output_fd);
+            qmi_cellular_buffered_output_fd = -1;
+        }
+    }
     if (agm_call_audio_background_output[0] != '\0')
         emit_tool_output_to_acm("rung17b_audio",
             agm_call_audio_background_output);
@@ -27053,12 +27666,18 @@ static int cleanup_partial_rung17b_children(void)
     if (open_fastrpc_root_background_output[0] != '\0')
         emit_tool_output_to_acm("rung17b_fastrpc_root",
             open_fastrpc_root_background_output);
-    if (qmi_cellular_background_pid <= 0)
+    if (open_fastrpc_sensor_background_output[0] != '\0')
+        emit_tool_output_to_acm("rung20_fastrpc_sensors",
+            open_fastrpc_sensor_background_output);
+    if (qmi_cellular_background_pid <= 0) {
         qmi_cellular_background_output[0] = '\0';
+        qmi_cellular_background_buffered = 0;
+    }
     if (agm_call_audio_background_pid <= 0)
         agm_call_audio_background_output[0] = '\0';
     if (open_fastrpc_audio_background_pid <= 0 &&
-            open_fastrpc_root_background_pid <= 0)
+            open_fastrpc_root_background_pid <= 0 &&
+            open_fastrpc_sensor_background_pid <= 0)
         clear_open_fastrpc_background_state();
     if (found)
         payload_acm_markerf("event=payload_rung17b_partial_children_cleanup result=%s",
@@ -27208,6 +27827,10 @@ int main(int argc, char **argv) {
         payload_acm_markerf("event=payload_rung17b_partial_cleanup result=failed_transaction");
     }
 
+    if (payload_acm_reliable_mode && payload_acm_required_write_failed) {
+        failures++;
+        kmsgf("event=payload_required_acm_transport result=failed");
+    }
     kmsgf("event=payload_done script=%s lines=%d failures=%d", script_path, line_number, failures);
     payload_acm_markerf("event=payload_done script=%s lines=%d failures=%d",
         script_path, line_number, failures);
@@ -27218,5 +27841,5 @@ int main(int argc, char **argv) {
         (void)close(payload_acm_fd);
         payload_acm_fd = -2;
     }
-    return failures == 0 ? 0 : 1;
+    return failures == 0 && !payload_acm_required_write_failed ? 0 : 1;
 }

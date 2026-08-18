@@ -12,6 +12,12 @@ ulimit -c 0
 
 SERIAL="00339362A001843"
 USB_PORT="3-1"
+STAGE0_USB_VENDOR="1d6b"
+STAGE0_USB_PRODUCT_ID="0104"
+STAGE0_USB_BCD_DEVICE="0001"
+STAGE0_USB_MANUFACTURER="Expose OS"
+STAGE0_USB_PRODUCT="Expose Stage0 Console"
+STAGE0_USB_SERIAL="expose-stage0-clear"
 PRODUCT="FroggerPro"
 MODEL="A069P"
 BUILD="2601281407"
@@ -40,6 +46,7 @@ PYTHON_LAUNCH=(
     "$PYTHON_BIN" -I -S
 )
 CAPTURE_SECONDS="${CAPTURE_SECONDS:-600}"
+RESTORE_SECONDS=600
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 EVIDENCE_ROOT=""
 FIFO_PATH=""
@@ -55,10 +62,29 @@ sha256_file() { sha256sum -- "$1" | awk 'NR == 1 { print $1 }'; }
 adb_host() { timeout 15 adb "$@"; }
 fastboot_host() { timeout 15 fastboot "$@"; }
 
+usb_attribute_matches() {
+    local path="$1" expected="$2"
+    [ -f "$path" ] && cmp -s -- "$path" <(printf '%s\n' "$expected")
+}
+
 usb_sysfs_matches() {
-    local serial_path="/sys/bus/usb/devices/$USB_PORT/serial"
-    [ -f "$serial_path" ] &&
-        [ "$(tr -d '\r\n' <"$serial_path")" = "$SERIAL" ]
+    usb_attribute_matches "/sys/bus/usb/devices/$USB_PORT/serial" "$SERIAL"
+}
+
+stage0_usb_descriptor_matches() {
+    local root="$1"
+    usb_attribute_matches "$root/idVendor" "$STAGE0_USB_VENDOR" &&
+        usb_attribute_matches "$root/idProduct" "$STAGE0_USB_PRODUCT_ID" &&
+        usb_attribute_matches "$root/bcdDevice" "$STAGE0_USB_BCD_DEVICE" &&
+        usb_attribute_matches "$root/manufacturer" "$STAGE0_USB_MANUFACTURER" &&
+        usb_attribute_matches "$root/product" "$STAGE0_USB_PRODUCT" &&
+        usb_attribute_matches "$root/serial" "$STAGE0_USB_SERIAL"
+}
+
+stage0_usb_matches() {
+    # @ref LLP 0126#first-rule-find-the-host-before-the-phone — the temporary
+    # gadget changes serial, so bind its complete descriptor to N-CLEAR's port.
+    stage0_usb_descriptor_matches "/sys/bus/usb/devices/$USB_PORT"
 }
 
 adb_usb_matches() {
@@ -74,16 +100,47 @@ adb_usb_matches() {
     ' && usb_sysfs_matches
 }
 
+fastboot_listing_matches() {
+    # @ref LLP 0126#first-rule-find-the-host-before-the-phone — bind both
+    # fastboot output layouts to the one admitted serial and physical USB port.
+    awk -v serial="$SERIAL" -v usb="usb:$USB_PORT" '
+        target_complete {
+            if (NF == 1 && $1 ~ /^usb:/) bad = 1
+            target_complete = 0
+        }
+        target_pending {
+            if (NF == 1 && $1 == usb) {
+                matches++
+                target_complete = 1
+            } else {
+                bad = 1
+            }
+            target_pending = 0
+            next
+        }
+        $1 == serial {
+            target_rows++
+            if (NF == 3 && $2 == "fastboot" && $3 == usb) {
+                matches++
+                target_complete = 1
+            } else if (NF == 2 && $2 == "fastboot") {
+                target_pending = 1
+            } else {
+                bad = 1
+            }
+            next
+        }
+        END {
+            if (target_pending) bad = 1
+            exit !(target_rows == 1 && matches == 1 && !bad)
+        }
+    '
+}
+
 fastboot_usb_matches() {
     local listing
     listing="$(fastboot_host devices -l 2>/dev/null || true)"
-    printf '%s\n' "$listing" | awk -v serial="$SERIAL" -v usb="usb:$USB_PORT" '
-        $1 == serial {
-            count++
-            for (i = 2; i <= NF; i++) if ($i == usb) port = 1
-        }
-        END { exit !(count == 1 && port == 1) }
-    ' && usb_sysfs_matches
+    printf '%s\n' "$listing" | fastboot_listing_matches && usb_sysfs_matches
 }
 
 adb_value() {
@@ -94,7 +151,6 @@ adb_value() {
 }
 
 stock_identity_matches() {
-    local kernel
     adb_usb_matches || return 1
     [ "$(adb_value getprop ro.product.device || true)" = "$PRODUCT" ] || return 1
     [ "$(adb_value getprop ro.product.model || true)" = "$MODEL" ] || return 1
@@ -102,10 +158,24 @@ stock_identity_matches() {
     [ "$(adb_value getprop ro.boot.slot_suffix || true)" = "$SLOT_SUFFIX" ] || return 1
     [ "$(adb_value getprop ro.build.fingerprint || true)" = "$FINGERPRINT" ] || return 1
     [ "$(adb_value getprop sys.boot_completed || true)" = 1 ] || return 1
+    [ "$(adb_kernel_sha256 || true)" = "$EXPECTED_STOCK_KERNEL_SHA256" ]
+}
+
+adb_kernel_sha256() {
+    local kernel
+    adb_usb_matches || return 1
     kernel="$(adb_value cat /proc/version || true)"
     [ -n "$kernel" ] || return 1
-    [ "$(printf '%s' "$kernel" | sha256sum | awk '{ print $1 }')" = \
-        "$EXPECTED_STOCK_KERNEL_SHA256" ]
+    printf '%s' "$kernel" | sha256sum | awk 'NR == 1 { print $1 }'
+}
+
+restore_adb_action() {
+    local kernel_sha="$1"
+    if [ -z "$kernel_sha" ] || [ "$kernel_sha" = "$EXPECTED_STOCK_KERNEL_SHA256" ]; then
+        printf 'wait\n'
+    else
+        printf 'reboot\n'
+    fi
 }
 
 fastboot_value() {
@@ -119,10 +189,10 @@ fastboot_value() {
 }
 
 restore_stock() {
-    local deadline next_action=0
+    local deadline kernel_sha next_action=0
 
     [ "$TEMP_BOOT" -eq 1 ] || return 0
-    deadline=$((SECONDS + 480))
+    deadline=$((SECONDS + RESTORE_SECONDS))
     while [ "$SECONDS" -lt "$deadline" ]; do
         if stock_identity_matches; then
             TEMP_BOOT=0
@@ -134,7 +204,9 @@ restore_stock() {
                     next_action=$((SECONDS + 20))
                 fi
             elif adb_usb_matches; then
-                if adb_host -s "$SERIAL" reboot >/dev/null 2>&1; then
+                kernel_sha="$(adb_kernel_sha256 || true)"
+                if [ "$(restore_adb_action "$kernel_sha")" = reboot ] &&
+                        adb_host -s "$SERIAL" reboot >/dev/null 2>&1; then
                     next_action=$((SECONDS + 20))
                 fi
             fi
@@ -296,8 +368,27 @@ except (OSError, UnicodeError, ValueError, TypeError, KeyError):
 PY
 }
 
+positive_remaining_seconds() {
+    local deadline="$1" now="$2" remaining
+    remaining=$((deadline - now))
+    # GNU timeout treats zero as unbounded, so the capture boundary must fail.
+    [ "$remaining" -gt 0 ] || return 1
+    printf '%s\n' "$remaining"
+}
+
+capture_reader_action() {
+    case "$1" in
+        # The Linux gadget can enumerate more than once.  EOF or an I/O error
+        # closes only that tty generation; keep the FIFO writer alive.
+        0|1) printf 'retry\n' ;;
+        124) printf 'done\n' ;;
+        *) return 1 ;;
+    esac
+}
+
 capture_acm() {
-    local deadline device device_path remaining reader_pid="" reader_status
+    local deadline device device_path reader_action remaining reader_pid=""
+    local reader_status saw_acm=0
     local -a matches
 
     capture_child_cleanup() {
@@ -310,7 +401,10 @@ capture_acm() {
     trap 'exit 143' TERM HUP
     deadline=$((SECONDS + CAPTURE_SECONDS))
     while [ "$SECONDS" -lt "$deadline" ]; do
-        usb_sysfs_matches || { sleep 1; continue; }
+        if [ "$saw_acm" = 1 ] && fastboot_usb_matches; then
+            return 0
+        fi
+        stage0_usb_matches || { sleep 1; continue; }
         matches=()
         for device in /dev/ttyACM*; do
             [ -c "$device" ] || continue
@@ -321,8 +415,10 @@ capture_acm() {
         done
         [ "${#matches[@]}" -le 1 ] || return 1
         if [ "${#matches[@]}" = 1 ]; then
-            usb_sysfs_matches || return 1
-            remaining=$((deadline - SECONDS))
+            stage0_usb_matches || return 1
+            saw_acm=1
+            remaining="$(positive_remaining_seconds "$deadline" "$SECONDS")" ||
+                return 1
             setsid timeout "$remaining" stdbuf -o0 cat "${matches[0]}" &
             reader_pid=$!
             if wait "$reader_pid"; then
@@ -331,8 +427,12 @@ capture_acm() {
                 reader_status=$?
             fi
             reader_pid=""
-            [ "$reader_status" = 0 ] || [ "$reader_status" = 124 ]
-            return
+            reader_action="$(capture_reader_action "$reader_status")" || return 1
+            case "$reader_action" in
+                retry) sleep 1; continue ;;
+                done) return 0 ;;
+                *) return 1 ;;
+            esac
         fi
         sleep 1
     done
@@ -420,7 +520,7 @@ done
     die "the fixed environment launcher is missing or writable"
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     for command_name in adb fastboot flock sha256sum stat timeout stdbuf \
-            readlink mkfifo tail setsid cp id awk sed tr; do
+            readlink mkfifo tail setsid cp id awk sed tr cmp; do
         command -v "$command_name" >/dev/null 2>&1 || die "$command_name is unavailable"
     done
 fi
@@ -545,8 +645,11 @@ fastboot_usb_matches || die "N-CLEAR did not enter pinned fastboot"
 
 FIFO_PATH="$EVIDENCE_ROOT/.acm.pipe"
 mkfifo -m 0600 "$FIFO_PATH"
+: >"$EVIDENCE_ROOT/reducer-status.txt"
+chmod 0600 "$EVIDENCE_ROOT/reducer-status.txt"
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" \
-    <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" &
+    <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
+    2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
 capture_acm >"$FIFO_PATH" &
 ACM_PID=$!
@@ -555,7 +658,7 @@ timeout 180 fastboot -s "$SERIAL" boot "$BOOT_SNAPSHOT" \
     >"$EVIDENCE_ROOT/fastboot-boot.txt" 2>&1
 
 transport_returned=0
-transport_deadline=$((SECONDS + 480))
+transport_deadline=$((SECONDS + 600))
 while [ "$SECONDS" -lt "$transport_deadline" ]; do
     if fastboot_usb_matches || stock_identity_matches; then
         transport_returned=1
@@ -575,6 +678,9 @@ if ! wait "$REDUCER_PID"; then
     die "privacy-filtered ACM reduction failed"
 fi
 REDUCER_PID=""
+[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ] ||
+    die "privacy-filtered reducer reported a closed failure code"
+rm -f -- "$EVIDENCE_ROOT/reducer-status.txt"
 rm -f -- "$FIFO_PATH"
 FIFO_PATH=""
 chmod 0600 "$EVIDENCE_ROOT/ims-summary.txt" "$EVIDENCE_ROOT/fastboot-boot.txt"

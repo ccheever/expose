@@ -61,6 +61,23 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn("dial_authorization_status != 1", source[diagnostic_result:generic_result])
         self.assertIn("voice_call != 1", source[diagnostic_result:generic_result])
 
+    def test_qmi_joins_syshealth_writer_before_terminal_record(self) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        self.assertIn("static int start_syshealth_server(pid_t *pid_out)", source)
+        self.assertIn("static int stop_syshealth_server(pid_t pid)", source)
+        self.assertIn("sigaction(SIGTERM, &action, NULL)", source)
+        stop_function = source[
+            source.index("static int stop_syshealth_server(pid_t pid)") :
+            source.index("\nstatic int set_timeout(")
+        ]
+        self.assertGreaterEqual(stop_function.count("kill(pid, SIGTERM)"), 2)
+        main = source[source.index("int main(") :]
+        start = main.index("syshealth = start_syshealth_server(&syshealth_pid);")
+        stop = main.index("syshealth = stop_syshealth_server(syshealth_pid);")
+        terminal = main.index('printf("qmi_cellular_done ')
+        self.assertLess(start, stop)
+        self.assertLess(stop, terminal)
+
     def test_candidate_settings_read_follows_dormancy(self) -> None:
         source = QMI.read_text(encoding="utf-8")
         start = source.index("static int prepare_wds_policy(")
@@ -96,14 +113,74 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "start-cdsp-remoteproc cdsp",
             "start-adsp-remoteproc adsp",
             "start-wpss-remoteproc wpss",
-            "start-qmi-cellular ims_diagnostic",
+            "start-qmi-cellular-buffered ims_diagnostic",
             "start-mss-remoteproc mss",
-            "wait-qmi-cellular ims_diagnostic",
+            "wait-qmi-cellular-buffered ims_diagnostic",
         )
         offsets = [text.index(item) for item in ordered]
         self.assertEqual(offsets, sorted(offsets))
         self.assertNotIn("run-exact", text)
         self.assertNotIn("start-agm", text)
+        self.assertNotIn("optional:start-qmi-cellular ims_diagnostic", text)
+        self.assertNotIn("optional:wait-qmi-cellular ims_diagnostic", text)
+
+        tool = (
+            REPO / "src/phase0/nothing-builtin-init/payload/expose-tool.c"
+        ).read_text(encoding="utf-8")
+        buffered_start = tool[
+            tool.index("static int cmd_start_qmi_cellular_buffered(") :
+            tool.index("\nstatic int cmd_start_agm_call_audio(")
+        ]
+        buffered_wait = tool[
+            tool.index("static int cmd_wait_qmi_cellular_buffered(") :
+            tool.index("\nstatic int find_named_remoteproc(")
+        ]
+        self.assertIn("start_bounded_stage0_child_retaining_output", buffered_start)
+        self.assertIn("child_argv, out_path, 0,", buffered_start)
+        self.assertIn("EXPOSE_QMI_BUFFERED_OUTPUT_MAX_BYTES,\n        1,", buffered_start)
+        self.assertIn("&qmi_cellular_buffered_output_fd", buffered_start)
+        self.assertNotIn("unlink(out_path)", buffered_start)
+        launcher = tool[
+            tool.index("static pid_t start_bounded_stage0_child_retaining_output(") :
+            tool.index("\nstatic pid_t start_bounded_stage0_child_with_output_limit(")
+        ]
+        self.assertIn("retire_output_path ? O_EXCL : 0", launcher)
+        self.assertIn("if (retire_output_path && unlink(output_path) != 0)", launcher)
+        snapshot = tool[
+            tool.index("static int emit_regular_fd_to_acm_lossless(") :
+            tool.index("\nstatic int stage0_prepare_acm_lease(")
+        ]
+        self.assertIn("before.st_nlink != 0", snapshot)
+        self.assertIn("require_stage0_process_group_quiescent", buffered_wait)
+        self.assertIn("emit_regular_fd_to_acm_lossless", buffered_wait)
+        self.assertNotIn("emit_tool_output_to_acm", buffered_wait)
+
+    def test_builder_gates_output_on_native_buffered_lifecycle_harness(self) -> None:
+        text = BUILDER.read_text(encoding="utf-8")
+        self.assertIn('HOST_CC="${HOST_CC:-cc}"', text)
+        self.assertIn(
+            'STAGE0_LIFECYCLE_TEST="$REPO_ROOT/tools/rung17b/'
+            'test_stage0_child_lifecycle.c"',
+            text,
+        )
+        compile_gate = text.index(
+            '"$HOST_CC" -O2 -Wall -Wextra -Werror'
+        )
+        output_mutation = text.index(
+            'mkdir -p "$(dirname "$NEW_ROOT")" "$OUTPUT_DIR/integration-evidence"'
+        )
+        self.assertLess(compile_gate, output_mutation)
+        self.assertIn(
+            "grep -Fqx 'stage0_child_lifecycle_tests=PASS'", text
+        )
+        lines = text.splitlines()
+        self.assertGreaterEqual(
+            sum(
+                line.strip().startswith('"$STAGE0_LIFECYCLE_TEST"')
+                for line in lines
+            ),
+            2,
+        )
 
     def test_data_builder_rejects_call_inputs_before_build_root(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -155,9 +232,15 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('"$PYTHON_BIN" -I -S', text)
         self.assertIn('ADMITTED_REDUCER_SHA256', text)
         self.assertIn('CAPTURE_SECONDS="${CAPTURE_SECONDS:-600}"', text)
+        self.assertIn('RESTORE_SECONDS=600', text)
+        self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
+        self.assertIn('transport_deadline=$((SECONDS + 600))', text)
+        self.assertIn("awk sed tr cmp; do", text)
         self.assertIn("nclear-rung17b-ims-diagnostic-admission-v2", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
+        self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
+        self.assertIn('[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ]', text)
         self.assertIn('trap \'exit 143\' TERM HUP', text)
         self.assertLess(text.index("if ! restore_stock"), text.index('rm -f -- "$FIFO_PATH"'))
 
@@ -175,6 +258,257 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("--execute-unattended-no-dial", result.stderr)
             self.assertFalse(Path(environment["RUN_ROOT"]).exists())
+
+    def test_runner_accepts_only_exact_fastboot_serial_and_usb_layout(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("fastboot_listing_matches() {")
+        end = text.index("\n}\n\nfastboot_usb_matches()", start) + 2
+        function = text[start:end]
+
+        def accepted(listing: str) -> bool:
+            environment = os.environ.copy()
+            environment["LISTING"] = listing
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    "set -eu\n"
+                    'SERIAL="00339362A001843"\n'
+                    'USB_PORT="3-1"\n'
+                    f"{function}\n"
+                    "printf '%s' \"$LISTING\" | fastboot_listing_matches\n",
+                ],
+                cwd=REPO,
+                env=environment,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            return result.returncode == 0
+
+        self.assertTrue(
+            accepted("00339362A001843        fastboot usb:3-1\n")
+        )
+        self.assertTrue(
+            accepted("00339362A001843        fastboot\n usb:3-1\n")
+        )
+        self.assertFalse(
+            accepted("00339362A001843        fastboot\n usb:3-10\n")
+        )
+        self.assertFalse(
+            accepted(
+                "00339362A001843        fastboot\n"
+                " usb:3-1\n"
+                "00339362A001843        fastboot\n"
+                " usb:3-1\n"
+            )
+        )
+        self.assertFalse(
+            accepted("003163628001520        fastboot\n usb:3-1\n")
+        )
+        self.assertFalse(
+            accepted(
+                "00339362A001843 fastboot usb:3-1 usb:9-9\n"
+            )
+        )
+        self.assertFalse(
+            accepted(
+                "00339362A001843 fastboot usb:3-1\n"
+                " usb:9-9\n"
+            )
+        )
+        self.assertFalse(
+            accepted(
+                "00339362A001843 fastboot\n"
+                " usb:3-1\n"
+                " usb:3-1\n"
+            )
+        )
+        self.assertFalse(
+            accepted("00339362A001843 fastboot\n\n usb:3-1\n")
+        )
+
+    def test_runner_accepts_only_exact_stage0_usb_descriptor(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("usb_attribute_matches() {")
+        end = text.index("\n}\n\nadb_usb_matches()", start) + 2
+        functions = text[start:end]
+        constants = {
+            "STAGE0_USB_VENDOR": "1d6b",
+            "STAGE0_USB_PRODUCT_ID": "0104",
+            "STAGE0_USB_BCD_DEVICE": "0001",
+            "STAGE0_USB_MANUFACTURER": "Expose OS",
+            "STAGE0_USB_PRODUCT": "Expose Stage0 Console",
+            "STAGE0_USB_SERIAL": "expose-stage0-clear",
+        }
+        attributes = {
+            "idVendor": constants["STAGE0_USB_VENDOR"],
+            "idProduct": constants["STAGE0_USB_PRODUCT_ID"],
+            "bcdDevice": constants["STAGE0_USB_BCD_DEVICE"],
+            "manufacturer": constants["STAGE0_USB_MANUFACTURER"],
+            "product": constants["STAGE0_USB_PRODUCT"],
+            "serial": constants["STAGE0_USB_SERIAL"],
+        }
+        for key, value in constants.items():
+            self.assertIn(f'{key}="{value}"', text)
+
+        def accepted(root: Path) -> bool:
+            assignments = "\n".join(
+                f'{key}="{value}"' for key, value in constants.items()
+            )
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f"set -eu\n{assignments}\n{functions}\n"
+                    'stage0_usb_descriptor_matches "$ROOT"\n',
+                ],
+                cwd=REPO,
+                env={**os.environ, "ROOT": str(root)},
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            return result.returncode == 0
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, value in attributes.items():
+                (root / name).write_text(value + "\n", encoding="ascii")
+            self.assertTrue(accepted(root))
+            for name, value in attributes.items():
+                with self.subTest(name=name):
+                    path = root / name
+                    path.write_text(value + "-wrong\n", encoding="ascii")
+                    self.assertFalse(accepted(root))
+                    path.write_text(value + "\n", encoding="ascii")
+            for malformed in (
+                "expose-stage0-clear",
+                "expose-stage0-clear\r\n",
+                "expose-stage0-\nclear\n",
+                "expose-stage0-clear\n\n",
+            ):
+                with self.subTest(serial_framing=repr(malformed)):
+                    (root / "serial").write_text(malformed, encoding="ascii")
+                    self.assertFalse(accepted(root))
+            (root / "serial").write_text(
+                attributes["serial"] + "\n", encoding="ascii"
+            )
+            (root / "serial").unlink()
+            self.assertFalse(accepted(root))
+
+        capture_start = text.index("capture_acm() {")
+        capture_end = text.index("\n}\n\nsummary_value()", capture_start)
+        capture = text[capture_start:capture_end]
+        self.assertEqual(capture.count("stage0_usb_matches"), 2)
+        self.assertNotIn("usb_sysfs_matches", capture)
+
+    def test_runner_rejects_zero_capture_timeout_boundary(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("positive_remaining_seconds() {")
+        end = text.index("\n}\n\ncapture_acm()", start) + 2
+        function = text[start:end]
+
+        accepted = subprocess.run(
+            ["bash", "-c", f"set -eu\n{function}\npositive_remaining_seconds 10 9\n"],
+            cwd=REPO,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        self.assertEqual(accepted.returncode, 0)
+        self.assertEqual(accepted.stdout, "1\n")
+        for now in (10, 11):
+            rejected = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f"set -eu\n{function}\npositive_remaining_seconds 10 {now}\n",
+                ],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+
+    def test_runner_retries_bounded_acm_reenumeration(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("capture_reader_action() {")
+        end = text.index("\n}\n\ncapture_acm()", start) + 2
+        function = text[start:end]
+
+        for input_status, expected_status, expected_output in (
+            (0, 0, "retry\n"),
+            (1, 0, "retry\n"),
+            (124, 0, "done\n"),
+            (2, 1, ""),
+            (143, 1, ""),
+        ):
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f"{function}\ncapture_reader_action {input_status}\n",
+                ],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(result.returncode, expected_status)
+            self.assertEqual(result.stdout, expected_output)
+
+        capture_start = text.index("capture_acm() {")
+        capture_end = text.index("\n}\n\nsummary_value()", capture_start)
+        capture = text[capture_start:capture_end]
+        self.assertIn('saw_acm=1', capture)
+        self.assertIn('[ "$saw_acm" = 1 ] && fastboot_usb_matches', capture)
+        self.assertIn('retry) sleep 1; continue', capture)
+        self.assertIn('done) return 0', capture)
+        self.assertLess(
+            text.index('transport_returned=0'),
+            text.index('if ! wait "$ACM_PID"'),
+        )
+        self.assertLess(
+            text.index('if ! wait "$ACM_PID"'),
+            text.index('if ! wait "$REDUCER_PID"'),
+        )
+
+    def test_runner_does_not_reboot_stock_while_booting(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("restore_adb_action() {")
+        end = text.index("\n}\n\nfastboot_value()", start) + 2
+        function = text[start:end]
+        stock = "145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab"
+
+        def action(observed: str) -> str:
+            environment = os.environ.copy()
+            environment["OBSERVED"] = observed
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    "set -eu\n"
+                    f'EXPECTED_STOCK_KERNEL_SHA256="{stock}"\n'
+                    f"{function}\n"
+                    'restore_adb_action "$OBSERVED"\n',
+                ],
+                cwd=REPO,
+                env=environment,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout
+
+        self.assertEqual(action(""), "wait\n")
+        self.assertEqual(action(stock), "wait\n")
+        self.assertEqual(action("f" * 64), "reboot\n")
+        restore_start = text.index("restore_stock() {")
+        restore_end = text.index("\n}\n\nterminate_pid()", restore_start)
+        restore = text[restore_start:restore_end]
+        self.assertIn('kernel_sha="$(adb_kernel_sha256 || true)"', restore)
+        self.assertIn('restore_adb_action "$kernel_sha"', restore)
 
     def test_builder_diagnostic_flags_are_closed(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")

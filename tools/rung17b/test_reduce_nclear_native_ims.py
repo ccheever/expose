@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from io import BytesIO
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 
-from tools.rung17b.reduce_nclear_native_ims import MAX_INPUT_BYTES, ReduceError
+from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
+from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream
+
+
+REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
 
 
 def reduced(text: bytes) -> dict[str, int]:
@@ -112,7 +119,7 @@ class NativeImsReducerTest(unittest.TestCase):
         ) + b"\n"
         failed = prefix + (
             b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 "
-            b"registration=2 technology=1\n"
+            b"registration=4294967295 technology=4294967295\n"
         )
         result = reduced(failed)
         self.assertEqual(result["imsa_pre_samples"], 0)
@@ -141,7 +148,7 @@ class NativeImsReducerTest(unittest.TestCase):
         with self.assertRaises(ReduceError):
             reduce_stream(BytesIO(source))
 
-    def test_complete_timeout_requires_all_canonical_observations(self) -> None:
+    def test_complete_timeout_accepts_run112_absent_voice_fields(self) -> None:
         lines = [
             b"qmi_cellular_begin transport=qrtr android_stack=false",
             b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
@@ -161,7 +168,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 f"imsa_registration attempt={attempt} status=0 qmi_error=0 registration=0 technology=1".encode()
             )
             lines.append(
-                f"imsa_voice attempt={attempt} status=0 qmi_error=0 service=0 technology=1".encode()
+                f"imsa_voice attempt={attempt} status=0 qmi_error=0 service={2**32 - 1} technology={2**32 - 1}".encode()
             )
         lines.extend(
             (
@@ -175,9 +182,88 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(result["imsa_pre_samples"], 60)
         self.assertEqual(result["imsa_registration_samples"], 16)
         self.assertEqual(result["imsa_voice_samples"], 16)
+        self.assertEqual(result["imsa_voice_available_wwan_samples"], 0)
         self.assertEqual(result["imsa_timeout"], 1)
         self.assertEqual(result["imsa_final_status_success"], 0)
         self.assertEqual(result["dfs_socket_query_batches"], 0)
+
+    def test_missing_technology_keeps_present_registration_credit(self) -> None:
+        missing = 2**32 - 1
+        source = b"\n".join(
+            (
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+                f"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology={missing}".encode(),
+                b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
+                f"imsa_registration attempt=0 status=0 qmi_error=0 registration=2 technology={missing}".encode(),
+                f"imsa_voice attempt=0 status=0 qmi_error=0 service=2 technology={missing}".encode(),
+                b"imsa_ready result=timeout registration_required=2 service_required=2 technology_required=1",
+            )
+        ) + b"\n"
+        result = reduced(source)
+        self.assertEqual(result["imsa_pre_samples"], 1)
+        self.assertEqual(result["imsa_pre_registration_max"], 1)
+        self.assertEqual(result["imsa_registration_samples"], 1)
+        self.assertEqual(result["imsa_registration_max"], 2)
+        self.assertEqual(result["imsa_voice_samples"], 1)
+        self.assertEqual(result["imsa_voice_available_wwan_samples"], 0)
+
+    def test_failed_imsa_tuple_is_closed_and_cannot_carry_fields(self) -> None:
+        missing = 2**32 - 1
+        prefix = b"\n".join(
+            (
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+            )
+        ) + b"\n"
+        transport_failure = prefix + (
+            f"imsa_pre_sockets attempt=0 status=-1 qmi_error=65535 registration={missing} technology={missing}\n".encode()
+        )
+        self.assertEqual(reduced(transport_failure)["imsa_query_failures"], 1)
+        modem_failure = prefix + (
+            f"imsa_pre_sockets attempt=0 status=1 qmi_error=42 registration={missing} technology={missing}\n".encode()
+        )
+        self.assertEqual(reduced(modem_failure)["imsa_query_failures"], 1)
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(
+                    prefix
+                    + b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 registration=0 technology=1\n"
+                )
+            )
+        self.assertEqual(raised.exception.code, ErrorCode.IMSA_PRE_TUPLE)
+
+    def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
+        secret = b"2025550123"
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", str(REDUCER)],
+            input=(
+                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                b"registration=" + secret + b" technology=1\n"
+            ),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertEqual(
+            result.stderr,
+            b"native IMS diagnostic reduction failed code=imsa_pre_order\n",
+        )
+        self.assertNotIn(secret, result.stderr)
 
     def test_marker_suffix_and_phase_reorder_fail_closed(self) -> None:
         with self.assertRaises(ReduceError):

@@ -5,8 +5,8 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-16 (rung 17 split into cellular data and phone call; rung 11 audio probe status)
-**Related:** LLP 0003, LLP 0007, LLP 0014, LLP 0019, LLP 0034, LLP 0040, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
+**Revised:** 2026-08-18 (risk-retirement rungs added; rung 10 isolated retained-route wake candidate staged; rungs 11, 13, 15, 16, and 17 complete)
+**Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
 
@@ -24,6 +24,14 @@ not gates. The next incomplete rung is the default focus, but a blocked or
 low-leverage rung may be skipped, and independent rungs may proceed in
 parallel. Their status and evidence still return to this one list rather than
 forming a second owner-facing roadmap.
+
+The 2026-08-18 expansion adds explicit risk-retirement checkpoints that the
+original visceral sequence omitted: untethered installation and trustworthy
+updates, daily-driver idle and event wake, the hostile two-app platform
+boundary, complete native phone-service discriminators, and Bluetooth/GNSS/
+sensor bring-up. These additions still do not make this Plan the design owner
+for those systems. A rung exercises the contract owned by its related LLP and
+exposes an architectural wall early; it does not silently settle a Draft RFC.
 
 The early structural finding remains valuable: getting `fts_ts` to bind and
 feeding real evdev input into Exact unlocked tap, haptics-on-tap, and the
@@ -48,6 +56,27 @@ whole-bank brightness-64 / 400 ms / zero-off Glyph sequence with per-pulse
 readbacks. The owner reported the whole Glyph circle lighting on each
 increment. Client `0x21` exists but did not bind; the visible ring lit from
 `0x20` alone (`issues/20260808-glyph-0x21-client-unbound.md`).
+
+**Rung 11 completed on 2026-08-17.** N-SILVER image 287 played a bounded
+six-second 1 kHz tone through the physical speaker endpoint. A simultaneous
+AAudio recording on bench-adjacent N-PINK captured the same 1 kHz line for
+5.950 seconds: it rose from -109.55 dBFS in the preceding baseline to
+-7.15 dBFS during the amp-on window, with zero clipped samples. N-SILVER then
+returned to exact stock build `2601281407`, slot `_a`.
+
+**Rung 15 completed on 2026-08-17.** N-PINK image `final021` repeated the
+accepted nonce-bound Wi-Fi Count 0 through Count 3 interaction while Mesa
+Turnip composed every frame on the Adreno 722 through KGSL. Four Vulkan
+timestamp-query-plus-fence completions matched independently transformed CPU
+references byte for byte; the strict KMS path completed each presentation by
+out-fence, and N-PINK returned to stock build `2602042215`, slot `_a`.
+
+**Rung 17 completed on 2026-08-17.** N-CLEAR image 095 brought up a native
+Verizon bearer through QRTR/QMI, IPA, and `rmnet_data2`; three independently
+validated HTTP echo results drove Exact through accepted `Count: 1`, `2`, and
+`3` DRM commits. The temporary OS had no `wlan0` interface, every request was
+bound to `rmnet_data2`, and N-CLEAR returned to stock build `2601281407`, slot
+`_a`.
 
 ## Why sequence this way
 
@@ -142,17 +171,26 @@ person in the room sees.
 | 5 | Direct-manipulation scroll — **complete 2026-08-12** | A list continuously follows a held finger | complete (prove-sampled present, image 201: ~16–25 ms/frame, owner felt it track smoothly) | routine + attended run |
 | 6 | Fling physics | Release coasts and decelerates to a stable stop | days–week | routine + attended run |
 | 7 | Cold boot and persistent rootfs — **stage 7a complete 2026-08-12** (a marker written from the Expose surface survived a physical power cycle); 7b (untethered `boot_a`) remains | Power on reaches Expose without the tether and state survives | 7a complete; 7b unauthorized | **LLP 0120 S1b; owner-authorized flash** |
+| 7c | Trustworthy update and recovery | A good A/B update commits; a deliberately bad one rolls back with user data intact; recovery and factory reset work | high-risk, unstarted | **LLP 0068/0066; destructive writes separately authorized** |
 | 8 | Measured 120 Hz interaction | The proven scroll path presents at measured 120 Hz | prove-sampled decoupling landed (image 201: ~16–25 ms ≈ 40–60 fps, ~7× over 193's ~157 ms); 120 Hz (8.3 ms) still needs the render/aarch64/dirty-rect follow-on | routine + attended run |
 | 9 | Power and thermal sanity | An extended session is stable without diagnostic rail forcing | weeks | routine + attended run |
+| 9b | Daily-driver standby | An overnight registered-idle run has acceptable drain and attributable wake reasons | high-risk, unstarted | routine measurement; no call credit |
 | 10 | Suspend and wake | Screen off/on returns with state intact | weeks | routine + attended run |
+| 10b | Event wake from idle | An incoming call, SMS, alarm, and notification each wake the right service and visible surface | high-risk, unstarted | telephony portions Bar B native-only; attended run |
 | 11 | Sound | Audio plays from the speaker | weeks | routine + attended run |
 | 12 | On-screen keyboard | You focus a field and type your name | week–weeks | routine + attended run |
-| 13 | Wi-Fi with visible data | Exact renders a changing value fetched over Wi-Fi | weeks | routine + attended run |
+| 13 | Wi-Fi with visible data — **complete 2026-08-17** | Exact renders a changing value fetched over Wi-Fi | complete | routine + attended run, N-PINK |
 | 14 | One named real-app surface | Persistent state, touch, text, and live data work together | capstone | routine + attended run |
-| 15 | GPU-composited UI | The same accepted interaction is GPU-accelerated | months | routine |
-| 16 | Camera preview | A viewfinder frame | later trophy | Bar B native-only |
-| 17 | Cellular data | With Wi-Fi disabled, Exact renders a changing value fetched over the modem | deliberately late | **Bar B native-only**; see LLP 0019 and LLP 0040 |
-| 17b | Phone call | A call connects with working two-way audio | deliberately last | **Bar B native-only**; see LLP 0019 |
+| 14b | Hostile two-app platform vertical | Two signed apps remain isolated through permission changes, lifecycle transitions, crashes, and reboot | high-risk architecture probe | LLP 0002/0021/0144; routine + attended shell observation |
+| 15 | GPU-composited UI — **complete 2026-08-17** | The same accepted interaction is GPU-accelerated | complete | routine; N-PINK |
+| 16 | Camera preview — **complete 2026-08-18** | A viewfinder frame | complete | Bar B native-only; N-CLEAR |
+| 17 | Cellular data — **complete 2026-08-17** | With Wi-Fi disabled, Exact renders a changing value fetched over the modem | complete | **Bar B native-only**; N-CLEAR |
+| 17b | Native VoLTE phone call | IMS registers; outgoing and incoming calls connect with working two-way audio while data remains usable | high-risk discovery now; polished moment later | **Bar B native-only**; see LLP 0019 |
+| 17c | SMS | A native path sends and receives SMS, including receipt from idle | high-risk discovery | **Bar B native-only**; see LLP 0019 |
+| 17d | Emergency-call readiness | The emergency route, UI, location inputs, failure behavior, and controlled validation plan are reviewable without an unauthorized live call | high-risk safety boundary | separate safety/carrier review; no casual live emergency call |
+| 18 | Bluetooth headset | Pairing survives reboot and a headset carries media plus bidirectional call audio | high-risk device probe | routine + attended run |
+| 19 | GNSS location | A cold-start native session obtains and visibly maps a real fix with recorded accuracy | high-risk device probe | routine + attended outdoor run |
+| 20 | Core phone sensors | Proximity, ambient light, accelerometer, and gyro each stream real samples and recover after suspend | high-risk device probe | routine + attended run |
 
 ## Per-rung notes
 
@@ -599,6 +637,23 @@ both fixed in `tools/exact-native-host/src/main.rs` (commits `2aea6ed`,
 `587cfb4`) and validated to the tap prompt before the write. Stage 7b (the
 `boot_a` install that removes the tether) remains separately unauthorized.
 
+#### 7c. Trustworthy update and recovery
+
+Untethered boot alone is not a distributable operating system. This rung
+exercises LLP 0066/0068's conservative A/B contract on one explicitly
+authorized unit: install a signed known-good version into the inactive slot,
+boot it, preserve user data, and commit it only after visible interaction;
+then stage a deliberately non-booting or non-committable test version and
+prove bounded automatic rollback to the former slot with the same user data.
+
+The same acceptance must reach recovery without a development host, perform a
+factory reset, and export enough failure evidence to explain which slot and
+version failed. Before credited execution, the governing Decision must state
+whether the device can use an Expose-controlled AVB trust anchor or is an
+explicitly unlocked/integrity-only product. Payload signing, boot-time trust,
+and runtime component verification remain separate claims. This rung does not
+authorize a flash, alter rollback indices, or select an OTA format by itself.
+
 ### 8. Measured 120 Hz interaction
 
 The accepted scroll interaction now becomes the first visible performance
@@ -618,6 +673,25 @@ runs a bounded extended display/input session with recorded power and thermal
 state. Unexpected heat, uncontrolled charging behavior, or a rail that cannot
 close fails the rung even if the screen remains visible.
 
+The ordinary-path result must also bind battery-gauge and charging state:
+reported capacity/current/voltage must be plausible, charging must enter and
+leave reviewed limits, and a thermal or charger fault must not be hidden by a
+still-responsive UI.
+
+#### 9b. Daily-driver standby
+
+This is the first phone-shaped power result rather than a bounded display
+experiment. With cellular registration maintained and no development tether,
+run at least one overnight idle interval. Retain entry/exit battery energy,
+thermal state, suspend residency, modem registration, kernel wake reasons,
+and every user-visible wake. The acceptance threshold for "acceptable drain"
+must be frozen before the credited run against stock on the same unit and
+radio conditions; a percentage-only battery reading is insufficient.
+
+The phone must still accept touch, data, and a call attempt after the interval.
+Rung 9b does not award call or event-wake credit; it establishes that the
+power state in which those events must arrive is viable.
+
 ### 10. Suspend and wake
 
 The least glamorous checkpoint is strategically one of the most valuable.
@@ -625,6 +699,163 @@ Screen off must quiesce display, touch, and haptic state; wake must restore the
 same Exact state and accept the next real input. Power management is a classic
 reason alternative phone systems become unusable, so this stays ahead of the
 app capstone even though the flexible track permits earlier work elsewhere.
+
+**Isolated retained-route wake mechanism staged; physical acceptance pending
+2026-08-18.** The Exact host now treats screen-off as one explicit transaction:
+confirm RT6010 `play=0`, close the FocalTech evdev descriptor and discard queued
+contacts, then set connector DPMS off for a bounded five-second interval. On
+this atomic driver Linux maps the legacy DPMS ioctl to a blocking CRTC
+`ACTIVE=0` transition while retaining the connector, mode, plane, framebuffer,
+and resident Exact Count: 0 state. Exact constructs the one-property wake
+request and raw-clones a short-lived helper before DPMS-off. Immediately before
+entering the blocking DPMS ioctl, the parent disables direct ACM markers and
+writes the helper's trigger byte. It waits for a dedicated readiness byte
+proving that the child has sampled its monotonic start time before entering
+DPMS. The independent helper owns the five-second off deadline and then submits
+only `ACTIVE=1` on that same graph with
+`NONBLOCK|ALLOW_MODESET`. Because Qualcomm's implementation can still sleep
+inside that nominally nonblocking ioctl, the parent waits only on an ordinary
+pipe bounded to the off interval plus a three-second submit allowance.
+Helper-reported ioctl acceptance is the software boundary before Exact reopens
+`fts_ts`; the owner's direct panel observation is the visible completion
+authority. After the trigger, markers use only the payload's regular output
+file until child exit, so wake progress never depends on a direct ACM write. A
+failed or timed-out submit, changed state, or negative owner observation fails
+closed.
+
+Two N-SILVER software-only runs narrowed the completion primitive. Image 288
+disabled the route with a nonblocking atomic commit, but its out-fence never
+signaled after the CRTC stopped producing vblank; that fence cannot be the
+screen-off completion boundary. Image 289 changed only that transition to one
+blocking `ALLOW_MODESET` ioctl. It proved haptic idle, touch descriptor close,
+completed display disable, and the five-second interval, then blocked in the
+fresh wake modeset until the stage-0 watchdog killed the host. It therefore
+does **not** claim wake success. Evidence is
+`/home/ccheever/n-silver-rung10-suspend-wake-288/runs/20260818T025611Z` and
+`/home/ccheever/n-silver-rung10-suspend-wake-289/runs/20260818T030433Z` on the
+Minisforum. The latter log's later N-CLEAR cellular epoch is unrelated. The
+current runner pins ACM to N-SILVER's physical `usb:3-2` path; it may reopen
+that one path across suspend re-enumeration but cannot capture another phone.
+
+Image 290 (`boot.img` SHA-256
+`96743153ea32cca058c72d27e058e9a2a03a90f225064a5234c2a2897b4804b8`)
+then proved that Qualcomm's stock `DisplayEarlyWakeUp` ioctl is not the missing
+primitive. The ioctl was accepted, but the following fresh wake atomic commit
+still blocked until the 600-second watchdog killed the host. That classified
+failure is
+`/home/ccheever/n-silver-rung10-suspend-wake-290/runs/20260818T045830Z`.
+Together, images 288–290 reject manual inactive-route KMS as the rung's
+suspend/resume implementation on this device.
+
+Images 291–294 tested actual suspend-to-idle and rejected it for this tethered
+stage-0 lane. Linux reached device PM, but Qualcomm `dwc3_core_prepare` returned
+`-EBUSY` with `peripheral mode still active`. Disabling the parent USB wake
+source and then unbinding the configfs gadget did not change that physical-role
+condition. This is a cable-attached USB-controller constraint, not evidence
+that Exact state or the panel transaction failed.
+
+Image 295 then proved the preserved-route half-cycle: haptic idle, touch-reader
+close, the blocking DPMS-off completion, retained route, and the full
+five-second interval. Its optional Qualcomm `DisplayEarlyWakeUp` hint blocked
+until the 600-second watchdog, so DPMS-on never ran. Image 296 removed exactly
+that hint and proved the blocking legacy DPMS-on commit itself hangs after the
+successful five-second off interval. Evidence is
+`/home/ccheever/n-silver-rung10-display-dpms-preserved-route-296/runs/20260818T072454Z`.
+
+Candidate 297 changed only the wake submit: it set the retained, attested
+CRTC's `ACTIVE` property to `1` with `NONBLOCK|ALLOW_MODESET`, avoiding both
+296's blocking compatibility ioctl and 289/290's full graph reconstruction.
+That minimal request returned accepted. A direct ACM evidence write then
+stalled until the watchdog boundary; once released, the redundant full Count:
+0 submit reproduced the known blocking wake failure. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-nonblocking-297/runs/20260818T080728Z`.
+Candidate 298 bounded ACM writes but was not executed because that delayed
+evidence had already isolated the redundant second submit.
+
+Candidate 299 retained the accepted `ACTIVE=1` transaction and replaced the
+redundant KMS submit with current-vblank progress. Its first `WAIT_VBLANK`
+query blocked until the watchdog, proving that legacy vblank sampling is not a
+bounded completion primitive for this wake. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-vblank-proof-299/runs/20260818T141617Z`.
+
+Candidate 300 added CRTC `OUT_FENCE_PTR` to that same minimal wake submit. The
+ioctl returned with an issued fence, but the next direct ACM marker write
+blocked before the three-second poll could begin. Its regular-file copy was
+replayed by the watchdog, making this a classified evidence-transport failure,
+not a fence result. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-out-fence-300/runs/20260818T144647Z`.
+
+Candidate 301 changed only that transport boundary, but its run reached
+`wake=display-reactivate-begin` and never recorded ioctl acceptance. The
+nominally nonblocking atomic ioctl slept inside the kernel until the 600-second
+watchdog killed the host. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-out-fence-301/runs/20260818T150706Z`.
+Together with candidate 297's returned submit, that run establishes a timing-
+dependent ioctl boundary that a userspace fence poll cannot reliably bound.
+
+Candidate 302 moved only that device-specific ioctl into the isolated helper,
+but one direct ACM marker remained between the completed five-second off
+interval and the helper call. That marker blocked; at the watchdog boundary
+the regular file replayed only `wake=display-reactivate-begin`, proving the
+helper never ran. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-302/runs/20260818T153655Z`.
+
+Candidate 303 moved the file-only boundary before that wake-begin marker. Its
+run completed DPMS-off, but the owner observed a persistently black panel and
+the watchdog replay contained no post-interval marker. The host never returned
+from the five-second `thread::sleep`, so the wake helper never ran. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-303/runs/20260818T195625Z`.
+
+Candidate 304 replaced only that sleep with an absolute monotonic busy-wait.
+Its run again recorded nothing after completed DPMS-off before the watchdog,
+so the submitting task stopped progressing before it could invoke the wake
+helper. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-304/runs/20260818T201927Z`.
+
+Candidate 305 pre-armed the raw-cloned helper before DPMS-off and triggered it
+as the first operation after the completed disable. At the 600-second boundary,
+the watchdog replayed `suspend=display-quiesced` but no helper-result or
+post-interval marker. The owner saw Count: 0 for only about 50 ms followed by a
+persistently black panel; that is not accepted wake restoration. Evidence is
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-305/runs/20260818T211526Z`.
+
+Candidate 306 moves the helper trigger to immediately before the DPMS submit,
+after disabling direct ACM transport. The helper can therefore start its
+interval without depending on the disabling ioctl's return or any post-off
+userspace operation. It was built but not executed because it did not prove the
+raw child had actually been scheduled before the parent entered DPMS.
+
+Candidate 307 adds a dedicated child-to-parent readiness pipe. The parent does
+not enter DPMS-off until the child has sampled the monotonic start time and
+acknowledged that it is running the five-second deadline. It performs no
+out-fence wait, vblank query, second modeset, or redundant frame submit. Its
+`boot.img` SHA-256 is
+`60e1c946fab84cf0db155d6f5f3e60a1edc433e6d2bd039cd088d8d66efcf3c8`;
+native integration passes 24/24 and the local DRM adapter suite passes 17/17.
+It is staged at
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-307` on the
+Minisforum. Rung 10 remains incomplete until a clean software cycle and stock
+postflight pass, and the owner directly observes the panel off/on interval,
+unchanged Count: 0, then Count: 1 plus one physical haptic click from the first
+post-wake tap. The artifact remains noncredit-diagnostic under LLP 0137/0151
+because it retains the acknowledged adjacent-build module archive.
+
+#### 10b. Event wake from idle
+
+Screen-off/on by a local timer is necessary but not sufficient. From the
+accepted rung-9b idle state, independently exercise four wake sources: an
+incoming call, an incoming SMS, a system alarm, and a notification delivered
+through the selected native notification path. Each event must wake only the
+required services, restore the correct visible surface, preserve prior Exact
+state, and leave an attributable kernel/userspace wake record. A polling loop
+that keeps the application processor awake cannot receive credit.
+
+The call and SMS cases share evidence with rungs 17b/17c but do not collapse
+into them: 17b/17c prove the telephony transaction, while 10b proves delivery
+from daily-driver idle. The notification case must carry an originating app
+identity through the system service rather than granting arbitrary background
+execution. Alarm and notification behavior therefore also discriminate LLP
+0017 lifecycle and LLP 0021 capability-broker assumptions.
 
 ### 11. Sound
 
@@ -635,12 +866,26 @@ island-eligible subsystem, but that only matters for quality, not for first
 sound. The first success condition is one bounded speaker tone or sample with
 an explicit stop, not tuned media playback.
 
-**2026-08-16 status (not complete).** Temporary-boot probes on N-SILVER
-through image 210 bring the ADSP up, get APM ready, enumerate soundwire /
-WCD9378 / AW882xx / stub-codec, and run `sun-asoc-snd` probe. Probe returns
-`-EPROBE_DEFER` (`devices_deferred` = `soc:spf_core_platform:sound`). There
-is still no ALSA card and no tone. See
-`issues/20260812-rung11-audio-phase1-card-enumeration-blocked.md`.
+**Completed 2026-08-17.** Image 281 first closed the machine path through
+`MI2S-LPAIF-RX-PRIMARY` / `multicodec-14`: both Awinic amps loaded the exact
+installed 3,041-byte A1901 profile, completed their PLL/system-state checks,
+and logged `start success`. Independent acoustic capture then showed why that
+was not yet sufficient. Images 281/285 drove the endpoint as mono/S16, while
+the installed PAL resource manager declares the physical speaker as
+stereo/S32; AGM logged that the needed MFC conversion was absent, and the
+external microphone captured no source tone.
+
+Image 287 matched the stock endpoint end-to-end: two channels, 48 kHz, S32,
+with a bounded six-second 1 kHz waveform. AGM reported `Playing sample: 2 ch,
+48000 hz, 32 bit`, amp `6-0034` logged `start success`, and a simultaneous
+N-PINK recording captured a 5.950-second 1 kHz line. Its measured amplitude
+rose from -109.55 dBFS in the pre-playback baseline to -7.15 dBFS during the
+amp-on interval; the WAV had zero clipped samples. Both phones passed exact
+stock build/slot/fingerprint postflight. This independently records sound
+pressure from the phone and closes the rung without relying on amp state as a
+proxy. See
+`docs/exact-drm-pixel-runs/20260817T181207Z-n-silver-rung11-sound-acoustically-confirmed.md`
+and `issues/closed/20260812-rung11-audio-phase1-card-enumeration-blocked.md`.
 
 ### 12. On-screen keyboard
 
@@ -662,6 +907,34 @@ visceral checkpoint. Completion requires Exact to render a changing value
 fetched over the connection, with the network identity and request recorded.
 That makes the result visible and directly feeds the app surface.
 
+**Complete 2026-08-17.**
+N-PINK temporary-booted image 021 (`boot.img` SHA-256
+`1772b38c4d1497a42de32bdc97fbf725756683ec1ce97f7112d8fe1807b929f3`),
+accepted an ephemeral WPA2 configuration without logging the credential, and
+associated `wlan0` with BSSID `3c:37:86:12:56:de` and local address
+`192.168.1.50`. Three `SO_BINDTODEVICE(wlan0)` requests to the pinned public
+HTTP echo endpoint returned the run nonce and sequences 1, 2, and 3 in both
+query and header fields. Each accepted value gated the corresponding Exact
+counter input; strict DRM out-fence evidence records accepted `count-0`,
+`count-1`, `count-2`, and `count-3` frames, followed by authenticated orderly
+DONE and return to stock build `2602042215`.
+
+The owner watched the attended run and affirmed the prompted `Count: 0`, `1`,
+`2`, `3` sequence: "looks like it did it." The retained evidence is
+`/home/ccheever/n-pink-rung13-wifi-data-021/runs/20260817T135813Z` on the
+Minisforum; `review.txt` joins that observation to all four DRM commits, the
+three nonce-bound echoes, orderly DONE, and stock return. The task-specific
+mode-0600 WPA2 passphrase file was deleted after completion.
+
+The image remains a noncredit diagnostic artifact for LLP 0137 item 12
+because its WLAN module archive is from adjacent build `2603231635`, not
+N-PINK's installed build. That claim boundary does not weaken the Rung 13
+network-to-changing-pixels result and may not be elided from later claims.
+See
+`docs/exact-drm-pixel-runs/20260817T135813Z-n-pink-rung13-wifi-visible-data-attended.md`
+for the completion record, and the earlier instrumented report for the image
+019/020 corrections.
+
 ### 14. One named real-app surface
 
 Do not begin this rung while its product is still called “something that feels
@@ -670,19 +943,107 @@ It should combine persisted local state, touch, real text, and at least one
 live value in a coherent interaction. This is a capstone over earlier rungs,
 not permission to invent a general application framework inside the demo.
 
+#### 14b. Hostile two-app platform vertical
+
+One friendly app surface cannot establish an operating-system boundary. This
+rung installs two independently signed minimal packages with distinct app
+identities and writable stores, then treats one as faulty and adversarial. The
+credited transaction must prove all of the following through the intended
+Expose-owned path:
+
+1. App A cannot read or write App B's private storage or impersonate its
+   identity.
+2. Camera and network access pass through an app-attributed capability path;
+   one capability can be granted, observed working, revoked, and then denied.
+3. Foreground, background, suspend, resume, and kill transitions are visible
+   and bounded; backgrounding is not permission for arbitrary continued work.
+4. Crashing or force-killing either app leaves the shell, compositor, and
+   other app alive, and restart does not recover unauthorized ambient state.
+5. Reboot restores only declared persistent state.
+6. Both apps render through the real compositor and publish independently
+   attributed semantic/accessibility trees.
+
+This is a discriminator across LLP 0002's process model, LLP 0017 lifecycle,
+LLP 0021 capability authority, LLP 0144 system UI, package identity, storage,
+IPC, crash containment, and the accessibility substrate. It deliberately
+does not choose among unsettled mechanisms in those Draft documents. If the
+current architecture cannot express the test without a privileged shortcut,
+the failed rung is the result to bring back to those design owners.
+
 ### 15. GPU-composited UI
 
 Run the same already accepted surface through the selected GPU path and
-compare pixels, latency, cadence, and power against the CPU path. GPU work
-remains late because Skia/Vello/Adreno integration can consume months while
-producing no new human capability. Measurement may move it earlier if the CPU
-path cannot sustain rung 8, but prestige alone does not.
+compare pixels, latency, cadence, and power against the CPU path.
+
+**Complete 2026-08-17.** N-PINK temporary-booted image `final021` (`boot.img`
+SHA-256
+`9f029d64960e8aa6e515343dc560c324006f664026aa448491b74a3ea6115500`).
+The accepted rung-13 sidecar fetched three ordered values from the recorded
+public HTTP echo endpoint through `SO_BINDTODEVICE(wlan0)` and drove Exact
+through Count 0, 1, 2, and 3. Mesa Turnip composed all four frames on
+`Adreno_(TM)_722` through KGSL. Each submission completed a nonzero Vulkan
+timestamp query plus fence before the strict KMS atomic out-fence completed.
+
+All four GPU outputs matched independently generated CPU reference pixels
+byte for byte. Median CPU-reference transform time was 4.966303 ms; median GPU
+device time was 3.223177 ms. The bounded per-frame helper and readback made
+median caller time 48.936250 ms, so this is not yet a faster end-to-end UI
+path. CPU and GPU sampling both reported a 12,330 uW median battery-power
+estimate; the samples do not establish a power advantage. Cadence remained
+out-fence-completed and network-gated.
+
+The current boundary is GPU composition of a CPU-rasterized 320 x 240 Exact
+scene into the centered 1260 x 2800 scanout layout, followed by readback. It
+does not claim GPU scene rasterization or zero-copy GPU scanout. See
+`docs/exact-drm-pixel-runs/20260817T215725Z-n-pink-rung15-gpu-composited-ui.md`
+for the completion record and measurement caveats.
 
 ### 16. Camera
 
 Named for completeness and deliberately late. Camera is Bar B native-only per
 LLP 0104's authority note, is shape-4-heavy per LLP 0156, and does not offer a
 payoff proportional to its cost at this stage.
+
+**Complete 2026-08-18.** N-CLEAR image 021
+(`boot.img` SHA-256
+`47c38ab6a0f9e20cfc25af58f6a7ed396138a6b79fb4f4771a041198b6f83398`)
+loaded the exact installed `2601281407` camera module and used a static native
+client to drive physical IMX355 slot 2 through CSI PHY 0 and IFE2. It retained
+a nonconstant 3280x2464 RAW10-derived frame, converted it to RGBA, bound that
+same RGBA identity into the strict DRM presenter, completed the atomic output
+fence, and held the frame for 60 seconds. Android Camera Service, CamX, CHI,
+and the vendor camera HAL were absent. Two preceding successful runs produced
+different raw and RGBA identities, while the development trace corpus contains
+no frame pixels.
+
+That functional first-light run is retained at
+`/home/ccheever/n-clear-rung16-camera-preview-021/runs/20260818T105357Z` on
+the Minisforum and returned to stock build `2601281407`, slot `_a`. It left the
+rung open because no external display oracle observed its panel transaction.
+
+Image 029 closed that evidence gap without an attended run. Its boot image
+SHA-256 is
+`258f012b979489115f9b8ff4dbf637687ddc69a91d69a2222eb1fa11c0c4c197`.
+The native client produced a new nonconstant IMX355 frame with raw SHA-256
+`49835c9ae1631d572f856ce5300112c94aa95d8cbc463f2c40507d2f76428e8d`
+and RGBA SHA-256
+`56e19b0c227d1ff5e4af16b9e66204850c910b04a6b3f5d1a41733a8104789a8`.
+After strict panel atomic/out-fence completion, Qualcomm concurrent writeback
+captured connector 33's clone of the same CRTC. The captured full-scanout
+XR24 SHA-256
+`a600df1753f857109eb5b0bb489cb93f6356b1cf4d6d27df2eb6d923c5bb1348`
+matched the presenter's independently composed scanout bytes exactly. The
+claim-bearing transaction retained both 60-second hold markers, completed
+without payload failures, and returned to stock build `2601281407`, slot `_a`.
+
+The serial-pinned verdict records `rung16_achieved=yes` and
+`display_readback_attested=yes`. It also correctly records
+`rung16_credit=false`: the image remains an explicit `noncredit-diagnostic`
+artifact because its inherited Stage0 bootstrap closure has not passed LLP
+0138 Workstream B item 12. This closes the visceral checkpoint under the
+ladder's noncredit-but-complete precedent; it does not claim LLP 0138 substrate
+qualification. See LLP 0166 and
+`docs/exact-drm-pixel-runs/20260818T121348Z-n-clear-rung16-native-camera-cwb-complete.md`.
 
 ### 17. Cellular data
 
@@ -700,19 +1061,302 @@ IP packets. This rung does not require voice, VoLTE/IMS, SMS, or call-audio
 routing. It proves the separate cellular-data capability required by LLP 0104
 Bar B.
 
+**Complete 2026-08-17.** N-CLEAR temporary-booted image 095 (`boot.img`
+SHA-256
+`61efee3c0ebab0d1cd66c615447c69925e312ec361483e412860f7232e7b45a1`).
+The native client started MSS and the stock modem support services, selected
+the secondary-GW UIM application, opened the data-port and IPA control paths,
+and activated `VZWINTERNET` through WDS. Verizon (PLMN `311480`) issued
+`100.80.32.32/26`, gateway `100.80.32.33`, on `rmnet_data2`.
+
+Three sockets constrained with `SO_BINDTODEVICE(rmnet_data2)` fetched the run
+nonce and ordered sequences 1, 2, and 3 from the recorded public echo
+endpoint. Each validated response injected exactly one evdev activation into
+the accepted Exact surface. Strict out-fence evidence records `count-0`,
+`count-1`, `count-2`, and `count-3`, followed by DONE with three accepted and
+zero missed taps. `wlan0` was absent before Exact, throughout every fetch, and
+after Exact; the sidecar would fail closed if it appeared. USB carried the ACM
+console only and had no configured network data link.
+
+The serial-pinned runner recorded `full_rung17_credit=true` at
+`/home/ccheever/n-clear-rung17-cellular-095/runs/20260817T200531Z` on the Mac
+mini, then restored and independently re-verified stock build `2601281407`,
+slot `_a`. The temporary image remains noncredit for LLP 0137 item 12, LLP
+0147 developer-pixel, and LLP 0151 because it is a diagnostic kernel without
+module-signature protection. That boundary does not weaken this Plan's
+cellular-route-to-changing-Exact-pixels result. See
+`docs/exact-drm-pixel-runs/20260817T200531Z-n-clear-rung17-cellular-visible-data.md`.
+
 ### 17b. Phone call
 
-The later modem checkpoint is a connected call with working two-way audio, not
-mere registration or a successful dial request. It owns the voice-specific
-VoLTE/IMS and call-audio work that rung 17 intentionally excludes. Completing
-17b does not substitute for rung 17's general-purpose cellular-data evidence.
-The modem remains Bar B native-only per LLP 0104 and shape-3/4-heavy per LLP
-0156, so this stays deliberately last.
+The polished modem checkpoint is a native VoLTE call with working two-way
+audio, not mere registration or a successful dial request. Before that final
+moment, the same rung explicitly owns early feasibility discriminators: expose
+the usable IMS services, register IMS on the installed SIM/carrier, connect an
+outgoing call, receive an incoming call, route microphone and speaker audio in
+both directions, terminate cleanly from each side, and retain usable cellular
+data before and after the call. Subscriber identifiers and call counterpart
+data remain minimized in retained evidence.
+
+The early discriminator moves forward in the risk order even though the
+polished attended call may remain late in the visceral order. Completing 17b
+does not substitute for rung 17's general-purpose cellular-data evidence or
+rung 10b's delivery-from-idle evidence. The modem remains Bar B native-only
+per LLP 0104 and shape-3/4-heavy per LLP 0156. If IMS requires a prohibited
+Android policy stack, record that architectural wall rather than importing it
+under the label "modem firmware."
+
+The current N-PINK implementation is deliberately fail-closed around one
+canonical call target. QMI control and call audio must embed and verify the
+same target-manifest digest; a call-ready manifest requires privacy-minimized
+structured stock attestations for identity, subscription/PDC binding, carrier
+and WDS policy, IMS readiness, and audio mode, plus persisted-time continuity
+across two independent boots. Missing or mixed observations cannot be filled
+from N-CLEAR or from static audio configuration alone.
+
+The stock-discovery producer uses a closed, one-boot semantic proof stream,
+not a retrospective log scrape. Three host-gated identity/asset records are
+followed by one immutable read-once kernel transcript bracketed by exact
+persisted-time samples. Its V2 records retain only opaque per-boot owners,
+request/response transaction joins, readiness results, and the minimum live
+AudioReach graph acknowledgements needed to prove the selected mode; raw QMI,
+Binder, GPR, subscriber, configuration-ID, address, and counterpart bytes
+never cross that boundary. The hashed V2 contract fixes the meaning of its
+audio API/DSP operation masks and the phase-by-phase PDC token rules, rather
+than leaving those compact values to parser convention. The reducer rejects
+unknown framing or mixed
+versions, validates those proof-only joins, and deliberately projects them to
+the existing privacy-minimized V1 discovery bundle. A missing target artifact
+profile, probe gap, ambiguous owner, incomplete graph acknowledgement, early
+or repeated transcript read, or state change before sealing makes that boot
+non-admissible rather than yielding a partial observation.
+
+Each admitted boot is retained as an exact three-file capsule: the canonical
+V2 semantic proof, its derived V1 projection, and a canonical receipt. The
+two-boot assembly re-reduces both proofs, requires distinct kernel-sealed
+nonces and proof identities, checks the persisted-time boundary and semantic
+agreement, and binds both capsules plus one retained producer-admission
+document into a domain-separated source digest. The identity record's
+`boot_id` is only a host UTC capture label; it is neither covered by the
+kernel seal nor used as evidence that boots are distinct or chronological.
+The sealed nonce and proof establish the kernel epoch.
+
+Producer admission is acyclic. One embedded canonical profile contains only
+the target identity and closed semantic ABI/profile facts; its
+domain-separated digest is what the kernel seal names. Final boot image,
+patch, build, Gate, runner, reducer, contract, and target hashes live outside
+that profile in the retained admission document so no artifact is required to
+hash itself. Import independently replays both capsules and requires explicit
+out-of-band expected target, producer-admission, and source digests. The
+expected source digest must come from the trusted capture handoff, not from
+the bundle being imported. These hashes provide reproducibility and
+chain-of-custody integrity; without an independently protected signing key
+they do not authenticate execution against a malicious live host.
+
+No N-PINK production profile is admitted yet. The allowlist is deliberately
+empty, the kernel scaffold keeps semantic completion unreachable, and the
+shipped producer-admission and AGM templates remain unresolved. Gate A-1 and
+target-live traces must still close the exact QRTR client identities and
+layouts, persisted-time reader/finalizer identity, rmnet generation and WDS
+joins, PDC dialect/token semantics, and AGM/PAL/GSL/Binder/AudioReach graph
+profile. The earlier one-page sysfs transport blocker is closed: the scaffold
+now exposes an 8,192-byte immutable binary attribute, pins one exact sequential
+reader, wipes on the final nonempty read, and expires an abandoned snapshot
+after ten seconds. Its maximum-field renderer test is 4,955 bytes, leaving
+3,237 bytes of explicit envelope. This transport hardening does not alter the
+empty production-profile allowlist or make the semantic producer ready.
+
+The fully open support-daemon portion is independently buildable. On
+2026-08-18, two isolated Builder3 invocations produced byte-identical static
+AArch64 `pd-mapper`, `rmtfs`, and `tqftpserv` output trees and passed the closed
+ELF/source/toolchain verifier. This proves only the public userspace build
+closure: the output remains marked `OPEN_ONLY.NOT_RELEASE` and cannot enter a
+release image until Gate A-0, exact stock-KMI/firmware/RFSA admission, live UIO
+evidence, and the target-specific QRTR and AGM semantic profiles all pass.
+
+Attended evidence is causal rather than a host-side annotation over buffered
+logs. Building or temporarily booting a call-capable image authorizes no
+outgoing call. Only after the target, IMS, and pre-call data checks succeed
+does the native client emit a fresh 256-bit dial challenge. The controller
+requires a human to confirm that the reviewed non-emergency peer is ready and
+consents, sends the exact nonce-bound command, and requires the native
+acceptance record before the sole Voice Dial request can be constructed. Old
+release receipts that predate this barrier are rejected before temporary boot.
+
+N-CLEAR's retained rung-17 diagnostic log can narrow later discovery, but it
+does not become a call-ready attestation. It safely supports candidate
+subscription/UIM and Internet-WDS facts only; it has no sealed IMSA, audio, or
+two-boot persisted-time proof. The separate N-CLEAR stock VoLTE oracle is also
+discovery-only. It now waits for a fresh terminal-backed human permit after
+stock/carrier readiness and immediately before the one fixed public test call.
+Its kernel log is consumed through a volatile pipe by a closed reducer that
+persists only aggregate Voice/IMSA header and enum counts; raw DFS, private-WDS,
+QMI, subscriber, and counterpart records are never written to host evidence.
+Neither legacy candidate facts nor that acoustic oracle may satisfy the native
+target manifest or the credited call capsule.
+
+N-CLEAR also has a narrower unattended IMS-registration discriminator. It is
+not a call image: the data/call builder rejects every real dial or target
+input, the diagnostic QMI binary carries an invalid dial literal, and a
+compile-time-only branch returns before target validation and the sole Voice
+Dial request. The baseline reproduces the retained dual-DSD initialization,
+post-DMS rebinds, IMS WDS/link policy, and DFS policy, then makes up to sixty
+one-second-spaced IMSA observations before permitting the mux-1 reverse-filter
+owner. A separately identified variant adds exactly one read-only WDS Current
+Settings request after dormancy;
+the baseline does not. Results distinguish registration at that policy
+boundary from a later, confounded observation rather than collapsing both to
+"registered."
+
+This discriminator may run unattended only from a reviewed admission whose
+out-of-band digest binds the boot image, native QMI binary and source, recipe,
+builder input closure, runner, closed privacy reducer, and verifier. Raw ACM
+bytes cross a volatile FIFO and are never stored. The retained projection
+requires successful dual-DSD initialization, the full rebind/IMS-policy chain,
+canonical IMSA enum samples, the selected baseline/variant count, zero dial
+records, exact process completion, and exact stock restoration. Missing or
+failed prerequisites invalidate the run; they are not reported as an
+unregistered modem. Any result remains `credit=false` and cannot populate the
+call-ready target or replace the sealed two-boot proof.
+
+Image 115 is the first provenance-closed baseline vehicle for this
+discriminator. Builder2 produced it from clean scratch commit
+`8b85da43b1158c30f55c88d098c84fecbd86ab04`; the 100,663,296-byte boot image
+has SHA-256 `639cd148f28dbe1419deada239ee2088a028d7710a5195e4df7df2e10ee83262`.
+Its source bundle, integration-input manifest, built-in initramfs manifest,
+native source and binary, recipe, builder, reducer, verifier, and host runner
+are retained as separate admitted roles. Its bytes remain reproducibly
+auditable, but it is retired from further discriminator runs because its live
+QMI-to-ACM transport was not lossless; fixing that boundary requires a rebuilt
+image, not only a fresh host-runner admission.
+
+Four 2026-08-18 launch attempts produced infrastructure findings, not an IMS
+registration verdict. The first stopped before temporary boot because this
+Minisforum's `fastboot devices -l` reports the target row and `usb:3-1` on two
+adjacent lines. The second booted Stage0, but an early ACM generation closed
+and the then-current host producer closed its FIFO; exact stock was restored
+after correcting its restore-loop handling. The third also booted Stage0 and
+returned normally, but its reducer received zero admitted records because the
+host capture reused the stock-USB serial predicate. Host kernel evidence is
+decisive: port `3-1` enumerated `1d6b:0104`, `bcdDevice=0001`, manufacturer
+`Expose OS`, product `Expose Stage0 Console`, serial `expose-stage0-clear`, and
+`ttyACM0` for 207 seconds before returning to the pinned fastboot identity.
+The capture therefore has three separate exact identities: stock ADB and
+fastboot use the hardware serial, while ACM is admitted only by that complete
+Stage0 descriptor on the same physical port. Descriptor mismatch, multiple
+matching ACM nodes, reader errors outside the admitted re-enumeration cases,
+or failure to return to exact stock remain fail-closed. All three failed runs
+retained only private launch/fastboot metadata and the fixed numeric reducer
+summary; no raw ACM was written and no dial path existed in the image.
+
+The fourth attempt used the corrected descriptor-bound capture, observed the
+Stage0 generation, and again restored exact stock, but the closed reducer
+rejected the stream before producing any retained summary. Static follow-up
+found that PID 1 had opened `ttyGS0` nonblocking and the QMI child inherited
+that file description; its unchecked live `vdprintf` calls could therefore
+drop or truncate records under backpressure. The generic post-join tool replay
+was not a fallback because it intentionally flattened and relabelled output,
+destroying the reducer's exact record boundaries. The retained zero-byte
+summary could not distinguish that transport loss from a genuine semantic
+rejection. No raw ACM bytes were retained.
+
+The successor transport is diagnostic-only and buffered. The QMI child has no
+ACM descriptor and writes through one size-limited, root-owned `0600` tmpfs
+file description. Stage0 opens it with `O_EXCL|O_NOFOLLOW`, verifies a
+single-link regular inode, retains the same description, unlinks the pathname
+before `fork`, and applies a one-MiB `RLIMIT_FSIZE`. The QMI process explicitly
+stops and reaps its bounded syshealth child before its terminal record; the
+tool then requires the entire process group to be gone, snapshots the now
+anonymous zero-link inode twice, enforces the byte/line/NUL/final-LF bounds,
+and copies those exact bytes once with short-write, `EINTR`, and `EAGAIN`
+handling under one absolute deadline. Cleanup only closes and wipes retained
+state; it never sanitizes, logs, reopens, or replays raw QMI bytes. A native
+Builder2 lifecycle harness exercises backpressure, exact snapshot delivery,
+anonymous-inode ownership, and the pre-replay file-size cap, and the image
+builder runs that harness before creating either output directory. The closed
+host reducer also admits optional IMSA fields only through exact sentinel
+tuples and emits only a fixed error code on rejection. A new image and
+admission are required before the unattended experiment can resume.
+
+While the exact native call remains in conversation, the device emits a
+fresh per-leg audio challenge and accepts the matching controller response
+before beginning its uninterrupted hold. After a run-bound callback command,
+the incoming leg must match the admitted peer; a fresh hangup command is
+accepted before native terminal observation begins. A second post-terminal
+nonce binds the peer's ended-call observation to a durable, privacy-filtered
+transcript whose digest is checked by both the native client and the final
+capsule verifier. Modem state or an arbitrary host attestation alone cannot
+earn call, audio, or peer-termination credit. This mechanism is implemented
+but does not complete the rung until the N-PINK target is provisioned and an
+end-to-end native run passes.
+
+### 17c. SMS
+
+Send one SMS through the native telephony service and receive an independently
+originated reply. Bind both directions to the installed SIM, registered
+network, modem service, message identity, and visible Expose surface without
+retaining unnecessary counterpart content or subscriber identifiers. Repeat
+receipt from the accepted rung-9b idle state; that run may jointly satisfy the
+SMS row of rung 10b when both evidence contracts pass.
+
+MMS, group messaging, rich chat, and a production Messages application are
+outside this first discriminator. Modem registration, a QMI send response, or
+a message observed only in stock Android does not complete it.
+
+### 17d. Emergency-call readiness
+
+Emergency calling is a safety architecture boundary, not an ordinary attended
+bench call. Freeze the emergency-number recognition and routing rules, SIM/no-
+SIM behavior, radio and location prerequisites, lock-screen affordance,
+failure/fallback UI, audio routing, and the exact carrier or laboratory method
+that could validate the path legally and safely. Exercise all non-network
+branches with a simulator or controlled harness and retain a reviewable trace.
+
+No agent or ordinary rung procedure may place a live emergency call. Any
+network-connected validation requires a separate reviewed plan, explicit
+human authorization, and coordination with a carrier, emergency-call test
+facility, or other competent authority. This rung completes on an accepted,
+exercised readiness case and controlled validation result—not on an
+unauthorized call to a public-safety answering point.
+
+### 18. Bluetooth headset
+
+Bring up the controller through the native kernel/firmware path identified by
+LLP 0156, pair a headset through an Expose-owned service and UI, persist the
+bond across reboot, and reconnect without a development host. Media playback
+must reach the headset, and a rung-17b call must carry remote audio to it and
+headset-microphone audio back to the call. Local speaker/microphone fallback
+must still work after disconnect. Controller enumeration or a successful HCI
+command alone does not complete the rung.
+
+### 19. GNSS location
+
+From a cold GNSS state, use the selected native location path to obtain a real
+outdoor fix, retain time-to-first-fix and reported accuracy without retaining
+an unnecessarily precise long-term location history, and render the fix on a
+simple Exact map or coordinate surface. Suspend and resume once, then obtain a
+second fix. A parsed assistance file, satellite enumeration, or stock-Android
+location does not complete the rung.
+
+### 20. Core phone sensors
+
+Stream real samples from proximity, ambient light, accelerometer, and
+gyroscope through the selected native sensor service. The owner must be able
+to cover/uncover the proximity sensor, change illumination, and rotate/move
+the phone while the visible values respond in the expected direction. Close
+all streams, complete one accepted suspend/wake cycle, reopen them, and repeat
+one response from each sensor without rebooting a vendor policy stack.
+
+This is the early shape-3 discriminator identified by LLP 0156: on this device
+the likely boundary is a QMI client to the Qualcomm sensor DSP rather than
+direct application-processor I2C. Ambient-light policy may later feed display
+brightness and proximity policy may later blank the screen during calls, but
+those product policies do not substitute for proving the native data path.
 
 ## Owner decisions
 
 Recorded from Charlie's direct instructions in the retained project
-conversation on 2026-08-05, 2026-08-07, and 2026-08-16. The initial decisions
+conversation on 2026-08-05, 2026-08-07, 2026-08-16, and 2026-08-18. The initial decisions
 moved this Plan from `Draft` to `Active`; later decisions define how to operate
 it and how the modem checkpoint is split.
 
@@ -752,12 +1396,14 @@ text-drawing output from both and bring the results back for Charlie to look
 at. LLP 0003 stays the owner of the eventual decision; this supplies it with
 rendered evidence rather than argument.
 
-**Telephony and camera become long-running research projects, not launch
-blockers** — started once more of the ladder works. This sets their *priority*,
-and deliberately does not resolve the native-only question LLP 0156 raised:
-LLP 0104's authority note still reserves both as native-only, and whether that
-survives contact with the modem is a question for inside those research
-projects rather than a precondition for starting them.
+**Telephony and camera are long-running research projects whose feasibility
+work starts early.** Their polished product moments need not block unrelated
+ladder progress, but their architectural discriminators move near the front of
+the risk-retirement order so a native-path failure is learned while there is
+still time to react. This does not resolve the native-only question LLP 0156
+raised: LLP 0104's authority note still reserves both as native-only, and
+whether that survives contact with the modem or camera protocol is a result
+for those research projects rather than a precondition for starting them.
 
 **Cellular data and a phone call are separate modem checkpoints.** Rung 17
 proves general-purpose IP data over the cellular bearer with Wi-Fi disabled;
@@ -769,18 +1415,23 @@ VoLTE/IMS and call-audio work.
 ## Governance
 
 Most rungs are ordinary reversible work and proceed under LLP 0151's standing
-execution authority without an Accepted Plan. Two categories do not:
+execution authority without an Accepted Plan. The following categories do not:
 
 - **Attended on-device observation.** Any rung whose evidence is "the owner
   saw it" needs Charlie present, which is a hard rate limit on iteration.
   Agents should bring each to a concise, reviewed, host-validated procedure
   before asking for that time, per LLP 0151.
-- **Rung 7's flash.** Materially modifying a physical device is a human stop
-  boundary. It requires the S1b machinery and explicit owner authorization,
-  not this Plan.
+- **Rungs 7b/7c persistent mutation.** Materially modifying the boot chain,
+  inactive slot, rollback state, recovery state, or user data is a human stop
+  boundary. The existing rung-7 authorization is scoped to the recorded S1b
+  persistence path; it is not blanket authorization for 7b or 7c.
+- **Rung 17d emergency-network validation.** No ordinary execution authority
+  permits a live emergency call. Its separate safety, carrier/facility, and
+  human authorization boundary is part of the rung.
 
-`Active` status is honest here: this Plan sequences work that is already
-authorized elsewhere. Its status does not independently authorize rung 7.
+`Active` status is honest here: this Plan sequences work under authority
+defined elsewhere. Its status does not independently authorize a device
+mutation, credited run, or emergency-network action.
 
 ## What this Plan does not do
 
@@ -825,12 +1476,79 @@ authority for a physical action.
    visible ring. Follow-up in
    `issues/20260808-glyph-0x21-client-unbound.md`.
 4. Does the WLAN path map to `ath11k`, `ath12k`, or a downstream-only driver?
-5. Does native ASoC produce usable PCM without vendor ACDB data?
+5. ~~Does native ASoC produce usable PCM without vendor ACDB data?~~ Resolved
+   2026-08-17 for the bounded speaker case: the native AGM/ASoC path produced
+   independently recorded sound after matching the stock stereo/S32 endpoint.
+   Tuned media quality and broader route policy remain outside rung 11.
 6. What is the stock SGM38120 power sequence that rung 9 inherits directly
    from the D3 record?
 7. What specific small surface will define the real-app acceptance story?
 8. At what checkpoint should N-SILVER's noncredit diagnostics transfer to the
    credited N-CLEAR lane?
-9. On N-SILVER, what exact modem-firmware, QRTR/QMI, and `rmnet` closure is
-   required for a native cellular bearer, and can ModemManager drive it without
-   importing Tier 4 vendor policy?
+9. Which native QMI/IMS service sequence is sufficient for rungs 17b/17c on
+   N-CLEAR, and which call/SMS policy must Expose own above that wire path?
+
+## Risk-retirement priority
+
+This is a second view over the same ladder, not a second roadmap. The numbered
+ladder preserves stable owner-facing handles and visceral momentum; this list
+orders the **incomplete** rungs by current architectural uncertainty, cost of
+late discovery, and lead time. It is the default order for feasibility spikes,
+not a dependency waiver. Cheap reconnaissance on several rows may run in
+parallel, and every credited completion still uses the acceptance boundary in
+its own section.
+
+1. **Rung 10 — suspend and wake.** It is already active and presently exposes
+   a real device-specific wake failure; close the local primitive before
+   building daily-driver power assumptions above it.
+2. **Rung 17b — native VoLTE phone call.** IMS availability, carrier
+   registration, incoming-call delivery, and call-audio policy could expose a
+   prohibited vendor-stack dependency. Start the ugly discriminator now even
+   if the polished attended call remains late.
+3. **Rung 17c — SMS.** It is a relatively cheap second probe of the native
+   modem-control and event-delivery architecture and feeds rung 10b.
+4. **Rung 9 — power, charging, and thermal sanity.** Remove diagnostic rail
+   forcing and validate trustworthy battery/charger state before extended or
+   unattended runs depend on it.
+5. **Rung 9b — daily-driver standby.** Overnight registered idle is the first
+   honest battery-life discriminator and the state from which remote wake must
+   work.
+6. **Rung 10b — event wake from idle.** Incoming call, SMS, alarm, and
+   notification jointly test kernel wake, modem persistence, lifecycle, and
+   system-service policy.
+7. **Rung 7b — untethered cold boot.** Until Expose owns a durable boot path,
+   temporary success does not establish an operating system on the device.
+8. **Rung 7c — trustworthy update and recovery.** Trust anchor, A/B commit,
+   bad-update rollback, data survival, recovery, and factory reset can force
+   boot-chain and product-posture decisions and are expensive to retrofit.
+9. **Rung 16 — native camera preview.** Camera is already an active native-only
+   research project with a high-complexity private device protocol; learn any
+   architectural wall early.
+10. **Rung 14b — hostile two-app platform vertical.** This is the earliest
+    integrated disproof test for app identity, sandboxing, capability authority,
+    lifecycle, storage, compositor isolation, and crash containment.
+11. **Rung 20 — core phone sensors.** Qualcomm sensor-DSP QMI is an unpriced
+    shape-3 dependency; proximity also feeds credible call behavior.
+12. **Rung 18 — Bluetooth headset.** Probe controller firmware and native HCI
+    first; complete call audio after 17b exposes the route.
+13. **Rung 19 — GNSS location.** Establish the native coprocessor/protocol path
+    and one real fix before location-dependent shell and emergency work assumes
+    it exists.
+14. **Rung 17d — emergency-call readiness.** The safety and carrier-validation
+    plan must mature early, while any network-connected test remains separately
+    controlled.
+15. **Rung 8 — measured 120 Hz interaction.** Important product quality, but
+    the current 40–60 fps proof makes this optimization risk rather than a basic
+    feasibility cliff.
+16. **Rung 12 — on-screen keyboard.** Required for use, but its narrow first
+    slice builds on already proven touch, text, focus, and Exact state updates.
+17. **Rung 14 — one named real-app surface.** Product integration matters, but
+    it should consume the riskier platform boundaries above rather than hide
+    their absence inside a friendly single process.
+18. **Rung 6 — fling physics.** The mechanism exists and the gap is chiefly
+    content shape and feel tuning; deferring it is least likely to reveal an
+    existential device or architecture failure.
+
+Completed rungs are omitted from this ranking. Re-rank after any result that
+changes a dependency shape, product-bar requirement, authorization boundary,
+or credible fallback.

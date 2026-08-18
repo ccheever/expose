@@ -36,6 +36,7 @@ EXPOSE_INIT_TAG="nclear-rung17-cellular-mss-qrtr-probe-from-acm163-${IMAGE_NUMBE
 OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-nclear-rung17-cellular-mss-qrtr-probe-from-acm163-${IMAGE_NUMBER}}"
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
+HOST_CC="${HOST_CC:-cc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 EXACT_HOST="${EXACT_HOST:-$BUILD_ROOT/initramfs/nothing-bootimg-exactphone-n-pink-rung13-wifi-data-from-acm163-021/root/expose-exact-native-host-gate}"
 QRTR_SOURCE="${QRTR_SOURCE:-$BUILD_ROOT/rung17-src/qrtr}"
@@ -89,6 +90,7 @@ STAGE0_COMMANDS="$REPO_ROOT/tools/stage0-check/commands.json"
 STAGE0_VALIDATE="$REPO_ROOT/tools/stage0-check/validate.py"
 STAGE0_CDISPATCH="$REPO_ROOT/tools/stage0-check/cdispatch.py"
 STAGE0_GEN_REGISTRY="$REPO_ROOT/tools/stage0-check/gen_registry.py"
+STAGE0_LIFECYCLE_TEST="$REPO_ROOT/tools/rung17b/test_stage0_child_lifecycle.c"
 FETCH_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung13-fetch-input.c"
 EXACT_MODULE_MANIFEST="$REPO_ROOT/docs/d6-fleet/manifests/20260806-n-silver-2601281407-vendor_dlkm-modules-sha256.txt"
 
@@ -105,6 +107,7 @@ require_sha256() {
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v patch >/dev/null 2>&1 || die "patch is required"
 command -v "$AARCH64_CC" >/dev/null 2>&1 || die "$AARCH64_CC is required"
+command -v "$HOST_CC" >/dev/null 2>&1 || die "$HOST_CC is required"
 [ -z "$RUNG17B_IMS_DIAGNOSTIC" ] || [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] ||
     die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1"
 [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] ||
@@ -122,6 +125,7 @@ fi
 if [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ] || [ -n "$RUNG17B_TARGET_MANIFEST" ]; then
     die "this rung-17 data/IMS-diagnostic builder forbids call-enabled inputs; use a dedicated admitted rung-17b release builder"
 fi
+command -v timeout >/dev/null 2>&1 || die "timeout is required"
 [ "$(git -C "$KERNEL_BASE" rev-parse "$BASE_KERNEL_COMMIT^{commit}")" = "$BASE_KERNEL_COMMIT" ] ||
     die "known-good kernel commit is unavailable"
 [ "$(git -C "$REPO_ROOT" rev-parse "$BASE_INIT_SOURCE_COMMIT^{commit}")" = "$BASE_INIT_SOURCE_COMMIT" ] ||
@@ -167,6 +171,7 @@ require_file "$STAGE0_COMMANDS"
 require_file "$STAGE0_VALIDATE"
 require_file "$STAGE0_CDISPATCH"
 require_file "$STAGE0_GEN_REGISTRY"
+require_file "$STAGE0_LIFECYCLE_TEST"
 require_file "$FETCH_SOURCE"
 require_sha256 "$EXACT_HOST" "$EXACT_HOST_SHA256"
 require_file "$RMTFS_PATCH"
@@ -223,6 +228,34 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
     die "the IMS diagnostic source snapshot changed during preflight"
 fi
 
+tmp_lifecycle_dir="$(mktemp -d)"
+tmp_init_source=""
+tmp_rmtfs_source=""
+tmp_pd_mapper_source=""
+target_include_dir=""
+cleanup() {
+    rm -rf -- "$tmp_lifecycle_dir"
+    [ -z "$tmp_init_source" ] || rm -f -- "$tmp_init_source"
+    [ -z "$tmp_rmtfs_source" ] || rm -rf -- "$tmp_rmtfs_source"
+    [ -z "$tmp_pd_mapper_source" ] || rm -rf -- "$tmp_pd_mapper_source"
+    [ -z "$target_include_dir" ] || rm -rf -- "$target_include_dir"
+}
+trap cleanup EXIT
+
+# Exercise the production translation unit's child lifecycle, anonymous
+# buffered transcript, EAGAIN/short-write handling, and RLIMIT_FSIZE cap with
+# the Builder2 host kernel before creating either output directory.
+# @ref LLP 0157#17b-phone-call — a no-dial discriminator may boot only after
+# its exact lossless evidence transport has passed the native lifecycle gate.
+"$HOST_CC" -O2 -Wall -Wextra -Werror \
+    -o "$tmp_lifecycle_dir/test-stage0-child-lifecycle" \
+    "$STAGE0_LIFECYCLE_TEST"
+timeout 30 "$tmp_lifecycle_dir/test-stage0-child-lifecycle" \
+    >"$tmp_lifecycle_dir/result.txt"
+grep -Fqx 'stage0_child_lifecycle_tests=PASS' \
+    "$tmp_lifecycle_dir/result.txt" ||
+    die "native Stage0 child lifecycle gate did not pass exactly"
+
 [ ! -e "$NEW_ROOT" ] || die "refusing to reuse integration root: $NEW_ROOT"
 [ ! -e "$OUTPUT_DIR" ] || die "refusing to reuse output directory: $OUTPUT_DIR"
 mkdir -p "$(dirname "$NEW_ROOT")" "$OUTPUT_DIR/integration-evidence"
@@ -233,15 +266,6 @@ ln -s drm-probe "$NEW_ROOT/expose-drm-probe"
 tmp_init_source="$(mktemp --suffix=.c)"
 tmp_rmtfs_source="$(mktemp -d)"
 tmp_pd_mapper_source="$(mktemp -d)"
-target_include_dir=""
-cleanup() {
-    rm -f "$tmp_init_source"
-    rm -rf -- "$tmp_rmtfs_source" "$tmp_pd_mapper_source"
-    if [ -n "$target_include_dir" ]; then
-        rm -rf -- "$target_include_dir"
-    fi
-}
-trap cleanup EXIT
 git -C "$REPO_ROOT" show \
     "$BASE_INIT_SOURCE_COMMIT:src/phase0/nothing-builtin-init/expose-init.c" \
     >"$tmp_init_source"
@@ -528,6 +552,7 @@ sha256sum \
     "$STAGE0_VALIDATE" \
     "$STAGE0_CDISPATCH" \
     "$STAGE0_GEN_REGISTRY" \
+    "$STAGE0_LIFECYCLE_TEST" \
     "$TOOL_SOURCE" \
     "$SND_SPEAKER_CONTROLS" \
     "$SND_AGMPLAY" \

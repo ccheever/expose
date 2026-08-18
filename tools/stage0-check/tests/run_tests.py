@@ -51,7 +51,7 @@ def has_error(manifest, needle):
 def main():
     registry, dispatch = load()
     check("registry in sync with C dispatch table", True)
-    check("all commands classified (148)", len(registry["commands"]) == 148,
+    check("all commands classified (153)", len(registry["commands"]) == 153,
           "got %d" % len(registry["commands"]))
 
     for command_name in ["remount-path-rw", "remount-path-ro"]:
@@ -151,6 +151,10 @@ def main():
           repr(cellular_wpss_links))
     call_audio_start = registry["commands"]["start-agm-call-audio"]
     fastrpc_audio_start = registry["commands"]["start-open-fastrpc-audio"]
+    fastrpc_sensor_start = registry["commands"][
+        "start-open-fastrpc-sensors"]
+    fastrpc_sensor_stop = registry["commands"][
+        "stop-open-fastrpc-sensors"]
     call_audio_wait = registry["commands"]["wait-rung17b-native-call"]
     check("rung17b FastRPC start has exactly two bounded output paths",
           fastrpc_audio_start["arity"] == {
@@ -159,6 +163,20 @@ def main():
           and fastrpc_audio_start["out_args"] == [1, 2]
           and fastrpc_audio_start["hidden_dest"] is True,
           repr(fastrpc_audio_start))
+    check("rung20 FastRPC sensor start has one bounded output path",
+          fastrpc_sensor_start["arity"] == {
+              "kind": "exact", "values": [2]}
+          and fastrpc_sensor_start["risk"] == "runtime_mutation"
+          and fastrpc_sensor_start["out_arg"] == 1
+          and fastrpc_sensor_start["hidden_dest"] is True,
+          repr(fastrpc_sensor_start))
+    check("rung20 FastRPC sensor stop is fixed-path runtime mutation",
+          fastrpc_sensor_stop["arity"] == {
+              "kind": "exact", "values": [1]}
+          and fastrpc_sensor_stop["risk"] == "runtime_mutation"
+          and fastrpc_sensor_stop["out_arg"] is None
+          and fastrpc_sensor_stop["hidden_dest"] is True,
+          repr(fastrpc_sensor_stop))
     check("rung17b audio start is a fixed native runtime mutation",
           call_audio_start["arity"] == {"kind": "exact", "values": [2]}
           and call_audio_start["risk"] == "runtime_mutation"

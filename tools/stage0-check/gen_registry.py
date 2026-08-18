@@ -122,6 +122,12 @@ ANN = {
         "out_arg": 1,
         "note": "runs fixed /expose-qrtr-lookup for bounded native QRTR service enumeration",
     },
+    "run-ssc-sensor-probe": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "runs fixed /expose-ssc-sensors for bounded native SSC discovery, streaming, and explicit close",
+    },
     "run-camera-inventory": {
         "risk": RT,
         "out_arg": 1,
@@ -149,11 +155,28 @@ ANN = {
         "hidden_dest": True,
         "note": "launches fixed /expose-qmi-cellular before MSS so its bounded DMS lookup observes first publication",
     },
+    "start-qmi-cellular-buffered": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches the fixed no-dial IMS diagnostic without ACM inheritance and caps its private output file",
+    },
     "start-open-fastrpc-audio": {
         "risk": RT,
         "out_args": [1, 2],
         "hidden_dest": True,
         "note": "launches the two fixed fully open FastRPC root/audio-PD listeners and requires complete remote-listener readiness",
+    },
+    "start-open-fastrpc-sensors": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "launches the fixed fully open FastRPC sensor-PD listener and requires complete remote-listener readiness",
+    },
+    "stop-open-fastrpc-sensors": {
+        "risk": RT,
+        "hidden_dest": True,
+        "note": "stops and joins the fixed FastRPC sensor-PD listener and emits its bounded evidence",
     },
     "start-agm-call-audio": {
         "risk": RT,
@@ -171,6 +194,12 @@ ANN = {
         "out_arg": 1,
         "hidden_dest": True,
         "note": "joins the previously launched fixed /expose-qmi-cellular and emits its bounded evidence",
+    },
+    "wait-qmi-cellular-buffered": {
+        "risk": RT,
+        "out_arg": 1,
+        "hidden_dest": True,
+        "note": "joins the no-dial IMS diagnostic and losslessly emits one exact bounded output snapshot",
     },
     "run-rung13-wifi": {
         "risk": RT,

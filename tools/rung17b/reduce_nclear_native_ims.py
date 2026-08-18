@@ -8,6 +8,7 @@ records and emits one canonical aggregate projection.
 
 from __future__ import annotations
 
+from enum import Enum
 import re
 import sys
 from typing import BinaryIO
@@ -170,8 +171,49 @@ IMS_UPSTREAM_KEYS = (
 )
 
 
+class ErrorCode(str, Enum):
+    INPUT_BYTES_BOUND = "input_bytes_bound"
+    INPUT_LINE_BOUND = "input_line_bound"
+    BEGIN_CONTRACT = "begin_contract"
+    MODE_CONTRACT = "mode_contract"
+    WDS_SETTINGS_CONTRACT = "wds_settings_contract"
+    WDS_READY_CONTRACT = "wds_ready_contract"
+    DFS_POLICY_CONTRACT = "dfs_policy_contract"
+    IMSA_PRE_SHAPE = "imsa_pre_shape"
+    IMSA_PRE_ORDER = "imsa_pre_order"
+    IMSA_PRE_DOMAIN = "imsa_pre_domain"
+    IMSA_PRE_TUPLE = "imsa_pre_tuple"
+    IMSA_PRE_NO_REGISTRATION = "imsa_pre_no_registration"
+    IMSA_REGISTRATION_SHAPE = "imsa_registration_shape"
+    IMSA_REGISTRATION_ORDER = "imsa_registration_order"
+    IMSA_REGISTRATION_DOMAIN = "imsa_registration_domain"
+    IMSA_REGISTRATION_TUPLE = "imsa_registration_tuple"
+    IMSA_REGISTRATION_NO_STATUS = "imsa_registration_no_status"
+    IMSA_VOICE_SHAPE = "imsa_voice_shape"
+    IMSA_VOICE_ORDER = "imsa_voice_order"
+    IMSA_VOICE_DOMAIN = "imsa_voice_domain"
+    IMSA_VOICE_TUPLE = "imsa_voice_tuple"
+    IMSA_TERMINAL_CONTRACT = "imsa_terminal_contract"
+    DFS_SOCKET_CONTRACT = "dfs_socket_contract"
+    DIAL_DISABLED_CONTRACT = "dial_disabled_contract"
+    CALL_DONE_SHAPE = "call_done_shape"
+    CALL_DONE_ORDER = "call_done_order"
+    CELLULAR_DONE_SHAPE = "cellular_done_shape"
+    CELLULAR_DONE_ORDER = "cellular_done_order"
+    PAYLOAD_DONE_CONTRACT = "payload_done_contract"
+    IMSA_PAIR_EOF = "imsa_pair_eof"
+    IO = "io"
+    INTERNAL = "internal"
+
+
 class ReduceError(Exception):
-    """The bounded input contract failed."""
+    """The bounded input contract failed with one closed, non-input code."""
+
+    def __init__(self, code: ErrorCode):
+        if not isinstance(code, ErrorCode):
+            raise TypeError("ReduceError requires a closed ErrorCode")
+        self.code = code
+        super().__init__(code.value)
 
 
 def _marker_tail(line: bytes, marker: bytes) -> bytes | None:
@@ -185,6 +227,38 @@ def _marker_tail(line: bytes, marker: bytes) -> bytes | None:
 
 def _valid_u32(value: int) -> bool:
     return 0 <= value <= UINT32_MAX
+
+
+def _imsa_response_success(
+    status: int,
+    qmi_error: int,
+    primary: int,
+    technology: int,
+    primary_max: int,
+    domain_code: ErrorCode,
+    tuple_code: ErrorCode,
+) -> bool:
+    primary_allowed = primary == UINT32_MAX or 0 <= primary <= primary_max
+    technology_allowed = technology == UINT32_MAX or 0 <= technology <= 3
+    if (
+        status not in {-1, 0, 1}
+        or not 0 <= qmi_error <= 65535
+        or not primary_allowed
+        or not technology_allowed
+    ):
+        raise ReduceError(domain_code)
+    if status == 0:
+        if qmi_error != 0:
+            raise ReduceError(tuple_code)
+        return True
+    if primary != UINT32_MAX or technology != UINT32_MAX:
+        raise ReduceError(tuple_code)
+    if status == -1:
+        if qmi_error != 65535:
+            raise ReduceError(tuple_code)
+    elif qmi_error == 0:
+        raise ReduceError(tuple_code)
+    return False
 
 
 def _parse_fixed_int_record(
@@ -238,6 +312,8 @@ def reduce_stream(source: BinaryIO) -> bytes:
     final_terminal_seen = False
     cellular_done_seen = False
     call_done_seen = False
+    pre_registration_present = False
+    final_registration_present = False
 
     while True:
         line = source.readline(MAX_LINE_BYTES + 1)
@@ -245,19 +321,19 @@ def reduce_stream(source: BinaryIO) -> bytes:
             break
         consumed += len(line)
         if consumed > MAX_INPUT_BYTES:
-            raise ReduceError("input exceeds the bounded diagnostic limit")
+            raise ReduceError(ErrorCode.INPUT_BYTES_BOUND)
         if len(line) > MAX_LINE_BYTES:
-            raise ReduceError("input contains an overlong diagnostic line")
+            raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
 
         stripped = line.rstrip(b"\r\n")
         if line.startswith(b"qmi_cellular_begin "):
             if stripped != QMI_BEGIN or qmi_started:
-                raise ReduceError("QMI begin marker is malformed or duplicated")
+                raise ReduceError(ErrorCode.BEGIN_CONTRACT)
             qmi_started = True
             counts["qmi_begin"] = 1
         if line.startswith(b"qmi_cellular_mode "):
             if stripped != DIAGNOSTIC_MODE or not qmi_started or diagnostic_mode_seen:
-                raise ReduceError("diagnostic mode marker is malformed or reordered")
+                raise ReduceError(ErrorCode.MODE_CONTRACT)
             diagnostic_mode_seen = True
             counts["diagnostic_mode"] = 1
         if line.startswith(b"wds_policy phase=settings-diagnostic"):
@@ -267,7 +343,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or settings_seen
                 or wds_ready_seen
             ):
-                raise ReduceError("WDS settings marker is malformed or reordered")
+                raise ReduceError(ErrorCode.WDS_SETTINGS_CONTRACT)
             settings_seen = True
             counts["wds_policy_settings_success"] = 1
         if line.startswith(b"wds_policy result=ready "):
@@ -276,7 +352,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or not diagnostic_mode_seen
                 or wds_ready_seen
             ):
-                raise ReduceError("WDS policy marker is malformed or reordered")
+                raise ReduceError(ErrorCode.WDS_READY_CONTRACT)
             wds_ready_seen = True
             counts["wds_policy_ready"] = 1
 
@@ -289,14 +365,14 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or dfs_phase_index >= len(DFS_PHASE_ORDER)
                 or match.group(1) != DFS_PHASE_ORDER[dfs_phase_index]
             ):
-                raise ReduceError("DFS policy phases are malformed or reordered")
+                raise ReduceError(ErrorCode.DFS_POLICY_CONTRACT)
             dfs_phase_index += 1
 
         tail = _marker_tail(line, b"imsa_pre_sockets attempt=")
         if tail is not None:
             match = IMSA_PRE_RE.fullmatch(tail)
             if match is None:
-                raise ReduceError("malformed IMSA pre-socket record")
+                raise ReduceError(ErrorCode.IMSA_PRE_SHAPE)
             attempt = int(match.group(1))
             status = int(match.group(2))
             qmi_error = int(match.group(3))
@@ -309,23 +385,32 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or attempt != next_pre_attempt
                 or attempt >= 60
             ):
-                raise ReduceError("IMSA pre-socket attempts are not canonical")
+                raise ReduceError(ErrorCode.IMSA_PRE_ORDER)
             next_pre_attempt += 1
-            if status != 0 or qmi_error != 0:
+            success = _imsa_response_success(
+                status,
+                qmi_error,
+                registration,
+                technology,
+                2,
+                ErrorCode.IMSA_PRE_DOMAIN,
+                ErrorCode.IMSA_PRE_TUPLE,
+            )
+            if not success:
                 counts["imsa_query_failures"] += 1
-            elif registration > 2 or technology > 3:
-                raise ReduceError("IMSA pre-socket enum is outside its domain")
             else:
                 counts["imsa_pre_samples"] += 1
-                counts["imsa_pre_registration_max"] = max(
-                    counts["imsa_pre_registration_max"], registration
-                )
+                if registration != UINT32_MAX:
+                    pre_registration_present = True
+                    counts["imsa_pre_registration_max"] = max(
+                        counts["imsa_pre_registration_max"], registration
+                    )
 
         tail = _marker_tail(line, b"imsa_registration attempt=")
         if tail is not None:
             match = IMSA_REG_RE.fullmatch(tail)
             if match is None:
-                raise ReduceError("malformed IMSA registration record")
+                raise ReduceError(ErrorCode.IMSA_REGISTRATION_SHAPE)
             attempt = int(match.group(1))
             status = int(match.group(2))
             qmi_error = int(match.group(3))
@@ -339,26 +424,35 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or attempt >= 16
                 or pending_voice_attempt is not None
             ):
-                raise ReduceError("IMSA registration attempts are not canonical")
+                raise ReduceError(ErrorCode.IMSA_REGISTRATION_ORDER)
             pre_closed = True
             final_started = True
             next_registration_attempt += 1
             pending_voice_attempt = attempt
-            if status != 0 or qmi_error != 0:
+            success = _imsa_response_success(
+                status,
+                qmi_error,
+                registration,
+                technology,
+                2,
+                ErrorCode.IMSA_REGISTRATION_DOMAIN,
+                ErrorCode.IMSA_REGISTRATION_TUPLE,
+            )
+            if not success:
                 counts["imsa_query_failures"] += 1
-            elif registration > 2 or technology > 3:
-                raise ReduceError("IMSA registration enum is outside its domain")
             else:
                 counts["imsa_registration_samples"] += 1
-                counts["imsa_registration_max"] = max(
-                    counts["imsa_registration_max"], registration
-                )
+                if registration != UINT32_MAX:
+                    final_registration_present = True
+                    counts["imsa_registration_max"] = max(
+                        counts["imsa_registration_max"], registration
+                    )
 
         tail = _marker_tail(line, b"imsa_voice attempt=")
         if tail is not None:
             match = IMSA_VOICE_RE.fullmatch(tail)
             if match is None:
-                raise ReduceError("malformed IMSA voice record")
+                raise ReduceError(ErrorCode.IMSA_VOICE_SHAPE)
             attempt = int(match.group(1))
             status = int(match.group(2))
             qmi_error = int(match.group(3))
@@ -369,13 +463,20 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or pending_voice_attempt != attempt
                 or attempt >= 16
             ):
-                raise ReduceError("IMSA voice attempts are not canonical")
+                raise ReduceError(ErrorCode.IMSA_VOICE_ORDER)
             next_voice_attempt += 1
             pending_voice_attempt = None
-            if status != 0 or qmi_error != 0:
+            success = _imsa_response_success(
+                status,
+                qmi_error,
+                service,
+                technology,
+                2,
+                ErrorCode.IMSA_VOICE_DOMAIN,
+                ErrorCode.IMSA_VOICE_TUPLE,
+            )
+            if not success:
                 counts["imsa_query_failures"] += 1
-            elif service > 2 or technology > 3:
-                raise ReduceError("IMSA voice enum is outside its domain")
             else:
                 counts["imsa_voice_samples"] += 1
                 if service == 2 and technology == 1:
@@ -388,7 +489,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or final_terminal_seen
                 or stripped not in {IMSA_READY, IMSA_TIMEOUT}
             ):
-                raise ReduceError("IMSA terminal marker is malformed or reordered")
+                raise ReduceError(ErrorCode.IMSA_TERMINAL_CONTRACT)
             final_terminal_seen = True
             if stripped == IMSA_READY:
                 counts["imsa_ready"] = 1
@@ -405,7 +506,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or int(match.group(1)) != next_dfs_query
                 or next_dfs_query >= 8
             ):
-                raise ReduceError("DFS socket query batches are malformed or reordered")
+                raise ReduceError(ErrorCode.DFS_SOCKET_CONTRACT)
             pre_closed = True
             next_dfs_query += 1
             counts["dfs_socket_query_batches"] += 1
@@ -414,7 +515,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
             counts["voice_dial_records"] += 1
         if line.startswith(b"voice_dial result=compile-time-disabled"):
             if stripped != VOICE_DIAL_DISABLED or counts["voice_dial_disabled_records"]:
-                raise ReduceError("disabled dial marker is malformed or duplicated")
+                raise ReduceError(ErrorCode.DIAL_DISABLED_CONTRACT)
             counts["voice_dial_disabled_records"] = 1
 
         tail = _marker_tail(line, b"qmi_call_done ")
@@ -426,9 +527,9 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 (b"android_stack=false", b"target=attended-peer"),
             )
             if fields is None:
-                raise ReduceError("native call completion record is malformed")
+                raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             if not cellular_done_seen or call_done_seen or not final_terminal_seen:
-                raise ReduceError("native call completion record is reordered")
+                raise ReduceError(ErrorCode.CALL_DONE_ORDER)
             call_done_seen = True
             counts["qmi_call_done"] = 1
             if all(fields[key] == 0 for key in IMS_UPSTREAM_KEYS):
@@ -457,9 +558,9 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 QMI_CELLULAR_DONE_KEYS,
             )
             if fields is None:
-                raise ReduceError("native cellular completion record is malformed")
+                raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
             if cellular_done_seen or call_done_seen or not final_terminal_seen:
-                raise ReduceError("native cellular completion record is reordered")
+                raise ReduceError(ErrorCode.CELLULAR_DONE_ORDER)
             cellular_done_seen = True
             counts["qmi_cellular_done"] = 1
             if fields["dsd_primary"] == 0 and fields["dsd_secondary"] == 0:
@@ -470,13 +571,17 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or not call_done_seen
                 or counts["payload_done"]
             ):
-                raise ReduceError("payload completion marker is malformed or reordered")
+                raise ReduceError(ErrorCode.PAYLOAD_DONE_CONTRACT)
             counts["payload_done"] = 1
         if line.startswith(b"EXPOSE payload event=payload_fail_fast_stop"):
             counts["payload_fail_fast"] += 1
 
     if pending_voice_attempt is not None:
-        raise ReduceError("IMSA registration record lacks its paired voice record")
+        raise ReduceError(ErrorCode.IMSA_PAIR_EOF)
+    if counts["imsa_pre_samples"] and not pre_registration_present:
+        raise ReduceError(ErrorCode.IMSA_PRE_NO_REGISTRATION)
+    if counts["imsa_registration_samples"] and not final_registration_present:
+        raise ReduceError(ErrorCode.IMSA_REGISTRATION_NO_STATUS)
     counts["dfs_policy_success_steps"] = dfs_phase_index
     return "".join(
         f"{name}={counts[name]}\n" for name in OUTPUT_ORDER
@@ -488,8 +593,23 @@ def main() -> int:
         sys.stdout.buffer.write(reduce_stream(sys.stdin.buffer))
         sys.stdout.buffer.flush()
         return 0
-    except (OSError, ReduceError):
-        print("native IMS diagnostic reduction failed", file=sys.stderr)
+    except ReduceError as error:
+        print(
+            f"native IMS diagnostic reduction failed code={error.code.value}",
+            file=sys.stderr,
+        )
+        return 1
+    except OSError:
+        print(
+            f"native IMS diagnostic reduction failed code={ErrorCode.IO.value}",
+            file=sys.stderr,
+        )
+        return 1
+    except Exception:
+        print(
+            f"native IMS diagnostic reduction failed code={ErrorCode.INTERNAL.value}",
+            file=sys.stderr,
+        )
         return 1
 
 
