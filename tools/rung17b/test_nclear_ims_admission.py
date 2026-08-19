@@ -263,7 +263,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 document["host_reduction"],
                 {
                     "bootstrap_nas_primary_projection":
-                        "first-required-substep-qmi-error-class-closed-v2",
+                        "first-required-substep-qmi-error-class-detail-closed-v3",
                     "producer_wire_delta": 0,
                     "raw_retention": "forbidden",
                 },
@@ -412,7 +412,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_host_reduction_is_exact_and_v13_rejects_old_schemas(self) -> None:
+    def test_host_reduction_is_exact_and_v14_rejects_old_schemas(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
@@ -457,6 +457,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("raw-retention-enabled", lambda document: document[
                     "host_reduction"
                 ].__setitem__("raw_retention", "allowed")),
+                ("v13", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v13"
+                )),
                 ("v12", lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v12"
                 )),

@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v13"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v14"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -38,7 +38,7 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#17b-phone-call — schema v13 preserves the common image-safety
+# @ref LLP 0157#17b-phone-call — schema v14 preserves the common image-safety
 # schedule while separately binding the host-only NAS failure projection used
 # to interpret the paired-vs-quiet observation.
 STRATEGIES = {
@@ -57,7 +57,7 @@ STRATEGIES = {
 }
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
-        "first-required-substep-qmi-error-class-closed-v2"
+        "first-required-substep-qmi-error-class-detail-closed-v3"
     ),
     "producer_wire_delta": 0,
     "raw_retention": "forbidden",

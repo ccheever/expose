@@ -2221,6 +2221,51 @@ bootstrap waiver. Run only the re-admitted paired Image 141. A closed
 producer/image experiment that treats this configuration step as
 non-gating; no v13 outcome directly authorizes the quiet arm.
 
+The clean host-v13 source commit is
+`f224900666b175cca6bc065095aa663c5d1a92a3`. Its immutable paired capsule is
+`/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-141-v13-nas-qmi-class`,
+with canonical admission SHA-256
+`59dcc78cd72079d7ce1aa33666558db7e47c09fea19d6ca1bd8514e7f709c3a4`.
+Independent stable-file, canonical-admission, mutual-schema-rejection, and
+exhaustive 65,535-value projection audits passed. Its nine image roles remain
+byte-identical to v12; the runner, reducer, admission tool, and derived JSON
+are the only admitted deltas.
+
+The sole v13 paired run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-141-v13-nas-qmi-class/runs/20260819T132159Z.nclear-ims.SyHUwo`.
+Its launch receipt, closed reducer status, failure receipt, and durable
+`LATEST_FAILURE` pointer have SHA-256 values
+`553fbb1971886902fb649cb38cf6534cf146470bbe4f75af0a077f581993c30e`,
+`2e6aecf4dbac6eb2ec8ac52f6a84463e47af6acc039ba2121e3aa359c1ac1d14`,
+`cce3f452b1dd612a84f8c2953fbd906a3700ad90ab4ecf8b428316e6f3a26998`,
+and `db9f0db437310b1936ca44edc9db3558c6f21e857467a98455c8d296735c9383`.
+The exact closed result retains
+`nas_primary_failure_phase=system-info
+nas_primary_failure_outcome=response-status-1
+nas_primary_failure_qmi_error_class=request-invalid`. This excludes the v13
+`no-effect`, `unsupported-command`, `state-unavailable`, and `other` classes,
+but intentionally identifies only the closed set of public QMI errors 1, 17,
+19, 45, 48, or 70. It does not yet distinguish malformed message, missing or
+oversized argument, invalid data format, invalid argument, or invalid
+operation. It again stopped before the final-window origin with zero slots,
+WDS drains, and final IMSA requests, so it is not a paired-arm result and
+does not authorize Image 142. The receipt records closed reducer-primary
+failure, ACM status 13 only as auxiliary evidence, no dial credit, and
+stock restoration proved against the admitted stock-kernel digest. Another
+unchanged v13 run is not permitted.
+
+Admission v14 keeps the same five-class field and changes only the host
+projection contract to
+`first-required-substep-qmi-error-class-detail-closed-v3`. Exactly when the
+class is `request-invalid`, it appends one closed detail token:
+`malformed-message`, `missing-argument`, `argument-too-long`,
+`invalid-data-format`, `invalid-argument`, or `invalid-operation`, mapping to
+public QMI errors 1, 17, 19, 45, 48, and 70 respectively. The detail is
+forbidden for every other class and outcome; no number, response byte, errno,
+or endpoint is retained. As with v12 and v13, this changes only runner,
+reducer, admission-tool, and derived admission bytes around the exact same
+Image-141 boot. Run the paired wrapper only; Image 142 remains withheld.
+
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM
 verbose reasons: PDP inactivity to `pdn-inactivity-timer`; ESM/PDP establish

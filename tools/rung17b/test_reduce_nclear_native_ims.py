@@ -16,6 +16,7 @@ from tools.rung17b.reduce_nclear_native_ims import HOST_REDUCTION_CONTRACT
 from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_class
+from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_detail
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream
 
 
@@ -230,8 +231,8 @@ def nas_result(
 
 def nas_bootstrap_lines(
     *,
-    primary_bind: str = "success",
-    secondary_bind: str = "success",
+    primary_bind: str | tuple[str, int] = "success",
+    secondary_bind: str | tuple[str, int] = "success",
     primary_failures: dict[str, str | tuple[str, int]] | None = None,
     secondary_failures: dict[str, str | tuple[str, int]] | None = None,
 ) -> list[bytes]:
@@ -2985,12 +2986,17 @@ class NativeImsReducerTest(unittest.TestCase):
         with self.assertRaises(ContinuityError):
             reduce_stream(BytesIO(legacy_clean_drain))
 
-    def test_v13_nas_primary_required_failure_projection_matrix(self) -> None:
-        outcomes = {
-            "transport": ("transport-failed", None),
-            "status-1": ("response-status-1", "other"),
-            "status-minus-1": ("response-status-minus-1", None),
-        }
+    def test_v14_nas_primary_required_failure_projection_matrix(self) -> None:
+        outcomes = (
+            ("transport", "transport-failed", None, None),
+            (
+                ("status-1", 1),
+                "response-status-1",
+                "request-invalid",
+                "malformed-message",
+            ),
+            ("status-minus-1", "response-status-minus-1", None, None),
+        )
 
         def assert_projection(
             strategy: str,
@@ -2998,6 +3004,7 @@ class NativeImsReducerTest(unittest.TestCase):
             phase: str,
             outcome: str,
             qmi_error_class: str | None = None,
+            qmi_error_detail: str | None = None,
         ) -> None:
             source = b"\n".join(
                 (
@@ -3025,6 +3032,11 @@ class NativeImsReducerTest(unittest.TestCase):
                     " nas_primary_failure_qmi_error_class="
                     f"{qmi_error_class}"
                 )
+            if qmi_error_detail is not None:
+                suffix += (
+                    " nas_primary_failure_qmi_error_detail="
+                    f"{qmi_error_detail}"
+                )
             self.assertTrue(raised.exception.detail.endswith(suffix))
             for forbidden in (
                 " errno=",
@@ -3043,10 +3055,12 @@ class NativeImsReducerTest(unittest.TestCase):
                     "bind-open",
                     "lookup-failed",
                 )
-            for producer_outcome, (
+            for (
+                producer_outcome,
                 projected_outcome,
                 qmi_error_class,
-            ) in outcomes.items():
+                qmi_error_detail,
+            ) in outcomes:
                 with self.subTest(
                     strategy=strategy,
                     phase="bind",
@@ -3058,14 +3072,17 @@ class NativeImsReducerTest(unittest.TestCase):
                         "bind",
                         projected_outcome,
                         qmi_error_class,
+                        qmi_error_detail,
                     )
             for domain, _message, phase, required in NAS_FULL_REQUESTS:
                 if not required or phase is None:
                     continue
-                for producer_outcome, (
+                for (
+                    producer_outcome,
                     projected_outcome,
                     qmi_error_class,
-                ) in outcomes.items():
+                    qmi_error_detail,
+                ) in outcomes:
                     with self.subTest(
                         strategy=strategy,
                         phase=phase,
@@ -3079,12 +3096,23 @@ class NativeImsReducerTest(unittest.TestCase):
                             phase,
                             projected_outcome,
                             qmi_error_class,
+                            qmi_error_detail,
                         )
 
-    def test_v13_nas_qmi_error_class_is_exhaustive_over_nonzero_u16(self) -> None:
+    def test_v14_nas_qmi_error_projection_is_exhaustive_over_nonzero_u16(
+        self,
+    ) -> None:
         no_effect = {26}
         unsupported_command = {25, 71, 94}
-        request_invalid = {1, 17, 19, 45, 48, 70}
+        request_invalid_details = {
+            1: "malformed-message",
+            17: "missing-argument",
+            19: "argument-too-long",
+            45: "invalid-data-format",
+            48: "invalid-argument",
+            70: "invalid-operation",
+        }
+        request_invalid = set(request_invalid_details)
         state_unavailable = {
             23,
             52,
@@ -3126,6 +3154,17 @@ class NativeImsReducerTest(unittest.TestCase):
                     f"QMI error {qmi_error} classified as {actual}, "
                     f"expected {expected}"
                 )
+            expected_detail = request_invalid_details.get(qmi_error)
+            actual_detail = _nas_qmi_error_detail(qmi_error)
+            if actual_detail != expected_detail:
+                self.fail(
+                    f"QMI error {qmi_error} detailed as {actual_detail}, "
+                    f"expected {expected_detail}"
+                )
+            self.assertEqual(
+                actual_detail is not None,
+                actual == "request-invalid",
+            )
         boundary_expectations = {
             1: "request-invalid",
             2: "other",
@@ -3175,17 +3214,26 @@ class NativeImsReducerTest(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
                     _nas_qmi_error_class(invalid)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    _nas_qmi_error_detail(invalid)  # type: ignore[arg-type]
 
-    def test_v13_nas_qmi_error_classes_reach_both_strategies(self) -> None:
-        classes = (
-            (26, "no-effect"),
-            (25, "unsupported-command"),
-            (1, "request-invalid"),
-            (23, "state-unavailable"),
-            (42, "other"),
+    def test_v14_nas_qmi_error_projection_reaches_both_strategies(
+        self,
+    ) -> None:
+        projections = (
+            (26, "no-effect", None),
+            (25, "unsupported-command", None),
+            (1, "request-invalid", "malformed-message"),
+            (17, "request-invalid", "missing-argument"),
+            (19, "request-invalid", "argument-too-long"),
+            (45, "request-invalid", "invalid-data-format"),
+            (48, "request-invalid", "invalid-argument"),
+            (70, "request-invalid", "invalid-operation"),
+            (23, "state-unavailable", None),
+            (42, "other", None),
         )
         for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
-            for qmi_error, expected_class in classes:
+            for qmi_error, expected_class, expected_detail in projections:
                 with self.subTest(
                     strategy=strategy,
                     qmi_error=qmi_error,
@@ -3220,14 +3268,23 @@ class NativeImsReducerTest(unittest.TestCase):
                             "nas_primary_failure_outcome=response-status-1 "
                             "nas_primary_failure_qmi_error_class="
                             f"{expected_class}"
+                            + (
+                                " nas_primary_failure_qmi_error_detail="
+                                f"{expected_detail}"
+                                if expected_detail is not None
+                                else ""
+                            )
                         )
                     )
 
-    def test_v13_nas_qmi_error_class_suffix_grammar_is_closed(self) -> None:
+    def test_v14_nas_qmi_error_class_detail_suffix_grammar_is_closed(
+        self,
+    ) -> None:
         def projected_error(
             outcome: str,
             qmi_error_class: str | None,
             phase: str = "system-info",
+            qmi_error_detail: str | None = None,
         ) -> FinalObservationError:
             return FinalObservationError(
                 PAIRED_STRATEGY,
@@ -3245,12 +3302,12 @@ class NativeImsReducerTest(unittest.TestCase):
                 phase,
                 outcome,
                 qmi_error_class,
+                qmi_error_detail,
             )
 
         for qmi_error_class in (
             "no-effect",
             "unsupported-command",
-            "request-invalid",
             "state-unavailable",
             "other",
         ):
@@ -3262,6 +3319,68 @@ class NativeImsReducerTest(unittest.TestCase):
                     f"{qmi_error_class}"
                 )
             )
+            self.assertNotIn(
+                "nas_primary_failure_qmi_error_detail=", error.detail
+            )
+
+        request_invalid_details = (
+            "malformed-message",
+            "missing-argument",
+            "argument-too-long",
+            "invalid-data-format",
+            "invalid-argument",
+            "invalid-operation",
+        )
+        for qmi_error_detail in request_invalid_details:
+            with self.subTest(qmi_error_detail=qmi_error_detail):
+                error = projected_error(
+                    "response-status-1",
+                    "request-invalid",
+                    qmi_error_detail=qmi_error_detail,
+                )
+                self.assertTrue(
+                    error.detail.endswith(
+                        "nas_primary_failure_outcome=response-status-1 "
+                        "nas_primary_failure_qmi_error_class=request-invalid "
+                        "nas_primary_failure_qmi_error_detail="
+                        f"{qmi_error_detail}"
+                    )
+                )
+                self.assertEqual(
+                    error.detail.count(
+                        "nas_primary_failure_qmi_error_detail="
+                    ),
+                    1,
+                )
+
+        with self.assertRaises(TypeError):
+            projected_error("response-status-1", "request-invalid")
+        for invalid_detail in ("", "unknown", "invalid_operation"):
+            with self.subTest(invalid_detail=invalid_detail):
+                with self.assertRaises(TypeError):
+                    projected_error(
+                        "response-status-1",
+                        "request-invalid",
+                        qmi_error_detail=invalid_detail,
+                    )
+
+        for qmi_error_class in (
+            "no-effect",
+            "unsupported-command",
+            "state-unavailable",
+            "other",
+        ):
+            for qmi_error_detail in request_invalid_details:
+                with self.subTest(
+                    qmi_error_class=qmi_error_class,
+                    qmi_error_detail=qmi_error_detail,
+                ):
+                    with self.assertRaises(TypeError):
+                        projected_error(
+                            "response-status-1",
+                            qmi_error_class,
+                            qmi_error_detail=qmi_error_detail,
+                        )
 
         for outcome, phase in (
             ("lookup-failed", "bind-open"),
@@ -3284,6 +3403,20 @@ class NativeImsReducerTest(unittest.TestCase):
                 ):
                     with self.assertRaises(TypeError):
                         projected_error(outcome, qmi_error_class, phase)
+            with self.assertRaises(TypeError):
+                projected_error(
+                    outcome,
+                    None,
+                    phase,
+                    "malformed-message",
+                )
+            with self.assertRaises(TypeError):
+                projected_error(
+                    outcome,
+                    "request-invalid",
+                    phase,
+                    "malformed-message",
+                )
 
         for invalid_class in (
             None,
@@ -3296,26 +3429,36 @@ class NativeImsReducerTest(unittest.TestCase):
                 with self.assertRaises(TypeError):
                     projected_error("response-status-1", invalid_class)
 
-        with self.assertRaises(TypeError):
-            FinalObservationError(
-                PAIRED_STRATEGY,
-                -1,
-                "entry",
-                "prerequisite",
-                "bootstrap-init-syshealth",
-                1,
-                0,
-                0,
-                0,
-                0,
-                0,
-                "absent",
-                None,
-                None,
-                "other",
-            )
+        for qmi_error_class, qmi_error_detail in (
+            ("other", None),
+            (None, "malformed-message"),
+            ("request-invalid", "malformed-message"),
+        ):
+            with self.subTest(
+                non_primary_class=qmi_error_class,
+                non_primary_detail=qmi_error_detail,
+            ):
+                with self.assertRaises(TypeError):
+                    FinalObservationError(
+                        PAIRED_STRATEGY,
+                        -1,
+                        "entry",
+                        "prerequisite",
+                        "bootstrap-init-syshealth",
+                        1,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        "absent",
+                        None,
+                        None,
+                        qmi_error_class,
+                        qmi_error_detail,
+                    )
 
-    def test_v13_nas_primary_first_required_failure_ignores_optionals(self) -> None:
+    def test_v14_nas_primary_first_required_failure_ignores_optionals(self) -> None:
         marker = nas_prerequisite_marker(PAIRED_STRATEGY)
         multiple = nas_bootstrap_lines(
             primary_failures={
@@ -3410,7 +3553,7 @@ class NativeImsReducerTest(unittest.TestCase):
                         )
                     )
 
-    def test_v13_nas_primary_order_and_join_fail_closed(self) -> None:
+    def test_v14_nas_primary_order_and_join_fail_closed(self) -> None:
         marker = nas_prerequisite_marker(PAIRED_STRATEGY)
         valid_failure = nas_bootstrap_lines(
             primary_failures={"nas-serving": "status-1"}
@@ -3603,7 +3746,7 @@ class NativeImsReducerTest(unittest.TestCase):
             )
         self.assertNotIn("nas_primary_failure_", earlier.exception.detail)
 
-    def test_v13_nas_primary_numeric_and_shape_inputs_fail_closed(self) -> None:
+    def test_v14_nas_primary_numeric_and_shape_inputs_fail_closed(self) -> None:
         invalid_bind_results = (
             b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=+1",
             b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=-0",
@@ -3665,7 +3808,7 @@ class NativeImsReducerTest(unittest.TestCase):
             ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
         )
 
-    def test_v13_host_contract_requires_nas_on_every_terminal_path(self) -> None:
+    def test_v14_host_contract_requires_nas_on_every_terminal_path(self) -> None:
         partial = [
             b"bootstrap_nas subscription=0 full=0",
             nas_result("nas-bind", "0045"),
@@ -3894,11 +4037,11 @@ class NativeImsReducerTest(unittest.TestCase):
                     HOST_REDUCTION_CONTRACT,
                 )
 
-    def test_v13_nas_projection_cli_is_closed_and_private(self) -> None:
+    def test_v14_nas_projection_cli_is_closed_and_private(self) -> None:
         secret = b"2025550123"
         endpoint = b"qmi_service service=3 node=4294967295 port=65535"
         nas_lines = nas_bootstrap_lines(
-            primary_failures={"nas-system-info": "status-minus-1"}
+            primary_failures={"nas-system-info": ("status-1", 48)}
         )
         interleaved: list[bytes] = []
         for line in nas_lines:
@@ -3930,7 +4073,9 @@ class NativeImsReducerTest(unittest.TestCase):
             result.stderr.endswith(
                 b"final_age_3s_bucket=absent "
                 b"nas_primary_failure_phase=system-info "
-                b"nas_primary_failure_outcome=response-status-minus-1\n"
+                b"nas_primary_failure_outcome=response-status-1 "
+                b"nas_primary_failure_qmi_error_class=request-invalid "
+                b"nas_primary_failure_qmi_error_detail=invalid-argument\n"
             )
         )
         for forbidden in (
@@ -4054,10 +4199,10 @@ class NativeImsReducerTest(unittest.TestCase):
                 )
                 self.assertNotIn(b"private-secret", invalid_experiment.stderr)
 
-    def test_v13_cli_requires_experiment_strategy_and_host_contract(self) -> None:
+    def test_v14_cli_requires_experiment_strategy_and_host_contract(self) -> None:
         self.assertEqual(
             HOST_REDUCTION_CONTRACT,
-            "first-required-substep-qmi-error-class-closed-v2",
+            "first-required-substep-qmi-error-class-detail-closed-v3",
         )
         failures = (
             ((FINAL_EXPERIMENT,), ErrorCode.EXPERIMENT_CONTRACT),
@@ -4083,6 +4228,14 @@ class NativeImsReducerTest(unittest.TestCase):
             ),
             (
                 (FINAL_EXPERIMENT, PAIRED_STRATEGY, "extra-secret"),
+                ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+            ),
+            (
+                (
+                    FINAL_EXPERIMENT,
+                    PAIRED_STRATEGY,
+                    "first-required-substep-qmi-error-class-closed-v2",
+                ),
                 ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
             ),
             (

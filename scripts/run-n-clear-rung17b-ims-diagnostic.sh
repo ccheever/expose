@@ -43,7 +43,7 @@ EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-pos
 # delta and its prerequisite/child-status evidence contracts in every launch,
 # failure receipt, reducer invocation, and result.
 EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
-HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-closed-v2"
+HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v3"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -389,7 +389,10 @@ NAS_PRIMARY_FAILURE_SUFFIX = re.compile(
     rb"query-7e|query-7c) nas_primary_failure_outcome=(?:(?:lookup-failed|"
     rb"transport-failed|response-status-minus-1)|response-status-1 "
     rb"nas_primary_failure_qmi_error_class=(?:no-effect|unsupported-command|"
-    rb"request-invalid|state-unavailable|other))\n\Z"
+    rb"state-unavailable|other|request-invalid "
+    rb"nas_primary_failure_qmi_error_detail=(?:malformed-message|"
+    rb"missing-argument|argument-too-long|invalid-data-format|invalid-argument|"
+    rb"invalid-operation)))\n\Z"
 )
 
 def closed_reducer_status(value):
@@ -410,6 +413,12 @@ def closed_reducer_status(value):
                 b" nas_primary_failure_phase=",
                 b" nas_primary_failure_outcome=",
                 b" nas_primary_failure_qmi_error_class=",
+            ],
+            [
+                b" nas_primary_failure_phase=",
+                b" nas_primary_failure_outcome=",
+                b" nas_primary_failure_qmi_error_class=",
+                b" nas_primary_failure_qmi_error_detail=",
             ],
         )
         and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
@@ -997,7 +1006,7 @@ try:
             "experiment", "files", "host_reduction", "safety", "schema",
             "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v13":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v14":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
@@ -1013,7 +1022,7 @@ try:
     if (
         document["host_reduction"] != {
             "bootstrap_nas_primary_projection":
-                "first-required-substep-qmi-error-class-closed-v2",
+                "first-required-substep-qmi-error-class-detail-closed-v3",
             "producer_wire_delta": 0,
             "raw_retention": "forbidden",
         }
@@ -1205,7 +1214,10 @@ NAS_PRIMARY_FAILURE_SUFFIX = re.compile(
     rb"query-7e|query-7c) nas_primary_failure_outcome=(?:(?:lookup-failed|"
     rb"transport-failed|response-status-minus-1)|response-status-1 "
     rb"nas_primary_failure_qmi_error_class=(?:no-effect|unsupported-command|"
-    rb"request-invalid|state-unavailable|other))\n\Z"
+    rb"state-unavailable|other|request-invalid "
+    rb"nas_primary_failure_qmi_error_detail=(?:malformed-message|"
+    rb"missing-argument|argument-too-long|invalid-data-format|invalid-argument|"
+    rb"invalid-operation)))\n\Z"
 )
 
 def closed_reducer_status(value):
@@ -1226,6 +1238,12 @@ def closed_reducer_status(value):
                 b" nas_primary_failure_phase=",
                 b" nas_primary_failure_outcome=",
                 b" nas_primary_failure_qmi_error_class=",
+            ],
+            [
+                b" nas_primary_failure_phase=",
+                b" nas_primary_failure_outcome=",
+                b" nas_primary_failure_qmi_error_class=",
+                b" nas_primary_failure_qmi_error_detail=",
             ],
         )
         and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None

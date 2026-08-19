@@ -1017,7 +1017,8 @@ int main(void) {
             text,
         )
         self.assertIn(
-            'HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-closed-v2"',
+            'HOST_REDUCTION_CONTRACT="'
+            'first-required-substep-qmi-error-class-detail-closed-v3"',
             text,
         )
         self.assertIn(
@@ -1041,14 +1042,15 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v13", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v14", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v13", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v12", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v11", text)
         self.assertIn('"producer_wire_delta": 0', text)
         self.assertIn('"raw_retention": "forbidden"', text)
         self.assertIn(
             '"bootstrap_nas_primary_projection":\n                '
-            '"first-required-substep-qmi-error-class-closed-v2"',
+            '"first-required-substep-qmi-error-class-detail-closed-v3"',
             text,
         )
         self.assertIn('[ "${#admission_lines[@]}" -eq 5 ]', text)
@@ -2493,8 +2495,11 @@ cleanup
             "lookup-failed", "transport-failed", "response-status-minus-1",
         )
         qmi_error_classes = (
-            "no-effect", "unsupported-command", "request-invalid",
-            "state-unavailable", "other",
+            "no-effect", "unsupported-command", "state-unavailable", "other",
+        )
+        qmi_error_details = (
+            "malformed-message", "missing-argument", "argument-too-long",
+            "invalid-data-format", "invalid-argument", "invalid-operation",
         )
 
         for phase in phases:
@@ -2506,6 +2511,26 @@ cleanup
                         + f"nas_primary_failure_outcome={outcome}\n".encode(
                             "ascii"
                         )
+                    )
+                    self.assertTrue(runtime(payload))
+                    self.assertTrue(publisher(payload))
+
+            for qmi_error_detail in qmi_error_details:
+                with self.subTest(
+                    phase=phase,
+                    outcome="response-status-1",
+                    qmi_error_class="request-invalid",
+                    qmi_error_detail=qmi_error_detail,
+                ):
+                    payload = (
+                        base
+                        + f" nas_primary_failure_phase={phase} ".encode("ascii")
+                        + b"nas_primary_failure_outcome=response-status-1 "
+                        + b"nas_primary_failure_qmi_error_class=request-invalid "
+                        + (
+                            "nas_primary_failure_qmi_error_detail="
+                            f"{qmi_error_detail}\n"
+                        ).encode("ascii")
                     )
                     self.assertTrue(runtime(payload))
                     self.assertTrue(publisher(payload))
@@ -2546,18 +2571,48 @@ cleanup
             base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_outcome=response-status-1\n",
             base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_class=request-invalid\n",
+            base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_outcome=lookup-failed "
             b"nas_primary_failure_qmi_error_class=unsupported-command\n",
             base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed "
+            b"nas_primary_failure_qmi_error_detail=invalid-argument\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed "
+            b"nas_primary_failure_qmi_error_class=request-invalid "
+            b"nas_primary_failure_qmi_error_detail=invalid-argument\n",
+            base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_outcome=response-status-1 "
             b"nas_primary_failure_qmi_error_class=unknown\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_detail=invalid-argument\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_class=request-invalid "
+            b"nas_primary_failure_qmi_error_detail=unknown\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_class=other "
+            b"nas_primary_failure_qmi_error_detail=invalid-argument\n",
             base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_qmi_error_class=unsupported-command "
             b"nas_primary_failure_outcome=response-status-1\n",
             base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_detail=invalid-argument "
+            b"nas_primary_failure_qmi_error_class=request-invalid\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
             b"nas_primary_failure_qmi_error_class=unsupported-command "
             b"nas_primary_failure_qmi_error_class=other\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_class=request-invalid "
+            b"nas_primary_failure_qmi_error_detail=invalid-argument "
+            b"nas_primary_failure_qmi_error_detail=invalid-operation\n",
             valid.rstrip(b"\n") + b" extra=1\n",
             valid + b"native IMS diagnostic reduction failed code=io\n",
             base + b" nas_primary_failure_phase=bind-open "
@@ -3053,6 +3108,13 @@ cleanup
 
             original_admission = admission_path.read_bytes()
             admission_mutations = (
+                (
+                    "v13",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v13",
+                    ),
+                ),
                 (
                     "v12",
                     lambda document: document.__setitem__(
