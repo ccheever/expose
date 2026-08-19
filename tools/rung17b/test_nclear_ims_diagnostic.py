@@ -365,6 +365,117 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "expose_qmi_wds_passive_connect_wait_started(boundary)", source
         )
 
+    def test_fixed_final_window_is_cadence_matched_and_no_dial(self) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        wire = QMI_WDS_WIRE.read_text(encoding="utf-8")
+        function_start = source.index(
+            "static int run_imsa_fixed_final_observation("
+        )
+        function_end = source.index(
+            "\n}\n#endif\n#endif\n\n"
+            "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED",
+            function_start,
+        ) + 2
+        function = source[function_start:function_end]
+
+        for constant in (
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS 16u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOT_MS 3000u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_SUBSLOT_MS 1000u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_REQUEST_DEADLINE_MS 900u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_MAX_LATE_MS 100u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_WINDOW_MS 48000u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_WDS_DRAINS 33u",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE 3",
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE 4",
+        ):
+            self.assertIn(constant, wire)
+
+        entry_drain = function.index(
+            "drain_final_observation_wds(ims_wds_client, observation, strategy,\n"
+            "            -1, EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY"
+        )
+        origin = function.index("origin_ms = monotonic_milliseconds();")
+        entry_marker = function.index(
+            'printf("ims_final_observation phase=entry strategy=%s'
+        )
+        self.assertLess(entry_drain, origin)
+        self.assertLess(origin, entry_marker)
+        self.assertIn(
+            "for (slot = 0u; slot < "
+            "EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS; slot++)",
+            function,
+        )
+        self.assertIn("if (slot != 0u)", function)
+        self.assertIn(
+            "wds_drains != EXPOSE_QMI_WDS_FINAL_OBSERVATION_WDS_DRAINS",
+            function,
+        )
+        self.assertIn(
+            "slots_completed != EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS",
+            function,
+        )
+        self.assertIn(
+            "ims_wds_client->transaction != initial_wds_transaction",
+            function,
+        )
+        self.assertIn("expected_imsa_delta = 32u", function)
+        self.assertIn("expected_imsa_delta = 0u", function)
+        self.assertEqual(function.count("qmi_request_observed_until("), 2)
+        self.assertNotIn("sendto(", function)
+        self.assertNotIn("transaction++", function)
+
+        for request in (
+            "qmi_request_observed_until(imsa_client, 0x0020",
+            "qmi_request_observed_until(imsa_client, 0x0021",
+        ):
+            request_position = function.index(request)
+            quiet_guard = function.rfind(
+                "#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET",
+                0,
+                request_position,
+            )
+            quiet_guard_end = function.index("#endif", request_position)
+            self.assertGreaterEqual(quiet_guard, 0)
+            self.assertGreater(quiet_guard_end, request_position)
+
+        self.assertEqual(
+            function.count(
+                'printf("ims_final_observation phase=slot strategy=%s'
+            ),
+            2,
+        )
+        self.assertIn("boundary=slot-start", function)
+        self.assertIn("boundary=slot-post-subslots", function)
+        self.assertIn(
+            'printf("ims_final_observation phase=terminal strategy=%s '
+            'slot=16 boundary=window-end result=complete '
+            'final_window_status=0 completion_code=%d slots_completed=16 '
+            'wds_drains=33',
+            function,
+        )
+
+        main = source[source.index("int main(void)") :]
+        wds = main.index("run_wds()")
+        nas = main.index("query_nas()", wds)
+        fixed_window = main.index("run_imsa_fixed_final_observation(", nas)
+        call = main.index("run_public_test_call(", fixed_window)
+        self.assertLess(wds, nas)
+        self.assertLess(nas, fixed_window)
+        self.assertLess(fixed_window, call)
+        self.assertIn(
+            "imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE",
+            main[fixed_window:],
+        )
+        self.assertIn(
+            "imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE",
+            main[fixed_window:],
+        )
+        self.assertIn(
+            "voice_prerequisites_ok && imsa_status == 0 ?",
+            main[fixed_window:call],
+        )
+
     def test_passive_connection_observer_c_contract_executes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             binary = Path(temporary) / "test-qmi-wds-wire"
@@ -532,6 +643,8 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn("call_action=compile-time-disabled", text)
         self.assertIn("EXPECTED_ADMISSION_SHA256", text)
         self.assertIn("EXPECTED_STOCK_KERNEL_SHA256", text)
+        self.assertIn('EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"', text)
+        self.assertIn('echo "strategy=$EXPECTED_STRATEGY"', text)
         self.assertIn(
             'TEMP_BOOT=1\nTEMP_BOOT_WAS_ARMED=1\n'
             'adb_host -s "$SERIAL" reboot bootloader',
@@ -559,13 +672,13 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v8", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v9", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
         self.assertIn('[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ]', text)
         self.assertIn(
-            "schema=nclear-rung17b-ims-diagnostic-failure-v1", text
+            "schema=nclear-rung17b-ims-diagnostic-failure-v2", text
         )
         self.assertIn('f"primary_exit_status={primary_status}"', text)
         self.assertIn('f"final_exit_status={final_status}"', text)
@@ -615,7 +728,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         )
         ignore_signals = text.index("trap '' INT TERM HUP", final_proof)
         result_write = text.index(
-            'schema=nclear-rung17b-ims-diagnostic-result-v5', final_proof
+            'schema=nclear-rung17b-ims-diagnostic-result-v6', final_proof
         )
         final_fsync = text.index(
             'fsync_paths "$RUN_ROOT/runs" "$RUN_ROOT"', result_write
@@ -796,7 +909,8 @@ class NclearImsDiagnosticTest(unittest.TestCase):
                 f'RUNS_ROOT_ID="{runs_value.st_dev}:{runs_value.st_ino}"\n'
                 f'EVIDENCE_ROOT_ID="{evidence_value.st_dev}:{evidence_value.st_ino}"\n'
                 'STAMP="20260819T120000Z"\n'
-                'EXPECTED_EXPERIMENT="disabled-baseline"\n'
+                'EXPECTED_EXPERIMENT="ims-owner-passive-connected-sole-post-dfs-settings-read-only"\n'
+                'EXPECTED_STRATEGY="paired-imsa-16x3s"\n'
                 f"{assignments}\n"
                 f"{function}\n"
                 "persist_failure_receipt 7 7 true restored-and-proved\n"
@@ -826,6 +940,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
                 self.assertIn("final_exit_status=7\n", receipt)
                 self.assertIn("restore_required=true\n", receipt)
                 self.assertIn("stock_state=restored-and-proved\n", receipt)
+                self.assertIn("strategy=paired-imsa-16x3s\n", receipt)
                 self.assertIn(
                     "expected_stock_kernel_sha256=" + "b" * 64 + "\n",
                     receipt,
@@ -1296,9 +1411,22 @@ cleanup
             "imsa_pre_reverse_filter_attempts=60",
             "imsa_pre_reverse_filter_interval_us=1000000",
             "ims_wds_failure_recovery_window_ms=3000",
-            "ims_wds_disconnect_cause_projection=closed-v1",
+            "ims_wds_disconnect_cause_projection=closed-v2-cm",
             "ims_wds_bearer_age_bucket_ms=5000",
             "ims_wds_bearer_age_bucket_cap=24plus",
+            "ims_wds_final_age_bucket_ms=3000",
+            "ims_wds_final_age_bucket_cap=16plus",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1",
+            "RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY",
+            "ims_final_observation_strategy=",
+            "ims_final_observation_window_ms=48000",
+            "ims_final_observation_wds_drain_count=33",
+            "ims_final_observation_request_timeout_ms=900",
+            "ims_final_observation_max_lateness_ms=100",
+            "paired-imsa-16x3s",
+            "quiet-wds-rx-16x3s",
+            "the v9 IMS diagnostic forbids an unadmitted QMI trace patch",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
@@ -1656,7 +1784,8 @@ cleanup
                 {
                     "RUN_ROOT": str(stage),
                     "EXPECTED_ADMISSION_SHA256": admission_digest,
-                    "EXPECTED_EXPERIMENT": "disabled-baseline",
+                    "EXPECTED_EXPERIMENT": admission.EXPERIMENT,
+                    "EXPECTED_STRATEGY": fixture.strategy,
                 }
             )
             poison = root / "poison"

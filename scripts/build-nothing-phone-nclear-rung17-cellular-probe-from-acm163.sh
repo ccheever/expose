@@ -61,6 +61,7 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
+RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
 MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 N_CLEAR_SERIAL="00339362A001843"
 N_CLEAR_PRODUCT="FroggerPro"
@@ -162,6 +163,44 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
+# @ref LLP 0157#17b-phone-call — admission v9 compares only the paired-IMSA
+# window with its cadence-matched RX-only arm on one common sole-postDFS base.
+case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
+    ""|paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
+    *) die "RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY is invalid" ;;
+esac
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
+        die "the v9 IMS diagnostic requires the sole post-DFS owner schedule"
+    [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
+        die "the v9 IMS diagnostic rejects historical schedule selectors"
+    [ -n "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
+        die "the v9 IMS diagnostic requires a final-observation strategy"
+    [ -z "$QMI_TRACE_PATCH" ] ||
+        die "the v9 IMS diagnostic forbids an unadmitted QMI trace patch"
+else
+    [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
+        die "the final-observation strategy is valid only in IMS diagnostic mode"
+fi
+diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+diagnostic_final_registration_requests=0
+diagnostic_final_voice_requests=0
+diagnostic_final_imsa_status=0
+diagnostic_final_readiness=""
+case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
+    paired-imsa-16x3s)
+        diagnostic_final_registration_requests=16
+        diagnostic_final_voice_requests=16
+        diagnostic_final_imsa_status=3
+        diagnostic_final_readiness="performed"
+        ;;
+    quiet-wds-rx-16x3s)
+        diagnostic_final_imsa_status=4
+        diagnostic_final_readiness="not-observed"
+        ;;
+esac
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
         { [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ] ||
           [ -n "$RUNG17B_TARGET_MANIFEST" ]; }; then
@@ -439,6 +478,7 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1
         -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS=60
         -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -461,6 +501,12 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
+        )
+    fi
+    if [ "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" = \
+            "quiet-wds-rx-16x3s" ]; then
+        qmi_cellular_cppflags+=(
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
         )
     fi
 fi
@@ -569,48 +615,45 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "imsa_pre_reverse_filter_attempts=60"
         echo "imsa_pre_reverse_filter_interval_us=1000000"
         echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
+        echo "ims_final_observation_continue_after_ready=1"
+        echo "ims_final_observation_expected_imsa_status=$diagnostic_final_imsa_status"
+        echo "ims_final_observation_expected_status=0"
+        echo "ims_final_observation_imsa_registration_request_count=$diagnostic_final_registration_requests"
+        echo "ims_final_observation_imsa_voice_request_count=$diagnostic_final_voice_requests"
+        echo "ims_final_observation_ims_wds_request_delta=0"
+        echo "ims_final_observation_max_lateness_ms=100"
+        echo "ims_final_observation_readiness=$diagnostic_final_readiness"
+        echo "ims_final_observation_registration_deadline_offset_ms=1000"
+        echo "ims_final_observation_request_timeout_ms=900"
+        echo "ims_final_observation_schedule=absolute-monotonic-v1"
+        echo "ims_final_observation_slot_ms=3000"
+        echo "ims_final_observation_slots=16"
+        echo "ims_final_observation_strategy=$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY"
+        echo "ims_final_observation_subslot_ms=1000"
+        echo "ims_final_observation_voice_deadline_offset_ms=2000"
+        echo "ims_final_observation_wds_cutoff_offset_ms=48000"
+        echo "ims_final_observation_wds_drain_count=33"
+        echo "ims_final_observation_wds_post_subslots_offset_ms=2000"
+        echo "ims_final_observation_wds_slot_start_offset_ms=0"
+        echo "ims_final_observation_window_ms=48000"
         echo "ims_wds_failure_recovery_window_ms=3000"
-        echo "ims_wds_disconnect_cause_projection=closed-v1"
+        echo "ims_wds_disconnect_cause_projection=closed-v2-cm"
         echo "ims_wds_bearer_age_bucket_ms=5000"
         echo "ims_wds_bearer_age_bucket_cap=24plus"
+        echo "ims_wds_final_age_bucket_ms=3000"
+        echo "ims_wds_final_age_bucket_cap=16plus"
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
         echo "builtin_initramfs_topology_sha256=$INITRAMFS_TOPOLOGY_SHA256"
-        diagnostic_experiment="disabled-baseline"
         diagnostic_policy_settings_count=0
-        diagnostic_post_dfs_settings_count=0
-        diagnostic_status_request_count=1
-        diagnostic_connected_indication_count=0
-        diagnostic_immediate_settings_transaction=8
-        diagnostic_post_dfs_settings_transaction=0
+        diagnostic_post_dfs_settings_count=1
+        diagnostic_status_request_count=0
+        diagnostic_connected_indication_count=1
+        diagnostic_immediate_settings_transaction=0
+        diagnostic_post_dfs_settings_transaction=7
         diagnostic_total_settings_count=1
-        diagnostic_link_configuration_phase="immediate"
-        if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
-            diagnostic_experiment="all-settings-read-only"
-            diagnostic_policy_settings_count=1
-        elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ]; then
-            diagnostic_experiment="ims-owner-post-dfs-settings-read-only"
-            diagnostic_post_dfs_settings_count=1
-            diagnostic_post_dfs_settings_transaction=9
-            diagnostic_total_settings_count=2
-        elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" = "1" ]; then
-            diagnostic_experiment="ims-owner-passive-connected-post-dfs-settings-read-only"
-            diagnostic_post_dfs_settings_count=1
-            diagnostic_status_request_count=0
-            diagnostic_connected_indication_count=1
-            diagnostic_immediate_settings_transaction=7
-            diagnostic_post_dfs_settings_transaction=8
-            diagnostic_total_settings_count=2
-        elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ]; then
-            diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-settings-read-only"
-            diagnostic_post_dfs_settings_count=1
-            diagnostic_status_request_count=0
-            diagnostic_connected_indication_count=1
-            diagnostic_immediate_settings_transaction=0
-            diagnostic_post_dfs_settings_transaction=7
-            diagnostic_link_configuration_phase="post-dfs"
-        fi
+        diagnostic_link_configuration_phase="post-dfs"
         echo "diagnostic_experiment=$diagnostic_experiment"
         echo "wds_policy_settings_request_count=$diagnostic_policy_settings_count"
         echo "ims_owner_post_dfs_settings_request_count=$diagnostic_post_dfs_settings_count"
@@ -760,41 +803,20 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    diagnostic_experiment="disabled-baseline"
     diagnostic_policy_settings_count=0
-    diagnostic_post_dfs_settings_count=0
-    diagnostic_status_request_count=1
-    diagnostic_connected_indication_count=0
-    diagnostic_immediate_settings_transaction=8
-    diagnostic_post_dfs_settings_transaction=0
+    diagnostic_post_dfs_settings_count=1
+    diagnostic_status_request_count=0
+    diagnostic_connected_indication_count=1
+    diagnostic_immediate_settings_transaction=0
+    diagnostic_post_dfs_settings_transaction=7
     diagnostic_total_settings_count=1
-    diagnostic_link_configuration_phase="immediate"
-    if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
-        diagnostic_experiment="all-settings-read-only"
-        diagnostic_policy_settings_count=1
-    elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" = "1" ]; then
-        diagnostic_experiment="ims-owner-post-dfs-settings-read-only"
-        diagnostic_post_dfs_settings_count=1
-        diagnostic_post_dfs_settings_transaction=9
-        diagnostic_total_settings_count=2
-    elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" = "1" ]; then
-        diagnostic_experiment="ims-owner-passive-connected-post-dfs-settings-read-only"
-        diagnostic_post_dfs_settings_count=1
-        diagnostic_status_request_count=0
-        diagnostic_connected_indication_count=1
-        diagnostic_immediate_settings_transaction=7
-        diagnostic_post_dfs_settings_transaction=8
-        diagnostic_total_settings_count=2
-    elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ]; then
-        diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-settings-read-only"
-        diagnostic_post_dfs_settings_count=1
-        diagnostic_status_request_count=0
-        diagnostic_connected_indication_count=1
-        diagnostic_immediate_settings_transaction=0
-        diagnostic_post_dfs_settings_transaction=7
-        diagnostic_link_configuration_phase="post-dfs"
-    fi
+    diagnostic_link_configuration_phase="post-dfs"
     jq --arg experiment "$diagnostic_experiment" \
+        --arg strategy "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" \
+        --arg readiness "$diagnostic_final_readiness" \
+        --argjson final_registration_requests "$diagnostic_final_registration_requests" \
+        --argjson final_voice_requests "$diagnostic_final_voice_requests" \
+        --argjson final_imsa_status "$diagnostic_final_imsa_status" \
         --argjson policy_settings_count "$diagnostic_policy_settings_count" \
         --argjson post_dfs_settings_count "$diagnostic_post_dfs_settings_count" \
         --argjson status_request_count "$diagnostic_status_request_count" \
@@ -807,6 +829,30 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         diagnostic_experiment: $experiment,
         diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
         dial_literal: "invalid-diagnostic-sentinel",
+        imsa_pre_reverse_filter_attempts: 60,
+        imsa_pre_reverse_filter_interval_us: 1000000,
+        imsa_pre_reverse_filter_owner: "forbidden-until-state-1-or-2",
+        ims_final_observation_continue_after_ready: 1,
+        ims_final_observation_expected_imsa_status: $final_imsa_status,
+        ims_final_observation_expected_status: 0,
+        ims_final_observation_imsa_registration_request_count: $final_registration_requests,
+        ims_final_observation_imsa_voice_request_count: $final_voice_requests,
+        ims_final_observation_ims_wds_request_delta: 0,
+        ims_final_observation_max_lateness_ms: 100,
+        ims_final_observation_readiness: $readiness,
+        ims_final_observation_registration_deadline_offset_ms: 1000,
+        ims_final_observation_request_timeout_ms: 900,
+        ims_final_observation_schedule: "absolute-monotonic-v1",
+        ims_final_observation_slot_ms: 3000,
+        ims_final_observation_slots: 16,
+        ims_final_observation_strategy: $strategy,
+        ims_final_observation_subslot_ms: 1000,
+        ims_final_observation_voice_deadline_offset_ms: 2000,
+        ims_final_observation_wds_cutoff_offset_ms: 48000,
+        ims_final_observation_wds_drain_count: 33,
+        ims_final_observation_wds_post_subslots_offset_ms: 2000,
+        ims_final_observation_wds_slot_start_offset_ms: 0,
+        ims_final_observation_window_ms: 48000,
         ims_owner_connected_indication_required: $connected_indication_count,
         ims_owner_connection_status_request_count: $status_request_count,
         ims_owner_immediate_settings_transaction: $immediate_settings_transaction,
@@ -816,8 +862,10 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_owner_total_settings_request_count: $total_settings_count,
         ims_wds_bearer_age_bucket_cap: "24plus",
         ims_wds_bearer_age_bucket_ms: 5000,
-        ims_wds_disconnect_cause_projection: "closed-v1",
+        ims_wds_disconnect_cause_projection: "closed-v2-cm",
         ims_wds_failure_recovery_window_ms: 3000,
+        ims_wds_final_age_bucket_cap: "16plus",
+        ims_wds_final_age_bucket_ms: 3000,
         target_credit: "none",
         wds_policy_settings_request_count: $policy_settings_count
     }' "$NEW_ROOT/expose-noncredit-image.json" \

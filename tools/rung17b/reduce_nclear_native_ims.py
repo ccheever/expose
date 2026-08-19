@@ -117,6 +117,21 @@ IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|other) "
     rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus)"
 )
+IMS_WDS_FINAL_CONTINUITY_INVALID_RE = re.compile(
+    rb"ims_wds result=connection-continuity-invalid "
+    rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final-observation) "
+    rb"attempt=(-1|[0-9]|1[0-6]) "
+    rb"boundary=(response-observer|after-pre-loop|entry|slot-start|slot-post-subslots|window-end) "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus)"
+)
 IMS_WDS_PASSIVE_CONNECT_INVALID_RE = re.compile(
     rb"ims_wds result=passive-connect-invalid experiment=passive-connected "
     rb"phase=passive-connect "
@@ -131,6 +146,85 @@ IMS_WDS_PASSIVE_CONNECT_INVALID_RE = re.compile(
     rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
     rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|other) "
     rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus)"
+)
+IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE = re.compile(
+    rb"ims_wds result=passive-connect-invalid experiment=passive-connected "
+    rb"phase=passive-connect "
+    rb"boundary=(before-start|start-response|start-response-observer|post-start-wait|post-observation) "
+    rb"reason=(owner-setup|start-transport|start-result|timeout|wire|transport|malformed|not-connected|reconfiguration|wrong-family|transaction-invariant|observer-invariant) "
+    rb"wait_started=([01]) "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"seen=([01]) reconfiguration=([01]) wrong_family=([01]) "
+    rb"recovered=([01]) current_connected=([01]) malformed=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus)"
+)
+FINAL_OBSERVATION_EXPERIMENT = (
+    "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+)
+FINAL_OBSERVATION_STRATEGIES = {
+    "paired-imsa-16x3s": {
+        "paired": 1,
+        "quiet": 0,
+        "registration_requests": 16,
+        "voice_requests": 16,
+        "completion_code": 3,
+        "transaction_delta": 32,
+    },
+    "quiet-wds-rx-16x3s": {
+        "paired": 0,
+        "quiet": 1,
+        "registration_requests": 0,
+        "voice_requests": 0,
+        "completion_code": 4,
+        "transaction_delta": 0,
+    },
+}
+IMSA_FINAL_ENTRY_RE = re.compile(
+    rb"ims_final_observation phase=entry "
+    rb"strategy=(paired-imsa-16x3s|quiet-wds-rx-16x3s) "
+    rb"slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 "
+    rb"max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 "
+    rb"pre_samples=60 ims_wds_next_transaction=8 "
+    rb"imsa_next_transaction=63 final_age_3s_bucket=absent"
+)
+IMSA_FINAL_SLOT_RE = re.compile(
+    rb"ims_final_observation phase=slot "
+    rb"strategy=(paired-imsa-16x3s|quiet-wds-rx-16x3s) "
+    rb"slot=(0|[1-9]|1[0-5]) "
+    rb"boundary=(slot-start|slot-post-subslots) "
+    rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
+    rb"imsa_registration_requests=(0|[1-9]|1[0-6]) "
+    rb"imsa_voice_requests=(0|[1-9]|1[0-6]) "
+    rb"ims_wds_next_transaction=8"
+)
+IMSA_FINAL_TERMINAL_RE = re.compile(
+    rb"ims_final_observation phase=terminal "
+    rb"strategy=(paired-imsa-16x3s|quiet-wds-rx-16x3s) "
+    rb"slot=16 boundary=window-end result=complete final_window_status=0 "
+    rb"completion_code=([34]) slots_completed=16 wds_drains=33 "
+    rb"imsa_registration_requests=(0|[1-9]|1[0-6]) "
+    rb"imsa_voice_requests=(0|[1-9]|1[0-6]) "
+    rb"ready_samples=(0|[1-9]|1[0-6]) ims_wds_next_transaction=8 "
+    rb"imsa_transaction_delta=(0|[1-9]|[12][0-9]|3[0-2]) "
+    rb"final_age_3s_bucket=absent"
+)
+IMSA_FINAL_INVALID_RE = re.compile(
+    rb"ims_final_observation phase=invalid "
+    rb"strategy=(paired-imsa-16x3s|quiet-wds-rx-16x3s) "
+    rb"slot=(-1|0|[1-9]|1[0-6]) "
+    rb"boundary=(entry|slot-start|slot-post-subslots|window-end) "
+    rb"reason=(prerequisite|clock|deadline|wds-drain|wds-continuity|imsa-drain|registration-query|voice-query|transaction|observer) "
+    rb"final_window_status=([12]) "
+    rb"slots_completed=(0|[1-9]|1[0-6]) "
+    rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
+    rb"imsa_registration_requests=(0|[1-9]|1[0-6]) "
+    rb"imsa_voice_requests=(0|[1-9]|1[0-6]) "
+    rb"ims_wds_next_transaction=([0-9]{1,5}) "
+    rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus)"
 )
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 EXPERIMENT_SCHEDULES = {
@@ -176,6 +270,30 @@ OUTPUT_ORDER = (
     "qmi_cellular_done",
     "payload_done",
     "payload_fail_fast",
+)
+
+V9_OUTPUT_ORDER = tuple(
+    name
+    for name in OUTPUT_ORDER
+    if name not in {"imsa_ready", "imsa_timeout", "imsa_final_status_success"}
+)
+V9_OUTPUT_ORDER = (
+    *V9_OUTPUT_ORDER[:17],
+    "imsa_final_paired_strategy",
+    "imsa_final_quiet_strategy",
+    "imsa_final_entry",
+    "imsa_final_slot_start_records",
+    "imsa_final_slot_post_records",
+    "imsa_final_slots_completed",
+    "ims_wds_final_window_drains",
+    "imsa_final_registration_requests",
+    "imsa_final_voice_requests",
+    "imsa_final_ready_samples",
+    "imsa_final_window_status",
+    "imsa_final_completion_code",
+    "imsa_final_transaction_delta",
+    "imsa_final_terminal",
+    *V9_OUTPUT_ORDER[17:],
 )
 
 QMI_CALL_DONE_KEYS = (
@@ -256,6 +374,13 @@ class ErrorCode(str, Enum):
     BEGIN_CONTRACT = "begin_contract"
     MODE_CONTRACT = "mode_contract"
     EXPERIMENT_CONTRACT = "experiment_contract"
+    FINAL_OBSERVATION_STRATEGY_CONTRACT = "final_observation_strategy_contract"
+    IMSA_FINAL_ENTRY_CONTRACT = "imsa_final_entry_contract"
+    IMSA_FINAL_SLOT_CONTRACT = "imsa_final_slot_contract"
+    IMSA_FINAL_TERMINAL_CONTRACT = "imsa_final_terminal_contract"
+    IMSA_FINAL_INVALID_SHAPE = "imsa_final_invalid_shape"
+    IMSA_FINAL_INVALID_ORDER = "imsa_final_invalid_order"
+    IMSA_FINAL_OBSERVATION_INVALID = "imsa_final_observation_invalid"
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
     IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE = "ims_owner_passive_connect_invalid_shape"
     IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER = "ims_owner_passive_connect_invalid_order"
@@ -338,6 +463,8 @@ class ContinuityError(ReduceError):
         verbose_end: str,
         bearer_age_5s_bucket: str,
         progress: tuple[int, int, int, int, int, int, int, int, int],
+        final_age_3s_bucket: str | None = None,
+        final_progress: tuple[str, int, int, int, int, int] | None = None,
     ) -> None:
         (
             dfs_steps,
@@ -371,7 +498,100 @@ class ContinuityError(ReduceError):
             f"imsa_query_failures={query_failures} "
             f"dfs_socket_query_batches={dfs_socket_batches}"
         )
+        if final_age_3s_bucket is not None:
+            if final_age_3s_bucket not in {
+                "absent", "0", "1", "2", "3", "4", "5", "6", "7",
+                "8", "9", "10", "11", "12", "13", "14", "15",
+                "16plus",
+            }:
+                raise TypeError("ContinuityError final age is outside its closed domain")
+            self.detail += f" final_age_3s_bucket={final_age_3s_bucket}"
+        if final_progress is not None:
+            (
+                strategy,
+                slots_completed,
+                wds_drains,
+                registration_requests,
+                voice_requests,
+                final_window_status,
+            ) = final_progress
+            if strategy not in FINAL_OBSERVATION_STRATEGIES or any(
+                value < 0 or value > 1000
+                for value in (
+                    slots_completed,
+                    wds_drains,
+                    registration_requests,
+                    voice_requests,
+                    final_window_status,
+                )
+            ):
+                raise TypeError("ContinuityError final progress is outside its closed bound")
+            self.detail += (
+                f" strategy={strategy} slots_completed={slots_completed} "
+                f"wds_drains={wds_drains} "
+                f"imsa_registration_requests={registration_requests} "
+                f"imsa_voice_requests={voice_requests} "
+                f"final_window_status={final_window_status}"
+            )
         super().__init__(ErrorCode.IMS_WDS_CONTINUITY_INVALID)
+
+
+class FinalObservationError(ReduceError):
+    """One closed fixed-window execution failure, never raw timing or errno."""
+
+    def __init__(
+        self,
+        strategy: str,
+        slot: int,
+        boundary: str,
+        reason: str,
+        final_window_status: int,
+        slots_completed: int,
+        wds_drains: int,
+        registration_requests: int,
+        voice_requests: int,
+        ims_wds_next_transaction: int,
+        final_age_3s_bucket: str,
+    ) -> None:
+        if strategy not in FINAL_OBSERVATION_STRATEGIES:
+            raise TypeError("FinalObservationError strategy is not closed")
+        if slot < -1 or slot > 16 or boundary not in {
+            "entry", "slot-start", "slot-post-subslots", "window-end"
+        }:
+            raise TypeError("FinalObservationError boundary is not closed")
+        if reason not in {
+            "prerequisite", "clock", "deadline", "wds-drain",
+            "wds-continuity", "imsa-drain", "registration-query",
+            "voice-query", "transaction", "observer",
+        }:
+            raise TypeError("FinalObservationError reason is not closed")
+        if final_window_status not in {1, 2} or any(
+            value < 0 or value > 65535
+            for value in (
+                slots_completed,
+                wds_drains,
+                registration_requests,
+                voice_requests,
+                ims_wds_next_transaction,
+            )
+        ):
+            raise TypeError("FinalObservationError counters are outside their closed bound")
+        if final_age_3s_bucket not in {
+            "absent", "0", "1", "2", "3", "4", "5", "6", "7",
+            "8", "9", "10", "11", "12", "13", "14", "15",
+            "16plus",
+        }:
+            raise TypeError("FinalObservationError final age is not closed")
+        self.detail = (
+            f"strategy={strategy} slot={slot} boundary={boundary} "
+            f"reason={reason} final_window_status={final_window_status} "
+            f"slots_completed={slots_completed} wds_drains={wds_drains} "
+            f"imsa_registration_requests={registration_requests} "
+            f"imsa_voice_requests={voice_requests} "
+            f"ims_wds_next_transaction={ims_wds_next_transaction} "
+            f"final_age_3s_bucket={final_age_3s_bucket}"
+        )
+        super().__init__(ErrorCode.IMSA_FINAL_OBSERVATION_INVALID)
 
 
 class PassiveConnectError(ReduceError):
@@ -590,7 +810,17 @@ def _cause_shape_reachable(
             }
         ),
         "mip": frozenset({"other"}),
-        "cm": frozenset({"other"}),
+        "cm": frozenset(
+            {
+                "pdn-inactivity-timer",
+                "protocol-timeout",
+                "client-end",
+                "regular-deactivation",
+                "explicit-deactivation",
+                "radio-mobility",
+                "other",
+            }
+        ),
         "ppp": frozenset({"other"}),
         "ehrpd": frozenset({"other"}),
         "ipv6": frozenset({"other"}),
@@ -728,16 +958,80 @@ def _passive_connect_reason_shape(
     return False
 
 
+def _final_age_reachable(
+    status: str, slot: int, boundary: str, final_age_3s_bucket: str
+) -> bool:
+    """Join first non-CONNECTED consumption to its scheduled RX boundary."""
+    if status not in NONCONNECTED_STATUS_CLASSES:
+        return final_age_3s_bucket == "absent"
+    if boundary == "entry":
+        return slot == -1 and final_age_3s_bucket == "absent"
+    if boundary in {"slot-start", "slot-post-subslots"}:
+        return 0 <= slot < 16 and final_age_3s_bucket == str(slot)
+    return (
+        boundary == "window-end"
+        and slot == 16
+        and final_age_3s_bucket == "16plus"
+    )
+
+
+def _final_continuity_has_semantic_failure(
+    status: str, flags: tuple[int, ...]
+) -> bool:
+    """Exclude a final-window receive failure presented as bearer poison."""
+    reconfiguration, wrong_family, _recovered, _connected, malformed, _drain = flags
+    if status == "connected":
+        return bool(reconfiguration or wrong_family or malformed)
+    if status == "none":
+        return malformed == 1
+    return status in NONCONNECTED_STATUS_CLASSES
+
+
+def _final_wds_failure_progress(
+    strategy: str, slot: int, boundary: str
+) -> tuple[int, int, int, int] | None:
+    """Return slots, drains, registration, and voice before a failed drain."""
+    paired = strategy == "paired-imsa-16x3s"
+    if boundary == "entry" and slot == -1:
+        return (0, 0, 0, 0)
+    if boundary == "slot-start" and 1 <= slot < 16:
+        requests = slot if paired else 0
+        return (slot, 2 * slot, requests, requests)
+    if boundary == "slot-post-subslots" and 0 <= slot < 16:
+        requests = slot + 1 if paired else 0
+        return (slot, 2 * slot + 1, requests, requests)
+    if boundary == "window-end" and slot == 16:
+        requests = 16 if paired else 0
+        return (16, 32, requests, requests)
+    return None
+
+
+def _canonical_decimal(raw: bytes, maximum: int) -> int | None:
+    if re.fullmatch(rb"0|[1-9][0-9]*", raw) is None:
+        return None
+    value = int(raw)
+    return value if value <= maximum else None
+
+
 def reduce_stream(
-    source: BinaryIO, expected_experiment: str | None = None
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_strategy: str | None = None,
 ) -> bytes:
     # @ref LLP 0157#17b-phone-call — an unattended native diagnostic may
     # retain only bounded registration/control facts and never raw QMI bodies.
-    if (
-        expected_experiment is not None
-        and expected_experiment not in EXPERIMENT_SCHEDULES
-    ):
+    if expected_experiment is not None and expected_experiment not in EXPERIMENT_SCHEDULES:
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    fixed_window = expected_strategy is not None
+    if fixed_window and expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if fixed_window and expected_strategy not in FINAL_OBSERVATION_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    strategy_contract = (
+        FINAL_OBSERVATION_STRATEGIES[expected_strategy]
+        if expected_strategy is not None
+        else None
+    )
     (
         expected_wds_settings,
         expected_post_dfs,
@@ -750,7 +1044,8 @@ def reduce_stream(
         if expected_experiment is not None
         else (None, None, None, None, None, None)
     )
-    counts = {name: 0 for name in OUTPUT_ORDER}
+    output_order = V9_OUTPUT_ORDER if fixed_window else OUTPUT_ORDER
+    counts = {name: 0 for name in output_order}
     counts["imsa_pre_registration_max"] = 0
     counts["imsa_registration_max"] = 0
     consumed = 0
@@ -777,6 +1072,15 @@ def reduce_stream(
     call_done_seen = False
     pre_registration_present = False
     final_registration_present = False
+    final_window_state = "before-entry"
+    final_window_slot = 0
+    final_window_wds_drains = 0
+    final_window_registration_requests = 0
+    final_window_voice_requests = 0
+    final_window_ready_samples = 0
+    pending_registration_ready = False
+    pending_final_query_deadline_possible = False
+    pending_final_continuity: dict[str, object] | None = None
 
     def owner_pre_dfs_schedule_complete() -> bool:
         if expected_immediate_transaction == 0:
@@ -823,6 +1127,167 @@ def reduce_stream(
             and owner_post_dfs_schedule_complete()
         )
 
+    def fixed_window_prefix_complete() -> bool:
+        return (
+            fixed_window
+            and qmi_started
+            and diagnostic_mode_seen
+            and ims_owner_connection_seen
+            and owner_full_prefix_complete()
+            and next_pre_attempt == 60
+            and counts["imsa_pre_samples"] == 60
+            and counts["imsa_pre_registration_max"] == 0
+            and counts["imsa_query_failures"] == 0
+            and pre_registration_present
+            and next_dfs_query == 0
+            and not final_started
+            and not final_terminal_seen
+            and not cellular_done_seen
+            and not call_done_seen
+        )
+
+    def fixed_window_invalid_order_ok(
+        slot: int,
+        boundary: str,
+        reason: str,
+        slots_completed: int,
+        wds_drains: int,
+        registration_requests: int,
+        voice_requests: int,
+        ims_wds_next_transaction: int,
+    ) -> bool:
+        base = (
+            slots_completed == counts.get("imsa_final_slots_completed", 0)
+            and registration_requests == final_window_registration_requests
+            and voice_requests == final_window_voice_requests
+        )
+        if final_window_state == "before-entry":
+            return (
+                qmi_started
+                and diagnostic_mode_seen
+                and slot == -1
+                and boundary == "entry"
+                and slots_completed == 0
+                and registration_requests == 0
+                and voice_requests == 0
+                and (
+                    (reason == "prerequisite" and wds_drains == 0)
+                    or (
+                        reason == "wds-drain"
+                        and fixed_window_prefix_complete()
+                        and wds_drains == 0
+                        and ims_wds_next_transaction == 8
+                    )
+                    or (
+                        reason == "clock"
+                        and fixed_window_prefix_complete()
+                        and wds_drains == 1
+                        and ims_wds_next_transaction == 8
+                    )
+                )
+            )
+        if not base or ims_wds_next_transaction != 8:
+            return False
+        if final_window_state == "expect-slot-start":
+            if slot != final_window_slot or boundary != "slot-start":
+                return False
+            if reason == "clock":
+                return wds_drains == final_window_wds_drains
+            if reason == "deadline":
+                return wds_drains in {
+                    final_window_wds_drains,
+                    final_window_wds_drains + (1 if slot > 0 else 0),
+                }
+            if reason == "wds-drain":
+                return slot > 0 and wds_drains == final_window_wds_drains
+            if reason == "imsa-drain":
+                expected = final_window_wds_drains + (1 if slot > 0 else 0)
+                return wds_drains == expected
+            return False
+        if final_window_state == "expect-registration":
+            return (
+                slot == final_window_slot
+                and boundary == "slot-start"
+                and reason
+                in {"clock", "deadline", "registration-query", "transaction"}
+                and wds_drains == final_window_wds_drains
+            )
+        if final_window_state == "expect-invalid-registration":
+            return (
+                slot == final_window_slot
+                and boundary == "slot-start"
+                and (
+                    reason == "registration-query"
+                    or (
+                        reason == "deadline"
+                        and pending_final_query_deadline_possible
+                    )
+                )
+                and wds_drains == final_window_wds_drains
+            )
+        if final_window_state == "expect-voice":
+            return (
+                slot == final_window_slot
+                and boundary == "slot-start"
+                and reason
+                in {
+                    "deadline",
+                    "imsa-drain",
+                    "clock",
+                    "voice-query",
+                    "transaction",
+                }
+                and wds_drains == final_window_wds_drains
+            )
+        if final_window_state == "expect-invalid-voice":
+            return (
+                slot == final_window_slot
+                and boundary == "slot-start"
+                and (
+                    reason == "voice-query"
+                    or (
+                        reason == "deadline"
+                        and pending_final_query_deadline_possible
+                    )
+                )
+                and wds_drains == final_window_wds_drains
+            )
+        if final_window_state == "expect-slot-post":
+            if slot != final_window_slot:
+                return False
+            if (
+                not strategy_contract["paired"]
+                and boundary == "slot-start"
+                and reason in {"deadline", "imsa-drain"}
+            ):
+                return wds_drains == final_window_wds_drains
+            if boundary != "slot-post-subslots":
+                return False
+            if reason == "deadline":
+                return wds_drains in {
+                    final_window_wds_drains,
+                    final_window_wds_drains + 1,
+                }
+            if reason == "wds-drain":
+                return wds_drains == final_window_wds_drains
+            if reason == "imsa-drain":
+                return wds_drains == final_window_wds_drains + 1
+            return False
+        if final_window_state == "expect-terminal":
+            if slot != 16 or boundary != "window-end":
+                return False
+            if reason == "deadline":
+                return wds_drains in {
+                    final_window_wds_drains,
+                    final_window_wds_drains + 1,
+                }
+            if reason == "wds-drain":
+                return wds_drains == final_window_wds_drains
+            if reason in {"imsa-drain", "transaction"}:
+                return wds_drains == final_window_wds_drains + 1
+            return False
+        return False
+
     while True:
         line = source.readline(MAX_LINE_BYTES + 1)
         if not line:
@@ -834,6 +1299,19 @@ def reduce_stream(
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
 
         stripped = line.rstrip(b"\r\n")
+        if pending_final_continuity is not None and not stripped.startswith(
+            b"ims_final_observation phase=invalid "
+        ):
+            raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
+        if stripped.startswith(b"ims_final_observation ") and not stripped.startswith(
+            (
+                b"ims_final_observation phase=entry ",
+                b"ims_final_observation phase=slot ",
+                b"ims_final_observation phase=terminal ",
+                b"ims_final_observation phase=invalid ",
+            )
+        ):
+            raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
         if line.startswith(b"qmi_cellular_begin "):
             if stripped != QMI_BEGIN or qmi_started:
                 raise ReduceError(ErrorCode.BEGIN_CONTRACT)
@@ -871,7 +1349,11 @@ def reduce_stream(
             ims_owner_connection_seen = True
             counts["ims_owner_connected_indication_success"] = 1
         if line.startswith(b"ims_wds result=passive-connect-invalid"):
-            match = IMS_WDS_PASSIVE_CONNECT_INVALID_RE.fullmatch(stripped)
+            match = (
+                IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE.fullmatch(stripped)
+                if fixed_window
+                else IMS_WDS_PASSIVE_CONNECT_INVALID_RE.fullmatch(stripped)
+            )
             if match is None:
                 raise ReduceError(
                     ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE
@@ -960,8 +1442,228 @@ def reduce_stream(
                 verbose_end,
                 bearer_age_5s_bucket,
             )
+        if line.startswith(b"ims_final_observation phase=entry "):
+            match = IMSA_FINAL_ENTRY_RE.fullmatch(stripped)
+            strategy = (
+                match.group(1).decode("ascii") if match is not None else None
+            )
+            if (
+                not fixed_window
+                or match is None
+                or strategy != expected_strategy
+                or final_window_state != "before-entry"
+                or not fixed_window_prefix_complete()
+            ):
+                raise ReduceError(ErrorCode.IMSA_FINAL_ENTRY_CONTRACT)
+            final_started = True
+            pre_closed = True
+            final_window_state = "expect-slot-start"
+            final_window_wds_drains = 1
+            counts["imsa_final_paired_strategy"] = int(
+                strategy == "paired-imsa-16x3s"
+            )
+            counts["imsa_final_quiet_strategy"] = int(
+                strategy == "quiet-wds-rx-16x3s"
+            )
+            counts["imsa_final_entry"] = 1
+            counts["ims_wds_final_window_drains"] = 1
+
+        if line.startswith(b"ims_final_observation phase=slot "):
+            match = IMSA_FINAL_SLOT_RE.fullmatch(stripped)
+            if match is None or not fixed_window:
+                raise ReduceError(ErrorCode.IMSA_FINAL_SLOT_CONTRACT)
+            strategy = match.group(1).decode("ascii")
+            slot = int(match.group(2))
+            boundary = match.group(3).decode("ascii")
+            wds_drains = int(match.group(4))
+            registration_requests = int(match.group(5))
+            voice_requests = int(match.group(6))
+            if strategy != expected_strategy or slot != final_window_slot:
+                raise ReduceError(ErrorCode.IMSA_FINAL_SLOT_CONTRACT)
+            if boundary == "slot-start":
+                expected_wds_drains = 2 * slot + 1
+                expected_requests = slot if strategy_contract["paired"] else 0
+                if (
+                    final_window_state != "expect-slot-start"
+                    or wds_drains != expected_wds_drains
+                    or registration_requests != expected_requests
+                    or voice_requests != expected_requests
+                    or final_window_wds_drains
+                    + (1 if slot > 0 else 0)
+                    != expected_wds_drains
+                ):
+                    raise ReduceError(ErrorCode.IMSA_FINAL_SLOT_CONTRACT)
+                final_window_wds_drains = wds_drains
+                counts["ims_wds_final_window_drains"] = wds_drains
+                counts["imsa_final_slot_start_records"] += 1
+                final_window_state = (
+                    "expect-registration"
+                    if strategy_contract["paired"]
+                    else "expect-slot-post"
+                )
+            else:
+                expected_wds_drains = 2 * slot + 2
+                expected_requests = slot + 1 if strategy_contract["paired"] else 0
+                if (
+                    final_window_state != "expect-slot-post"
+                    or wds_drains != expected_wds_drains
+                    or registration_requests != expected_requests
+                    or voice_requests != expected_requests
+                    or final_window_wds_drains + 1 != expected_wds_drains
+                    or final_window_registration_requests != expected_requests
+                    or final_window_voice_requests != expected_requests
+                ):
+                    raise ReduceError(ErrorCode.IMSA_FINAL_SLOT_CONTRACT)
+                final_window_wds_drains = wds_drains
+                counts["ims_wds_final_window_drains"] = wds_drains
+                counts["imsa_final_slot_post_records"] += 1
+                counts["imsa_final_slots_completed"] += 1
+                final_window_slot += 1
+                final_window_state = (
+                    "expect-terminal"
+                    if final_window_slot == 16
+                    else "expect-slot-start"
+                )
+
+        if line.startswith(b"ims_final_observation phase=terminal "):
+            match = IMSA_FINAL_TERMINAL_RE.fullmatch(stripped)
+            if match is None or not fixed_window:
+                raise ReduceError(ErrorCode.IMSA_FINAL_TERMINAL_CONTRACT)
+            strategy = match.group(1).decode("ascii")
+            completion_code = int(match.group(2))
+            registration_requests = int(match.group(3))
+            voice_requests = int(match.group(4))
+            ready_samples = int(match.group(5))
+            transaction_delta = int(match.group(6))
+            if (
+                strategy != expected_strategy
+                or final_window_state != "expect-terminal"
+                or counts["imsa_final_slot_start_records"] != 16
+                or counts["imsa_final_slot_post_records"] != 16
+                or counts["imsa_final_slots_completed"] != 16
+                or final_window_wds_drains != 32
+                or registration_requests
+                != strategy_contract["registration_requests"]
+                or voice_requests != strategy_contract["voice_requests"]
+                or registration_requests != final_window_registration_requests
+                or voice_requests != final_window_voice_requests
+                or ready_samples != final_window_ready_samples
+                or completion_code != strategy_contract["completion_code"]
+                or transaction_delta != strategy_contract["transaction_delta"]
+                or (not strategy_contract["paired"] and ready_samples != 0)
+            ):
+                raise ReduceError(ErrorCode.IMSA_FINAL_TERMINAL_CONTRACT)
+            final_window_wds_drains = 33
+            counts["ims_wds_final_window_drains"] = 33
+            counts["imsa_final_registration_requests"] = registration_requests
+            counts["imsa_final_voice_requests"] = voice_requests
+            counts["imsa_final_ready_samples"] = ready_samples
+            counts["imsa_final_window_status"] = 0
+            counts["imsa_final_completion_code"] = completion_code
+            counts["imsa_final_transaction_delta"] = transaction_delta
+            counts["imsa_final_terminal"] = 1
+            final_window_state = "terminal"
+            final_terminal_seen = True
+
+        if line.startswith(b"ims_final_observation phase=invalid "):
+            match = IMSA_FINAL_INVALID_RE.fullmatch(stripped)
+            if match is None or not fixed_window:
+                raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
+            strategy = match.group(1).decode("ascii")
+            slot = int(match.group(2))
+            boundary = match.group(3).decode("ascii")
+            reason = match.group(4).decode("ascii")
+            final_window_status = int(match.group(5))
+            slots_completed = int(match.group(6))
+            wds_drains = int(match.group(7))
+            registration_requests = int(match.group(8))
+            voice_requests = int(match.group(9))
+            ims_wds_next_transaction = _canonical_decimal(
+                match.group(10), 65535
+            )
+            final_age_3s_bucket = match.group(11).decode("ascii")
+            if (
+                strategy != expected_strategy
+                or ims_wds_next_transaction is None
+                or (reason == "wds-continuity")
+                != (final_window_status == 2)
+                or (reason != "wds-continuity" and final_age_3s_bucket != "absent")
+            ):
+                raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
+            if pending_final_continuity is not None:
+                expected_progress = _final_wds_failure_progress(
+                    strategy, slot, boundary
+                )
+                if (
+                    reason != "wds-continuity"
+                    or expected_progress is None
+                    or (
+                        slots_completed,
+                        wds_drains,
+                        registration_requests,
+                        voice_requests,
+                    )
+                    != expected_progress
+                    or ims_wds_next_transaction != 8
+                    or slot != pending_final_continuity["attempt"]
+                    or boundary != pending_final_continuity["boundary"]
+                    or final_age_3s_bucket
+                    != pending_final_continuity["final_age_3s_bucket"]
+                ):
+                    raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
+                continuity = pending_final_continuity
+                raise ContinuityError(
+                    str(continuity["phase"]),
+                    int(continuity["attempt"]),
+                    str(continuity["boundary"]),
+                    str(continuity["status"]),
+                    *continuity["flags"],
+                    str(continuity["cause_shape"]),
+                    str(continuity["basic_end"]),
+                    str(continuity["verbose_type"]),
+                    str(continuity["verbose_end"]),
+                    str(continuity["bearer_age_5s_bucket"]),
+                    continuity["progress"],
+                    final_age_3s_bucket,
+                    (
+                        strategy,
+                        slots_completed,
+                        wds_drains,
+                        registration_requests,
+                        voice_requests,
+                        final_window_status,
+                    ),
+                )
+            if reason == "wds-continuity" or not fixed_window_invalid_order_ok(
+                slot,
+                boundary,
+                reason,
+                slots_completed,
+                wds_drains,
+                registration_requests,
+                voice_requests,
+                ims_wds_next_transaction,
+            ):
+                raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
+            raise FinalObservationError(
+                strategy,
+                slot,
+                boundary,
+                reason,
+                final_window_status,
+                slots_completed,
+                wds_drains,
+                registration_requests,
+                voice_requests,
+                ims_wds_next_transaction,
+                final_age_3s_bucket,
+            )
         if line.startswith(b"ims_wds result=connection-continuity-invalid"):
-            match = IMS_WDS_CONTINUITY_INVALID_RE.fullmatch(stripped)
+            match = (
+                IMS_WDS_FINAL_CONTINUITY_INVALID_RE.fullmatch(stripped)
+                if fixed_window
+                else IMS_WDS_CONTINUITY_INVALID_RE.fullmatch(stripped)
+            )
             if match is None:
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
             phase = match.group(1).decode("ascii")
@@ -969,13 +1671,27 @@ def reduce_stream(
             boundary = match.group(3).decode("ascii")
             status = match.group(4).decode("ascii")
             flags = tuple(int(value) for value in match.groups()[4:10])
-            (
-                cause_shape,
-                basic_end,
-                verbose_type,
-                verbose_end,
-                bearer_age_5s_bucket,
-            ) = (value.decode("ascii") for value in match.groups()[10:])
+            semantic_fields = tuple(
+                value.decode("ascii") for value in match.groups()[10:]
+            )
+            if fixed_window:
+                (
+                    cause_shape,
+                    basic_end,
+                    verbose_type,
+                    verbose_end,
+                    bearer_age_5s_bucket,
+                    final_age_3s_bucket,
+                ) = semantic_fields
+            else:
+                (
+                    cause_shape,
+                    basic_end,
+                    verbose_type,
+                    verbose_end,
+                    bearer_age_5s_bucket,
+                ) = semantic_fields
+                final_age_3s_bucket = None
             if (
                 (
                     phase in {"settings-immediate", "settings-post-dfs"}
@@ -986,11 +1702,38 @@ def reduce_stream(
                     and (attempt != -1 or boundary != "after-pre-loop")
                 )
                 or (
-                    phase == "final"
-                    and (attempt < 0 or boundary not in {"before-registration", "after-voice"})
+                    not fixed_window
+                    and phase == "final"
+                    and (
+                        attempt < 0
+                        or boundary not in {"before-registration", "after-voice"}
+                    )
                 )
                 or (
-                    status == "connected"
+                    fixed_window
+                    and phase == "final-observation"
+                    and not (
+                        (attempt == -1 and boundary == "entry")
+                        or (
+                            1 <= attempt < 16
+                            and boundary == "slot-start"
+                        )
+                        or (
+                            0 <= attempt < 16
+                            and boundary == "slot-post-subslots"
+                        )
+                        or (attempt == 16 and boundary == "window-end")
+                    )
+                )
+                or (
+                    phase == "final-observation"
+                    and not _final_continuity_has_semantic_failure(
+                        status, flags
+                    )
+                )
+                or (
+                    phase != "final-observation"
+                    and status == "connected"
                     and not any(flags[0:2] + flags[4:6])
                 )
                 or (flags[2] and status in {"none", "connected"})
@@ -1001,6 +1744,24 @@ def reduce_stream(
                     verbose_type,
                     verbose_end,
                     bearer_age_5s_bucket,
+                )
+                or (
+                    fixed_window
+                    and (
+                        (
+                            phase == "final-observation"
+                            and not _final_age_reachable(
+                                status,
+                                attempt,
+                                boundary,
+                                final_age_3s_bucket,
+                            )
+                        )
+                        or (
+                            phase != "final-observation"
+                            and final_age_3s_bucket != "absent"
+                        )
+                    )
                 )
             ):
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
@@ -1078,6 +1839,52 @@ def reduce_stream(
                     and not final_started
                     and accounted_records == pre_attempts
                 )
+            elif phase == "final-observation":
+                expected_progress = _final_wds_failure_progress(
+                    expected_strategy, attempt, boundary
+                )
+                if boundary == "entry":
+                    state_ok = (
+                        final_window_state == "before-entry"
+                        and fixed_window_prefix_complete()
+                    )
+                elif boundary == "slot-start":
+                    state_ok = (
+                        final_window_state == "expect-slot-start"
+                        and final_window_slot == attempt
+                    )
+                elif boundary == "slot-post-subslots":
+                    state_ok = (
+                        final_window_state == "expect-slot-post"
+                        and final_window_slot == attempt
+                    )
+                else:
+                    state_ok = (
+                        final_window_state == "expect-terminal"
+                        and final_window_slot == 16
+                    )
+                order_ok = (
+                    full_prefix
+                    and expected_progress is not None
+                    and state_ok
+                    and expected_progress
+                    == (
+                        counts["imsa_final_slots_completed"],
+                        final_window_wds_drains,
+                        final_window_registration_requests,
+                        final_window_voice_requests,
+                    )
+                    and pre_attempts == 60
+                    and counts["imsa_pre_samples"] == 60
+                    and counts["imsa_pre_registration_max"] == 0
+                    and counts["imsa_query_failures"] == 0
+                    and pending_voice_attempt is None
+                    and next_dfs_query == 0
+                    and accounted_records
+                    == 60
+                    + final_window_registration_requests
+                    + final_window_voice_requests
+                )
             elif boundary == "before-registration":
                 order_ok = (
                     full_prefix
@@ -1131,6 +1938,22 @@ def reduce_stream(
                 counts["imsa_query_failures"],
                 counts["dfs_socket_query_batches"],
             )
+            if phase == "final-observation":
+                pending_final_continuity = {
+                    "phase": phase,
+                    "attempt": attempt,
+                    "boundary": boundary,
+                    "status": status,
+                    "flags": flags,
+                    "cause_shape": cause_shape,
+                    "basic_end": basic_end,
+                    "verbose_type": verbose_type,
+                    "verbose_end": verbose_end,
+                    "bearer_age_5s_bucket": bearer_age_5s_bucket,
+                    "final_age_3s_bucket": final_age_3s_bucket,
+                    "progress": progress,
+                }
+                continue
             raise ContinuityError(
                 phase,
                 attempt,
@@ -1143,6 +1966,7 @@ def reduce_stream(
                 verbose_end,
                 bearer_age_5s_bucket,
                 progress,
+                final_age_3s_bucket,
             )
         if line.startswith(b"ims_wds phase=settings-immediate-diagnostic "):
             match = IMS_OWNER_IMMEDIATE_SETTINGS_RE.fullmatch(stripped)
@@ -1387,6 +2211,12 @@ def reduce_stream(
                 raise ReduceError(ErrorCode.IMSA_REGISTRATION_WITHOUT_PRE)
             if final_terminal_seen:
                 raise ReduceError(ErrorCode.IMSA_REGISTRATION_AFTER_TERMINAL)
+            if fixed_window and (
+                not strategy_contract["paired"]
+                or final_window_state != "expect-registration"
+                or attempt != final_window_slot
+            ):
+                raise ReduceError(ErrorCode.IMSA_FINAL_SLOT_CONTRACT)
             if attempt != next_registration_attempt or attempt >= 16:
                 raise ReduceError(
                     ErrorCode.IMSA_REGISTRATION_ATTEMPT_SEQUENCE
@@ -1398,7 +2228,6 @@ def reduce_stream(
             pre_closed = True
             final_started = True
             next_registration_attempt += 1
-            pending_voice_attempt = attempt
             success = _imsa_response_success(
                 status,
                 qmi_error,
@@ -1410,6 +2239,12 @@ def reduce_stream(
             )
             if not success:
                 counts["imsa_query_failures"] += 1
+                if fixed_window:
+                    final_window_registration_requests += 1
+                    pending_final_query_deadline_possible = status == -1
+                    final_window_state = "expect-invalid-registration"
+                else:
+                    pending_voice_attempt = attempt
             else:
                 counts["imsa_registration_samples"] += 1
                 if registration != UINT32_MAX:
@@ -1417,6 +2252,14 @@ def reduce_stream(
                     counts["imsa_registration_max"] = max(
                         counts["imsa_registration_max"], registration
                     )
+                pending_voice_attempt = attempt
+                if fixed_window:
+                    final_window_registration_requests += 1
+                    pending_final_query_deadline_possible = False
+                    pending_registration_ready = (
+                        registration == 2 and technology == 1
+                    )
+                    final_window_state = "expect-voice"
 
         tail = _marker_tail(line, b"imsa_voice attempt=")
         if tail is not None:
@@ -1428,6 +2271,12 @@ def reduce_stream(
             qmi_error = int(match.group(3))
             service = int(match.group(4))
             technology = int(match.group(5))
+            if fixed_window and (
+                not strategy_contract["paired"]
+                or final_window_state != "expect-voice"
+                or attempt != final_window_slot
+            ):
+                raise ReduceError(ErrorCode.IMSA_FINAL_SLOT_CONTRACT)
             if (
                 attempt != next_voice_attempt
                 or pending_voice_attempt != attempt
@@ -1447,12 +2296,30 @@ def reduce_stream(
             )
             if not success:
                 counts["imsa_query_failures"] += 1
+                if fixed_window:
+                    final_window_voice_requests += 1
+                    pending_final_query_deadline_possible = status == -1
+                    pending_registration_ready = False
+                    final_window_state = "expect-invalid-voice"
             else:
                 counts["imsa_voice_samples"] += 1
                 if service == 2 and technology == 1:
                     counts["imsa_voice_available_wwan_samples"] += 1
+                if fixed_window:
+                    final_window_voice_requests += 1
+                    pending_final_query_deadline_possible = False
+                    if (
+                        pending_registration_ready
+                        and service == 2
+                        and technology == 1
+                    ):
+                        final_window_ready_samples += 1
+                    pending_registration_ready = False
+                    final_window_state = "expect-slot-post"
 
         if line.startswith(b"imsa_ready "):
+            if fixed_window:
+                raise ReduceError(ErrorCode.IMSA_TERMINAL_CONTRACT)
             if (
                 not final_started
                 or pending_voice_attempt is not None
@@ -1484,7 +2351,11 @@ def reduce_stream(
         if _marker_tail(line, b"voice_dial target=") is not None:
             counts["voice_dial_records"] += 1
         if line.startswith(b"voice_dial result=compile-time-disabled"):
-            if stripped != VOICE_DIAL_DISABLED or counts["voice_dial_disabled_records"]:
+            if (
+                fixed_window
+                or stripped != VOICE_DIAL_DISABLED
+                or counts["voice_dial_disabled_records"]
+            ):
                 raise ReduceError(ErrorCode.DIAL_DISABLED_CONTRACT)
             counts["voice_dial_disabled_records"] = 1
 
@@ -1500,6 +2371,19 @@ def reduce_stream(
                 raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             if not cellular_done_seen or call_done_seen or not final_terminal_seen:
                 raise ReduceError(ErrorCode.CALL_DONE_ORDER)
+            if fixed_window and (
+                not all(fields[key] == 0 for key in IMS_UPSTREAM_KEYS)
+                or fields["imsa_pre_sockets"] != 1
+                or fields["dfs_socket_prepare"] != 1
+                or fields["dfs_sockets"] != 1
+                or fields["prerequisites_ok"] != 0
+                or fields["imsa_status"]
+                != strategy_contract["completion_code"]
+                or fields["dial_authorization"] != 1
+                or fields["outgoing_call"] != 1
+                or fields["incoming_call"] != 1
+            ):
+                raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             call_done_seen = True
             counts["qmi_call_done"] = 1
             if all(fields[key] == 0 for key in IMS_UPSTREAM_KEYS):
@@ -1531,6 +2415,8 @@ def reduce_stream(
                 raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
             if cellular_done_seen or call_done_seen or not final_terminal_seen:
                 raise ReduceError(ErrorCode.CELLULAR_DONE_ORDER)
+            if fixed_window and any(value != 0 for value in fields.values()):
+                raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
             cellular_done_seen = True
             counts["qmi_cellular_done"] = 1
             if fields["dsd_primary"] == 0 and fields["dsd_secondary"] == 0:
@@ -1551,6 +2437,8 @@ def reduce_stream(
         if line.startswith(b"EXPOSE payload event=payload_fail_fast_stop"):
             counts["payload_fail_fast"] += 1
 
+    if pending_final_continuity is not None:
+        raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
     if pending_voice_attempt is not None:
         raise ReduceError(ErrorCode.IMSA_PAIR_EOF)
     if expected_experiment is not None and (
@@ -1573,26 +2461,70 @@ def reduce_stream(
         != (expected_immediate_transaction == 0)
     ):
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if fixed_window:
+        if (
+            final_window_state != "terminal"
+            or not final_terminal_seen
+            or counts["imsa_final_paired_strategy"]
+            != strategy_contract["paired"]
+            or counts["imsa_final_quiet_strategy"]
+            != strategy_contract["quiet"]
+            or counts["imsa_final_entry"] != 1
+            or counts["imsa_final_slot_start_records"] != 16
+            or counts["imsa_final_slot_post_records"] != 16
+            or counts["imsa_final_slots_completed"] != 16
+            or counts["ims_wds_final_window_drains"] != 33
+            or counts["imsa_final_registration_requests"]
+            != strategy_contract["registration_requests"]
+            or counts["imsa_final_voice_requests"]
+            != strategy_contract["voice_requests"]
+            or counts["imsa_final_window_status"] != 0
+            or counts["imsa_final_completion_code"]
+            != strategy_contract["completion_code"]
+            or counts["imsa_final_transaction_delta"]
+            != strategy_contract["transaction_delta"]
+            or counts["imsa_final_terminal"] != 1
+            or counts["imsa_registration_samples"]
+            != strategy_contract["registration_requests"]
+            or counts["imsa_voice_samples"]
+            != strategy_contract["voice_requests"]
+            or counts["imsa_query_failures"] != 0
+            or counts["dfs_socket_query_batches"] != 0
+            or counts["voice_dial_records"] != 0
+            or counts["voice_dial_disabled_records"] != 0
+            or counts["qmi_call_done"] != 1
+            or counts["qmi_cellular_done"] != 1
+            or counts["payload_done"] != 1
+            or counts["payload_fail_fast"] != 0
+        ):
+            raise ReduceError(ErrorCode.IMSA_FINAL_TERMINAL_CONTRACT)
     _validate_partial_imsa_presence(
         counts, pre_registration_present, final_registration_present
     )
     counts["dfs_policy_success_steps"] = dfs_phase_index
     return "".join(
-        f"{name}={counts[name]}\n" for name in OUTPUT_ORDER
+        f"{name}={counts[name]}\n" for name in output_order
     ).encode("ascii")
 
 
 def main() -> int:
     try:
-        if len(sys.argv) != 2 or sys.argv[1] not in EXPERIMENT_SCHEDULES:
+        if len(sys.argv) != 3 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
-        sys.stdout.buffer.write(reduce_stream(sys.stdin.buffer, sys.argv[1]))
+        if sys.argv[2] not in FINAL_OBSERVATION_STRATEGIES:
+            raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+        sys.stdout.buffer.write(
+            reduce_stream(sys.stdin.buffer, sys.argv[1], sys.argv[2])
+        )
         sys.stdout.buffer.flush()
         return 0
     except ReduceError as error:
         detail = (
             f" {error.detail}"
-            if isinstance(error, (ContinuityError, PassiveConnectError))
+            if isinstance(
+                error,
+                (ContinuityError, PassiveConnectError, FinalObservationError),
+            )
             else ""
         )
         print(

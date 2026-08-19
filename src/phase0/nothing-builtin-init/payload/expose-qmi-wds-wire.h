@@ -59,7 +59,45 @@ enum expose_qmi_wds_verbose_end {
     EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT,
     EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE,
     EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL,
+    EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL_TIMEOUT,
+    EXPOSE_QMI_WDS_VERBOSE_END_CLIENT_END,
+    EXPOSE_QMI_WDS_VERBOSE_END_EXPLICIT_DEACTIVATION,
     EXPOSE_QMI_WDS_VERBOSE_END_OTHER,
+};
+
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS 16u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOT_MS 3000u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_SUBSLOT_MS 1000u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_REQUEST_DEADLINE_MS 900u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_MAX_LATE_MS 100u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_WINDOW_MS 48000u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_WDS_DRAINS 33u
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE 3
+#define EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE 4
+
+enum expose_qmi_wds_final_observation_strategy {
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_PAIRED_IMSA = 0,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_WDS_RX,
+};
+
+enum expose_qmi_wds_final_observation_boundary {
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY = 0,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+};
+
+enum expose_qmi_wds_final_observation_invalid_reason {
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_PREREQUISITE = 0,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_DRAIN,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_IMSA_DRAIN,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_REGISTRATION_QUERY,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_VOICE_QUERY,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION,
+    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_OBSERVER,
 };
 
 struct expose_qmi_wds_statistics {
@@ -155,9 +193,13 @@ struct expose_qmi_wds_connected_observation {
     int64_t first_connected_ms;
     int64_t last_monotonic_ms;
     uint64_t first_nonconnected_age_ms;
+    int64_t final_observation_start_ms;
+    uint64_t first_nonconnected_final_age_ms;
     unsigned int first_connected_ms_present;
     unsigned int last_monotonic_ms_present;
     unsigned int first_nonconnected_age_present;
+    unsigned int final_observation_start_ms_present;
+    unsigned int first_nonconnected_final_age_present;
     enum expose_qmi_wds_cause_shape first_nonconnected_cause_shape;
     enum expose_qmi_wds_basic_end first_nonconnected_basic_end;
     enum expose_qmi_wds_verbose_type first_nonconnected_verbose_type;
@@ -258,6 +300,28 @@ expose_qmi_wds_verbose_end_project(uint16_t type, int16_t reason) {
         default: return EXPOSE_QMI_WDS_VERBOSE_END_OTHER;
         }
     }
+    if (type == 3u) {
+        switch (reason) {
+        case 1077: /* CM_PDP_INACTIVE_MAX_TIMEOUT */
+            return EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER;
+        case 1069: /* CM_NO_RESPONSE_FROM_BASE_STATION */
+        case 1075: /* CM_RETRY_ORDER */
+        case 1076: /* CM_ACCESS_BLOCK */
+            return EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL_TIMEOUT;
+        case 2000: /* CM_CLIENT_END */
+            return EXPOSE_QMI_WDS_VERBOSE_END_CLIENT_END;
+        case 2003: /* CM_RELEASE_NORMAL */
+            return EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION;
+        case 1039: /* CM_CLIENT_END_WITH_REASON */
+        case 1119: /* CM_PDN_DISCONNECTED */
+            return EXPOSE_QMI_WDS_VERBOSE_END_EXPLICIT_DEACTIVATION;
+        case 1014: /* CM_FADE */
+        case 2006: /* CM_ACCESS_HANDOFF */
+            return EXPOSE_QMI_WDS_VERBOSE_END_RADIO_MOBILITY;
+        default:
+            return EXPOSE_QMI_WDS_VERBOSE_END_OTHER;
+        }
+    }
     return EXPOSE_QMI_WDS_VERBOSE_END_OTHER;
 }
 
@@ -322,6 +386,11 @@ static inline const char *expose_qmi_wds_verbose_end_name(
     case EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT: return "filter-tft";
     case EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE: return "auth-profile";
     case EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL: return "protocol";
+    case EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL_TIMEOUT:
+        return "protocol-timeout";
+    case EXPOSE_QMI_WDS_VERBOSE_END_CLIENT_END: return "client-end";
+    case EXPOSE_QMI_WDS_VERBOSE_END_EXPLICIT_DEACTIVATION:
+        return "explicit-deactivation";
     case EXPOSE_QMI_WDS_VERBOSE_END_OTHER: return "other";
     default: return NULL;
     }
@@ -593,6 +662,109 @@ static inline const char *expose_qmi_wds_first_nonconnected_age_bucket_name(
     return age_ms < 24u ? names[age_ms] : "24plus";
 }
 
+static inline const char *expose_qmi_wds_final_age_3s_bucket_name(
+        const struct expose_qmi_wds_connected_observation *state) {
+    static const char *const names[] = {
+        "0", "1", "2", "3", "4", "5", "6", "7",
+        "8", "9", "10", "11", "12", "13", "14", "15",
+    };
+    uint64_t age_ms;
+
+    if (state == NULL) return NULL;
+    if (state->first_nonconnected_final_age_present == 0u) return "absent";
+    if (state->final_observation_start_ms_present == 0u ||
+            state->transition_seen == 0u)
+        return NULL;
+    age_ms = state->first_nonconnected_final_age_ms / 3000u;
+    return age_ms < 16u ? names[age_ms] : "16plus";
+}
+
+static inline int expose_qmi_wds_final_observation_start(
+        struct expose_qmi_wds_connected_observation *state,
+        int64_t monotonic_ms) {
+    if (state == NULL || state->final_observation_start_ms_present != 0u ||
+            state->seen != 1u || state->current_connected != 1u ||
+            state->failed != 0 || state->transition_seen != 0u ||
+            expose_qmi_wds_monotonic_accept(state, monotonic_ms) != 0)
+        return -1;
+    state->final_observation_start_ms = monotonic_ms;
+    state->final_observation_start_ms_present = 1u;
+    return 0;
+}
+
+static inline const char *expose_qmi_wds_final_observation_strategy_name(
+        enum expose_qmi_wds_final_observation_strategy strategy) {
+    switch (strategy) {
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_PAIRED_IMSA:
+        return "paired-imsa-16x3s";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_WDS_RX:
+        return "quiet-wds-rx-16x3s";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_wds_final_observation_boundary_name(
+        enum expose_qmi_wds_final_observation_boundary boundary) {
+    switch (boundary) {
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY:
+        return "entry";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START:
+        return "slot-start";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS:
+        return "slot-post-subslots";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END:
+        return "window-end";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_wds_final_observation_invalid_name(
+        enum expose_qmi_wds_final_observation_invalid_reason reason) {
+    switch (reason) {
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_PREREQUISITE:
+        return "prerequisite";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK:
+        return "clock";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE:
+        return "deadline";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_DRAIN:
+        return "wds-drain";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY:
+        return "wds-continuity";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_IMSA_DRAIN:
+        return "imsa-drain";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_REGISTRATION_QUERY:
+        return "registration-query";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_VOICE_QUERY:
+        return "voice-query";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION:
+        return "transaction";
+    case EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_OBSERVER:
+        return "observer";
+    default:
+        return NULL;
+    }
+}
+
+static inline int expose_qmi_wds_final_observation_offset_ms(
+        unsigned int slot, unsigned int subslot_ms, uint32_t *offset_ms) {
+    uint64_t offset;
+
+    if (offset_ms == NULL || slot > EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS ||
+            subslot_ms > EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOT_MS ||
+            (slot == EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS &&
+             subslot_ms != 0u))
+        return -1;
+    offset = (uint64_t)slot * EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOT_MS +
+        subslot_ms;
+    if (offset > EXPOSE_QMI_WDS_FINAL_OBSERVATION_WINDOW_MS)
+        return -1;
+    *offset_ms = (uint32_t)offset;
+    return 0;
+}
+
 static inline int expose_qmi_wds_connected_observe(
         struct expose_qmi_wds_connected_observation *state,
         const uint8_t *packet, size_t packet_length,
@@ -622,6 +794,11 @@ static inline int expose_qmi_wds_connected_observe(
                 state->first_nonconnected_age_ms = (uint64_t)
                     (monotonic_ms - state->first_connected_ms);
                 state->first_nonconnected_age_present = 1u;
+            }
+            if (state->final_observation_start_ms_present != 0u) {
+                state->first_nonconnected_final_age_ms = (uint64_t)
+                    (monotonic_ms - state->final_observation_start_ms);
+                state->first_nonconnected_final_age_present = 1u;
             }
         } else if (state->transition_class != status_class) {
             state->transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_MIXED;

@@ -38,7 +38,10 @@ BUILTIN_INITRAMFS_MANIFEST="$RUN_ROOT/builtin-initramfs.manifest"
 ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
-EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-disabled-baseline}"
+EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
+# @ref LLP 0157#17b-phone-call — v9 binds the one final-window wire delta in
+# every admission, launch/failure receipt, reducer invocation, and result.
+EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -244,7 +247,8 @@ persist_failure_receipt() {
         "$RUN_ROOT_ID" "$RUNS_ROOT_ID" "$EVIDENCE_ROOT_ID" \
         "$primary_status" "$final_status" "$restore_required" \
         "$stock_state" \
-        "$EXPECTED_EXPERIMENT" "$EXPECTED_ADMISSION_SHA256" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_STRATEGY" \
+        "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_STOCK_KERNEL_SHA256" \
         "${image_sha_before:-${ADMITTED_BOOT_SHA256:-absent}}" \
         "${build_identity_sha:-${ADMITTED_BUILD_IDENTITY_SHA256:-absent}}" \
@@ -265,13 +269,8 @@ OUTPUTS = {
 }
 HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
-EXPERIMENTS = {
-    "disabled-baseline",
-    "all-settings-read-only",
-    "ims-owner-post-dfs-settings-read-only",
-    "ims-owner-passive-connected-post-dfs-settings-read-only",
-    "ims-owner-passive-connected-sole-post-dfs-settings-read-only",
-}
+EXPERIMENT = "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+STRATEGIES = {"paired-imsa-16x3s", "quiet-wds-rx-16x3s"}
 
 def fail():
     raise RuntimeError
@@ -441,7 +440,7 @@ def retire_regular(directory_fd, name, limit, expected=None):
 try:
     (evidence_root, run_root, stamp, run_root_id, runs_root_id,
      evidence_root_id, primary_status, final_status,
-     restore_required, stock_state, experiment, admission_sha,
+     restore_required, stock_state, experiment, strategy, admission_sha,
      stock_kernel_sha, image_sha, identity_sha, runner_sha,
      reducer_sha) = sys.argv[1:]
     if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
@@ -458,7 +457,8 @@ try:
             or stock_state not in {
                 "restored-and-proved", "unchanged-and-proved", "unverified"
             }
-            or experiment not in EXPERIMENTS
+            or experiment != EXPERIMENT
+            or strategy not in STRATEGIES
             or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
             or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
             or any(HASH.fullmatch(value) is None for value in (
@@ -493,11 +493,12 @@ try:
                     for name, limit in OUTPUTS.items()
                 }
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v1",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v2",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
                     f"experiment={experiment}",
+                    f"strategy={strategy}",
                     f"admission_sha256={admission_sha}",
                     f"expected_stock_kernel_sha256={stock_kernel_sha}",
                     f"image_sha256={image_sha}",
@@ -653,7 +654,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 verify_admission() {
-    "${PYTHON_LAUNCH[@]}" - "$EXPECTED_ADMISSION_SHA256" "$EXPECTED_EXPERIMENT" \
+    "${PYTHON_LAUNCH[@]}" - "$EXPECTED_ADMISSION_SHA256" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_STRATEGY" \
         "$ADMISSION" \
         boot_image "$BOOT_IMAGE" \
         build_identity "$BUILD_IDENTITY" \
@@ -727,7 +729,7 @@ def strict_object(pairs):
     return result
 
 try:
-    expected_sha, experiment, admission_path, *role_args = sys.argv[1:]
+    expected_sha, experiment, strategy, admission_path, *role_args = sys.argv[1:]
     if len(role_args) % 2 or len(expected_sha) != 64:
         fail()
     paths = dict(zip(role_args[0::2], role_args[1::2]))
@@ -740,43 +742,61 @@ try:
     document = json.loads(raw, object_pairs_hook=strict_object)
     canonical = (json.dumps(document, sort_keys=True, separators=(",", ":"),
                             ensure_ascii=True) + "\n").encode("ascii")
-    if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
+    if canonical != raw or set(document) != {
+            "experiment", "files", "safety", "schema", "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v8":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v9":
         fail()
-    if document["experiment"] != experiment:
+    if (experiment !=
+            "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+            or document["experiment"] != experiment
+            or document["strategy"] != strategy):
         fail()
-    schedule = {
-        "disabled-baseline": (0, 0, 1, 0, 8, 0, 1, "immediate"),
-        "all-settings-read-only": (1, 0, 1, 0, 8, 0, 1, "immediate"),
-        "ims-owner-post-dfs-settings-read-only": (
-            0, 1, 1, 0, 8, 9, 2, "immediate"
-        ),
-        "ims-owner-passive-connected-post-dfs-settings-read-only": (
-            0, 1, 0, 1, 7, 8, 2, "immediate"
-        ),
-        "ims-owner-passive-connected-sole-post-dfs-settings-read-only": (
-            0, 1, 0, 1, 0, 7, 1, "post-dfs"
-        ),
-    }.get(experiment)
-    if schedule is None or document["safety"] != {
+    arm = {
+        "paired-imsa-16x3s": (16, 16, 3, "performed"),
+        "quiet-wds-rx-16x3s": (0, 0, 4, "not-observed"),
+    }.get(strategy)
+    if arm is None or document["safety"] != {
         "call_action": "compile-time-disabled",
         "dial_literal": "invalid-diagnostic-sentinel",
-        "ims_owner_connected_indication_required": schedule[3],
-        "ims_owner_connection_status_request_count": schedule[2],
-        "ims_owner_immediate_settings_transaction": schedule[4],
-        "ims_owner_link_configuration_phase": schedule[7],
-        "ims_owner_post_dfs_settings_request_count": schedule[1],
-        "ims_owner_post_dfs_settings_transaction": schedule[5],
-        "ims_owner_total_settings_request_count": schedule[6],
+        "ims_owner_connected_indication_required": 1,
+        "ims_owner_connection_status_request_count": 0,
+        "ims_owner_immediate_settings_transaction": 0,
+        "ims_owner_link_configuration_phase": "post-dfs",
+        "ims_owner_post_dfs_settings_request_count": 1,
+        "ims_owner_post_dfs_settings_transaction": 7,
+        "ims_owner_total_settings_request_count": 1,
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
+        "ims_final_observation_continue_after_ready": 1,
+        "ims_final_observation_expected_imsa_status": arm[2],
+        "ims_final_observation_expected_status": 0,
+        "ims_final_observation_imsa_registration_request_count": arm[0],
+        "ims_final_observation_imsa_voice_request_count": arm[1],
+        "ims_final_observation_ims_wds_request_delta": 0,
+        "ims_final_observation_max_lateness_ms": 100,
+        "ims_final_observation_readiness": arm[3],
+        "ims_final_observation_registration_deadline_offset_ms": 1000,
+        "ims_final_observation_request_timeout_ms": 900,
+        "ims_final_observation_schedule": "absolute-monotonic-v1",
+        "ims_final_observation_slot_ms": 3000,
+        "ims_final_observation_slots": 16,
+        "ims_final_observation_strategy": strategy,
+        "ims_final_observation_subslot_ms": 1000,
+        "ims_final_observation_voice_deadline_offset_ms": 2000,
+        "ims_final_observation_wds_cutoff_offset_ms": 48000,
+        "ims_final_observation_wds_drain_count": 33,
+        "ims_final_observation_wds_post_subslots_offset_ms": 2000,
+        "ims_final_observation_wds_slot_start_offset_ms": 0,
+        "ims_final_observation_window_ms": 48000,
         "ims_wds_failure_recovery_window_ms": 3000,
-        "ims_wds_disconnect_cause_projection": "closed-v1",
+        "ims_wds_disconnect_cause_projection": "closed-v2-cm",
         "ims_wds_bearer_age_bucket_ms": 5000,
         "ims_wds_bearer_age_bucket_cap": "24plus",
+        "ims_wds_final_age_bucket_ms": 3000,
+        "ims_wds_final_age_bucket_cap": "16plus",
         "target_credit": "none",
-        "wds_policy_settings_request_count": schedule[0],
+        "wds_policy_settings_request_count": 0,
     }:
         fail()
     if not isinstance(document["files"], dict) or set(document["files"]) != EXPECTED_ROLES:
@@ -806,7 +826,7 @@ try:
             admitted_verifier,
         )
         admitted_verifier["_validate_document"](
-            document, experiment, rooted_snapshots
+            document, experiment, strategy, rooted_snapshots
         )
     except BaseException:
         fail()
@@ -912,11 +932,18 @@ expected = (
     "imsa_pre_samples", "imsa_pre_registration_max",
     "imsa_registration_samples", "imsa_registration_max",
     "imsa_voice_samples", "imsa_voice_available_wwan_samples",
-    "imsa_query_failures", "imsa_ready", "imsa_timeout",
+    "imsa_query_failures",
+    "imsa_final_paired_strategy", "imsa_final_quiet_strategy",
+    "imsa_final_entry", "imsa_final_slot_start_records",
+    "imsa_final_slot_post_records", "imsa_final_slots_completed",
+    "ims_wds_final_window_drains", "imsa_final_registration_requests",
+    "imsa_final_voice_requests", "imsa_final_ready_samples",
+    "imsa_final_window_status", "imsa_final_completion_code",
+    "imsa_final_transaction_delta", "imsa_final_terminal",
     "dfs_socket_query_batches", "voice_dial_records",
     "voice_dial_disabled_records", "dsd_initial_success",
     "ims_upstream_chain_success", "imsa_pre_gate_success",
-    "dfs_socket_path_success", "imsa_final_status_success",
+    "dfs_socket_path_success",
     "diagnostic_call_path_disabled", "qmi_call_done",
     "qmi_cellular_done", "payload_done", "payload_fail_fast",
 )
@@ -1002,9 +1029,12 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     is_sha256 "$EXPECTED_STOCK_KERNEL_SHA256" ||
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
-case "$EXPECTED_EXPERIMENT" in
-    disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only|ims-owner-passive-connected-post-dfs-settings-read-only|ims-owner-passive-connected-sole-post-dfs-settings-read-only) ;;
-    *) die "EXPECTED_EXPERIMENT is invalid" ;;
+[ "$EXPECTED_EXPERIMENT" = \
+    "ims-owner-passive-connected-sole-post-dfs-settings-read-only" ] ||
+    die "EXPECTED_EXPERIMENT is invalid"
+case "$EXPECTED_STRATEGY" in
+    paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
+    *) die "EXPECTED_STRATEGY is invalid" ;;
 esac
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
@@ -1049,6 +1079,9 @@ ADMITTED_REDUCER_SHA256="${BASH_REMATCH[1]}"
 ADMITTED_RUNNER_SHA256="${BASH_REMATCH[1]}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
+grep -Fqx "ims_final_observation_strategy=$EXPECTED_STRATEGY" \
+        "$BUILD_IDENTITY" ||
+    die "build identity does not match the selected strategy"
 if [ "$MODE" = "--verify-artifacts-only" ]; then
     echo "N-CLEAR diagnostic artifact admission verified"
     exit 0
@@ -1117,7 +1150,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     die "N-CLEAR stock kernel differs from its external admission"
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-launch-v3"
+    echo "schema=nclear-rung17b-ims-diagnostic-launch-v4"
     echo "timestamp_utc=$STAMP"
     echo "serial=$SERIAL"
     echo "usb_port=$USB_PORT"
@@ -1126,6 +1159,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     echo "build=$BUILD"
     echo "slot=$SLOT_SUFFIX"
     echo "experiment=$EXPECTED_EXPERIMENT"
+    echo "strategy=$EXPECTED_STRATEGY"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "image_stat=$image_stat_before"
@@ -1163,6 +1197,7 @@ mkfifo -m 0600 "$FIFO_PATH"
 : >"$EVIDENCE_ROOT/reducer-status.txt"
 chmod 0600 "$EVIDENCE_ROOT/reducer-status.txt"
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
+    "$EXPECTED_STRATEGY" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -1233,56 +1268,58 @@ connected_indication_count="$(summary_value ims_owner_connected_indication_succe
 immediate_settings_transaction="$(summary_value ims_owner_immediate_settings_transaction)"
 post_dfs_settings_transaction="$(summary_value ims_owner_post_dfs_settings_transaction)"
 case "$EXPECTED_EXPERIMENT:$settings_count:$post_dfs_settings_count:$status_request_count:$connected_indication_count:$immediate_settings_transaction:$post_dfs_settings_transaction" in
-    disabled-baseline:0:0:1:0:8:0|all-settings-read-only:1:0:1:0:8:0|ims-owner-post-dfs-settings-read-only:0:1:1:0:8:9|ims-owner-passive-connected-post-dfs-settings-read-only:0:1:0:1:7:8|ims-owner-passive-connected-sole-post-dfs-settings-read-only:0:1:0:1:0:7) ;;
+    ims-owner-passive-connected-sole-post-dfs-settings-read-only:0:1:0:1:0:7) ;;
     *) die "observed IMS-owner transaction schedule does not match the admitted experiment" ;;
 esac
 pre_samples="$(summary_value imsa_pre_samples)"
 registration_samples="$(summary_value imsa_registration_samples)"
 voice_query_samples="$(summary_value imsa_voice_samples)"
 voice_samples="$(summary_value imsa_voice_available_wwan_samples)"
-[ "$pre_samples" -ge 1 ] || die "no exact-boundary IMSA observation was retained"
-[ "$registration_samples" -ge 1 ] || die "no final IMSA registration observation was retained"
-[ "$voice_query_samples" = "$registration_samples" ] ||
-    die "final IMSA registration/service observations are not paired"
 pre_gate="$(summary_value imsa_pre_gate_success)"
 dfs_socket="$(summary_value dfs_socket_path_success)"
-[ "$pre_gate" = 0 ] || [ "$pre_gate" = 1 ] || die "pre-socket gate count is invalid"
-[ "$dfs_socket" = "$pre_gate" ] || die "DFS socket ownership crossed the IMSA gate"
-
 registration_max="$(summary_value imsa_registration_max)"
 pre_registration_max="$(summary_value imsa_pre_registration_max)"
-case "$pre_gate:$pre_registration_max:$pre_samples" in
-    1:1:*|1:2:*)
-        [ "$pre_samples" -le 60 ] || die "IMSA boundary sample count overflowed"
-        ;;
-    0:0:60) ;;
-    *) die "IMSA policy-boundary result is not fully observed" ;;
-esac
 dfs_batches="$(summary_value dfs_socket_query_batches)"
-case "$pre_gate:$dfs_socket:$dfs_batches" in
-    1:1:1|1:1:2|1:1:3|1:1:4|1:1:5|1:1:6|1:1:7|1:1:8) ;;
-    0:0:0) ;;
-    *) die "reverse-filter query ownership differs from the IMSA boundary" ;;
-esac
-imsa_ready="$(summary_value imsa_ready)"
-imsa_timeout="$(summary_value imsa_timeout)"
-imsa_final_success="$(summary_value imsa_final_status_success)"
-case "$imsa_final_success:$imsa_ready:$imsa_timeout:$registration_samples" in
-    1:1:0:*)
-        [ "$registration_samples" -le 16 ] || die "IMSA final sample count overflowed"
-        [ "$registration_max" = 2 ] || die "IMSA ready marker lacks registered state"
-        [ "$voice_samples" -ge 1 ] || die "IMSA ready marker lacks available WWAN voice"
+[ "$pre_samples:$pre_registration_max:$pre_gate:$dfs_socket:$dfs_batches" = \
+        "60:0:0:0:0" ] ||
+    die "common pre-window IMSA/DFS boundary is not exact"
+
+paired_strategy="$(summary_value imsa_final_paired_strategy)"
+quiet_strategy="$(summary_value imsa_final_quiet_strategy)"
+final_entry="$(summary_value imsa_final_entry)"
+final_slot_starts="$(summary_value imsa_final_slot_start_records)"
+final_slot_posts="$(summary_value imsa_final_slot_post_records)"
+final_slots="$(summary_value imsa_final_slots_completed)"
+final_wds_drains="$(summary_value ims_wds_final_window_drains)"
+final_registration_requests="$(summary_value imsa_final_registration_requests)"
+final_voice_requests="$(summary_value imsa_final_voice_requests)"
+final_ready_samples="$(summary_value imsa_final_ready_samples)"
+final_window_status="$(summary_value imsa_final_window_status)"
+final_completion_code="$(summary_value imsa_final_completion_code)"
+final_transaction_delta="$(summary_value imsa_final_transaction_delta)"
+final_terminal="$(summary_value imsa_final_terminal)"
+[ "$final_entry:$final_slot_starts:$final_slot_posts:$final_slots:$final_wds_drains:$final_window_status:$final_terminal" = \
+        "1:16:16:16:33:0:1" ] ||
+    die "fixed final-observation window is incomplete"
+
+case "$EXPECTED_STRATEGY:$paired_strategy:$quiet_strategy:$final_registration_requests:$final_voice_requests:$final_completion_code:$final_transaction_delta:$registration_samples:$voice_query_samples" in
+    paired-imsa-16x3s:1:0:16:16:3:32:16:16)
+        [ "$final_ready_samples" -le 16 ] ||
+            die "paired final readiness count overflowed"
+        if [ "$final_ready_samples" -gt 0 ]; then
+            [ "$registration_max" = 2 ] && [ "$voice_samples" -ge 1 ] ||
+                die "paired readiness lacks registered available-WWAN evidence"
+            result="ready-observed"
+        else
+            result="ready-not-observed"
+        fi
         ;;
-    0:0:1:16) ;;
-    *) die "IMSA final query result is not fully observed" ;;
-esac
-case "$pre_registration_max:$registration_max" in
-    2:*) result="registered-at-policy-boundary" ;;
-    1:*) result="registering-at-policy-boundary" ;;
-    0:2) result="registered-after-policy-boundary" ;;
-    0:1) result="registering-after-policy-boundary" ;;
-    0:0) result="unregistered" ;;
-    *) die "IMSA registration projection is outside its closed enum" ;;
+    quiet-wds-rx-16x3s:0:1:0:0:4:0:0:0)
+        [ "$final_ready_samples:$registration_max:$voice_samples" = "0:0:0" ] ||
+            die "quiet final window contains IMSA-derived evidence"
+        result="imsa-not-observed"
+        ;;
+    *) die "final-observation strategy result does not match admission" ;;
 esac
 
 # This is the last device observation before committing a success result.
@@ -1295,9 +1332,10 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v5"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v6"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
+    echo "strategy=$EXPECTED_STRATEGY"
     echo "call_placed=false"
     echo "credit=false"
     echo "admission_sha256=$admission_sha"
@@ -1317,6 +1355,17 @@ trap '' INT TERM HUP
     echo "imsa_voice_available_wwan_samples=$voice_samples"
     echo "imsa_pre_registration_max=$pre_registration_max"
     echo "imsa_registration_max=$registration_max"
+    echo "imsa_final_entry=$final_entry"
+    echo "imsa_final_slot_start_records=$final_slot_starts"
+    echo "imsa_final_slot_post_records=$final_slot_posts"
+    echo "imsa_final_slots_completed=$final_slots"
+    echo "ims_wds_final_window_drains=$final_wds_drains"
+    echo "imsa_final_registration_requests=$final_registration_requests"
+    echo "imsa_final_voice_requests=$final_voice_requests"
+    echo "imsa_final_ready_samples=$final_ready_samples"
+    echo "imsa_final_window_status=$final_window_status"
+    echo "imsa_final_completion_code=$final_completion_code"
+    echo "imsa_final_transaction_delta=$final_transaction_delta"
     echo "ims_summary_sha256=$(sha256_file "$summary")"
     echo "stock_restored=true"
 } >"$EVIDENCE_ROOT/result.txt"

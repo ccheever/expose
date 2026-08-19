@@ -10,6 +10,7 @@ import unittest
 
 from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
+from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
 from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream
@@ -99,6 +100,208 @@ PRE_ZERO = (
     b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
     b"registration=0 technology=1\n"
 )
+FINAL_EXPERIMENT = (
+    "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+)
+PAIRED_STRATEGY = "paired-imsa-16x3s"
+QUIET_STRATEGY = "quiet-wds-rx-16x3s"
+QMI_CELLULAR_DONE = (
+    b"qmi_cellular_done pdc_primary=0 pdc_secondary=0 pdc_qms=0 "
+    b"time_sync=0 voice_global=0 voice_primary=0 voice_secondary=0 "
+    b"nas_primary=0 nas_secondary=0 wds_primary=0 wds_secondary=0 "
+    b"dsd_primary=0 dsd_secondary=0 uim_primary=0 uim=0 provisioning=0 "
+    b"dpm=0 wda=0 ipa=0 ipa_filter=0 syshealth=0 dms=0 nas=0 wds=0 "
+    b"ui_config=0 ui_proof=0"
+)
+
+
+def fixed_window_lines(
+    strategy: str, ready_slots: frozenset[int] = frozenset()
+) -> list[bytes]:
+    if strategy not in {PAIRED_STRATEGY, QUIET_STRATEGY}:
+        raise AssertionError("test strategy is not closed")
+    paired = strategy == PAIRED_STRATEGY
+    lines = (SOLE_THROUGH_POST_DFS.rstrip(b"\n")).splitlines()
+    lines.extend(
+        f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1".encode()
+        for attempt in range(60)
+    )
+    lines.append(
+        (
+            "ims_final_observation phase=entry "
+            f"strategy={strategy} slots=16 slot_ms=3000 subslot_ms=1000 "
+            "request_deadline_ms=900 max_late_ms=100 window_ms=48000 "
+            "scheduled_wds_drains=33 pre_samples=60 "
+            "ims_wds_next_transaction=8 imsa_next_transaction=63 "
+            "final_age_3s_bucket=absent"
+        ).encode()
+    )
+    ready_samples = 0
+    for slot in range(16):
+        requests_before = slot if paired else 0
+        lines.append(
+            (
+                "ims_final_observation phase=slot "
+                f"strategy={strategy} slot={slot} boundary=slot-start "
+                f"wds_drains={2 * slot + 1} "
+                f"imsa_registration_requests={requests_before} "
+                f"imsa_voice_requests={requests_before} "
+                "ims_wds_next_transaction=8"
+            ).encode()
+        )
+        if paired:
+            ready = slot in ready_slots
+            registration = 2 if ready else 0
+            service = 2 if ready else 0
+            lines.append(
+                (
+                    f"imsa_registration attempt={slot} status=0 qmi_error=0 "
+                    f"registration={registration} technology=1"
+                ).encode()
+            )
+            lines.append(
+                (
+                    f"imsa_voice attempt={slot} status=0 qmi_error=0 "
+                    f"service={service} technology=1"
+                ).encode()
+            )
+            ready_samples += int(ready)
+        requests_after = slot + 1 if paired else 0
+        lines.append(
+            (
+                "ims_final_observation phase=slot "
+                f"strategy={strategy} slot={slot} "
+                "boundary=slot-post-subslots "
+                f"wds_drains={2 * slot + 2} "
+                f"imsa_registration_requests={requests_after} "
+                f"imsa_voice_requests={requests_after} "
+                "ims_wds_next_transaction=8"
+            ).encode()
+        )
+    completion_code = 3 if paired else 4
+    request_count = 16 if paired else 0
+    transaction_delta = 32 if paired else 0
+    lines.append(
+        (
+            "ims_final_observation phase=terminal "
+            f"strategy={strategy} slot=16 boundary=window-end "
+            "result=complete final_window_status=0 "
+            f"completion_code={completion_code} slots_completed=16 "
+            f"wds_drains=33 imsa_registration_requests={request_count} "
+            f"imsa_voice_requests={request_count} "
+            f"ready_samples={ready_samples} ims_wds_next_transaction=8 "
+            f"imsa_transaction_delta={transaction_delta} "
+            "final_age_3s_bucket=absent"
+        ).encode()
+    )
+    lines.append(QMI_CELLULAR_DONE)
+    lines.append(
+        (
+            "qmi_call_done imss_primary=0 imss_secondary=0 imss_rebind=0 "
+            "imsa_init=0 dfs_watch=0 dsd_secondary_rebind=0 admin_wds=0 "
+            "dsd_primary_rebind=0 dsd_ims=0 ims_control=0 ims_qos=0 "
+            "ims_wds=0 ims_link_observer=0 wds_policy=0 dfs_policy=0 "
+            "imsa_pre_sockets=1 dfs_socket_prepare=1 dfs_sockets=1 "
+            f"prerequisites_ok=0 imsa_status={completion_code} "
+            "dial_authorization=1 outgoing_call=1 incoming_call=1 "
+            "android_stack=false target=attended-peer"
+        ).encode()
+    )
+    lines.append(
+        b"EXPOSE payload event=payload_done script=/expose-rc lines=80 failures=0"
+    )
+    return lines
+
+
+def fixed_window_stream(
+    strategy: str, ready_slots: frozenset[int] = frozenset()
+) -> bytes:
+    return b"\n".join(fixed_window_lines(strategy, ready_slots)) + b"\n"
+
+
+def fixed_window_prefix_before(strategy: str, marker: bytes) -> list[bytes]:
+    lines = fixed_window_lines(strategy)
+    matches = [index for index, line in enumerate(lines) if marker in line]
+    if len(matches) != 1:
+        raise AssertionError("test marker must identify exactly one line")
+    return lines[: matches[0]]
+
+
+def fixed_invalid_marker(
+    strategy: str,
+    slot: int,
+    boundary: str,
+    reason: str,
+    slots_completed: int,
+    wds_drains: int,
+    registration_requests: int,
+    voice_requests: int,
+    *,
+    ims_wds_next_transaction: int = 8,
+    final_age_3s_bucket: str = "absent",
+) -> bytes:
+    status = 2 if reason == "wds-continuity" else 1
+    return (
+        "ims_final_observation phase=invalid "
+        f"strategy={strategy} slot={slot} boundary={boundary} reason={reason} "
+        f"final_window_status={status} slots_completed={slots_completed} "
+        f"wds_drains={wds_drains} "
+        f"imsa_registration_requests={registration_requests} "
+        f"imsa_voice_requests={voice_requests} "
+        f"ims_wds_next_transaction={ims_wds_next_transaction} "
+        f"final_age_3s_bucket={final_age_3s_bucket}"
+    ).encode("ascii")
+
+
+def fixed_continuity_marker(
+    slot: int,
+    boundary: str,
+    final_age_3s_bucket: str,
+    *,
+    verbose_type: str = "cm",
+    verbose_end: str = "protocol-timeout",
+) -> bytes:
+    return (
+        "ims_wds result=connection-continuity-invalid "
+        f"phase=final-observation attempt={slot} boundary={boundary} "
+        "status=disconnected reconfiguration=0 wrong_family=0 recovered=0 "
+        "current_connected=0 malformed=0 drain=0 "
+        "cause_shape=verbose basic_end=absent "
+        f"verbose_type={verbose_type} verbose_end={verbose_end} "
+        "bearer_age_5s_bucket=24plus "
+        f"final_age_3s_bucket={final_age_3s_bucket}"
+    ).encode("ascii")
+
+
+def fixed_nonsemantic_drain_continuity_marker(
+    slot: int, boundary: str, status: str
+) -> bytes:
+    if status not in {"connected", "none"}:
+        raise AssertionError("test status is not a clean observer state")
+    current_connected = 1 if status == "connected" else 0
+    return (
+        "ims_wds result=connection-continuity-invalid "
+        f"phase=final-observation attempt={slot} boundary={boundary} "
+        f"status={status} reconfiguration=0 wrong_family=0 recovered=0 "
+        f"current_connected={current_connected} malformed=0 drain=1 "
+        "cause_shape=none basic_end=absent verbose_type=absent "
+        "verbose_end=absent bearer_age_5s_bucket=absent "
+        "final_age_3s_bucket=absent"
+    ).encode("ascii")
+
+
+def reduced_fixed(
+    text: bytes, strategy: str
+) -> dict[str, int]:
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1)
+            for line in reduce_stream(
+                BytesIO(text), FINAL_EXPERIMENT, strategy
+            ).decode("ascii").splitlines()
+        )
+    }
 
 
 def reduced(text: bytes) -> dict[str, int]:
@@ -1143,7 +1346,8 @@ class NativeImsReducerTest(unittest.TestCase):
                 "-I",
                 "-S",
                 str(REDUCER),
-                "ims-owner-passive-connected-post-dfs-settings-read-only",
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
             ],
             input=b"private-imsi=2025550123\n" + BEGIN_MODE + valid,
             stdout=subprocess.PIPE,
@@ -1261,6 +1465,733 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertIn("imsa_voice_samples=0", raised.exception.detail)
         self.assertIn("imsa_query_failures=2", raised.exception.detail)
 
+    def test_v9_fixed_window_projects_both_exact_strategies(self) -> None:
+        paired = reduced_fixed(
+            fixed_window_stream(
+                PAIRED_STRATEGY, frozenset({0, 5, 15})
+            ),
+            PAIRED_STRATEGY,
+        )
+        quiet = reduced_fixed(
+            fixed_window_stream(QUIET_STRATEGY), QUIET_STRATEGY
+        )
+        for result in (paired, quiet):
+            self.assertNotIn("imsa_ready", result)
+            self.assertNotIn("imsa_timeout", result)
+            self.assertNotIn("imsa_final_status_success", result)
+            self.assertEqual(result["imsa_final_entry"], 1)
+            self.assertEqual(result["imsa_final_slot_start_records"], 16)
+            self.assertEqual(result["imsa_final_slot_post_records"], 16)
+            self.assertEqual(result["imsa_final_slots_completed"], 16)
+            self.assertEqual(result["ims_wds_final_window_drains"], 33)
+            self.assertEqual(result["imsa_final_window_status"], 0)
+            self.assertEqual(result["imsa_final_terminal"], 1)
+            self.assertEqual(result["imsa_pre_samples"], 60)
+            self.assertEqual(result["imsa_pre_registration_max"], 0)
+            self.assertEqual(result["imsa_query_failures"], 0)
+            self.assertEqual(result["dfs_socket_query_batches"], 0)
+            self.assertEqual(result["voice_dial_records"], 0)
+            self.assertEqual(result["voice_dial_disabled_records"], 0)
+            self.assertEqual(result["qmi_cellular_done"], 1)
+            self.assertEqual(result["qmi_call_done"], 1)
+            self.assertEqual(result["payload_done"], 1)
+        self.assertEqual(paired["imsa_final_paired_strategy"], 1)
+        self.assertEqual(paired["imsa_final_quiet_strategy"], 0)
+        self.assertEqual(paired["imsa_final_registration_requests"], 16)
+        self.assertEqual(paired["imsa_final_voice_requests"], 16)
+        self.assertEqual(paired["imsa_final_ready_samples"], 3)
+        self.assertEqual(paired["imsa_final_completion_code"], 3)
+        self.assertEqual(paired["imsa_final_transaction_delta"], 32)
+        self.assertEqual(paired["imsa_registration_samples"], 16)
+        self.assertEqual(paired["imsa_voice_samples"], 16)
+        self.assertEqual(quiet["imsa_final_paired_strategy"], 0)
+        self.assertEqual(quiet["imsa_final_quiet_strategy"], 1)
+        self.assertEqual(quiet["imsa_final_registration_requests"], 0)
+        self.assertEqual(quiet["imsa_final_voice_requests"], 0)
+        self.assertEqual(quiet["imsa_final_ready_samples"], 0)
+        self.assertEqual(quiet["imsa_final_completion_code"], 4)
+        self.assertEqual(quiet["imsa_final_transaction_delta"], 0)
+        self.assertEqual(quiet["imsa_registration_samples"], 0)
+        self.assertEqual(quiet["imsa_voice_samples"], 0)
+
+    def test_v9_strategy_entry_slot_and_terminal_contracts_fail_closed(self) -> None:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(fixed_window_stream(PAIRED_STRATEGY)),
+                FINAL_EXPERIMENT,
+                QUIET_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_FINAL_ENTRY_CONTRACT
+        )
+
+        mutations = (
+            (b"request_deadline_ms=900", b"request_deadline_ms=901"),
+            (
+                b"slot=7 boundary=slot-start wds_drains=15",
+                b"slot=7 boundary=slot-start wds_drains=14",
+            ),
+            (
+                b"slot=7 boundary=slot-post-subslots wds_drains=16",
+                b"slot=7 boundary=slot-post-subslots wds_drains=15",
+            ),
+            (b"completion_code=3", b"completion_code=4"),
+            (b"imsa_transaction_delta=32", b"imsa_transaction_delta=31"),
+        )
+        pristine = fixed_window_stream(PAIRED_STRATEGY)
+        for old, new in mutations:
+            with self.subTest(old=old, new=new):
+                self.assertEqual(pristine.count(old), 1)
+                with self.assertRaises(ReduceError):
+                    reduce_stream(
+                        BytesIO(pristine.replace(old, new, 1)),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+
+        quiet_lines = fixed_window_lines(QUIET_STRATEGY)
+        start = next(
+            index
+            for index, line in enumerate(quiet_lines)
+            if b"slot=0 boundary=slot-start" in line
+        )
+        quiet_lines.insert(
+            start + 1,
+            b"imsa_registration attempt=0 status=0 qmi_error=0 "
+            b"registration=0 technology=1",
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(b"\n".join(quiet_lines) + b"\n"),
+                FINAL_EXPERIMENT,
+                QUIET_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_FINAL_SLOT_CONTRACT
+        )
+
+        paired_lines = fixed_window_lines(PAIRED_STRATEGY)
+        paired_lines = [
+            line
+            for line in paired_lines
+            if not line.startswith(b"imsa_voice attempt=7 ")
+        ]
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(b"\n".join(paired_lines) + b"\n"),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_FINAL_SLOT_CONTRACT
+        )
+
+        early_terminal = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"slot=7 boundary=slot-start"
+        )
+        early_terminal.append(
+            b"imsa_ready registration=registered service=available "
+            b"technology=wwan"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(b"\n".join(early_terminal) + b"\n"),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_TERMINAL_CONTRACT
+        )
+
+        unknown_phase = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"ims_final_observation phase=entry "
+        )
+        unknown_phase.append(
+            b"ims_final_observation phase=private-extension secret=2025550123"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(b"\n".join(unknown_phase) + b"\n"),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_SHAPE
+        )
+
+        wrong_completion = fixed_window_stream(QUIET_STRATEGY).replace(
+            b"prerequisites_ok=0 imsa_status=4 ",
+            b"prerequisites_ok=0 imsa_status=3 ",
+            1,
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(wrong_completion),
+                FINAL_EXPERIMENT,
+                QUIET_STRATEGY,
+            )
+        self.assertEqual(raised.exception.code, ErrorCode.CALL_DONE_SHAPE)
+
+    def test_v9_accepts_only_producer_reachable_infrastructure_failures(self) -> None:
+        entry_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"ims_final_observation phase=entry "
+        )
+        slot_zero_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"slot=0 boundary=slot-start"
+        )
+        slot_one_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"slot=1 boundary=slot-start"
+        )
+        registration_one_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"imsa_registration attempt=1 "
+        )
+        voice_one_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"imsa_voice attempt=1 "
+        )
+        post_one_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY,
+            b"slot=1 boundary=slot-post-subslots",
+        )
+        terminal_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"ims_final_observation phase=terminal "
+        )
+        quiet_post_zero_prefix = fixed_window_prefix_before(
+            QUIET_STRATEGY,
+            b"slot=0 boundary=slot-post-subslots",
+        )
+
+        failed_registration = list(registration_one_prefix)
+        failed_registration.append(
+            b"imsa_registration attempt=1 status=1 qmi_error=42 "
+            b"registration=4294967295 technology=4294967295"
+        )
+        timed_out_registration = list(registration_one_prefix)
+        timed_out_registration.append(
+            b"imsa_registration attempt=1 status=-1 qmi_error=65535 "
+            b"registration=4294967295 technology=4294967295"
+        )
+        failed_voice = list(voice_one_prefix)
+        failed_voice.append(
+            b"imsa_voice attempt=1 status=1 qmi_error=42 "
+            b"service=4294967295 technology=4294967295"
+        )
+        timed_out_voice = list(voice_one_prefix)
+        timed_out_voice.append(
+            b"imsa_voice attempt=1 status=-1 qmi_error=65535 "
+            b"service=4294967295 technology=4294967295"
+        )
+
+        cases = (
+            (
+                BEGIN_MODE.splitlines(),
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0,
+                    ims_wds_next_transaction=7,
+                ),
+            ),
+            (
+                entry_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, -1, "entry", "wds-drain", 0, 0, 0, 0
+                ),
+            ),
+            (
+                entry_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, -1, "entry", "clock", 0, 1, 0, 0
+                ),
+            ),
+            (
+                slot_zero_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 0, "slot-start", "clock", 0, 1, 0, 0
+                ),
+            ),
+            (
+                slot_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "deadline", 1, 2, 1, 1
+                ),
+            ),
+            (
+                slot_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "deadline", 1, 3, 1, 1
+                ),
+            ),
+            (
+                slot_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "wds-drain", 1, 2, 1, 1
+                ),
+            ),
+            (
+                slot_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "imsa-drain", 1, 3, 1, 1
+                ),
+            ),
+            (
+                registration_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "registration-query",
+                    1, 3, 1, 1,
+                ),
+            ),
+            (
+                failed_registration,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "registration-query",
+                    1, 3, 2, 1,
+                ),
+            ),
+            (
+                timed_out_registration,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "deadline",
+                    1, 3, 2, 1,
+                ),
+            ),
+            (
+                voice_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "voice-query",
+                    1, 3, 2, 1,
+                ),
+            ),
+            (
+                failed_voice,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "voice-query",
+                    1, 3, 2, 2,
+                ),
+            ),
+            (
+                timed_out_voice,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "deadline",
+                    1, 3, 2, 2,
+                ),
+            ),
+            (
+                post_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-post-subslots", "deadline",
+                    1, 3, 2, 2,
+                ),
+            ),
+            (
+                post_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-post-subslots", "deadline",
+                    1, 4, 2, 2,
+                ),
+            ),
+            (
+                quiet_post_zero_prefix,
+                fixed_invalid_marker(
+                    QUIET_STRATEGY, 0, "slot-start", "imsa-drain",
+                    0, 1, 0, 0,
+                ),
+            ),
+            (
+                terminal_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 16, "window-end", "deadline",
+                    16, 32, 16, 16,
+                ),
+            ),
+            (
+                terminal_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 16, "window-end", "deadline",
+                    16, 33, 16, 16,
+                ),
+            ),
+            (
+                terminal_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 16, "window-end", "transaction",
+                    16, 33, 16, 16,
+                ),
+            ),
+        )
+        for prefix, marker in cases:
+            with self.subTest(marker=marker):
+                with self.assertRaises(FinalObservationError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY
+                        if b"strategy=paired" in marker
+                        else QUIET_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                )
+
+        impossible = (
+            (
+                [],
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0
+                ),
+            ),
+            (
+                entry_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, -1, "entry", "observer", 0, 0, 0, 0
+                ),
+            ),
+            (
+                slot_zero_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 0, "slot-start", "wds-drain", 0, 1, 0, 0
+                ),
+            ),
+            (
+                voice_one_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "registration-query",
+                    1, 3, 2, 1,
+                ),
+            ),
+            (
+                failed_registration,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "deadline",
+                    1, 3, 2, 1,
+                ),
+            ),
+            (
+                failed_voice,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 1, "slot-start", "deadline",
+                    1, 3, 2, 2,
+                ),
+            ),
+            (
+                terminal_prefix,
+                fixed_invalid_marker(
+                    PAIRED_STRATEGY, 16, "window-end", "deadline",
+                    16, 31, 16, 16,
+                ),
+            ),
+        )
+        for prefix, marker in impossible:
+            with self.subTest(impossible=marker):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
+                )
+
+    def test_v9_continuity_requires_immediate_matching_invalid_receipt(self) -> None:
+        cases = (
+            (
+                PAIRED_STRATEGY,
+                fixed_window_prefix_before(
+                    PAIRED_STRATEGY,
+                    b"ims_final_observation phase=entry ",
+                ),
+                -1,
+                "entry",
+                "absent",
+                (0, 0, 0, 0),
+            ),
+            (
+                PAIRED_STRATEGY,
+                fixed_window_prefix_before(
+                    PAIRED_STRATEGY, b"slot=5 boundary=slot-start"
+                ),
+                5,
+                "slot-start",
+                "5",
+                (5, 10, 5, 5),
+            ),
+            (
+                PAIRED_STRATEGY,
+                fixed_window_prefix_before(
+                    PAIRED_STRATEGY,
+                    b"slot=5 boundary=slot-post-subslots",
+                ),
+                5,
+                "slot-post-subslots",
+                "5",
+                (5, 11, 6, 6),
+            ),
+            (
+                QUIET_STRATEGY,
+                fixed_window_prefix_before(
+                    QUIET_STRATEGY,
+                    b"slot=5 boundary=slot-post-subslots",
+                ),
+                5,
+                "slot-post-subslots",
+                "5",
+                (5, 11, 0, 0),
+            ),
+            (
+                PAIRED_STRATEGY,
+                fixed_window_prefix_before(
+                    PAIRED_STRATEGY,
+                    b"ims_final_observation phase=terminal ",
+                ),
+                16,
+                "window-end",
+                "16plus",
+                (16, 32, 16, 16),
+            ),
+        )
+        for strategy, prefix, slot, boundary, age, progress in cases:
+            slots, drains, registrations, voices = progress
+            continuity = fixed_continuity_marker(slot, boundary, age)
+            invalid = fixed_invalid_marker(
+                strategy,
+                slot,
+                boundary,
+                "wds-continuity",
+                slots,
+                drains,
+                registrations,
+                voices,
+                final_age_3s_bucket=age,
+            )
+            with self.subTest(strategy=strategy, boundary=boundary):
+                with self.assertRaises(ContinuityError) as raised:
+                    reduce_stream(
+                        BytesIO(
+                            b"\n".join((*prefix, continuity, invalid)) + b"\n"
+                        ),
+                        FINAL_EXPERIMENT,
+                        strategy,
+                    )
+                self.assertIn("phase=final-observation", raised.exception.detail)
+                self.assertIn(f"strategy={strategy}", raised.exception.detail)
+                self.assertIn(
+                    f"slots_completed={slots}", raised.exception.detail
+                )
+                self.assertIn(
+                    "verbose_type=cm verbose_end=protocol-timeout",
+                    raised.exception.detail,
+                )
+                self.assertIn(
+                    f"final_age_3s_bucket={age}", raised.exception.detail
+                )
+
+        prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"slot=5 boundary=slot-start"
+        )
+        continuity = fixed_continuity_marker(5, "slot-start", "5")
+        invalid = fixed_invalid_marker(
+            PAIRED_STRATEGY, 5, "slot-start", "wds-continuity",
+            5, 10, 5, 5, final_age_3s_bucket="5",
+        )
+        malformed_pairs = (
+            (*prefix, continuity),
+            (*prefix, continuity, b"private interposed line", invalid),
+            (*prefix, invalid),
+            (*prefix, continuity, invalid.replace(b"wds_drains=10", b"wds_drains=9")),
+            (*prefix, continuity, invalid.replace(
+                b"final_age_3s_bucket=5", b"final_age_3s_bucket=4"
+            )),
+        )
+        for lines in malformed_pairs:
+            with self.subTest(lines=lines[-2:]):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join(lines) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertIn(
+                    raised.exception.code,
+                    {
+                        ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                        ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                    },
+                )
+
+        for verbose_end in (
+            "protocol-timeout",
+            "client-end",
+            "explicit-deactivation",
+        ):
+            continuity = fixed_continuity_marker(
+                5, "slot-start", "5", verbose_end=verbose_end
+            )
+            with self.subTest(verbose_end=verbose_end):
+                with self.assertRaises(ContinuityError):
+                    reduce_stream(
+                        BytesIO(
+                            b"\n".join((*prefix, continuity, invalid)) + b"\n"
+                        ),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+        impossible_projection = fixed_continuity_marker(
+            5,
+            "slot-start",
+            "5",
+            verbose_type="internal",
+            verbose_end="protocol-timeout",
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join((*prefix, impossible_projection, invalid))
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+        )
+
+        passive_prefix = (
+            b"ims_wds result=passive-connect-invalid "
+            b"experiment=passive-connected phase=passive-connect "
+            b"boundary=start-response-observer reason=not-connected "
+            b"wait_started=0 status=disconnected seen=0 reconfiguration=0 "
+            b"wrong_family=0 recovered=0 current_connected=0 malformed=0 "
+            b"cause_shape=verbose basic_end=absent verbose_type=cm "
+        )
+        for verbose_end in (
+            b"protocol-timeout",
+            b"client-end",
+            b"explicit-deactivation",
+        ):
+            marker = (
+                passive_prefix
+                + b"verbose_end="
+                + verbose_end
+                + b" bearer_age_5s_bucket=absent\n"
+            )
+            with self.subTest(passive_verbose_end=verbose_end):
+                with self.assertRaises(PassiveConnectError):
+                    reduce_stream(
+                        BytesIO(BEGIN_MODE + marker),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                with self.assertRaises(ReduceError) as legacy:
+                    reduce_stream(
+                        BytesIO(BEGIN_MODE + marker),
+                        FINAL_EXPERIMENT,
+                    )
+                self.assertEqual(
+                    legacy.exception.code,
+                    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
+                )
+
+    def test_v9_continuity_requires_semantic_failure_without_drain(self) -> None:
+        boundaries = (
+            (-1, "entry", b"ims_final_observation phase=entry ", 0, 0),
+            (5, "slot-start", b"slot=5 boundary=slot-start", 5, 10),
+            (
+                5,
+                "slot-post-subslots",
+                b"slot=5 boundary=slot-post-subslots",
+                5,
+                11,
+            ),
+            (
+                16,
+                "window-end",
+                b"ims_final_observation phase=terminal ",
+                16,
+                32,
+            ),
+        )
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            paired = strategy == PAIRED_STRATEGY
+            for slot, boundary, next_marker, slots, drains in boundaries:
+                prefix = fixed_window_prefix_before(strategy, next_marker)
+                if boundary == "slot-post-subslots":
+                    requests = slot + 1 if paired else 0
+                else:
+                    requests = slot if paired and slot >= 0 else 0
+                invalid = fixed_invalid_marker(
+                    strategy,
+                    slot,
+                    boundary,
+                    "wds-continuity",
+                    slots,
+                    drains,
+                    requests,
+                    requests,
+                    final_age_3s_bucket="absent",
+                )
+                for status in ("connected", "none"):
+                    continuity = fixed_nonsemantic_drain_continuity_marker(
+                        slot, boundary, status
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        boundary=boundary,
+                        status=status,
+                    ):
+                        with self.assertRaises(ReduceError) as raised:
+                            reduce_stream(
+                                BytesIO(
+                                    b"\n".join(
+                                        (*prefix, continuity, invalid)
+                                    )
+                                    + b"\n"
+                                ),
+                                FINAL_EXPERIMENT,
+                                strategy,
+                            )
+                        self.assertEqual(
+                            raised.exception.code,
+                            ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                        )
+
+        paired_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"slot=5 boundary=slot-start"
+        )
+        semantic_continuity = fixed_nonsemantic_drain_continuity_marker(
+            5, "slot-start", "connected"
+        ).replace(b"malformed=0", b"malformed=1", 1)
+        semantic_invalid = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            5,
+            "slot-start",
+            "wds-continuity",
+            5,
+            10,
+            5,
+            5,
+            final_age_3s_bucket="absent",
+        )
+        with self.assertRaises(ContinuityError):
+            reduce_stream(
+                BytesIO(
+                    b"\n".join(
+                        (*paired_prefix, semantic_continuity, semantic_invalid)
+                    )
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+
+        legacy_clean_drain = ACTIVE_THROUGH_POST_DFS + PRE_ZERO + cause_marker(
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=pre-socket attempt=-1 boundary=after-pre-loop "
+            b"status=connected reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=1 malformed=0 drain=1\n"
+        )
+        with self.assertRaises(ContinuityError):
+            reduce_stream(BytesIO(legacy_clean_drain))
+
     def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
         secret = b"2025550123"
         result = subprocess.run(
@@ -1269,7 +2200,8 @@ class NativeImsReducerTest(unittest.TestCase):
                 "-I",
                 "-S",
                 str(REDUCER),
-                "ims-owner-post-dfs-settings-read-only",
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
             ],
             input=(
                 b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
@@ -1287,23 +2219,35 @@ class NativeImsReducerTest(unittest.TestCase):
         )
         self.assertNotIn(secret, result.stderr)
 
+        continuity_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"slot=5 boundary=slot-start"
+        )
+        continuity_marker = fixed_continuity_marker(5, "slot-start", "5")
+        continuity_invalid = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            5,
+            "slot-start",
+            "wds-continuity",
+            5,
+            10,
+            5,
+            5,
+            final_age_3s_bucket="5",
+        )
         continuity = subprocess.run(
             [
                 sys.executable,
                 "-I",
                 "-S",
                 str(REDUCER),
-                "ims-owner-post-dfs-settings-read-only",
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
             ],
             input=(
                 b"untrusted imsi=" + secret + b"\n"
-                + ACTIVE_THROUGH_POST_DFS
-                + PRE_ZERO
-                + b"ims_wds result=connection-continuity-invalid "
-                b"phase=final attempt=0 boundary=before-registration "
-                b"status=authenticating reconfiguration=1 wrong_family=0 "
-                b"recovered=0 current_connected=0 malformed=0 drain=0"
-                + CAUSE_NONCONNECTED
+                + b"\n".join(
+                    (*continuity_prefix, continuity_marker, continuity_invalid)
+                )
                 + b"\n"
             ),
             stdout=subprocess.PIPE,
@@ -1315,17 +2259,21 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(
             continuity.stderr,
             b"native IMS diagnostic reduction failed "
-            b"code=ims_wds_continuity_invalid phase=final attempt=0 "
-            b"boundary=before-registration status=authenticating "
-            b"reconfiguration=1 wrong_family=0 recovered=0 "
+            b"code=ims_wds_continuity_invalid phase=final-observation "
+            b"attempt=5 boundary=slot-start status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
             b"current_connected=0 malformed=0 drain=0 "
-            b"cause_shape=none basic_end=absent verbose_type=absent "
-            b"verbose_end=absent bearer_age_5s_bucket=6 "
-            b"dfs_policy_success_steps=5 imsa_pre_samples=1 "
-            b"imsa_pre_registration_max=0 imsa_registration_samples=0 "
-            b"imsa_registration_max=0 imsa_voice_samples=0 "
-            b"imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
-            b"dfs_socket_query_batches=0\n",
+            b"cause_shape=verbose basic_end=absent verbose_type=cm "
+            b"verbose_end=protocol-timeout bearer_age_5s_bucket=24plus "
+            b"dfs_policy_success_steps=5 imsa_pre_samples=60 "
+            b"imsa_pre_registration_max=0 imsa_registration_samples=5 "
+            b"imsa_registration_max=0 imsa_voice_samples=5 "
+            b"imsa_voice_available_wwan_samples=0 "
+            b"imsa_query_failures=0 dfs_socket_query_batches=0 "
+            b"final_age_3s_bucket=5 strategy=paired-imsa-16x3s "
+            b"slots_completed=5 wds_drains=10 "
+            b"imsa_registration_requests=5 imsa_voice_requests=5 "
+            b"final_window_status=2\n",
         )
         self.assertNotIn(secret, continuity.stderr)
 
@@ -1346,6 +2294,70 @@ class NativeImsReducerTest(unittest.TestCase):
                     b"code=experiment_contract\n",
                 )
                 self.assertNotIn(b"private-secret", invalid_experiment.stderr)
+
+    def test_v9_cli_requires_the_common_experiment_and_strategy(self) -> None:
+        failures = (
+            ((FINAL_EXPERIMENT,), ErrorCode.EXPERIMENT_CONTRACT),
+            (
+                (FINAL_EXPERIMENT, "private-secret-strategy"),
+                ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT,
+            ),
+            (
+                (
+                    "ims-owner-post-dfs-settings-read-only",
+                    PAIRED_STRATEGY,
+                ),
+                ErrorCode.EXPERIMENT_CONTRACT,
+            ),
+            (
+                (FINAL_EXPERIMENT, PAIRED_STRATEGY, "extra-secret"),
+                ErrorCode.EXPERIMENT_CONTRACT,
+            ),
+        )
+        for arguments, code in failures:
+            with self.subTest(arguments=arguments):
+                result = subprocess.run(
+                    [sys.executable, "-I", "-S", str(REDUCER), *arguments],
+                    input=b"private-secret-input\n",
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(
+                    result.stderr,
+                    (
+                        "native IMS diagnostic reduction failed "
+                        f"code={code.value}\n"
+                    ).encode("ascii"),
+                )
+                self.assertNotIn(b"private-secret", result.stderr)
+
+        quiet = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                FINAL_EXPERIMENT,
+                QUIET_STRATEGY,
+            ],
+            input=fixed_window_stream(QUIET_STRATEGY),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(quiet.returncode, 0)
+        self.assertEqual(quiet.stderr, b"")
+        self.assertEqual(
+            quiet.stdout,
+            reduce_stream(
+                BytesIO(fixed_window_stream(QUIET_STRATEGY)),
+                FINAL_EXPERIMENT,
+                QUIET_STRATEGY,
+            ),
+        )
 
     def test_marker_suffix_and_phase_reorder_fail_closed(self) -> None:
         with self.assertRaises(ReduceError):

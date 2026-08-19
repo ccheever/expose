@@ -18,55 +18,16 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v8"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v9"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
 BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
     "9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
 )
+EXPERIMENT = "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
 EXPERIMENTS = {
-    "disabled-baseline": {
-        "ims_owner_connected_indication_required": 0,
-        "ims_owner_connection_status_request_count": 1,
-        "ims_owner_immediate_settings_transaction": 8,
-        "ims_owner_link_configuration_phase": "immediate",
-        "ims_owner_post_dfs_settings_transaction": 0,
-        "ims_owner_post_dfs_settings_request_count": 0,
-        "ims_owner_total_settings_request_count": 1,
-        "wds_policy_settings_request_count": 0,
-    },
-    "all-settings-read-only": {
-        "ims_owner_connected_indication_required": 0,
-        "ims_owner_connection_status_request_count": 1,
-        "ims_owner_immediate_settings_transaction": 8,
-        "ims_owner_link_configuration_phase": "immediate",
-        "ims_owner_post_dfs_settings_transaction": 0,
-        "ims_owner_post_dfs_settings_request_count": 0,
-        "ims_owner_total_settings_request_count": 1,
-        "wds_policy_settings_request_count": 1,
-    },
-    "ims-owner-post-dfs-settings-read-only": {
-        "ims_owner_connected_indication_required": 0,
-        "ims_owner_connection_status_request_count": 1,
-        "ims_owner_immediate_settings_transaction": 8,
-        "ims_owner_link_configuration_phase": "immediate",
-        "ims_owner_post_dfs_settings_transaction": 9,
-        "ims_owner_post_dfs_settings_request_count": 1,
-        "ims_owner_total_settings_request_count": 2,
-        "wds_policy_settings_request_count": 0,
-    },
-    "ims-owner-passive-connected-post-dfs-settings-read-only": {
-        "ims_owner_connected_indication_required": 1,
-        "ims_owner_connection_status_request_count": 0,
-        "ims_owner_immediate_settings_transaction": 7,
-        "ims_owner_link_configuration_phase": "immediate",
-        "ims_owner_post_dfs_settings_transaction": 8,
-        "ims_owner_post_dfs_settings_request_count": 1,
-        "ims_owner_total_settings_request_count": 2,
-        "wds_policy_settings_request_count": 0,
-    },
-    "ims-owner-passive-connected-sole-post-dfs-settings-read-only": {
+    EXPERIMENT: {
         "ims_owner_connected_indication_required": 1,
         "ims_owner_connection_status_request_count": 0,
         "ims_owner_immediate_settings_transaction": 0,
@@ -76,6 +37,52 @@ EXPERIMENTS = {
         "ims_owner_total_settings_request_count": 1,
         "wds_policy_settings_request_count": 0,
     },
+}
+# @ref LLP 0157#17b-phone-call — schema v9 admits one common transaction
+# schedule and makes the final paired-vs-quiet wire delta explicit.
+STRATEGIES = {
+    "paired-imsa-16x3s": {
+        "ims_final_observation_imsa_registration_request_count": 16,
+        "ims_final_observation_imsa_voice_request_count": 16,
+        "ims_final_observation_expected_imsa_status": 3,
+        "ims_final_observation_readiness": "performed",
+    },
+    "quiet-wds-rx-16x3s": {
+        "ims_final_observation_imsa_registration_request_count": 0,
+        "ims_final_observation_imsa_voice_request_count": 0,
+        "ims_final_observation_expected_imsa_status": 4,
+        "ims_final_observation_readiness": "not-observed",
+    },
+}
+COMMON_SAFETY = {
+    "call_action": "compile-time-disabled",
+    "dial_literal": "invalid-diagnostic-sentinel",
+    "imsa_pre_reverse_filter_attempts": 60,
+    "imsa_pre_reverse_filter_interval_us": 1000000,
+    "ims_final_observation_continue_after_ready": 1,
+    "ims_final_observation_expected_status": 0,
+    "ims_final_observation_ims_wds_request_delta": 0,
+    "ims_final_observation_max_lateness_ms": 100,
+    "ims_final_observation_registration_deadline_offset_ms": 1000,
+    "ims_final_observation_request_timeout_ms": 900,
+    "ims_final_observation_schedule": "absolute-monotonic-v1",
+    "ims_final_observation_slot_ms": 3000,
+    "ims_final_observation_slots": 16,
+    "ims_final_observation_subslot_ms": 1000,
+    "ims_final_observation_voice_deadline_offset_ms": 2000,
+    "ims_final_observation_wds_cutoff_offset_ms": 48000,
+    "ims_final_observation_wds_drain_count": 33,
+    "ims_final_observation_wds_post_subslots_offset_ms": 2000,
+    "ims_final_observation_wds_slot_start_offset_ms": 0,
+    "ims_final_observation_window_ms": 48000,
+    "ims_wds_bearer_age_bucket_cap": "24plus",
+    "ims_wds_bearer_age_bucket_ms": 5000,
+    "ims_wds_disconnect_cause_projection": "closed-v2-cm",
+    "ims_wds_failure_recovery_window_ms": 3000,
+    "ims_wds_final_age_bucket_cap": "16plus",
+    "ims_wds_final_age_bucket_ms": 3000,
+    "target_credit": "none",
+    **EXPERIMENTS[EXPERIMENT],
 }
 ROLES = (
     "boot_image",
@@ -105,10 +112,33 @@ IDENTITY_KEYS = frozenset(
         "imsa_pre_reverse_filter_attempts",
         "imsa_pre_reverse_filter_interval_us",
         "imsa_pre_reverse_filter_owner",
+        "ims_final_observation_continue_after_ready",
+        "ims_final_observation_expected_imsa_status",
+        "ims_final_observation_expected_status",
+        "ims_final_observation_imsa_registration_request_count",
+        "ims_final_observation_imsa_voice_request_count",
+        "ims_final_observation_ims_wds_request_delta",
+        "ims_final_observation_max_lateness_ms",
+        "ims_final_observation_readiness",
+        "ims_final_observation_registration_deadline_offset_ms",
+        "ims_final_observation_request_timeout_ms",
+        "ims_final_observation_schedule",
+        "ims_final_observation_slot_ms",
+        "ims_final_observation_slots",
+        "ims_final_observation_strategy",
+        "ims_final_observation_subslot_ms",
+        "ims_final_observation_voice_deadline_offset_ms",
+        "ims_final_observation_wds_cutoff_offset_ms",
+        "ims_final_observation_wds_drain_count",
+        "ims_final_observation_wds_post_subslots_offset_ms",
+        "ims_final_observation_wds_slot_start_offset_ms",
+        "ims_final_observation_window_ms",
         "ims_wds_failure_recovery_window_ms",
         "ims_wds_disconnect_cause_projection",
         "ims_wds_bearer_age_bucket_ms",
         "ims_wds_bearer_age_bucket_cap",
+        "ims_wds_final_age_bucket_ms",
+        "ims_wds_final_age_bucket_cap",
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -252,7 +282,19 @@ def _parse_document(raw: bytes) -> dict[str, object]:
     return document
 
 
-def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
+def _safety_values(strategy: str) -> dict[str, int | str]:
+    if strategy not in STRATEGIES:
+        raise AdmissionError("diagnostic final-observation strategy is invalid")
+    return {
+        **COMMON_SAFETY,
+        "ims_final_observation_strategy": strategy,
+        **STRATEGIES[strategy],
+    }
+
+
+def _identity_values(
+    raw: bytes, experiment: str, strategy: str, qmi_sha256: str
+) -> None:
     try:
         lines = raw.decode("ascii").splitlines()
     except UnicodeDecodeError as error:
@@ -269,16 +311,8 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         raise AdmissionError("build identity field set changed")
     expected = {
         "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
-        "call_action": "compile-time-disabled",
-        "dial_literal": "invalid-diagnostic-sentinel",
-        "target_credit": "none",
-        "imsa_pre_reverse_filter_attempts": "60",
-        "imsa_pre_reverse_filter_interval_us": "1000000",
+        **{key: str(value) for key, value in _safety_values(strategy).items()},
         "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
-        "ims_wds_failure_recovery_window_ms": "3000",
-        "ims_wds_disconnect_cause_projection": "closed-v1",
-        "ims_wds_bearer_age_bucket_ms": "5000",
-        "ims_wds_bearer_age_bucket_cap": "24plus",
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
         "builtin_initramfs_regular_file_count": str(
@@ -286,30 +320,6 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         ),
         "builtin_initramfs_topology_sha256": BUILTIN_INITRAMFS_TOPOLOGY_SHA256,
         "diagnostic_experiment": experiment,
-        "wds_policy_settings_request_count": str(
-            EXPERIMENTS[experiment]["wds_policy_settings_request_count"]
-        ),
-        "ims_owner_post_dfs_settings_request_count": str(
-            EXPERIMENTS[experiment]["ims_owner_post_dfs_settings_request_count"]
-        ),
-        "ims_owner_connection_status_request_count": str(
-            EXPERIMENTS[experiment]["ims_owner_connection_status_request_count"]
-        ),
-        "ims_owner_connected_indication_required": str(
-            EXPERIMENTS[experiment]["ims_owner_connected_indication_required"]
-        ),
-        "ims_owner_immediate_settings_transaction": str(
-            EXPERIMENTS[experiment]["ims_owner_immediate_settings_transaction"]
-        ),
-        "ims_owner_link_configuration_phase": str(
-            EXPERIMENTS[experiment]["ims_owner_link_configuration_phase"]
-        ),
-        "ims_owner_post_dfs_settings_transaction": str(
-            EXPERIMENTS[experiment]["ims_owner_post_dfs_settings_transaction"]
-        ),
-        "ims_owner_total_settings_request_count": str(
-            EXPERIMENTS[experiment]["ims_owner_total_settings_request_count"]
-        ),
         "qmi_cellular_binary_sha256": qmi_sha256,
         "rung17b_public_test_dial": "compile-time-disabled",
         "rung17b_call_ready_target": "absent-by-design",
@@ -613,24 +623,20 @@ def _validate_build_relation(
 
 
 def _validate_document(
-    document: dict[str, object], experiment: str, snapshots: dict[str, tuple[bytes, dict[str, int | str]]]
+    document: dict[str, object],
+    experiment: str,
+    strategy: str,
+    snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
-    if set(document) != {"experiment", "files", "safety", "schema"}:
+    if set(document) != {"experiment", "files", "safety", "schema", "strategy"}:
         raise AdmissionError("admission has an unexpected top-level schema")
-    if document.get("schema") != SCHEMA or document.get("experiment") != experiment:
-        raise AdmissionError("admission schema or experiment changed")
-    expected_safety = {
-        "call_action": "compile-time-disabled",
-        "dial_literal": "invalid-diagnostic-sentinel",
-        "imsa_pre_reverse_filter_attempts": 60,
-        "imsa_pre_reverse_filter_interval_us": 1000000,
-        "ims_wds_failure_recovery_window_ms": 3000,
-        "ims_wds_disconnect_cause_projection": "closed-v1",
-        "ims_wds_bearer_age_bucket_ms": 5000,
-        "ims_wds_bearer_age_bucket_cap": "24plus",
-        "target_credit": "none",
-        **EXPERIMENTS[experiment],
-    }
+    if (
+        document.get("schema") != SCHEMA
+        or document.get("experiment") != experiment
+        or document.get("strategy") != strategy
+    ):
+        raise AdmissionError("admission schema, experiment, or strategy changed")
+    expected_safety = _safety_values(strategy)
     if document.get("safety") != expected_safety:
         raise AdmissionError("admission safety contract changed")
     files = document.get("files")
@@ -640,7 +646,9 @@ def _validate_document(
         if files.get(role) != snapshots[role][1]:
             raise AdmissionError("an admitted diagnostic artifact changed")
     qmi_sha = str(snapshots["qmi_binary"][1]["sha256"])
-    _identity_values(snapshots["build_identity"][0], experiment, qmi_sha)
+    _identity_values(
+        snapshots["build_identity"][0], experiment, strategy, qmi_sha
+    )
     _validate_build_relation(snapshots)
 
 
@@ -657,21 +665,11 @@ def create(arguments: argparse.Namespace) -> None:
     document: dict[str, object] = {
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
-        "safety": {
-            "call_action": "compile-time-disabled",
-            "dial_literal": "invalid-diagnostic-sentinel",
-            "imsa_pre_reverse_filter_attempts": 60,
-            "imsa_pre_reverse_filter_interval_us": 1000000,
-            "ims_wds_failure_recovery_window_ms": 3000,
-            "ims_wds_disconnect_cause_projection": "closed-v1",
-            "ims_wds_bearer_age_bucket_ms": 5000,
-            "ims_wds_bearer_age_bucket_cap": "24plus",
-            "target_credit": "none",
-            **EXPERIMENTS[arguments.experiment],
-        },
+        "safety": _safety_values(arguments.strategy),
         "schema": SCHEMA,
+        "strategy": arguments.strategy,
     }
-    _validate_document(document, arguments.experiment, snapshots)
+    _validate_document(document, arguments.experiment, arguments.strategy, snapshots)
     payload = _canonical(document)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
     try:
@@ -695,7 +693,7 @@ def verify(arguments: argparse.Namespace) -> None:
         raise AdmissionError("admission is not the externally reviewed artifact")
     document = _parse_document(raw)
     snapshots = _snapshots(_role_paths(arguments))
-    _validate_document(document, arguments.experiment, snapshots)
+    _validate_document(document, arguments.experiment, arguments.strategy, snapshots)
 
 
 def _add_roles(parser: argparse.ArgumentParser) -> None:
@@ -709,11 +707,13 @@ def parser() -> argparse.ArgumentParser:
     create_parser = commands.add_parser("create")
     create_parser.add_argument("--output", required=True)
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
+    create_parser.add_argument("--strategy", choices=tuple(STRATEGIES), required=True)
     _add_roles(create_parser)
     verify_parser = commands.add_parser("verify")
     verify_parser.add_argument("--input", required=True)
     verify_parser.add_argument("--expected-sha256", required=True)
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
+    verify_parser.add_argument("--strategy", choices=tuple(STRATEGIES), required=True)
     _add_roles(verify_parser)
     return result
 

@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-18 (risk-retirement rungs added; rung 10 isolated retained-route wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and two WDS-settings discriminators completed)
+**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 sacrificial-DPMS-owner wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B specified)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -700,28 +700,37 @@ same Exact state and accept the next real input. Power management is a classic
 reason alternative phone systems become unusable, so this stays ahead of the
 app capstone even though the flexible track permits earlier work elsewhere.
 
-**Isolated retained-route wake mechanism staged; physical acceptance pending
-2026-08-18.** The Exact host now treats screen-off as one explicit transaction:
-confirm RT6010 `play=0`, close the FocalTech evdev descriptor and discard queued
-contacts, then set connector DPMS off for a bounded five-second interval. On
-this atomic driver Linux maps the legacy DPMS ioctl to a blocking CRTC
-`ACTIVE=0` transition while retaining the connector, mode, plane, framebuffer,
-and resident Exact Count: 0 state. Exact constructs the one-property wake
-request and raw-clones a short-lived helper before DPMS-off. Immediately before
-entering the blocking DPMS ioctl, the parent disables direct ACM markers and
-writes the helper's trigger byte. It waits for a dedicated readiness byte
-proving that the child has sampled its monotonic start time before entering
-DPMS. The independent helper owns the five-second off deadline and then submits
-only `ACTIVE=1` on that same graph with
-`NONBLOCK|ALLOW_MODESET`. Because Qualcomm's implementation can still sleep
-inside that nominally nonblocking ioctl, the parent waits only on an ordinary
-pipe bounded to the off interval plus a three-second submit allowance.
-Helper-reported ioctl acceptance is the software boundary before Exact reopens
-`fts_ts`; the owner's direct panel observation is the visible completion
-authority. After the trigger, markers use only the payload's regular output
-file until child exit, so wake progress never depends on a direct ACM write. A
-failed or timed-out submit, changed state, or negative owner observation fails
-closed.
+**Kernel-timed retained-route wake with isolated DPMS ownership staged;
+physical acceptance pending 2026-08-19.** The Exact host treats screen-off as
+one explicit transaction: confirm RT6010 `play=0`, close the FocalTech evdev
+descriptor and discard queued contacts, then preserve the connector, mode,
+plane, framebuffer, and resident Exact Count: 0 state while setting connector
+DPMS off. On this driver the legacy DPMS ioctl completes the CRTC `ACTIVE=0`
+transition but can remain blocked afterward. Candidate 315 proved that behavior
+directly: the kernel independently accepted the delayed `ACTIVE=1` wake while
+the calling userspace owner never returned from its earlier DPMS-off ioctl.
+
+The staged candidate therefore duplicates the same attested DRM file and
+pre-readies a sacrificial OS thread that owns only the blocking DPMS-off call.
+The resident Exact state owner arms a private diagnostic endpoint in built-in
+generic DRM core for 5250 ms, dispatches that thread, and remains scheduled.
+The 250 ms dispatch guard preserves about five seconds of visible panel-off
+time. The `system_highpri_wq` worker copies only the retained CRTC state,
+changes `ACTIVE` from `0` to `1`, and submits the downstream driver's
+nonblocking atomic commit without depending on post-off userspace scheduling.
+The resident owner polls the kernel-owned transaction for up to nine seconds,
+requires exact accepted status, then reopens `fts_ts` and proves unchanged
+Count: 0. The sacrificial thread owns no Exact state and is bounded by the host
+process lifetime.
+
+The endpoint lives in `drivers/gpu/drm/drm_debugfs.c`, not the disabled GKI
+`CONFIG_DRM_MSM` sources. The stock downstream `msm_drm.ko` remains byte-for-
+byte unchanged and receives the commit through its installed generic DRM
+callbacks; the diagnostic adds no exported symbol or structure-layout change.
+No second modeset, out-fence wait, or vblank query follows. The owner's direct
+panel observation is still the visible completion authority. A failed or
+timed-out submit, changed state, resident-owner entry into the blocking ioctl,
+or negative owner observation fails closed.
 
 Two N-SILVER software-only runs narrowed the completion primitive. Image 288
 disabled the route with a nonblocking atomic commit, but its out-fence never
@@ -897,10 +906,66 @@ DPMS-off, but retained no trigger, DPMS completion, or wake result before the
 600-second watchdog. The acknowledged reboot did not return stock ADB through
 the runner's complete window. This rejects the marker-placement and Rust stdout
 lock hypothesis; the next candidate must distinguish or replace the overlapping
-DPMS-off and retained-route wake submissions. Rung 10 still requires a clean
-software cycle plus exact stock postflight, followed
-by the owner's direct observation of the five-second off/on interval, unchanged
-Count: 0, and first post-wake Count: 1 with one short physical haptic click.
+DPMS-off and retained-route wake submissions.
+
+Candidate 312 moved the delayed reactivation into a kernel worker but was
+rejected before staging: it patched `drivers/gpu/drm/msm/*`, while the pinned
+GKI has `CONFIG_DRM_MSM` unset and loads the real downstream `msm_drm.ko` from
+the initramfs. The new symbols and strings were therefore absent from
+`vmlinux`. Candidate 313 moved the same private mechanism to built-in generic
+DRM core without changing the vendor module ABI. Its symbols and all three
+kernel markers were present in both `vmlinux` and the packed Image, but
+pre-stage review found its three-second status timeout was shorter than the
+intentional five-second worker delay. Both images were rejected unrun.
+
+Candidate 314 retains 313's generic DRM integration and allows eight seconds
+for status: the required five-second panel-off interval plus a three-second
+submit margin. Native integration passes 24/24; the static AArch64 host has no
+`PT_INTERP`; the kernel source diff touches only
+`drivers/gpu/drm/drm_debugfs.c`; candidate 311 and 314 have byte-identical
+`Module.symvers`; the downstream `msm_drm.ko` is byte-identical; and image/AVB
+construction passed. Its
+`boot.img` SHA-256 is
+`06b155c1d3e3150e29a1436de3e43ecd6e7357c3efa12b65779c03a49d389d4f`.
+Candidate 314 was superseded unrun by the stronger evidence path below.
+
+Candidate 315 adds bounded PID 1 replay of only `EXPOSE_RUNG10` kernel records.
+Its software-only run at
+`/home/ccheever/n-silver-rung10-display-kernel-reactivate-315/runs/20260819T071221Z`
+replayed the exact arm, submit-begin, and submit-done/result-0 sequence. The
+kernel worker therefore observed the inactive CRTC and the downstream driver
+accepted its minimal nonblocking `ACTIVE=1` submit. The resident host remained
+trapped in the earlier blocking DPMS-off ioctl until the 600-second lifecycle
+watchdog killed it, so it never polled status, reopened touch, or proved Count:
+0. This is a classified failure, not rung credit.
+
+Candidate 316 keeps the verified kernel mechanism and moves only the blocking
+DPMS-off ioctl into the pre-readied sacrificial thread described above. Linux
+backend tests pass 18/18, including its pipe-controlled scheduling-boundary
+test; integrated Exact-host tests pass 24/24. The static AArch64 host has no
+`PT_INTERP`. Candidate 315 and 316 have byte-identical kernel source diffs
+(`8b68ddb1...`), complete `Module.symvers` (`5139c877...`), and downstream
+stock `msm_drm.ko` (`b40f4f88...`); the 316 kernel build has no warning/error
+diagnostic. Image/AVB construction passes, and the final `boot.img` SHA-256 is
+`e401741ace5c54729f8d46a7799df1b34829a6331558a83ef2f88703539f63a6`.
+
+The image and hash-pinned runner are staged at
+`/home/ccheever/n-silver-rung10-display-kernel-reactivate-316` on the
+Minisforum. Candidate 315's acknowledged reboot did not restore N-SILVER. The
+owner's later reboot restored PINK on `usb:5-1` and CLEAR on `usb:3-1`, but
+repeated low-level USB, ADB, and fastboot probes through `20260819T074356Z`
+still found pinned `usb:3-2` electrically absent. Candidate 316 remains unrun
+until several spaced probes re-establish exact stock on N-SILVER. Its guarded
+wait mode checks the low-level port plus exact serial, devpath, product, build,
+fingerprint, slot, and completed boot. Only five consecutive ten-second samples
+can release the software-only run. A twelve-hour watcher is recording those
+samples at
+`/home/ccheever/n-silver-rung10-display-kernel-reactivate-316/recovery-watch-20260819T074907Z.log`.
+
+Rung 10 still requires a clean software cycle plus exact stock postflight,
+followed by the owner's direct observation of the five-second off/on interval,
+unchanged Count: 0, and first post-wake Count: 1 with one short physical haptic
+click.
 
 #### 10b. Event wake from idle
 
@@ -1773,6 +1838,123 @@ non-CONNECTED indication, rounded down into five-second buckets `0` through
 timestamp or proof of a lease duration. The TLV shapes and public enum values
 come from libqmi's WDS service schema and WDS enum definitions; those sources
 remain semantic references rather than runtime dependencies.
+
+Images 135 and 136 implemented the matched stock-shaped schedule pair from
+clean commit `704545c5a398db6431e5a2c565047dcf3a13032d`. Image 135 is the
+100,663,296-byte passive control with boot SHA-256
+`b8838fd890620f0b1181c641fac473cc4b4a75045fb691a640f50122183b52dd`
+and canonical admission-v8 digest
+`a9abbd7c5b734146369a88bb891513da4e917f65a4b27d28aea048e2b6f45fc9`.
+It retains immediate Settings transaction 7 and AP-link configuration, then
+post-DFS Settings transaction 8. Image 136 is the same-size sole-post-DFS
+variant with boot SHA-256
+`fcbf25959f4e062c408ee841b1474178b330f651cb803013782f869bf6039ca2`
+and canonical admission-v8 digest
+`06016fadd9db17f106ec8f678b765a3d9425f1427a0c3ef8900a68ee0d547648`.
+It makes no same-owner request between Start transaction 6 and the five DFS
+steps, then performs the sole Settings request as transaction 7 and configures
+the link from that response. Independent audits joined both deterministic
+roots and actual newc archives, embedded kernels, fixed signing state, clean
+source, twelve admitted roles, closed cause/age projection, and compile-time
+no-dial barrier. Their normalized roots differ only in the QMI binary, the
+image-label-bearing init, and derived noncredit JSON.
+
+The Image 135 control attempt at `20260819T070222Z` crossed passive CONNECTED,
+both admitted Settings phases, all five DFS steps, and sixty successful
+pre-socket IMSA observations. It then completed five paired final
+registration/voice observations before consuming a retained-owner
+DISCONNECTED indication at the before-registration boundary for attempt 5;
+registration attempt 5 was not sent. Its closed cause projection is
+`cause_shape=both basic_end=other verbose_type=cm verbose_end=other` with
+`bearer_age_5s_bucket=24plus`. The three-second RX-only recovery window saw no
+later CONNECTED indication. All registration maxima remained zero, no
+voice-available-WWAN sample or query failure appeared, no reverse-filter
+socket batch ran, and the runner durably recorded exact-stock restoration.
+
+The Image 136 variant attempt at `20260819T071135Z` reached the same admitted
+prefix using the sole post-DFS Settings/link schedule. It made the same sixty
+successful pre-socket observations and seven paired final registration/voice
+observations before consuming DISCONNECTED at the before-registration
+boundary for attempt 7. Every other retained reducer field is identical to
+Image 135, including zero registration maxima, zero available-WWAN voice
+samples, zero query failures and socket batches, the anomaly/recovery/drain
+bits, the two lossy cause classes, and the saturated age bucket. It likewise
+placed no call and durably recorded `restore_required=true` and
+`stock_state=restored-and-proved` under the admitted stock-kernel digest.
+
+This pair shows that removing the immediate Settings request, deferring AP-link
+configuration, and retaining only the sole post-DFS transaction was not
+sufficient to prevent the recurring closed DISCONNECTED phenotype. Conversely,
+the control's early read/link and duplicate-read schedule is not necessary for
+a broadly equivalent continuity failure. The attempt shift from 5 to 7 does
+not establish delayed loss: one pair and a saturated `24plus` bucket cannot
+separate a schedule effect from ordinary run timing, and identical `other`
+classes do not prove identical numeric modem causes. Neither run reached the
+terminal IMS-registration contract. They establish registration zero only for
+their completed observations, earn no call or rung-17b credit, and do not rule
+the composite schedule in or out as sufficient for eventual registration.
+
+The next admitted discriminator isolates only the recurring failure window's
+final post-NAS IMSA traffic. Fresh matched arms retain Image 136's passive
+CONNECTED, sole post-DFS Settings transaction 7, deferred link configuration,
+five-step DFS prefix, sixty one-second pre-socket IMSA observations, eight-
+second wait, general WDS, UI-network publication, and NAS observation. After
+those common prerequisites, both arms require one clean retained-owner WDS
+drain and establish one private monotonic origin for an exact 48-second final
+window. They then share sixteen three-second slots, WDS drains at each slot
+start and at each slot's two-second boundary, and one final cutoff drain. Slot
+zero reuses the clean entry drain, so a completed arm has exactly 33 WDS
+drains. The schedule uses absolute `CLOCK_MONOTONIC` deadlines, a 900-ms QMI
+request limit inside each one-second subslot, and a 100-ms maximum boundary
+lateness; timeout, clock regression, query failure, or overrun is
+infrastructure-invalid rather than an experimental negative.
+
+The `paired-imsa-16x3s` control sends exactly one IMSA registration request in
+the first subslot and one voice-service request in the second subslot of every
+slot, for 16 exact pairs, and continues through all slots even after a ready
+sample. The `quiet-wds-rx-16x3s` arm sends no final IMSA request and does not
+advance the IMSA transaction counter; it consumes bounded IMSA indications at
+the same scheduled boundaries to avoid an avoidable receive-backpressure
+difference. Neither arm sends a request on the retained IMS WDS owner, whose
+next transaction remains 8. A common terminal drain at 48 seconds closes the
+window. Completion uses diagnostic-only `imsa_status=3` for paired and `4` for
+quiet; invalid evidence remains `2`, and no v9 diagnostic can satisfy the
+existing call-dispatch predicate `imsa_status == 0`.
+
+Admission v9 intentionally admits only the common experiment
+`ims-owner-passive-connected-sole-post-dfs-settings-read-only` plus one
+mandatory top-level `strategy` selector with those two values. It rejects the
+historical schedules for new runs while their immutable v8 admission tools
+continue to verify their retained capsules. The admission, build identity,
+noncredit JSON, reducer, runner, launch receipt, failure receipt, and result
+all bind the strategy; completed evidence must prove the 16 slots, 33 WDS
+drains, arm-exact request and transaction counts, and a terminal
+`final_window_status=0`. The control must run first and reproduce a valid
+within-window disconnect or complete cleanly before the quiet arm is useful.
+
+Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
+presence and coarse type classes, and conservatively classifies public CM
+verbose reasons: PDP inactivity to `pdn-inactivity-timer`; ESM/PDP establish
+or modify expiry to `protocol-timeout`; client end to `client-end`; normal
+release to `regular-deactivation`; explicit PDP deactivation to
+`explicit-deactivation`; RAT change or redirection/handoff to
+`radio-mobility`; and every other value to `other`. These labels do not prove
+which process or network actor caused a transition. A second closed age field
+records only the first host-observed non-CONNECTED transition relative to the
+private final-window origin, in three-second buckets `0` through `15` capped
+at `16plus`; no raw value, identifier, address, or timestamp crosses the
+privacy boundary.
+
+Interpretation stays narrow. If both a valid paired control and the quiet arm
+disconnect, the final paired IMSA polling package is not necessary for the
+failure within this fixed window. If the control disconnects and quiet
+survives all 48 seconds, that paired polling package contributes within the
+window, but this does not establish a keepalive or identify a timer. If the
+control survives, or either arm violates a timing/query contract, the pair is
+inconclusive. Both arms already sent the sixty common pre-window registration
+queries; a positive difference also combines final registration and voice
+queries, so the next discriminator would be a cadence-identical
+registration-only arm.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

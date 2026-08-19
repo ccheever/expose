@@ -82,6 +82,14 @@
          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED))
 #error "the sole post-DFS settings experiment requires the passive no-dial control"
 #endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS)
+#error "the fixed IMSA window requires the sole post-DFS no-dial experiment"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW)
+#error "the quiet IMSA arm requires the common fixed-window implementation"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -777,11 +785,11 @@ static int64_t monotonic_milliseconds(void) {
     return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
-static int qmi_request_observed(struct qmi_client *client,
+static int qmi_request_observed_until(struct qmi_client *client,
         uint16_t message_id,
         const uint8_t *tlvs, size_t tlv_length, uint8_t *response,
         size_t response_capacity, size_t *response_length,
-        unsigned int timeout_ms, qmi_indication_fn indication_fn,
+        int64_t deadline, qmi_indication_fn indication_fn,
         void *indication_opaque) {
     uint8_t request[2048];
     uint8_t packet[8192];
@@ -789,12 +797,21 @@ static int qmi_request_observed(struct qmi_client *client,
     struct sockaddr_qrtr remote;
     size_t request_length = sizeof(*header) + tlv_length;
     uint16_t transaction;
-    int64_t deadline;
+    int64_t now;
     ssize_t sent;
 
-    if (request_length > sizeof(request) || response == NULL ||
-            response_length == NULL) {
+    now = monotonic_milliseconds();
+    if (client == NULL || client->fd < 0 ||
+            (tlvs == NULL && tlv_length != 0u) ||
+            request_length < sizeof(*header) ||
+            request_length > sizeof(request) || response == NULL ||
+            response_length == NULL || deadline < 0) {
         errno = EINVAL;
+        return -1;
+    }
+    if (now < 0) return -1;
+    if (now >= deadline) {
+        errno = ETIMEDOUT;
         return -1;
     }
     memset(header, 0, sizeof(*header));
@@ -815,10 +832,6 @@ static int qmi_request_observed(struct qmi_client *client,
         if (sent >= 0) errno = EIO;
         return -1;
     }
-    deadline = monotonic_milliseconds();
-    if (deadline < 0) return -1;
-    deadline += timeout_ms;
-
     for (;;) {
         struct pollfd pollfd = { .fd = client->fd, .events = POLLIN };
         struct sockaddr_qrtr sender;
@@ -900,11 +913,97 @@ static int qmi_request_observed(struct qmi_client *client,
             errno = EMSGSIZE;
             return -1;
         }
+        now = monotonic_milliseconds();
+        if (now < 0 || now > deadline) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
         memcpy(response, packet, (size_t)length);
         *response_length = (size_t)length;
         return 0;
     }
 }
+
+static int qmi_request_observed(struct qmi_client *client,
+        uint16_t message_id,
+        const uint8_t *tlvs, size_t tlv_length, uint8_t *response,
+        size_t response_capacity, size_t *response_length,
+        unsigned int timeout_ms, qmi_indication_fn indication_fn,
+        void *indication_opaque) {
+    int64_t now = monotonic_milliseconds();
+
+    if (now < 0 || timeout_ms == 0u ||
+            (uint64_t)timeout_ms > (uint64_t)(INT64_MAX - now)) {
+        errno = EINVAL;
+        return -1;
+    }
+    return qmi_request_observed_until(client, message_id, tlvs, tlv_length,
+        response, response_capacity, response_length,
+        now + (int64_t)timeout_ms, indication_fn, indication_opaque);
+}
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+static int final_observation_deadline(int64_t origin_ms, unsigned int slot,
+        unsigned int subslot_ms, int64_t *deadline_ms) {
+    uint32_t offset_ms;
+
+    if (deadline_ms == NULL || origin_ms < 0 ||
+            expose_qmi_wds_final_observation_offset_ms(slot, subslot_ms,
+                &offset_ms) != 0 ||
+            origin_ms > INT64_MAX - (int64_t)offset_ms) {
+        errno = EINVAL;
+        return -1;
+    }
+    *deadline_ms = origin_ms + (int64_t)offset_ms;
+    return 0;
+}
+
+static int wait_until_final_observation_deadline(int64_t deadline_ms) {
+    struct timespec deadline;
+    int64_t now;
+    int wait_result;
+
+    if (deadline_ms < 0 || deadline_ms > INT64_MAX -
+            (int64_t)EXPOSE_QMI_WDS_FINAL_OBSERVATION_MAX_LATE_MS) {
+        errno = EINVAL;
+        return -1;
+    }
+    now = monotonic_milliseconds();
+    if (now < 0) return -1;
+    if (now > deadline_ms +
+            (int64_t)EXPOSE_QMI_WDS_FINAL_OBSERVATION_MAX_LATE_MS) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    deadline.tv_sec = (time_t)(deadline_ms / 1000);
+    deadline.tv_nsec = (long)(deadline_ms % 1000) * 1000000L;
+    while (now < deadline_ms) {
+        wait_result = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+            &deadline, NULL);
+        if (wait_result == EINTR) {
+            if (qmi_stop_requested) {
+                errno = ECANCELED;
+                return -1;
+            }
+            now = monotonic_milliseconds();
+            if (now < 0) return -1;
+            continue;
+        }
+        if (wait_result != 0) {
+            errno = wait_result;
+            return -1;
+        }
+        now = monotonic_milliseconds();
+        if (now < 0) return -1;
+    }
+    if (now > deadline_ms +
+            (int64_t)EXPOSE_QMI_WDS_FINAL_OBSERVATION_MAX_LATE_MS) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    return 0;
+}
+#endif
 
 static int qmi_request(struct qmi_client *client, uint16_t message_id,
         const uint8_t *tlvs, size_t tlv_length, uint8_t *response,
@@ -1036,7 +1135,15 @@ static int qmi_drain_observed_indications_nowait(struct qmi_client *client,
             &sender_length);
         if (length < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) return 0;
-            if (errno == EINTR) continue;
+            if (errno == EINTR) {
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+                if (qmi_stop_requested) {
+                    errno = ECANCELED;
+                    return -1;
+                }
+#endif
+                continue;
+            }
             return -1;
         }
         drained++;
@@ -2532,6 +2639,7 @@ static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
         const char *phase, int attempt, const char *boundary);
 #endif
 
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
 static int query_imsa_voice_ready(struct qmi_client *client,
         struct qmi_client *ims_wds_client,
         struct expose_qmi_wds_connected_observation *ims_wds_observation) {
@@ -2620,6 +2728,7 @@ static int query_imsa_voice_ready(struct qmi_client *client,
     puts("imsa_ready result=timeout registration_required=2 service_required=2 technology_required=1");
     return 1;
 }
+#endif
 
 #ifndef EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
@@ -7593,6 +7702,9 @@ static int report_ims_wds_continuity_invalid(
     const char *verbose_type;
     const char *verbose_end;
     const char *age_bucket;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    const char *final_age_bucket;
+#endif
 
     if (observation == NULL || phase == NULL || boundary == NULL) return 1;
     cause_shape = expose_qmi_wds_cause_shape_name(
@@ -7605,9 +7717,25 @@ static int report_ims_wds_continuity_invalid(
         observation->first_nonconnected_verbose_end);
     age_bucket = expose_qmi_wds_first_nonconnected_age_bucket_name(
         observation);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    final_age_bucket = expose_qmi_wds_final_age_3s_bucket_name(observation);
+#endif
     if (cause_shape == NULL || basic_end == NULL || verbose_type == NULL ||
-            verbose_end == NULL || age_bucket == NULL)
+            verbose_end == NULL || age_bucket == NULL
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+            || final_age_bucket == NULL
+#endif
+            )
         return 1;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    printf("ims_wds result=connection-continuity-invalid phase=%s attempt=%d boundary=%s status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s\n",
+        phase, attempt, boundary, ims_wds_continuity_status(observation),
+        observation->reconfiguration_seen, observation->wrong_family_seen,
+        observation->recovered_after_transition,
+        observation->current_connected, observation->malformed_seen,
+        drain_result != 0 ? 1u : 0u, cause_shape, basic_end, verbose_type,
+        verbose_end, age_bucket, final_age_bucket);
+#else
     printf("ims_wds result=connection-continuity-invalid phase=%s attempt=%d boundary=%s status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s\n",
         phase, attempt, boundary, ims_wds_continuity_status(observation),
         observation->reconfiguration_seen, observation->wrong_family_seen,
@@ -7615,6 +7743,7 @@ static int report_ims_wds_continuity_invalid(
         observation->current_connected, observation->malformed_seen,
         drain_result != 0 ? 1u : 0u, cause_shape, basic_end, verbose_type,
         verbose_end, age_bucket);
+#endif
     return 1;
 }
 
@@ -7657,6 +7786,464 @@ static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
     return report_ims_wds_continuity_invalid(observation, phase, attempt,
         boundary, drain_result);
 }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+static int observe_imsa_final_indication(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    (void)packet;
+    (void)packet_length;
+    (void)opaque;
+    return message_id == 0x0020u || message_id == 0x0021u ? 0 : -1;
+}
+
+static int drain_imsa_final_indications_nowait(struct qmi_client *client) {
+    return qmi_drain_observed_indications_nowait(client,
+        observe_imsa_final_indication, NULL);
+}
+
+static int report_imsa_final_observation_invalid(
+        enum expose_qmi_wds_final_observation_strategy strategy,
+        int slot,
+        enum expose_qmi_wds_final_observation_boundary boundary,
+        enum expose_qmi_wds_final_observation_invalid_reason reason,
+        const struct expose_qmi_wds_connected_observation *observation,
+        unsigned int slots_completed, unsigned int wds_drains,
+        unsigned int registration_requests, unsigned int voice_requests,
+        uint16_t ims_wds_next_transaction) {
+    const char *strategy_name =
+        expose_qmi_wds_final_observation_strategy_name(strategy);
+    const char *boundary_name =
+        expose_qmi_wds_final_observation_boundary_name(boundary);
+    const char *reason_name =
+        expose_qmi_wds_final_observation_invalid_name(reason);
+    const char *final_age =
+        expose_qmi_wds_final_age_3s_bucket_name(observation);
+    unsigned int final_window_status =
+        reason == EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY ?
+        2u : 1u;
+
+    if (strategy_name == NULL || boundary_name == NULL ||
+            reason_name == NULL || final_age == NULL)
+        return 2;
+    printf("ims_final_observation phase=invalid strategy=%s slot=%d boundary=%s reason=%s final_window_status=%u slots_completed=%u wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u final_age_3s_bucket=%s\n",
+        strategy_name, slot, boundary_name, reason_name, final_window_status,
+        slots_completed, wds_drains, registration_requests, voice_requests,
+        ims_wds_next_transaction, final_age);
+    return 2;
+}
+
+static int drain_final_observation_wds(
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation,
+        enum expose_qmi_wds_final_observation_strategy strategy,
+        int slot,
+        enum expose_qmi_wds_final_observation_boundary boundary,
+        unsigned int slots_completed, unsigned int *wds_drains,
+        unsigned int registration_requests, unsigned int voice_requests) {
+    const char *boundary_name =
+        expose_qmi_wds_final_observation_boundary_name(boundary);
+    int drain_result;
+
+    if (ims_wds_client == NULL || observation == NULL ||
+            wds_drains == NULL || boundary_name == NULL)
+        return report_imsa_final_observation_invalid(strategy, slot,
+            boundary, EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_OBSERVER,
+            observation, slots_completed,
+            wds_drains == NULL ? 0u : *wds_drains,
+            registration_requests, voice_requests,
+            ims_wds_client == NULL ? 0u : ims_wds_client->transaction);
+    drain_result = qmi_drain_observed_indications_nowait(ims_wds_client,
+        observe_ims_wds_connected_indication, observation);
+    if (drain_result == 0 && !observation->failed) {
+        (*wds_drains)++;
+        return 0;
+    }
+    if (observation->failed) {
+        int recovery_result = observe_ims_wds_recovery_window(ims_wds_client,
+            observation);
+
+        if (drain_result == 0) drain_result = recovery_result;
+        (void)report_ims_wds_continuity_invalid(observation,
+            "final-observation", slot, boundary_name, drain_result);
+        return report_imsa_final_observation_invalid(strategy, slot,
+            boundary,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY,
+            observation, slots_completed, *wds_drains,
+            registration_requests, voice_requests,
+            ims_wds_client->transaction);
+    }
+    return report_imsa_final_observation_invalid(strategy, slot, boundary,
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_DRAIN, observation,
+        slots_completed, *wds_drains, registration_requests, voice_requests,
+        ims_wds_client->transaction);
+}
+
+static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation,
+        int common_prerequisites_ok) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
+    const enum expose_qmi_wds_final_observation_strategy strategy =
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_WDS_RX;
+    const unsigned int expected_imsa_delta = 0u;
+    const int completion_code =
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE;
+#else
+    const enum expose_qmi_wds_final_observation_strategy strategy =
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_PAIRED_IMSA;
+    const unsigned int expected_imsa_delta = 32u;
+    const int completion_code =
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE;
+#endif
+    const char *strategy_name =
+        expose_qmi_wds_final_observation_strategy_name(strategy);
+    uint16_t initial_imsa_transaction;
+    uint16_t initial_wds_transaction;
+    unsigned int registration_requests = 0u;
+    unsigned int voice_requests = 0u;
+    unsigned int ready_samples = 0u;
+    unsigned int slots_completed = 0u;
+    unsigned int wds_drains = 0u;
+    int64_t origin_ms;
+    unsigned int slot;
+
+    if (strategy_name == NULL || imsa_client == NULL ||
+            ims_wds_client == NULL || observation == NULL ||
+            !common_prerequisites_ok || imsa_client->fd < 0 ||
+            ims_wds_client->fd < 0 || imsa_client->transaction != 63u ||
+            ims_wds_client->transaction != 8u || observation->seen != 1u ||
+            observation->current_connected != 1u || observation->failed ||
+            observation->transition_seen != 0u)
+        return report_imsa_final_observation_invalid(strategy, -1,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_PREREQUISITE,
+            observation, 0u, 0u, 0u, 0u,
+            ims_wds_client == NULL ? 0u : ims_wds_client->transaction);
+    initial_imsa_transaction = imsa_client->transaction;
+    initial_wds_transaction = ims_wds_client->transaction;
+
+    /* The pre-entry clean drain is also slot zero's +0 checkpoint.  This is
+     * the first of exactly 33 WDS drains in either arm; no extra micro-gap
+     * receive is admitted between the drain and the monotonic origin.
+     * @ref LLP 0157#17b-phone-call — final IMSA polling and a receive-only
+     * quiet arm must share one fixed bearer-observation schedule. */
+    if (drain_final_observation_wds(ims_wds_client, observation, strategy,
+            -1, EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY, 0u,
+            &wds_drains, 0u, 0u) != 0)
+        return 2;
+    origin_ms = monotonic_milliseconds();
+    if (origin_ms < 0 || expose_qmi_wds_final_observation_start(observation,
+            origin_ms) != 0)
+        return report_imsa_final_observation_invalid(strategy, -1,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
+            0u, wds_drains, 0u, 0u, ims_wds_client->transaction);
+    printf("ims_final_observation phase=entry strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 pre_samples=60 ims_wds_next_transaction=8 imsa_next_transaction=63 final_age_3s_bucket=absent\n",
+        strategy_name);
+
+    for (slot = 0u; slot < EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS; slot++) {
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
+        uint8_t response[1024];
+        size_t response_length = 0u;
+        uint16_t error = 0xffffu;
+        uint32_t registration = UINT32_MAX;
+        uint32_t registration_technology = UINT32_MAX;
+        uint32_t voice_service = UINT32_MAX;
+        uint32_t voice_technology = UINT32_MAX;
+        int registration_result = 0;
+        int registration_transport_result = 0;
+        int voice_result = 0;
+        int voice_transport_result = 0;
+        int request_error = 0;
+        int64_t request_deadline_ms;
+#endif
+        int64_t boundary_ms;
+
+        if (final_observation_deadline(origin_ms, slot, 0u,
+                &boundary_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy,
+                (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
+                slots_completed, wds_drains, registration_requests,
+                voice_requests, ims_wds_client->transaction);
+        if (slot != 0u) {
+            if (wait_until_final_observation_deadline(boundary_ms) != 0)
+                return report_imsa_final_observation_invalid(strategy,
+                    (int)slot,
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                    observation, slots_completed, wds_drains,
+                    registration_requests, voice_requests,
+                    ims_wds_client->transaction);
+            if (drain_final_observation_wds(ims_wds_client, observation,
+                    strategy, (int)slot,
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                    slots_completed, &wds_drains, registration_requests,
+                    voice_requests) != 0)
+                return 2;
+        }
+        if (drain_imsa_final_indications_nowait(imsa_client) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_IMSA_DRAIN,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (wait_until_final_observation_deadline(boundary_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        printf("ims_final_observation phase=slot strategy=%s slot=%u boundary=slot-start wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u\n",
+            strategy_name, slot, wds_drains, registration_requests,
+            voice_requests, ims_wds_client->transaction);
+
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
+        if (final_observation_deadline(origin_ms, slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_REQUEST_DEADLINE_MS,
+                &request_deadline_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
+                slots_completed, wds_drains, registration_requests,
+                voice_requests, ims_wds_client->transaction);
+        registration_result = qmi_request_observed_until(imsa_client, 0x0020,
+            NULL, 0u, response, sizeof(response), &response_length,
+            request_deadline_ms, observe_imsa_final_indication, NULL);
+        registration_transport_result = registration_result;
+        request_error = errno;
+        if (registration_result != 0 && imsa_client->transaction ==
+                (uint16_t)(initial_imsa_transaction +
+                    registration_requests + voice_requests))
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                request_error == ETIMEDOUT ?
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE :
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_REGISTRATION_QUERY,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (imsa_client->transaction !=
+                (uint16_t)(initial_imsa_transaction +
+                    registration_requests + voice_requests + 1u))
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        registration_requests++;
+        if (registration_result == 0)
+            registration_result = response_result(response, response_length,
+                &error);
+        if (registration_result == 0) {
+            (void)parse_imsa_u32_tlv(response, response_length, 0x12,
+                &registration);
+            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
+                &registration_technology);
+        }
+        printf("imsa_registration attempt=%u status=%d qmi_error=%u registration=%u technology=%u\n",
+            slot, registration_result, error, registration,
+            registration_technology);
+        if (registration_result != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                registration_transport_result != 0 &&
+                    request_error == ETIMEDOUT ?
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE :
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_REGISTRATION_QUERY,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+#endif
+
+        if (final_observation_deadline(origin_ms, slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_SUBSLOT_MS,
+                &boundary_ms) != 0 ||
+                wait_until_final_observation_deadline(boundary_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (drain_imsa_final_indications_nowait(imsa_client) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_IMSA_DRAIN,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (wait_until_final_observation_deadline(boundary_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
+        response_length = 0u;
+        error = 0xffffu;
+        if (final_observation_deadline(origin_ms, slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_SUBSLOT_MS +
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_REQUEST_DEADLINE_MS,
+                &request_deadline_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
+                slots_completed, wds_drains, registration_requests,
+                voice_requests, ims_wds_client->transaction);
+        voice_result = qmi_request_observed_until(imsa_client, 0x0021, NULL,
+            0u, response, sizeof(response), &response_length,
+            request_deadline_ms, observe_imsa_final_indication, NULL);
+        voice_transport_result = voice_result;
+        request_error = errno;
+        if (voice_result != 0 && imsa_client->transaction ==
+                (uint16_t)(initial_imsa_transaction +
+                    registration_requests + voice_requests))
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                request_error == ETIMEDOUT ?
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE :
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_VOICE_QUERY,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (imsa_client->transaction !=
+                (uint16_t)(initial_imsa_transaction +
+                    registration_requests + voice_requests + 1u))
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        voice_requests++;
+        if (voice_result == 0)
+            voice_result = response_result(response, response_length, &error);
+        if (voice_result == 0) {
+            (void)parse_imsa_u32_tlv(response, response_length, 0x11,
+                &voice_service);
+            (void)parse_imsa_u32_tlv(response, response_length, 0x14,
+                &voice_technology);
+        }
+        printf("imsa_voice attempt=%u status=%d qmi_error=%u service=%u technology=%u\n",
+            slot, voice_result, error, voice_service, voice_technology);
+        if (voice_result != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
+                voice_transport_result != 0 && request_error == ETIMEDOUT ?
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE :
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_VOICE_QUERY,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (registration == 2u && registration_technology == 1u &&
+                voice_service == 2u && voice_technology == 1u)
+            ready_samples++;
+#endif
+
+        if (final_observation_deadline(origin_ms, slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_SUBSLOT_MS * 2u,
+                &boundary_ms) != 0 ||
+                wait_until_final_observation_deadline(boundary_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (drain_final_observation_wds(ims_wds_client, observation,
+                strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
+                slots_completed, &wds_drains, registration_requests,
+                voice_requests) != 0)
+            return 2;
+        if (drain_imsa_final_indications_nowait(imsa_client) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_IMSA_DRAIN,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        if (wait_until_final_observation_deadline(boundary_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, (int)slot,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+        slots_completed++;
+        printf("ims_final_observation phase=slot strategy=%s slot=%u boundary=slot-post-subslots wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u\n",
+            strategy_name, slot, wds_drains, registration_requests,
+            voice_requests, ims_wds_client->transaction);
+    }
+
+    {
+        int64_t cutoff_ms;
+
+        if (final_observation_deadline(origin_ms,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS, 0u,
+                &cutoff_ms) != 0 ||
+                wait_until_final_observation_deadline(cutoff_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, 16,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+    }
+    if (drain_final_observation_wds(ims_wds_client, observation, strategy,
+            16, EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+            slots_completed, &wds_drains, registration_requests,
+            voice_requests) != 0)
+        return 2;
+    if (drain_imsa_final_indications_nowait(imsa_client) != 0)
+        return report_imsa_final_observation_invalid(strategy, 16,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_IMSA_DRAIN, observation,
+            slots_completed, wds_drains, registration_requests,
+            voice_requests, ims_wds_client->transaction);
+    {
+        int64_t cutoff_ms;
+
+        if (final_observation_deadline(origin_ms,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS, 0u,
+                &cutoff_ms) != 0 ||
+                wait_until_final_observation_deadline(cutoff_ms) != 0)
+            return report_imsa_final_observation_invalid(strategy, 16,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_DEADLINE,
+                observation, slots_completed, wds_drains,
+                registration_requests, voice_requests,
+                ims_wds_client->transaction);
+    }
+    if (slots_completed != EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS ||
+            wds_drains != EXPOSE_QMI_WDS_FINAL_OBSERVATION_WDS_DRAINS ||
+            ims_wds_client->transaction != initial_wds_transaction ||
+            (uint16_t)(imsa_client->transaction - initial_imsa_transaction) !=
+                expected_imsa_delta ||
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
+            registration_requests != 0u || voice_requests != 0u ||
+#else
+            registration_requests != 16u || voice_requests != 16u ||
+#endif
+            observation->failed || observation->current_connected != 1u)
+        return report_imsa_final_observation_invalid(strategy, 16,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION, observation,
+            slots_completed, wds_drains, registration_requests,
+            voice_requests, ims_wds_client->transaction);
+    printf("ims_final_observation phase=terminal strategy=%s slot=16 boundary=window-end result=complete final_window_status=0 completion_code=%d slots_completed=16 wds_drains=33 imsa_registration_requests=%u imsa_voice_requests=%u ready_samples=%u ims_wds_next_transaction=8 imsa_transaction_delta=%u final_age_3s_bucket=absent\n",
+        strategy_name, completion_code, registration_requests,
+        voice_requests, ready_samples, expected_imsa_delta);
+    return completion_code;
+}
+#endif
 #endif
 
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
@@ -8113,6 +8700,9 @@ int main(void) {
     int dfs_sockets;
     int voice_prerequisites_ok;
     int imsa_status;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    int final_observation_prerequisites_ok;
+#endif
     int dial_authorization_status;
     int voice_call;
     int incoming_call;
@@ -8425,12 +9015,36 @@ int main(void) {
      * may remain intentionally unresolved; this lane still cannot reach Dial.
      * @ref LLP 0157#17b-phone-call — isolate the registration discriminator
      * from the later call-ready manifest and attended-call acceptance gate. */
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    final_observation_prerequisites_ok =
+        syshealth == 0 && time_sync == 0 &&
+        pdc_primary_init == 0 && pdc_secondary_init == 0 &&
+        pdc_qms_init == 0 && voice_global_init == 0 &&
+        voice_primary_init == 0 && voice_secondary_init == 0 &&
+        imss_primary_init == 0 && imss_secondary_init == 0 &&
+        imss_rebind == 0 && imsa_init == 0 && dfs_watch == 0 &&
+        nas_primary_init == 0 && nas_secondary_init == 0 &&
+        wds_primary_init == 0 && wds_secondary_init == 0 &&
+        dsd_primary_init == 0 && dsd_secondary_init == 0 &&
+        dsd_secondary_rebind == 0 && admin_wds == 0 &&
+        dsd_primary_rebind == 0 && dsd_ims == 0 && ims_control == 0 &&
+        ims_qos == 0 && ims_wds == 0 && ims_link_observer == 0 &&
+        wds_policy == 0 && dfs_policy == 0 && imsa_pre_sockets == 1 &&
+        dfs_socket_prepare == 1 && dfs_sockets == 1 &&
+        uim_primary_init == 0 && uim == 0 && provisioning == 0 &&
+        dms == 0 && dpm == 0 && wda == 0 && ipa == 0 &&
+        ipa_filter == 0 && wds == 0 && nas == 0 && ui_config == 0;
+    imsa_status = run_imsa_fixed_final_observation(&imsa_secondary,
+        &ims_wds_client, &ims_wds_connected,
+        final_observation_prerequisites_ok);
+#else
     imsa_status = imsa_init == 0 && ims_wds == 0 && dfs_policy == 0 &&
             ims_wds_client.fd >= 0 && ims_wds_connected.seen == 1u &&
             ims_wds_connected.current_connected == 1u &&
             !ims_wds_connected.failed ?
         query_imsa_voice_ready(&imsa_secondary, &ims_wds_client,
             &ims_wds_connected) : 2;
+#endif
 #else
     imsa_status = voice_prerequisites_ok ?
         query_imsa_voice_ready(&imsa_secondary, NULL, NULL) : 1;
@@ -8555,11 +9169,21 @@ int main(void) {
             dsd_primary_rebind != 0 || dsd_ims != 0 || ims_control != 0 ||
             ims_qos != 0 || ims_wds != 0 ||
             ims_link_observer != 0 || wds_policy != 0 || dfs_policy != 0 ||
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+            imsa_pre_sockets != 1 || dfs_socket_prepare != 1 ||
+            dfs_sockets != 1 ||
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
+            imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE ||
+#else
+            imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE ||
+#endif
+#else
             !((imsa_pre_sockets == 0 && dfs_socket_prepare == 0 &&
                dfs_sockets == 0) ||
               (imsa_pre_sockets == 1 && dfs_socket_prepare == 1 &&
                dfs_sockets == 1)) ||
             (imsa_status != 0 && imsa_status != 1) ||
+#endif
             dial_authorization_status != 1 || voice_call != 1 ||
             incoming_call != 1)
         final_result = 1;

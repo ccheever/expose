@@ -47,7 +47,12 @@ class NclearImsAdmissionTest(unittest.TestCase):
             raise AssertionError("fixture kernel manifest relation is not unique")
         kernel_path.write_text("\n".join(lines) + "\n", encoding="ascii")
 
-    def fixture(self, root: Path, experiment: str = "disabled-baseline") -> argparse.Namespace:
+    def fixture(
+        self,
+        root: Path,
+        experiment: str = admission.EXPERIMENT,
+        strategy: str = "paired-imsa-16x3s",
+    ) -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
             role: ("artifact:" + role + "\n").encode("ascii")
@@ -62,43 +67,21 @@ class NclearImsAdmissionTest(unittest.TestCase):
         payload_sha = hashlib.sha256(contents["payload"]).hexdigest()
         generic_sha = "1" * 64
         generic_commit = "1" * 40
-        experiment_counts = admission.EXPERIMENTS[experiment]
         paths["build_identity"].write_text(
             "\n".join(
                 (
                     "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
-                    "call_action=compile-time-disabled",
-                    "dial_literal=invalid-diagnostic-sentinel",
-                    "target_credit=none",
-                    "imsa_pre_reverse_filter_attempts=60",
-                    "imsa_pre_reverse_filter_interval_us=1000000",
+                    *(
+                        f"{key}={value}"
+                        for key, value in admission._safety_values(strategy).items()
+                    ),
                     "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
-                    "ims_wds_failure_recovery_window_ms=3000",
-                    "ims_wds_disconnect_cause_projection=closed-v1",
-                    "ims_wds_bearer_age_bucket_ms=5000",
-                    "ims_wds_bearer_age_bucket_cap=24plus",
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
                     "builtin_initramfs_topology_sha256="
                     + self.FIXTURE_TOPOLOGY_SHA256,
                     f"diagnostic_experiment={experiment}",
-                    "wds_policy_settings_request_count="
-                    f"{experiment_counts['wds_policy_settings_request_count']}",
-                    "ims_owner_post_dfs_settings_request_count="
-                    f"{experiment_counts['ims_owner_post_dfs_settings_request_count']}",
-                    "ims_owner_connection_status_request_count="
-                    f"{experiment_counts['ims_owner_connection_status_request_count']}",
-                    "ims_owner_connected_indication_required="
-                    f"{experiment_counts['ims_owner_connected_indication_required']}",
-                    "ims_owner_immediate_settings_transaction="
-                    f"{experiment_counts['ims_owner_immediate_settings_transaction']}",
-                    "ims_owner_link_configuration_phase="
-                    f"{experiment_counts['ims_owner_link_configuration_phase']}",
-                    "ims_owner_post_dfs_settings_transaction="
-                    f"{experiment_counts['ims_owner_post_dfs_settings_transaction']}",
-                    "ims_owner_total_settings_request_count="
-                    f"{experiment_counts['ims_owner_total_settings_request_count']}",
                     f"repo_commit={generic_commit}",
                     f"builder_sha256={builder_sha}",
                     f"qmi_cellular_source_sha256={source_sha}",
@@ -259,6 +242,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         arguments = argparse.Namespace(
             command="create",
             experiment=experiment,
+            strategy=strategy,
             output=str(root / "admission.json"),
             input=str(root / "admission.json"),
             expected_sha256="",
@@ -283,73 +267,42 @@ class NclearImsAdmissionTest(unittest.TestCase):
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
 
-    def test_wrong_experiment_and_digest_fail(self) -> None:
+    def test_wrong_strategy_and_digest_fail(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary), "all-settings-read-only")
+            arguments = self.fixture(Path(temporary), strategy="paired-imsa-16x3s")
             admission.create(arguments)
             raw = Path(arguments.output).read_bytes()
             arguments.expected_sha256 = "0" * 64
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
+
+    def test_each_strategy_has_exact_derived_contract(self) -> None:
+        for strategy, expected in admission.STRATEGIES.items():
+            with self.subTest(strategy=strategy):
+                with tempfile.TemporaryDirectory() as temporary:
+                    arguments = self.fixture(
+                        Path(temporary), strategy=strategy
+                    )
+                    admission.create(arguments)
+                    path = Path(arguments.output)
+                    raw = path.read_bytes()
+                    document = json.loads(raw)
+                    self.assertEqual(document["strategy"], strategy)
+                    self.assertEqual(
+                        document["safety"]["ims_final_observation_strategy"],
+                        strategy,
+                    )
+                    for key, value in expected.items():
+                        self.assertEqual(document["safety"][key], value)
+                    arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
+                    admission.verify(arguments)
             arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
-            arguments.experiment = "disabled-baseline"
+            arguments.strategy = "quiet-wds-rx-16x3s"
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
 
-    def test_post_dfs_experiment_binds_both_request_counts(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(
-                Path(temporary), "ims-owner-post-dfs-settings-read-only"
-            )
-            admission.create(arguments)
-            path = Path(arguments.output)
-            document = json.loads(path.read_bytes())
-            self.assertEqual(
-                document["safety"]["wds_policy_settings_request_count"], 0
-            )
-            self.assertEqual(
-                document["safety"][
-                    "ims_owner_post_dfs_settings_request_count"
-                ],
-                1,
-            )
-            document["safety"]["wds_policy_settings_request_count"] = 1
-            path.write_bytes(admission._canonical(document))
-            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
-
-    def test_passive_connection_experiment_binds_exact_owner_schedule(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(
-                Path(temporary),
-                "ims-owner-passive-connected-post-dfs-settings-read-only",
-            )
-            admission.create(arguments)
-            path = Path(arguments.output)
-            document = json.loads(path.read_bytes())
-            expected = {
-                "ims_owner_connected_indication_required": 1,
-                "ims_owner_connection_status_request_count": 0,
-                "ims_owner_immediate_settings_transaction": 7,
-                "ims_owner_link_configuration_phase": "immediate",
-                "ims_owner_post_dfs_settings_request_count": 1,
-                "ims_owner_post_dfs_settings_transaction": 8,
-                "ims_owner_total_settings_request_count": 2,
-                "wds_policy_settings_request_count": 0,
-            }
-            for key, value in expected.items():
-                self.assertEqual(document["safety"][key], value)
-            document["safety"]["ims_owner_connection_status_request_count"] = 1
-            path.write_bytes(admission._canonical(document))
-            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
-
-    def test_sole_post_dfs_experiment_and_common_projection_are_closed(self) -> None:
-        experiment = (
-            "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
-        )
+    def test_strategy_and_common_schedule_are_closed(self) -> None:
+        experiment = admission.EXPERIMENT
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary), experiment)
             admission.create(arguments)
@@ -365,7 +318,16 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 "ims_owner_total_settings_request_count": 1,
                 "ims_wds_bearer_age_bucket_cap": "24plus",
                 "ims_wds_bearer_age_bucket_ms": 5000,
-                "ims_wds_disconnect_cause_projection": "closed-v1",
+                "ims_wds_disconnect_cause_projection": "closed-v2-cm",
+                "ims_wds_final_age_bucket_cap": "16plus",
+                "ims_wds_final_age_bucket_ms": 3000,
+                "ims_final_observation_strategy": "paired-imsa-16x3s",
+                "ims_final_observation_imsa_registration_request_count": 16,
+                "ims_final_observation_imsa_voice_request_count": 16,
+                "ims_final_observation_expected_imsa_status": 3,
+                "ims_final_observation_readiness": "performed",
+                "ims_final_observation_window_ms": 48000,
+                "ims_final_observation_wds_drain_count": 33,
                 "wds_policy_settings_request_count": 0,
             }
             for key, value in expected.items():
@@ -377,6 +339,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("ims_wds_disconnect_cause_projection", "open"),
                 ("ims_wds_bearer_age_bucket_ms", 1000),
                 ("ims_wds_bearer_age_bucket_cap", "unbounded"),
+                ("ims_wds_final_age_bucket_ms", 1000),
+                ("ims_final_observation_wds_drain_count", 32),
+                ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
             ):
                 with self.subTest(key=key):
                     changed = json.loads(path.read_bytes())
@@ -396,6 +361,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
             ("ims_wds_disconnect_cause_projection", "open"),
             ("ims_wds_bearer_age_bucket_ms", "1000"),
             ("ims_wds_bearer_age_bucket_cap", "unbounded"),
+            ("ims_wds_final_age_bucket_ms", "1000"),
+            ("ims_final_observation_wds_drain_count", "32"),
+            ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
         ):
             with self.subTest(identity_key=key):
                 with tempfile.TemporaryDirectory() as temporary:
