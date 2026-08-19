@@ -2155,6 +2155,72 @@ v11. Run only the v12-wrapped Image 141 first; withhold the v12 Image-142
 admission hash and transfer until a complete, interpretable paired control
 authorizes it.
 
+The immutable Image-141 v12 capsule is
+`/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-141-v12-nas-primary`.
+It reuses the exact Image-141 boot and embedded identity above, has canonical
+admission SHA-256
+`59fe09c1cb06cad9e063a6752a54bba086b37fc8c09de02f3407ccfc90a1ee54`,
+and changes only the admitted runner, reducer, admission tool, and derived
+admission JSON from the v11 capsule. Stable-file audits, both admission
+verifiers, and rooted runner artifact-only verification closed the thirteen
+private capsule files and the exact nine unchanged image-role joins. No v12
+Image-142 capsule was published or transferred.
+
+The sole v12 paired run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-141-v12-nas-primary/runs/20260819T125327Z.nclear-ims.phxrdy`.
+Its launch receipt, reducer status, failure receipt, and durable
+`LATEST_FAILURE` pointer have SHA-256 values
+`5a64345f6c9fd17b4f4551328ae542ccbfc19890923394e4a04b9ff00ea9a8ac`,
+`0caf8cfd5ed1373c06acdf4597e5c97c857dff8e87992b8e9e825bcf6580adf7`,
+`e2e59c1994946619f2791f83011a070e05544eced471ffa6580bf01c2c6a1344`,
+and `f0fcc6ffb0b5f90235da05c4c4473849337a28962aacbc99be2d8ead0af68bde`.
+The durable closed result adds
+`nas_primary_failure_phase=system-info
+nas_primary_failure_outcome=response-status-1` to the same zero-entry paired
+failure. It proves that primary NAS bind and the ordered required serving,
+signal, and event steps did not fail, then the request locally labelled
+`nas-system-info` with message ID `0x0070` received a syntactically parsed QMI
+failure result. It still ran before the fixed-window origin, first WDS drain,
+slot, or final IMSA request. The receipt records reducer-primary failure,
+ACM status 13 only as auxiliary evidence, an empty summary, no call credit,
+and `stock_state=restored-and-proved` against the admitted stock-kernel hash.
+
+The `system-info` phase name is only the producer's closed label, not standard
+NAS Get System Info: [public libqmi assigns that query to message
+`0x004d`](https://gitlab.freedesktop.org/mobile-broadband/libqmi/-/blob/b7913df8b49330956f0337dcc6255f63751fdda1/data/qmi-service-nas.json#L2328-2334),
+which this same bootstrap sends later as `nas-query-4d`. A public mirror of a
+[Qualcomm-generated NAS v1.92 IDL
+header](https://github.com/bcyj/android_tools_leeco_msm8996/blob/f242858a8cbb2c9ad9b5b2e53d75380ae775727a/qmi/services/network_access_service_v01.h#L13766-L13874)
+instead identifies `0x0070` as Limit System Info Indication Reporting; the
+request's mandatory eight-byte mask is zero, asking for no reporting limit.
+That historical generated header strongly matches the message and payload but
+does not establish the current modem's service revision or response. The
+retained v12 result intentionally omits the numeric QMI error, so
+it cannot establish whether the request had no effect because that state
+already held, was unsupported or malformed, or met a transient modem state.
+It is not a carrier, registration, or paired-versus-quiet result. Image 142
+therefore remains sealed and unauthorized, and another unchanged v12 run is
+not permitted.
+
+Admission v13 may reuse the same byte-exact nine image roles while changing
+only the three host roles and canonical admission JSON. Its exact top-level
+host contract is
+`host_reduction={bootstrap_nas_primary_projection:
+first-required-substep-qmi-error-class-closed-v2,producer_wire_delta:0,
+raw_retention:forbidden}` outside the unchanged image safety and identity.
+For a canonical status-1 response it retains only one public closed QMI-error
+class: `no-effect` for error 26; `unsupported-command` for errors 25, 71, or
+94; `request-invalid` for errors 1, 17, 19, 45, 48, or 70;
+`state-unavailable` for errors 23, 52, 53, 68, 74, 90, 93, 95, 116, 117, or
+118; and `other` for every other nonzero 16-bit value.
+Lookup, transport, and status-minus-one outcomes carry no error class; numeric
+errors and response bytes never cross the reducer boundary. The `0x0070`
+step remains required in v13, so this is diagnostic closure rather than a
+bootstrap waiver. Run only the re-admitted paired Image 141. A closed
+`no-effect` or `unsupported-command` result can justify a later matched
+producer/image experiment that treats this configuration step as
+non-gating; no v13 outcome directly authorizes the quiet arm.
+
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM
 verbose reasons: PDP inactivity to `pdn-inactivity-timer`; ESM/PDP establish

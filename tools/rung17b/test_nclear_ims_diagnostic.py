@@ -1017,7 +1017,8 @@ int main(void) {
             text,
         )
         self.assertIn(
-            'HOST_REDUCTION_CONTRACT="first-required-substep-closed-v1"', text
+            'HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-closed-v2"',
+            text,
         )
         self.assertIn(
             'ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"',
@@ -1040,13 +1041,14 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v12", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v13", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v12", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v11", text)
         self.assertIn('"producer_wire_delta": 0', text)
         self.assertIn('"raw_retention": "forbidden"', text)
         self.assertIn(
-            '"bootstrap_nas_primary_projection": '
-            '"first-required-substep-closed-v1"',
+            '"bootstrap_nas_primary_projection":\n                '
+            '"first-required-substep-qmi-error-class-closed-v2"',
             text,
         )
         self.assertIn('[ "${#admission_lines[@]}" -eq 5 ]', text)
@@ -2488,8 +2490,11 @@ cleanup
             "query-4d", "query-150", "query-7e", "query-7c",
         )
         outcomes = (
-            "lookup-failed", "transport-failed", "response-status-1",
-            "response-status-minus-1",
+            "lookup-failed", "transport-failed", "response-status-minus-1",
+        )
+        qmi_error_classes = (
+            "no-effect", "unsupported-command", "request-invalid",
+            "state-unavailable", "other",
         )
 
         for phase in phases:
@@ -2501,6 +2506,24 @@ cleanup
                         + f"nas_primary_failure_outcome={outcome}\n".encode(
                             "ascii"
                         )
+                    )
+                    self.assertTrue(runtime(payload))
+                    self.assertTrue(publisher(payload))
+
+            for qmi_error_class in qmi_error_classes:
+                with self.subTest(
+                    phase=phase,
+                    outcome="response-status-1",
+                    qmi_error_class=qmi_error_class,
+                ):
+                    payload = (
+                        base
+                        + f" nas_primary_failure_phase={phase} ".encode("ascii")
+                        + b"nas_primary_failure_outcome=response-status-1 "
+                        + (
+                            "nas_primary_failure_qmi_error_class="
+                            f"{qmi_error_class}\n"
+                        ).encode("ascii")
                     )
                     self.assertTrue(runtime(payload))
                     self.assertTrue(publisher(payload))
@@ -2520,6 +2543,21 @@ cleanup
             b"nas_primary_failure_outcome=lookup-failed\n",
             base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_outcome=response-status-0\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed "
+            b"nas_primary_failure_qmi_error_class=unsupported-command\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_class=unknown\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_qmi_error_class=unsupported-command "
+            b"nas_primary_failure_outcome=response-status-1\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-1 "
+            b"nas_primary_failure_qmi_error_class=unsupported-command "
+            b"nas_primary_failure_qmi_error_class=other\n",
             valid.rstrip(b"\n") + b" extra=1\n",
             valid + b"native IMS diagnostic reduction failed code=io\n",
             base + b" nas_primary_failure_phase=bind-open "
@@ -3015,6 +3053,13 @@ cleanup
 
             original_admission = admission_path.read_bytes()
             admission_mutations = (
+                (
+                    "v12",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v12",
+                    ),
+                ),
                 (
                     "v11",
                     lambda document: document.__setitem__(

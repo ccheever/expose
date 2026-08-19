@@ -166,7 +166,7 @@ IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE = re.compile(
 FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
 )
-HOST_REDUCTION_CONTRACT = "first-required-substep-closed-v1"
+HOST_REDUCTION_CONTRACT = "first-required-substep-qmi-error-class-closed-v2"
 FINAL_OBSERVATION_STRATEGIES = {
     "paired-imsa-16x3s": {
         "paired": 1,
@@ -344,6 +344,21 @@ NAS_PRIMARY_FAILURE_OUTCOMES = frozenset(
         "response-status-1",
         "response-status-minus-1",
     }
+)
+NAS_PRIMARY_FAILURE_QMI_ERROR_CLASSES = frozenset(
+    {
+        "no-effect",
+        "unsupported-command",
+        "request-invalid",
+        "state-unavailable",
+        "other",
+    }
+)
+NAS_QMI_ERROR_NO_EFFECT = frozenset({26})
+NAS_QMI_ERROR_UNSUPPORTED_COMMAND = frozenset({25, 71, 94})
+NAS_QMI_ERROR_REQUEST_INVALID = frozenset({1, 17, 19, 45, 48, 70})
+NAS_QMI_ERROR_STATE_UNAVAILABLE = frozenset(
+    {23, 52, 53, 68, 74, 90, 93, 95, 116, 117, 118}
 )
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 EXPERIMENT_SCHEDULES = {
@@ -675,6 +690,7 @@ class FinalObservationError(ReduceError):
         final_age_3s_bucket: str,
         nas_primary_failure_phase: str | None = None,
         nas_primary_failure_outcome: str | None = None,
+        nas_primary_failure_qmi_error_class: str | None = None,
     ) -> None:
         if strategy not in FINAL_OBSERVATION_STRATEGIES:
             raise TypeError("FinalObservationError strategy is not closed")
@@ -699,9 +715,22 @@ class FinalObservationError(ReduceError):
                 raise TypeError(
                     "FinalObservationError NAS projection is not closed"
                 )
+            if nas_primary_failure_outcome == "response-status-1":
+                if (
+                    nas_primary_failure_qmi_error_class
+                    not in NAS_PRIMARY_FAILURE_QMI_ERROR_CLASSES
+                ):
+                    raise TypeError(
+                        "FinalObservationError NAS QMI error class is not closed"
+                    )
+            elif nas_primary_failure_qmi_error_class is not None:
+                raise TypeError(
+                    "FinalObservationError NAS QMI error class has no matching outcome"
+                )
         elif (
             nas_primary_failure_phase is not None
             or nas_primary_failure_outcome is not None
+            or nas_primary_failure_qmi_error_class is not None
         ):
             raise TypeError(
                 "FinalObservationError NAS projection has no matching check"
@@ -738,6 +767,11 @@ class FinalObservationError(ReduceError):
                 f" nas_primary_failure_phase={nas_primary_failure_phase} "
                 f"nas_primary_failure_outcome={nas_primary_failure_outcome}"
             )
+            if nas_primary_failure_qmi_error_class is not None:
+                self.detail += (
+                    " nas_primary_failure_qmi_error_class="
+                    f"{nas_primary_failure_qmi_error_class}"
+                )
         super().__init__(ErrorCode.IMSA_FINAL_OBSERVATION_INVALID)
 
 
@@ -1175,6 +1209,21 @@ def _canonical_signed_decimal(
     return value if minimum <= value <= maximum else None
 
 
+def _nas_qmi_error_class(qmi_error: int) -> str:
+    """Collapse one nonzero QMI error into the admitted closed vocabulary."""
+    if type(qmi_error) is not int or not 1 <= qmi_error <= 65535:
+        raise ValueError("NAS QMI error is outside the nonzero u16 domain")
+    if qmi_error in NAS_QMI_ERROR_NO_EFFECT:
+        return "no-effect"
+    if qmi_error in NAS_QMI_ERROR_UNSUPPORTED_COMMAND:
+        return "unsupported-command"
+    if qmi_error in NAS_QMI_ERROR_REQUEST_INVALID:
+        return "request-invalid"
+    if qmi_error in NAS_QMI_ERROR_STATE_UNAVAILABLE:
+        return "state-unavailable"
+    return "other"
+
+
 def _nas_line_body(line: bytes) -> bytes | None:
     """Remove exactly one producer line ending, never a permissive rstrip."""
     if line.endswith(b"\r\n"):
@@ -1191,8 +1240,8 @@ def _nas_line_body(line: bytes) -> bytes | None:
 class NasPrimaryProjection:
     """Validate the fixed NAS bootstrap and retain one closed primary cause."""
 
-    # @ref LLP 0157#17b-phone-call — derive one coarse first-required NAS
-    # failure from existing producer lines without retaining raw/QMI identity.
+    # @ref LLP 0157#17b-phone-call — derive one first-required NAS failure and
+    # its closed QMI-error class without retaining the raw code or identity.
     def __init__(self) -> None:
         self.state = "before-primary-bind"
         self.started = False
@@ -1200,7 +1249,7 @@ class NasPrimaryProjection:
         self.secondary_bind_success: bool | None = None
         self.secondary_failure = False
         self.full_index = 0
-        self.primary_failure: tuple[str, str] | None = None
+        self.primary_failure: tuple[str, str, str | None] | None = None
 
     @staticmethod
     def _invalid() -> None:
@@ -1209,7 +1258,7 @@ class NasPrimaryProjection:
     @staticmethod
     def _request_result(
         body: bytes,
-    ) -> tuple[bytes, bytes, str | None] | None:
+    ) -> tuple[bytes, bytes, str | None, str | None] | None:
         transport = NAS_TRANSPORT_FAILED_RE.fullmatch(body)
         if transport is not None:
             errno_value = _canonical_signed_decimal(
@@ -1221,6 +1270,7 @@ class NasPrimaryProjection:
                 transport.group(1),
                 transport.group(2),
                 "transport-failed",
+                None,
             )
 
         response = NAS_RESPONSE_RE.fullmatch(body)
@@ -1234,6 +1284,7 @@ class NasPrimaryProjection:
             or qmi_error is None
             or response_bytes is None
             or (status == b"0" and qmi_error != 0)
+            or (status == b"1" and qmi_error == 0)
         ):
             NasPrimaryProjection._invalid()
         outcome = {
@@ -1241,11 +1292,24 @@ class NasPrimaryProjection:
             b"0": None,
             b"1": "response-status-1",
         }[status]
-        return response.group(1), response.group(2), outcome
+        qmi_error_class = (
+            _nas_qmi_error_class(qmi_error) if status == b"1" else None
+        )
+        return response.group(1), response.group(2), outcome, qmi_error_class
 
-    def _latch_primary(self, phase: str, outcome: str | None) -> None:
+    def _latch_primary(
+        self,
+        phase: str,
+        outcome: str | None,
+        qmi_error_class: str | None = None,
+    ) -> None:
+        if (
+            outcome == "response-status-1"
+            and qmi_error_class not in NAS_PRIMARY_FAILURE_QMI_ERROR_CLASSES
+        ) or (outcome != "response-status-1" and qmi_error_class is not None):
+            self._invalid()
         if outcome is not None and self.primary_failure is None:
-            self.primary_failure = (phase, outcome)
+            self.primary_failure = (phase, outcome, qmi_error_class)
 
     def _latch_secondary(self, outcome: str | None) -> None:
         if outcome is not None:
@@ -1301,7 +1365,7 @@ class NasPrimaryProjection:
         success = result[2] is None
         if subscription == 0:
             self.primary_bind_success = success
-            self._latch_primary("bind", result[2])
+            self._latch_primary("bind", result[2], result[3])
             self.state = "before-secondary-bind"
         else:
             self.secondary_bind_success = success
@@ -1331,7 +1395,7 @@ class NasPrimaryProjection:
         if result is None or result[0] != domain or result[1] != message:
             self._invalid()
         if subscription == 0 and required and phase is not None:
-            self._latch_primary(phase, result[2])
+            self._latch_primary(phase, result[2], result[3])
         elif subscription == 1 and required:
             self._latch_secondary(result[2])
         self.full_index += 1
@@ -1384,7 +1448,7 @@ class NasPrimaryProjection:
         failed_check: str,
         reason: str,
         require_started: bool,
-    ) -> tuple[str, str] | None:
+    ) -> tuple[str, str, str | None] | None:
         self._require_settled(require_started)
         primary_index = FINAL_OBSERVATION_FAILED_CHECKS.index(
             "bootstrap-init-nas-primary"
@@ -2305,7 +2369,7 @@ def reduce_stream(
                 *(
                     nas_primary_projection
                     if nas_primary_projection is not None
-                    else (None, None)
+                    else (None, None, None)
                 ),
             )
         if line.startswith(b"ims_wds result=connection-continuity-invalid"):
