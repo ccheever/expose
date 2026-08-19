@@ -446,6 +446,77 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
+    def test_v18_imsa_rx_contract_is_exact_and_typed(self) -> None:
+        expected: dict[str, int | str] = {
+            "producer_behavior_delta_from_v17": 1,
+            "qmi_tx_wire_delta_from_v17": 0,
+            "qmi_tx_schedule_delta_from_v17": 0,
+            "imsa_rx_indication_contract":
+                "registration-0x0023-service-0x0024-v1",
+            "imsa_rx_allowlist_delta_from_v17":
+                "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
+            "imsa_rx_payload_retention": "none",
+            "imsa_rx_unknown_invalid": 1,
+            "imsa_rx_entry_failure_projection": "closed-class-count-v1",
+        }
+        numeric_keys = {
+            "producer_behavior_delta_from_v17",
+            "qmi_tx_wire_delta_from_v17",
+            "qmi_tx_schedule_delta_from_v17",
+            "imsa_rx_unknown_invalid",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            path = Path(arguments.output)
+            original = path.read_bytes()
+            document = json.loads(original)
+            self.assertEqual(
+                {key: document["safety"][key] for key in expected}, expected
+            )
+            for key in numeric_keys:
+                self.assertIs(type(document["safety"][key]), int)
+
+            for key, value in expected.items():
+                mutations: tuple[tuple[str, object | None], ...] = (
+                    ("missing", None),
+                    ("wrong-value", value + 1 if type(value) is int else value + "-changed"),
+                    ("wrong-type", str(value) if type(value) is int else 0),
+                )
+                for mutation, replacement in mutations:
+                    with self.subTest(mutation=mutation, key=key):
+                        changed = json.loads(original)
+                        if mutation == "missing":
+                            del changed["safety"][key]
+                        else:
+                            changed["safety"][key] = replacement
+                        path.write_bytes(admission._canonical(changed))
+                        arguments.expected_sha256 = hashlib.sha256(
+                            path.read_bytes()
+                        ).hexdigest()
+                        with self.assertRaises(admission.AdmissionError):
+                            admission.verify(arguments)
+
+    def test_builder_binds_v18_imsa_rx_contract_twice(self) -> None:
+        text = BUILDER.read_text(encoding="utf-8")
+        expected: dict[str, int | str] = {
+            "producer_behavior_delta_from_v17": 1,
+            "qmi_tx_wire_delta_from_v17": 0,
+            "qmi_tx_schedule_delta_from_v17": 0,
+            "imsa_rx_indication_contract":
+                "registration-0x0023-service-0x0024-v1",
+            "imsa_rx_allowlist_delta_from_v17":
+                "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
+            "imsa_rx_payload_retention": "none",
+            "imsa_rx_unknown_invalid": 1,
+            "imsa_rx_entry_failure_projection": "closed-class-count-v1",
+        }
+        for key, value in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(text.count(key), 2)
+                self.assertIn(f'echo "{key}={value}"', text)
+                self.assertIn(f"{key}: {json.dumps(value)},", text)
+
     def test_builder_binds_v17_legacy_nas_contract_twice(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         expected: dict[str, int | str] = {
@@ -468,7 +539,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 self.assertIn(f'echo "{key}={value}"', text)
                 self.assertIn(f"{key}: {json.dumps(value)},", text)
 
-    def test_host_reduction_is_exact_and_v17_rejects_old_schemas(self) -> None:
+    def test_host_reduction_is_exact_and_v18_rejects_old_schemas(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
@@ -516,6 +587,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("raw-retention-enabled", lambda document: document[
                     "host_reduction"
                 ].__setitem__("raw_retention", "allowed")),
+                ("v17", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v17"
+                )),
                 ("v16", lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v16"
                 )),

@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 software cycle passed and attended acceptance remains; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced through legacy-NAS health/registration admission v16)
+**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 software cycle passed and attended acceptance remains; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced through the v18 IMSA receive-identity repair)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -2724,6 +2724,115 @@ capsule verifier. Modem state or an arbitrary host attestation alone cannot
 earn call, audio, or peer-termination credit. This mechanism is implemented
 but does not complete the rung until the N-PINK target is provisioned and an
 end-to-end native run passes.
+
+### v18 IMSA message identity and entry-drain classification
+
+The first v17 query-control execution did not reach an interpretable final
+disconnect. Its exact private run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-147-query-imsa-registration-60x1s/runs/20260819T192812Z.nclear-ims.XuOD1l`.
+`LATEST_FAILURE` points to that run and has SHA-256
+`113ba669317ddb4b8a855c6174e559685bec37ed569eed8053585af248a71e6f`;
+`LATEST` is absent. The closed PRE record is status 1 at slot `-1`, boundary
+`entry`, reason `imsa-drain`, and check `entry-imsa-drain`, with zero completed
+slots, zero IMSA drain checkpoints, zero IMS-WDS drains, zero registration
+requests/responses/present/nonzero, IMSA transaction 3, and IMS-WDS transaction
+8. Its launch receipt is
+`9ce81136ecf868fc3c3717cb526ed575150b31736d19e5dd1d42238948a9309c`,
+failure receipt
+`6c1112e573c6d539469784c923fa1ecf759ef5a0a2bdd70327c7bb8a1cbbad0a`,
+reducer status
+`e6d03716dac06a231e9d653d6bc89a0e0daa8343d675532ffdc17b60695de11b`,
+empty summary
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+and fastboot receipt
+`e6551170447fd7ea021478225c51441f33afb6eec26de2e0c55c7fb924e7c245`.
+
+Image 147 binds boot
+`9040497488449e9ce1a6d7174e374deccfe713543ec865ef3ecd90d1fbd2575a`,
+admission
+`2b333e77b21486a2a2753022969a2f83a88619a9614bc5462c14879b26dc8da8`,
+QMI binary
+`d59d676db630446b85d9b46b445968b98f3c01a3dc1174b8b65bc676fea1cf8d`,
+build identity
+`4a339e9997279bcea88c4f500ce8f3f0152e3daed608465164e07952ec1e7d4c`,
+and integration inputs
+`ec3e37faf95341fa80fd5bb37edebdaf9610c1f6365e8e6439fb1b2b7432d154`.
+Its clean source snapshot was commit
+`b1854973792ba5c0a6700f770ba1613e754db7e9`, tree
+`a04de22d7c8424a79581f21642789bffb88a57bd`, with admitted QMI C source
+SHA-256
+`1b4b281fc7c0f1ad61e6a3a46cf7aabd9841424c128decc4ce95b0ec165e9739`
+and project trace-patch SHA-256
+`8b5e4e482aad682658ded666ee490bdd36137ad33ade0bfeff9a66bbbb00f6bf`.
+Postflight proved restored stock kernel SHA-256
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+This is a closed, restoration-safe infrastructure-invalid outcome, but it is
+not a completed PRE window and not a final disconnect phenotype. In
+particular, zero credited drain checkpoints does not prove that no datagram
+was consumed before the drain returned its terminal result. The v17 projection
+collapses all such entry failures, so it cannot identify the peer, packet
+shape, message ID, or internal receive branch. It makes no causal statement
+about the sixty-query package and does not release the comparator.
+
+Source inspection found a deterministic identity mismatch in that path. The
+v17 type-4 receive allowlist compared IMSA indication traffic with the query
+message IDs `0x0020` and `0x0021`. The pinned official libqmi declaration,
+`data/qmi-service-imsa.json` at commit
+`b7913df8b49330956f0337dcc6255f63751fdda1` with SHA-256
+`53788452b34f31372664973ccb83a65f475e700f79db827b6cf4d1cca4f7f485`,
+declares those as the registration and service-status queries, `0x0022` as
+indication registration, and `0x0023`/`0x0024` as the corresponding
+indications. V18 therefore changes the RX indication allowlist to `0x0023`
+and `0x0024`. It does not change any QMI transmission bytes or transmission
+schedule, but it does change producer behavior, so the exact admitted facts
+are:
+
+- `producer_behavior_delta_from_v17=1`
+- `qmi_tx_wire_delta_from_v17=0`
+- `qmi_tx_schedule_delta_from_v17=0`
+- `imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1`
+- `imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1`
+- `imsa_rx_payload_retention=none`
+- `imsa_rx_unknown_invalid=1`
+- `imsa_rx_entry_failure_projection=closed-class-count-v1`
+
+The last fact adds diagnosis without widening retention. Only an exact
+`entry-imsa-drain` PRE failure carries the mandatory ordered suffix
+`entry_imsa_drain_failure_class=<class> entry_imsa_indications_consumed=<count>`.
+The closed class is exactly one of
+`receive-stopped`, `receive-transport`, `peer-mismatch`, `packet-oversize`,
+`wire-invalid`, `unexpected-indication`, `indication-cap`,
+`unexpected-bootstrap-bind-response`,
+`unexpected-bootstrap-indications-response`, `unexpected-other-response`, or
+`unexpected-packet-type`. Count is canonical decimal 0 through 64, and class
+`indication-cap` holds if and only if count is 64. Entry arguments are
+prevalidated, so an argument defect remains the existing bare
+`internal-contract` failure rather than an exposed entry-drain class. The
+class/count suffix is forbidden on every other failure. It retains neither
+payload bytes nor peer identity, address, transaction content, timestamp, or
+unknown message ID; an unknown or structurally invalid packet remains an
+invalid arm.
+
+V18 retains the v17 experiment name, query/quiet strategies, absolute PRE and
+final schedules, launch-v5, failure-v5, and result-v8 public schemas. Its
+admission schema is v18 and is intentionally incompatible with v17: old,
+mixed, or partially upgraded capsules and records reject rather than being
+reinterpreted. The exact old Image 148 quiet capsule remains historical and
+held: boot
+`18a40800adb703bc0b7d1e9ad223579cc5b586eea58de3a62546aa7cad0909ef`,
+admission
+`b9edb353f3562333a47758140fea9a02f29873fbf8940e77dbe150deb572f5ee`,
+QMI binary
+`2b61b86f375fc6f48790181e4f9400dba75e04b291acbb5b805a432ccc638b88`,
+build identity
+`99e870684c36ad795097dd0685767d68b52146776029f161f01004b779e92e19`,
+and integration inputs
+`1a7c5ac688f710d9b1e0818ea569f7dfe5452e45761f191f0f41b15bd68470b0`.
+It was not run and cannot be paired with a repaired v18 control. A fresh v18
+query control must still run first; only a complete and interpretable result
+under the v18 contract can release a freshly matched v18 quiet comparator.
+Another entry failure remains infrastructure-invalid regardless of how precisely its closed
+class is diagnosed, and grants no causal, registration, call, or rung credit.
 
 ### 17c. SMS
 

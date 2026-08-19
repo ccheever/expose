@@ -59,7 +59,7 @@ static int begin_imsa_pre_response(uint8_t *packet, size_t capacity,
     packet[0] = 0x02u;
     put_le16(packet + 1u, transaction);
     put_le16(packet + 3u,
-        EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE);
+        EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE);
     *length = EXPOSE_QMI_WIRE_HEADER_SIZE;
     put_le16(status, result);
     put_le16(status + 2u, error);
@@ -1299,6 +1299,8 @@ static int test_final_observation_prerequisite_contract(void) {
     return 0;
 }
 
+/* @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+ * exhaust the split IMSA identities and the closed entry-drain projection. */
 static int test_imsa_pre_window_contract(void) {
     static const struct {
         enum expose_qmi_imsa_pre_window_strategy value;
@@ -1401,16 +1403,55 @@ static int test_imsa_pre_window_contract(void) {
         { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING, "missing" },
         { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO, "nonzero" },
     };
+    static const struct {
+        enum expose_qmi_imsa_entry_drain_failure_class value;
+        const char *name;
+    } entry_drain_failures[] = {
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_STOPPED,
+          "receive-stopped" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_TRANSPORT,
+          "receive-transport" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_PEER_MISMATCH, "peer-mismatch" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_PACKET_OVERSIZE,
+          "packet-oversize" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_WIRE_INVALID, "wire-invalid" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_INDICATION,
+          "unexpected-indication" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_INDICATION_CAP, "indication-cap" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE,
+          "unexpected-bootstrap-bind-response" },
+        {
+          EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE,
+          "unexpected-bootstrap-indications-response" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_OTHER_RESPONSE,
+          "unexpected-other-response" },
+        { EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_PACKET_TYPE,
+          "unexpected-packet-type" },
+    };
     uint8_t packet[128];
     uint8_t zero[] = { 0u, 0u, 0u, 0u };
     uint8_t nonzero[] = { 1u, 0u, 0u, 0u };
     uint8_t short_value[] = { 0u, 0u, 0u };
     size_t packet_length;
     size_t index;
+    unsigned int count;
     unsigned int slot;
     unsigned int indications;
+    unsigned int message_id;
+    unsigned int packet_type;
     uint32_t offset_ms = UINT32_MAX;
+    enum expose_qmi_imsa_entry_drain_failure_class receive_failure;
 
+    CHECK(EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE == 0x0020u);
+    CHECK(EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE == 0x0021u);
+    CHECK(EXPOSE_QMI_IMSA_BOOTSTRAP_INDICATIONS_REQUEST_MESSAGE == 0x0022u);
+    CHECK(EXPOSE_QMI_IMSA_REGISTRATION_INDICATION_MESSAGE == 0x0023u);
+    CHECK(EXPOSE_QMI_IMSA_SERVICES_INDICATION_MESSAGE == 0x0024u);
+    CHECK(EXPOSE_QMI_IMSA_BOOTSTRAP_BIND_REQUEST_MESSAGE == 0x0033u);
+    CHECK(EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE !=
+        EXPOSE_QMI_IMSA_REGISTRATION_INDICATION_MESSAGE);
+    CHECK(EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE !=
+        EXPOSE_QMI_IMSA_SERVICES_INDICATION_MESSAGE);
     CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS == 60u);
     CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS == 1000u);
     CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_REQUEST_DEADLINE_MS == 900u);
@@ -1427,6 +1468,85 @@ static int test_imsa_pre_window_contract(void) {
     CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID == 1);
     CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_SEMANTIC_CONTINUITY_INVALID == 2);
     CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED == 3);
+
+    for (message_id = 0u; message_id <= UINT16_MAX; message_id++)
+        CHECK(expose_qmi_imsa_indication_message_is_expected(
+            (uint16_t)message_id) ==
+            (message_id == EXPOSE_QMI_IMSA_REGISTRATION_INDICATION_MESSAGE ||
+             message_id == EXPOSE_QMI_IMSA_SERVICES_INDICATION_MESSAGE));
+
+    CHECK(sizeof(entry_drain_failures) /
+        sizeof(entry_drain_failures[0]) == 11u);
+    for (index = 0u;
+            index < sizeof(entry_drain_failures) /
+                sizeof(entry_drain_failures[0]); index++) {
+        CHECK(strcmp(expose_qmi_imsa_entry_drain_failure_class_name(
+            entry_drain_failures[index].value),
+            entry_drain_failures[index].name) == 0);
+        for (count = 0u;
+                count <=
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP + 1u;
+                count++)
+            CHECK(expose_qmi_imsa_entry_drain_failure_is_valid(
+                entry_drain_failures[index].value, count) ==
+                (count <= EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP &&
+                 (entry_drain_failures[index].value ==
+                    EXPOSE_QMI_IMSA_ENTRY_DRAIN_INDICATION_CAP) ==
+                 (count ==
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP)));
+    }
+    CHECK(expose_qmi_imsa_entry_drain_failure_class_name(
+        (enum expose_qmi_imsa_entry_drain_failure_class)-1) == NULL);
+    CHECK(expose_qmi_imsa_entry_drain_failure_class_name(
+        (enum expose_qmi_imsa_entry_drain_failure_class)11) == NULL);
+    CHECK(!expose_qmi_imsa_entry_drain_failure_is_valid(
+        (enum expose_qmi_imsa_entry_drain_failure_class)-1, 0u));
+    CHECK(!expose_qmi_imsa_entry_drain_failure_is_valid(
+        (enum expose_qmi_imsa_entry_drain_failure_class)11, 0u));
+
+    for (packet_type = 0u; packet_type <= UINT8_MAX; packet_type++) {
+        for (message_id = 0u; message_id <= UINT16_MAX; message_id++) {
+            enum expose_qmi_imsa_entry_drain_failure_class expected;
+
+            if (packet_type == 4u)
+                expected =
+                    EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_INDICATION;
+            else if (packet_type != 2u)
+                expected =
+                    EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_PACKET_TYPE;
+            else if (message_id ==
+                    EXPOSE_QMI_IMSA_BOOTSTRAP_BIND_REQUEST_MESSAGE)
+                expected =
+                    EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE;
+            else if (message_id ==
+                    EXPOSE_QMI_IMSA_BOOTSTRAP_INDICATIONS_REQUEST_MESSAGE)
+                expected =
+                    EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE;
+            else
+                expected =
+                    EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_OTHER_RESPONSE;
+            CHECK(expose_qmi_imsa_entry_drain_unexpected_packet_class(
+                (uint8_t)packet_type, (uint16_t)message_id) == expected);
+        }
+    }
+
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EINTR, 1u,
+        &receive_failure) == 0);
+    CHECK(receive_failure == EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_STOPPED);
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EIO, 0u,
+        &receive_failure) == 0);
+    CHECK(receive_failure == EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_TRANSPORT);
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EIO, 1u,
+        &receive_failure) == 0);
+    CHECK(receive_failure == EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_TRANSPORT);
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EINTR, 0u,
+        &receive_failure) != 0);
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EAGAIN, 0u,
+        &receive_failure) != 0);
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EIO, 2u,
+        &receive_failure) != 0);
+    CHECK(expose_qmi_imsa_entry_drain_receive_failure_class(EIO, 0u,
+        NULL) != 0);
 
     /* Entry uses its own counter; the 65th accepted-shape indication is not
      * credited and therefore cannot make a capped drain look clean. */
@@ -1581,7 +1701,13 @@ static int test_imsa_pre_window_contract(void) {
     CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
         packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
     packet[0] = 0x02u;
-    put_le16(packet + 3u, EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE);
+    put_le16(packet + 3u, EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+    put_le16(packet + 3u, EXPOSE_QMI_IMSA_REGISTRATION_INDICATION_MESSAGE);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+    put_le16(packet + 3u, EXPOSE_QMI_IMSA_SERVICES_INDICATION_MESSAGE);
     CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
         packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
 

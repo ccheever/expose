@@ -103,7 +103,7 @@
         (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) || \
          (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) && \
           !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)))
-#error "v17 requires exactly one pre-window strategy and the quiet final window"
+#error "v18 requires exactly one pre-window strategy and the quiet final window"
 #endif
 
 #ifndef AF_QIPCRTR
@@ -7961,13 +7961,98 @@ static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
 enum imsa_pre_receive_result {
     IMSA_PRE_RECEIVE_CONSUMED = 0,
     IMSA_PRE_RECEIVE_EMPTY,
-    IMSA_PRE_RECEIVE_RX,
-    IMSA_PRE_RECEIVE_UNEXPECTED_RESPONSE,
+    IMSA_PRE_RECEIVE_INVALID_ARGUMENT,
+    IMSA_PRE_RECEIVE_STOPPED,
+    IMSA_PRE_RECEIVE_TRANSPORT,
+    IMSA_PRE_RECEIVE_PEER_MISMATCH,
+    IMSA_PRE_RECEIVE_PACKET_OVERSIZE,
+    IMSA_PRE_RECEIVE_WIRE_INVALID,
+    IMSA_PRE_RECEIVE_UNEXPECTED_INDICATION,
+    IMSA_PRE_RECEIVE_INDICATION_CAP,
+    IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE,
+    IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE,
+    IMSA_PRE_RECEIVE_UNEXPECTED_OTHER_RESPONSE,
+    IMSA_PRE_RECEIVE_UNEXPECTED_PACKET_TYPE,
     IMSA_PRE_RECEIVE_REGISTRATION_RESPONSE,
     IMSA_PRE_RECEIVE_REGISTRATION_MISSING,
     IMSA_PRE_RECEIVE_REGISTRATION_NONZERO,
     IMSA_PRE_RECEIVE_LATE_RESPONSE,
 };
+
+static enum imsa_pre_receive_result imsa_pre_receive_failure_result(
+        enum expose_qmi_imsa_entry_drain_failure_class failure_class) {
+    switch (failure_class) {
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_STOPPED:
+        return IMSA_PRE_RECEIVE_STOPPED;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_TRANSPORT:
+        return IMSA_PRE_RECEIVE_TRANSPORT;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_PEER_MISMATCH:
+        return IMSA_PRE_RECEIVE_PEER_MISMATCH;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_PACKET_OVERSIZE:
+        return IMSA_PRE_RECEIVE_PACKET_OVERSIZE;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_WIRE_INVALID:
+        return IMSA_PRE_RECEIVE_WIRE_INVALID;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_INDICATION:
+        return IMSA_PRE_RECEIVE_UNEXPECTED_INDICATION;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_INDICATION_CAP:
+        return IMSA_PRE_RECEIVE_INDICATION_CAP;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE:
+        return IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE:
+        return IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_OTHER_RESPONSE:
+        return IMSA_PRE_RECEIVE_UNEXPECTED_OTHER_RESPONSE;
+    case EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_PACKET_TYPE:
+        return IMSA_PRE_RECEIVE_UNEXPECTED_PACKET_TYPE;
+    default:
+        return IMSA_PRE_RECEIVE_INVALID_ARGUMENT;
+    }
+}
+
+static int imsa_pre_entry_drain_failure_class(
+        enum imsa_pre_receive_result result,
+        enum expose_qmi_imsa_entry_drain_failure_class *failure_class) {
+    if (failure_class == NULL) return -1;
+    switch (result) {
+    case IMSA_PRE_RECEIVE_STOPPED:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_STOPPED;
+        return 0;
+    case IMSA_PRE_RECEIVE_TRANSPORT:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_TRANSPORT;
+        return 0;
+    case IMSA_PRE_RECEIVE_PEER_MISMATCH:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_PEER_MISMATCH;
+        return 0;
+    case IMSA_PRE_RECEIVE_PACKET_OVERSIZE:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_PACKET_OVERSIZE;
+        return 0;
+    case IMSA_PRE_RECEIVE_WIRE_INVALID:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_WIRE_INVALID;
+        return 0;
+    case IMSA_PRE_RECEIVE_UNEXPECTED_INDICATION:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_INDICATION;
+        return 0;
+    case IMSA_PRE_RECEIVE_INDICATION_CAP:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_INDICATION_CAP;
+        return 0;
+    case IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE:
+        *failure_class =
+            EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE;
+        return 0;
+    case IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE:
+        *failure_class =
+            EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE;
+        return 0;
+    case IMSA_PRE_RECEIVE_UNEXPECTED_OTHER_RESPONSE:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_OTHER_RESPONSE;
+        return 0;
+    case IMSA_PRE_RECEIVE_UNEXPECTED_PACKET_TYPE:
+        *failure_class = EXPOSE_QMI_IMSA_ENTRY_DRAIN_UNEXPECTED_PACKET_TYPE;
+        return 0;
+    default:
+        return -1;
+    }
+}
 
 struct imsa_pre_slot_observation {
     unsigned int indications;
@@ -8048,10 +8133,22 @@ static enum imsa_pre_receive_result consume_imsa_pre_packet_nowait(
     if (client == NULL || client->fd < 0 || slot == NULL ||
             expose_qmi_imsa_pre_window_strategy_name(strategy) == NULL) {
         errno = EINVAL;
-        return IMSA_PRE_RECEIVE_RX;
+        return IMSA_PRE_RECEIVE_INVALID_ARGUMENT;
+    }
+    if (slot->indications >
+            EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP) {
+        errno = EINVAL;
+        return IMSA_PRE_RECEIVE_INVALID_ARGUMENT;
+    }
+    if (slot->indications ==
+            EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP) {
+        errno = EOVERFLOW;
+        return IMSA_PRE_RECEIVE_INDICATION_CAP;
     }
     for (;;) {
+        enum expose_qmi_imsa_entry_drain_failure_class failure_class;
         enum expose_qmi_imsa_pre_window_receive_errno_result error_result;
+        int receive_errno;
 
         memset(&sender, 0, sizeof(sender));
         sender_length = sizeof(sender);
@@ -8059,51 +8156,69 @@ static enum imsa_pre_receive_result consume_imsa_pre_packet_nowait(
             MSG_DONTWAIT | MSG_TRUNC, (struct sockaddr *)&sender,
             &sender_length);
         if (length >= 0) break;
-        error_result = expose_qmi_imsa_pre_window_receive_errno(errno,
+        receive_errno = errno;
+        error_result = expose_qmi_imsa_pre_window_receive_errno(receive_errno,
             qmi_stop_requested ? 1u : 0u);
         if (error_result == EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_RETRY)
             continue;
         if (error_result == EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_EMPTY)
             return IMSA_PRE_RECEIVE_EMPTY;
-        return IMSA_PRE_RECEIVE_RX;
+        if (expose_qmi_imsa_entry_drain_receive_failure_class(receive_errno,
+                qmi_stop_requested ? 1u : 0u, &failure_class) != 0) {
+            errno = EINVAL;
+            return IMSA_PRE_RECEIVE_INVALID_ARGUMENT;
+        }
+        return imsa_pre_receive_failure_result(failure_class);
     }
     if (sender_length < sizeof(sender) ||
             sender.sq_family != AF_QIPCRTR ||
             sender.sq_node != client->node ||
-            sender.sq_port != client->port ||
-            (size_t)length > sizeof(packet) ||
-            expose_qmi_wire_validate(packet, (size_t)length) != 0) {
+            sender.sq_port != client->port) {
         errno = EPROTO;
-        return IMSA_PRE_RECEIVE_RX;
+        return IMSA_PRE_RECEIVE_PEER_MISMATCH;
+    }
+    if ((size_t)length > sizeof(packet)) {
+        errno = EMSGSIZE;
+        return IMSA_PRE_RECEIVE_PACKET_OVERSIZE;
+    }
+    if (expose_qmi_wire_validate(packet, (size_t)length) != 0) {
+        errno = EPROTO;
+        return IMSA_PRE_RECEIVE_WIRE_INVALID;
     }
     header = (struct qmi_header *)packet;
     if (header->type == 4u) {
         uint16_t message_id = get_le16(&header->message);
 
-        if (message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE &&
-                message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE) {
+        if (!expose_qmi_imsa_indication_message_is_expected(message_id)) {
             errno = EPROTO;
-            return IMSA_PRE_RECEIVE_RX;
+            return IMSA_PRE_RECEIVE_UNEXPECTED_INDICATION;
         }
         if (expose_qmi_imsa_pre_window_credit_indication(
                 &slot->indications) != 0) {
-            errno = EOVERFLOW;
-            return IMSA_PRE_RECEIVE_RX;
+            errno = EINVAL;
+            return IMSA_PRE_RECEIVE_INVALID_ARGUMENT;
         }
         return IMSA_PRE_RECEIVE_CONSUMED;
     }
-    if (header->type != 2u ||
-            strategy != EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ||
+    if (header->type != 2u) {
+        errno = EPROTO;
+        return imsa_pre_receive_failure_result(
+            expose_qmi_imsa_entry_drain_unexpected_packet_class(
+                header->type, get_le16(&header->message)));
+    }
+    if (strategy != EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ||
             slot->response_seen != 0u ||
             get_le16(&header->transaction) != expected_transaction ||
             get_le16(&header->message) !=
-                EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE) {
+                EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE) {
         errno = EPROTO;
-        return IMSA_PRE_RECEIVE_UNEXPECTED_RESPONSE;
+        return imsa_pre_receive_failure_result(
+            expose_qmi_imsa_entry_drain_unexpected_packet_class(
+                header->type, get_le16(&header->message)));
     }
     slot->response_seen = 1u;
     observed_ms = monotonic_milliseconds();
-    if (observed_ms < 0) return IMSA_PRE_RECEIVE_RX;
+    if (observed_ms < 0) return IMSA_PRE_RECEIVE_TRANSPORT;
     if (observed_ms > response_deadline_ms)
         return IMSA_PRE_RECEIVE_LATE_RESPONSE;
     response_result = expose_qmi_imsa_pre_window_registration_response(
@@ -8141,10 +8256,11 @@ static enum imsa_pre_receive_result pump_imsa_pre_until(
         int ready;
         enum imsa_pre_receive_result result;
 
-        if (now < 0 || client == NULL || slot == NULL) {
+        if (client == NULL || slot == NULL) {
             errno = EINVAL;
-            return IMSA_PRE_RECEIVE_RX;
+            return IMSA_PRE_RECEIVE_INVALID_ARGUMENT;
         }
+        if (now < 0) return IMSA_PRE_RECEIVE_TRANSPORT;
         if (now >= deadline_ms) return now <= deadline_ms +
                 (int64_t)EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS ?
             IMSA_PRE_RECEIVE_CONSUMED : IMSA_PRE_RECEIVE_LATE_RESPONSE;
@@ -8153,13 +8269,14 @@ static enum imsa_pre_receive_result pump_imsa_pre_until(
             remaining > INT_MAX ? INT_MAX : (int)remaining);
         if (ready < 0) {
             if (errno == EINTR && !qmi_stop_requested) continue;
-            return IMSA_PRE_RECEIVE_RX;
+            return errno == EINTR && qmi_stop_requested ?
+                IMSA_PRE_RECEIVE_STOPPED : IMSA_PRE_RECEIVE_TRANSPORT;
         }
         if (ready == 0) continue;
         if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
                 (pollfd.revents & POLLIN) == 0) {
             errno = EIO;
-            return IMSA_PRE_RECEIVE_RX;
+            return IMSA_PRE_RECEIVE_TRANSPORT;
         }
         result = consume_imsa_pre_packet_nowait(client, strategy,
             expected_transaction, response_deadline_ms, slot);
@@ -8184,12 +8301,19 @@ static enum imsa_pre_receive_result drain_imsa_pre_nowait(
     }
 }
 
-static int report_imsa_pre_window_invalid(
+/* Entry-drain failures retain one closed diagnostic suffix.  Every other
+ * PRE-invalid record remains byte-for-byte on the v17 grammar.
+ * @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+ * close entry receive failures without exposing errno, QMI IDs, or payload. */
+static int report_imsa_pre_window_invalid_detail(
         enum expose_qmi_imsa_pre_window_strategy strategy, int slot,
         enum expose_qmi_imsa_pre_window_boundary boundary,
         enum expose_qmi_imsa_pre_window_invalid_reason reason,
         enum expose_qmi_imsa_pre_window_failed_check failed_check,
-        const struct expose_qmi_imsa_pre_window_progress *progress) {
+        const struct expose_qmi_imsa_pre_window_progress *progress,
+        unsigned int include_entry_drain_suffix,
+        enum expose_qmi_imsa_entry_drain_failure_class failure_class,
+        unsigned int indications_consumed) {
     const char *strategy_name =
         expose_qmi_imsa_pre_window_strategy_name(strategy);
     const char *boundary_name =
@@ -8198,27 +8322,86 @@ static int report_imsa_pre_window_invalid(
         expose_qmi_imsa_pre_window_invalid_reason_name(reason);
     const char *failed_check_name =
         expose_qmi_imsa_pre_window_failed_check_name(failed_check);
+    const char *failure_class_name = NULL;
     const struct expose_qmi_imsa_pre_window_progress zero = { 0 };
     unsigned int status =
         reason == EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_CONTINUITY ?
         EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_SEMANTIC_CONTINUITY_INVALID :
         EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID;
 
+    if (include_entry_drain_suffix > 1u) return 1;
+    if (include_entry_drain_suffix != 0u) {
+        failure_class_name =
+            expose_qmi_imsa_entry_drain_failure_class_name(failure_class);
+        if (slot != -1 ||
+                boundary != EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY ||
+                reason != EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN ||
+                failed_check !=
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN ||
+                !expose_qmi_imsa_entry_drain_failure_is_valid(failure_class,
+                    indications_consumed))
+            return 1;
+    }
     if (progress == NULL) progress = &zero;
     if (strategy_name == NULL || boundary_name == NULL ||
             reason_name == NULL || failed_check_name == NULL)
         return 1;
-    printf("imsa_pre_window phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s pre_window_status=%u slots_completed=%u imsa_drain_checkpoints=%u ims_wds_drains=%u imsa_registration_requests=%u imsa_response_successes=%u imsa_registration_present=%u imsa_registration_nonzero=%u imsa_next_transaction=%u ims_wds_next_transaction=%u\n",
-        strategy_name, slot, boundary_name, reason_name, failed_check_name,
-        status, progress->slots_completed,
-        progress->imsa_drain_checkpoints, progress->ims_wds_drains,
-        progress->imsa_registration_requests,
-        progress->imsa_response_successes,
-        progress->imsa_registration_present,
-        progress->imsa_registration_nonzero,
-        progress->imsa_next_transaction,
-        progress->ims_wds_next_transaction);
+    if (include_entry_drain_suffix != 0u)
+        printf("imsa_pre_window phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s pre_window_status=%u slots_completed=%u imsa_drain_checkpoints=%u ims_wds_drains=%u imsa_registration_requests=%u imsa_response_successes=%u imsa_registration_present=%u imsa_registration_nonzero=%u imsa_next_transaction=%u ims_wds_next_transaction=%u entry_imsa_drain_failure_class=%s entry_imsa_indications_consumed=%u\n",
+            strategy_name, slot, boundary_name, reason_name, failed_check_name,
+            status, progress->slots_completed,
+            progress->imsa_drain_checkpoints, progress->ims_wds_drains,
+            progress->imsa_registration_requests,
+            progress->imsa_response_successes,
+            progress->imsa_registration_present,
+            progress->imsa_registration_nonzero,
+            progress->imsa_next_transaction,
+            progress->ims_wds_next_transaction, failure_class_name,
+            indications_consumed);
+    else
+        printf("imsa_pre_window phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s pre_window_status=%u slots_completed=%u imsa_drain_checkpoints=%u ims_wds_drains=%u imsa_registration_requests=%u imsa_response_successes=%u imsa_registration_present=%u imsa_registration_nonzero=%u imsa_next_transaction=%u ims_wds_next_transaction=%u\n",
+            strategy_name, slot, boundary_name, reason_name, failed_check_name,
+            status, progress->slots_completed,
+            progress->imsa_drain_checkpoints, progress->ims_wds_drains,
+            progress->imsa_registration_requests,
+            progress->imsa_response_successes,
+            progress->imsa_registration_present,
+            progress->imsa_registration_nonzero,
+            progress->imsa_next_transaction,
+            progress->ims_wds_next_transaction);
     return (int)status;
+}
+
+static int report_imsa_pre_window_invalid(
+        enum expose_qmi_imsa_pre_window_strategy strategy, int slot,
+        enum expose_qmi_imsa_pre_window_boundary boundary,
+        enum expose_qmi_imsa_pre_window_invalid_reason reason,
+        enum expose_qmi_imsa_pre_window_failed_check failed_check,
+        const struct expose_qmi_imsa_pre_window_progress *progress) {
+    return report_imsa_pre_window_invalid_detail(strategy, slot, boundary,
+        reason, failed_check, progress, 0u,
+        EXPOSE_QMI_IMSA_ENTRY_DRAIN_RECEIVE_STOPPED, 0u);
+}
+
+static int report_imsa_pre_entry_drain_invalid(
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        enum imsa_pre_receive_result receive_result,
+        unsigned int indications_consumed,
+        const struct expose_qmi_imsa_pre_window_progress *progress) {
+    enum expose_qmi_imsa_entry_drain_failure_class failure_class;
+
+    if (receive_result == IMSA_PRE_RECEIVE_INVALID_ARGUMENT ||
+            imsa_pre_entry_drain_failure_class(receive_result,
+                &failure_class) != 0)
+        return report_imsa_pre_window_invalid(strategy, -1,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT, progress);
+    return report_imsa_pre_window_invalid_detail(strategy, -1,
+        EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY,
+        EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN,
+        EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN, progress, 1u,
+        failure_class, indications_consumed);
 }
 
 static void apply_imsa_pre_slot_observation(
@@ -8251,7 +8434,10 @@ static int report_imsa_pre_receive_invalid(
     enum expose_qmi_imsa_pre_window_failed_check failed_check;
 
     switch (receive_result) {
-    case IMSA_PRE_RECEIVE_UNEXPECTED_RESPONSE:
+    case IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_BIND_RESPONSE:
+    case IMSA_PRE_RECEIVE_UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE:
+    case IMSA_PRE_RECEIVE_UNEXPECTED_OTHER_RESPONSE:
+    case IMSA_PRE_RECEIVE_UNEXPECTED_PACKET_TYPE:
         reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_UNEXPECTED_RESPONSE;
         failed_check = EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_UNEXPECTED_RESPONSE;
         break;
@@ -8274,7 +8460,17 @@ static int report_imsa_pre_receive_invalid(
             EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_DEADLINE :
             EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE;
         break;
-    case IMSA_PRE_RECEIVE_RX:
+    case IMSA_PRE_RECEIVE_INVALID_ARGUMENT:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT;
+        failed_check = EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT;
+        break;
+    case IMSA_PRE_RECEIVE_STOPPED:
+    case IMSA_PRE_RECEIVE_TRANSPORT:
+    case IMSA_PRE_RECEIVE_PEER_MISMATCH:
+    case IMSA_PRE_RECEIVE_PACKET_OVERSIZE:
+    case IMSA_PRE_RECEIVE_WIRE_INVALID:
+    case IMSA_PRE_RECEIVE_UNEXPECTED_INDICATION:
+    case IMSA_PRE_RECEIVE_INDICATION_CAP:
     case IMSA_PRE_RECEIVE_EMPTY:
     case IMSA_PRE_RECEIVE_CONSUMED:
     default:
@@ -8379,10 +8575,8 @@ static int run_imsa_pre_window(
         EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX, 0u, INT64_MAX,
         &entry_observation);
     if (receive_result != IMSA_PRE_RECEIVE_CONSUMED)
-        return report_imsa_pre_window_invalid(strategy, -1,
-            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY,
-            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN,
-            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN, &progress);
+        return report_imsa_pre_entry_drain_invalid(strategy, receive_result,
+            entry_observation.indications, &progress);
     progress.imsa_drain_checkpoints = 1u;
     {
         int wds_result = drain_imsa_pre_window_wds(ims_wds_client,
@@ -8434,7 +8628,7 @@ static int run_imsa_pre_window(
                 EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION, &progress);
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
         if (qmi_send_request_hardened_nowait(imsa_client,
-                EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE,
+                EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE,
                 NULL, 0u, &request_transaction) != 0)
             return report_imsa_pre_window_invalid(strategy, (int)slot,
                 EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START,
@@ -8624,7 +8818,8 @@ static int observe_imsa_final_indication(uint16_t message_id,
     (void)packet;
     (void)packet_length;
     (void)opaque;
-    return message_id == 0x0020u || message_id == 0x0021u ? 0 : -1;
+    return expose_qmi_imsa_indication_message_is_expected(message_id) ?
+        0 : -1;
 }
 
 static int drain_imsa_final_indications_nowait(struct qmi_client *client) {
@@ -8883,9 +9078,10 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                 EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
                 slots_completed, wds_drains, registration_requests,
                 voice_requests, ims_wds_client->transaction);
-        registration_result = qmi_request_observed_until(imsa_client, 0x0020,
-            NULL, 0u, response, sizeof(response), &response_length,
-            request_deadline_ms, observe_imsa_final_indication, NULL);
+        registration_result = qmi_request_observed_until(imsa_client,
+            EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE, NULL, 0u, response,
+            sizeof(response), &response_length, request_deadline_ms,
+            observe_imsa_final_indication, NULL);
         registration_transport_result = registration_result;
         request_error = errno;
         if (registration_result != 0 && imsa_client->transaction ==
@@ -8970,9 +9166,10 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                 EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
                 slots_completed, wds_drains, registration_requests,
                 voice_requests, ims_wds_client->transaction);
-        voice_result = qmi_request_observed_until(imsa_client, 0x0021, NULL,
-            0u, response, sizeof(response), &response_length,
-            request_deadline_ms, observe_imsa_final_indication, NULL);
+        voice_result = qmi_request_observed_until(imsa_client,
+            EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE, NULL, 0u, response,
+            sizeof(response), &response_length, request_deadline_ms,
+            observe_imsa_final_indication, NULL);
         voice_transport_result = voice_result;
         request_error = errno;
         if (voice_result != 0 && imsa_client->transaction ==

@@ -921,7 +921,7 @@ int main(void) {
             "expose_qmi_wds_passive_connect_wait_started(boundary)", source
         )
 
-    def test_v17_pre_window_is_absolute_two_drain_and_receive_matched(
+    def test_v18_pre_window_is_absolute_two_drain_and_receive_matched(
         self,
     ) -> None:
         source = QMI.read_text(encoding="utf-8")
@@ -953,6 +953,52 @@ int main(void) {
             "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED 3",
         ):
             self.assertIn(constant, wire)
+        for constant in (
+            "EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE 0x0020u",
+            "EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE 0x0021u",
+            "EXPOSE_QMI_IMSA_BOOTSTRAP_INDICATIONS_REQUEST_MESSAGE 0x0022u",
+            "EXPOSE_QMI_IMSA_REGISTRATION_INDICATION_MESSAGE 0x0023u",
+            "EXPOSE_QMI_IMSA_SERVICES_INDICATION_MESSAGE 0x0024u",
+            "EXPOSE_QMI_IMSA_BOOTSTRAP_BIND_REQUEST_MESSAGE 0x0033u",
+        ):
+            self.assertIn(constant, wire)
+        entry_failure_classes = (
+            ("RECEIVE_STOPPED", "receive-stopped"),
+            ("RECEIVE_TRANSPORT", "receive-transport"),
+            ("PEER_MISMATCH", "peer-mismatch"),
+            ("PACKET_OVERSIZE", "packet-oversize"),
+            ("WIRE_INVALID", "wire-invalid"),
+            ("UNEXPECTED_INDICATION", "unexpected-indication"),
+            ("INDICATION_CAP", "indication-cap"),
+            (
+                "UNEXPECTED_BOOTSTRAP_BIND_RESPONSE",
+                "unexpected-bootstrap-bind-response",
+            ),
+            (
+                "UNEXPECTED_BOOTSTRAP_INDICATIONS_RESPONSE",
+                "unexpected-bootstrap-indications-response",
+            ),
+            ("UNEXPECTED_OTHER_RESPONSE", "unexpected-other-response"),
+            ("UNEXPECTED_PACKET_TYPE", "unexpected-packet-type"),
+        )
+        self.assertEqual(
+            reducer.ENTRY_IMSA_DRAIN_FAILURE_CLASSES,
+            tuple(literal for _symbol, literal in entry_failure_classes),
+        )
+        for symbol, literal in entry_failure_classes:
+            enum_name = "EXPOSE_QMI_IMSA_ENTRY_DRAIN_" + symbol
+            self.assertIn(enum_name, wire)
+            self.assertIn(enum_name, source)
+            self.assertIn(f'return "{literal}";', wire)
+        indication_helper_start = wire.index(
+            "static inline int expose_qmi_imsa_indication_message_is_expected("
+        )
+        indication_helper_end = wire.index("\n}\n", indication_helper_start) + 2
+        indication_helper = wire[indication_helper_start:indication_helper_end]
+        self.assertIn("EXPOSE_QMI_IMSA_REGISTRATION_INDICATION_MESSAGE", indication_helper)
+        self.assertIn("EXPOSE_QMI_IMSA_SERVICES_INDICATION_MESSAGE", indication_helper)
+        self.assertNotIn("EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE", indication_helper)
+        self.assertNotIn("EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE", indication_helper)
 
         self.assertIn(
             "defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY)", top
@@ -965,7 +1011,7 @@ int main(void) {
             top,
         )
         self.assertIn(
-            '"v17 requires exactly one pre-window strategy and the quiet final window"',
+            '"v18 requires exactly one pre-window strategy and the quiet final window"',
             top,
         )
 
@@ -1003,7 +1049,7 @@ int main(void) {
         self.assertEqual(loop.count("pump_imsa_pre_until("), 2)
         self.assertEqual(loop.count("qmi_send_request_hardened_nowait("), 1)
         self.assertIn(
-            "EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE,\n"
+            "EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE,\n"
             "                NULL, 0u, &request_transaction",
             loop,
         )
@@ -1095,12 +1141,23 @@ int main(void) {
         )
         consume = source[consume_start:consume_end]
         self.assertIn("if (header->type == 4u)", consume)
+        indication_start = consume.index("if (header->type == 4u)")
+        indication_end = consume.index("if (header->type != 2u)", indication_start)
+        indication_branch = consume[indication_start:indication_end]
         self.assertIn(
-            "message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE",
-            consume,
+            "if (!expose_qmi_imsa_indication_message_is_expected(message_id))",
+            indication_branch,
+        )
+        self.assertNotIn(
+            "EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE", indication_branch
+        )
+        self.assertNotIn(
+            "EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE", indication_branch
         )
         self.assertIn(
-            "message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE", consume
+            "get_le16(&header->message) !=\n"
+            "                EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE",
+            consume,
         )
         self.assertIn(
             "expose_qmi_imsa_pre_window_credit_indication(\n"
@@ -1115,6 +1172,20 @@ int main(void) {
         self.assertIn("slot->response_seen != 0u", consume)
         self.assertIn(
             "expose_qmi_imsa_pre_window_registration_response(", consume
+        )
+        self.assertIn(
+            " entry_imsa_drain_failure_class=%s "
+            "entry_imsa_indications_consumed=%u\\n\"",
+            source,
+        )
+        self.assertIn(
+            "if (receive_result == IMSA_PRE_RECEIVE_INVALID_ARGUMENT ||",
+            source,
+        )
+        self.assertIn(
+            "return expose_qmi_imsa_indication_message_is_expected(message_id) ?\n"
+            "        0 : -1;",
+            source,
         )
         self.assertEqual(
             native_test.count(
@@ -1232,8 +1303,10 @@ int main(void) {
         self.assertNotIn("transaction++", function)
 
         for request in (
-            "qmi_request_observed_until(imsa_client, 0x0020",
-            "qmi_request_observed_until(imsa_client, 0x0021",
+            "qmi_request_observed_until(imsa_client,\n"
+            "            EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE",
+            "qmi_request_observed_until(imsa_client,\n"
+            "            EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE",
         ):
             request_position = function.index(request)
             quiet_guard = function.rfind(
@@ -1444,7 +1517,7 @@ int main(void) {
             self.assertIn("forbids call-enabled inputs", result.stderr)
             self.assertFalse(forbidden.exists())
 
-    def test_v17_builder_rejects_old_and_mixed_arm_selectors_early(self) -> None:
+    def test_v18_builder_rejects_old_and_mixed_arm_selectors_early(self) -> None:
         cases = (
             {
                 "RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY":
@@ -1544,7 +1617,8 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v17", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v18", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v17", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v16", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v15", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v14", text)
@@ -1562,6 +1636,16 @@ int main(void) {
         for contract in (
             '"cellular_ui_publication": "disabled-diagnostic"',
             '"target": "diagnostic-none"',
+            '"producer_behavior_delta_from_v17": 1',
+            '"qmi_tx_wire_delta_from_v17": 0',
+            '"qmi_tx_schedule_delta_from_v17": 0',
+            '"imsa_rx_indication_contract":\n            '
+            '"registration-0x0023-service-0x0024-v1"',
+            '"imsa_rx_allowlist_delta_from_v17":\n            '
+            '"query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1"',
+            '"imsa_rx_payload_retention": "none"',
+            '"imsa_rx_unknown_invalid": 1',
+            '"imsa_rx_entry_failure_projection": "closed-class-count-v1"',
             '"imsa_pre_window_slots": 60',
             '"imsa_pre_window_imsa_drain_checkpoints": 61',
             '"imsa_pre_window_imsa_entry_drain_indication_cap": 64',
@@ -1592,6 +1676,14 @@ int main(void) {
             '"runner_child_status_contract": "closed-reducer-primary-v2"',
             '"cellular_ui_publication=disabled-diagnostic"',
             '"target=diagnostic-none"',
+            '"producer_behavior_delta_from_v17=1"',
+            '"qmi_tx_wire_delta_from_v17=0"',
+            '"qmi_tx_schedule_delta_from_v17=0"',
+            '"imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1"',
+            '"imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1"',
+            '"imsa_rx_payload_retention=none"',
+            '"imsa_rx_unknown_invalid=1"',
+            '"imsa_rx_entry_failure_projection=closed-class-count-v1"',
             '"imsa_pre_window_imsa_drain_checkpoints=61"',
             '"imsa_pre_window_imsa_entry_drain_indication_cap=64"',
             '"imsa_pre_window_imsa_indication_cap_per_slot=64"',
@@ -3083,6 +3175,23 @@ cleanup
             b"cause_shape=both basic_end=other verbose_type=cm "
             b"verbose_end=other bearer_age_5s_bucket=12"
         )
+        entry_imsa_suffix = (
+            b" entry_imsa_drain_failure_class=receive-transport "
+            b"entry_imsa_indications_consumed=0"
+        )
+        entry_imsa_classes = (
+            b"receive-stopped",
+            b"receive-transport",
+            b"peer-mismatch",
+            b"packet-oversize",
+            b"wire-invalid",
+            b"unexpected-indication",
+            b"indication-cap",
+            b"unexpected-bootstrap-bind-response",
+            b"unexpected-bootstrap-indications-response",
+            b"unexpected-other-response",
+            b"unexpected-packet-type",
+        )
         valid = (
             b"native IMS diagnostic reduction failed "
             b"code=imsa_pre_window_invalid "
@@ -3092,7 +3201,9 @@ cleanup
             b"ims_wds_drains=0 imsa_registration_requests=0 "
             b"imsa_response_successes=0 imsa_registration_present=0 "
             b"imsa_registration_nonzero=0 imsa_next_transaction=3 "
-            b"ims_wds_next_transaction=8\n",
+            b"ims_wds_next_transaction=8"
+            + entry_imsa_suffix
+            + b"\n",
             b"native IMS diagnostic reduction failed "
             b"code=imsa_pre_window_invalid "
             b"strategy=query-imsa-registration-60x1s slot=-1 "
@@ -3135,6 +3246,26 @@ cleanup
             with self.subTest(valid=payload[:80]):
                 self.assertTrue(publisher(payload))
                 self.assertTrue(runtime(payload))
+
+        for failure_class in entry_imsa_classes:
+            counts = (64,) if failure_class == b"indication-cap" else (0, 63)
+            for indications_consumed in counts:
+                payload = valid[0].replace(
+                    b"receive-transport",
+                    failure_class,
+                ).replace(
+                    b"entry_imsa_indications_consumed=0",
+                    (
+                        b"entry_imsa_indications_consumed="
+                        + str(indications_consumed).encode("ascii")
+                    ),
+                )
+                with self.subTest(
+                    entry_imsa_failure_class=failure_class,
+                    indications_consumed=indications_consumed,
+                ):
+                    self.assertTrue(publisher(payload))
+                    self.assertTrue(runtime(payload))
 
         cutoff_by_strategy = {
             "quiet": valid[3],
@@ -3299,6 +3430,51 @@ cleanup
             base.replace(b"imsa_next_transaction=9", b"imsa_next_transaction=8"),
             valid[0].replace(
                 b"imsa_next_transaction=3", b"imsa_next_transaction=0"
+            ),
+            valid[0].replace(entry_imsa_suffix, b""),
+            valid[0].replace(b"receive-transport", b"invalid-argument"),
+            valid[0].replace(b"receive-transport", b"unknown"),
+            valid[0].replace(
+                b"entry_imsa_indications_consumed=0",
+                b"entry_imsa_indications_consumed=64",
+            ),
+            valid[0].replace(
+                b"receive-transport", b"indication-cap"
+            ).replace(
+                b"entry_imsa_indications_consumed=0",
+                b"entry_imsa_indications_consumed=63",
+            ),
+            valid[0].replace(
+                b"entry_imsa_indications_consumed=0",
+                b"entry_imsa_indications_consumed=00",
+            ),
+            valid[0].replace(
+                b"entry_imsa_indications_consumed=0",
+                b"entry_imsa_indications_consumed=01",
+            ),
+            valid[0].replace(
+                b"entry_imsa_indications_consumed=0",
+                b"entry_imsa_indications_consumed=65",
+            ),
+            valid[0].replace(
+                entry_imsa_suffix,
+                b" entry_imsa_indications_consumed=0 "
+                b"entry_imsa_drain_failure_class=receive-transport",
+            ),
+            valid[0].replace(
+                b" entry_imsa_indications_consumed=0", b""
+            ),
+            valid[0].replace(
+                b" entry_imsa_drain_failure_class=receive-transport", b""
+            ),
+            valid[0].replace(
+                entry_imsa_suffix,
+                entry_imsa_suffix + entry_imsa_suffix,
+            ),
+            base.rstrip(b"\n") + entry_imsa_suffix + b"\n",
+            (
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_pre_window_invalid\n"
             ),
             valid[1].replace(wds_entry_drain, b""),
             valid[3].replace(wds_cutoff_continuity, b""),
@@ -4703,7 +4879,15 @@ cleanup
             "query-imsa-registration-60x1s",
             "quiet-imsa-rx-60x1s",
             "quiet-wds-rx-16x3s",
-            "the v17 IMS diagnostic forbids an unadmitted QMI trace patch",
+            "the v18 IMS diagnostic forbids an unadmitted QMI trace patch",
+            "producer_behavior_delta_from_v17=1",
+            "qmi_tx_wire_delta_from_v17=0",
+            "qmi_tx_schedule_delta_from_v17=0",
+            "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1",
+            "imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
+            "imsa_rx_payload_retention=none",
+            "imsa_rx_unknown_invalid=1",
+            "imsa_rx_entry_failure_projection=closed-class-count-v1",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
@@ -4719,7 +4903,7 @@ cleanup
             "ims_owner_link_configuration_phase=",
             "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only",
             '"-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper"',
-            "the v17 IMS diagnostic requires a pinned module-signing state",
+            "the v18 IMS diagnostic requires a pinned module-signing state",
             'MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR"',
             'sha256sum "${module_signing_cert_files[@]}"',
         ):
@@ -5119,6 +5303,13 @@ cleanup
             original_admission = admission_path.read_bytes()
             admission_mutations = (
                 (
+                    "v17",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v17",
+                    ),
+                ),
+                (
                     "v16",
                     lambda document: document.__setitem__(
                         "schema",
@@ -5168,6 +5359,20 @@ cleanup
                         ].__setitem__(key, value),
                     )
                     for key, value in (
+                        ("producer_behavior_delta_from_v17", 0),
+                        ("qmi_tx_wire_delta_from_v17", 1),
+                        ("qmi_tx_schedule_delta_from_v17", 1),
+                        (
+                            "imsa_rx_indication_contract",
+                            "registration-0x0020-service-0x0021-v1",
+                        ),
+                        (
+                            "imsa_rx_allowlist_delta_from_v17",
+                            "none",
+                        ),
+                        ("imsa_rx_payload_retention", "raw"),
+                        ("imsa_rx_unknown_invalid", 0),
+                        ("imsa_rx_entry_failure_projection", "open"),
                         ("legacy_nas_health_contract", "any-query-success"),
                         ("legacy_nas_registration_role", "health-gating"),
                         ("legacy_nas_terminal_contract", "open"),

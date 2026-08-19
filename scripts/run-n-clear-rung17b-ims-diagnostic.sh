@@ -39,7 +39,7 @@ ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
 EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only}"
-# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — v17's only arm
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification — v18's only arm
 # axis is the common pre-window IMSA registration package.  The final window is
 # fixed quiet and cannot be selected by the runner.
 EXPECTED_PRE_STRATEGY="${EXPECTED_PRE_STRATEGY:-}"
@@ -414,6 +414,8 @@ POST_NAS_FAILURE_SUFFIX = re.compile(
     rb"response-status-1|response-status-minus-1|tlv-missing|tlv-duplicate|"
     rb"tlv-malformed|enum-invalid) post_nas_attempts=(0|[1-7])\n\Z"
 )
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+# only an exact entry IMSA drain failure carries the closed class/count suffix.
 PRE_WINDOW_FAILURE = re.compile(
     rb"native IMS diagnostic reduction failed code=imsa_pre_window_invalid "
     rb"strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
@@ -448,7 +450,13 @@ PRE_WINDOW_FAILURE = re.compile(
     rb"mpit-expired|network-initiated|app-preempted|regular-deactivation|"
     rb"data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|"
     rb"protocol|protocol-timeout|client-end|explicit-deactivation|other) "
-    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus))?\n\Z"
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus))?"
+    rb"(?: entry_imsa_drain_failure_class=(receive-stopped|receive-transport|"
+    rb"peer-mismatch|packet-oversize|wire-invalid|"
+    rb"unexpected-indication|indication-cap|unexpected-bootstrap-bind-response|"
+    rb"unexpected-bootstrap-indications-response|unexpected-other-response|"
+    rb"unexpected-packet-type) entry_imsa_indications_consumed="
+    rb"(0|[1-9]|[1-5][0-9]|6[0-4]))?\n\Z"
 )
 DOWNSTREAM_PRE_SUFFIX_FIELD = re.compile(
     rb" (?:pre_strategy|imsa_pre_window_status|imsa_pre_post_delay|"
@@ -504,7 +512,8 @@ PRE_NOT_ATTEMPTED_FAILED_CHECKS = {
     b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
     b"ims-owner-dfs-policy", b"post-dfs-settings-link",
 }
-# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — status 0 already
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+# status 0 already
 # proves this producer dependency chain and its unchanged entry state.
 PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS = {
     b"internal-contract",
@@ -898,8 +907,10 @@ def pre_window_failure_valid(match):
     (
         strategy, slot, boundary, reason, failed_check, status,
         completed, checkpoints, wds_drains, requests, successes, present,
-        nonzero, transaction, *wds_projection,
+        nonzero, transaction, *failure_projection,
     ) = match.groups()
+    wds_projection = failure_projection[:12]
+    entry_failure_class, entry_indications_consumed = failure_projection[12:]
     slot, status, completed, checkpoints, wds_drains = map(
         int, (slot, status, completed, checkpoints, wds_drains)
     )
@@ -932,6 +943,14 @@ def pre_window_failure_valid(match):
     }
     if reason != expected_reason[failed_check]:
         return False
+    entry_failure = failed_check == b"entry-imsa-drain"
+    if entry_failure != (entry_failure_class is not None):
+        return False
+    if entry_failure:
+        indications_consumed = int(entry_indications_consumed)
+        if ((entry_failure_class == b"indication-cap") !=
+                (indications_consumed == 64)):
+            return False
     if (reason == b"wds-continuity") != (status == 2):
         return False
     wds_failed_checks = {
@@ -1779,7 +1798,7 @@ try:
             "experiment", "files", "host_reduction", "safety", "schema",
             "pre_strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v17":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v18":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
@@ -1809,6 +1828,16 @@ try:
         "cellular_ui_publication": "disabled-diagnostic",
         "dial_literal": "invalid-diagnostic-sentinel",
         "target": "diagnostic-none",
+        "producer_behavior_delta_from_v17": 1,
+        "qmi_tx_wire_delta_from_v17": 0,
+        "qmi_tx_schedule_delta_from_v17": 0,
+        "imsa_rx_indication_contract":
+            "registration-0x0023-service-0x0024-v1",
+        "imsa_rx_allowlist_delta_from_v17":
+            "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
+        "imsa_rx_payload_retention": "none",
+        "imsa_rx_unknown_invalid": 1,
+        "imsa_rx_entry_failure_projection": "closed-class-count-v1",
         "ims_owner_connected_indication_required": 1,
         "ims_owner_connection_status_request_count": 0,
         "ims_owner_immediate_settings_transaction": 0,
@@ -2072,6 +2101,8 @@ POST_NAS_FAILURE_SUFFIX = re.compile(
     rb"response-status-1|response-status-minus-1|tlv-missing|tlv-duplicate|"
     rb"tlv-malformed|enum-invalid) post_nas_attempts=(0|[1-7])\n\Z"
 )
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+# only an exact entry IMSA drain failure carries the closed class/count suffix.
 PRE_WINDOW_FAILURE = re.compile(
     rb"native IMS diagnostic reduction failed code=imsa_pre_window_invalid "
     rb"strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
@@ -2106,7 +2137,13 @@ PRE_WINDOW_FAILURE = re.compile(
     rb"mpit-expired|network-initiated|app-preempted|regular-deactivation|"
     rb"data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|"
     rb"protocol|protocol-timeout|client-end|explicit-deactivation|other) "
-    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus))?\n\Z"
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus))?"
+    rb"(?: entry_imsa_drain_failure_class=(receive-stopped|receive-transport|"
+    rb"peer-mismatch|packet-oversize|wire-invalid|"
+    rb"unexpected-indication|indication-cap|unexpected-bootstrap-bind-response|"
+    rb"unexpected-bootstrap-indications-response|unexpected-other-response|"
+    rb"unexpected-packet-type) entry_imsa_indications_consumed="
+    rb"(0|[1-9]|[1-5][0-9]|6[0-4]))?\n\Z"
 )
 DOWNSTREAM_PRE_SUFFIX_FIELD = re.compile(
     rb" (?:pre_strategy|imsa_pre_window_status|imsa_pre_post_delay|"
@@ -2162,7 +2199,8 @@ PRE_NOT_ATTEMPTED_FAILED_CHECKS = {
     b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
     b"ims-owner-dfs-policy", b"post-dfs-settings-link",
 }
-# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — status 0 already
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+# status 0 already
 # proves this producer dependency chain and its unchanged entry state.
 PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS = {
     b"internal-contract",
@@ -2557,8 +2595,10 @@ def pre_window_failure_valid(match):
     (
         strategy, slot, boundary, reason, failed_check, status,
         completed, checkpoints, wds_drains, requests, successes, present,
-        nonzero, transaction, *wds_projection,
+        nonzero, transaction, *failure_projection,
     ) = match.groups()
+    wds_projection = failure_projection[:12]
+    entry_failure_class, entry_indications_consumed = failure_projection[12:]
     slot, status, completed, checkpoints, wds_drains = map(
         int, (slot, status, completed, checkpoints, wds_drains)
     )
@@ -2591,6 +2631,14 @@ def pre_window_failure_valid(match):
     }
     if reason != expected_reason[failed_check]:
         return False
+    entry_failure = failed_check == b"entry-imsa-drain"
+    if entry_failure != (entry_failure_class is not None):
+        return False
+    if entry_failure:
+        indications_consumed = int(entry_indications_consumed)
+        if ((entry_failure_class == b"indication-cap") !=
+                (indications_consumed == 64)):
+            return False
     if (reason == b"wds-continuity") != (status == 2):
         return False
     wds_failed_checks = {
@@ -3125,6 +3173,14 @@ grep -Fqx "pre_strategy=$EXPECTED_PRE_STRATEGY" \
     die "build identity does not match the selected pre-window strategy"
 for identity_contract in \
         "target=diagnostic-none" \
+        "producer_behavior_delta_from_v17=1" \
+        "qmi_tx_wire_delta_from_v17=0" \
+        "qmi_tx_schedule_delta_from_v17=0" \
+        "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1" \
+        "imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1" \
+        "imsa_rx_payload_retention=none" \
+        "imsa_rx_unknown_invalid=1" \
+        "imsa_rx_entry_failure_projection=closed-class-count-v1" \
         "imsa_pre_window_strategy=$EXPECTED_PRE_STRATEGY" \
         "imsa_pre_window_schedule=absolute-monotonic-v1" \
         "imsa_pre_window_imsa_drain_checkpoints=61" \

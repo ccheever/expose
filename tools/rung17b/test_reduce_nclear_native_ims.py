@@ -9,6 +9,9 @@ import sys
 import unittest
 
 from tools.rung17b.reduce_nclear_native_ims import ContinuityError
+from tools.rung17b.reduce_nclear_native_ims import (
+    ENTRY_IMSA_DRAIN_FAILURE_CLASSES,
+)
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_EXPERIMENT
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
@@ -616,9 +619,10 @@ def v17_pre_invalid(
     progress: tuple[int, int, int, int, int, int, int, int],
     *,
     status: int = 1,
+    entry_imsa_drain_projection: tuple[str, int] | None = None,
 ) -> bytes:
     c, d, w, q, u, v, n, transaction = progress
-    return (
+    marker = (
         "imsa_pre_window phase=invalid "
         f"strategy={strategy} slot={slot} boundary={boundary} "
         f"reason={reason} failed_check={failed_check} "
@@ -627,7 +631,15 @@ def v17_pre_invalid(
         f"imsa_registration_requests={q} imsa_response_successes={u} "
         f"imsa_registration_present={v} imsa_registration_nonzero={n} "
         f"imsa_next_transaction={transaction} ims_wds_next_transaction=8"
-    ).encode("ascii")
+    )
+    if entry_imsa_drain_projection is not None:
+        failure_class, indications_consumed = entry_imsa_drain_projection
+        marker += (
+            f" entry_imsa_drain_failure_class={failure_class} "
+            "entry_imsa_indications_consumed="
+            f"{indications_consumed}"
+        )
+    return marker.encode("ascii")
 
 
 def v17_final_invalid(
@@ -5732,7 +5744,18 @@ class NativeImsReducerV17Test(unittest.TestCase):
                     if wds_kind is not None:
                         lines.append(pre_wds_failure_marker(slot, boundary, wds_kind))
                     marker = v17_pre_invalid(
-                        strategy, slot, boundary, reason, check, progress, status=status
+                        strategy,
+                        slot,
+                        boundary,
+                        reason,
+                        check,
+                        progress,
+                        status=status,
+                        entry_imsa_drain_projection=(
+                            ("receive-stopped", 0)
+                            if check == "entry-imsa-drain"
+                            else None
+                        ),
                     )
                     lines.append(marker)
                     source = b"private subscriber=2025550123\n" + b"\n".join(lines) + b"\n"
@@ -5751,10 +5774,250 @@ class NativeImsReducerV17Test(unittest.TestCase):
                         )
                     else:
                         self.assertNotIn(b" status=", error.detail.encode())
+                    if check == "entry-imsa-drain":
+                        self.assertTrue(
+                            error.detail.endswith(
+                                "entry_imsa_drain_failure_class="
+                                "receive-stopped "
+                                "entry_imsa_indications_consumed=0"
+                            )
+                        )
+                    else:
+                        suffixed = marker + (
+                            b" entry_imsa_drain_failure_class="
+                            b"receive-stopped "
+                            b"entry_imsa_indications_consumed=0"
+                        )
+                        suffixed_source = (
+                            b"\n".join((*lines[:-1], suffixed)) + b"\n"
+                        )
+                        suffixed_error = self.assert_v17_error(
+                            suffixed_source,
+                            strategy,
+                            ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+                        )
+                        self.assertNotIsInstance(
+                            suffixed_error, PreWindowError
+                        )
                     self.assertNotIn(
                         b"final_age_3s_bucket", error.detail.encode()
                     )
                     self.assertNotIn(b"2025550123", error.detail.encode())
+
+    def test_v18_entry_imsa_drain_projection_is_exhaustive_for_both_strategies(
+        self,
+    ) -> None:
+        self.assertEqual(
+            ENTRY_IMSA_DRAIN_FAILURE_CLASSES,
+            (
+                "receive-stopped",
+                "receive-transport",
+                "peer-mismatch",
+                "packet-oversize",
+                "wire-invalid",
+                "unexpected-indication",
+                "indication-cap",
+                "unexpected-bootstrap-bind-response",
+                "unexpected-bootstrap-indications-response",
+                "unexpected-other-response",
+                "unexpected-packet-type",
+            ),
+        )
+        progress = (0, 0, 0, 0, 0, 0, 0, 3)
+        for strategy in PRE_WINDOW_STRATEGIES:
+            prefix = b"\n".join(
+                self.pre_prefix(strategy, "before-entry")
+            ) + b"\n"
+            for failure_class in ENTRY_IMSA_DRAIN_FAILURE_CLASSES:
+                for indications_consumed in range(65):
+                    marker = v17_pre_invalid(
+                        strategy,
+                        -1,
+                        "entry",
+                        "imsa-drain",
+                        "entry-imsa-drain",
+                        progress,
+                        entry_imsa_drain_projection=(
+                            failure_class,
+                            indications_consumed,
+                        ),
+                    )
+                    source = prefix + marker + b"\n"
+                    reachable = (
+                        failure_class == "indication-cap"
+                    ) == (indications_consumed == 64)
+                    with self.subTest(
+                        strategy=strategy,
+                        failure_class=failure_class,
+                        indications_consumed=indications_consumed,
+                    ):
+                        if not reachable:
+                            error = self.assert_v17_error(
+                                source,
+                                strategy,
+                                ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+                            )
+                            self.assertNotIsInstance(error, PreWindowError)
+                            continue
+                        error = self.assert_v17_error(
+                            source,
+                            strategy,
+                            ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                        )
+                        self.assertIsInstance(error, PreWindowError)
+                        self.assertTrue(
+                            error.detail.endswith(
+                                "entry_imsa_drain_failure_class="
+                                f"{failure_class} "
+                                "entry_imsa_indications_consumed="
+                                f"{indications_consumed}"
+                            )
+                        )
+                        self.assertEqual(
+                            error.detail.count(
+                                "entry_imsa_drain_failure_class="
+                            ),
+                            1,
+                        )
+                        self.assertEqual(
+                            error.detail.count(
+                                "entry_imsa_indications_consumed="
+                            ),
+                            1,
+                        )
+
+    def test_v18_entry_imsa_drain_suffix_grammar_fails_closed_for_both_arms(
+        self,
+    ) -> None:
+        progress = (0, 0, 0, 0, 0, 0, 0, 3)
+        for strategy in PRE_WINDOW_STRATEGIES:
+            prefix = b"\n".join(
+                self.pre_prefix(strategy, "before-entry")
+            ) + b"\n"
+            bare = v17_pre_invalid(
+                strategy,
+                -1,
+                "entry",
+                "imsa-drain",
+                "entry-imsa-drain",
+                progress,
+            )
+            canonical = v17_pre_invalid(
+                strategy,
+                -1,
+                "entry",
+                "imsa-drain",
+                "entry-imsa-drain",
+                progress,
+                entry_imsa_drain_projection=("receive-stopped", 0),
+            )
+            suffix = canonical[len(bare) :]
+            mutations = {
+                "old-bare-v17": bare,
+                "class-only": bare
+                + b" entry_imsa_drain_failure_class=receive-stopped",
+                "count-only": bare
+                + b" entry_imsa_indications_consumed=0",
+                "reordered": bare
+                + b" entry_imsa_indications_consumed=0 "
+                b"entry_imsa_drain_failure_class=receive-stopped",
+                "interposed-extra": bare
+                + b" entry_imsa_drain_failure_class=receive-stopped "
+                b"private=2025550123 entry_imsa_indications_consumed=0",
+                "trailing-extra": canonical + b" private=2025550123",
+                "duplicate": canonical + suffix,
+                "unknown-class": canonical.replace(
+                    b"receive-stopped", b"private-class", 1
+                ),
+                "prevalidated-invalid-argument": canonical.replace(
+                    b"receive-stopped", b"invalid-argument", 1
+                ),
+                "uppercase-class": canonical.replace(
+                    b"receive-stopped", b"Receive-stopped", 1
+                ),
+                "underscore-class": canonical.replace(
+                    b"receive-stopped", b"receive_stopped", 1
+                ),
+                "empty-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=",
+                    1,
+                ),
+                "negative-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=-1",
+                    1,
+                ),
+                "leading-zero-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=00",
+                    1,
+                ),
+                "leading-zero-positive-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=01",
+                    1,
+                ),
+                "leading-zero-cap-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=064",
+                    1,
+                ),
+                "over-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=65",
+                    1,
+                ),
+                "cr-before-class": bare
+                + b"\r entry_imsa_drain_failure_class=receive-stopped "
+                b"entry_imsa_indications_consumed=0",
+                "cr-in-class": canonical.replace(
+                    b"receive-stopped", b"receive-\rstopped", 1
+                ),
+                "cr-before-count": canonical.replace(
+                    b" entry_imsa_indications_consumed=0",
+                    b"\r entry_imsa_indications_consumed=0",
+                    1,
+                ),
+                "cr-in-count": canonical.replace(
+                    b"entry_imsa_indications_consumed=0",
+                    b"entry_imsa_indications_consumed=\r0",
+                    1,
+                ),
+            }
+            for name, marker in mutations.items():
+                with self.subTest(strategy=strategy, mutation=name):
+                    error = self.assert_v17_error(
+                        prefix + marker + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+                    )
+                    self.assertNotIsInstance(error, PreWindowError)
+                    self.assertNotIn(
+                        b"2025550123", str(error).encode("ascii")
+                    )
+
+            with self.subTest(strategy=strategy, mutation="doubled-cr"):
+                error = self.assert_v17_error(
+                    prefix + canonical + b"\r\r\n",
+                    strategy,
+                    ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+                )
+                self.assertNotIsInstance(error, PreWindowError)
+
+            with self.subTest(strategy=strategy, ending="exact-crlf"):
+                error = self.assert_v17_error(
+                    prefix + canonical + b"\r\n",
+                    strategy,
+                    ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                )
+                self.assertIsInstance(error, PreWindowError)
+                self.assertTrue(
+                    error.detail.endswith(
+                        "entry_imsa_drain_failure_class=receive-stopped "
+                        "entry_imsa_indications_consumed=0"
+                    )
+                )
 
     def test_v17_origin_clock_failure_is_before_pre_entry(self) -> None:
         for strategy in PRE_WINDOW_STRATEGIES:
@@ -5978,6 +6241,7 @@ class NativeImsReducerV17Test(unittest.TestCase):
                     v17_pre_invalid(
                         strategy, -1, "entry", "imsa-drain",
                         "entry-imsa-drain", (0, 0, 0, 0, 0, 0, 0, 3),
+                        entry_imsa_drain_projection=("receive-stopped", 0),
                     ),
                 )
             ) + b"\n",
@@ -6934,6 +7198,75 @@ class NativeImsReducerV17Test(unittest.TestCase):
         )
         self.assertNotIn(b"2025550123", result.stderr)
         self.assertNotIn(b"secret", result.stderr)
+
+    def test_v18_cli_entry_imsa_drain_receipt_reemits_closed_suffix_for_both_arms(
+        self,
+    ) -> None:
+        cases = (
+            (QUERY_PRE_STRATEGY, "receive-transport", 7),
+            (QUIET_PRE_STRATEGY, "indication-cap", 64),
+        )
+        for strategy, failure_class, indications_consumed in cases:
+            marker = v17_pre_invalid(
+                strategy,
+                -1,
+                "entry",
+                "imsa-drain",
+                "entry-imsa-drain",
+                (0, 0, 0, 0, 0, 0, 0, 3),
+                entry_imsa_drain_projection=(
+                    failure_class,
+                    indications_consumed,
+                ),
+            )
+            source = (
+                b"private subscriber=2025550123 qmi_error=secret\n"
+                + b"\n".join(
+                    (*self.pre_prefix(strategy, "before-entry"), marker)
+                )
+                + b"\n"
+            )
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    str(REDUCER),
+                    FINAL_OBSERVATION_EXPERIMENT,
+                    strategy,
+                    HOST_REDUCTION_CONTRACT,
+                ],
+                input=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            with self.subTest(strategy=strategy):
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(
+                    result.stderr,
+                    (
+                        "native IMS diagnostic reduction failed "
+                        "code=imsa_pre_window_invalid "
+                        f"strategy={strategy} slot=-1 boundary=entry "
+                        "reason=imsa-drain failed_check=entry-imsa-drain "
+                        "pre_window_status=1 slots_completed=0 "
+                        "imsa_drain_checkpoints=0 ims_wds_drains=0 "
+                        "imsa_registration_requests=0 "
+                        "imsa_response_successes=0 "
+                        "imsa_registration_present=0 "
+                        "imsa_registration_nonzero=0 "
+                        "imsa_next_transaction=3 "
+                        "ims_wds_next_transaction=8 "
+                        "entry_imsa_drain_failure_class="
+                        f"{failure_class} "
+                        "entry_imsa_indications_consumed="
+                        f"{indications_consumed}\n"
+                    ).encode("ascii"),
+                )
+                self.assertNotIn(b"2025550123", result.stderr)
+                self.assertNotIn(b"secret", result.stderr)
 
     def test_v17_input_bounds_fail_without_echoing_input(self) -> None:
         self.assert_v17_error(

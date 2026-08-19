@@ -62,8 +62,8 @@ RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_P
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
-# A nonempty inherited v16 selector is itself invalid; it must never silently
-# select or label v17's common final RX-only window.
+# A nonempty inherited final selector is itself invalid; it must never
+# silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
 MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 N_CLEAR_SERIAL="00339362A001843"
@@ -167,7 +167,7 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — the sole v17 arm
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification — the sole v18 arm
 # selector controls only the sixty-slot pre-window IMSA registration package.
 # Both arms compile the same final quiet WDS-RX window.
 case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
@@ -175,18 +175,18 @@ case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
     *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v17 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v18 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v17 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v18 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v17 IMS diagnostic rejects historical schedule selectors"
+        die "the v18 IMS diagnostic rejects historical schedule selectors"
     [ -n "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v17 IMS diagnostic requires a pre-window strategy"
+        die "the v18 IMS diagnostic requires a pre-window strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v17 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v18 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
         die "the pre-window strategy is valid only in IMS diagnostic mode"
@@ -222,7 +222,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v17 IMS diagnostic requires a pinned module-signing state"
+        die "the v18 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -643,6 +643,14 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "dial_literal=invalid-diagnostic-sentinel"
         echo "target=diagnostic-none"
         echo "target_credit=none"
+        echo "producer_behavior_delta_from_v17=1"
+        echo "qmi_tx_wire_delta_from_v17=0"
+        echo "qmi_tx_schedule_delta_from_v17=0"
+        echo "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1"
+        echo "imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1"
+        echo "imsa_rx_payload_retention=none"
+        echo "imsa_rx_unknown_invalid=1"
+        echo "imsa_rx_entry_failure_projection=closed-class-count-v1"
         echo "imsa_pre_window_strategy=$RUNG17B_DIAGNOSTIC_PRE_STRATEGY"
         echo "imsa_pre_window_causal_target=sixty-empty-imsa-registration-query-package-v1"
         echo "imsa_pre_window_causal_projection=whole-request-response-pump-package-v1"
@@ -899,9 +907,9 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     diagnostic_post_dfs_settings_transaction=7
     diagnostic_total_settings_count=1
     diagnostic_link_configuration_phase="post-dfs"
-    # @ref LLP 0157#v17-pre-window-imsa-package-discriminator — noncredit image
-    # metadata repeats the complete v17 causal and safety schedule; it is not a
-    # host-only side record.
+    # @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+    # noncredit image metadata repeats the complete v18 causal and safety
+    # schedule; it is not a host-only side record.
     jq --arg experiment "$diagnostic_experiment" \
         --arg pre_strategy "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" \
         --arg registration_observation "$diagnostic_pre_registration_observation" \
@@ -924,6 +932,14 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
         dial_literal: "invalid-diagnostic-sentinel",
         target: "diagnostic-none",
+        producer_behavior_delta_from_v17: 1,
+        qmi_tx_wire_delta_from_v17: 0,
+        qmi_tx_schedule_delta_from_v17: 0,
+        imsa_rx_indication_contract: "registration-0x0023-service-0x0024-v1",
+        imsa_rx_allowlist_delta_from_v17: "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
+        imsa_rx_payload_retention: "none",
+        imsa_rx_unknown_invalid: 1,
+        imsa_rx_entry_failure_projection: "closed-class-count-v1",
         pre_strategy: $pre_strategy,
         imsa_pre_window_strategy: $pre_strategy,
         imsa_pre_window_causal_target: "sixty-empty-imsa-registration-query-package-v1",

@@ -284,6 +284,25 @@ PRE_WINDOW_FAILED_CHECKS = frozenset(
 _PRE_WINDOW_FAILED_CHECK_RE = b"|".join(
     re.escape(check.encode("ascii")) for check in sorted(PRE_WINDOW_FAILED_CHECKS)
 )
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+# retain only a producer-reachable closed class and bounded indication count.
+ENTRY_IMSA_DRAIN_FAILURE_CLASSES = (
+    "receive-stopped",
+    "receive-transport",
+    "peer-mismatch",
+    "packet-oversize",
+    "wire-invalid",
+    "unexpected-indication",
+    "indication-cap",
+    "unexpected-bootstrap-bind-response",
+    "unexpected-bootstrap-indications-response",
+    "unexpected-other-response",
+    "unexpected-packet-type",
+)
+_ENTRY_IMSA_DRAIN_FAILURE_CLASS_RE = b"|".join(
+    re.escape(value.encode("ascii"))
+    for value in ENTRY_IMSA_DRAIN_FAILURE_CLASSES
+)
 IMSA_PRE_WINDOW_INVALID_RE = re.compile(
     rb"imsa_pre_window phase=invalid "
     rb"strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
@@ -301,6 +320,9 @@ IMSA_PRE_WINDOW_INVALID_RE = re.compile(
     rb"imsa_registration_nonzero=([01]) "
     rb"imsa_next_transaction=(0|[1-9]|[1-5][0-9]|6[0-3]) "
     rb"ims_wds_next_transaction=8"
+    rb"(?: entry_imsa_drain_failure_class=("
+    + _ENTRY_IMSA_DRAIN_FAILURE_CLASS_RE
+    + rb") entry_imsa_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]))?"
 )
 IMS_WDS_PRE_WINDOW_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid phase=pre-window "
@@ -1132,6 +1154,8 @@ class PreWindowError(ReduceError):
             str, int, int, int, int, int, int, str, str, str, str, str
         ]
         | None = None,
+        entry_imsa_drain_failure_class: str | None = None,
+        entry_imsa_indications_consumed: int | None = None,
     ) -> None:
         if (
             strategy not in PRE_WINDOW_STRATEGIES
@@ -1193,6 +1217,51 @@ class PreWindowError(ReduceError):
             f"imsa_next_transaction={imsa_next_transaction} "
             "ims_wds_next_transaction=8"
         )
+        is_entry_imsa_drain = (
+            slot == -1
+            and boundary == "entry"
+            and reason == "imsa-drain"
+            and failed_check == "entry-imsa-drain"
+            and pre_window_status == 1
+            and (
+                slots_completed,
+                imsa_drain_checkpoints,
+                ims_wds_drains,
+                registration_requests,
+                response_successes,
+                registration_present,
+                registration_nonzero,
+                imsa_next_transaction,
+            )
+            == (0, 0, 0, 0, 0, 0, 0, 3)
+        )
+        if is_entry_imsa_drain:
+            if (
+                entry_imsa_drain_failure_class
+                not in ENTRY_IMSA_DRAIN_FAILURE_CLASSES
+                or type(entry_imsa_indications_consumed) is not int
+                or not 0 <= entry_imsa_indications_consumed <= 64
+                or (
+                    entry_imsa_drain_failure_class == "indication-cap"
+                )
+                != (entry_imsa_indications_consumed == 64)
+            ):
+                raise TypeError(
+                    "PreWindowError entry IMSA drain projection is not closed"
+                )
+            self.detail += (
+                " entry_imsa_drain_failure_class="
+                f"{entry_imsa_drain_failure_class} "
+                "entry_imsa_indications_consumed="
+                f"{entry_imsa_indications_consumed}"
+            )
+        elif (
+            entry_imsa_drain_failure_class is not None
+            or entry_imsa_indications_consumed is not None
+        ):
+            raise TypeError(
+                "PreWindowError entry IMSA drain projection has no matching check"
+            )
         wds_failed_checks = {
             "entry-wds-drain",
             "entry-wds-continuity",
@@ -4822,8 +4891,45 @@ def _prepare_v17_stream(
                 match.group(3).decode("ascii"),
                 match.group(4).decode("ascii"),
                 match.group(5).decode("ascii"),
-                *(int(value) for value in match.groups()[5:]),
+                *(int(match.group(index)) for index in range(6, 15)),
             )
+            entry_imsa_drain_failure_class = (
+                match.group(15).decode("ascii")
+                if match.group(15) is not None
+                else None
+            )
+            entry_imsa_indications_consumed = (
+                int(match.group(16)) if match.group(16) is not None else None
+            )
+            is_entry_imsa_drain = values == (
+                -1,
+                "entry",
+                "imsa-drain",
+                "entry-imsa-drain",
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                3,
+            )
+            has_entry_imsa_drain_projection = (
+                entry_imsa_drain_failure_class is not None
+            )
+            if (
+                is_entry_imsa_drain != has_entry_imsa_drain_projection
+                or (
+                    has_entry_imsa_drain_projection
+                    and (
+                        entry_imsa_drain_failure_class == "indication-cap"
+                    )
+                    != (entry_imsa_indications_consumed == 64)
+                )
+            ):
+                raise ReduceError(ErrorCode.IMSA_PRE_WINDOW_SHAPE)
             if (
                 strategy != pre_strategy
                 or not common_complete
@@ -4837,6 +4943,12 @@ def _prepare_v17_stream(
             raise PreWindowError(
                 strategy,
                 *values,
+                entry_imsa_drain_failure_class=(
+                    entry_imsa_drain_failure_class
+                ),
+                entry_imsa_indications_consumed=(
+                    entry_imsa_indications_consumed
+                ),
                 wds_projection=(
                     pending_wds["projection"]
                     if pending_wds is not None

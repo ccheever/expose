@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v17"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v18"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -40,7 +40,8 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — schema v17 has
+# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
+# schema v18 has
 # exactly one causal axis: presence or absence of the sixty-query pre-window
 # IMSA registration package.  The final window is the same RX-only safety
 # observation in both arms and is deliberately not selectable.
@@ -78,6 +79,18 @@ COMMON_SAFETY = {
     "cellular_ui_publication": "disabled-diagnostic",
     "dial_literal": "invalid-diagnostic-sentinel",
     "target": "diagnostic-none",
+    "producer_behavior_delta_from_v17": 1,
+    "qmi_tx_wire_delta_from_v17": 0,
+    "qmi_tx_schedule_delta_from_v17": 0,
+    "imsa_rx_indication_contract": (
+        "registration-0x0023-service-0x0024-v1"
+    ),
+    "imsa_rx_allowlist_delta_from_v17": (
+        "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1"
+    ),
+    "imsa_rx_payload_retention": "none",
+    "imsa_rx_unknown_invalid": 1,
+    "imsa_rx_entry_failure_projection": "closed-class-count-v1",
     "imsa_pre_window_causal_target": (
         "sixty-empty-imsa-registration-query-package-v1"
     ),
