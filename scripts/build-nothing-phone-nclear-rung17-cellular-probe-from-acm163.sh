@@ -552,6 +552,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "imsa_pre_reverse_filter_attempts=60"
         echo "imsa_pre_reverse_filter_interval_us=1000000"
         echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
+        echo "ims_wds_failure_recovery_window_ms=3000"
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -763,6 +764,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_owner_immediate_settings_transaction: $immediate_settings_transaction,
         ims_owner_post_dfs_settings_request_count: $post_dfs_settings_count,
         ims_owner_post_dfs_settings_transaction: $post_dfs_settings_transaction,
+        ims_wds_failure_recovery_window_ms: 3000,
         target_credit: "none",
         wds_policy_settings_request_count: $policy_settings_count
     }' "$NEW_ROOT/expose-noncredit-image.json" \

@@ -1515,6 +1515,57 @@ boundary only as that fixed vocabulary; raw indication bytes, bearer IDs, and
 subscriber data remain absent. A fresh deterministic active control must pass
 before a same-commit passive arm is built or interpreted.
 
+The first deterministic rebuild attempt, Image 130, was rejected before a
+boot image could be admitted. The outer builder had inherited a restrictive
+caller umask, changing eleven staged modes and therefore the closed topology.
+No device action occurred. The diagnostic builder now sets umask `0002`
+before creating any build root or output, while explicit private evidence and
+admission modes remain `0600`/`0700`; the manifest, topology, and actual-newc
+checks still reject any unexpected mode.
+
+Image 131 is the resulting active control from clean commit
+`a5bab1a3034034d3e49bfdcd3bf7f725e8cc9ad2`. Its 100,663,296-byte boot image
+has SHA-256
+`d0bfe618fdf032f69d6888d349292f81379f71fe427494c674cafccba2f2818c`;
+its canonical admission-v6 digest is
+`16bc07e02ea22e2f9b7e33bd9fe46e41b4eaa2c32ef5766334d0c890967a44de`.
+Independent audits joined the staged root, actual newc archive, embedded
+kernel, clean source, all admitted roles, and fixed signing state before the
+run. The unattended attempt at `20260819T030845Z` placed no call and failed
+closed at
+`phase=final attempt=6 boundary=before-registration status=disconnected` with
+all reconfiguration, wrong-family, malformed, recovery, and drain-error bits
+zero. That tuple can arise only after final IMSA attempts 0 through 5 completed
+their paired registration and voice queries and clean after-voice drains; the
+DISCONNECTED indication was first consumed on the exact retained IMS WDS
+owner before registration attempt 6, so attempt 6 was not sent. It is a valid
+bearer-continuity failure, not an IMS-registration result and not evidence
+that the active status request caused the later transition. The privacy
+reducer correctly emitted no success summary and retained no raw bytes.
+Exact stock identity and the admitted stock-kernel digest were independently
+re-proved after the failure. The then-current runner did not persist that
+cleanup outcome, so the four-file closed run directory itself must not be
+used as a standalone restoration receipt. The active control remains invalid
+and the passive arm remains blocked.
+
+The next no-dial active diagnostic keeps every QMI transmit byte, owner, and
+transaction unchanged. On the first sticky WDS continuity failure it stops
+further IMSA queries, holds the same WDS descriptor open for one fixed
+three-second RX-only recovery window, applies the same strict indication
+observer, then reports whether CONNECTED recovered and the final connected
+state. The transition remains invalid even if it recovers; the producer still
+exits failure, emits no success summary, and cannot reach Voice Dial. The
+closed reducer adds only the already-admitted bounded progress counters that
+preceded the failure, so a recurrence distinguishes IMSA progress without
+retaining raw or identifying values. Admission v7 binds the 3,000-ms window.
+The runner's failure path separately binds primary and final exit status,
+temporary-boot history, a fresh exact-stock proof, the expected stock-kernel
+digest, and same-fd hashes of the closed output files. It retires private
+snapshots, FIFOs, any partial result, and any success pointer to the failed run
+before atomically publishing the failure receipt. A fresh active image and
+rooted admission are required; no passive diagnostic may run until that active
+control completes without a continuity failure.
+
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response
 before beginning its uninterrupted hold. After a run-bound callback command,

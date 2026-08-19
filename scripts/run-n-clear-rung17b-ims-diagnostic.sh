@@ -49,12 +49,18 @@ CAPTURE_SECONDS="${CAPTURE_SECONDS:-600}"
 RESTORE_SECONDS=600
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 EVIDENCE_ROOT=""
+EVIDENCE_CANDIDATE=""
+RUN_ROOT_ID=""
+RUNS_ROOT_ID=""
+EVIDENCE_ROOT_ID=""
 FIFO_PATH=""
 ACM_PID=""
 REDUCER_PID=""
 TEMP_BOOT=0
+TEMP_BOOT_WAS_ARMED=0
 BOOT_SNAPSHOT=""
 REDUCER_SNAPSHOT=""
+SUCCESS_LATEST_TEMP=""
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 is_sha256() { [[ "$1" =~ ^[0-9a-f]{64}$ ]]; }
@@ -227,8 +233,345 @@ terminate_pid() {
     wait "$pid" 2>/dev/null || true
 }
 
+persist_failure_receipt() {
+    local primary_status="$1" final_status="$2" restore_required="$3"
+    local stock_state="$4"
+
+    # @ref LLP 0157#17b-phone-call — a failed temporary boot may publish only
+    # after exact-stock proof, private-state retirement, and closed-file fsync.
+    [ -n "$EVIDENCE_ROOT" ] || return 0
+    "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$RUN_ROOT" "$STAMP" \
+        "$RUN_ROOT_ID" "$RUNS_ROOT_ID" "$EVIDENCE_ROOT_ID" \
+        "$primary_status" "$final_status" "$restore_required" \
+        "$stock_state" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_ADMISSION_SHA256" \
+        "$EXPECTED_STOCK_KERNEL_SHA256" \
+        "${image_sha_before:-${ADMITTED_BOOT_SHA256:-absent}}" \
+        "${build_identity_sha:-${ADMITTED_BUILD_IDENTITY_SHA256:-absent}}" \
+        "${runner_sha:-${ADMITTED_RUNNER_SHA256:-absent}}" \
+        "${reducer_sha:-${ADMITTED_REDUCER_SHA256:-absent}}" <<'PY'
+import errno
+import hashlib
+import os
+import re
+import stat
+import sys
+
+OUTPUTS = {
+    "fastboot-boot.txt": 1024 * 1024,
+    "ims-summary.txt": 128 * 1024,
+    "launch-receipt.txt": 64 * 1024,
+    "reducer-status.txt": 64 * 1024,
+}
+HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
+STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
+EXPERIMENTS = {
+    "disabled-baseline",
+    "all-settings-read-only",
+    "ims-owner-post-dfs-settings-read-only",
+    "ims-owner-passive-connected-post-dfs-settings-read-only",
+}
+
+def fail():
+    raise RuntimeError
+
+def fields(value):
+    return (
+        value.st_dev, value.st_ino, value.st_mode, value.st_nlink,
+        value.st_uid, value.st_gid, value.st_size, value.st_mtime_ns,
+        value.st_ctime_ns,
+    )
+
+def open_directory(path=None, *, name=None, parent=None):
+    flags = (os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(path if parent is None else name, flags,
+                 **({} if parent is None else {"dir_fd": parent}))
+    value = os.fstat(fd)
+    if (not stat.S_ISDIR(value.st_mode) or value.st_uid != os.geteuid()
+            or stat.S_IMODE(value.st_mode) != 0o700):
+        os.close(fd)
+        fail()
+    return fd
+
+def snapshot_output(directory_fd, name, limit):
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0))
+    try:
+        fd = os.open(name, flags, dir_fd=directory_fd)
+    except FileNotFoundError:
+        return "absent", "absent"
+    try:
+        before = os.fstat(fd)
+        if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.geteuid()
+                or before.st_nlink != 1
+                or stat.S_IMODE(before.st_mode) != 0o600
+                or before.st_size > limit):
+            fail()
+        digest = hashlib.sha256()
+        consumed = 0
+        while True:
+            block = os.read(fd, min(64 * 1024, limit - consumed + 1))
+            if not block:
+                break
+            consumed += len(block)
+            if consumed > limit:
+                fail()
+            digest.update(block)
+        os.fsync(fd)
+        after = os.fstat(fd)
+        if fields(before) != fields(after) or consumed != before.st_size:
+            fail()
+        return str(consumed), digest.hexdigest()
+    finally:
+        os.close(fd)
+
+def write_all(fd, payload):
+    written = 0
+    while written < len(payload):
+        count = os.write(fd, payload[written:])
+        if count <= 0:
+            fail()
+        written += count
+
+def create_exclusive(directory_fd, name, payload):
+    flags = (os.O_WRONLY | os.O_CREAT | os.O_EXCL
+             | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(name, flags, 0o600, dir_fd=directory_fd)
+    complete = False
+    try:
+        write_all(fd, payload)
+        value = os.fstat(fd)
+        if (not stat.S_ISREG(value.st_mode) or value.st_uid != os.geteuid()
+                or value.st_nlink != 1
+                or stat.S_IMODE(value.st_mode) != 0o600):
+            fail()
+        os.fsync(fd)
+        complete = True
+    finally:
+        os.close(fd)
+        if not complete:
+            try:
+                os.unlink(name, dir_fd=directory_fd)
+            except OSError:
+                pass
+
+def verify_published_receipt(directory_fd, name, payload):
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0))
+    fd = os.open(name, flags, dir_fd=directory_fd)
+    try:
+        before = os.fstat(fd)
+        if (not stat.S_ISREG(before.st_mode)
+                or before.st_uid != os.geteuid()
+                or before.st_nlink != 1
+                or stat.S_IMODE(before.st_mode) != 0o600
+                or before.st_size != len(payload)):
+            fail()
+        chunks = []
+        remaining = len(payload) + 1
+        while remaining:
+            block = os.read(fd, remaining)
+            if not block:
+                break
+            chunks.append(block)
+            remaining -= len(block)
+        if b"".join(chunks) != payload:
+            fail()
+        os.fsync(fd)
+        if fields(before) != fields(os.fstat(fd)):
+            fail()
+    finally:
+        os.close(fd)
+
+def existing_pointer_is_safe(directory_fd, name):
+    try:
+        value = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    if (not stat.S_ISREG(value.st_mode) or value.st_uid != os.geteuid()
+            or value.st_nlink != 1 or stat.S_IMODE(value.st_mode) != 0o600
+            or value.st_size > 4096):
+        fail()
+
+def retire_regular(directory_fd, name, limit, expected=None):
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0))
+    try:
+        fd = os.open(name, flags, dir_fd=directory_fd)
+    except FileNotFoundError:
+        return False
+    try:
+        before = os.fstat(fd)
+        if (not stat.S_ISREG(before.st_mode)
+                or before.st_uid != os.geteuid()
+                or before.st_nlink != 1
+                or stat.S_IMODE(before.st_mode) != 0o600
+                or before.st_size > limit):
+            fail()
+        chunks = []
+        consumed = 0
+        while True:
+            block = os.read(fd, min(64 * 1024, limit - consumed + 1))
+            if not block:
+                break
+            consumed += len(block)
+            if consumed > limit:
+                fail()
+            chunks.append(block)
+        after = os.fstat(fd)
+        if fields(before) != fields(after) or consumed != before.st_size:
+            fail()
+        if expected is not None and b"".join(chunks) != expected:
+            return False
+        path_value = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+        if fields(before) != fields(path_value):
+            fail()
+        os.unlink(name, dir_fd=directory_fd)
+        os.fsync(directory_fd)
+        return True
+    finally:
+        os.close(fd)
+
+try:
+    (evidence_root, run_root, stamp, run_root_id, runs_root_id,
+     evidence_root_id, primary_status, final_status,
+     restore_required, stock_state, experiment, admission_sha,
+     stock_kernel_sha, image_sha, identity_sha, runner_sha,
+     reducer_sha) = sys.argv[1:]
+    if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
+            or os.path.dirname(evidence_root) != os.path.join(run_root, "runs")
+            or os.path.basename(evidence_root) in {"", ".", ".."}
+            or STAMP.fullmatch(stamp) is None
+            or any(re.fullmatch(r"[0-9]+:[0-9]+", value) is None
+                   for value in (run_root_id, runs_root_id, evidence_root_id))
+            or not primary_status.isdecimal()
+            or not final_status.isdecimal()
+            or not 0 <= int(primary_status) <= 255
+            or not 0 <= int(final_status) <= 255
+            or restore_required not in {"true", "false"}
+            or stock_state not in {
+                "restored-and-proved", "unchanged-and-proved", "unverified"
+            }
+            or experiment not in EXPERIMENTS
+            or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
+            or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
+            or any(HASH.fullmatch(value) is None for value in (
+                image_sha, identity_sha, runner_sha, reducer_sha))):
+        fail()
+
+    run_fd = open_directory(run_root)
+    try:
+        if f"{os.fstat(run_fd).st_dev}:{os.fstat(run_fd).st_ino}" != run_root_id:
+            fail()
+        runs_fd = open_directory(name="runs", parent=run_fd)
+        try:
+            if (f"{os.fstat(runs_fd).st_dev}:{os.fstat(runs_fd).st_ino}"
+                    != runs_root_id):
+                fail()
+            evidence_fd = open_directory(
+                name=os.path.basename(evidence_root), parent=runs_fd)
+            try:
+                if (f"{os.fstat(evidence_fd).st_dev}:{os.fstat(evidence_fd).st_ino}"
+                        != evidence_root_id):
+                    fail()
+                # A failure before the success pointer is durably committed is
+                # not a success.  Retire any partial result and any pointer to
+                # this exact run before publishing the closed failure receipt.
+                retire_regular(evidence_fd, "result.txt", 128 * 1024)
+                retire_regular(
+                    run_fd, "LATEST", 4096,
+                    expected=(evidence_root + "\n").encode("ascii"),
+                )
+                identities = {
+                    name: snapshot_output(evidence_fd, name, limit)
+                    for name, limit in OUTPUTS.items()
+                }
+                lines = (
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v1",
+                    f"timestamp_utc={stamp}",
+                    f"primary_exit_status={primary_status}",
+                    f"final_exit_status={final_status}",
+                    f"experiment={experiment}",
+                    f"admission_sha256={admission_sha}",
+                    f"expected_stock_kernel_sha256={stock_kernel_sha}",
+                    f"image_sha256={image_sha}",
+                    f"build_identity_sha256={identity_sha}",
+                    f"runner_sha256={runner_sha}",
+                    f"reducer_sha256={reducer_sha}",
+                    "call_action=compile-time-disabled",
+                    "target_credit=none",
+                    f"restore_required={restore_required}",
+                    f"stock_state={stock_state}",
+                    f"fastboot_boot_bytes={identities['fastboot-boot.txt'][0]}",
+                    f"fastboot_boot_sha256={identities['fastboot-boot.txt'][1]}",
+                    f"ims_summary_bytes={identities['ims-summary.txt'][0]}",
+                    f"ims_summary_sha256={identities['ims-summary.txt'][1]}",
+                    f"launch_receipt_bytes={identities['launch-receipt.txt'][0]}",
+                    f"launch_receipt_sha256={identities['launch-receipt.txt'][1]}",
+                    f"reducer_status_bytes={identities['reducer-status.txt'][0]}",
+                    f"reducer_status_sha256={identities['reducer-status.txt'][1]}",
+                )
+                payload = ("\n".join(lines) + "\n").encode("ascii")
+                temporary = f".failure-result.{stamp}.{os.getpid()}"
+                created = False
+                try:
+                    create_exclusive(evidence_fd, temporary, payload)
+                    created = True
+                    os.link(temporary, "failure-result.txt",
+                            src_dir_fd=evidence_fd, dst_dir_fd=evidence_fd,
+                            follow_symlinks=False)
+                    os.unlink(temporary, dir_fd=evidence_fd)
+                    created = False
+                    verify_published_receipt(
+                        evidence_fd, "failure-result.txt", payload)
+                    os.fsync(evidence_fd)
+                    os.fsync(runs_fd)
+                finally:
+                    if created:
+                        try:
+                            os.unlink(temporary, dir_fd=evidence_fd)
+                        except OSError:
+                            pass
+            finally:
+                os.close(evidence_fd)
+        finally:
+            os.close(runs_fd)
+
+        latest_payload = (evidence_root + "\n").encode("ascii")
+        latest_temporary = f".LATEST_FAILURE.{stamp}.{os.getpid()}"
+        latest_created = False
+        try:
+            existing_pointer_is_safe(run_fd, "LATEST_FAILURE")
+            create_exclusive(run_fd, latest_temporary, latest_payload)
+            latest_created = True
+            os.replace(latest_temporary, "LATEST_FAILURE",
+                       src_dir_fd=run_fd, dst_dir_fd=run_fd)
+            latest_created = False
+            os.fsync(run_fd)
+        finally:
+            if latest_created:
+                try:
+                    os.unlink(latest_temporary, dir_fd=run_fd)
+                except OSError:
+                    pass
+    finally:
+        os.close(run_fd)
+except (OSError, RuntimeError, ValueError):
+    raise SystemExit(1)
+PY
+}
+
 cleanup() {
-    local status=$?
+    local status=$? primary_status restore_required=false
+    local ephemerals_removed=true
+    local stock_state=unverified
+
+    primary_status="$status"
 
     trap - EXIT
     trap '' INT TERM HUP
@@ -238,13 +581,70 @@ cleanup() {
     if [ -n "$REDUCER_PID" ]; then
         terminate_pid "$REDUCER_PID"
     fi
-    if ! restore_stock; then
-        echo "ERROR: N-CLEAR exact-stock restoration was not proved" >&2
+    if [ -n "$EVIDENCE_CANDIDATE" ]; then
+        if [ "$EVIDENCE_CANDIDATE" = "$EVIDENCE_ROOT" ] &&
+                [ -n "$EVIDENCE_ROOT_ID" ]; then
+            # The ready transition consists of two shell assignments.  Once
+            # the pinned identity is published, the directory belongs to the
+            # normal failure-receipt path even if a signal lands between them.
+            EVIDENCE_CANDIDATE=""
+        elif ! rmdir -- "$EVIDENCE_CANDIDATE"; then
+            status=1
+            printf '%s\n' \
+                "ERROR: incomplete evidence directory could not be retired" \
+                >&2 || true
+        fi
+        EVIDENCE_CANDIDATE=""
+    fi
+    if [ -z "$EVIDENCE_ROOT" ]; then
+        stock_state=not-applicable
+    elif [ "$TEMP_BOOT_WAS_ARMED" -eq 1 ]; then
+        restore_required=true
+        if [ "$TEMP_BOOT" -eq 0 ] && ! stock_identity_matches; then
+            # A prior mainline restoration is history, not current proof.  Put
+            # cleanup back into its bounded restoration state machine.
+            TEMP_BOOT=1
+        fi
+        if restore_stock; then
+            stock_state=restored-and-proved
+        else
+            status=1
+            printf '%s\n' \
+                "ERROR: N-CLEAR exact-stock restoration was not proved" \
+                >&2 || true
+        fi
+    elif stock_identity_matches; then
+        stock_state=unchanged-and-proved
+    else
         status=1
     fi
-    [ -z "$FIFO_PATH" ] || rm -f -- "$FIFO_PATH" || true
-    [ -z "$BOOT_SNAPSHOT" ] || rm -f -- "$BOOT_SNAPSHOT" || true
-    [ -z "$REDUCER_SNAPSHOT" ] || rm -f -- "$REDUCER_SNAPSHOT" || true
+
+    for ephemeral in "$FIFO_PATH" "$BOOT_SNAPSHOT" "$REDUCER_SNAPSHOT" \
+            "$SUCCESS_LATEST_TEMP"; do
+        [ -n "$ephemeral" ] || continue
+        if ! rm -f -- "$ephemeral" || [ -e "$ephemeral" ] || [ -L "$ephemeral" ]; then
+            ephemerals_removed=false
+            status=1
+        fi
+    done
+    FIFO_PATH=""
+    BOOT_SNAPSHOT=""
+    REDUCER_SNAPSHOT=""
+    SUCCESS_LATEST_TEMP=""
+
+    if [ "$status" -ne 0 ] && [ -n "$EVIDENCE_ROOT" ] &&
+            [ "$ephemerals_removed" = true ]; then
+        if ! persist_failure_receipt "$primary_status" "$status" \
+                "$restore_required" "$stock_state"; then
+            printf '%s\n' \
+                "ERROR: failed-run receipt was not durably published" \
+                >&2 || true
+        fi
+    elif [ "$status" -ne 0 ] && [ -n "$EVIDENCE_ROOT" ]; then
+        printf '%s\n' \
+            "ERROR: failed-run ephemerals could not be retired" \
+            >&2 || true
+    fi
     exit "$status"
 }
 trap cleanup EXIT
@@ -341,7 +741,7 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v6":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v7":
         fail()
     if document["experiment"] != experiment:
         fail()
@@ -363,6 +763,7 @@ try:
         "ims_owner_post_dfs_settings_transaction": schedule[5],
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
+        "ims_wds_failure_recovery_window_ms": 3000,
         "target_credit": "none",
         "wds_policy_settings_request_count": schedule[0],
     }:
@@ -535,6 +936,50 @@ for path in sys.argv[1:]:
 PY
 }
 
+prepare_run_directories() {
+    "${PYTHON_LAUNCH[@]}" - "$RUN_ROOT" <<'PY'
+import os
+import stat
+import sys
+
+def open_directory(path=None, *, name=None, parent=None):
+    flags = (os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(path if parent is None else name, flags,
+                 **({} if parent is None else {"dir_fd": parent}))
+    value = os.fstat(fd)
+    if (not stat.S_ISDIR(value.st_mode) or value.st_uid != os.geteuid()
+            or stat.S_IMODE(value.st_mode) != 0o700):
+        os.close(fd)
+        raise RuntimeError
+    return fd
+
+try:
+    run_root = sys.argv[1]
+    if not os.path.isabs(run_root):
+        raise RuntimeError
+    run_fd = open_directory(run_root)
+    try:
+        try:
+            os.mkdir("runs", 0o700, dir_fd=run_fd)
+            os.fsync(run_fd)
+        except FileExistsError:
+            pass
+        runs_fd = open_directory(name="runs", parent=run_fd)
+        try:
+            run_value = os.fstat(run_fd)
+            runs_value = os.fstat(runs_fd)
+            print(f"run_root_id={run_value.st_dev}:{run_value.st_ino}")
+            print(f"runs_root_id={runs_value.st_dev}:{runs_value.st_ino}")
+        finally:
+            os.close(runs_fd)
+    finally:
+        os.close(run_fd)
+except (OSError, RuntimeError):
+    raise SystemExit(1)
+PY
+}
+
 [ "$#" -eq 1 ] || die "pass --verify-artifacts-only or --execute-unattended-no-dial"
 MODE="$1"
 case "$MODE" in
@@ -550,6 +995,10 @@ case "$EXPECTED_EXPERIMENT" in
     disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only|ims-owner-passive-connected-post-dfs-settings-read-only) ;;
     *) die "EXPECTED_EXPERIMENT is invalid" ;;
 esac
+if [ "$MODE" = "--execute-unattended-no-dial" ]; then
+    [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
+        die "RUN_ROOT is outside the closed N-CLEAR diagnostic namespace"
+fi
 [[ "$CAPTURE_SECONDS" =~ ^[0-9]+$ ]] &&
     [ "$CAPTURE_SECONDS" -ge 240 ] && [ "$CAPTURE_SECONDS" -le 600 ] ||
     die "CAPTURE_SECONDS must be within 240..600"
@@ -562,7 +1011,7 @@ done
     die "the fixed environment launcher is missing or writable"
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     for command_name in adb fastboot flock sha256sum stat timeout stdbuf \
-            readlink mkfifo tail setsid cp id awk sed tr cmp; do
+            readlink mkfifo tail setsid cp id awk sed tr cmp rmdir; do
         command -v "$command_name" >/dev/null 2>&1 || die "$command_name is unavailable"
     done
 fi
@@ -594,8 +1043,17 @@ if [ "$MODE" = "--verify-artifacts-only" ]; then
     exit 0
 fi
 
-mkdir -p "$RUN_ROOT/runs"
-chmod 0700 "$RUN_ROOT" "$RUN_ROOT/runs"
+run_directory_values="$(prepare_run_directories)" ||
+    die "N-CLEAR run directories are not direct private directories"
+mapfile -t run_directory_lines <<<"$run_directory_values"
+[ "${#run_directory_lines[@]}" -eq 2 ] ||
+    die "N-CLEAR run-directory identity output changed"
+[[ "${run_directory_lines[0]}" =~ ^run_root_id=([0-9]+:[0-9]+)$ ]] ||
+    die "N-CLEAR run-root identity is malformed"
+RUN_ROOT_ID="${BASH_REMATCH[1]}"
+[[ "${run_directory_lines[1]}" =~ ^runs_root_id=([0-9]+:[0-9]+)$ ]] ||
+    die "N-CLEAR runs-root identity is malformed"
+RUNS_ROOT_ID="${BASH_REMATCH[1]}"
 "${PYTHON_LAUNCH[@]}" - "$LOCK_PATH" <<'PY' || die "fixed N-CLEAR lock is unsafe"
 import os
 import stat
@@ -618,8 +1076,11 @@ exec 9<>"$LOCK_PATH"
     die "fixed N-CLEAR lock identity changed"
 flock -n 9 || die "another session owns N-CLEAR"
 
-EVIDENCE_ROOT="$(mktemp -d "$RUN_ROOT/runs/${STAMP}.nclear-ims.XXXXXX")"
-chmod 0700 "$EVIDENCE_ROOT"
+EVIDENCE_CANDIDATE="$(mktemp -d "$RUN_ROOT/runs/${STAMP}.nclear-ims.XXXXXX")"
+chmod 0700 "$EVIDENCE_CANDIDATE"
+EVIDENCE_ROOT_ID="$(stat -Lc '%d:%i' "$EVIDENCE_CANDIDATE")"
+EVIDENCE_ROOT="$EVIDENCE_CANDIDATE"
+EVIDENCE_CANDIDATE=""
 image_stat_before="$(stat -Lc '%d:%i:%f:%h:%u:%g:%s:%Y:%Z' "$BOOT_IMAGE")"
 image_sha_before="$ADMITTED_BOOT_SHA256"
 admission_sha="$EXPECTED_ADMISSION_SHA256"
@@ -670,6 +1131,7 @@ fsync_paths "$EVIDENCE_ROOT/launch-receipt.txt" "$EVIDENCE_ROOT" "$RUN_ROOT/runs
 
 # Restoration is armed before the first command that changes phone state.
 TEMP_BOOT=1
+TEMP_BOOT_WAS_ARMED=1
 adb_host -s "$SERIAL" reboot bootloader
 fastboot_deadline=$((SECONDS + 90))
 while [ "$SECONDS" -lt "$fastboot_deadline" ]; do
@@ -812,6 +1274,15 @@ case "$pre_registration_max:$registration_max" in
     *) die "IMSA registration projection is outside its closed enum" ;;
 esac
 
+# This is the last device observation before committing a success result.
+# Cleanup repeats the proof on every pre-commit failure, but no failure
+# publication is allowed to follow the durable success pointer below.
+stock_identity_matches || die "final exact-stock identity was not proved"
+
+# The commit window is short and non-device-mutating.  Defer termination so a
+# signal cannot split durable success from the EXIT cleanup state machine.
+trap '' INT TERM HUP
+
 {
     echo "schema=nclear-rung17b-ims-diagnostic-result-v5"
     echo "result=$result"
@@ -843,12 +1314,17 @@ chmod 0600 "$EVIDENCE_ROOT/result.txt"
 fsync_paths "$EVIDENCE_ROOT/launch-receipt.txt" \
     "$EVIDENCE_ROOT/fastboot-boot.txt" "$summary" \
     "$EVIDENCE_ROOT/result.txt" "$EVIDENCE_ROOT" "$RUN_ROOT/runs"
-latest_tmp="$RUN_ROOT/.LATEST.${STAMP}.$$"
-printf '%s\n' "$EVIDENCE_ROOT" >"$latest_tmp"
-chmod 0600 "$latest_tmp"
-fsync_paths "$latest_tmp"
-mv -T "$latest_tmp" "$RUN_ROOT/LATEST"
+SUCCESS_LATEST_TEMP="$(mktemp "$RUN_ROOT/.LATEST.${STAMP}.XXXXXX")"
+printf '%s\n' "$EVIDENCE_ROOT" >"$SUCCESS_LATEST_TEMP"
+chmod 0600 "$SUCCESS_LATEST_TEMP"
+fsync_paths "$SUCCESS_LATEST_TEMP"
+mv -T "$SUCCESS_LATEST_TEMP" "$RUN_ROOT/LATEST"
+SUCCESS_LATEST_TEMP=""
 fsync_paths "$RUN_ROOT/runs" "$RUN_ROOT"
 
-echo "N-CLEAR no-dial IMS diagnostic complete: result=$result"
-echo "Evidence: $EVIDENCE_ROOT"
+# From this point on, all success evidence and its pointer are durable.  There
+# must be no later failure-receipt path that could contradict that commit.
+trap - EXIT
+echo "N-CLEAR no-dial IMS diagnostic complete: result=$result" || true
+echo "Evidence: $EVIDENCE_ROOT" || true
+exit 0

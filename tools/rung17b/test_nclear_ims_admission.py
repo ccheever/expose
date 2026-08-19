@@ -73,6 +73,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "imsa_pre_reverse_filter_attempts=60",
                     "imsa_pre_reverse_filter_interval_us=1000000",
                     "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
+                    "ims_wds_failure_recovery_window_ms=3000",
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",

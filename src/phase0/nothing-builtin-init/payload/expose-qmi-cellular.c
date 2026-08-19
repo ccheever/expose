@@ -7589,6 +7589,29 @@ static int report_ims_wds_continuity_invalid(
     return 1;
 }
 
+#define EXPOSE_RUNG17B_IMS_WDS_RECOVERY_WINDOW_SECONDS 3u
+
+static int observe_ims_wds_recovery_window(
+        struct qmi_client *client,
+        struct expose_qmi_wds_connected_observation *observation) {
+    /* A continuity transition remains invalid evidence even if the modem
+     * reconnects.  Keep the exact owner alive for one fixed, RX-only window
+     * so the closed recovery/current-state bits distinguish a transient
+     * transition from a persistent disconnect without changing QMI traffic.
+     * @ref LLP 0157#17b-phone-call — bearer-loss diagnostics must not turn a
+     * failed control into credit or introduce another causal wire action. */
+    if (client == NULL || observation == NULL || !observation->failed) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (sleep(EXPOSE_RUNG17B_IMS_WDS_RECOVERY_WINDOW_SECONDS) != 0u) {
+        errno = EINTR;
+        return -1;
+    }
+    return qmi_drain_observed_indications_nowait(client,
+        observe_ims_wds_connected_indication, observation);
+}
+
 static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
         struct expose_qmi_wds_connected_observation *observation,
         const char *phase, int attempt, const char *boundary) {
@@ -7600,6 +7623,8 @@ static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
     drain_result = qmi_drain_observed_indications_nowait(client,
         observe_ims_wds_connected_indication, observation);
     if (drain_result == 0 && !observation->failed) return 0;
+    if (drain_result == 0 && observation->failed)
+        drain_result = observe_ims_wds_recovery_window(client, observation);
     return report_ims_wds_continuity_invalid(observation, phase, attempt,
         boundary, drain_result);
 }
@@ -7788,8 +7813,12 @@ static int run_wds_ims(struct qmi_client *client,
             observe_ims_wds_connected_indication,
             connected_observation);
     if (result == 0 && connected_observation->failed) {
+        int recovery_result = observe_ims_wds_recovery_window(client,
+            connected_observation);
+
         (void)report_ims_wds_continuity_invalid(connected_observation,
-            "settings-immediate", -1, "response-observer", 0);
+            "settings-immediate", -1, "response-observer",
+            recovery_result);
         goto failed;
     }
     if (result != 0 ||
@@ -7857,8 +7886,12 @@ static int read_ims_owner_settings_post_dfs(struct qmi_client *client,
             connected_observation) != 0)
         return 1;
     if (connected_observation->failed) {
+        int recovery_result = observe_ims_wds_recovery_window(client,
+            connected_observation);
+
         (void)report_ims_wds_continuity_invalid(connected_observation,
-            "settings-post-dfs", -1, "response-observer", 0);
+            "settings-post-dfs", -1, "response-observer",
+            recovery_result);
         return 2;
     }
     if ((result = response_result(response, response_length, &error)) != 0)

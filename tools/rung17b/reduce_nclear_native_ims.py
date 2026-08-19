@@ -264,6 +264,8 @@ class ReduceError(Exception):
 class ContinuityError(ReduceError):
     """One privacy-safe, closed WDS continuity classification."""
 
+    # @ref LLP 0157#17b-phone-call — continuity failure retains only the
+    # bounded semantic progress already earned before the invalid transition.
     def __init__(
         self,
         phase: str,
@@ -276,13 +278,35 @@ class ContinuityError(ReduceError):
         current_connected: int,
         malformed: int,
         drain: int,
+        progress: tuple[int, int, int, int, int, int, int, int, int],
     ) -> None:
+        (
+            dfs_steps,
+            pre_samples,
+            pre_registration_max,
+            registration_samples,
+            registration_max,
+            voice_samples,
+            voice_available_wwan_samples,
+            query_failures,
+            dfs_socket_batches,
+        ) = progress
+        if any(value < 0 or value > 1000 for value in progress):
+            raise TypeError("ContinuityError progress is outside its closed bound")
         self.detail = (
             f"phase={phase} attempt={attempt} boundary={boundary} "
             f"status={status} reconfiguration={reconfiguration} "
             f"wrong_family={wrong_family} recovered={recovered} "
             f"current_connected={current_connected} malformed={malformed} "
-            f"drain={drain}"
+            f"drain={drain} dfs_policy_success_steps={dfs_steps} "
+            f"imsa_pre_samples={pre_samples} "
+            f"imsa_pre_registration_max={pre_registration_max} "
+            f"imsa_registration_samples={registration_samples} "
+            f"imsa_registration_max={registration_max} "
+            f"imsa_voice_samples={voice_samples} "
+            f"imsa_voice_available_wwan_samples={voice_available_wwan_samples} "
+            f"imsa_query_failures={query_failures} "
+            f"dfs_socket_query_batches={dfs_socket_batches}"
         )
         super().__init__(ErrorCode.IMS_WDS_CONTINUITY_INVALID)
 
@@ -461,7 +485,19 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 or (flags[2] and status in {"none", "connected"})
             ):
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
-            raise ContinuityError(phase, attempt, boundary, status, *flags)
+            progress = (
+                dfs_phase_index,
+                counts["imsa_pre_samples"],
+                counts["imsa_pre_registration_max"],
+                counts["imsa_registration_samples"],
+                counts["imsa_registration_max"],
+                counts["imsa_voice_samples"],
+                counts["imsa_voice_available_wwan_samples"],
+                counts["imsa_query_failures"],
+                counts["dfs_socket_query_batches"],
+            )
+            raise ContinuityError(phase, attempt, boundary, status, *flags,
+                progress)
         if line.startswith(b"ims_wds phase=settings-immediate-diagnostic "):
             match = IMS_OWNER_IMMEDIATE_SETTINGS_RE.fullmatch(stripped)
             expected_transaction = (

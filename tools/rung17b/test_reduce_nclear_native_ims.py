@@ -420,6 +420,13 @@ class NativeImsReducerTest(unittest.TestCase):
                 self.assertEqual(raised.exception.code, expected)
 
     def test_continuity_and_payload_failures_have_closed_distinct_codes(self) -> None:
+        zero_progress = (
+            " dfs_policy_success_steps=0 imsa_pre_samples=0 "
+            "imsa_pre_registration_max=0 imsa_registration_samples=0 "
+            "imsa_registration_max=0 imsa_voice_samples=0 "
+            "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+            "dfs_socket_query_batches=0"
+        )
         continuity_cases = (
             (
                 b"ims_wds result=connection-continuity-invalid "
@@ -459,7 +466,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     raised.exception.code,
                     ErrorCode.IMS_WDS_CONTINUITY_INVALID,
                 )
-                self.assertEqual(raised.exception.detail, detail)
+                self.assertEqual(raised.exception.detail, detail + zero_progress)
 
         generic_cases = (
             (
@@ -494,6 +501,41 @@ class NativeImsReducerTest(unittest.TestCase):
             reduce_stream(BytesIO(invalid_boundary))
         self.assertEqual(
             raised.exception.code, ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE
+        )
+
+    def test_continuity_failure_retains_only_closed_partial_progress(self) -> None:
+        source = b"\n".join(
+            (
+                b"qmi_cellular_begin transport=qrtr android_stack=false",
+                b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
+                b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+                b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+                b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 transaction=9 status=0 qmi_error=0",
+                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1",
+                b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
+                b"imsa_registration attempt=0 status=0 qmi_error=0 registration=1 technology=1",
+                b"imsa_voice attempt=0 status=0 qmi_error=0 service=0 technology=1",
+                b"ims_wds result=connection-continuity-invalid phase=final attempt=1 boundary=before-registration status=disconnected reconfiguration=0 wrong_family=0 recovered=1 current_connected=1 malformed=0 drain=0",
+            )
+        ) + b"\n"
+        with self.assertRaises(ContinuityError) as raised:
+            reduce_stream(BytesIO(source))
+        self.assertEqual(
+            raised.exception.detail,
+            "phase=final attempt=1 boundary=before-registration "
+            "status=disconnected reconfiguration=0 wrong_family=0 "
+            "recovered=1 current_connected=1 malformed=0 drain=0 "
+            "dfs_policy_success_steps=5 imsa_pre_samples=1 "
+            "imsa_pre_registration_max=1 imsa_registration_samples=1 "
+            "imsa_registration_max=1 imsa_voice_samples=1 "
+            "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+            "dfs_socket_query_batches=1",
         )
 
     def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
@@ -537,7 +579,12 @@ class NativeImsReducerTest(unittest.TestCase):
             b"code=ims_wds_continuity_invalid phase=final attempt=4 "
             b"boundary=before-registration status=authenticating "
             b"reconfiguration=1 wrong_family=0 recovered=0 "
-            b"current_connected=0 malformed=0 drain=0\n",
+            b"current_connected=0 malformed=0 drain=0 "
+            b"dfs_policy_success_steps=0 imsa_pre_samples=0 "
+            b"imsa_pre_registration_max=0 imsa_registration_samples=0 "
+            b"imsa_registration_max=0 imsa_voice_samples=0 "
+            b"imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+            b"dfs_socket_query_batches=0\n",
         )
         self.assertNotIn(secret, continuity.stderr)
 

@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v6"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v7"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -87,6 +87,7 @@ IDENTITY_KEYS = frozenset(
         "imsa_pre_reverse_filter_attempts",
         "imsa_pre_reverse_filter_interval_us",
         "imsa_pre_reverse_filter_owner",
+        "ims_wds_failure_recovery_window_ms",
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -251,6 +252,7 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         "imsa_pre_reverse_filter_attempts": "60",
         "imsa_pre_reverse_filter_interval_us": "1000000",
         "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
+        "ims_wds_failure_recovery_window_ms": "3000",
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
         "builtin_initramfs_regular_file_count": str(
@@ -590,6 +592,7 @@ def _validate_document(
         "dial_literal": "invalid-diagnostic-sentinel",
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
+        "ims_wds_failure_recovery_window_ms": 3000,
         "target_credit": "none",
         **EXPERIMENTS[experiment],
     }
@@ -624,6 +627,7 @@ def create(arguments: argparse.Namespace) -> None:
             "dial_literal": "invalid-diagnostic-sentinel",
             "imsa_pre_reverse_filter_attempts": 60,
             "imsa_pre_reverse_filter_interval_us": 1000000,
+            "ims_wds_failure_recovery_window_ms": 3000,
             "target_credit": "none",
             **EXPERIMENTS[arguments.experiment],
         },

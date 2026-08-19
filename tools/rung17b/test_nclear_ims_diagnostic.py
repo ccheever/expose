@@ -177,7 +177,25 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         validator_end = source.index("\n}\n#endif", validator_start)
         validator = source[validator_start:validator_end]
         self.assertIn("qmi_drain_observed_indications_nowait", validator)
+        self.assertIn("observe_ims_wds_recovery_window", validator)
         self.assertIn("report_ims_wds_continuity_invalid", validator)
+        recovery_start = source.index(
+            "static int observe_ims_wds_recovery_window("
+        )
+        recovery_end = source.index("\n}\n\nstatic int validate_", recovery_start)
+        recovery = source[recovery_start:recovery_end]
+        self.assertIn(
+            "sleep(EXPOSE_RUNG17B_IMS_WDS_RECOVERY_WINDOW_SECONDS)",
+            recovery,
+        )
+        self.assertIn(
+            "#define EXPOSE_RUNG17B_IMS_WDS_RECOVERY_WINDOW_SECONDS 3u",
+            source,
+        )
+        self.assertEqual(
+            recovery.count("qmi_drain_observed_indications_nowait"), 1
+        )
+        self.assertNotIn("qmi_request", recovery)
         reporter_start = source.index(
             "static int report_ims_wds_continuity_invalid("
         )
@@ -370,11 +388,20 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn("call_action=compile-time-disabled", text)
         self.assertIn("EXPECTED_ADMISSION_SHA256", text)
         self.assertIn("EXPECTED_STOCK_KERNEL_SHA256", text)
-        self.assertIn('TEMP_BOOT=1\nadb_host -s "$SERIAL" reboot bootloader', text)
+        self.assertIn(
+            'TEMP_BOOT=1\nTEMP_BOOT_WAS_ARMED=1\n'
+            'adb_host -s "$SERIAL" reboot bootloader',
+            text,
+        )
         self.assertIn('REDUCER="$RUN_ROOT/reduce_nclear_native_ims.py"', text)
         self.assertNotIn("N_CLEAR_IMS_REDUCER", text)
         self.assertNotIn("N_CLEAR_LOCK_PATH", text)
         self.assertIn('LOCK_PATH="/home/ccheever/n-clear-phone.lock"', text)
+        self.assertIn(
+            "RUN_ROOT is outside the closed N-CLEAR diagnostic namespace", text
+        )
+        self.assertNotIn('mkdir -p "$RUN_ROOT/runs"', text)
+        self.assertIn("prepare_run_directories() {", text)
         self.assertIn("ulimit -c 0", text)
         self.assertIn('PYTHON_BIN="/usr/bin/python3"', text)
         self.assertIn('"$PYTHON_BIN" -I -S', text)
@@ -383,14 +410,72 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('RESTORE_SECONDS=600', text)
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
-        self.assertIn("awk sed tr cmp; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v6", text)
+        self.assertIn("awk sed tr cmp rmdir; do", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v7", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
         self.assertIn('[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ]', text)
+        self.assertIn(
+            "schema=nclear-rung17b-ims-diagnostic-failure-v1", text
+        )
+        self.assertIn('f"primary_exit_status={primary_status}"', text)
+        self.assertIn('f"final_exit_status={final_status}"', text)
+        self.assertIn(
+            'f"expected_stock_kernel_sha256={stock_kernel_sha}"', text
+        )
+        self.assertIn('f"restore_required={restore_required}"', text)
+        self.assertIn('f"stock_state={stock_state}"', text)
+        self.assertIn("stock_state=restored-and-proved", text)
+        self.assertIn("stock_state=unchanged-and-proved", text)
+        self.assertIn('TEMP_BOOT_WAS_ARMED=0', text)
+        self.assertIn('[ "$TEMP_BOOT_WAS_ARMED" -eq 1 ]', text)
+        self.assertIn(
+            '[ "$EVIDENCE_CANDIDATE" = "$EVIDENCE_ROOT" ]', text
+        )
+        persistence_start = text.index("persist_failure_receipt() {")
+        persistence_end = text.index("\n}\n\ncleanup()", persistence_start)
+        persistence = text[persistence_start:persistence_end]
+        self.assertIn('getattr(os, "O_NOFOLLOW", 0)', persistence)
+        self.assertIn('getattr(os, "O_NONBLOCK", 0)', persistence)
+        self.assertIn('os.O_CREAT | os.O_EXCL', persistence)
+        self.assertIn('snapshot_output(evidence_fd, name, limit)', persistence)
+        self.assertIn('verify_published_receipt(', persistence)
+        self.assertIn('os.link(temporary, "failure-result.txt"', persistence)
+        self.assertIn('os.replace(latest_temporary, "LATEST_FAILURE"', persistence)
+        self.assertLess(
+            persistence.index("identities = {"),
+            persistence.index('os.link(temporary, "failure-result.txt"'),
+        )
+        self.assertLess(
+            persistence.index('verify_published_receipt('),
+            persistence.index('os.replace(latest_temporary, "LATEST_FAILURE"'),
+        )
         self.assertIn('trap \'exit 143\' TERM HUP', text)
-        self.assertLess(text.index("if ! restore_stock"), text.index('rm -f -- "$FIFO_PATH"'))
+        cleanup_start = text.index("cleanup() {")
+        cleanup_end = text.index("\n}\ntrap cleanup EXIT", cleanup_start)
+        cleanup = text[cleanup_start:cleanup_end]
+        self.assertLess(cleanup.index("if restore_stock"), cleanup.index("for ephemeral in"))
+        self.assertLess(
+            cleanup.index("for ephemeral in"),
+            cleanup.index("persist_failure_receipt"),
+        )
+        self.assertNotIn('echo "ERROR:', cleanup)
+        self.assertGreaterEqual(cleanup.count(">&2 || true"), 4)
+        final_proof = text.index(
+            'stock_identity_matches || die "final exact-stock identity was not proved"'
+        )
+        ignore_signals = text.index("trap '' INT TERM HUP", final_proof)
+        result_write = text.index(
+            'schema=nclear-rung17b-ims-diagnostic-result-v5', final_proof
+        )
+        final_fsync = text.index(
+            'fsync_paths "$RUN_ROOT/runs" "$RUN_ROOT"', result_write
+        )
+        disable_exit = text.index("trap - EXIT", final_fsync)
+        self.assertLess(final_proof, ignore_signals)
+        self.assertLess(ignore_signals, result_write)
+        self.assertLess(final_fsync, disable_exit)
 
         with tempfile.TemporaryDirectory() as temporary:
             environment = os.environ.copy()
@@ -406,6 +491,394 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("--execute-unattended-no-dial", result.stderr)
             self.assertFalse(Path(environment["RUN_ROOT"]).exists())
+
+    def test_run_directories_are_absolute_direct_and_private(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("prepare_run_directories() {")
+        end = text.index(
+            '\n}\n\n[ "$#" -eq 1 ]', start
+        ) + 2
+        function = text[start:end]
+
+        def prepare(path: str) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    "set -euo pipefail\n"
+                    'PYTHON_LAUNCH=("$TEST_PYTHON" -I -S)\n'
+                    'RUN_ROOT="$TEST_ROOT"\n'
+                    f"{function}\n"
+                    "prepare_run_directories\n",
+                ],
+                cwd=REPO,
+                env={
+                    **os.environ,
+                    "TEST_PYTHON": sys.executable,
+                    "TEST_ROOT": path,
+                },
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            parent = Path(temporary)
+            direct = parent / "direct"
+            direct.mkdir(mode=0o700)
+            os.chmod(direct, 0o700)
+            first = prepare(str(direct))
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertRegex(
+                first.stdout,
+                r"\Arun_root_id=[0-9]+:[0-9]+\n"
+                r"runs_root_id=[0-9]+:[0-9]+\n\Z",
+            )
+            self.assertEqual(stat.S_IMODE((direct / "runs").stat().st_mode), 0o700)
+            second = prepare(str(direct))
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertEqual(second.stdout, first.stdout)
+
+            root_link = parent / "root-link"
+            root_link.symlink_to(direct, target_is_directory=True)
+            self.assertNotEqual(prepare(str(root_link)).returncode, 0)
+
+            bad_runs_root = parent / "bad-runs-root"
+            bad_runs_root.mkdir(mode=0o700)
+            os.chmod(bad_runs_root, 0o700)
+            (bad_runs_root / "runs").symlink_to(
+                direct / "runs", target_is_directory=True
+            )
+            self.assertNotEqual(prepare(str(bad_runs_root)).returncode, 0)
+
+            wrong_mode = parent / "wrong-mode"
+            wrong_mode.mkdir(mode=0o755)
+            os.chmod(wrong_mode, 0o755)
+            self.assertNotEqual(prepare(str(wrong_mode)).returncode, 0)
+
+            self.assertNotEqual(prepare("relative-run-root").returncode, 0)
+
+    def test_failure_receipt_publisher_is_closed_and_race_safe(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("persist_failure_receipt() {")
+        end = text.index("\n}\n\ncleanup()", start) + 2
+        function = text[start:end]
+        hashes = {
+            "EXPECTED_ADMISSION_SHA256": "a" * 64,
+            "EXPECTED_STOCK_KERNEL_SHA256": "b" * 64,
+            "image_sha_before": "c" * 64,
+            "build_identity_sha": "d" * 64,
+            "runner_sha": "e" * 64,
+            "reducer_sha": "f" * 64,
+        }
+
+        def invoke(
+            kind: str, *, present: bool = True, partial_success: bool = False,
+            prior_success: bool = False,
+        ) -> tuple[subprocess.CompletedProcess[bytes], Path]:
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            run_root = Path(temporary.name) / "run"
+            evidence = run_root / "runs" / "20260819T120000Z.nclear-ims.test"
+            evidence.mkdir(parents=True, mode=0o700)
+            os.chmod(run_root, 0o700)
+            os.chmod(run_root / "runs", 0o700)
+            os.chmod(evidence, 0o700)
+            run_value = run_root.stat()
+            runs_value = (run_root / "runs").stat()
+            evidence_value = evidence.stat()
+            if partial_success:
+                (evidence / "result.txt").write_bytes(b"partial-success\n")
+                os.chmod(evidence / "result.txt", 0o600)
+                (run_root / "LATEST").write_text(
+                    str(evidence) + "\n", encoding="ascii"
+                )
+                os.chmod(run_root / "LATEST", 0o600)
+            elif prior_success:
+                (run_root / "LATEST").write_text(
+                    "/previous/accepted/run\n", encoding="ascii"
+                )
+                os.chmod(run_root / "LATEST", 0o600)
+            if present:
+                for name in (
+                    "fastboot-boot.txt",
+                    "ims-summary.txt",
+                    "launch-receipt.txt",
+                    "reducer-status.txt",
+                ):
+                    path = evidence / name
+                    path.write_bytes(("PRIVATE-SENTINEL-" + name).encode("ascii"))
+                    os.chmod(path, 0o600)
+            if kind == "replaced-directory":
+                original = evidence.with_name(evidence.name + ".original")
+                evidence.rename(original)
+                evidence.mkdir(mode=0o700)
+            elif kind == "missing-directory":
+                shutil.rmtree(evidence)
+            target = evidence / "ims-summary.txt"
+            if kind not in {
+                "regular", "replaced-directory", "missing-directory"
+            }:
+                if target.exists() or target.is_symlink():
+                    target.unlink()
+                if kind == "symlink":
+                    target.symlink_to(evidence / "fastboot-boot.txt")
+                elif kind == "dangling-symlink":
+                    target.symlink_to(evidence / "missing")
+                elif kind == "directory":
+                    target.mkdir(mode=0o700)
+                elif kind == "fifo":
+                    os.mkfifo(target, 0o600)
+                elif kind == "hardlink":
+                    os.link(evidence / "fastboot-boot.txt", target)
+                elif kind == "wrong-mode":
+                    target.write_bytes(b"mode")
+                    os.chmod(target, 0o644)
+                else:
+                    self.fail(f"unknown case: {kind}")
+            assignments = "\n".join(
+                f'{key}="{value}"' for key, value in hashes.items()
+            )
+            script = (
+                "set -euo pipefail\n"
+                'PYTHON_LAUNCH=("$TEST_PYTHON" -I -S)\n'
+                'RUN_ROOT="$TEST_RUN_ROOT"\n'
+                'EVIDENCE_ROOT="$TEST_EVIDENCE"\n'
+                f'RUN_ROOT_ID="{run_value.st_dev}:{run_value.st_ino}"\n'
+                f'RUNS_ROOT_ID="{runs_value.st_dev}:{runs_value.st_ino}"\n'
+                f'EVIDENCE_ROOT_ID="{evidence_value.st_dev}:{evidence_value.st_ino}"\n'
+                'STAMP="20260819T120000Z"\n'
+                'EXPECTED_EXPERIMENT="disabled-baseline"\n'
+                f"{assignments}\n"
+                f"{function}\n"
+                "persist_failure_receipt 7 7 true restored-and-proved\n"
+            )
+            result = subprocess.run(
+                ["bash", "-c", script],
+                cwd=REPO,
+                env={
+                    **os.environ,
+                    "TEST_PYTHON": sys.executable,
+                    "TEST_RUN_ROOT": str(run_root),
+                    "TEST_EVIDENCE": str(evidence),
+                },
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            return result, evidence
+
+        for present in (True, False):
+            with self.subTest(present=present):
+                result, evidence = invoke("regular", present=present)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                receipt = (evidence / "failure-result.txt").read_text(
+                    encoding="ascii"
+                )
+                self.assertIn("primary_exit_status=7\n", receipt)
+                self.assertIn("final_exit_status=7\n", receipt)
+                self.assertIn("restore_required=true\n", receipt)
+                self.assertIn("stock_state=restored-and-proved\n", receipt)
+                self.assertIn(
+                    "expected_stock_kernel_sha256=" + "b" * 64 + "\n",
+                    receipt,
+                )
+                self.assertNotIn("PRIVATE-SENTINEL", receipt)
+                expected_pointer = str(evidence) + "\n"
+                self.assertEqual(
+                    (evidence.parents[1] / "LATEST_FAILURE").read_text(
+                        encoding="ascii"
+                    ),
+                    expected_pointer,
+                )
+                self.assertEqual(
+                    stat.S_IMODE((evidence / "failure-result.txt").stat().st_mode),
+                    0o600,
+                )
+                self.assertEqual(
+                    list(evidence.glob(".failure-result.*")), []
+                )
+                self.assertEqual(
+                    list(evidence.parents[1].glob(".LATEST_FAILURE.*")), []
+                )
+
+        result, evidence = invoke("regular", partial_success=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((evidence / "result.txt").exists())
+        self.assertFalse((evidence.parents[1] / "LATEST").exists())
+        self.assertTrue((evidence / "failure-result.txt").exists())
+
+        result, evidence = invoke("regular", prior_success=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            (evidence.parents[1] / "LATEST").read_text(encoding="ascii"),
+            "/previous/accepted/run\n",
+        )
+
+        for kind in (
+            "symlink",
+            "dangling-symlink",
+            "directory",
+            "fifo",
+            "hardlink",
+            "wrong-mode",
+            "replaced-directory",
+            "missing-directory",
+        ):
+            with self.subTest(kind=kind):
+                result, evidence = invoke(kind)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((evidence / "failure-result.txt").exists())
+                self.assertFalse((evidence.parents[1] / "LATEST_FAILURE").exists())
+                self.assertEqual(list(evidence.glob(".failure-result.*")), [])
+                self.assertEqual(
+                    list(evidence.parents[1].glob(".LATEST_FAILURE.*")), []
+                )
+
+    def test_cleanup_preserves_restore_history_and_both_exit_statuses(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("cleanup() {")
+        end = text.index("\n}\ntrap cleanup EXIT", start) + 2
+        function = text[start:end]
+
+        def run_case(
+            primary: int,
+            *,
+            evidence: bool,
+            current: int,
+            armed: int,
+            stock_ok: int,
+            restore_ok: int,
+            publish_ok: int = 1,
+        ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+            with tempfile.TemporaryDirectory() as temporary:
+                log = Path(temporary) / "events"
+                script = f"""
+set +e
+TEMP_BOOT={current}
+TEMP_BOOT_WAS_ARMED={armed}
+EVIDENCE_ROOT={'/evidence' if evidence else ''}
+ACM_PID=
+REDUCER_PID=
+FIFO_PATH=
+BOOT_SNAPSHOT=
+REDUCER_SNAPSHOT=
+terminate_pid() {{ :; }}
+stock_identity_matches() {{ echo stock >>"$TEST_LOG"; [ {stock_ok} -eq 1 ]; }}
+restore_stock() {{
+    echo restore >>"$TEST_LOG"
+    if [ {restore_ok} -eq 1 ]; then TEMP_BOOT=0; return 0; fi
+    return 1
+}}
+persist_failure_receipt() {{
+    printf 'persist %s\\n' "$*" >>"$TEST_LOG"
+    [ {publish_ok} -eq 1 ]
+}}
+{function}
+(exit {primary})
+cleanup
+"""
+                result = subprocess.run(
+                    ["bash", "-c", script],
+                    cwd=REPO,
+                    env={**os.environ, "TEST_LOG": str(log)},
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                events = log.read_text(encoding="ascii").splitlines() if log.exists() else []
+                return result, events
+
+        result, events = run_case(
+            7, evidence=False, current=0, armed=0, stock_ok=0, restore_ok=0
+        )
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(events, [])
+
+        result, events = run_case(
+            7, evidence=True, current=0, armed=0, stock_ok=1, restore_ok=0
+        )
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(events, ["stock", "persist 7 7 false unchanged-and-proved"])
+
+        result, events = run_case(
+            7, evidence=True, current=0, armed=0, stock_ok=0, restore_ok=0
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(events, ["stock", "persist 7 1 false unverified"])
+
+        result, events = run_case(
+            7, evidence=True, current=1, armed=1, stock_ok=0, restore_ok=1
+        )
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(events, ["restore", "persist 7 7 true restored-and-proved"])
+
+        result, events = run_case(
+            0, evidence=True, current=1, armed=1, stock_ok=0, restore_ok=0
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(events, ["restore", "persist 0 1 true unverified"])
+
+        result, events = run_case(
+            7, evidence=True, current=0, armed=1, stock_ok=1, restore_ok=1
+        )
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(
+            events, ["stock", "restore", "persist 7 7 true restored-and-proved"]
+        )
+
+        result, events = run_case(
+            130,
+            evidence=True,
+            current=0,
+            armed=0,
+            stock_ok=1,
+            restore_ok=0,
+            publish_ok=0,
+        )
+        self.assertEqual(result.returncode, 130)
+        self.assertEqual(
+            events, ["stock", "persist 130 130 false unchanged-and-proved"]
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary) / "ready-evidence"
+            evidence.mkdir(mode=0o700)
+            log = Path(temporary) / "events"
+            script = f"""
+set +e
+TEMP_BOOT=0
+TEMP_BOOT_WAS_ARMED=0
+EVIDENCE_ROOT="$TEST_EVIDENCE"
+EVIDENCE_CANDIDATE="$TEST_EVIDENCE"
+EVIDENCE_ROOT_ID="1:2"
+ACM_PID=
+REDUCER_PID=
+FIFO_PATH=
+BOOT_SNAPSHOT=
+REDUCER_SNAPSHOT=
+SUCCESS_LATEST_TEMP=
+terminate_pid() {{ :; }}
+stock_identity_matches() {{ return 0; }}
+restore_stock() {{ return 1; }}
+persist_failure_receipt() {{ echo persist >>"$TEST_LOG"; return 0; }}
+{function}
+(exit 7)
+cleanup
+"""
+            result = subprocess.run(
+                ["bash", "-c", script],
+                cwd=REPO,
+                env={
+                    **os.environ,
+                    "TEST_EVIDENCE": str(evidence),
+                    "TEST_LOG": str(log),
+                },
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(result.returncode, 7)
+            self.assertTrue(evidence.is_dir())
+            self.assertEqual(log.read_text(encoding="ascii"), "persist\n")
 
     def test_runner_accepts_only_exact_fastboot_serial_and_usb_layout(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
@@ -673,6 +1146,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000",
             "imsa_pre_reverse_filter_attempts=60",
             "imsa_pre_reverse_filter_interval_us=1000000",
+            "ims_wds_failure_recovery_window_ms=3000",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
