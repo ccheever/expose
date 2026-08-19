@@ -105,6 +105,28 @@
           !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)))
 #error "v18 requires exactly one pre-window strategy and the quiet final window"
 #endif
+#if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT)) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE)
+#error "a v19 NAS strategy requires the common automatic-registration package"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT)
+#error "v19 NAS automatic-registration strategies are mutually exclusive"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE) && \
+        (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) && \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT))
+#error "v19 requires exactly one NAS automatic-registration strategy"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE) && \
+        (!defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY))
+#error "v19 requires the quiet v18 PRE/final no-dial diagnostic"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -1063,13 +1085,13 @@ static int qmi_send_request_nowait(struct qmi_client *client,
 #endif
 #endif
 
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
-/* Unlike the legacy DFS reply helper, a failed pre-window datagram must not
- * consume a transaction or acquire request credit.  The caller can therefore
- * project every invalid prefix without guessing whether a failed send changed
- * the modem-visible sequence.
- * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — the query arm is
- * exactly transactions 3..62 and the receive-only arm remains at 3. */
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE)
+/* Failed diagnostic datagrams never consume a transaction or acquire request
+ * credit.  This keeps both the v17 IMSA delta and the v19 NAS reservation
+ * independently auditable from closed progress counters.
+ * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — a
+ * transaction-6 reservation is host bookkeeping, never a partial send. */
 static int qmi_send_request_hardened_nowait(struct qmi_client *client,
         uint16_t message_id, const uint8_t *tlvs, size_t tlv_length,
         uint16_t *sent_transaction) {
@@ -1101,8 +1123,13 @@ static int qmi_send_request_hardened_nowait(struct qmi_client *client,
     remote.sq_port = client->port;
     sent = sendto(client->fd, request, request_length, MSG_DONTWAIT,
         (struct sockaddr *)&remote, sizeof(remote));
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    if (!expose_qmi_nas_auto_register_datagram_complete(request_length,
+            (ptrdiff_t)sent)) {
+#else
     if (!expose_qmi_imsa_pre_window_datagram_complete(request_length,
             (ptrdiff_t)sent)) {
+#endif
         if (sent >= 0) errno = EIO;
         return -1;
     }
@@ -1320,6 +1347,7 @@ static int run_ipa_filter_request(const char *phase, const char *hex) {
     return result;
 }
 
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
 static int parse_nas(const uint8_t *response, size_t length) {
     size_t offset = sizeof(struct qmi_header);
     while (offset + 3 <= length) {
@@ -1359,6 +1387,7 @@ static int parse_nas(const uint8_t *response, size_t length) {
     }
     return expose_qmi_nas_legacy_registration(response, length);
 }
+#endif
 
 static int parse_dms_mode(const uint8_t *response, size_t response_length,
         unsigned int *mode, unsigned int *offline_reason) {
@@ -5147,6 +5176,7 @@ static int run_wda_format(void) {
     return result;
 }
 
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
 static void query_nas_observations(struct qmi_client *client, int attempt) {
     static const struct {
         uint16_t message;
@@ -5310,6 +5340,7 @@ static int query_nas(unsigned int *nas_serving_observation,
         nas_legacy_registration_one,
         result == 0 && registration == 1 ? 0 : 1);
 }
+#endif
 
 static int parse_wds_status(const uint8_t *response, size_t length,
         unsigned int *status) {
@@ -8813,6 +8844,727 @@ static int run_imsa_pre_window(
     return 0;
 }
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+enum nas_auto_register_receive_result {
+    NAS_AUTO_REGISTER_RECEIVE_OK = 0,
+    NAS_AUTO_REGISTER_RECEIVE_STOPPED,
+    NAS_AUTO_REGISTER_RECEIVE_TRANSPORT,
+    NAS_AUTO_REGISTER_RECEIVE_PEER_MISMATCH,
+    NAS_AUTO_REGISTER_RECEIVE_PACKET_OVERSIZE,
+    NAS_AUTO_REGISTER_RECEIVE_WIRE_INVALID,
+    NAS_AUTO_REGISTER_RECEIVE_UNEXPECTED_RESPONSE,
+    NAS_AUTO_REGISTER_RECEIVE_UNEXPECTED_PACKET_TYPE,
+    NAS_AUTO_REGISTER_RECEIVE_INDICATION_CAP,
+    NAS_AUTO_REGISTER_RECEIVE_RESPONSE_STATUS,
+    NAS_AUTO_REGISTER_RECEIVE_RESPONSE_SHAPE,
+    NAS_AUTO_REGISTER_RECEIVE_SERVING_STATE,
+    NAS_AUTO_REGISTER_RECEIVE_DEADLINE,
+};
+
+static enum expose_qmi_nas_auto_register_strategy
+compiled_nas_auto_register_strategy(void) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE;
+#else
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT;
+#endif
+}
+
+static int64_t nas_auto_register_deadline(int64_t origin_ms,
+        uint32_t offset_ms) {
+    if (origin_ms < 0 || origin_ms > INT64_MAX - (int64_t)offset_ms) {
+        errno = EINVAL;
+        return -1;
+    }
+    return origin_ms + (int64_t)offset_ms;
+}
+
+static int wait_until_nas_auto_register_deadline(int64_t deadline_ms) {
+    struct timespec deadline;
+    int64_t now;
+    int wait_result;
+
+    if (deadline_ms < 0 || deadline_ms > INT64_MAX -
+            (int64_t)EXPOSE_QMI_NAS_AUTO_REGISTER_MAX_LATE_MS) {
+        errno = EINVAL;
+        return -1;
+    }
+    now = monotonic_milliseconds();
+    if (now < 0) return -1;
+    if (now > deadline_ms +
+            (int64_t)EXPOSE_QMI_NAS_AUTO_REGISTER_MAX_LATE_MS) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    deadline.tv_sec = (time_t)(deadline_ms / 1000);
+    deadline.tv_nsec = (long)(deadline_ms % 1000) * 1000000L;
+    while (now < deadline_ms) {
+        wait_result = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+            &deadline, NULL);
+        if (wait_result == EINTR) {
+            if (qmi_stop_requested) {
+                errno = ECANCELED;
+                return -1;
+            }
+            now = monotonic_milliseconds();
+            if (now < 0) return -1;
+            continue;
+        }
+        if (wait_result != 0) {
+            errno = wait_result;
+            return -1;
+        }
+        now = monotonic_milliseconds();
+        if (now < 0) return -1;
+    }
+    if (now > deadline_ms +
+            (int64_t)EXPOSE_QMI_NAS_AUTO_REGISTER_MAX_LATE_MS) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    return 0;
+}
+
+static enum nas_auto_register_receive_result consume_nas_auto_register_packet(
+        struct qmi_client *client, uint16_t expected_transaction,
+        uint16_t expected_message, unsigned int expect_response,
+        unsigned int require_serving, unsigned int *response_seen,
+        uint8_t *registration_state,
+        struct expose_qmi_nas_auto_register_progress *progress) {
+    uint8_t packet[8192];
+    struct sockaddr_qrtr sender;
+    socklen_t sender_length = sizeof(sender);
+    struct qmi_header *header;
+    ssize_t length;
+
+    if (client == NULL || client->fd < 0 || expect_response > 1u ||
+            require_serving > 1u || response_seen == NULL ||
+            progress == NULL) {
+        errno = EINVAL;
+        return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+    }
+    for (;;) {
+        memset(&sender, 0, sizeof(sender));
+        sender_length = sizeof(sender);
+        length = recvfrom(client->fd, packet, sizeof(packet),
+            MSG_DONTWAIT | MSG_TRUNC, (struct sockaddr *)&sender,
+            &sender_length);
+        if (length >= 0) break;
+        if (errno == EINTR && !qmi_stop_requested) continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK)
+            return NAS_AUTO_REGISTER_RECEIVE_OK;
+        return errno == EINTR && qmi_stop_requested ?
+            NAS_AUTO_REGISTER_RECEIVE_STOPPED :
+            NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+    }
+    if (sender_length < sizeof(sender) ||
+            sender.sq_family != AF_QIPCRTR ||
+            sender.sq_node != client->node || sender.sq_port != client->port)
+        return NAS_AUTO_REGISTER_RECEIVE_PEER_MISMATCH;
+    if ((size_t)length > sizeof(packet))
+        return NAS_AUTO_REGISTER_RECEIVE_PACKET_OVERSIZE;
+    if (expose_qmi_wire_validate(packet, (size_t)length) != 0)
+        return NAS_AUTO_REGISTER_RECEIVE_WIRE_INVALID;
+    header = (struct qmi_header *)packet;
+    if (header->type == 4u) {
+        if (progress->nas_indications_consumed >=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP)
+            return NAS_AUTO_REGISTER_RECEIVE_INDICATION_CAP;
+        progress->nas_indications_consumed++;
+        return NAS_AUTO_REGISTER_RECEIVE_OK;
+    }
+    if (header->type != 2u)
+        return NAS_AUTO_REGISTER_RECEIVE_UNEXPECTED_PACKET_TYPE;
+    if (expect_response == 0u || *response_seen != 0u ||
+            get_le16(&header->transaction) != expected_transaction ||
+            get_le16(&header->message) != expected_message)
+        return NAS_AUTO_REGISTER_RECEIVE_UNEXPECTED_RESPONSE;
+    switch (expose_qmi_nas_auto_register_response(packet, (size_t)length,
+            expected_transaction, expected_message, require_serving,
+            registration_state)) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SUCCESS:
+        *response_seen = 1u;
+        return NAS_AUTO_REGISTER_RECEIVE_OK;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_STATUS:
+        return NAS_AUTO_REGISTER_RECEIVE_RESPONSE_STATUS;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_ENUM:
+        return NAS_AUTO_REGISTER_RECEIVE_SERVING_STATE;
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_WIRE:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_MISSING:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_DUPLICATE:
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_MALFORMED:
+    default:
+        return NAS_AUTO_REGISTER_RECEIVE_RESPONSE_SHAPE;
+    }
+}
+
+static enum nas_auto_register_receive_result pump_nas_auto_register_until(
+        struct qmi_client *client, int64_t deadline_ms,
+        uint16_t expected_transaction, uint16_t expected_message,
+        unsigned int expect_response, unsigned int require_serving,
+        unsigned int *response_seen, uint8_t *registration_state,
+        struct expose_qmi_nas_auto_register_progress *progress) {
+    for (;;) {
+        struct pollfd pollfd = { .fd = client == NULL ? -1 : client->fd,
+            .events = POLLIN };
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        int ready;
+        enum nas_auto_register_receive_result result;
+
+        if (client == NULL || response_seen == NULL || progress == NULL)
+            return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        if (now < 0) return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        if (now >= deadline_ms)
+            return now <= deadline_ms +
+                    (int64_t)EXPOSE_QMI_NAS_AUTO_REGISTER_MAX_LATE_MS ?
+                NAS_AUTO_REGISTER_RECEIVE_OK :
+                NAS_AUTO_REGISTER_RECEIVE_DEADLINE;
+        remaining = deadline_ms - now;
+        ready = poll(&pollfd, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR && !qmi_stop_requested) continue;
+            return errno == EINTR && qmi_stop_requested ?
+                NAS_AUTO_REGISTER_RECEIVE_STOPPED :
+                NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        }
+        if (ready == 0) continue;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (pollfd.revents & POLLIN) == 0)
+            return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        result = consume_nas_auto_register_packet(client,
+            expected_transaction, expected_message, expect_response,
+            require_serving, response_seen, registration_state, progress);
+        if (result != NAS_AUTO_REGISTER_RECEIVE_OK) return result;
+        if (expect_response != 0u && *response_seen != 0u) {
+            now = monotonic_milliseconds();
+            if (now < 0) return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+            return now <= deadline_ms ? result :
+                NAS_AUTO_REGISTER_RECEIVE_DEADLINE;
+        }
+    }
+}
+
+static enum nas_auto_register_receive_result drain_nas_auto_register_nowait(
+        struct qmi_client *client,
+        struct expose_qmi_nas_auto_register_progress *progress) {
+    unsigned int response_seen = 0u;
+
+    for (;;) {
+        struct pollfd pollfd = { .fd = client == NULL ? -1 : client->fd,
+            .events = POLLIN };
+        enum nas_auto_register_receive_result result;
+        int ready;
+
+        if (client == NULL || progress == NULL)
+            return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        ready = poll(&pollfd, 1, 0);
+        if (ready < 0) {
+            if (errno == EINTR && !qmi_stop_requested) continue;
+            return errno == EINTR && qmi_stop_requested ?
+                NAS_AUTO_REGISTER_RECEIVE_STOPPED :
+                NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        }
+        if (ready == 0) return NAS_AUTO_REGISTER_RECEIVE_OK;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (pollfd.revents & POLLIN) == 0)
+            return NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+        result = consume_nas_auto_register_packet(client, 0u, 0u, 0u, 0u,
+            &response_seen, NULL, progress);
+        if (result != NAS_AUTO_REGISTER_RECEIVE_OK) return result;
+    }
+}
+
+static void close_nas_auto_register_owner(struct qmi_client *client,
+        struct expose_qmi_nas_auto_register_progress *progress) {
+    if (client != NULL && client->fd >= 0) {
+        close(client->fd);
+        client->fd = -1;
+        if (progress != NULL) progress->owner_closed = 1u;
+    }
+}
+
+static int report_nas_auto_register_invalid(
+        struct qmi_client *client,
+        enum expose_qmi_nas_auto_register_strategy strategy, int slot,
+        enum expose_qmi_nas_auto_register_boundary boundary,
+        enum expose_qmi_nas_auto_register_invalid_reason reason,
+        enum expose_qmi_nas_auto_register_failed_check failed_check,
+        struct expose_qmi_nas_auto_register_progress *progress) {
+    const char *strategy_name =
+        expose_qmi_nas_auto_register_strategy_name(strategy);
+    const char *boundary_name =
+        expose_qmi_nas_auto_register_boundary_name(boundary);
+    const char *reason_name =
+        expose_qmi_nas_auto_register_invalid_reason_name(reason);
+    const char *failed_check_name =
+        expose_qmi_nas_auto_register_failed_check_name(failed_check);
+    unsigned int status =
+        reason == EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_WDS_CONTINUITY ?
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_PRETREATMENT_SEMANTIC_LOSS :
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_INFRASTRUCTURE_INVALID;
+
+    if (progress == NULL || strategy_name == NULL || boundary_name == NULL ||
+            reason_name == NULL || failed_check_name == NULL)
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_INFRASTRUCTURE_INVALID;
+    close_nas_auto_register_owner(client, progress);
+    printf("nas_auto_register phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s action_window_status=%u nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=%u nas_drain_checkpoints=%u nas_indications_consumed=%u nas_legacy_registration_one=%u nas_next_transaction=%u owner_closed=%u ims_wds_drains=%u imsa_drain_checkpoints=%u ims_wds_next_transaction=%u imsa_next_transaction=%u\n",
+        strategy_name, slot, boundary_name, reason_name, failed_check_name,
+        status, progress->nas_requests_sent, progress->nas_responses,
+        progress->nas_transactions_reserved, progress->nas_slots_completed,
+        progress->nas_drain_checkpoints, progress->nas_indications_consumed,
+        progress->nas_legacy_registration_one,
+        progress->nas_next_transaction, progress->owner_closed,
+        progress->ims_wds_drains, progress->imsa_drain_checkpoints,
+        progress->ims_wds_next_transaction, progress->imsa_next_transaction);
+    return (int)status;
+}
+
+static enum expose_qmi_nas_auto_register_invalid_reason
+nas_auto_register_receive_invalid_reason(
+        enum nas_auto_register_receive_result result) {
+    switch (result) {
+    case NAS_AUTO_REGISTER_RECEIVE_STOPPED:
+    case NAS_AUTO_REGISTER_RECEIVE_TRANSPORT:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSPORT;
+    case NAS_AUTO_REGISTER_RECEIVE_PEER_MISMATCH:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_PEER_MISMATCH;
+    case NAS_AUTO_REGISTER_RECEIVE_PACKET_OVERSIZE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_PACKET_OVERSIZE;
+    case NAS_AUTO_REGISTER_RECEIVE_WIRE_INVALID:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_WIRE;
+    case NAS_AUTO_REGISTER_RECEIVE_UNEXPECTED_RESPONSE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_UNEXPECTED_RESPONSE;
+    case NAS_AUTO_REGISTER_RECEIVE_UNEXPECTED_PACKET_TYPE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_UNEXPECTED_PACKET_TYPE;
+    case NAS_AUTO_REGISTER_RECEIVE_INDICATION_CAP:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_INDICATION_CAP;
+    case NAS_AUTO_REGISTER_RECEIVE_RESPONSE_STATUS:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_RESPONSE_STATUS;
+    case NAS_AUTO_REGISTER_RECEIVE_SERVING_STATE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_SERVING_STATE;
+    case NAS_AUTO_REGISTER_RECEIVE_DEADLINE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_DEADLINE;
+    case NAS_AUTO_REGISTER_RECEIVE_RESPONSE_SHAPE:
+    case NAS_AUTO_REGISTER_RECEIVE_OK:
+    default:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_RESPONSE_SHAPE;
+    }
+}
+
+static int send_and_receive_nas_auto_register_request(
+        struct qmi_client *client, uint16_t message, const uint8_t *tlvs,
+        size_t tlv_length, unsigned int require_serving,
+        int64_t deadline_ms, uint8_t *registration_state,
+        struct expose_qmi_nas_auto_register_progress *progress,
+        enum nas_auto_register_receive_result *receive_result) {
+    uint16_t transaction = 0u;
+    unsigned int response_seen = 0u;
+
+    if (receive_result != NULL)
+        *receive_result = NAS_AUTO_REGISTER_RECEIVE_TRANSPORT;
+    if (client == NULL || progress == NULL || receive_result == NULL ||
+            qmi_send_request_hardened_nowait(client, message, tlvs,
+                tlv_length, &transaction) != 0)
+        return -1;
+    progress->nas_requests_sent++;
+    progress->nas_next_transaction = client->transaction;
+    *receive_result = pump_nas_auto_register_until(client, deadline_ms,
+        transaction, message, 1u, require_serving, &response_seen,
+        registration_state, progress);
+    if (*receive_result != NAS_AUTO_REGISTER_RECEIVE_OK)
+        return 1;
+    if (response_seen != 1u) {
+        *receive_result = NAS_AUTO_REGISTER_RECEIVE_DEADLINE;
+        return 1;
+    }
+    progress->nas_responses++;
+    return 0;
+}
+
+static int run_nas_auto_register_package(
+        struct qmi_client *imsa_client, struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation,
+        unsigned int *nas_serving_observation,
+        unsigned int *nas_legacy_registration_one) {
+    static const uint8_t secondary_subscription_tlv[] = {
+        0x01u, 0x01u, 0x00u, 0x01u,
+    };
+    static const uint8_t automatic_registration_tlv[] = {
+        0x01u, 0x01u, 0x00u, 0x01u,
+    };
+    const enum expose_qmi_nas_auto_register_strategy strategy =
+        compiled_nas_auto_register_strategy();
+    const char *strategy_name =
+        expose_qmi_nas_auto_register_strategy_name(strategy);
+    struct qmi_client client = { .fd = -1 };
+    struct expose_qmi_nas_auto_register_progress progress = {
+        .nas_next_transaction = 1u,
+        .ims_wds_next_transaction =
+            EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION,
+        .imsa_next_transaction =
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION,
+    };
+    struct imsa_pre_slot_observation imsa_entry = { 0 };
+    enum imsa_pre_receive_result imsa_receive_result;
+    enum nas_auto_register_receive_result receive_result;
+    uint8_t registration_state = UINT8_MAX;
+    int64_t prefix_deadline_ms;
+    int64_t origin_ms;
+    unsigned int prefix_sent_before;
+    int prefix_request_result;
+    unsigned int slot;
+
+    if (strategy_name == NULL || imsa_client == NULL ||
+            ims_wds_client == NULL || observation == NULL ||
+            nas_serving_observation == NULL ||
+            nas_legacy_registration_one == NULL || imsa_client->fd < 0 ||
+            ims_wds_client->fd < 0 || imsa_client->transaction !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION ||
+            ims_wds_client->transaction !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION ||
+            !expose_qmi_nas_auto_register_tlv_is_exact(
+                automatic_registration_tlv,
+                sizeof(automatic_registration_tlv)))
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_OPEN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_INTERNAL_CONTRACT, &progress);
+    if (client_open(&client, 3u) != 0)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_OPEN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_LOOKUP,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_OPEN, &progress);
+    if (client.transaction != 1u)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_OPEN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_INTERNAL_CONTRACT, &progress);
+
+    prefix_deadline_ms = monotonic_milliseconds();
+    if (prefix_deadline_ms < 0 || prefix_deadline_ms > INT64_MAX - 30000)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_BIND_RESPONSE,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_CLOCK,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_BIND_RESPONSE,
+            &progress);
+    prefix_deadline_ms += 30000;
+    if (send_and_receive_nas_auto_register_request(&client,
+            EXPOSE_QMI_NAS_BIND_SUBSCRIPTION, secondary_subscription_tlv,
+            sizeof(secondary_subscription_tlv), 0u, prefix_deadline_ms, NULL,
+            &progress, &receive_result) != 0)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_BIND_RESPONSE,
+            nas_auto_register_receive_invalid_reason(receive_result),
+            progress.nas_requests_sent == 0u ?
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_BIND_SEND :
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_BIND_RESPONSE,
+            &progress);
+
+#define EXPOSE_NAS_PREFIX_REQUEST(message_id, boundary_value, send_check, response_check, serving_required) do { \
+    prefix_deadline_ms = monotonic_milliseconds(); \
+    if (prefix_deadline_ms < 0 || prefix_deadline_ms > INT64_MAX - 30000) \
+        return report_nas_auto_register_invalid(&client, strategy, -1, \
+            (boundary_value), EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_CLOCK, \
+            (response_check), &progress); \
+    prefix_deadline_ms += 30000; \
+    prefix_sent_before = progress.nas_requests_sent; \
+    prefix_request_result = send_and_receive_nas_auto_register_request( \
+            &client, (message_id), \
+            NULL, 0u, (serving_required), prefix_deadline_ms, \
+            (serving_required) != 0u ? &registration_state : NULL, \
+            &progress, &receive_result); \
+    if (prefix_request_result != 0) \
+        return report_nas_auto_register_invalid(&client, strategy, -1, \
+            (boundary_value), \
+            prefix_request_result < 0 ? \
+                EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSPORT : \
+                nas_auto_register_receive_invalid_reason(receive_result), \
+            progress.nas_requests_sent == prefix_sent_before ? \
+                (send_check) : (response_check), &progress); \
+} while (0)
+
+    EXPOSE_NAS_PREFIX_REQUEST(EXPOSE_QMI_NAS_GET_SERVING_SYSTEM,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_SERVING_RESPONSE,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SERVING_SEND,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SERVING_RESPONSE, 1u);
+    if (registration_state == 1u)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_SERVING_RESPONSE,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_SERVING_STATE,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SERVING_RESPONSE,
+            &progress);
+    EXPOSE_NAS_PREFIX_REQUEST(EXPOSE_QMI_NAS_GET_SYSTEM_INFO,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_SYSTEM_RESPONSE,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SYSTEM_SEND,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SYSTEM_RESPONSE, 0u);
+    EXPOSE_NAS_PREFIX_REQUEST(EXPOSE_QMI_NAS_GET_SIGNAL_INFO,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_SIGNAL_RESPONSE,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SIGNAL_SEND,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_SIGNAL_RESPONSE, 0u);
+    EXPOSE_NAS_PREFIX_REQUEST(EXPOSE_QMI_NAS_GET_RF_BAND_INFO,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_RF_BAND_RESPONSE,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_RF_BAND_SEND,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_PREFIX_RF_BAND_RESPONSE, 0u);
+#undef EXPOSE_NAS_PREFIX_REQUEST
+
+    if (progress.nas_requests_sent !=
+            EXPOSE_QMI_NAS_AUTO_REGISTER_PREFIX_REQUESTS ||
+            progress.nas_responses !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_PREFIX_REQUESTS ||
+            client.transaction !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_RF_BAND_RESPONSE,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION, &progress);
+    *nas_serving_observation = 0u;
+    *nas_legacy_registration_one = 0u;
+    printf("nas_auto_register phase=prefix-terminal strategy=%s result=complete common_prefix_requests=5 common_prefix_responses=5 nas_legacy_registration_one=0 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=0 nas_indications_consumed=%u nas_next_transaction=6 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+        strategy_name, progress.nas_indications_consumed);
+
+    imsa_receive_result = drain_imsa_pre_nowait(imsa_client,
+        EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX, 0u, INT64_MAX, &imsa_entry);
+    if (imsa_receive_result != IMSA_PRE_RECEIVE_CONSUMED)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_ENTRY_IMSA_DRAIN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_IMSA_DRAIN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_ENTRY_IMSA_DRAIN, &progress);
+    progress.imsa_drain_checkpoints = 1u;
+    {
+        int wds_drain = qmi_drain_observed_indications_nowait(ims_wds_client,
+            observe_ims_wds_connected_indication, observation);
+        int recovery_result = 0;
+
+        if (wds_drain == 0 && observation->failed)
+            recovery_result = observe_ims_wds_recovery_window(ims_wds_client,
+                observation);
+        if (wds_drain != 0 || observation->failed) {
+            (void)report_ims_wds_continuity_invalid(observation,
+                "nas-auto-register", -1, "entry",
+                wds_drain != 0 ? wds_drain : recovery_result);
+            return report_nas_auto_register_invalid(&client, strategy, -1,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_ENTRY_WDS_DRAIN,
+                wds_drain == 0 && recovery_result == 0 &&
+                    observation->malformed_seen == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_WDS_CONTINUITY :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_WDS_DRAIN,
+                wds_drain == 0 && recovery_result == 0 &&
+                    observation->malformed_seen == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_ENTRY_WDS_CONTINUITY :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_ENTRY_WDS_DRAIN,
+                &progress);
+        }
+    }
+    progress.ims_wds_drains = 1u;
+    origin_ms = monotonic_milliseconds();
+    if (origin_ms < 0)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_ORIGIN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_CLOCK,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_ORIGIN_CLOCK, &progress);
+    printf("nas_auto_register phase=entry strategy=%s slots=7 slot_ms=9000 request_window_ms=900 rx_cutoff_ms=1000 tail_cutoff_ms=63000 horizon_ms=111000 nas_receive_cap=64 ims_wds_drains=1 imsa_drain_checkpoints=1 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=0 nas_indications_consumed=%u nas_next_transaction=6 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+        strategy_name, progress.nas_indications_consumed);
+
+    /* Each slot has one shared response window and one receive-only boundary
+     * closure.  Transactions 7..30 are therefore identical in both arms even
+     * though the omit arm reserves transaction 6 without a datagram.
+     * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
+     * preserve the full common NAS tail under absolute deadlines. */
+    for (slot = 0u; slot < EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
+        uint32_t slot_offset_ms;
+        int64_t slot_start_ms;
+        int64_t request_deadline_ms;
+        int64_t receive_cutoff_ms;
+        int64_t slot_end_ms;
+        unsigned int request_sent = 0u;
+        unsigned int response_successes = 0u;
+        unsigned int transaction_reserved = 0u;
+        unsigned int response_seen = 0u;
+
+        if (expose_qmi_nas_auto_register_offset_ms(slot, 0u,
+                &slot_offset_ms) != 0 ||
+                (slot_start_ms = nas_auto_register_deadline(origin_ms,
+                    slot_offset_ms)) < 0 ||
+                (request_deadline_ms = nas_auto_register_deadline(origin_ms,
+                    slot_offset_ms +
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_REQUEST_WINDOW_MS)) < 0 ||
+                (receive_cutoff_ms = nas_auto_register_deadline(origin_ms,
+                    slot_offset_ms +
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_RX_CUTOFF_MS)) < 0 ||
+                (slot_end_ms = nas_auto_register_deadline(origin_ms,
+                    slot_offset_ms +
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_SLOT_MS)) < 0)
+            return report_nas_auto_register_invalid(&client, strategy,
+                (int)slot,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_CLOCK,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_SLOT_START_CLOCK,
+                &progress);
+        if (wait_until_nas_auto_register_deadline(slot_start_ms) != 0)
+            return report_nas_auto_register_invalid(&client, strategy,
+                (int)slot,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_DEADLINE,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_SLOT_START_DEADLINE,
+                &progress);
+        if (slot == 0u) {
+            if (client.transaction !=
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION)
+                return report_nas_auto_register_invalid(&client, strategy,
+                    0, EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_START,
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION,
+                    &progress);
+            if (strategy == EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE) {
+                int send_result = send_and_receive_nas_auto_register_request(
+                    &client, EXPOSE_QMI_NAS_INITIATE_NETWORK_REGISTER,
+                    automatic_registration_tlv,
+                    sizeof(automatic_registration_tlv), 0u,
+                    request_deadline_ms, NULL, &progress, &receive_result);
+
+                request_sent = 1u;
+                if (send_result != 0)
+                    return report_nas_auto_register_invalid(&client, strategy,
+                        0,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
+                        send_result < 0 ?
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSPORT :
+                            nas_auto_register_receive_invalid_reason(
+                                receive_result),
+                        send_result < 0 ?
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_SEND :
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_RESPONSE,
+                        &progress);
+                response_successes = 1u;
+            } else {
+                if (client.transaction !=
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION ||
+                        !expose_qmi_nas_auto_register_tlv_is_exact(
+                            automatic_registration_tlv,
+                            sizeof(automatic_registration_tlv)))
+                    return report_nas_auto_register_invalid(&client, strategy,
+                        0,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TREATMENT_RESERVE,
+                        &progress);
+                client.transaction++;
+                progress.nas_next_transaction = client.transaction;
+                progress.nas_transactions_reserved = 1u;
+                transaction_reserved = 1u;
+            }
+        } else {
+            unsigned int ordinal;
+
+            for (ordinal = 0u; ordinal <
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_REQUESTS_PER_SLOT;
+                    ordinal++) {
+                uint16_t expected_transaction;
+                uint16_t message;
+                uint8_t tail_registration = UINT8_MAX;
+                int send_result;
+
+                if (expose_qmi_nas_auto_register_common_request(slot,
+                        ordinal, &expected_transaction, &message) != 0 ||
+                        client.transaction != expected_transaction)
+                    return report_nas_auto_register_invalid(&client, strategy,
+                        (int)slot,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION,
+                        &progress);
+                send_result = send_and_receive_nas_auto_register_request(
+                    &client, message, NULL, 0u, ordinal == 0u,
+                    request_deadline_ms,
+                    ordinal == 0u ? &tail_registration : NULL,
+                    &progress, &receive_result);
+                if (send_result != 0)
+                    return report_nas_auto_register_invalid(&client, strategy,
+                        (int)slot,
+                        EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
+                        send_result < 0 ?
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSPORT :
+                            nas_auto_register_receive_invalid_reason(
+                                receive_result),
+                        send_result < 0 ?
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_SEND :
+                            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_RESPONSE,
+                        &progress);
+                request_sent++;
+                response_successes++;
+                if (ordinal == 0u && tail_registration == 1u)
+                    progress.nas_legacy_registration_one = 1u;
+            }
+        }
+        receive_result = pump_nas_auto_register_until(&client,
+            request_deadline_ms, 0u, 0u, 0u, 0u, &response_seen, NULL,
+            &progress);
+        if (receive_result != NAS_AUTO_REGISTER_RECEIVE_OK)
+            return report_nas_auto_register_invalid(&client, strategy,
+                (int)slot,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_REQUEST_WINDOW,
+                nas_auto_register_receive_invalid_reason(receive_result),
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_REQUEST_WINDOW_RX,
+                &progress);
+        progress.nas_drain_checkpoints++;
+        receive_result = pump_nas_auto_register_until(&client,
+            receive_cutoff_ms, 0u, 0u, 0u, 0u, &response_seen, NULL,
+            &progress);
+        if (receive_result != NAS_AUTO_REGISTER_RECEIVE_OK)
+            return report_nas_auto_register_invalid(&client, strategy,
+                (int)slot, EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_RX_CUTOFF,
+                nas_auto_register_receive_invalid_reason(receive_result),
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_RX_CUTOFF_RX, &progress);
+        progress.nas_drain_checkpoints++;
+        if (wait_until_nas_auto_register_deadline(slot_end_ms) != 0)
+            return report_nas_auto_register_invalid(&client, strategy,
+                (int)slot, EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_DEADLINE,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_SLOT_END_DEADLINE,
+                &progress);
+        progress.nas_slots_completed++;
+        progress.nas_next_transaction = client.transaction;
+        if (!expose_qmi_nas_auto_register_progress_is_exact(strategy, 0u,
+                &progress))
+            return report_nas_auto_register_invalid(&client, strategy,
+                (int)slot, EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION, &progress);
+        *nas_legacy_registration_one =
+            progress.nas_legacy_registration_one;
+        printf("nas_auto_register phase=slot strategy=%s slot=%u boundary=slot-end request_sent=%u response_successes=%u transaction_reserved=%u nas_legacy_registration_one=%u nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=%u nas_drain_checkpoints=%u nas_indications_consumed=%u nas_next_transaction=%u ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+            strategy_name, slot, request_sent, response_successes,
+            transaction_reserved, progress.nas_legacy_registration_one,
+            progress.nas_requests_sent, progress.nas_responses,
+            progress.nas_transactions_reserved,
+            progress.nas_slots_completed, progress.nas_drain_checkpoints,
+            progress.nas_indications_consumed,
+            progress.nas_next_transaction);
+    }
+    receive_result = drain_nas_auto_register_nowait(&client, &progress);
+    if (receive_result != NAS_AUTO_REGISTER_RECEIVE_OK)
+        return report_nas_auto_register_invalid(&client, strategy, 7,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_WINDOW_END,
+            nas_auto_register_receive_invalid_reason(receive_result),
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_WINDOW_END_RX, &progress);
+    progress.nas_drain_checkpoints++;
+    close_nas_auto_register_owner(&client, &progress);
+    if (!expose_qmi_nas_auto_register_progress_is_exact(strategy, 1u,
+            &progress))
+        return report_nas_auto_register_invalid(&client, strategy, 7,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_OWNER_CLOSE,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_OWNER_CLOSE, &progress);
+    printf("nas_auto_register phase=cutoff strategy=%s slot=7 boundary=window-end result=complete action_window_status=0 nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=7 nas_drain_checkpoints=15 nas_indications_consumed=%u nas_next_transaction=31 owner_closed=1 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+        strategy_name, progress.nas_requests_sent, progress.nas_responses,
+        progress.nas_transactions_reserved,
+        progress.nas_indications_consumed);
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE;
+}
+#endif
+
 static int observe_imsa_final_indication(uint16_t message_id,
         const uint8_t *packet, size_t packet_length, void *opaque) {
     (void)packet;
@@ -8868,6 +9620,91 @@ static int report_imsa_final_observation_invalid_with_check(
         final_window_status, slots_completed, wds_drains,
         registration_requests, voice_requests, imsa_next_transaction,
         ims_wds_next_transaction, final_age);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    {
+        /* Reclassify only a well-formed final WDS continuity terminal.  The
+         * inherited final-invalid record stays intact, while v19 adds the
+         * predeclared broad endpoint and normalized boundary progress.
+         * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator
+         * — semantic disconnects are interpretable; receive failures are not. */
+        const enum expose_qmi_nas_auto_register_strategy nas_strategy =
+            compiled_nas_auto_register_strategy();
+        const char *nas_strategy_name =
+            expose_qmi_nas_auto_register_strategy_name(nas_strategy);
+        const char *nas_boundary_name =
+            expose_qmi_nas_auto_register_final_boundary_name(boundary);
+        const char *cause_shape = expose_qmi_wds_cause_shape_name(
+            observation->first_nonconnected_cause_shape);
+        const char *basic_end = expose_qmi_wds_basic_end_name(
+            observation->first_nonconnected_basic_end);
+        const char *verbose_type = expose_qmi_wds_verbose_type_name(
+            observation->first_nonconnected_verbose_type);
+        const char *verbose_end = expose_qmi_wds_verbose_end_name(
+            observation->first_nonconnected_verbose_end);
+        const char *bearer_age =
+            expose_qmi_wds_first_nonconnected_age_bucket_name(observation);
+        unsigned int continuity_drains;
+
+        switch (boundary) {
+        case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY:
+            continuity_drains = 0u;
+            break;
+        case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START:
+            continuity_drains = slots_completed * 2u;
+            break;
+        case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS:
+            continuity_drains = slots_completed * 2u + 1u;
+            break;
+        case EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END:
+        default:
+            continuity_drains =
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_WDS_DRAINS - 1u;
+            break;
+        }
+        if (nas_strategy_name == NULL || nas_boundary_name == NULL ||
+                cause_shape == NULL || basic_end == NULL ||
+                verbose_type == NULL || verbose_end == NULL ||
+                bearer_age == NULL)
+            return 2;
+        if (reason ==
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY) {
+            enum expose_qmi_nas_auto_register_continuity_status status =
+                expose_qmi_nas_auto_register_continuity_classify(observation,
+                    0u, 0u);
+            const char *result =
+                expose_qmi_nas_auto_register_continuity_result_name(status);
+
+            if (result == NULL || (status !=
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED &&
+                    status !=
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET))
+                return 2;
+            printf("nas_auto_register_continuity phase=terminal strategy=%s boundary=%s result=%s continuity_status=%u final_slots_completed=%u final_wds_drains=%u status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=0 drain=0 cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+                nas_strategy_name, nas_boundary_name, result, status,
+                slots_completed, continuity_drains,
+                ims_wds_continuity_status(observation),
+                observation->reconfiguration_seen,
+                observation->wrong_family_seen,
+                observation->recovered_after_transition,
+                observation->current_connected, cause_shape, basic_end,
+                verbose_type, verbose_end, bearer_age, final_age);
+            return status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED ?
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_TARGET_DISCONNECTED_COMPLETE :
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_NON_TARGET_COMPLETE;
+        }
+        printf("nas_auto_register_continuity phase=invalid strategy=%s boundary=%s result=infrastructure-invalid continuity_status=1 final_slots_completed=%u final_wds_drains=%u status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+            nas_strategy_name, nas_boundary_name, slots_completed,
+            continuity_drains, ims_wds_continuity_status(observation),
+            observation->reconfiguration_seen,
+            observation->wrong_family_seen,
+            observation->recovered_after_transition,
+            observation->current_connected, observation->malformed_seen,
+            reason == EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_DRAIN,
+            cause_shape, basic_end, verbose_type, verbose_end, bearer_age,
+            final_age);
+    }
+#endif
     return 2;
 }
 
@@ -8915,15 +9752,21 @@ static int drain_final_observation_wds(
         return 0;
     }
     if (observation->failed) {
-        int recovery_result = observe_ims_wds_recovery_window(ims_wds_client,
-            observation);
+        int recovery_result = drain_result == 0 ?
+            observe_ims_wds_recovery_window(ims_wds_client, observation) :
+            0;
 
         if (drain_result == 0) drain_result = recovery_result;
         (void)report_ims_wds_continuity_invalid(observation,
             "final-observation", slot, boundary_name, drain_result);
-        return report_imsa_final_observation_invalid(strategy, slot,
-            boundary,
+        return report_imsa_final_observation_invalid(strategy, slot, boundary,
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+            drain_result == 0 && observation->malformed_seen == 0u ?
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY :
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_DRAIN,
+#else
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY,
+#endif
             observation, slots_completed, *wds_drains,
             registration_requests, voice_requests,
             ims_wds_client->transaction);
@@ -8988,10 +9831,14 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
      * receive is admitted between the drain and the monotonic origin.
      * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — both PRE arms
      * retain this same receive-only final bearer-observation schedule. */
-    if (drain_final_observation_wds(ims_wds_client, observation, strategy,
-            -1, EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY, 0u,
-            &wds_drains, 0u, 0u) != 0)
-        return 2;
+    {
+        int drain_result = drain_final_observation_wds(ims_wds_client,
+            observation, strategy, -1,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY, 0u,
+            &wds_drains, 0u, 0u);
+
+        if (drain_result != 0) return drain_result;
+    }
     origin_ms = monotonic_milliseconds();
     if (origin_ms < 0 || expose_qmi_wds_final_observation_start(observation,
             origin_ms) != 0)
@@ -9043,12 +9890,15 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                     observation, slots_completed, wds_drains,
                     registration_requests, voice_requests,
                     ims_wds_client->transaction);
-            if (drain_final_observation_wds(ims_wds_client, observation,
-                    strategy, (int)slot,
+            {
+                int drain_result = drain_final_observation_wds(ims_wds_client,
+                    observation, strategy, (int)slot,
                     EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START,
                     slots_completed, &wds_drains, registration_requests,
-                    voice_requests) != 0)
-                return 2;
+                    voice_requests);
+
+                if (drain_result != 0) return drain_result;
+            }
         }
         if (drain_imsa_final_indications_nowait(imsa_client) != 0)
             return report_imsa_final_observation_invalid(strategy, (int)slot,
@@ -9227,12 +10077,15 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                 observation, slots_completed, wds_drains,
                 registration_requests, voice_requests,
                 ims_wds_client->transaction);
-        if (drain_final_observation_wds(ims_wds_client, observation,
-                strategy, (int)slot,
+        {
+            int drain_result = drain_final_observation_wds(ims_wds_client,
+                observation, strategy, (int)slot,
                 EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
                 slots_completed, &wds_drains, registration_requests,
-                voice_requests) != 0)
-            return 2;
+                voice_requests);
+
+            if (drain_result != 0) return drain_result;
+        }
         if (drain_imsa_final_indications_nowait(imsa_client) != 0)
             return report_imsa_final_observation_invalid(strategy, (int)slot,
                 EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
@@ -9268,11 +10121,15 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                 registration_requests, voice_requests,
                 ims_wds_client->transaction);
     }
-    if (drain_final_observation_wds(ims_wds_client, observation, strategy,
-            16, EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
+    {
+        int drain_result = drain_final_observation_wds(ims_wds_client,
+            observation, strategy, 16,
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
             slots_completed, &wds_drains, registration_requests,
-            voice_requests) != 0)
-        return 2;
+            voice_requests);
+
+        if (drain_result != 0) return drain_result;
+    }
     if (drain_imsa_final_indications_nowait(imsa_client) != 0)
         return report_imsa_final_observation_invalid(strategy, 16,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END,
@@ -9315,6 +10172,420 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
         imsa_client->transaction, expected_imsa_delta);
     return completion_code;
 }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+/* The discovery tail has its own strict receive projection so malformed,
+ * foreign, duplicate, or over-cap traffic cannot be collapsed into a false
+ * readiness boolean.  Packet bytes and peer coordinates remain transient.
+ * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — seal
+ * continuity before two bounded, privacy-safe IMSA readiness queries. */
+enum nas_auto_register_readiness_receive_result {
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_OK = 0,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_STOPPED,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_PEER_MISMATCH,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_PACKET_OVERSIZE,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_WIRE_INVALID,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_RESPONSE,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_PACKET_TYPE,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_INDICATION,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_INDICATION_CAP,
+    NAS_AUTO_REGISTER_READINESS_RECEIVE_DEADLINE,
+};
+
+static int report_nas_auto_register_readiness_invalid(
+        enum expose_qmi_nas_auto_register_strategy strategy, int slot,
+        enum expose_qmi_nas_auto_register_readiness_boundary boundary,
+        enum expose_qmi_nas_auto_register_readiness_invalid_reason reason,
+        enum expose_qmi_nas_auto_register_readiness_failed_check failed_check,
+        unsigned int slots_completed, unsigned int registration_requests,
+        unsigned int voice_requests, unsigned int response_successes,
+        unsigned int registration_ready, unsigned int voice_ready_wwan,
+        uint16_t imsa_next_transaction) {
+    const char *strategy_name =
+        expose_qmi_nas_auto_register_strategy_name(strategy);
+    const char *boundary_name =
+        expose_qmi_nas_auto_register_readiness_boundary_name(boundary);
+    const char *reason_name =
+        expose_qmi_nas_auto_register_readiness_invalid_reason_name(reason);
+    const char *failed_check_name =
+        expose_qmi_nas_auto_register_readiness_failed_check_name(failed_check);
+
+    if (strategy_name == NULL || boundary_name == NULL ||
+            reason_name == NULL || failed_check_name == NULL)
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INFRASTRUCTURE_INVALID;
+    printf("nas_auto_register_readiness phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s readiness_status=1 slots_completed=%u registration_requests=%u voice_requests=%u response_successes=%u registration_ready=%u voice_ready_wwan=%u imsa_next_transaction=%u\n",
+        strategy_name, slot, boundary_name, reason_name, failed_check_name,
+        slots_completed, registration_requests, voice_requests,
+        response_successes, registration_ready, voice_ready_wwan,
+        imsa_next_transaction);
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INFRASTRUCTURE_INVALID;
+}
+
+static enum nas_auto_register_readiness_receive_result
+consume_nas_auto_register_readiness_packet(struct qmi_client *client,
+        uint16_t expected_transaction, uint16_t expected_message,
+        unsigned int expect_response, unsigned int *response_seen,
+        uint8_t *response, size_t response_capacity, size_t *response_length,
+        unsigned int *indications_consumed) {
+    uint8_t packet[8192];
+    struct sockaddr_qrtr sender;
+    socklen_t sender_length = sizeof(sender);
+    struct qmi_header *header;
+    ssize_t length;
+
+    if (client == NULL || client->fd < 0 || expect_response > 1u ||
+            response_seen == NULL || indications_consumed == NULL ||
+            (expect_response != 0u && (response == NULL ||
+             response_length == NULL)))
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+    for (;;) {
+        memset(&sender, 0, sizeof(sender));
+        sender_length = sizeof(sender);
+        length = recvfrom(client->fd, packet, sizeof(packet),
+            MSG_DONTWAIT | MSG_TRUNC, (struct sockaddr *)&sender,
+            &sender_length);
+        if (length >= 0) break;
+        if (errno == EINTR && !qmi_stop_requested) continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK)
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_OK;
+        return errno == EINTR && qmi_stop_requested ?
+            NAS_AUTO_REGISTER_READINESS_RECEIVE_STOPPED :
+            NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+    }
+    if (sender_length < sizeof(sender) ||
+            sender.sq_family != AF_QIPCRTR ||
+            sender.sq_node != client->node || sender.sq_port != client->port)
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_PEER_MISMATCH;
+    if ((size_t)length > sizeof(packet))
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_PACKET_OVERSIZE;
+    if (expose_qmi_wire_validate(packet, (size_t)length) != 0)
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_WIRE_INVALID;
+    header = (struct qmi_header *)packet;
+    if (header->type == 4u) {
+        if (!expose_qmi_imsa_indication_message_is_expected(
+                get_le16(&header->message)))
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_INDICATION;
+        if (*indications_consumed >=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RECEIVE_CAP)
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_INDICATION_CAP;
+        (*indications_consumed)++;
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_OK;
+    }
+    if (header->type != 2u)
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_PACKET_TYPE;
+    if (expect_response == 0u || *response_seen != 0u ||
+            get_le16(&header->transaction) != expected_transaction ||
+            get_le16(&header->message) != expected_message)
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_RESPONSE;
+    if ((size_t)length > response_capacity)
+        return NAS_AUTO_REGISTER_READINESS_RECEIVE_PACKET_OVERSIZE;
+    memcpy(response, packet, (size_t)length);
+    *response_length = (size_t)length;
+    *response_seen = 1u;
+    return NAS_AUTO_REGISTER_READINESS_RECEIVE_OK;
+}
+
+static enum nas_auto_register_readiness_receive_result
+pump_nas_auto_register_readiness_until(struct qmi_client *client,
+        int64_t deadline_ms, uint16_t expected_transaction,
+        uint16_t expected_message, unsigned int *response_seen,
+        uint8_t *response, size_t response_capacity, size_t *response_length,
+        unsigned int *indications_consumed) {
+    for (;;) {
+        struct pollfd pollfd = { .fd = client == NULL ? -1 : client->fd,
+            .events = POLLIN };
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        int ready;
+        enum nas_auto_register_readiness_receive_result result;
+
+        if (client == NULL || response_seen == NULL || response == NULL ||
+                response_length == NULL || indications_consumed == NULL)
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        if (now < 0) return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        if (now >= deadline_ms)
+            return *response_seen != 0u ?
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_OK :
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_DEADLINE;
+        remaining = deadline_ms - now;
+        ready = poll(&pollfd, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR && !qmi_stop_requested) continue;
+            return errno == EINTR && qmi_stop_requested ?
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_STOPPED :
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        }
+        if (ready == 0) continue;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (pollfd.revents & POLLIN) == 0)
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        result = consume_nas_auto_register_readiness_packet(client,
+            expected_transaction, expected_message, 1u, response_seen,
+            response, response_capacity, response_length,
+            indications_consumed);
+        if (result != NAS_AUTO_REGISTER_READINESS_RECEIVE_OK) return result;
+        if (*response_seen != 0u) {
+            now = monotonic_milliseconds();
+            if (now < 0)
+                return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+            return now <= deadline_ms ? result :
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_DEADLINE;
+        }
+    }
+}
+
+static enum nas_auto_register_readiness_receive_result
+drain_nas_auto_register_readiness_nowait(struct qmi_client *client,
+        unsigned int *indications_consumed) {
+    unsigned int response_seen = 0u;
+
+    for (;;) {
+        struct pollfd pollfd = { .fd = client == NULL ? -1 : client->fd,
+            .events = POLLIN };
+        enum nas_auto_register_readiness_receive_result result;
+        int ready;
+
+        if (client == NULL || indications_consumed == NULL)
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        ready = poll(&pollfd, 1, 0);
+        if (ready < 0) {
+            if (errno == EINTR && !qmi_stop_requested) continue;
+            return errno == EINTR && qmi_stop_requested ?
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_STOPPED :
+                NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        }
+        if (ready == 0) return NAS_AUTO_REGISTER_READINESS_RECEIVE_OK;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (pollfd.revents & POLLIN) == 0)
+            return NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT;
+        result = consume_nas_auto_register_readiness_packet(client, 0u, 0u,
+            0u, &response_seen, NULL, 0u, NULL, indications_consumed);
+        if (result != NAS_AUTO_REGISTER_READINESS_RECEIVE_OK) return result;
+    }
+}
+
+static enum expose_qmi_nas_auto_register_readiness_invalid_reason
+nas_auto_register_readiness_receive_invalid_reason(
+        enum nas_auto_register_readiness_receive_result result) {
+    switch (result) {
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_STOPPED:
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_TRANSPORT:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_TRANSPORT;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_PEER_MISMATCH:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_PEER_MISMATCH;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_PACKET_OVERSIZE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_PACKET_OVERSIZE;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_WIRE_INVALID:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_WIRE;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_RESPONSE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_UNEXPECTED_RESPONSE;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_PACKET_TYPE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_UNEXPECTED_PACKET_TYPE;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_UNEXPECTED_INDICATION:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_UNEXPECTED_INDICATION;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_INDICATION_CAP:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_INDICATION_CAP;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_DEADLINE:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_DEADLINE;
+    case NAS_AUTO_REGISTER_READINESS_RECEIVE_OK:
+    default:
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_WIRE;
+    }
+}
+
+static int run_nas_auto_register_readiness_tail(struct qmi_client *imsa_client,
+        unsigned int *registration_ready_output,
+        unsigned int *voice_ready_wwan_output) {
+    const enum expose_qmi_nas_auto_register_strategy strategy =
+        compiled_nas_auto_register_strategy();
+    const char *strategy_name =
+        expose_qmi_nas_auto_register_strategy_name(strategy);
+    unsigned int registration_ready = 0u;
+    unsigned int voice_ready_wwan = 0u;
+    unsigned int slots_completed = 0u;
+    unsigned int registration_requests = 0u;
+    unsigned int voice_requests = 0u;
+    unsigned int response_successes = 0u;
+    unsigned int indications_consumed = 0u;
+    int64_t origin_ms;
+    unsigned int slot;
+
+    if (strategy_name == NULL || imsa_client == NULL ||
+            registration_ready_output == NULL ||
+            voice_ready_wwan_output == NULL || imsa_client->fd < 0 ||
+            imsa_client->transaction !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION)
+        return report_nas_auto_register_readiness_invalid(strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_ENTRY,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_ENTRY_TRANSACTION,
+            slots_completed, registration_requests, voice_requests,
+            response_successes, registration_ready, voice_ready_wwan,
+            imsa_client == NULL ? 0u : imsa_client->transaction);
+    origin_ms = monotonic_milliseconds();
+    if (origin_ms < 0)
+        return report_nas_auto_register_readiness_invalid(strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_ENTRY,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_CLOCK,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_ORIGIN_CLOCK,
+            slots_completed, registration_requests, voice_requests,
+            response_successes, registration_ready, voice_ready_wwan,
+            imsa_client->transaction);
+
+    /* The continuity result is sealed by the caller before this function is
+     * entered.  These two queries are absolute-slot discovery only and cannot
+     * rehabilitate or alter that result.
+     * @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
+     * post-outcome IMSA readiness is neither call admission nor rung credit. */
+    for (slot = 0u; slot <
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS; slot++) {
+        uint8_t response[1024];
+        size_t response_length = 0u;
+        uint16_t transaction = imsa_client->transaction;
+        uint16_t sent_transaction = 0u;
+        uint16_t message = slot == 0u ?
+            EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE :
+            EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE;
+        uint8_t value_type = slot == 0u ? 0x12u : 0x11u;
+        int64_t slot_start_ms = nas_auto_register_deadline(origin_ms,
+            slot * EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOT_MS);
+        int64_t request_deadline_ms = nas_auto_register_deadline(origin_ms,
+            slot * EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOT_MS +
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_REQUEST_WINDOW_MS);
+        int64_t slot_end_ms = nas_auto_register_deadline(origin_ms,
+            (slot + 1u) *
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOT_MS);
+        unsigned int response_seen = 0u;
+        enum nas_auto_register_readiness_receive_result receive_result;
+        enum expose_qmi_nas_auto_register_readiness_response_result
+            response_result_value;
+        unsigned int ready = 0u;
+
+        if (slot_start_ms < 0 || request_deadline_ms < 0 || slot_end_ms < 0)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_REQUEST :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_REQUEST,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_CLOCK,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_SLOT_START_DEADLINE,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        if (wait_until_nas_auto_register_deadline(slot_start_ms) != 0)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_REQUEST :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_REQUEST,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_DEADLINE,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_SLOT_START_DEADLINE,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        if (qmi_send_request_hardened_nowait(imsa_client, message, NULL, 0u,
+                &sent_transaction) != 0 || sent_transaction != transaction)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_REQUEST :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_REQUEST,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_TRANSPORT,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_REQUEST_SEND,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        if (slot == 0u) registration_requests++;
+        else voice_requests++;
+        receive_result = pump_nas_auto_register_readiness_until(imsa_client,
+            request_deadline_ms, transaction, message, &response_seen,
+            response, sizeof(response), &response_length,
+            &indications_consumed);
+        if (receive_result != NAS_AUTO_REGISTER_READINESS_RECEIVE_OK ||
+                response_seen != 1u)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_REQUEST :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_REQUEST,
+                nas_auto_register_readiness_receive_invalid_reason(
+                    receive_result),
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_REQUEST_WINDOW_RX,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        response_result_value =
+            expose_qmi_nas_auto_register_readiness_response(response,
+                response_length, transaction, message, value_type, &ready);
+        if (response_result_value !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_SUCCESS)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_REQUEST :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_REQUEST,
+                response_result_value ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_STATUS ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_RESPONSE_STATUS :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_RESPONSE_SHAPE,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_REQUEST_RESPONSE,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        response_successes++;
+        if (slot == 0u) registration_ready = ready;
+        else voice_ready_wwan = ready;
+        if (wait_until_nas_auto_register_deadline(slot_end_ms) != 0)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_SLOT_END :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_SLOT_END,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_DEADLINE,
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_SLOT_END_DEADLINE,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        receive_result = drain_nas_auto_register_readiness_nowait(imsa_client,
+            &indications_consumed);
+        if (receive_result != NAS_AUTO_REGISTER_READINESS_RECEIVE_OK)
+            return report_nas_auto_register_readiness_invalid(strategy,
+                (int)slot,
+                slot == 0u ?
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_REGISTRATION_SLOT_END :
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_VOICE_SLOT_END,
+                nas_auto_register_readiness_receive_invalid_reason(
+                    receive_result),
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_SLOT_END_RX,
+                slots_completed, registration_requests, voice_requests,
+                response_successes, registration_ready, voice_ready_wwan,
+                imsa_client->transaction);
+        slots_completed++;
+        printf("nas_auto_register_readiness phase=slot strategy=%s slot=%u boundary=slot-end query=%s response_success=1 registration_ready=%u voice_ready_wwan=%u slots_completed=%u imsa_next_transaction=%u\n",
+            strategy_name, slot, slot == 0u ? "registration" : "voice",
+            registration_ready, voice_ready_wwan, slots_completed,
+            imsa_client->transaction);
+    }
+    if (slots_completed != EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS ||
+            registration_requests != 1u || voice_requests != 1u ||
+            response_successes != 2u || imsa_client->transaction !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_FINAL_TRANSACTION)
+        return report_nas_auto_register_readiness_invalid(strategy, 2,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_BOUNDARY_TERMINAL,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INVALID_TRANSACTION,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_CHECK_TERMINAL_TRANSACTION,
+            slots_completed, registration_requests, voice_requests,
+            response_successes, registration_ready, voice_ready_wwan,
+            imsa_client->transaction);
+    *registration_ready_output = registration_ready;
+    *voice_ready_wwan_output = voice_ready_wwan;
+    printf("nas_auto_register_readiness phase=terminal strategy=%s result=complete readiness_status=0 slots_completed=2 registration_requests=1 voice_requests=1 response_successes=2 registration_ready=%u voice_ready_wwan=%u imsa_next_transaction=5\n",
+        strategy_name, registration_ready, voice_ready_wwan);
+    return EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE;
+}
+#endif
 #endif
 #endif
 
@@ -9815,6 +11086,16 @@ int main(void) {
     int nas;
     unsigned int nas_serving_observation = 1u;
     unsigned int nas_legacy_registration_one = 0u;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    int nas_action_status =
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_NOT_ATTEMPTED;
+    int nas_continuity_status =
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED;
+    int nas_readiness_status =
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED;
+    unsigned int nas_registration_ready = 0u;
+    unsigned int nas_voice_ready_wwan = 0u;
+#endif
     int wds;
     int ui_config;
     int ui_proof;
@@ -10096,7 +11377,10 @@ int main(void) {
      * @ref LLP 0157#17b-phone-call — usable cellular data is an explicit part
      * of phone-call acceptance, not inherited from rung 17. */
     wds = dms == 0 && provisioning == 0 && ipa == 0 && ipa_filter == 0
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+            && imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW)
             && (imsa_pre_window_status ==
                     EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
                 imsa_pre_window_status ==
@@ -10118,14 +11402,25 @@ int main(void) {
     ui_config = wds == 0 ? publish_cellular_network() : 1;
 #endif
     nas = dms == 0
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+            && wds == 0 && imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW)
             && (imsa_pre_window_status ==
                     EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
                 imsa_pre_window_status ==
                     EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED)
 #endif
-        ? query_nas(&nas_serving_observation,
-        &nas_legacy_registration_one) : 1;
+        ?
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+        (nas_action_status = run_nas_auto_register_package(&imsa_secondary,
+            &ims_wds_client, &ims_wds_connected,
+            &nas_serving_observation, &nas_legacy_registration_one))
+#else
+        query_nas(&nas_serving_observation,
+            &nas_legacy_registration_one)
+#endif
+        : 1;
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
     /* The historical scalar is still computed to preserve query behavior,
      * but only terminal serving health may gate the fixed window.
@@ -10226,7 +11521,12 @@ int main(void) {
         .pre_dfs_socket_prepare_skipped = dfs_socket_prepare == 1,
         .pre_dfs_socket_query_skipped = dfs_sockets == 1,
         .post_general_wds_ok = wds == 0,
-        .post_nas_health_ok = nas_serving_observation == 0u,
+        .post_nas_health_ok = nas_serving_observation == 0u
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+            && nas_action_status ==
+                EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE
+#endif
+            ,
         .entry_imsa_fd_ok = imsa_secondary.fd >= 0,
         .entry_ims_wds_fd_ok = ims_wds_client.fd >= 0,
         .entry_imsa_transaction_exact = imsa_secondary.transaction ==
@@ -10246,14 +11546,54 @@ int main(void) {
         .entry_observer_current =
             ims_wds_connected.current_connected == 1u,
     };
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    if (imsa_pre_window_status ==
+            EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE) {
+#else
     if (imsa_pre_window_status ==
                 EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
             imsa_pre_window_status ==
-                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED)
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED) {
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+        if (nas_action_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE) {
+            imsa_status = 2;
+        } else {
+            printf("nas_auto_register_continuity phase=entry strategy=%s boundary=final-entry result=begin nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+                expose_qmi_nas_auto_register_strategy_name(
+                    compiled_nas_auto_register_strategy()));
+#endif
         imsa_status = run_imsa_fixed_final_observation(&imsa_secondary,
             &ims_wds_client, &ims_wds_connected,
             &final_observation_contract);
-    else
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+            if (imsa_status ==
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE) {
+                nas_continuity_status =
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED;
+                printf("nas_auto_register_continuity phase=terminal strategy=%s boundary=final-cutoff result=survived continuity_status=0 final_slots_completed=16 final_wds_drains=33 status=connected reconfiguration=0 wrong_family=0 recovered=0 current_connected=1 malformed=0 drain=0 cause_shape=none basic_end=absent verbose_type=absent verbose_end=absent bearer_age_5s_bucket=absent final_age_3s_bucket=absent nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+                    expose_qmi_nas_auto_register_strategy_name(
+                        compiled_nas_auto_register_strategy()));
+                nas_readiness_status =
+                    run_nas_auto_register_readiness_tail(&imsa_secondary,
+                        &nas_registration_ready,
+                        &nas_voice_ready_wwan);
+            } else if (imsa_status ==
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_TARGET_DISCONNECTED_COMPLETE) {
+                nas_continuity_status =
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED;
+            } else if (imsa_status ==
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_NON_TARGET_COMPLETE) {
+                nas_continuity_status =
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET;
+            } else {
+                nas_continuity_status =
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_INFRASTRUCTURE_INVALID;
+            }
+        }
+#endif
+    } else
         imsa_status = 2;
 #else
     imsa_status = imsa_init == 0 && ims_wds == 0 && dfs_policy == 0 &&
@@ -10346,6 +11686,17 @@ int main(void) {
     if (syshealth == 0)
         syshealth = stop_syshealth_server(syshealth_pid);
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_action_status=%d nas_continuity_status=%d nas_readiness_status=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
+        pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync,
+        voice_global_init, voice_primary_init, voice_secondary_init,
+        nas_primary_init, nas_secondary_init, wds_primary_init,
+        wds_secondary_init, dsd_primary_init, dsd_secondary_init,
+        uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
+        syshealth, dms, nas_action_status, nas_continuity_status,
+        nas_readiness_status, nas_serving_observation,
+        nas_legacy_registration_one, wds, ui_config, ui_proof);
+#else
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
         voice_primary_init, voice_secondary_init, nas_primary_init,
@@ -10354,6 +11705,7 @@ int main(void) {
         uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
         syshealth, dms, nas_serving_observation,
         nas_legacy_registration_one, wds, ui_config, ui_proof);
+#endif
 #else
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas=%d wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
@@ -10378,6 +11730,16 @@ int main(void) {
         0 : 1;
 #else
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_window_status=%d nas_action_status=%d nas_continuity_status=%d nas_readiness_status=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=diagnostic-none\n",
+        imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
+        dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
+        dsd_ims, ims_control, ims_qos, ims_wds, ims_link_observer,
+        wds_policy, dfs_policy, imsa_pre_window_status, nas_action_status,
+        nas_continuity_status, nas_readiness_status, dfs_socket_prepare,
+        dfs_sockets, voice_prerequisites_ok, imsa_status,
+        dial_authorization_status, voice_call, incoming_call);
+#else
     printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_window_status=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=diagnostic-none\n",
         imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
         dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
@@ -10385,6 +11747,7 @@ int main(void) {
         wds_policy, dfs_policy, imsa_pre_window_status, dfs_socket_prepare,
         dfs_sockets, voice_prerequisites_ok, imsa_status,
         dial_authorization_status, voice_call, incoming_call);
+#endif
 #else
     printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_sockets=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=attended-peer\n",
         imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
@@ -10411,10 +11774,35 @@ int main(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
             imsa_pre_window_status !=
                 EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+            nas_action_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE ||
+            !((nas_continuity_status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED &&
+                nas_readiness_status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE &&
+                imsa_status ==
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE) ||
+              (nas_continuity_status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED &&
+                nas_readiness_status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED &&
+                imsa_status ==
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_TARGET_DISCONNECTED_COMPLETE) ||
+              (nas_continuity_status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET &&
+                nas_readiness_status ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED &&
+                imsa_status ==
+                    EXPOSE_QMI_WDS_FINAL_OBSERVATION_NON_TARGET_COMPLETE)) ||
+#else
             nas_serving_observation != 0u ||
+#endif
             dfs_socket_prepare != 1 ||
             dfs_sockets != 1 ||
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
             imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE ||
+#endif
 #else
             !((imsa_pre_sockets == 0 && dfs_socket_prepare == 0 &&
                dfs_sockets == 0) ||

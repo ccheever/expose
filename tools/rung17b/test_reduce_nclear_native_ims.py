@@ -13,11 +13,20 @@ from tools.rung17b.reduce_nclear_native_ims import (
     ENTRY_IMSA_DRAIN_FAILURE_CLASSES,
 )
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
-from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_EXPERIMENT
+from tools.rung17b.reduce_nclear_native_ims import (
+    FINAL_OBSERVATION_EXPERIMENT as V19_EXPERIMENT,
+)
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
-from tools.rung17b.reduce_nclear_native_ims import HOST_REDUCTION_CONTRACT
+from tools.rung17b.reduce_nclear_native_ims import (
+    HOST_REDUCTION_CONTRACT as V19_HOST_REDUCTION_CONTRACT,
+)
+from tools.rung17b.reduce_nclear_native_ims import NAS_STRATEGIES
 from tools.rung17b.reduce_nclear_native_ims import PRE_WINDOW_STRATEGIES
+from tools.rung17b.reduce_nclear_native_ims import (
+    PUBLIC_V19_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V19_STRUCTURED_ERROR_CODES,
+)
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
 )
@@ -31,10 +40,19 @@ from tools.rung17b.reduce_nclear_native_ims import PreWindowError
 from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import V17_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V19_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
+from tools.rung17b.reduce_nclear_native_ims import (
+    _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    _V18_HOST_REDUCTION_CONTRACT as HOST_REDUCTION_CONTRACT,
+)
+from tools.rung17b.reduce_nclear_native_ims import _reduce_v18_stream as reduce_stream
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_class
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_detail
 from tools.rung17b.reduce_nclear_native_ims import _translate_v17_final_record
-from tools.rung17b.reduce_nclear_native_ims import reduce_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_stream as reduce_v19_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
@@ -7079,7 +7097,7 @@ class NativeImsReducerV17Test(unittest.TestCase):
                 self.assertEqual(result.stdout, b"")
                 self.assertNotIn(b"2025550123", result.stderr)
         for strategy in PRE_WINDOW_STRATEGIES:
-            success = subprocess.run(
+            rejected_v18 = subprocess.run(
                 [
                     sys.executable, "-I", "-S", str(REDUCER),
                     FINAL_OBSERVATION_EXPERIMENT, strategy,
@@ -7090,12 +7108,13 @@ class NativeImsReducerV17Test(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 check=False,
             )
-            self.assertEqual(success.returncode, 0, success.stderr)
-            self.assertEqual(success.stderr, b"")
-            self.assertEqual(success.stdout, reduce_stream(
-                BytesIO(v17_stream(strategy)), FINAL_OBSERVATION_EXPERIMENT,
-                strategy, HOST_REDUCTION_CONTRACT,
-            ))
+            self.assertEqual(rejected_v18.returncode, 1)
+            self.assertEqual(rejected_v18.stdout, b"")
+            self.assertEqual(
+                rejected_v18.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=experiment_contract\n",
+            )
 
     def test_v17_recognized_records_require_exact_line_endings(self) -> None:
         for strategy in PRE_WINDOW_STRATEGIES:
@@ -7188,13 +7207,8 @@ class NativeImsReducerV17Test(unittest.TestCase):
         self.assertEqual(result.stdout, b"")
         self.assertEqual(
             result.stderr,
-            b"native IMS diagnostic reduction failed code=imsa_pre_window_invalid "
-            b"strategy=quiet-imsa-rx-60x1s slot=0 boundary=slot-start "
-            b"reason=clock failed_check=slot-start-clock pre_window_status=1 "
-            b"slots_completed=0 imsa_drain_checkpoints=1 ims_wds_drains=1 "
-            b"imsa_registration_requests=0 imsa_response_successes=0 "
-            b"imsa_registration_present=0 imsa_registration_nonzero=0 "
-            b"imsa_next_transaction=3 ims_wds_next_transaction=8\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=experiment_contract\n",
         )
         self.assertNotIn(b"2025550123", result.stderr)
         self.assertNotIn(b"secret", result.stderr)
@@ -7246,24 +7260,8 @@ class NativeImsReducerV17Test(unittest.TestCase):
                 self.assertEqual(result.stdout, b"")
                 self.assertEqual(
                     result.stderr,
-                    (
-                        "native IMS diagnostic reduction failed "
-                        "code=imsa_pre_window_invalid "
-                        f"strategy={strategy} slot=-1 boundary=entry "
-                        "reason=imsa-drain failed_check=entry-imsa-drain "
-                        "pre_window_status=1 slots_completed=0 "
-                        "imsa_drain_checkpoints=0 ims_wds_drains=0 "
-                        "imsa_registration_requests=0 "
-                        "imsa_response_successes=0 "
-                        "imsa_registration_present=0 "
-                        "imsa_registration_nonzero=0 "
-                        "imsa_next_transaction=3 "
-                        "ims_wds_next_transaction=8 "
-                        "entry_imsa_drain_failure_class="
-                        f"{failure_class} "
-                        "entry_imsa_indications_consumed="
-                        f"{indications_consumed}\n"
-                    ).encode("ascii"),
+                    b"native IMS diagnostic reduction failed "
+                    b"code=experiment_contract\n",
                 )
                 self.assertNotIn(b"2025550123", result.stderr)
                 self.assertNotIn(b"secret", result.stderr)
@@ -7274,6 +7272,1742 @@ class NativeImsReducerV17Test(unittest.TestCase):
             QUERY_PRE_STRATEGY,
             ErrorCode.INPUT_LINE_BOUND,
         )
+
+
+def v19_action_lines(
+    strategy: str,
+    *,
+    legacy_one_from_slot: int | None = None,
+    indication_counts: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0, 0),
+) -> list[bytes]:
+    contract = NAS_STRATEGIES[strategy]
+    if len(indication_counts) != 9:
+        raise AssertionError("v19 indication checkpoints must be prefix, entry, 7 slots")
+    prefix_indications, entry_indications, *slot_indications = indication_counts
+    lines = [
+        (
+            "nas_auto_register phase=prefix-terminal "
+            f"strategy={strategy} result=complete common_prefix_requests=5 "
+            "common_prefix_responses=5 nas_legacy_registration_one=0 "
+            "nas_requests_sent=5 nas_responses=5 "
+            "nas_transactions_reserved=0 nas_indications_consumed="
+            f"{prefix_indications} nas_next_transaction=6 "
+            "ims_wds_next_transaction=8 imsa_next_transaction=3"
+        ).encode("ascii"),
+        (
+            "nas_auto_register phase=entry "
+            f"strategy={strategy} slots=7 slot_ms=9000 "
+            "request_window_ms=900 rx_cutoff_ms=1000 tail_cutoff_ms=63000 "
+            "horizon_ms=111000 nas_receive_cap=64 ims_wds_drains=1 "
+            "imsa_drain_checkpoints=1 nas_requests_sent=5 nas_responses=5 "
+            "nas_transactions_reserved=0 nas_indications_consumed="
+            f"{entry_indications} nas_next_transaction=6 "
+            "ims_wds_next_transaction=8 imsa_next_transaction=3"
+        ).encode("ascii"),
+    ]
+    for slot in range(7):
+        request_count = contract["action_sent"] if slot == 0 else 4
+        reserved_now = contract["action_reserved"] if slot == 0 else 0
+        total = 5 + contract["action_sent"] + 4 * slot
+        legacy_one = int(
+            legacy_one_from_slot is not None and slot >= legacy_one_from_slot
+        )
+        lines.append(
+            (
+                "nas_auto_register phase=slot "
+                f"strategy={strategy} slot={slot} boundary=slot-end "
+                f"request_sent={request_count} "
+                f"response_successes={request_count} "
+                f"transaction_reserved={reserved_now} "
+                f"nas_legacy_registration_one={legacy_one} "
+                f"nas_requests_sent={total} nas_responses={total} "
+                "nas_transactions_reserved="
+                f"{contract['action_reserved']} nas_slots_completed={slot + 1} "
+                f"nas_drain_checkpoints={2 * (slot + 1)} "
+                f"nas_indications_consumed={slot_indications[slot]} "
+                f"nas_next_transaction={7 + 4 * slot} "
+                "ims_wds_next_transaction=8 imsa_next_transaction=3"
+            ).encode("ascii")
+        )
+    final_legacy_one = int(legacy_one_from_slot is not None)
+    lines.append(
+        (
+            "nas_auto_register phase=cutoff "
+            f"strategy={strategy} slot=7 boundary=window-end result=complete "
+            "action_window_status=0 nas_requests_sent="
+            f"{contract['total_sent']} nas_responses={contract['total_responses']} "
+            f"nas_transactions_reserved={contract['action_reserved']} "
+            "nas_slots_completed=7 nas_drain_checkpoints=15 "
+            f"nas_indications_consumed={slot_indications[-1]} "
+            "nas_next_transaction=31 owner_closed=1 "
+            "ims_wds_next_transaction=8 imsa_next_transaction=3"
+        ).encode("ascii")
+    )
+    # The final bit is returned separately by v19_stream through the requested
+    # slot threshold; retaining the local name catches malformed test inputs.
+    if final_legacy_one not in {0, 1}:
+        raise AssertionError("v19 legacy state must be closed")
+    return lines
+
+
+def v19_semantic_final_lines(
+    strategy: str,
+    result: str,
+    boundary: str,
+    slot: int,
+) -> list[bytes]:
+    final = v17_final_lines(QUIET_PRE_STRATEGY)
+    if boundary == "final-entry":
+        prefix: list[bytes] = []
+        attempt, old_boundary, slots, drains = -1, "entry", 0, 0
+        bearer_age, final_age = "13", "absent"
+    elif boundary == "slot-start":
+        prefix = final[: 1 + 2 * slot]
+        attempt, old_boundary, slots, drains = slot, boundary, slot, 2 * slot
+        bearer_age = str((68 + 3 * slot) // 5)
+        final_age = str(slot)
+    elif boundary == "slot-post-subslots":
+        prefix = final[: 2 + 2 * slot]
+        attempt, old_boundary, slots, drains = slot, boundary, slot, 2 * slot + 1
+        bearer_age = str((70 + 3 * slot) // 5)
+        final_age = str(slot)
+    elif boundary == "final-cutoff":
+        prefix = final[:-1]
+        attempt, old_boundary, slots, drains = 16, "window-end", 16, 32
+        bearer_age, final_age = "23", "16plus"
+    else:
+        raise AssertionError("v19 semantic boundary is not closed")
+    connected = result == "non-target"
+    if result not in {"target-disconnected", "non-target"}:
+        raise AssertionError("v19 semantic result is not closed")
+    wds = v17_final_continuity_marker(
+        attempt,
+        old_boundary,
+        "absent" if connected else final_age,
+        "absent" if connected else bearer_age,
+        connected=connected,
+    )
+    invalid = v17_final_invalid(
+        QUIET_PRE_STRATEGY,
+        failed_check="none",
+        ims_wds_next_transaction=8,
+        reason="wds-continuity",
+        slot=attempt,
+        boundary=old_boundary,
+        status=2,
+        slots_completed=slots,
+        wds_drains=drains,
+        final_age_3s_bucket="absent" if connected else final_age,
+    )
+    if connected:
+        status_fields = (
+            "status=connected reconfiguration=1 wrong_family=0 recovered=0 "
+            "current_connected=1 malformed=0 drain=0 cause_shape=none "
+            "basic_end=absent verbose_type=absent verbose_end=absent "
+            "bearer_age_5s_bucket=absent final_age_3s_bucket=absent"
+        )
+    else:
+        status_fields = (
+            "status=disconnected reconfiguration=0 wrong_family=0 recovered=0 "
+            "current_connected=0 malformed=0 drain=0 cause_shape=none "
+            "basic_end=absent verbose_type=absent verbose_end=absent "
+            f"bearer_age_5s_bucket={bearer_age} "
+            f"final_age_3s_bucket={final_age}"
+        )
+    terminal = (
+        "nas_auto_register_continuity phase=terminal "
+        f"strategy={strategy} boundary={boundary} result={result} "
+        f"continuity_status={2 if result == 'target-disconnected' else 3} "
+        f"final_slots_completed={slots} final_wds_drains={drains} "
+        f"{status_fields} nas_next_transaction=31 "
+        "ims_wds_next_transaction=8 imsa_next_transaction=3"
+    ).encode("ascii")
+    return [*prefix, wds, invalid, terminal]
+
+
+def v19_stream(
+    strategy: str,
+    *,
+    result: str = "survived",
+    boundary: str = "final-cutoff",
+    slot: int = 16,
+    registration_ready: int = 1,
+    voice_ready: int = 1,
+    legacy_one_from_slot: int | None = None,
+    indication_counts: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0, 0),
+) -> bytes:
+    legacy_one = int(legacy_one_from_slot is not None)
+    lines: list[bytes] = []
+    semantic_inserted = False
+    for line in v17_lines(QUIET_PRE_STRATEGY, legacy_one):
+        if line.startswith(b"legacy_nas_terminal "):
+            lines.extend(
+                v19_action_lines(
+                    strategy,
+                    legacy_one_from_slot=legacy_one_from_slot,
+                    indication_counts=indication_counts,
+                )
+            )
+            lines.append(
+                (
+                    "nas_auto_register_continuity phase=entry "
+                    f"strategy={strategy} boundary=final-entry result=begin "
+                    "nas_next_transaction=31 ims_wds_next_transaction=8 "
+                    "imsa_next_transaction=3"
+                ).encode("ascii")
+            )
+            continue
+        if line.startswith(b"ims_final_observation "):
+            if result != "survived":
+                if not semantic_inserted:
+                    lines.extend(
+                        v19_semantic_final_lines(
+                            strategy, result, boundary, slot
+                        )
+                    )
+                    semantic_inserted = True
+                continue
+            lines.append(line)
+            if line.startswith(b"ims_final_observation phase=terminal "):
+                lines.extend(
+                    (
+                        (
+                            "nas_auto_register_continuity phase=terminal "
+                            f"strategy={strategy} boundary=final-cutoff "
+                            "result=survived continuity_status=0 "
+                            "final_slots_completed=16 "
+                            "final_wds_drains=33 status=connected "
+                            "reconfiguration=0 wrong_family=0 recovered=0 "
+                            "current_connected=1 malformed=0 drain=0 "
+                            "cause_shape=none basic_end=absent "
+                            "verbose_type=absent verbose_end=absent "
+                            "bearer_age_5s_bucket=absent "
+                            "final_age_3s_bucket=absent nas_next_transaction=31 "
+                            "ims_wds_next_transaction=8 imsa_next_transaction=3"
+                        ).encode("ascii"),
+                        (
+                            "nas_auto_register_readiness phase=slot "
+                            f"strategy={strategy} slot=0 boundary=slot-end "
+                            "query=registration response_success=1 "
+                            f"registration_ready={registration_ready} "
+                            "voice_ready_wwan=0 slots_completed=1 "
+                            "imsa_next_transaction=4"
+                        ).encode("ascii"),
+                        (
+                            "nas_auto_register_readiness phase=slot "
+                            f"strategy={strategy} slot=1 boundary=slot-end "
+                            "query=voice response_success=1 "
+                            f"registration_ready={registration_ready} "
+                            f"voice_ready_wwan={voice_ready} slots_completed=2 "
+                            "imsa_next_transaction=5"
+                        ).encode("ascii"),
+                        (
+                            "nas_auto_register_readiness phase=terminal "
+                            f"strategy={strategy} result=complete "
+                            "readiness_status=0 slots_completed=2 "
+                            "registration_requests=1 voice_requests=1 "
+                            "response_successes=2 "
+                            f"registration_ready={registration_ready} "
+                            f"voice_ready_wwan={voice_ready} "
+                            "imsa_next_transaction=5"
+                        ).encode("ascii"),
+                    )
+                )
+            continue
+        if line.startswith(b"qmi_cellular_done "):
+            continuity_status = {
+                "survived": 0,
+                "target-disconnected": 2,
+                "non-target": 3,
+            }[result]
+            readiness_status = 0 if result == "survived" else 2
+            lines.append(
+                line.replace(
+                    b"dms=0 ",
+                    (
+                        "dms=0 nas_action_status=0 "
+                        f"nas_continuity_status={continuity_status} "
+                        f"nas_readiness_status={readiness_status} "
+                    ).encode("ascii"),
+                    1,
+                )
+            )
+            continue
+        if line.startswith(b"qmi_call_done "):
+            continuity_status = {
+                "survived": 0,
+                "target-disconnected": 2,
+                "non-target": 3,
+            }[result]
+            readiness_status = 0 if result == "survived" else 2
+            imsa_status = {
+                "survived": 4,
+                "target-disconnected": 5,
+                "non-target": 6,
+            }[result]
+            line = line.replace(
+                b"imsa_pre_window_status=0 ",
+                (
+                    "imsa_pre_window_status=0 nas_action_status=0 "
+                    f"nas_continuity_status={continuity_status} "
+                    f"nas_readiness_status={readiness_status} "
+                ).encode("ascii"),
+                1,
+            ).replace(b"imsa_status=4 ", f"imsa_status={imsa_status} ".encode(), 1)
+            lines.append(line)
+            continue
+        lines.append(line)
+    return b"\n".join(lines) + b"\n"
+
+
+def reduced_v19(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v19_stream(
+        BytesIO(source), V19_EXPERIMENT, strategy, V19_HOST_REDUCTION_CONTRACT
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def v19_action_invalid_marker(
+    strategy: str,
+    *,
+    slot: int,
+    boundary: str,
+    reason: str,
+    failed_check: str,
+    status: int = 1,
+    sent: int = 0,
+    responses: int = 0,
+    reserved: int = 0,
+    completed: int = 0,
+    drains: int = 0,
+    indications: int = 0,
+    legacy_one: int = 0,
+    transaction: int = 1,
+    owner_closed: int = 1,
+    wds_drains: int = 0,
+    imsa_drains: int = 0,
+) -> bytes:
+    return (
+        "nas_auto_register phase=invalid "
+        f"strategy={strategy} slot={slot} boundary={boundary} "
+        f"reason={reason} failed_check={failed_check} "
+        f"action_window_status={status} nas_requests_sent={sent} "
+        f"nas_responses={responses} nas_transactions_reserved={reserved} "
+        f"nas_slots_completed={completed} nas_drain_checkpoints={drains} "
+        f"nas_indications_consumed={indications} "
+        f"nas_legacy_registration_one={legacy_one} "
+        f"nas_next_transaction={transaction} owner_closed={owner_closed} "
+        f"ims_wds_drains={wds_drains} "
+        f"imsa_drain_checkpoints={imsa_drains} "
+        "ims_wds_next_transaction=8 imsa_next_transaction=3"
+    ).encode("ascii")
+
+
+def v19_action_invalid_stream(
+    strategy: str,
+    marker: bytes,
+    *,
+    action_records: int = 0,
+    entry_wds: bytes | None = None,
+    indication_counts: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0, 0),
+) -> bytes:
+    clean = v19_stream(strategy).splitlines()
+    first_action = next(
+        index
+        for index, line in enumerate(clean)
+        if line.startswith(b"nas_auto_register phase=prefix-terminal ")
+    )
+    lines = [
+        *clean[:first_action],
+        *v19_action_lines(
+            strategy, indication_counts=indication_counts
+        )[:action_records],
+    ]
+    if entry_wds is not None:
+        lines.append(entry_wds)
+    lines.append(marker)
+    return b"\n".join(lines) + b"\n"
+
+
+def v19_infrastructure_final_lines(
+    strategy: str, boundary: str, slot: int
+) -> list[bytes]:
+    final = v17_final_lines(QUIET_PRE_STRATEGY)
+    if boundary == "final-entry":
+        prefix: list[bytes] = []
+        attempt, old_boundary, slots, drains = -1, "entry", 0, 0
+        raw_drains, reason = 0, "wds-drain"
+    elif boundary == "slot-start":
+        prefix = final[: 1 + 2 * slot]
+        attempt, old_boundary, slots, drains = slot, boundary, slot, 2 * slot
+        raw_drains = 1 if slot == 0 else drains
+        reason = "imsa-drain" if slot == 0 else "wds-drain"
+    elif boundary == "slot-post-subslots":
+        prefix = final[: 2 + 2 * slot]
+        attempt, old_boundary, slots, drains = slot, boundary, slot, 2 * slot + 1
+        raw_drains, reason = drains, "wds-drain"
+    elif boundary == "final-cutoff":
+        prefix = final[:-1]
+        attempt, old_boundary, slots, drains = 16, "window-end", 16, 32
+        raw_drains, reason = drains, "wds-drain"
+    else:
+        raise AssertionError("v19 infrastructure boundary is not closed")
+    invalid = v17_final_invalid(
+        QUIET_PRE_STRATEGY,
+        failed_check="none",
+        ims_wds_next_transaction=8,
+        reason=reason,
+        slot=attempt,
+        boundary=old_boundary,
+        status=1,
+        slots_completed=slots,
+        wds_drains=raw_drains,
+        final_age_3s_bucket="absent",
+    )
+    terminal = (
+        "nas_auto_register_continuity phase=invalid "
+        f"strategy={strategy} boundary={boundary} "
+        "result=infrastructure-invalid continuity_status=1 "
+        f"final_slots_completed={slots} final_wds_drains={drains} "
+        "status=connected reconfiguration=0 wrong_family=0 recovered=0 "
+        f"current_connected=1 malformed=0 drain={int(reason == 'wds-drain')} "
+        "cause_shape=none basic_end=absent verbose_type=absent "
+        "verbose_end=absent "
+        "bearer_age_5s_bucket=absent final_age_3s_bucket=absent "
+        "nas_next_transaction=31 ims_wds_next_transaction=8 "
+        "imsa_next_transaction=3"
+    ).encode("ascii")
+    return [*prefix, invalid, terminal]
+
+
+def v19_continuity_invalid_stream(
+    strategy: str, boundary: str, slot: int
+) -> bytes:
+    clean = v19_stream(strategy).splitlines()
+    entry = next(
+        index
+        for index, line in enumerate(clean)
+        if line.startswith(b"nas_auto_register_continuity phase=entry ")
+    )
+    return b"\n".join(
+        (
+            *clean[: entry + 1],
+            *v19_infrastructure_final_lines(strategy, boundary, slot),
+        )
+    ) + b"\n"
+
+
+def v19_combined_wds_drain_invalid_stream(
+    strategy: str,
+    boundary: str,
+    slot: int,
+    *,
+    infrastructure: str = "drain",
+) -> bytes:
+    """One semantic WDS transition followed by a dominant drain failure."""
+    if infrastructure not in {"drain", "malformed"}:
+        raise AssertionError("combined WDS infrastructure class is not closed")
+    clean = v19_stream(strategy).splitlines()
+    entry = next(
+        index
+        for index, line in enumerate(clean)
+        if line.startswith(b"nas_auto_register_continuity phase=entry ")
+    )
+    final = v19_semantic_final_lines(
+        strategy, "target-disconnected", boundary, slot
+    )
+    wds_index = next(
+        index
+        for index, line in enumerate(final)
+        if line.startswith(
+            b"ims_wds result=connection-continuity-invalid "
+        )
+    )
+    invalid_index = wds_index + 1
+    terminal_index = wds_index + 2
+    wds_infrastructure = {
+        "drain": b"malformed=0 drain=1",
+        "malformed": b"malformed=1 drain=0",
+    }[infrastructure]
+    terminal_infrastructure = {
+        "drain": b"malformed=0 drain=1",
+        "malformed": b"malformed=1 drain=1",
+    }[infrastructure]
+    final[wds_index] = final[wds_index].replace(
+        b"malformed=0 drain=0", wds_infrastructure, 1
+    )
+    final[invalid_index] = final[invalid_index].replace(
+        b"reason=wds-continuity", b"reason=wds-drain", 1
+    ).replace(b"final_window_status=2", b"final_window_status=1", 1)
+    final[terminal_index] = final[terminal_index].replace(
+        b"phase=terminal", b"phase=invalid", 1
+    ).replace(
+        b"result=target-disconnected continuity_status=2",
+        b"result=infrastructure-invalid continuity_status=1",
+        1,
+    ).replace(
+        b"malformed=0 drain=0", terminal_infrastructure, 1
+    )
+    return b"\n".join((*clean[: entry + 1], *final)) + b"\n"
+
+
+def v19_readiness_invalid_stream(
+    strategy: str, marker: bytes, *, completed_slots: int
+) -> bytes:
+    clean = v19_stream(strategy).splitlines()
+    terminal = next(
+        index
+        for index, line in enumerate(clean)
+        if line.startswith(b"nas_auto_register_continuity phase=terminal ")
+    )
+    readiness = [
+        line
+        for line in clean
+        if line.startswith(b"nas_auto_register_readiness phase=slot ")
+    ]
+    return b"\n".join(
+        (*clean[: terminal + 1], *readiness[:completed_slots], marker)
+    ) + b"\n"
+
+
+def v19_readiness_invalid_marker(
+    strategy: str,
+    *,
+    slot: int,
+    boundary: str,
+    reason: str,
+    failed_check: str,
+    completed: int,
+    registration_requests: int,
+    voice_requests: int,
+    responses: int,
+    registration_ready: int,
+    voice_ready: int,
+    transaction: int,
+) -> bytes:
+    return (
+        "nas_auto_register_readiness phase=invalid "
+        f"strategy={strategy} slot={slot} boundary={boundary} "
+        f"reason={reason} failed_check={failed_check} readiness_status=1 "
+        f"slots_completed={completed} "
+        f"registration_requests={registration_requests} "
+        f"voice_requests={voice_requests} response_successes={responses} "
+        f"registration_ready={registration_ready} "
+        f"voice_ready_wwan={voice_ready} imsa_next_transaction={transaction}"
+    ).encode("ascii")
+
+
+class NativeImsReducerV19Test(unittest.TestCase):
+    def assert_v19_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v19_stream(
+                BytesIO(source),
+                V19_EXPERIMENT,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def test_both_arms_project_exact_closed_v4_order_and_wire_cardinality(self) -> None:
+        for strategy, contract in NAS_STRATEGIES.items():
+            for registration_ready, voice_ready in ((0, 0), (1, 1)):
+                with self.subTest(
+                    strategy=strategy,
+                    registration_ready=registration_ready,
+                    voice_ready=voice_ready,
+                ):
+                    source = v19_stream(
+                        strategy,
+                        registration_ready=registration_ready,
+                        voice_ready=voice_ready,
+                        legacy_one_from_slot=3,
+                        indication_counts=(2, 2, 3, 4, 5, 6, 7, 8, 9),
+                    )
+                    output = reduce_v19_stream(
+                        BytesIO(source), V19_EXPERIMENT, strategy,
+                        V19_HOST_REDUCTION_CONTRACT,
+                    )
+                    self.assertEqual(
+                        [line.split(b"=", 1)[0].decode("ascii") for line in output.splitlines()],
+                        list(V19_OUTPUT_ORDER),
+                    )
+                    values = reduced_v19(source, strategy)
+                    self.assertEqual(values["nas_auto_register_action_requests"], contract["action_sent"])
+                    self.assertEqual(values["nas_auto_register_action_responses"], contract["action_responses"])
+                    self.assertEqual(values["nas_auto_register_reserved_transactions"], contract["action_reserved"])
+                    self.assertEqual(values["nas_auto_register_total_requests"], contract["total_sent"])
+                    self.assertEqual(values["nas_auto_register_total_responses"], contract["total_responses"])
+                    self.assertEqual(values["nas_auto_register_common_tail_groups"], 6)
+                    self.assertEqual(values["nas_auto_register_common_tail_requests"], 24)
+                    self.assertEqual(values["nas_auto_register_drain_checkpoints"], 15)
+                    self.assertEqual(values["nas_auto_register_final_transaction"], 31)
+                    self.assertEqual(values["nas_auto_register_continuity_survived"], 1)
+                    self.assertEqual(values["nas_auto_register_readiness_slot_records"], 2)
+                    self.assertEqual(values["nas_auto_register_registration_ready"], registration_ready)
+                    self.assertEqual(values["nas_auto_register_voice_ready_wwan"], voice_ready)
+                    for private in (
+                        b"nas_auto_register phase=",
+                        b"legacy_nas_terminal",
+                        b"qmi_error=",
+                        b"pre_strategy=",
+                    ):
+                        self.assertNotIn(private, output)
+
+    def test_all_33_continuity_boundaries_are_reachable_and_classified_for_both_arms(self) -> None:
+        schedule = [
+            ("final-entry", 0),
+            *(("slot-start", slot) for slot in range(1, 16)),
+            *(("slot-post-subslots", slot) for slot in range(16)),
+            ("final-cutoff", 16),
+        ]
+        self.assertEqual(len(schedule), 33)
+        for strategy in NAS_STRATEGIES:
+            for result in ("target-disconnected", "non-target"):
+                for boundary, slot in schedule:
+                    with self.subTest(
+                        strategy=strategy, result=result, boundary=boundary, slot=slot
+                    ):
+                        values = reduced_v19(
+                            v19_stream(
+                                strategy, result=result, boundary=boundary, slot=slot
+                            ),
+                            strategy,
+                        )
+                        self.assertEqual(values["nas_auto_register_continuity_survived"], 0)
+                        self.assertEqual(
+                            values["nas_auto_register_primary_disconnect"],
+                            int(result == "target-disconnected"),
+                        )
+                        self.assertEqual(
+                            values["nas_auto_register_non_target_semantic"],
+                            int(result == "non-target"),
+                        )
+                        self.assertEqual(values["nas_auto_register_readiness_applicable"], 0)
+                        self.assertEqual(values["nas_auto_register_readiness_slot_records"], 0)
+
+    def test_all_34_infrastructure_boundaries_emit_only_normalized_v19_receipts(self) -> None:
+        schedule = [
+            ("final-entry", 0),
+            *(("slot-start", slot) for slot in range(16)),
+            *(("slot-post-subslots", slot) for slot in range(16)),
+            ("final-cutoff", 16),
+        ]
+        self.assertEqual(len(schedule), 34)
+        expected_names = (
+            "strategy", "boundary", "result", "continuity_status",
+            "final_slots_completed", "final_wds_drains", "status",
+            "reconfiguration", "wrong_family", "recovered",
+            "current_connected", "malformed", "drain", "cause_shape",
+            "basic_end", "verbose_type", "verbose_end",
+            "bearer_age_5s_bucket", "final_age_3s_bucket",
+            "nas_next_transaction", "ims_wds_next_transaction",
+            "imsa_next_transaction",
+        )
+        for strategy in NAS_STRATEGIES:
+            for boundary, slot in schedule:
+                with self.subTest(strategy=strategy, boundary=boundary, slot=slot):
+                    error = self.assert_v19_error(
+                        v19_continuity_invalid_stream(strategy, boundary, slot),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+                    )
+                    self.assertIsInstance(error, V19ProjectionError)
+                    self.assertEqual(
+                        tuple(token.split("=", 1)[0] for token in error.detail.split()),
+                        expected_names,
+                    )
+                    self.assertNotIn("pre_strategy=", error.detail)
+                    self.assertNotIn("legacy_nas_attempts=", error.detail)
+
+    def test_all_33_combined_semantic_and_wds_infrastructure_boundaries_are_structured(self) -> None:
+        schedule = [
+            ("final-entry", 0, 0, 0),
+            *(("slot-start", slot, slot, 2 * slot) for slot in range(1, 16)),
+            *(("slot-post-subslots", slot, slot, 2 * slot + 1)
+              for slot in range(16)),
+            ("final-cutoff", 16, 16, 32),
+        ]
+        self.assertEqual(len(schedule), 33)
+        expected_names = (
+            "strategy", "boundary", "result", "continuity_status",
+            "final_slots_completed", "final_wds_drains", "status",
+            "reconfiguration", "wrong_family", "recovered",
+            "current_connected", "malformed", "drain", "cause_shape",
+            "basic_end", "verbose_type", "verbose_end",
+            "bearer_age_5s_bucket", "final_age_3s_bucket",
+            "nas_next_transaction", "ims_wds_next_transaction",
+            "imsa_next_transaction",
+        )
+        for strategy in NAS_STRATEGIES:
+            for infrastructure in ("drain", "malformed"):
+                for boundary, slot, completed, drains in schedule:
+                    with self.subTest(
+                        strategy=strategy,
+                        infrastructure=infrastructure,
+                        boundary=boundary,
+                        slot=slot,
+                    ):
+                        error = self.assert_v19_error(
+                            v19_combined_wds_drain_invalid_stream(
+                                strategy,
+                                boundary,
+                                slot,
+                                infrastructure=infrastructure,
+                            ),
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+                        )
+                        self.assertIsInstance(error, V19ProjectionError)
+                        fields = dict(
+                            token.split("=", 1)
+                            for token in error.detail.split()
+                        )
+                        self.assertEqual(tuple(fields), expected_names)
+                        self.assertEqual(fields["result"], "infrastructure-invalid")
+                        self.assertEqual(fields["continuity_status"], "1")
+                        self.assertEqual(fields["status"], "disconnected")
+                        self.assertEqual(
+                            fields["malformed"],
+                            str(int(infrastructure == "malformed")),
+                        )
+                        self.assertEqual(fields["drain"], "1")
+                        self.assertEqual(
+                            fields["final_slots_completed"], str(completed)
+                        )
+                        self.assertEqual(fields["final_wds_drains"], str(drains))
+
+        for strategy in NAS_STRATEGIES:
+            canonical = v19_combined_wds_drain_invalid_stream(
+                strategy, "slot-start", 1
+            )
+            self.assert_v19_error(
+                canonical.replace(
+                    b"malformed=0 drain=1",
+                    b"malformed=0 drain=0",
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE,
+            )
+            malformed = v19_combined_wds_drain_invalid_stream(
+                strategy, "slot-start", 1, infrastructure="malformed"
+            )
+            self.assert_v19_error(
+                malformed.replace(
+                    b"malformed=1 drain=0",
+                    b"malformed=0 drain=0",
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE,
+            )
+            wds, invalid = next(
+                (lines[index], lines[index + 1])
+                for lines in (canonical.splitlines(),)
+                for index, line in enumerate(lines[:-1])
+                if line.startswith(
+                    b"ims_wds result=connection-continuity-invalid "
+                )
+            )
+            self.assert_v19_error(
+                canonical.replace(wds + b"\n" + invalid, invalid + b"\n" + wds, 1),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            )
+
+    def test_action_invalid_source_reachability_and_latched_progress_are_exact(self) -> None:
+        expected_names = (
+            "strategy", "slot", "boundary", "reason", "failed_check",
+            "action_window_status", "nas_requests_sent", "nas_responses",
+            "nas_transactions_reserved", "nas_slots_completed",
+            "nas_drain_checkpoints", "nas_indications_consumed",
+            "nas_legacy_registration_one", "nas_next_transaction",
+            "owner_closed", "ims_wds_drains", "imsa_drain_checkpoints",
+            "ims_wds_next_transaction", "imsa_next_transaction",
+        )
+        entry_wds = (
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=nas-auto-register attempt=-1 boundary=entry "
+            b"status=disconnected reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0 drain=0 "
+            b"cause_shape=none basic_end=absent verbose_type=absent "
+            b"verbose_end=absent bearer_age_5s_bucket=13 "
+            b"final_age_3s_bucket=absent"
+        )
+        for strategy, contract in NAS_STRATEGIES.items():
+            accepted = (
+                (
+                    0,
+                    None,
+                    v19_action_invalid_marker(
+                        strategy, slot=-1, boundary="prefix-open",
+                        reason="lookup", failed_check="prefix-open",
+                        owner_closed=0,
+                    ),
+                ),
+                (
+                    0,
+                    None,
+                    v19_action_invalid_marker(
+                        strategy, slot=-1,
+                        boundary="prefix-serving-response",
+                        reason="serving-state",
+                        failed_check="prefix-serving-response", sent=2,
+                        responses=1, transaction=3,
+                    ),
+                ),
+                (
+                    0,
+                    None,
+                    v19_action_invalid_marker(
+                        strategy, slot=-1,
+                        boundary="prefix-serving-response",
+                        reason="serving-state",
+                        failed_check="prefix-serving-response", sent=2,
+                        responses=2, transaction=3,
+                    ),
+                ),
+                (
+                    1,
+                    entry_wds,
+                    v19_action_invalid_marker(
+                        strategy, slot=-1, boundary="entry-wds-drain",
+                        reason="wds-continuity",
+                        failed_check="entry-wds-continuity", status=2,
+                        sent=5, responses=5, transaction=6,
+                        imsa_drains=1,
+                    ),
+                ),
+                (
+                    2,
+                    None,
+                    v19_action_invalid_marker(
+                        strategy, slot=0, boundary="slot-start",
+                        reason="deadline", failed_check="slot-start-deadline",
+                        sent=5, responses=5, transaction=6,
+                        wds_drains=1, imsa_drains=1,
+                    ),
+                ),
+            )
+            for action_records, wds, marker in accepted:
+                with self.subTest(
+                    strategy=strategy,
+                    marker=marker.split(b" failed_check=", 1)[0],
+                ):
+                    error = self.assert_v19_error(
+                        v19_action_invalid_stream(
+                            strategy, marker, action_records=action_records,
+                            entry_wds=wds,
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                    )
+                    self.assertIsInstance(error, V19ProjectionError)
+                    self.assertEqual(
+                        tuple(token.split("=", 1)[0] for token in error.detail.split()),
+                        expected_names,
+                    )
+
+            if contract["send"]:
+                treatment = v19_action_invalid_marker(
+                    strategy, slot=0, boundary="request-window",
+                    reason="transport", failed_check="request-send",
+                    sent=5, responses=5, transaction=6,
+                    wds_drains=1, imsa_drains=1,
+                )
+            else:
+                treatment = v19_action_invalid_marker(
+                    strategy, slot=0, boundary="request-window",
+                    reason="transaction", failed_check="treatment-reserve",
+                    sent=5, responses=5, transaction=6,
+                    wds_drains=1, imsa_drains=1,
+                )
+            self.assertIsInstance(
+                self.assert_v19_error(
+                    v19_action_invalid_stream(
+                        strategy, treatment, action_records=2
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                ),
+                V19ProjectionError,
+            )
+
+            slot_one_base = 5 + contract["action_sent"]
+            common_response = v19_action_invalid_marker(
+                strategy, slot=1, boundary="request-window",
+                reason="serving-state", failed_check="request-response",
+                sent=slot_one_base + 1, responses=slot_one_base,
+                reserved=contract["action_reserved"], completed=1,
+                drains=2, transaction=8, wds_drains=1, imsa_drains=1,
+            )
+            self.assertIsInstance(
+                self.assert_v19_error(
+                    v19_action_invalid_stream(
+                        strategy, common_response, action_records=3
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                ),
+                V19ProjectionError,
+            )
+
+            slot_two_base = slot_one_base + 4
+            impossible_latch = v19_action_invalid_marker(
+                strategy, slot=2, boundary="request-window",
+                reason="transport", failed_check="request-send",
+                sent=slot_two_base, responses=slot_two_base,
+                reserved=contract["action_reserved"], completed=2,
+                drains=4, legacy_one=1, transaction=11,
+                wds_drains=1, imsa_drains=1,
+            )
+            self.assert_v19_error(
+                v19_action_invalid_stream(
+                    strategy, impossible_latch, action_records=4
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+
+            exact_owner_close = v19_action_invalid_marker(
+                strategy, slot=7, boundary="owner-close",
+                reason="transaction", failed_check="owner-close",
+                sent=contract["total_sent"],
+                responses=contract["total_responses"],
+                reserved=contract["action_reserved"], completed=7,
+                drains=15, transaction=31, wds_drains=1, imsa_drains=1,
+            )
+            self.assert_v19_error(
+                v19_action_invalid_stream(
+                    strategy, exact_owner_close, action_records=9
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+            failed_owner_predicate = v19_action_invalid_marker(
+                strategy, slot=7, boundary="owner-close",
+                reason="transaction", failed_check="owner-close",
+                sent=contract["total_sent"] - 1,
+                responses=contract["total_responses"] - 1,
+                reserved=contract["action_reserved"], completed=7,
+                drains=15, transaction=31, wds_drains=1, imsa_drains=1,
+            )
+            self.assertIsInstance(
+                self.assert_v19_error(
+                    v19_action_invalid_stream(
+                        strategy, failed_owner_predicate, action_records=9
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                ),
+                V19ProjectionError,
+            )
+
+    def test_readiness_invalid_joins_prior_slots_and_rejects_unused_combinations(self) -> None:
+        expected_names = (
+            "strategy", "slot", "boundary", "reason", "failed_check",
+            "readiness_status", "slots_completed", "registration_requests",
+            "voice_requests", "response_successes", "registration_ready",
+            "voice_ready_wwan", "imsa_next_transaction",
+        )
+        for strategy in NAS_STRATEGIES:
+            cases = (
+                (0, dict(
+                    slot=0, boundary="registration-request",
+                    reason="transport", failed_check="request-send",
+                    completed=0, registration_requests=0, voice_requests=0,
+                    responses=0, registration_ready=0, voice_ready=0,
+                    transaction=3,
+                )),
+                (0, dict(
+                    slot=0, boundary="registration-request",
+                    reason="peer-mismatch", failed_check="request-window-rx",
+                    completed=0, registration_requests=1, voice_requests=0,
+                    responses=0, registration_ready=0, voice_ready=0,
+                    transaction=4,
+                )),
+                (0, dict(
+                    slot=0, boundary="registration-slot-end",
+                    reason="wire-invalid", failed_check="slot-end-rx",
+                    completed=0, registration_requests=1, voice_requests=0,
+                    responses=1, registration_ready=1, voice_ready=0,
+                    transaction=4,
+                )),
+                (1, dict(
+                    slot=1, boundary="voice-request",
+                    reason="response-shape", failed_check="request-response",
+                    completed=1, registration_requests=1, voice_requests=1,
+                    responses=1, registration_ready=1, voice_ready=0,
+                    transaction=5,
+                )),
+                (2, dict(
+                    slot=2, boundary="terminal", reason="transaction",
+                    failed_check="terminal-transaction", completed=1,
+                    registration_requests=1, voice_requests=1, responses=2,
+                    registration_ready=1, voice_ready=1, transaction=5,
+                )),
+            )
+            for credited, fields in cases:
+                with self.subTest(strategy=strategy, fields=fields):
+                    error = self.assert_v19_error(
+                        v19_readiness_invalid_stream(
+                            strategy,
+                            v19_readiness_invalid_marker(strategy, **fields),
+                            completed_slots=credited,
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+                    )
+                    self.assertIsInstance(error, V19ProjectionError)
+                    self.assertEqual(
+                        tuple(token.split("=", 1)[0] for token in error.detail.split()),
+                        expected_names,
+                    )
+
+            no_prior_slot = v19_readiness_invalid_marker(
+                strategy, slot=1, boundary="voice-request",
+                reason="response-shape", failed_check="request-response",
+                completed=1, registration_requests=1, voice_requests=1,
+                responses=1, registration_ready=1, voice_ready=0,
+                transaction=5,
+            )
+            self.assert_v19_error(
+                v19_readiness_invalid_stream(
+                    strategy, no_prior_slot, completed_slots=0
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER,
+            )
+            self_contradictory_terminal = v19_readiness_invalid_marker(
+                strategy, slot=2, boundary="terminal", reason="transaction",
+                failed_check="terminal-transaction", completed=2,
+                registration_requests=1, voice_requests=1, responses=2,
+                registration_ready=1, voice_ready=1, transaction=5,
+            )
+            self.assert_v19_error(
+                v19_readiness_invalid_stream(
+                    strategy, self_contradictory_terminal, completed_slots=2
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER,
+            )
+
+    def test_action_invalid_indication_credit_matches_each_receive_boundary(self) -> None:
+        counts = (2, 2, 3, 3, 3, 3, 3, 3, 3)
+        semantic_entry_wds = (
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=nas-auto-register attempt=-1 boundary=entry "
+            b"status=disconnected reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0 drain=0 "
+            b"cause_shape=none basic_end=absent verbose_type=absent "
+            b"verbose_end=absent bearer_age_5s_bucket=13 "
+            b"final_age_3s_bucket=absent"
+        )
+        infrastructure_entry_wds = (
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=nas-auto-register attempt=-1 boundary=entry "
+            b"status=connected reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=1 malformed=0 drain=1 "
+            b"cause_shape=none basic_end=absent verbose_type=absent "
+            b"verbose_end=absent bearer_age_5s_bucket=absent "
+            b"final_age_3s_bucket=absent"
+        )
+
+        def assert_case(
+            strategy: str,
+            fields: dict[str, object],
+            records: int,
+            admitted: bool,
+            *,
+            checkpoint_counts: tuple[int, ...] = counts,
+            entry_wds: bytes | None = None,
+        ) -> None:
+            marker = v19_action_invalid_marker(strategy, **fields)
+            error = self.assert_v19_error(
+                v19_action_invalid_stream(
+                    strategy,
+                    marker,
+                    action_records=records,
+                    indication_counts=checkpoint_counts,
+                    entry_wds=entry_wds,
+                ),
+                strategy,
+                (
+                    ErrorCode.NAS_AUTO_REGISTER_INVALID
+                    if admitted
+                    else ErrorCode.NAS_AUTO_REGISTER_ORDER
+                ),
+            )
+            if admitted:
+                self.assertIsInstance(error, V19ProjectionError)
+            else:
+                self.assertNotIsInstance(error, V19ProjectionError)
+
+        for strategy, contract in NAS_STRATEGIES.items():
+            # No NAS receive exists before bind send or its deadline clock.
+            initial_no_receive = (
+                dict(
+                    slot=-1, boundary="prefix-open",
+                    reason="internal-contract", failed_check="internal-contract",
+                    owner_closed=0,
+                ),
+                dict(
+                    slot=-1, boundary="prefix-open", reason="transaction",
+                    failed_check="internal-contract",
+                ),
+                dict(
+                    slot=-1, boundary="prefix-open", reason="lookup",
+                    failed_check="prefix-open", owner_closed=0,
+                ),
+                dict(
+                    slot=-1, boundary="prefix-bind-response", reason="clock",
+                    failed_check="prefix-bind-response",
+                ),
+                dict(
+                    slot=-1, boundary="prefix-bind-response",
+                    reason="transport", failed_check="prefix-bind-send",
+                ),
+            )
+            for fields in initial_no_receive:
+                assert_case(
+                    strategy,
+                    {**fields, "indications": 0},
+                    0,
+                    True,
+                    checkpoint_counts=(0,) * 9,
+                )
+                assert_case(
+                    strategy,
+                    {**fields, "indications": 1},
+                    0,
+                    False,
+                    checkpoint_counts=(0,) * 9,
+                )
+
+            # A response pump may consume indications before failing, and
+            # every later prefix send/clock follows at least one such pump.
+            bind_send = dict(
+                slot=-1, boundary="prefix-bind-response", reason="transport",
+                failed_check="prefix-bind-send", sent=0, responses=0,
+                transaction=1, indications=1,
+            )
+            assert_case(
+                strategy, bind_send, 0, False,
+                checkpoint_counts=(0,) * 9,
+            )
+            bind_response = dict(
+                slot=-1, boundary="prefix-bind-response",
+                reason="response-shape", failed_check="prefix-bind-response",
+                sent=1, responses=0, transaction=2, indications=1,
+            )
+            assert_case(
+                strategy, bind_response, 0, True,
+                checkpoint_counts=(0,) * 9,
+            )
+            for name, prior in (
+                ("serving", 1),
+                ("system", 2),
+                ("signal", 3),
+                ("rf-band", 4),
+            ):
+                prefix_boundary = f"prefix-{name}-response"
+                for reason, check, sent, responses, transaction in (
+                    ("transport", f"prefix-{name}-send", prior, prior,
+                     prior + 1),
+                    ("clock", f"prefix-{name}-response", prior, prior,
+                     prior + 1),
+                    ("response-shape", f"prefix-{name}-response", prior + 1,
+                     prior, prior + 2),
+                ):
+                    assert_case(
+                        strategy,
+                        dict(
+                            slot=-1, boundary=prefix_boundary, reason=reason,
+                            failed_check=check, sent=sent, responses=responses,
+                            transaction=transaction, indications=1,
+                        ),
+                        0,
+                        True,
+                        checkpoint_counts=(0,) * 9,
+                    )
+            assert_case(
+                strategy,
+                dict(
+                    slot=-1, boundary="prefix-rf-band-response",
+                    reason="transaction", failed_check="transaction",
+                    sent=5, responses=5, transaction=6, indications=1,
+                ),
+                0,
+                True,
+                checkpoint_counts=(0,) * 9,
+            )
+            serving_send = dict(
+                slot=-1, boundary="prefix-serving-response",
+                reason="transport", failed_check="prefix-serving-send",
+                sent=1, responses=1, transaction=2, indications=1,
+            )
+            assert_case(
+                strategy, serving_send, 0, True,
+                checkpoint_counts=(0,) * 9,
+            )
+
+            entry = dict(
+                slot=-1, boundary="entry-imsa-drain", reason="imsa-drain",
+                failed_check="entry-imsa-drain", sent=5, responses=5,
+                transaction=6, owner_closed=1,
+            )
+            assert_case(strategy, {**entry, "indications": 2}, 1, True)
+            assert_case(strategy, {**entry, "indications": 3}, 1, False)
+            for fields, wds in (
+                (
+                    dict(
+                        slot=-1, boundary="entry-wds-drain",
+                        reason="wds-continuity",
+                        failed_check="entry-wds-continuity", status=2,
+                        sent=5, responses=5, transaction=6,
+                        imsa_drains=1,
+                    ),
+                    semantic_entry_wds,
+                ),
+                (
+                    dict(
+                        slot=-1, boundary="entry-wds-drain",
+                        reason="wds-drain", failed_check="entry-wds-drain",
+                        sent=5, responses=5, transaction=6,
+                        imsa_drains=1,
+                    ),
+                    infrastructure_entry_wds,
+                ),
+                (
+                    dict(
+                        slot=-1, boundary="origin", reason="clock",
+                        failed_check="origin-clock", sent=5, responses=5,
+                        transaction=6, wds_drains=1, imsa_drains=1,
+                    ),
+                    None,
+                ),
+            ):
+                assert_case(
+                    strategy,
+                    {**fields, "indications": 2},
+                    1,
+                    True,
+                    entry_wds=wds,
+                )
+                assert_case(
+                    strategy,
+                    {**fields, "indications": 3},
+                    1,
+                    False,
+                    entry_wds=wds,
+                )
+
+            treatment_check = (
+                dict(
+                    reason="transport", failed_check="request-send"
+                )
+                if contract["send"]
+                else dict(
+                    reason="transaction", failed_check="treatment-reserve"
+                )
+            )
+            treatment = dict(
+                slot=0, boundary="request-window", sent=5, responses=5,
+                transaction=6, wds_drains=1, imsa_drains=1,
+                **treatment_check,
+            )
+            assert_case(strategy, {**treatment, "indications": 2}, 2, True)
+            assert_case(strategy, {**treatment, "indications": 3}, 2, False)
+            slot_zero_transaction = dict(
+                slot=0, boundary="slot-start", reason="transaction",
+                failed_check="transaction", sent=5, responses=5,
+                transaction=6, wds_drains=1, imsa_drains=1,
+            )
+            assert_case(
+                strategy,
+                {**slot_zero_transaction, "indications": 2},
+                2,
+                True,
+            )
+            assert_case(
+                strategy,
+                {**slot_zero_transaction, "indications": 3},
+                2,
+                False,
+            )
+            if contract["send"]:
+                assert_case(
+                    strategy,
+                    dict(
+                        slot=0, boundary="request-window",
+                        reason="response-shape",
+                        failed_check="request-response", sent=6,
+                        responses=5, transaction=7, wds_drains=1,
+                        imsa_drains=1, indications=3,
+                    ),
+                    2,
+                    True,
+                )
+
+            base_sent = 5 + contract["action_sent"]
+            base = dict(
+                slot=1, sent=base_sent, responses=base_sent,
+                reserved=contract["action_reserved"], completed=1, drains=2,
+                transaction=7, wds_drains=1, imsa_drains=1,
+            )
+            for pre_receive in (
+                dict(
+                    boundary="slot-start", reason="clock",
+                    failed_check="slot-start-clock",
+                ),
+                dict(
+                    boundary="slot-start", reason="deadline",
+                    failed_check="slot-start-deadline",
+                ),
+                dict(
+                    boundary="request-window", reason="transaction",
+                    failed_check="transaction",
+                ),
+                dict(
+                    boundary="request-window", reason="transport",
+                    failed_check="request-send",
+                ),
+            ):
+                fields = {**base, **pre_receive}
+                assert_case(strategy, {**fields, "indications": 3}, 3, True)
+                assert_case(strategy, {**fields, "indications": 4}, 3, False)
+
+            # Once ordinal zero has completed, its response pump may account
+            # for new indications before ordinal one's pre-send failures.
+            after_first = {
+                **base,
+                "boundary": "request-window",
+                "sent": base_sent + 1,
+                "responses": base_sent + 1,
+                "transaction": 8,
+                "indications": 4,
+            }
+            for failed_check, reason in (
+                ("transaction", "transaction"),
+                ("request-send", "transport"),
+            ):
+                assert_case(
+                    strategy,
+                    {
+                        **after_first,
+                        "failed_check": failed_check,
+                        "reason": reason,
+                    },
+                    3,
+                    True,
+                )
+
+            response_failure = {
+                **base,
+                "boundary": "request-window",
+                "reason": "response-shape",
+                "failed_check": "request-response",
+                "sent": base_sent + 1,
+                "transaction": 8,
+                "indications": 4,
+            }
+            assert_case(strategy, response_failure, 3, True)
+            assert_case(
+                strategy,
+                {
+                    **response_failure,
+                    "reason": "indication-cap",
+                    "indications": 63,
+                },
+                3,
+                False,
+            )
+            assert_case(
+                strategy,
+                {
+                    **response_failure,
+                    "reason": "indication-cap",
+                    "indications": 64,
+                },
+                3,
+                True,
+            )
+
+            full_sent = base_sent + 4
+            after_responses = dict(
+                slot=1, sent=full_sent, responses=full_sent,
+                reserved=contract["action_reserved"], completed=1,
+                transaction=11, wds_drains=1, imsa_drains=1, indications=4,
+            )
+            for boundary, reason, check, drains, completed in (
+                ("request-window", "wire-invalid", "request-window-rx", 2, 1),
+                ("rx-cutoff", "wire-invalid", "rx-cutoff-rx", 3, 1),
+                ("slot-end", "deadline", "slot-end-deadline", 4, 1),
+                ("slot-end", "transaction", "transaction", 4, 2),
+            ):
+                assert_case(
+                    strategy,
+                    {
+                        **after_responses,
+                        "boundary": boundary,
+                        "reason": reason,
+                        "failed_check": check,
+                        "drains": drains,
+                        "completed": completed,
+                    },
+                    3,
+                    True,
+                )
+            for boundary, check, drains in (
+                ("request-window", "request-window-deadline", 2),
+                ("rx-cutoff", "rx-cutoff-deadline", 3),
+            ):
+                assert_case(
+                    strategy,
+                    {
+                        **after_responses,
+                        "boundary": boundary,
+                        "reason": "deadline",
+                        "failed_check": check,
+                        "drains": drains,
+                    },
+                    3,
+                    False,
+                )
+
+            cutoff = dict(
+                slot=7, boundary="window-end", reason="wire-invalid",
+                failed_check="window-end-rx", sent=contract["total_sent"],
+                responses=contract["total_responses"],
+                reserved=contract["action_reserved"], completed=7, drains=14,
+                indications=4, transaction=31, wds_drains=1, imsa_drains=1,
+            )
+            assert_case(strategy, cutoff, 9, True)
+            assert_case(
+                strategy, {**cutoff, "indications": 2}, 9, False
+            )
+            for check, reason in (
+                ("window-end-clock", "clock"),
+                ("window-end-deadline", "deadline"),
+            ):
+                assert_case(
+                    strategy,
+                    {**cutoff, "failed_check": check, "reason": reason},
+                    9,
+                    False,
+                )
+            owner = {
+                **cutoff,
+                "boundary": "owner-close",
+                "reason": "transaction",
+                "failed_check": "owner-close",
+                "sent": contract["total_sent"] - 1,
+                "responses": contract["total_responses"] - 1,
+                "drains": 15,
+            }
+            assert_case(strategy, owner, 9, True)
+
+    def test_schedule_cursor_reservation_order_and_latched_state_fail_closed(self) -> None:
+        mutations = (
+            (b"slot_ms=9000", b"slot_ms=9001"),
+            (b"request_window_ms=900", b"request_window_ms=899"),
+            (b"rx_cutoff_ms=1000", b"rx_cutoff_ms=1001"),
+            (b"tail_cutoff_ms=63000", b"tail_cutoff_ms=62999"),
+            (b"horizon_ms=111000", b"horizon_ms=110999"),
+            (b"nas_drain_checkpoints=8", b"nas_drain_checkpoints=9"),
+            (b"nas_next_transaction=19", b"nas_next_transaction=20"),
+            (b"nas_slots_completed=7 nas_drain_checkpoints=15", b"nas_slots_completed=6 nas_drain_checkpoints=15"),
+            (b"owner_closed=1", b"owner_closed=0"),
+        )
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy, legacy_one_from_slot=2)
+            self.assert_v19_error(
+                clean.replace(
+                    (
+                        "nas_auto_register phase=slot "
+                        f"strategy={strategy} slot=2 boundary=slot-end"
+                    ).encode("ascii"),
+                    (
+                        "nas_auto_register phase=slot "
+                        f"strategy={strategy} slot=3 boundary=slot-end"
+                    ).encode("ascii"),
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+            for old, new in mutations:
+                with self.subTest(strategy=strategy, old=old):
+                    self.assert_v19_error(
+                        clean.replace(old, new, 1),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_SHAPE
+                        if old in {
+                            b"slot_ms=9000", b"request_window_ms=900",
+                            b"rx_cutoff_ms=1000", b"tail_cutoff_ms=63000",
+                            b"horizon_ms=111000", b"owner_closed=1",
+                        }
+                        else (
+                            ErrorCode.NAS_AUTO_REGISTER_ORDER
+                            if old.startswith(b"nas_auto_register phase=slot")
+                            else ErrorCode.NAS_AUTO_REGISTER_SHAPE
+                        ),
+                    )
+            if strategy == "send-nas-auto-register-once":
+                axis_mutations = (
+                    (
+                        b"nas_auto_register phase=slot strategy=send-nas-auto-register-once slot=0 boundary=slot-end request_sent=1",
+                        b"nas_auto_register phase=slot strategy=send-nas-auto-register-once slot=0 boundary=slot-end request_sent=0",
+                    ),
+                    (b"response_successes=1 transaction_reserved=0", b"response_successes=0 transaction_reserved=1"),
+                )
+            else:
+                axis_mutations = (
+                    (
+                        b"nas_auto_register phase=slot strategy=omit-nas-auto-register slot=0 boundary=slot-end request_sent=0",
+                        b"nas_auto_register phase=slot strategy=omit-nas-auto-register slot=0 boundary=slot-end request_sent=1",
+                    ),
+                    (b"response_successes=0 transaction_reserved=1", b"response_successes=1 transaction_reserved=0"),
+                )
+            for old, new in axis_mutations:
+                with self.subTest(strategy=strategy, axis=old):
+                    self.assert_v19_error(
+                        clean.replace(old, new, 1), strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+            self.assert_v19_error(
+                clean.replace(
+                    (
+                        "slot=3 boundary=slot-end request_sent=4 "
+                        "response_successes=4 transaction_reserved=0 "
+                        "nas_legacy_registration_one=1"
+                    ).encode("ascii"),
+                    (
+                        "slot=3 boundary=slot-end request_sent=4 "
+                        "response_successes=4 transaction_reserved=0 "
+                        "nas_legacy_registration_one=0"
+                    ).encode("ascii"),
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+
+    def test_continuity_result_is_derived_and_readiness_is_post_survival_only(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            target = v19_stream(strategy, result="target-disconnected", boundary="final-entry", slot=0)
+            self.assert_v19_error(
+                target.replace(b"result=target-disconnected", b"result=non-target", 1),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE,
+            )
+            survival = v19_stream(strategy)
+            readiness = next(
+                line for line in survival.splitlines()
+                if line.startswith(b"nas_auto_register_readiness phase=slot ")
+            )
+            self.assert_v19_error(
+                target.replace(
+                    b"qmi_cellular_done ", readiness + b"\nqmi_cellular_done ", 1
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER,
+            )
+            self.assert_v19_error(
+                survival.replace(
+                    b"slot=1 boundary=slot-end query=voice",
+                    b"slot=1 boundary=slot-end query=registration",
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER,
+            )
+            self.assert_v19_error(
+                survival.replace(
+                    b"slot=1 boundary=slot-end query=voice response_success=1 registration_ready=1",
+                    b"slot=1 boundary=slot-end query=voice response_success=1 registration_ready=0",
+                    1,
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER,
+            )
+
+    def test_done_status_joins_mixed_schema_and_exact_line_endings(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy)
+            for old, new, code in (
+                (b"nas_action_status=0", b"nas_action_status=1", ErrorCode.CELLULAR_DONE_SHAPE),
+                (b"nas_continuity_status=0", b"nas_continuity_status=2", ErrorCode.CELLULAR_DONE_SHAPE),
+                (b"nas_readiness_status=0", b"nas_readiness_status=2", ErrorCode.CELLULAR_DONE_SHAPE),
+            ):
+                with self.subTest(strategy=strategy, join=old):
+                    self.assert_v19_error(clean.replace(old, new, 1), strategy, code)
+            mixed = clean.replace(
+                v19_action_lines(strategy)[0] + b"\n",
+                b"legacy_nas_terminal phase=serving outcome=success attempts=7 "
+                b"nas_serving_observation=0 nas_legacy_registration_one=0\n",
+                1,
+            )
+            self.assert_v19_error(mixed, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            crlf = clean.replace(b"\n", b"\r\n")
+            self.assertEqual(
+                reduced_v19(crlf, strategy)["nas_auto_register_cutoff"], 1
+            )
+            self.assert_v19_error(
+                clean.rstrip(b"\n"), strategy, ErrorCode.INPUT_LINE_BOUND
+            )
+            self.assert_v19_error(
+                clean.replace(b"\n", b"\r\r\n", 1),
+                strategy,
+                ErrorCode.INPUT_LINE_BOUND,
+            )
+
+    def test_public_failure_partition_pre_receipt_and_private_adapter_seal(self) -> None:
+        self.assertEqual(
+            {code.value for code in PUBLIC_V19_CODE_ONLY_ERROR_CODES},
+            {
+                "input_bytes_bound", "input_line_bound",
+                "experiment_contract", "final_observation_strategy_contract",
+                "nas_primary_projection_invalid", "nas_auto_register_shape",
+                "nas_auto_register_order", "nas_auto_register_continuity_shape",
+                "nas_auto_register_continuity_order",
+                "nas_auto_register_readiness_shape",
+                "nas_auto_register_readiness_order", "imsa_pre_window_shape",
+                "imsa_pre_window_order", "cellular_done_shape",
+                "call_done_shape", "io", "internal",
+            },
+        )
+        self.assertEqual(
+            {code.value for code in PUBLIC_V19_STRUCTURED_ERROR_CODES},
+            {
+                "imsa_pre_window_invalid", "nas_auto_register_invalid",
+                "nas_auto_register_continuity_invalid",
+                "nas_auto_register_readiness_invalid",
+            },
+        )
+        self.assertTrue(
+            PUBLIC_V19_CODE_ONLY_ERROR_CODES.isdisjoint(
+                PUBLIC_V19_STRUCTURED_ERROR_CODES
+            )
+        )
+
+        marker = v17_pre_invalid(
+            QUIET_PRE_STRATEGY,
+            -1,
+            "entry",
+            "internal-contract",
+            "internal-contract",
+            (0, 0, 0, 0, 0, 0, 0, 3),
+        )
+        source = SOLE_THROUGH_POST_DFS + marker + b"\n"
+        expected_pre_names = (
+            "strategy", "slot", "boundary", "reason", "failed_check",
+            "pre_window_status", "slots_completed", "imsa_drain_checkpoints",
+            "ims_wds_drains", "imsa_registration_requests",
+            "imsa_response_successes", "imsa_registration_present",
+            "imsa_registration_nonzero", "imsa_next_transaction",
+            "ims_wds_next_transaction",
+        )
+        for strategy in NAS_STRATEGIES:
+            error = self.assert_v19_error(
+                source, strategy, ErrorCode.IMSA_PRE_WINDOW_INVALID
+            )
+            self.assertIsInstance(error, PreWindowError)
+            self.assertEqual(
+                tuple(token.split("=", 1)[0] for token in error.detail.split()),
+                expected_pre_names,
+            )
+            self.assertNotIn("pre_strategy=", error.detail)
+            self.assertNotIn("legacy_nas_attempts=", error.detail)
+
+            malformed = source.replace(
+                b"pre_window_status=1", b"pre_window_status=9", 1
+            )
+            malformed_result = subprocess.run(
+                [
+                    sys.executable, "-I", "-S", str(REDUCER),
+                    V19_EXPERIMENT, strategy, V19_HOST_REDUCTION_CONTRACT,
+                ],
+                input=malformed,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(malformed_result.returncode, 1)
+            self.assertEqual(malformed_result.stdout, b"")
+            self.assertEqual(
+                malformed_result.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_pre_window_shape\n",
+            )
+
+            historical = (
+                b"ims_wds result=passive-connect-invalid "
+                b"experiment=passive-connected phase=passive-connect "
+                b"boundary=before-start reason=owner-setup wait_started=0 "
+                b"status=none seen=0 reconfiguration=0 wrong_family=0 "
+                b"recovered=0 current_connected=0 malformed=0 "
+                b"cause_shape=none basic_end=absent verbose_type=absent "
+                b"verbose_end=absent bearer_age_5s_bucket=absent\n"
+            )
+            sealed = v19_stream(strategy).replace(
+                b"qmi_cellular_mode ", historical + b"qmi_cellular_mode ", 1
+            )
+            sealed_error = self.assert_v19_error(
+                sealed, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            self.assertNotIsInstance(sealed_error, PassiveConnectError)
+
+    def test_public_and_cli_reject_v18_and_emit_no_private_input(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            source = v19_stream(strategy)
+            success = subprocess.run(
+                [
+                    sys.executable, "-I", "-S", str(REDUCER), V19_EXPERIMENT,
+                    strategy, V19_HOST_REDUCTION_CONTRACT,
+                ],
+                input=source,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(success.returncode, 0, success.stderr)
+            self.assertEqual(success.stderr, b"")
+            self.assertEqual(
+                success.stdout,
+                reduce_v19_stream(
+                    BytesIO(source), V19_EXPERIMENT, strategy,
+                    V19_HOST_REDUCTION_CONTRACT,
+                ),
+            )
+        private = b"private subscriber=2025550123 qmi_error=secret\n"
+        old = subprocess.run(
+            [
+                sys.executable, "-I", "-S", str(REDUCER),
+                FINAL_OBSERVATION_EXPERIMENT, QUIET_PRE_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            ],
+            input=private + v17_stream(QUIET_PRE_STRATEGY),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(old.returncode, 1)
+        self.assertEqual(old.stdout, b"")
+        self.assertEqual(
+            old.stderr,
+            b"native IMS diagnostic reduction failed code=experiment_contract\n",
+        )
+        self.assertNotIn(b"2025550123", old.stderr)
+        self.assertNotIn(b"secret", old.stderr)
 
 
 if __name__ == "__main__":

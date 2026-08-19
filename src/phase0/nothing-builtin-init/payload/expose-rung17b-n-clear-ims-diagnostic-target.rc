@@ -4,12 +4,13 @@
 # EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY, an invalid dial literal, and an
 # early structural return before the sole Voice Dial request. It exists only
 # to test the full retained DSD/rebind bootstrap, the sole post-DFS IMS-owner
-# Settings read/link, and one exact sixty-slot absolute pre-window arm before
-# the common quiet final window. Both arms forbid the reverse-filter owner;
-# only the pre-window IMSA registration-query package differs.
+# Settings read/link, the fixed sixty-slot quiet PRE, and one exact late-NAS
+# package arm before the common quiet final window. Both arms forbid the
+# reverse-filter owner; only transaction 6's automatic-register package is
+# sent or reserved locally, while transactions 7 through 30 remain common.
 #
-# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — the matched
-# unattended arms isolate the pre-window package and never authorize a call.
+# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — the
+# matched unattended arms isolate the NAS package and never authorize a call.
 
 optional:log begin rung17b n-clear ims bootstrap diagnostic no-dial
 optional:mount-debugfs debugfs /sys/kernel/debug

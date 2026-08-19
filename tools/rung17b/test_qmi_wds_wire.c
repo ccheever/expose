@@ -16,6 +16,13 @@ static void put_le16(uint8_t *value, uint16_t number) {
     value[1] = (uint8_t)(number >> 8);
 }
 
+static void put_le32(uint8_t *value, uint32_t number) {
+    value[0] = (uint8_t)(number & 0xffu);
+    value[1] = (uint8_t)((number >> 8) & 0xffu);
+    value[2] = (uint8_t)((number >> 16) & 0xffu);
+    value[3] = (uint8_t)(number >> 24);
+}
+
 static int append_tlv(uint8_t *packet, size_t capacity, size_t *length,
         uint8_t type, const uint8_t *value, uint16_t value_length) {
     size_t next_length;
@@ -65,6 +72,20 @@ static int begin_imsa_pre_response(uint8_t *packet, size_t capacity,
     put_le16(status + 2u, error);
     return append_tlv(packet, capacity, length, 0x02u, status,
         (uint16_t)sizeof(status));
+}
+
+static int begin_qmi_success_response(uint8_t *packet, size_t capacity,
+        size_t *length, uint16_t transaction, uint16_t message) {
+    static const uint8_t success[] = { 0x00, 0x00, 0x00, 0x00 };
+
+    if (packet == NULL || length == NULL || capacity < 14u) return -1;
+    memset(packet, 0, capacity);
+    packet[0] = 0x02u;
+    put_le16(packet + 1u, transaction);
+    put_le16(packet + 3u, message);
+    *length = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    return append_tlv(packet, capacity, length, 0x02u, success,
+        (uint16_t)sizeof(success));
 }
 
 static int nas_terminal_matrix_expected(
@@ -2143,6 +2164,576 @@ static int test_ipv4_settings(void) {
     return 0;
 }
 
+static int test_nas_auto_register_package(void) {
+    static const char *const boundary_names[] = {
+        "prefix-open", "prefix-bind-response", "prefix-serving-response",
+        "prefix-system-response", "prefix-signal-response",
+        "prefix-rf-band-response", "entry-imsa-drain", "entry-wds-drain",
+        "origin", "slot-start", "request-window", "rx-cutoff",
+        "slot-end", "window-end", "owner-close",
+    };
+    static const char *const reason_names[] = {
+        "internal-contract", "lookup", "transport", "response-status",
+        "response-shape", "serving-state", "imsa-drain", "wds-drain",
+        "wds-continuity", "clock", "deadline", "unexpected-response",
+        "unexpected-packet-type", "peer-mismatch", "packet-oversize",
+        "wire-invalid", "indication-cap", "transaction", "owner-close",
+    };
+    static const char *const check_names[] = {
+        "internal-contract", "prefix-open", "prefix-bind-send",
+        "prefix-bind-response", "prefix-serving-send",
+        "prefix-serving-response", "prefix-system-send",
+        "prefix-system-response", "prefix-signal-send",
+        "prefix-signal-response", "prefix-rf-band-send",
+        "prefix-rf-band-response", "entry-imsa-drain", "entry-wds-drain",
+        "entry-wds-continuity", "origin-clock", "slot-start-clock",
+        "slot-start-deadline", "treatment-reserve", "request-send",
+        "request-response", "request-window-rx", "request-window-deadline",
+        "rx-cutoff-rx", "rx-cutoff-deadline", "slot-end-deadline",
+        "transaction", "window-end-clock", "window-end-deadline",
+        "window-end-rx", "owner-close",
+    };
+    static const char *const readiness_boundary_names[] = {
+        "entry", "registration-request", "registration-slot-end",
+        "voice-request", "voice-slot-end", "terminal",
+    };
+    static const char *const readiness_reason_names[] = {
+        "internal-contract", "clock", "deadline", "transport",
+        "peer-mismatch", "packet-oversize", "wire-invalid",
+        "unexpected-response", "unexpected-packet-type",
+        "unexpected-indication", "indication-cap", "response-status",
+        "response-shape", "transaction",
+    };
+    static const char *const readiness_check_names[] = {
+        "internal-contract", "entry-transaction", "origin-clock",
+        "slot-start-deadline", "request-send", "request-response",
+        "request-window-rx", "slot-end-rx", "slot-end-deadline",
+        "terminal-transaction",
+    };
+    static const uint16_t prefix_messages[] = {
+        EXPOSE_QMI_NAS_BIND_SUBSCRIPTION,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO,
+        EXPOSE_QMI_NAS_GET_SIGNAL_INFO,
+        EXPOSE_QMI_NAS_GET_RF_BAND_INFO,
+    };
+    static const uint16_t common_messages[] = {
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO,
+        EXPOSE_QMI_NAS_GET_SIGNAL_INFO,
+        EXPOSE_QMI_NAS_GET_RF_BAND_INFO,
+    };
+    static const uint8_t exact_tlv[] = { 0x01u, 0x01u, 0x00u, 0x01u };
+    struct expose_qmi_nas_auto_register_progress progress;
+    struct expose_qmi_nas_auto_register_progress changed;
+    struct expose_qmi_wds_connected_observation continuity = { 0 };
+    uint8_t packet[128];
+    uint8_t serving[] = { 0u, 0u, 0u, 0u, 0u };
+    uint8_t value[4];
+    uint8_t technology[4];
+    size_t packet_length;
+    size_t index;
+    unsigned int strategy;
+    unsigned int slot;
+    unsigned int ordinal;
+    uint16_t transaction;
+    uint16_t message;
+    uint32_t offset;
+    unsigned int ready;
+
+    CHECK(EXPOSE_QMI_NAS_INITIATE_NETWORK_REGISTER == 0x0022u);
+    CHECK(EXPOSE_QMI_NAS_GET_SERVING_SYSTEM == 0x0024u);
+    CHECK(EXPOSE_QMI_NAS_GET_RF_BAND_INFO == 0x0031u);
+    CHECK(EXPOSE_QMI_NAS_BIND_SUBSCRIPTION == 0x0045u);
+    CHECK(EXPOSE_QMI_NAS_GET_SYSTEM_INFO == 0x004du);
+    CHECK(EXPOSE_QMI_NAS_GET_SIGNAL_INFO == 0x004fu);
+    CHECK(EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS == 7u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SLOT_MS == 9000u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_REQUEST_WINDOW_MS == 900u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RX_CUTOFF_MS == 1000u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_TAIL_CUTOFF_MS == 63000u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_HORIZON_MS == 111000u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP == 64u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_DRAIN_CHECKPOINTS == 15u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RECEIVE_CAP == 64u);
+    CHECK(EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION == 6u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_FIRST_TRANSACTION == 7u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_FINAL_TRANSACTION == 31u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_PREFIX_REQUESTS == 5u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_SLOTS == 6u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_REQUESTS_PER_SLOT == 4u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_REQUESTS == 24u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_TOTAL_REQUESTS == 30u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT_TOTAL_REQUESTS == 29u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS == 2u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOT_MS == 1000u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_REQUEST_WINDOW_MS == 900u &&
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_FINAL_TRANSACTION == 5u);
+
+    CHECK(strcmp(expose_qmi_nas_auto_register_strategy_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE),
+        "send-nas-auto-register-once") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_strategy_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_OMIT),
+        "omit-nas-auto-register") == 0);
+    CHECK(expose_qmi_nas_auto_register_strategy_name(
+        (enum expose_qmi_nas_auto_register_strategy)-1) == NULL);
+    CHECK(expose_qmi_nas_auto_register_strategy_name(
+        (enum expose_qmi_nas_auto_register_strategy)2) == NULL);
+    for (index = 0u; index < sizeof(boundary_names) /
+            sizeof(boundary_names[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_auto_register_boundary_name(
+            (enum expose_qmi_nas_auto_register_boundary)index),
+            boundary_names[index]) == 0);
+    CHECK(expose_qmi_nas_auto_register_boundary_name(
+        (enum expose_qmi_nas_auto_register_boundary)-1) == NULL);
+    CHECK(expose_qmi_nas_auto_register_boundary_name(
+        (enum expose_qmi_nas_auto_register_boundary)
+            (sizeof(boundary_names) / sizeof(boundary_names[0]))) == NULL);
+    for (index = 0u; index < sizeof(reason_names) /
+            sizeof(reason_names[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_auto_register_invalid_reason_name(
+            (enum expose_qmi_nas_auto_register_invalid_reason)index),
+            reason_names[index]) == 0);
+    CHECK(expose_qmi_nas_auto_register_invalid_reason_name(
+        (enum expose_qmi_nas_auto_register_invalid_reason)-1) == NULL);
+    CHECK(expose_qmi_nas_auto_register_invalid_reason_name(
+        (enum expose_qmi_nas_auto_register_invalid_reason)
+            (sizeof(reason_names) / sizeof(reason_names[0]))) == NULL);
+    for (index = 0u; index < sizeof(check_names) /
+            sizeof(check_names[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_auto_register_failed_check_name(
+            (enum expose_qmi_nas_auto_register_failed_check)index),
+            check_names[index]) == 0);
+    CHECK(expose_qmi_nas_auto_register_failed_check_name(
+        (enum expose_qmi_nas_auto_register_failed_check)-1) == NULL);
+    CHECK(expose_qmi_nas_auto_register_failed_check_name(
+        (enum expose_qmi_nas_auto_register_failed_check)
+            (sizeof(check_names) / sizeof(check_names[0]))) == NULL);
+
+    for (slot = 0u; slot <= EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
+        CHECK(expose_qmi_nas_auto_register_offset_ms(slot, 0u, &offset) == 0);
+        CHECK(offset == slot * EXPOSE_QMI_NAS_AUTO_REGISTER_SLOT_MS);
+        if (slot < EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS) {
+            CHECK(expose_qmi_nas_auto_register_offset_ms(slot, 900u,
+                &offset) == 0);
+            CHECK(offset == slot * 9000u + 900u);
+            CHECK(expose_qmi_nas_auto_register_offset_ms(slot, 1000u,
+                &offset) == 0);
+            CHECK(offset == slot * 9000u + 1000u);
+        } else {
+            CHECK(expose_qmi_nas_auto_register_offset_ms(slot, 1u,
+                &offset) != 0);
+        }
+    }
+    CHECK(expose_qmi_nas_auto_register_offset_ms(8u, 0u, &offset) != 0);
+    CHECK(expose_qmi_nas_auto_register_offset_ms(0u, 9001u, &offset) != 0);
+    CHECK(expose_qmi_nas_auto_register_offset_ms(0u, 0u, NULL) != 0);
+
+    for (ordinal = 0u; ordinal <
+            EXPOSE_QMI_NAS_AUTO_REGISTER_PREFIX_REQUESTS; ordinal++) {
+        CHECK(expose_qmi_nas_auto_register_prefix_request(ordinal,
+            &transaction, &message) == 0);
+        CHECK(transaction == ordinal + 1u &&
+            message == prefix_messages[ordinal]);
+    }
+    CHECK(expose_qmi_nas_auto_register_prefix_request(5u, &transaction,
+        &message) != 0);
+    CHECK(expose_qmi_nas_auto_register_prefix_request(0u, NULL,
+        &message) != 0);
+    transaction = EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_FIRST_TRANSACTION;
+    for (slot = 1u; slot < EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
+        for (ordinal = 0u; ordinal <
+                EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_REQUESTS_PER_SLOT;
+                ordinal++) {
+            uint16_t expected_transaction = transaction++;
+
+            CHECK(expose_qmi_nas_auto_register_common_request(slot, ordinal,
+                &transaction, &message) == 0);
+            CHECK(transaction == expected_transaction &&
+                message == common_messages[ordinal]);
+            transaction = (uint16_t)(expected_transaction + 1u);
+        }
+    }
+    CHECK(transaction == EXPOSE_QMI_NAS_AUTO_REGISTER_FINAL_TRANSACTION);
+    CHECK(expose_qmi_nas_auto_register_common_request(0u, 0u, &transaction,
+        &message) != 0);
+    CHECK(expose_qmi_nas_auto_register_common_request(7u, 0u, &transaction,
+        &message) != 0);
+    CHECK(expose_qmi_nas_auto_register_common_request(1u, 4u, &transaction,
+        &message) != 0);
+
+    CHECK(expose_qmi_nas_auto_register_tlv_is_exact(exact_tlv,
+        sizeof(exact_tlv)));
+    for (index = 0u; index < sizeof(exact_tlv); index++) {
+        uint8_t changed_tlv[sizeof(exact_tlv)];
+
+        memcpy(changed_tlv, exact_tlv, sizeof(changed_tlv));
+        changed_tlv[index] ^= 1u;
+        CHECK(!expose_qmi_nas_auto_register_tlv_is_exact(changed_tlv,
+            sizeof(changed_tlv)));
+    }
+    CHECK(!expose_qmi_nas_auto_register_tlv_is_exact(NULL,
+        sizeof(exact_tlv)));
+    CHECK(!expose_qmi_nas_auto_register_tlv_is_exact(exact_tlv, 3u));
+    CHECK(expose_qmi_nas_auto_register_datagram_complete(11u, 11));
+    CHECK(!expose_qmi_nas_auto_register_datagram_complete(11u, 10));
+    CHECK(!expose_qmi_nas_auto_register_datagram_complete(11u, -1));
+
+    for (strategy = 0u; strategy <= 1u; strategy++) {
+        for (slot = 0u; slot <= EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS; slot++) {
+            enum expose_qmi_nas_auto_register_strategy strategy_value =
+                (enum expose_qmi_nas_auto_register_strategy)strategy;
+            unsigned int treatment = slot != 0u;
+            unsigned int expected_sent = 5u +
+                (treatment && strategy == 0u) +
+                (treatment ? (slot - 1u) * 4u : 0u);
+            unsigned int expected_reserved =
+                treatment && strategy == 1u;
+            uint16_t expected_next = slot == 0u ? 6u :
+                (uint16_t)(7u + (slot - 1u) * 4u);
+
+            CHECK(expose_qmi_nas_auto_register_expected_progress(
+                strategy_value, slot, 0u, &progress) == 0);
+            CHECK(progress.nas_requests_sent == expected_sent &&
+                progress.nas_responses == expected_sent &&
+                progress.nas_transactions_reserved == expected_reserved &&
+                progress.nas_slots_completed == slot &&
+                progress.nas_drain_checkpoints == slot * 2u &&
+                progress.nas_next_transaction == expected_next &&
+                progress.owner_closed == 0u &&
+                expose_qmi_nas_auto_register_progress_is_exact(
+                    strategy_value, 0u, &progress));
+            changed = progress;
+            changed.nas_requests_sent++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.nas_responses++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.nas_drain_checkpoints++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.nas_transactions_reserved ^= 1u;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.owner_closed ^= 1u;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.ims_wds_drains++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.imsa_drain_checkpoints++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.nas_next_transaction++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.ims_wds_next_transaction++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.imsa_next_transaction++;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.nas_indications_consumed = 64u;
+            CHECK(expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed.nas_indications_consumed = 65u;
+            CHECK(!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed));
+            changed = progress;
+            changed.nas_legacy_registration_one = 1u;
+            CHECK(!!expose_qmi_nas_auto_register_progress_is_exact(
+                strategy_value, 0u, &changed) == (slot > 1u));
+        }
+        CHECK(expose_qmi_nas_auto_register_expected_progress(
+            (enum expose_qmi_nas_auto_register_strategy)strategy, 7u, 1u,
+            &progress) == 0);
+        CHECK(progress.nas_requests_sent == (strategy == 0u ? 30u : 29u) &&
+            progress.nas_responses == progress.nas_requests_sent &&
+            progress.nas_transactions_reserved == (strategy == 1u) &&
+            progress.nas_drain_checkpoints == 15u &&
+            progress.nas_next_transaction == 31u &&
+            progress.owner_closed == 1u &&
+            expose_qmi_nas_auto_register_progress_is_exact(
+                (enum expose_qmi_nas_auto_register_strategy)strategy, 1u,
+                &progress));
+    }
+    CHECK(expose_qmi_nas_auto_register_expected_progress(
+        (enum expose_qmi_nas_auto_register_strategy)2, 0u, 0u,
+        &progress) != 0);
+    CHECK(expose_qmi_nas_auto_register_expected_progress(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE, 8u, 0u, &progress) != 0);
+    CHECK(expose_qmi_nas_auto_register_expected_progress(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE, 6u, 1u, &progress) != 0);
+
+    continuity.current_connected = 1u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED);
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        1u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED);
+    continuity.failed = 1;
+    continuity.transition_seen = 1u;
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED;
+    continuity.current_connected = 0u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED);
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        1u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED);
+    CHECK(strcmp(expose_qmi_nas_auto_register_continuity_result_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED),
+        "target-disconnected") == 0);
+    changed = progress; /* Keep a differently typed live object out of UB. */
+    (void)changed;
+    continuity.reconfiguration_seen = 1u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.reconfiguration_seen = 0u;
+    continuity.wrong_family_seen = 1u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.wrong_family_seen = 0u;
+    continuity.recovered_after_transition = 1u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.recovered_after_transition = 0u;
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_SUSPENDED;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_AUTHENTICATING;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_UNKNOWN;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_RESERVED;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_MIXED;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) == EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET);
+    continuity.transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED;
+    continuity.malformed_seen = 1u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 0u,
+        0u) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_INFRASTRUCTURE_INVALID);
+    continuity.malformed_seen = 0u;
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(&continuity, 1u,
+        0u) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_INFRASTRUCTURE_INVALID);
+    CHECK(expose_qmi_nas_auto_register_continuity_classify(NULL, 0u, 0u) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_INFRASTRUCTURE_INVALID);
+    CHECK(strcmp(expose_qmi_nas_auto_register_continuity_result_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED), "survived") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_continuity_result_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET),
+        "non-target") == 0);
+    CHECK(expose_qmi_nas_auto_register_continuity_result_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED) == NULL);
+
+    CHECK(expose_qmi_nas_auto_register_final_progress_valid(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY, 0u, 0u));
+    for (slot = 0u; slot < EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS; slot++)
+        CHECK(expose_qmi_nas_auto_register_final_progress_valid(
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START, slot,
+            slot * 2u));
+    for (slot = 0u; slot < EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS; slot++)
+        CHECK(expose_qmi_nas_auto_register_final_progress_valid(
+            EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS,
+            slot, slot * 2u + 1u));
+    CHECK(expose_qmi_nas_auto_register_final_progress_valid(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END, 16u, 32u));
+    CHECK(!expose_qmi_nas_auto_register_final_progress_valid(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY, 0u, 1u));
+    CHECK(!expose_qmi_nas_auto_register_final_progress_valid(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_START, 16u, 32u));
+    CHECK(!expose_qmi_nas_auto_register_final_progress_valid(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_SLOT_POST_SUBSLOTS, 16u,
+        33u));
+    CHECK(!expose_qmi_nas_auto_register_final_progress_valid(
+        (enum expose_qmi_wds_final_observation_boundary)-1, 0u, 0u));
+    CHECK(strcmp(expose_qmi_nas_auto_register_final_boundary_name(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY), "final-entry") == 0);
+    CHECK(strcmp(expose_qmi_nas_auto_register_final_boundary_name(
+        EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_WINDOW_END),
+        "final-cutoff") == 0);
+
+    for (index = 0u; index < sizeof(readiness_boundary_names) /
+            sizeof(readiness_boundary_names[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_auto_register_readiness_boundary_name(
+            (enum expose_qmi_nas_auto_register_readiness_boundary)index),
+            readiness_boundary_names[index]) == 0);
+    for (index = 0u; index < sizeof(readiness_reason_names) /
+            sizeof(readiness_reason_names[0]); index++)
+        CHECK(strcmp(
+            expose_qmi_nas_auto_register_readiness_invalid_reason_name(
+                (enum expose_qmi_nas_auto_register_readiness_invalid_reason)
+                    index), readiness_reason_names[index]) == 0);
+    for (index = 0u; index < sizeof(readiness_check_names) /
+            sizeof(readiness_check_names[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_auto_register_readiness_failed_check_name(
+            (enum expose_qmi_nas_auto_register_readiness_failed_check)index),
+            readiness_check_names[index]) == 0);
+
+    for (index = 0u; index <= 4u; index++) {
+        CHECK(begin_qmi_success_response(packet, sizeof(packet),
+            &packet_length, 2u, EXPOSE_QMI_NAS_GET_SERVING_SYSTEM) == 0);
+        serving[0] = (uint8_t)index;
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+            serving, (uint16_t)sizeof(serving)) == 0);
+        CHECK(expose_qmi_nas_auto_register_response(packet, packet_length,
+            2u, EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 1u, &serving[0]) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SUCCESS);
+        CHECK(serving[0] == index);
+    }
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        2u, EXPOSE_QMI_NAS_GET_SERVING_SYSTEM) == 0);
+    serving[0] = 5u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u, serving,
+        (uint16_t)sizeof(serving)) == 0);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 2u,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 1u, &serving[0]) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_ENUM);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        2u, EXPOSE_QMI_NAS_GET_SERVING_SYSTEM) == 0);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 2u,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 1u, &serving[0]) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_MISSING);
+    serving[0] = 0u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u, serving,
+        4u) == 0);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 2u,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 1u, &serving[0]) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_MALFORMED);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        2u, EXPOSE_QMI_NAS_GET_SERVING_SYSTEM) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u, serving,
+        (uint16_t)sizeof(serving)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u, serving,
+        (uint16_t)sizeof(serving)) == 0);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 2u,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 1u, &serving[0]) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SERVING_DUPLICATE);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 2u,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 1u, NULL) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_WIRE);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 2u,
+        EXPOSE_QMI_NAS_GET_SERVING_SYSTEM, 2u, &serving[0]) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_WIRE);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        3u, EXPOSE_QMI_NAS_GET_SYSTEM_INFO) == 0);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 3u,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO, 0u, NULL) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_SUCCESS);
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 4u,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO, 0u, NULL) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_WIRE);
+    packet[10] = 1u;
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 3u,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO, 0u, NULL) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_STATUS);
+    packet[10] = 0u;
+    packet[7] = 0x7fu;
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 3u,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO, 0u, NULL) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_WIRE);
+    packet[0] = 4u;
+    CHECK(expose_qmi_nas_auto_register_response(packet, packet_length, 3u,
+        EXPOSE_QMI_NAS_GET_SYSTEM_INFO, 0u, NULL) ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESPONSE_WIRE);
+
+    for (index = 0u; index < 2u; index++) {
+        uint16_t readiness_message = index == 0u ?
+            EXPOSE_QMI_IMSA_REGISTRATION_REQUEST_MESSAGE :
+            EXPOSE_QMI_IMSA_VOICE_REQUEST_MESSAGE;
+        uint8_t readiness_type = index == 0u ? 0x12u : 0x11u;
+        unsigned int value_number;
+        unsigned int technology_number;
+
+        for (value_number = 0u; value_number <= 3u; value_number++) {
+            for (technology_number = 0u; technology_number <= 2u;
+                    technology_number++) {
+                put_le32(value, value_number);
+                put_le32(technology, technology_number);
+                CHECK(begin_qmi_success_response(packet, sizeof(packet),
+                    &packet_length, (uint16_t)(3u + index),
+                    readiness_message) == 0);
+                CHECK(append_tlv(packet, sizeof(packet), &packet_length,
+                    readiness_type, value, sizeof(value)) == 0);
+                CHECK(append_tlv(packet, sizeof(packet), &packet_length,
+                    0x14u, technology, sizeof(technology)) == 0);
+                ready = 9u;
+                CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+                    packet_length, (uint16_t)(3u + index), readiness_message,
+                    readiness_type, &ready) ==
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_SUCCESS);
+                CHECK(ready ==
+                    (value_number == 2u && technology_number == 1u));
+            }
+        }
+        CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+            packet_length, (uint16_t)(4u + index), readiness_message,
+            readiness_type, &ready) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_WIRE);
+        CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+            packet_length, (uint16_t)(3u + index), readiness_message,
+            index == 0u ? 0x11u : 0x12u, &ready) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_WIRE);
+        CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+            packet_length, (uint16_t)(3u + index), readiness_message,
+            readiness_type, NULL) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_WIRE);
+
+        CHECK(begin_qmi_success_response(packet, sizeof(packet),
+            &packet_length, (uint16_t)(3u + index), readiness_message) == 0);
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length,
+            readiness_type, value, sizeof(value)) == 0);
+        CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+            packet_length, (uint16_t)(3u + index), readiness_message,
+            readiness_type, &ready) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_MISSING);
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u,
+            technology, sizeof(technology)) == 0);
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length,
+            readiness_type, value, sizeof(value)) == 0);
+        CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+            packet_length, (uint16_t)(3u + index), readiness_message,
+            readiness_type, &ready) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_DUPLICATE);
+
+        CHECK(begin_qmi_success_response(packet, sizeof(packet),
+            &packet_length, (uint16_t)(3u + index), readiness_message) == 0);
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length,
+            readiness_type, value, sizeof(value)) == 0);
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x14u,
+            technology, sizeof(technology)) == 0);
+        packet[10] = 1u;
+        CHECK(expose_qmi_nas_auto_register_readiness_response(packet,
+            packet_length, (uint16_t)(3u + index), readiness_message,
+            readiness_type, &ready) ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RESPONSE_STATUS);
+    }
+    CHECK(expose_qmi_nas_auto_register_readiness_boundary_name(
+        (enum expose_qmi_nas_auto_register_readiness_boundary)6) == NULL);
+    CHECK(expose_qmi_nas_auto_register_readiness_invalid_reason_name(
+        (enum expose_qmi_nas_auto_register_readiness_invalid_reason)14) ==
+        NULL);
+    CHECK(expose_qmi_nas_auto_register_readiness_failed_check_name(
+        (enum expose_qmi_nas_auto_register_readiness_failed_check)10) == NULL);
+    return 0;
+}
+
 int main(void) {
     CHECK(test_nas_terminal_observation() == 0);
     CHECK(test_start_network() == 0);
@@ -2157,6 +2748,7 @@ int main(void) {
     CHECK(test_passive_connect_classification() == 0);
     CHECK(test_statistics() == 0);
     CHECK(test_ipv4_settings() == 0);
+    CHECK(test_nas_auto_register_package() == 0);
     puts("qmi_wds_wire_tests=PASS");
     return 0;
 }

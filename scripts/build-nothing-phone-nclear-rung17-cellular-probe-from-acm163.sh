@@ -61,7 +61,11 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
+# v19 fixes the repaired quiet PRE internally.  A historical PRE selector is
+# rejected instead of being allowed to create a mixed v18/v19 artifact.
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_NAS_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_STRATEGY="$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV"
 # A nonempty inherited final selector is itself invalid; it must never
 # silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
@@ -121,6 +125,51 @@ require_sha256() {
         die "SHA-256 mismatch for $path: expected $expected, got $actual"
 }
 
+# The v19 wire axis has one externally reviewed selector.  Retain the internal
+# variable used by identity/compiler plumbing, but require the admitted build
+# invocation to spell it exactly once on argv; an inherited value may only
+# confirm, never replace or contradict, that argument.
+diagnostic_nas_strategy_argument=""
+diagnostic_nas_strategy_argument_count=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --nas-strategy)
+            [ "$#" -ge 2 ] || die "--nas-strategy requires a value"
+            diagnostic_nas_strategy_argument_count=$((
+                diagnostic_nas_strategy_argument_count + 1
+            ))
+            [ "$diagnostic_nas_strategy_argument_count" -eq 1 ] ||
+                die "--nas-strategy must be passed exactly once"
+            diagnostic_nas_strategy_argument="$2"
+            shift 2
+            ;;
+        *) die "unknown builder argument: $1" ;;
+    esac
+done
+if [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV" ] &&
+        [ "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV" != "$diagnostic_nas_strategy_argument" ]; then
+    die "--nas-strategy conflicts with the inherited selector"
+fi
+if [ "$diagnostic_nas_strategy_argument_count" -eq 1 ]; then
+    case "$diagnostic_nas_strategy_argument" in
+        send-nas-auto-register-once|omit-nas-auto-register) ;;
+        *) die "--nas-strategy is invalid" ;;
+    esac
+    RUNG17B_DIAGNOSTIC_NAS_STRATEGY="$diagnostic_nas_strategy_argument"
+fi
+case "$RUNG17B_IMS_DIAGNOSTIC" in
+    1)
+        [ "$diagnostic_nas_strategy_argument_count" -eq 1 ] ||
+            die "the v19 IMS diagnostic requires --nas-strategy exactly once"
+        ;;
+    "")
+        [ "$diagnostic_nas_strategy_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_ENV" ] ||
+            die "--nas-strategy is valid only in IMS diagnostic mode"
+        ;;
+    *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
+esac
+
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v patch >/dev/null 2>&1 || die "patch is required"
 command -v "$AARCH64_CC" >/dev/null 2>&1 || die "$AARCH64_CC is required"
@@ -167,49 +216,212 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification — the sole v18 arm
-# selector controls only the sixty-slot pre-window IMSA registration package.
-# Both arms compile the same final quiet WDS-RX window.
+# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — the
+# repaired quiet PRE and final observation are fixed; only NAS transaction 6
+# may be sent or reserved locally.
 case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
-    ""|query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) ;;
+    "") ;;
     *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
 esac
+case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
+    ""|send-nas-auto-register-once|omit-nas-auto-register) ;;
+    *) die "RUNG17B_DIAGNOSTIC_NAS_STRATEGY is invalid" ;;
+esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v18 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v19 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v18 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v19 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v18 IMS diagnostic rejects historical schedule selectors"
-    [ -n "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v18 IMS diagnostic requires a pre-window strategy"
-    [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v18 IMS diagnostic forbids an unadmitted QMI trace patch"
-else
+        die "the v19 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the pre-window strategy is valid only in IMS diagnostic mode"
+        die "the v19 IMS diagnostic fixes the quiet PRE internally"
+    [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" ] ||
+        die "the v19 IMS diagnostic requires a NAS action strategy"
+    [ -z "$QMI_TRACE_PATCH" ] ||
+        die "the v19 IMS diagnostic forbids an unadmitted QMI trace patch"
+else
+    [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
+        [ -z "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" ] ||
+        die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
-diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
-diagnostic_pre_registration_requests=0
-diagnostic_pre_response_successes=0
-diagnostic_pre_registration_present=0
-diagnostic_pre_transaction_delta=0
-diagnostic_pre_final_transaction=3
-diagnostic_pre_registration_observation="not-performed"
-case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
-    query-imsa-registration-60x1s)
-        diagnostic_pre_registration_requests=60
-        diagnostic_pre_response_successes=60
-        diagnostic_pre_registration_present=60
-        diagnostic_pre_transaction_delta=60
-        diagnostic_pre_final_transaction=63
-        diagnostic_pre_registration_observation="required-zero"
+diagnostic_experiment="ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+diagnostic_nas_action_requests_sent=0
+diagnostic_nas_action_response_successes=0
+diagnostic_nas_action_transactions_reserved=1
+diagnostic_nas_action_total_requests_sent=29
+case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
+    send-nas-auto-register-once)
+        diagnostic_nas_action_requests_sent=1
+        diagnostic_nas_action_response_successes=1
+        diagnostic_nas_action_transactions_reserved=0
+        diagnostic_nas_action_total_requests_sent=30
         ;;
-    quiet-imsa-rx-60x1s)
+    omit-nas-auto-register)
         ;;
 esac
+
+# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — keep
+# the image identity and embedded noncredit metadata on one typed contract.
+emit_v19_diagnostic_contract() {
+    echo "nas_strategy=$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+    echo "call_action=compile-time-disabled"
+    echo "cellular_ui_publication=disabled-diagnostic"
+    echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
+    echo "dial_literal=invalid-diagnostic-sentinel"
+    echo "target=diagnostic-none"
+    echo "producer_behavior_delta_from_v18=1"
+    echo "qmi_tx_schedule_delta_from_v18=1"
+    echo "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1"
+    echo "imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1"
+    echo "imsa_rx_payload_retention=none"
+    echo "imsa_rx_unknown_invalid=1"
+    echo "imsa_rx_entry_failure_projection=closed-class-count-v1"
+    echo "imsa_pre_window_strategy=quiet-imsa-rx-60x1s"
+    echo "imsa_pre_window_causal_target=fixed-quiet-receive-control-v1"
+    echo "imsa_pre_window_causal_projection=receive-only-pump-package-v1"
+    echo "imsa_pre_window_schedule=absolute-monotonic-v1"
+    echo "imsa_pre_window_slots=60"
+    echo "imsa_pre_window_slot_ms=1000"
+    echo "imsa_pre_window_window_ms=60000"
+    echo "imsa_pre_window_request_deadline_ms=900"
+    echo "imsa_pre_window_max_lateness_ms=100"
+    echo "imsa_pre_window_imsa_entry_drain_count=1"
+    echo "imsa_pre_window_imsa_cutoff_drain_count=60"
+    echo "imsa_pre_window_imsa_drain_checkpoints=61"
+    echo "imsa_pre_window_imsa_indication_message_type=4"
+    echo "imsa_pre_window_imsa_entry_drain_indication_cap=64"
+    echo "imsa_pre_window_imsa_indication_cap_per_slot=64"
+    echo "imsa_pre_window_imsa_type4_cap_exhaustion=invalid"
+    echo "ims_wds_pre_window_entry_drain_count=1"
+    echo "ims_wds_pre_window_entry_required_clean=1"
+    echo "ims_wds_pre_window_cutoff_drain_count=1"
+    echo "ims_wds_pre_window_drain_count=2"
+    echo "ims_wds_pre_window_drain_iteration_cap=64"
+    echo "ims_wds_pre_window_drain_cap_exhaustion=invalid"
+    echo "ims_wds_pre_window_request_delta=0"
+    echo "ims_wds_pre_window_transaction_delta=0"
+    echo "ims_wds_pre_window_cutoff_offset_ms=60000"
+    echo "ims_wds_pre_window_max_lateness_ms=100"
+    echo "ims_wds_pre_window_event_time=host-boundary-only"
+    echo "ims_wds_pre_window_observation=clean-entry-and-cutoff-rx-only-v1"
+    echo "imsa_pre_window_endpoint_pump=continues-after-response-v1"
+    echo "imsa_pre_window_status_contract=complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1"
+    echo "imsa_pre_window_failure_reachability=upstream-no-pre-status3-attempted-invalid-terminal-v1"
+    echo "imsa_pre_window_registration_requests=0"
+    echo "imsa_pre_window_response_successes=0"
+    echo "imsa_pre_window_registration_present=0"
+    echo "imsa_pre_window_registration_nonzero=0"
+    echo "imsa_pre_window_initial_transaction=3"
+    echo "imsa_pre_window_transaction_delta=0"
+    echo "imsa_pre_window_final_transaction=3"
+    echo "imsa_pre_window_registration_observation=not-performed"
+    echo "imsa_pre_reverse_filter_prepare=skipped"
+    echo "imsa_pre_reverse_filter_query=skipped"
+    echo "imsa_pre_reverse_filter_owner=forbidden"
+    echo "post_pre_delay_schedule=absolute-monotonic-v1"
+    echo "post_pre_delay_ms=8000"
+    echo "post_pre_delay_deadline_offset_ms=68000"
+    echo "nas_action_causal_target=automatic-network-registration-request-response-receive-package-v1"
+    echo "nas_action_schedule=absolute-monotonic-7x9s-v1"
+    echo "nas_action_slots=7"
+    echo "nas_action_slot_ms=9000"
+    echo "nas_action_request_window_ms=900"
+    echo "nas_action_rx_cutoff_ms=1000"
+    echo "nas_action_tail_cutoff_ms=63000"
+    echo "nas_action_total_continuity_horizon_ms=111000"
+    echo "nas_action_message=nas-0x0022-initiate-network-register"
+    echo "nas_action_tlv_hex=01010001"
+    echo "nas_action_common_prefix_requests=5"
+    echo "nas_action_common_prefix_bind_requests=1"
+    echo "nas_action_common_prefix_serving_requests=1"
+    echo "nas_action_common_prefix_aux_requests=3"
+    echo "nas_action_common_prefix_registration=known-public-non-one-v1"
+    echo "nas_action_initial_transaction=1"
+    echo "nas_action_axis_transaction=6"
+    echo "nas_action_common_tail_initial_transaction=7"
+    echo "nas_action_common_tail_final_transaction=30"
+    echo "nas_action_final_transaction=31"
+    echo "nas_action_common_tail_serving_requests=6"
+    echo "nas_action_common_tail_aux_requests=18"
+    echo "nas_action_common_tail_requests=24"
+    echo "nas_action_continue_after_registration_one=1"
+    echo "nas_action_pair_wire_delta=1"
+    echo "nas_action_response_contract=matching-qmi-success-v1"
+    echo "nas_action_receive_iteration_cap=64"
+    echo "nas_action_entry_ims_wds_drain_count=1"
+    echo "nas_action_entry_imsa_drain_count=1"
+    echo "nas_action_entry_drains_required_clean=1"
+    echo "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1"
+    echo "nas_action_owner_close_offset_ms=63000"
+    echo "continuity_primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1"
+    echo "continuity_primary_endpoint_boundary_match_required=0"
+    echo "continuity_event_time=host-consumption-secondary"
+    echo "nas_continuity_status_contract=survived0-target-disconnected2-non-target3-v1"
+    echo "ims_final_observation_continue_after_ready=1"
+    echo "ims_final_observation_survival_imsa_status=4"
+    echo "ims_final_observation_survival_final_window_status=0"
+    echo "ims_final_observation_target_disconnected_imsa_status=5"
+    echo "ims_final_observation_target_disconnected_final_window_status=2"
+    echo "ims_final_observation_non_target_imsa_status=6"
+    echo "ims_final_observation_non_target_final_window_status=2"
+    echo "ims_final_observation_imsa_registration_request_count=0"
+    echo "ims_final_observation_imsa_voice_request_count=0"
+    echo "ims_final_observation_ims_wds_request_delta=0"
+    echo "ims_final_observation_max_lateness_ms=100"
+    echo "ims_final_observation_prerequisite_classifier=first-failing-v1"
+    echo "ims_final_observation_readiness=sealed-before-post-outcome-queries"
+    echo "ims_final_observation_registration_deadline_offset_ms=1000"
+    echo "ims_final_observation_request_timeout_ms=900"
+    echo "ims_final_observation_schedule=absolute-monotonic-v1"
+    echo "ims_final_observation_slot_ms=3000"
+    echo "ims_final_observation_slots=16"
+    echo "ims_final_observation_strategy=quiet-wds-rx-16x3s"
+    echo "ims_final_observation_subslot_ms=1000"
+    echo "ims_final_observation_voice_deadline_offset_ms=2000"
+    echo "ims_final_observation_wds_cutoff_offset_ms=48000"
+    echo "ims_final_observation_wds_drain_count=33"
+    echo "ims_final_observation_wds_post_subslots_offset_ms=2000"
+    echo "ims_final_observation_wds_slot_start_offset_ms=0"
+    echo "ims_final_observation_window_ms=48000"
+    echo "ims_wds_bearer_age_bucket_cap=24plus"
+    echo "ims_wds_bearer_age_bucket_ms=5000"
+    echo "ims_wds_disconnect_cause_projection=closed-v2-cm"
+    echo "ims_wds_failure_recovery_window_ms=3000"
+    echo "ims_wds_final_age_bucket_cap=16plus"
+    echo "ims_wds_final_age_bucket_ms=3000"
+    echo "nas_registration_role=informational-closed-boolean-v1"
+    echo "post_outcome_readiness_contract=imsa-registration-and-services-two-absolute-1s-slots-v1"
+    echo "post_outcome_readiness_only_after_continuity_terminal=1"
+    echo "post_outcome_readiness_slots=2"
+    echo "post_outcome_readiness_slot_ms=1000"
+    echo "post_outcome_readiness_request_timeout_ms=900"
+    echo "post_outcome_readiness_receive_iteration_cap=64"
+    echo "post_outcome_readiness_registration_requests=1"
+    echo "post_outcome_readiness_service_requests=1"
+    echo "post_outcome_readiness_initial_imsa_transaction=3"
+    echo "post_outcome_readiness_final_imsa_transaction=5"
+    echo "post_outcome_readiness_retention=registration-ready-and-voice-ready-wwan-booleans-only-v1"
+    echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
+    echo "runner_child_status_contract=closed-reducer-primary-v3"
+    echo "target_credit=none"
+    echo "ims_owner_connected_indication_required=1"
+    echo "ims_owner_connection_status_request_count=0"
+    echo "ims_owner_immediate_settings_transaction=0"
+    echo "ims_owner_link_configuration_phase=post-dfs"
+    echo "ims_owner_post_dfs_settings_transaction=7"
+    echo "ims_owner_post_dfs_settings_request_count=1"
+    echo "ims_owner_total_settings_request_count=1"
+    echo "wds_policy_settings_request_count=0"
+    echo "nas_action_requests_sent=$diagnostic_nas_action_requests_sent"
+    echo "nas_action_response_successes=$diagnostic_nas_action_response_successes"
+    echo "nas_action_strategy=$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+    echo "nas_action_total_requests_sent=$diagnostic_nas_action_total_requests_sent"
+    echo "nas_action_transactions_reserved=$diagnostic_nas_action_transactions_reserved"
+    echo "diagnostic_experiment=$diagnostic_experiment"
+}
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
         { [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ] ||
           [ -n "$RUNG17B_TARGET_MANIFEST" ]; }; then
@@ -222,7 +434,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v18 IMS diagnostic requires a pinned module-signing state"
+        die "the v19 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -501,6 +713,8 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -525,15 +739,15 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
         )
     fi
-    case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
-        query-imsa-registration-60x1s)
+    case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
+        send-nas-auto-register-once)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE=1
             )
             ;;
-        quiet-imsa-rx-60x1s)
+        omit-nas-auto-register)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT=1
             )
             ;;
     esac
@@ -637,127 +851,11 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        echo "pre_strategy=$RUNG17B_DIAGNOSTIC_PRE_STRATEGY"
-        echo "call_action=compile-time-disabled"
-        echo "cellular_ui_publication=disabled-diagnostic"
-        echo "dial_literal=invalid-diagnostic-sentinel"
-        echo "target=diagnostic-none"
-        echo "target_credit=none"
-        echo "producer_behavior_delta_from_v17=1"
-        echo "qmi_tx_wire_delta_from_v17=0"
-        echo "qmi_tx_schedule_delta_from_v17=0"
-        echo "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1"
-        echo "imsa_rx_allowlist_delta_from_v17=query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1"
-        echo "imsa_rx_payload_retention=none"
-        echo "imsa_rx_unknown_invalid=1"
-        echo "imsa_rx_entry_failure_projection=closed-class-count-v1"
-        echo "imsa_pre_window_strategy=$RUNG17B_DIAGNOSTIC_PRE_STRATEGY"
-        echo "imsa_pre_window_causal_target=sixty-empty-imsa-registration-query-package-v1"
-        echo "imsa_pre_window_causal_projection=whole-request-response-pump-package-v1"
-        echo "imsa_pre_window_schedule=absolute-monotonic-v1"
-        echo "imsa_pre_window_slots=60"
-        echo "imsa_pre_window_slot_ms=1000"
-        echo "imsa_pre_window_window_ms=60000"
-        echo "imsa_pre_window_request_deadline_ms=900"
-        echo "imsa_pre_window_max_lateness_ms=100"
-        echo "imsa_pre_window_imsa_entry_drain_count=1"
-        echo "imsa_pre_window_imsa_cutoff_drain_count=60"
-        echo "imsa_pre_window_imsa_drain_checkpoints=61"
-        echo "imsa_pre_window_imsa_indication_message_type=4"
-        echo "imsa_pre_window_imsa_entry_drain_indication_cap=64"
-        echo "imsa_pre_window_imsa_indication_cap_per_slot=64"
-        echo "imsa_pre_window_imsa_type4_cap_exhaustion=invalid"
-        echo "ims_wds_pre_window_entry_drain_count=1"
-        echo "ims_wds_pre_window_entry_required_clean=1"
-        echo "ims_wds_pre_window_cutoff_drain_count=1"
-        echo "ims_wds_pre_window_drain_count=2"
-        echo "ims_wds_pre_window_drain_iteration_cap=64"
-        echo "ims_wds_pre_window_drain_cap_exhaustion=invalid"
-        echo "ims_wds_pre_window_request_delta=0"
-        echo "ims_wds_pre_window_transaction_delta=0"
-        echo "ims_wds_pre_window_cutoff_offset_ms=60000"
-        echo "ims_wds_pre_window_max_lateness_ms=100"
-        echo "ims_wds_pre_window_event_time=host-boundary-only"
-        echo "ims_wds_pre_window_observation=clean-entry-and-cutoff-rx-only-v1"
-        echo "imsa_pre_window_endpoint_pump=continues-after-response-v1"
-        echo "imsa_pre_window_status_contract=complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1"
-        echo "imsa_pre_window_failure_reachability=upstream-no-pre-status3-attempted-invalid-terminal-v1"
-        echo "imsa_pre_window_registration_requests=$diagnostic_pre_registration_requests"
-        echo "imsa_pre_window_response_successes=$diagnostic_pre_response_successes"
-        echo "imsa_pre_window_registration_present=$diagnostic_pre_registration_present"
-        echo "imsa_pre_window_registration_nonzero=0"
-        echo "imsa_pre_window_initial_transaction=3"
-        echo "imsa_pre_window_transaction_delta=$diagnostic_pre_transaction_delta"
-        echo "imsa_pre_window_final_transaction=$diagnostic_pre_final_transaction"
-        echo "imsa_pre_window_registration_observation=$diagnostic_pre_registration_observation"
-        echo "imsa_pre_reverse_filter_prepare=skipped"
-        echo "imsa_pre_reverse_filter_query=skipped"
-        echo "imsa_pre_reverse_filter_owner=forbidden"
-        echo "post_pre_delay_schedule=absolute-monotonic-v1"
-        echo "post_pre_delay_ms=8000"
-        echo "post_pre_delay_deadline_offset_ms=68000"
-        echo "ims_final_observation_continue_after_ready=1"
-        echo "ims_final_observation_expected_imsa_status=4"
-        echo "ims_final_observation_expected_status=0"
-        echo "ims_final_observation_imsa_registration_request_count=0"
-        echo "ims_final_observation_imsa_voice_request_count=0"
-        echo "ims_final_observation_ims_wds_request_delta=0"
-        echo "ims_final_observation_max_lateness_ms=100"
-        echo "ims_final_observation_prerequisite_classifier=first-failing-v1"
-        echo "ims_final_observation_readiness=not-observed"
-        echo "ims_final_observation_registration_deadline_offset_ms=1000"
-        echo "ims_final_observation_request_timeout_ms=900"
-        echo "ims_final_observation_schedule=absolute-monotonic-v1"
-        echo "ims_final_observation_slot_ms=3000"
-        echo "ims_final_observation_slots=16"
-        echo "ims_final_observation_strategy=quiet-wds-rx-16x3s"
-        echo "ims_final_observation_subslot_ms=1000"
-        echo "ims_final_observation_voice_deadline_offset_ms=2000"
-        echo "ims_final_observation_wds_cutoff_offset_ms=48000"
-        echo "ims_final_observation_wds_drain_count=33"
-        echo "ims_final_observation_wds_post_subslots_offset_ms=2000"
-        echo "ims_final_observation_wds_slot_start_offset_ms=0"
-        echo "ims_final_observation_window_ms=48000"
-        echo "ims_wds_failure_recovery_window_ms=3000"
-        echo "ims_wds_disconnect_cause_projection=closed-v2-cm"
-        echo "ims_wds_bearer_age_bucket_ms=5000"
-        echo "ims_wds_bearer_age_bucket_cap=24plus"
-        echo "ims_wds_final_age_bucket_ms=3000"
-        echo "ims_wds_final_age_bucket_cap=16plus"
-        # @ref LLP 0157#17b-phone-call — the v17 image identity binds the
-        # legacy-NAS health/registration split without changing its QMI wire.
-        echo "legacy_nas_health_contract=terminal-serving-qmi-success-single-known-state-v1"
-        echo "legacy_nas_attempts_output_contract=terminal-attempt-count-1-through-7-v1"
-        echo "legacy_nas_registration_role=informational-closed-boolean-v1"
-        echo "legacy_nas_terminal_contract=closed-v1"
-        echo "legacy_nas_max_attempts=7"
-        echo "legacy_nas_interval_ms=8000"
-        echo "legacy_nas_aux_queries_per_attempt=3"
-        echo "legacy_nas_auto_register_max_requests=1"
-        echo "legacy_nas_split_qmi_wire_delta=0"
-        echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
-        echo "runner_child_status_contract=closed-reducer-primary-v2"
+        emit_v19_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
         echo "builtin_initramfs_topology_sha256=$INITRAMFS_TOPOLOGY_SHA256"
-        diagnostic_policy_settings_count=0
-        diagnostic_post_dfs_settings_count=1
-        diagnostic_status_request_count=0
-        diagnostic_connected_indication_count=1
-        diagnostic_immediate_settings_transaction=0
-        diagnostic_post_dfs_settings_transaction=7
-        diagnostic_total_settings_count=1
-        diagnostic_link_configuration_phase="post-dfs"
-        echo "diagnostic_experiment=$diagnostic_experiment"
-        echo "wds_policy_settings_request_count=$diagnostic_policy_settings_count"
-        echo "ims_owner_post_dfs_settings_request_count=$diagnostic_post_dfs_settings_count"
-        echo "ims_owner_connection_status_request_count=$diagnostic_status_request_count"
-        echo "ims_owner_connected_indication_required=$diagnostic_connected_indication_count"
-        echo "ims_owner_immediate_settings_transaction=$diagnostic_immediate_settings_transaction"
-        echo "ims_owner_post_dfs_settings_transaction=$diagnostic_post_dfs_settings_transaction"
-        echo "ims_owner_total_settings_request_count=$diagnostic_total_settings_count"
-        echo "ims_owner_link_configuration_phase=$diagnostic_link_configuration_phase"
     else
         echo "variant=nclear-rung17-cellular-visible-data"
     fi
@@ -778,7 +876,6 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
     elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "rung17b_public_test_dial=compile-time-disabled"
         echo "rung17b_call_ready_target=absent-by-design"
-        echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
     else
         echo "rung17b_public_test_dial=disabled"
     fi
@@ -899,142 +996,23 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    diagnostic_policy_settings_count=0
-    diagnostic_post_dfs_settings_count=1
-    diagnostic_status_request_count=0
-    diagnostic_connected_indication_count=1
-    diagnostic_immediate_settings_transaction=0
-    diagnostic_post_dfs_settings_transaction=7
-    diagnostic_total_settings_count=1
-    diagnostic_link_configuration_phase="post-dfs"
-    # @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
-    # noncredit image metadata repeats the complete v18 causal and safety
-    # schedule; it is not a host-only side record.
-    jq --arg experiment "$diagnostic_experiment" \
-        --arg pre_strategy "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" \
-        --arg registration_observation "$diagnostic_pre_registration_observation" \
-        --argjson pre_registration_requests "$diagnostic_pre_registration_requests" \
-        --argjson pre_response_successes "$diagnostic_pre_response_successes" \
-        --argjson pre_registration_present "$diagnostic_pre_registration_present" \
-        --argjson pre_transaction_delta "$diagnostic_pre_transaction_delta" \
-        --argjson pre_final_transaction "$diagnostic_pre_final_transaction" \
-        --argjson policy_settings_count "$diagnostic_policy_settings_count" \
-        --argjson post_dfs_settings_count "$diagnostic_post_dfs_settings_count" \
-        --argjson status_request_count "$diagnostic_status_request_count" \
-        --argjson connected_indication_count "$diagnostic_connected_indication_count" \
-        --argjson immediate_settings_transaction "$diagnostic_immediate_settings_transaction" \
-        --arg link_configuration_phase "$diagnostic_link_configuration_phase" \
-        --argjson post_dfs_settings_transaction "$diagnostic_post_dfs_settings_transaction" \
-        --argjson total_settings_count "$diagnostic_total_settings_count" '. + {
-        call_action: "compile-time-disabled",
-        cellular_ui_publication: "disabled-diagnostic",
-        diagnostic_experiment: $experiment,
-        diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
-        dial_literal: "invalid-diagnostic-sentinel",
-        target: "diagnostic-none",
-        producer_behavior_delta_from_v17: 1,
-        qmi_tx_wire_delta_from_v17: 0,
-        qmi_tx_schedule_delta_from_v17: 0,
-        imsa_rx_indication_contract: "registration-0x0023-service-0x0024-v1",
-        imsa_rx_allowlist_delta_from_v17: "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
-        imsa_rx_payload_retention: "none",
-        imsa_rx_unknown_invalid: 1,
-        imsa_rx_entry_failure_projection: "closed-class-count-v1",
-        pre_strategy: $pre_strategy,
-        imsa_pre_window_strategy: $pre_strategy,
-        imsa_pre_window_causal_target: "sixty-empty-imsa-registration-query-package-v1",
-        imsa_pre_window_causal_projection: "whole-request-response-pump-package-v1",
-        imsa_pre_window_schedule: "absolute-monotonic-v1",
-        imsa_pre_window_slots: 60,
-        imsa_pre_window_slot_ms: 1000,
-        imsa_pre_window_window_ms: 60000,
-        imsa_pre_window_request_deadline_ms: 900,
-        imsa_pre_window_max_lateness_ms: 100,
-        imsa_pre_window_imsa_entry_drain_count: 1,
-        imsa_pre_window_imsa_cutoff_drain_count: 60,
-        imsa_pre_window_imsa_drain_checkpoints: 61,
-        imsa_pre_window_imsa_indication_message_type: 4,
-        imsa_pre_window_imsa_entry_drain_indication_cap: 64,
-        imsa_pre_window_imsa_indication_cap_per_slot: 64,
-        imsa_pre_window_imsa_type4_cap_exhaustion: "invalid",
-        ims_wds_pre_window_entry_drain_count: 1,
-        ims_wds_pre_window_entry_required_clean: 1,
-        ims_wds_pre_window_cutoff_drain_count: 1,
-        ims_wds_pre_window_drain_count: 2,
-        ims_wds_pre_window_drain_iteration_cap: 64,
-        ims_wds_pre_window_drain_cap_exhaustion: "invalid",
-        ims_wds_pre_window_request_delta: 0,
-        ims_wds_pre_window_transaction_delta: 0,
-        ims_wds_pre_window_cutoff_offset_ms: 60000,
-        ims_wds_pre_window_max_lateness_ms: 100,
-        ims_wds_pre_window_event_time: "host-boundary-only",
-        ims_wds_pre_window_observation: "clean-entry-and-cutoff-rx-only-v1",
-        imsa_pre_window_endpoint_pump: "continues-after-response-v1",
-        imsa_pre_window_status_contract: "complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1",
-        imsa_pre_window_failure_reachability: "upstream-no-pre-status3-attempted-invalid-terminal-v1",
-        imsa_pre_window_registration_requests: $pre_registration_requests,
-        imsa_pre_window_response_successes: $pre_response_successes,
-        imsa_pre_window_registration_present: $pre_registration_present,
-        imsa_pre_window_registration_nonzero: 0,
-        imsa_pre_window_initial_transaction: 3,
-        imsa_pre_window_transaction_delta: $pre_transaction_delta,
-        imsa_pre_window_final_transaction: $pre_final_transaction,
-        imsa_pre_window_registration_observation: $registration_observation,
-        imsa_pre_reverse_filter_prepare: "skipped",
-        imsa_pre_reverse_filter_query: "skipped",
-        imsa_pre_reverse_filter_owner: "forbidden",
-        post_pre_delay_schedule: "absolute-monotonic-v1",
-        post_pre_delay_ms: 8000,
-        post_pre_delay_deadline_offset_ms: 68000,
-        ims_final_observation_continue_after_ready: 1,
-        ims_final_observation_expected_imsa_status: 4,
-        ims_final_observation_expected_status: 0,
-        ims_final_observation_imsa_registration_request_count: 0,
-        ims_final_observation_imsa_voice_request_count: 0,
-        ims_final_observation_ims_wds_request_delta: 0,
-        ims_final_observation_max_lateness_ms: 100,
-        ims_final_observation_prerequisite_classifier: "first-failing-v1",
-        ims_final_observation_readiness: "not-observed",
-        ims_final_observation_registration_deadline_offset_ms: 1000,
-        ims_final_observation_request_timeout_ms: 900,
-        ims_final_observation_schedule: "absolute-monotonic-v1",
-        ims_final_observation_slot_ms: 3000,
-        ims_final_observation_slots: 16,
-        ims_final_observation_strategy: "quiet-wds-rx-16x3s",
-        ims_final_observation_subslot_ms: 1000,
-        ims_final_observation_voice_deadline_offset_ms: 2000,
-        ims_final_observation_wds_cutoff_offset_ms: 48000,
-        ims_final_observation_wds_drain_count: 33,
-        ims_final_observation_wds_post_subslots_offset_ms: 2000,
-        ims_final_observation_wds_slot_start_offset_ms: 0,
-        ims_final_observation_window_ms: 48000,
-        ims_owner_connected_indication_required: $connected_indication_count,
-        ims_owner_connection_status_request_count: $status_request_count,
-        ims_owner_immediate_settings_transaction: $immediate_settings_transaction,
-        ims_owner_link_configuration_phase: $link_configuration_phase,
-        ims_owner_post_dfs_settings_request_count: $post_dfs_settings_count,
-        ims_owner_post_dfs_settings_transaction: $post_dfs_settings_transaction,
-        ims_owner_total_settings_request_count: $total_settings_count,
-        ims_wds_bearer_age_bucket_cap: "24plus",
-        ims_wds_bearer_age_bucket_ms: 5000,
-        ims_wds_disconnect_cause_projection: "closed-v2-cm",
-        ims_wds_failure_recovery_window_ms: 3000,
-        ims_wds_final_age_bucket_cap: "16plus",
-        ims_wds_final_age_bucket_ms: 3000,
-        legacy_nas_auto_register_max_requests: 1,
-        legacy_nas_aux_queries_per_attempt: 3,
-        legacy_nas_health_contract: "terminal-serving-qmi-success-single-known-state-v1",
-        legacy_nas_attempts_output_contract: "terminal-attempt-count-1-through-7-v1",
-        legacy_nas_interval_ms: 8000,
-        legacy_nas_max_attempts: 7,
-        legacy_nas_registration_role: "informational-closed-boolean-v1",
-        legacy_nas_split_qmi_wire_delta: 0,
-        legacy_nas_terminal_contract: "closed-v1",
-        pdc_qms_contract: "bootstrap-vs-call-admission-v1",
-        runner_child_status_contract: "closed-reducer-primary-v2",
-        target_credit: "none",
-        wds_policy_settings_request_count: $policy_settings_count
-    }' "$NEW_ROOT/expose-noncredit-image.json" \
+    # @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
+    # derive embedded typed metadata from the exact identity contract.
+    diagnostic_contract_json="$(
+        emit_v19_diagnostic_contract |
+            jq -Rn 'reduce inputs as $line ({};
+                ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
+                .[$field.key] = (
+                    if ($field.value | test("^(0|[1-9][0-9]*)$"))
+                    then ($field.value | tonumber)
+                    else $field.value
+                    end
+                )
+            )'
+    )"
+    jq --argjson diagnostic_contract "$diagnostic_contract_json" \
+        '. + $diagnostic_contract' \
+        "$NEW_ROOT/expose-noncredit-image.json" \
         >"$NEW_ROOT/expose-noncredit-image.json.new"
     mv "$NEW_ROOT/expose-noncredit-image.json.new" \
         "$NEW_ROOT/expose-noncredit-image.json"

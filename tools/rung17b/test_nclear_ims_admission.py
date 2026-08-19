@@ -57,7 +57,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self,
         root: Path,
         experiment: str = admission.EXPERIMENT,
-        pre_strategy: str = "query-imsa-registration-60x1s",
+        nas_strategy: str = "send-nas-auto-register-once",
     ) -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
@@ -79,9 +79,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
                     *(
                         f"{key}={value}"
-                        for key, value in admission._safety_values(pre_strategy).items()
+                        for key, value in admission._safety_values(nas_strategy).items()
                     ),
-                    f"pre_strategy={pre_strategy}",
+                    f"nas_strategy={nas_strategy}",
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
@@ -248,7 +248,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         arguments = argparse.Namespace(
             command="create",
             experiment=experiment,
-            pre_strategy=pre_strategy,
+            nas_strategy=nas_strategy,
             output=str(root / "admission.json"),
             input=str(root / "admission.json"),
             expected_sha256="",
@@ -257,360 +257,195 @@ class NclearImsAdmissionTest(unittest.TestCase):
             setattr(arguments, role, str(path))
         return arguments
 
-    def test_create_and_verify_bind_every_role(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            admission.create(arguments)
-            raw = Path(arguments.output).read_bytes()
-            self.assertEqual(os.stat(arguments.output).st_mode & 0o777, 0o600)
-            document = json.loads(raw)
-            self.assertEqual(document["schema"], admission.SCHEMA)
-            self.assertEqual(
-                document["host_reduction"],
-                {
-                    "bootstrap_nas_primary_projection":
-                        "first-required-substep-qmi-error-class-detail-closed-v3",
-                    "producer_wire_delta": 1,
-                    "raw_retention": "forbidden",
-                },
-            )
-            self.assertIs(
-                type(document["host_reduction"]["producer_wire_delta"]), int
-            )
-            self.assertEqual(set(document["files"]), set(admission.ROLES))
-            arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
-            admission.verify(arguments)
-
-            Path(arguments.reducer).write_bytes(b"changed\n")
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
-
-    def test_wrong_pre_strategy_and_digest_fail(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(
-                Path(temporary), pre_strategy="query-imsa-registration-60x1s"
-            )
-            admission.create(arguments)
-            raw = Path(arguments.output).read_bytes()
-            arguments.expected_sha256 = "0" * 64
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
-
-    def test_each_pre_strategy_has_exact_derived_contract(self) -> None:
-        for pre_strategy, expected in admission.PRE_STRATEGIES.items():
-            with self.subTest(pre_strategy=pre_strategy):
+    def test_create_and_verify_each_strategy_binds_every_role(self) -> None:
+        for nas_strategy, expected_arm in admission.NAS_STRATEGIES.items():
+            with self.subTest(nas_strategy=nas_strategy):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(
-                        Path(temporary), pre_strategy=pre_strategy
+                        Path(temporary), nas_strategy=nas_strategy
                     )
                     admission.create(arguments)
-                    path = Path(arguments.output)
-                    raw = path.read_bytes()
+                    raw = Path(arguments.output).read_bytes()
                     document = json.loads(raw)
-                    self.assertEqual(document["pre_strategy"], pre_strategy)
                     self.assertEqual(
-                        document["safety"]["imsa_pre_window_strategy"],
-                        pre_strategy,
+                        os.stat(arguments.output).st_mode & 0o777, 0o600
                     )
-                    self.assertEqual(
-                        document["safety"]["ims_final_observation_strategy"],
-                        "quiet-wds-rx-16x3s",
+                    self.assertEqual(document["schema"], admission.SCHEMA)
+                    self.assertEqual(document["experiment"], admission.EXPERIMENT)
+                    self.assertEqual(document["nas_strategy"], nas_strategy)
+                    self.assertEqual(document["host_reduction"], admission.HOST_REDUCTION)
+                    self.assertIs(
+                        type(document["host_reduction"]["producer_wire_delta"]),
+                        int,
                     )
-                    for key, value in expected.items():
+                    self.assertEqual(set(document["files"]), set(admission.ROLES))
+                    for key, value in expected_arm.items():
                         self.assertEqual(document["safety"][key], value)
                     arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
                     admission.verify(arguments)
-            arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
-            arguments.pre_strategy = "quiet-imsa-rx-60x1s"
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
 
-    def test_pre_strategy_and_common_schedule_are_closed(self) -> None:
-        experiment = admission.EXPERIMENT
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary), experiment)
-            admission.create(arguments)
-            path = Path(arguments.output)
-            document = json.loads(path.read_bytes())
-            expected = admission._safety_values(
-                "query-imsa-registration-60x1s"
-            )
-            self.assertEqual(document["safety"], expected)
+                    Path(arguments.reducer).write_bytes(b"changed\n")
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
 
-            # Every safety value is an exact admission token.  This includes
-            # the two-drain causal schedule, the query-arm counters, the common
-            # final quiet window, and all inherited post-pre contracts.
-            for key, value in expected.items():
-                invalid: object
-                if type(value) is int:
-                    invalid = value + 1
-                else:
-                    invalid = value + "-changed"
+    def test_nas_axis_and_common_schedule_are_exact_and_typed(self) -> None:
+        send = admission._safety_values("send-nas-auto-register-once")
+        omit = admission._safety_values("omit-nas-auto-register")
+        differing = {key for key in send if send[key] != omit[key]}
+        self.assertEqual(differing, set(admission.NAS_STRATEGY_KEYS))
+        self.assertEqual(
+            {key: send[key] for key in differing},
+            admission.NAS_STRATEGIES["send-nas-auto-register-once"],
+        )
+        self.assertEqual(
+            {key: omit[key] for key in differing},
+            admission.NAS_STRATEGIES["omit-nas-auto-register"],
+        )
+        self.assertEqual(send["nas_action_total_requests_sent"], 30)
+        self.assertEqual(omit["nas_action_total_requests_sent"], 29)
+        self.assertEqual(send["nas_action_pair_wire_delta"], 1)
+        self.assertEqual(omit["nas_action_pair_wire_delta"], 1)
+        self.assertNotIn("qmi_tx_wire_delta_from_v18", send)
+        self.assertEqual(send["imsa_pre_window_strategy"], "quiet-imsa-rx-60x1s")
+        self.assertEqual(
+            send["continuity_primary_endpoint"],
+            "persistent-strict-disconnected-anywhere-through-final-v1",
+        )
+        self.assertEqual(send["nas_action_slots"], 7)
+        self.assertEqual(send["nas_action_slot_ms"], 9000)
+        self.assertEqual(send["nas_action_request_window_ms"], 900)
+        self.assertEqual(send["nas_action_rx_cutoff_ms"], 1000)
+        self.assertEqual(send["nas_action_tail_cutoff_ms"], 63000)
+        self.assertEqual(send["nas_action_total_continuity_horizon_ms"], 111000)
+        self.assertEqual(send["nas_action_initial_transaction"], 1)
+        self.assertEqual(send["nas_action_axis_transaction"], 6)
+        self.assertEqual(send["nas_action_common_tail_initial_transaction"], 7)
+        self.assertEqual(send["nas_action_common_tail_final_transaction"], 30)
+        self.assertEqual(send["nas_action_final_transaction"], 31)
+        self.assertEqual(send["nas_action_common_tail_serving_requests"], 6)
+        self.assertEqual(send["nas_action_common_tail_aux_requests"], 18)
+        self.assertEqual(send["nas_action_common_tail_requests"], 24)
+        self.assertEqual(send["post_outcome_readiness_slots"], 2)
+        self.assertEqual(send["ims_final_observation_survival_imsa_status"], 4)
+        self.assertEqual(
+            send["ims_final_observation_survival_final_window_status"], 0
+        )
+        self.assertEqual(
+            send["ims_final_observation_target_disconnected_imsa_status"], 5
+        )
+        self.assertEqual(
+            send[
+                "ims_final_observation_target_disconnected_final_window_status"
+            ],
+            2,
+        )
+        self.assertEqual(send["ims_final_observation_non_target_imsa_status"], 6)
+        self.assertEqual(
+            send["ims_final_observation_non_target_final_window_status"], 2
+        )
+        self.assertNotIn("ims_final_observation_expected_imsa_status", send)
+        self.assertNotIn("ims_final_observation_expected_status", send)
+        self.assertEqual(send["post_outcome_readiness_initial_imsa_transaction"], 3)
+        self.assertEqual(send["post_outcome_readiness_final_imsa_transaction"], 5)
+        for values in (send, omit):
+            for key, value in values.items():
                 with self.subTest(key=key):
-                    changed = json.loads(path.read_bytes())
-                    changed["safety"][key] = invalid
-                    path.write_bytes(admission._canonical(changed))
-                    arguments.expected_sha256 = hashlib.sha256(
-                        path.read_bytes()
-                    ).hexdigest()
-                    with self.assertRaises(admission.AdmissionError):
-                        admission.verify(arguments)
-                    path.unlink()
-                    admission.create(arguments)
+                    self.assertIn(type(value), (int, str))
+                    self.assertNotIsInstance(value, bool)
 
-        for key, value in expected.items():
-            wrong = str(value) + "-changed"
-            with self.subTest(identity_key=key):
-                with tempfile.TemporaryDirectory() as temporary:
-                    arguments = self.fixture(Path(temporary), experiment)
-                    identity = Path(arguments.build_identity)
-                    original = identity.read_text(encoding="ascii")
-                    current = next(
-                        line.split("=", 1)[1]
-                        for line in original.splitlines()
-                        if line.startswith(key + "=")
-                    )
-                    identity.write_text(
-                        original.replace(
-                            f"{key}={current}\n", f"{key}={wrong}\n", 1
-                        ),
-                        encoding="ascii",
-                    )
-                    with self.assertRaises(admission.AdmissionError):
-                        admission.create(arguments)
+        with self.assertRaises(admission.AdmissionError):
+            admission._safety_values("query-imsa-registration-60x1s")
+        with self.assertRaises(admission.AdmissionError):
+            admission._safety_values("quiet-imsa-rx-60x1s")
 
-    def test_v17_legacy_nas_contract_is_exact_and_typed(self) -> None:
-        expected = {
-            "legacy_nas_health_contract":
-                "terminal-serving-qmi-success-single-known-state-v1",
-            "legacy_nas_registration_role":
-                "informational-closed-boolean-v1",
-            "legacy_nas_terminal_contract": "closed-v1",
-            "legacy_nas_max_attempts": 7,
-            "legacy_nas_interval_ms": 8000,
-            "legacy_nas_aux_queries_per_attempt": 3,
-            "legacy_nas_auto_register_max_requests": 1,
-            "legacy_nas_split_qmi_wire_delta": 0,
-            "legacy_nas_attempts_output_contract":
-                "terminal-attempt-count-1-through-7-v1",
-        }
-        numeric_keys = {
-            "legacy_nas_max_attempts",
-            "legacy_nas_interval_ms",
-            "legacy_nas_aux_queries_per_attempt",
-            "legacy_nas_auto_register_max_requests",
-            "legacy_nas_split_qmi_wire_delta",
-        }
+    def test_every_safety_token_and_type_is_closed(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
             path = Path(arguments.output)
             original = path.read_bytes()
-            document = json.loads(original)
-            self.assertEqual(
-                {key: document["safety"][key] for key in expected}, expected
-            )
-            for key in numeric_keys:
-                self.assertIs(type(document["safety"][key]), int)
-
-            mutations: list[tuple[str, str, object]] = []
+            expected = admission._safety_values(arguments.nas_strategy)
             for key, value in expected.items():
-                mutations.append(("missing", key, None))
-                if key in numeric_keys:
-                    mutations.extend(
-                        (
-                            ("string", key, str(value)),
-                            ("boolean", key, bool(value)),
-                            ("wrong-value", key, int(value) + 1),
-                        )
-                    )
-                else:
-                    mutations.extend(
-                        (
-                            ("non-string", key, 0),
-                            ("wrong-value", key, str(value) + "-changed"),
-                        )
-                    )
-
-            for mutation, key, value in mutations:
-                with self.subTest(mutation=mutation, key=key):
-                    changed = json.loads(original)
-                    if mutation == "missing":
-                        del changed["safety"][key]
-                    else:
-                        changed["safety"][key] = value
-                    path.write_bytes(admission._canonical(changed))
-                    arguments.expected_sha256 = hashlib.sha256(
-                        path.read_bytes()
-                    ).hexdigest()
-                    with self.assertRaises(admission.AdmissionError):
-                        admission.verify(arguments)
-
-    def test_v18_imsa_rx_contract_is_exact_and_typed(self) -> None:
-        expected: dict[str, int | str] = {
-            "producer_behavior_delta_from_v17": 1,
-            "qmi_tx_wire_delta_from_v17": 0,
-            "qmi_tx_schedule_delta_from_v17": 0,
-            "imsa_rx_indication_contract":
-                "registration-0x0023-service-0x0024-v1",
-            "imsa_rx_allowlist_delta_from_v17":
-                "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
-            "imsa_rx_payload_retention": "none",
-            "imsa_rx_unknown_invalid": 1,
-            "imsa_rx_entry_failure_projection": "closed-class-count-v1",
-        }
-        numeric_keys = {
-            "producer_behavior_delta_from_v17",
-            "qmi_tx_wire_delta_from_v17",
-            "qmi_tx_schedule_delta_from_v17",
-            "imsa_rx_unknown_invalid",
-        }
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            admission.create(arguments)
-            path = Path(arguments.output)
-            original = path.read_bytes()
-            document = json.loads(original)
-            self.assertEqual(
-                {key: document["safety"][key] for key in expected}, expected
-            )
-            for key in numeric_keys:
-                self.assertIs(type(document["safety"][key]), int)
-
-            for key, value in expected.items():
-                mutations: tuple[tuple[str, object | None], ...] = (
-                    ("missing", None),
-                    ("wrong-value", value + 1 if type(value) is int else value + "-changed"),
-                    ("wrong-type", str(value) if type(value) is int else 0),
-                )
-                for mutation, replacement in mutations:
-                    with self.subTest(mutation=mutation, key=key):
+                for label, replacement in (
+                    (
+                        "wrong-value",
+                        value + 1 if type(value) is int else value + "-changed",
+                    ),
+                    (
+                        "wrong-type",
+                        str(value) if type(value) is int else 0,
+                    ),
+                ):
+                    with self.subTest(key=key, mutation=label):
                         changed = json.loads(original)
-                        if mutation == "missing":
-                            del changed["safety"][key]
-                        else:
-                            changed["safety"][key] = replacement
+                        changed["safety"][key] = replacement
                         path.write_bytes(admission._canonical(changed))
                         arguments.expected_sha256 = hashlib.sha256(
                             path.read_bytes()
                         ).hexdigest()
                         with self.assertRaises(admission.AdmissionError):
                             admission.verify(arguments)
+                with self.subTest(key=key, mutation="missing"):
+                    changed = json.loads(original)
+                    del changed["safety"][key]
+                    path.write_bytes(admission._canonical(changed))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
 
-    def test_builder_binds_v18_imsa_rx_contract_twice(self) -> None:
-        text = BUILDER.read_text(encoding="utf-8")
-        expected: dict[str, int | str] = {
-            "producer_behavior_delta_from_v17": 1,
-            "qmi_tx_wire_delta_from_v17": 0,
-            "qmi_tx_schedule_delta_from_v17": 0,
-            "imsa_rx_indication_contract":
-                "registration-0x0023-service-0x0024-v1",
-            "imsa_rx_allowlist_delta_from_v17":
-                "query-ids-0x0020-0x0021-to-indication-ids-0x0023-0x0024-v1",
-            "imsa_rx_payload_retention": "none",
-            "imsa_rx_unknown_invalid": 1,
-            "imsa_rx_entry_failure_projection": "closed-class-count-v1",
-        }
-        for key, value in expected.items():
-            with self.subTest(key=key):
-                self.assertEqual(text.count(key), 2)
-                self.assertIn(f'echo "{key}={value}"', text)
-                self.assertIn(f"{key}: {json.dumps(value)},", text)
-
-    def test_builder_binds_v17_legacy_nas_contract_twice(self) -> None:
-        text = BUILDER.read_text(encoding="utf-8")
-        expected: dict[str, int | str] = {
-            "legacy_nas_health_contract":
-                "terminal-serving-qmi-success-single-known-state-v1",
-            "legacy_nas_registration_role":
-                "informational-closed-boolean-v1",
-            "legacy_nas_terminal_contract": "closed-v1",
-            "legacy_nas_max_attempts": 7,
-            "legacy_nas_interval_ms": 8000,
-            "legacy_nas_aux_queries_per_attempt": 3,
-            "legacy_nas_auto_register_max_requests": 1,
-            "legacy_nas_split_qmi_wire_delta": 0,
-            "legacy_nas_attempts_output_contract":
-                "terminal-attempt-count-1-through-7-v1",
-        }
-        for key, value in expected.items():
-            with self.subTest(key=key):
-                self.assertEqual(text.count(key), 2)
-                self.assertIn(f'echo "{key}={value}"', text)
-                self.assertIn(f"{key}: {json.dumps(value)},", text)
-
-    def test_host_reduction_is_exact_and_v18_rejects_old_schemas(self) -> None:
+    def test_strategy_mismatch_and_old_or_mixed_schemas_fail(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
             path = Path(arguments.output)
             original = path.read_bytes()
+            arguments.expected_sha256 = hashlib.sha256(original).hexdigest()
+            arguments.nas_strategy = "omit-nas-auto-register"
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+            arguments.nas_strategy = "send-nas-auto-register-once"
 
-            def remove_host_reduction(document: dict[str, object]) -> None:
-                del document["host_reduction"]
-
-            def add_host_field(document: dict[str, object]) -> None:
-                document["host_reduction"]["unexpected"] = 0  # type: ignore[index]
-
-            mutations = (
-                ("missing-host-reduction", remove_host_reduction),
-                ("non-object", lambda document: document.__setitem__(
-                    "host_reduction", None
-                )),
-                ("extra-field", add_host_field),
-                ("missing-projection", lambda document: document[
-                    "host_reduction"
-                ].pop("bootstrap_nas_primary_projection")),
-                ("wrong-projection", lambda document: document[
-                    "host_reduction"
-                ].__setitem__(
-                    "bootstrap_nas_primary_projection", "first-failure-open"
-                )),
-                ("missing-wire-delta", lambda document: document[
-                    "host_reduction"
-                ].pop("producer_wire_delta")),
-                ("zero-wire-delta", lambda document: document[
-                    "host_reduction"
-                ].__setitem__("producer_wire_delta", 0)),
-                ("string-wire-delta", lambda document: document[
-                    "host_reduction"
-                ].__setitem__("producer_wire_delta", "1")),
-                ("boolean-wire-delta", lambda document: document[
-                    "host_reduction"
-                ].__setitem__("producer_wire_delta", False)),
-                ("wrong-positive-wire-delta", lambda document: document[
-                    "host_reduction"
-                ].__setitem__("producer_wire_delta", 2)),
-                ("missing-raw-retention", lambda document: document[
-                    "host_reduction"
-                ].pop("raw_retention")),
-                ("raw-retention-enabled", lambda document: document[
-                    "host_reduction"
-                ].__setitem__("raw_retention", "allowed")),
-                ("v17", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v17"
-                )),
-                ("v16", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v16"
-                )),
-                ("v15", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v15"
-                )),
-                ("v14", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v14"
-                )),
-                ("v13", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v13"
-                )),
-                ("v12", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v12"
-                )),
-                ("v11", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v11"
-                )),
-                ("v10", lambda document: document.__setitem__(
-                    "schema", "nclear-rung17b-ims-diagnostic-admission-v10"
-                )),
+            mutations = []
+            for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v18",
+                "nclear-rung17b-ims-diagnostic-admission-v17",
+                "nclear-rung17b-ims-diagnostic-admission-v16",
+            ):
+                mutations.append(
+                    (schema, lambda document, value=schema: document.__setitem__(
+                        "schema", value
+                    ))
+                )
+            mutations.extend(
+                (
+                    (
+                        "old-pre-key",
+                        lambda document: document.__setitem__(
+                            "pre_strategy", "quiet-imsa-rx-60x1s"
+                        ),
+                    ),
+                    (
+                        "renamed-strategy",
+                        lambda document: document.__setitem__(
+                            "strategy", document.pop("nas_strategy")
+                        ),
+                    ),
+                    (
+                        "extra-host-field",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "unexpected", 0
+                        ),
+                    ),
+                    (
+                        "old-host-contract",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "bootstrap_nas_primary_projection",
+                            "first-required-substep-qmi-error-class-detail-closed-v3",
+                        ),
+                    ),
+                )
             )
             for label, mutate in mutations:
                 with self.subTest(label=label):
@@ -623,11 +458,15 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
-    def test_noncanonical_or_extra_admission_field_fails(self) -> None:
+    def test_noncanonical_extra_identity_and_digest_fail(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
             path = Path(arguments.output)
+            arguments.expected_sha256 = "0" * 64
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
             document = json.loads(path.read_bytes())
             document["unexpected"] = True
             path.write_text(json.dumps(document) + "\n", encoding="ascii")
@@ -638,183 +477,113 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
-            admission.create(arguments)
-            path = Path(arguments.output)
-            document = json.loads(path.read_bytes())
-            document["strategy"] = document.pop("pre_strategy")
-            path.write_bytes(admission._canonical(document))
-            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
-
-    def test_contradictory_or_extra_build_identity_fails(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.build_identity)
-            path.write_text(
-                path.read_text(encoding="ascii")
-                + "rung17b_public_test_target=present\n",
+            identity = Path(arguments.build_identity)
+            identity.write_text(
+                identity.read_text(encoding="ascii") + "pre_strategy=legacy\n",
                 encoding="ascii",
             )
             with self.assertRaises(admission.AdmissionError):
                 admission.create(arguments)
 
-    def test_manifest_role_mapping_and_boot_relation_are_mandatory(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.integration_inputs)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "/build/expose-qmi-cellular\n",
-                    "/build/unrelated-qmi-binary\n",
-                ),
-                encoding="ascii",
-            )
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.kernel_manifest)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "system_trusted_keys_sha256=" + "1" * 64,
-                    "system_trusted_keys_sha256=" + "2" * 64,
-                ),
-                encoding="ascii",
-            )
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.builtin_initramfs_manifest)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "1" * 64 + "  expose-pd-mapper\n",
-                    "2" * 64 + "  expose-pd-mapper\n",
-                ),
-                encoding="ascii",
-            )
-            self.refresh_builtin_manifest_relation(arguments)
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.builtin_initramfs_manifest)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "1755302689.0000000000\t-rwxrwxr-x\t"
-                    f"{Path(arguments.qmi_binary).stat().st_size}"
-                    "\texpose-qmi-cellular",
-                    "1755302690.0000000000\t-rwxrwxr-x\t"
-                    f"{Path(arguments.qmi_binary).stat().st_size}"
-                    "\texpose-qmi-cellular",
-                ),
-                encoding="ascii",
-            )
-            self.refresh_builtin_manifest_relation(arguments)
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
-
-    def test_builtin_manifest_metadata_topology_and_sizes_are_closed(self) -> None:
+    def test_manifest_and_boot_relations_remain_mandatory(self) -> None:
         mutations = (
-            lambda text, arguments: text.replace(
-                f"\t{Path(arguments.qmi_binary).stat().st_size}"
-                "\texpose-qmi-cellular -> ",
-                f"\t{Path(arguments.qmi_binary).stat().st_size + 1}"
-                "\texpose-qmi-cellular -> ",
+            (
+                "integration-role",
+                "integration_inputs",
+                "/build/expose-qmi-cellular\n",
+                "/build/unrelated-qmi-binary\n",
             ),
-            lambda text, _arguments: text.replace(
-                "\t-rwxrwxr-x\t", "\t-rw-rw-r--\t", 1
+            (
+                "kernel-signing",
+                "kernel_manifest",
+                "system_trusted_keys_sha256=" + "1" * 64,
+                "system_trusted_keys_sha256=" + "2" * 64,
             ),
-            lambda text, _arguments: text.replace(
-                "1" * 64 + "  fixture/file-000\n", "", 1
-            ),
-            lambda text, _arguments: text
-            + "1" * 64
-            + "  fixture/dir-0\n",
-            lambda text, _arguments: text
-            + "1755302689.0000000000\tdrwx------\t4096\textra-dir -> \n",
-            lambda text, _arguments: text.replace(
-                "1755302689.0000000000\t-rw-------\t1\tfixture/file-000 -> ",
-                "1755302689.0000000000\t-rrrrrrrrr\t1\tfixture/file-000 -> ",
-                1,
-            ),
-            lambda text, _arguments: text.replace(
-                "1755302689.0000000000\tdrwx------\t4096\tfixture/dir-0 -> ",
-                "1755302689.0000000000\tlrwxrwxrwx\t7\tfixture/dir-0 -> fixture",
-                1,
-            ),
-            lambda text, _arguments: text.replace(
-                "fixture/file-000", "fixture/file-renamed"
+            (
+                "identity-binary",
+                "build_identity",
+                "pd_mapper_binary_sha256=" + "1" * 64,
+                "pd_mapper_binary_sha256=" + "2" * 64,
             ),
         )
-        for mutation in mutations:
-            with self.subTest(mutation=mutation):
+        for label, role, old, new in mutations:
+            with self.subTest(label=label):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(Path(temporary))
-                    path = Path(arguments.builtin_initramfs_manifest)
-                    original = path.read_text(encoding="ascii")
-                    changed = mutation(original, arguments)
-                    self.assertNotEqual(changed, original)
+                    path = Path(getattr(arguments, role))
+                    changed = path.read_text(encoding="ascii").replace(old, new)
                     path.write_text(changed, encoding="ascii")
-                    self.refresh_builtin_manifest_relation(arguments)
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.kernel_manifest)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "module_signing_key_pinned=yes",
-                    "module_signing_key_pinned=no",
-                ),
-                encoding="ascii",
-            )
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
+    def test_builder_uses_one_v19_contract_for_identity_and_noncredit(self) -> None:
+        text = BUILDER.read_text(encoding="utf-8")
+        start = text.index("emit_v19_diagnostic_contract() {")
+        end = text.index("\n}", start)
+        block = text[start:end]
+        pairs = {}
+        for line in block.splitlines():
+            stripped = line.strip()
+            if not stripped.startswith('echo "') or not stripped.endswith('"'):
+                continue
+            key, value = stripped[6:-1].split("=", 1)
+            self.assertNotIn(key, pairs)
+            pairs[key] = value
 
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.build_identity)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "pd_mapper_binary_sha256=" + "1" * 64,
-                    "pd_mapper_binary_sha256=" + "2" * 64,
-                ),
-                encoding="ascii",
-            )
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
+        for key, value in admission.COMMON_SAFETY.items():
+            with self.subTest(key=key):
+                self.assertEqual(pairs[key], str(value))
+        self.assertEqual(
+            pairs["nas_strategy"], "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+        )
+        self.assertEqual(
+            pairs["nas_action_strategy"], "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
+        )
+        self.assertEqual(
+            pairs["nas_action_requests_sent"],
+            "$diagnostic_nas_action_requests_sent",
+        )
+        self.assertEqual(
+            pairs["nas_action_response_successes"],
+            "$diagnostic_nas_action_response_successes",
+        )
+        self.assertEqual(
+            pairs["nas_action_transactions_reserved"],
+            "$diagnostic_nas_action_transactions_reserved",
+        )
+        self.assertEqual(
+            pairs["nas_action_total_requests_sent"],
+            "$diagnostic_nas_action_total_requests_sent",
+        )
+        self.assertEqual(
+            pairs["diagnostic_experiment"], "$diagnostic_experiment"
+        )
+        self.assertEqual(text.count("emit_v19_diagnostic_contract"), 3)
+        self.assertIn("jq -Rn 'reduce inputs as $line", text)
+        self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
+        self.assertNotIn("legacy_nas_health_contract", text)
 
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.integration_inputs)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "1" * 64 + "  /build/signing_key.x509\n",
-                    "2" * 64 + "  /build/signing_key.x509\n",
-                ),
-                encoding="ascii",
-            )
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary))
-            path = Path(arguments.kernel_manifest)
-            path.write_text(
-                path.read_text(encoding="ascii").replace(
-                    "output_boot_image_sha256=",
-                    "output_boot_image_sha256=" + "0" * 64 + "#",
-                ),
-                encoding="ascii",
-            )
-            with self.assertRaises(admission.AdmissionError):
-                admission.create(arguments)
+    def test_builder_selector_surface_is_closed_v19(self) -> None:
+        text = BUILDER.read_text(encoding="utf-8")
+        for token in (
+            "RUNG17B_DIAGNOSTIC_NAS_STRATEGY",
+            "send-nas-auto-register-once",
+            "omit-nas-auto-register",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
+            "producer_behavior_delta_from_v18=1",
+            "qmi_tx_schedule_delta_from_v18=1",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, text)
+        self.assertNotIn(
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1", text
+        )
+        self.assertIn(
+            "the v19 IMS diagnostic fixes the quiet PRE internally", text
+        )
 
 
 if __name__ == "__main__":

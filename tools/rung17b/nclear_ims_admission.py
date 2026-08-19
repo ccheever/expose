@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v18"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v19"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -26,7 +26,7 @@ BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
     "9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
 )
 EXPERIMENT = (
-    "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
+    "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
 )
 EXPERIMENTS = {
     EXPERIMENT: {
@@ -40,36 +40,28 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#v18-imsa-message-identity-and-entry-drain-classification —
-# schema v18 has
-# exactly one causal axis: presence or absence of the sixty-query pre-window
-# IMSA registration package.  The final window is the same RX-only safety
-# observation in both arms and is deliberately not selectable.
-PRE_STRATEGIES = {
-    "query-imsa-registration-60x1s": {
-        "imsa_pre_window_registration_requests": 60,
-        "imsa_pre_window_response_successes": 60,
-        "imsa_pre_window_registration_present": 60,
-        "imsa_pre_window_registration_nonzero": 0,
-        "imsa_pre_window_initial_transaction": 3,
-        "imsa_pre_window_transaction_delta": 60,
-        "imsa_pre_window_final_transaction": 63,
-        "imsa_pre_window_registration_observation": "required-zero",
+# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — v19
+# fixes the repaired quiet PRE and changes only whether NAS transaction 6 is
+# put on the wire or reserved in local bookkeeping.
+NAS_STRATEGIES = {
+    "send-nas-auto-register-once": {
+        "nas_action_strategy": "send-nas-auto-register-once",
+        "nas_action_requests_sent": 1,
+        "nas_action_response_successes": 1,
+        "nas_action_transactions_reserved": 0,
+        "nas_action_total_requests_sent": 30,
     },
-    "quiet-imsa-rx-60x1s": {
-        "imsa_pre_window_registration_requests": 0,
-        "imsa_pre_window_response_successes": 0,
-        "imsa_pre_window_registration_present": 0,
-        "imsa_pre_window_registration_nonzero": 0,
-        "imsa_pre_window_initial_transaction": 3,
-        "imsa_pre_window_transaction_delta": 0,
-        "imsa_pre_window_final_transaction": 3,
-        "imsa_pre_window_registration_observation": "not-performed",
+    "omit-nas-auto-register": {
+        "nas_action_strategy": "omit-nas-auto-register",
+        "nas_action_requests_sent": 0,
+        "nas_action_response_successes": 0,
+        "nas_action_transactions_reserved": 1,
+        "nas_action_total_requests_sent": 29,
     },
 }
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
-        "first-required-substep-qmi-error-class-detail-closed-v3"
+        "first-required-substep-qmi-error-class-detail-closed-v4"
     ),
     "producer_wire_delta": 1,
     "raw_retention": "forbidden",
@@ -79,9 +71,8 @@ COMMON_SAFETY = {
     "cellular_ui_publication": "disabled-diagnostic",
     "dial_literal": "invalid-diagnostic-sentinel",
     "target": "diagnostic-none",
-    "producer_behavior_delta_from_v17": 1,
-    "qmi_tx_wire_delta_from_v17": 0,
-    "qmi_tx_schedule_delta_from_v17": 0,
+    "producer_behavior_delta_from_v18": 1,
+    "qmi_tx_schedule_delta_from_v18": 1,
     "imsa_rx_indication_contract": (
         "registration-0x0023-service-0x0024-v1"
     ),
@@ -91,12 +82,9 @@ COMMON_SAFETY = {
     "imsa_rx_payload_retention": "none",
     "imsa_rx_unknown_invalid": 1,
     "imsa_rx_entry_failure_projection": "closed-class-count-v1",
-    "imsa_pre_window_causal_target": (
-        "sixty-empty-imsa-registration-query-package-v1"
-    ),
-    "imsa_pre_window_causal_projection": (
-        "whole-request-response-pump-package-v1"
-    ),
+    "imsa_pre_window_strategy": "quiet-imsa-rx-60x1s",
+    "imsa_pre_window_causal_target": "fixed-quiet-receive-control-v1",
+    "imsa_pre_window_causal_projection": "receive-only-pump-package-v1",
     "imsa_pre_window_schedule": "absolute-monotonic-v1",
     "imsa_pre_window_slots": 60,
     "imsa_pre_window_slot_ms": 1000,
@@ -130,21 +118,77 @@ COMMON_SAFETY = {
     "imsa_pre_window_failure_reachability": (
         "upstream-no-pre-status3-attempted-invalid-terminal-v1"
     ),
+    "imsa_pre_window_registration_requests": 0,
+    "imsa_pre_window_response_successes": 0,
+    "imsa_pre_window_registration_present": 0,
+    "imsa_pre_window_registration_nonzero": 0,
+    "imsa_pre_window_initial_transaction": 3,
+    "imsa_pre_window_transaction_delta": 0,
+    "imsa_pre_window_final_transaction": 3,
+    "imsa_pre_window_registration_observation": "not-performed",
     "imsa_pre_reverse_filter_prepare": "skipped",
     "imsa_pre_reverse_filter_query": "skipped",
     "imsa_pre_reverse_filter_owner": "forbidden",
     "post_pre_delay_schedule": "absolute-monotonic-v1",
     "post_pre_delay_ms": 8000,
     "post_pre_delay_deadline_offset_ms": 68000,
+    "nas_action_causal_target": (
+        "automatic-network-registration-request-response-receive-package-v1"
+    ),
+    "nas_action_schedule": "absolute-monotonic-7x9s-v1",
+    "nas_action_slots": 7,
+    "nas_action_slot_ms": 9000,
+    "nas_action_request_window_ms": 900,
+    "nas_action_rx_cutoff_ms": 1000,
+    "nas_action_tail_cutoff_ms": 63000,
+    "nas_action_total_continuity_horizon_ms": 111000,
+    "nas_action_message": "nas-0x0022-initiate-network-register",
+    "nas_action_tlv_hex": "01010001",
+    "nas_action_common_prefix_requests": 5,
+    "nas_action_common_prefix_bind_requests": 1,
+    "nas_action_common_prefix_serving_requests": 1,
+    "nas_action_common_prefix_aux_requests": 3,
+    "nas_action_common_prefix_registration": "known-public-non-one-v1",
+    "nas_action_initial_transaction": 1,
+    "nas_action_axis_transaction": 6,
+    "nas_action_common_tail_initial_transaction": 7,
+    "nas_action_common_tail_final_transaction": 30,
+    "nas_action_final_transaction": 31,
+    "nas_action_common_tail_serving_requests": 6,
+    "nas_action_common_tail_aux_requests": 18,
+    "nas_action_common_tail_requests": 24,
+    "nas_action_continue_after_registration_one": 1,
+    "nas_action_pair_wire_delta": 1,
+    "nas_action_response_contract": "matching-qmi-success-v1",
+    "nas_action_receive_iteration_cap": 64,
+    "nas_action_entry_ims_wds_drain_count": 1,
+    "nas_action_entry_imsa_drain_count": 1,
+    "nas_action_entry_drains_required_clean": 1,
+    "nas_action_ims_wds_imsa_receive_contract": (
+        "clean-entry-unread-through-tail-cutoff-v1"
+    ),
+    "nas_action_owner_close_offset_ms": 63000,
+    "continuity_primary_endpoint": (
+        "persistent-strict-disconnected-anywhere-through-final-v1"
+    ),
+    "continuity_primary_endpoint_boundary_match_required": 0,
+    "continuity_event_time": "host-consumption-secondary",
+    "nas_continuity_status_contract": (
+        "survived0-target-disconnected2-non-target3-v1"
+    ),
     "ims_final_observation_continue_after_ready": 1,
-    "ims_final_observation_expected_imsa_status": 4,
-    "ims_final_observation_expected_status": 0,
+    "ims_final_observation_survival_imsa_status": 4,
+    "ims_final_observation_survival_final_window_status": 0,
+    "ims_final_observation_target_disconnected_imsa_status": 5,
+    "ims_final_observation_target_disconnected_final_window_status": 2,
+    "ims_final_observation_non_target_imsa_status": 6,
+    "ims_final_observation_non_target_final_window_status": 2,
     "ims_final_observation_imsa_registration_request_count": 0,
     "ims_final_observation_imsa_voice_request_count": 0,
     "ims_final_observation_ims_wds_request_delta": 0,
     "ims_final_observation_max_lateness_ms": 100,
     "ims_final_observation_prerequisite_classifier": "first-failing-v1",
-    "ims_final_observation_readiness": "not-observed",
+    "ims_final_observation_readiness": "sealed-before-post-outcome-queries",
     "ims_final_observation_registration_deadline_offset_ms": 1000,
     "ims_final_observation_request_timeout_ms": 900,
     "ims_final_observation_schedule": "absolute-monotonic-v1",
@@ -164,19 +208,24 @@ COMMON_SAFETY = {
     "ims_wds_failure_recovery_window_ms": 3000,
     "ims_wds_final_age_bucket_cap": "16plus",
     "ims_wds_final_age_bucket_ms": 3000,
-    "legacy_nas_auto_register_max_requests": 1,
-    "legacy_nas_aux_queries_per_attempt": 3,
-    "legacy_nas_health_contract": (
-        "terminal-serving-qmi-success-single-known-state-v1"
+    "nas_registration_role": "informational-closed-boolean-v1",
+    "post_outcome_readiness_contract": (
+        "imsa-registration-and-services-two-absolute-1s-slots-v1"
     ),
-    "legacy_nas_attempts_output_contract": "terminal-attempt-count-1-through-7-v1",
-    "legacy_nas_interval_ms": 8000,
-    "legacy_nas_max_attempts": 7,
-    "legacy_nas_registration_role": "informational-closed-boolean-v1",
-    "legacy_nas_split_qmi_wire_delta": 0,
-    "legacy_nas_terminal_contract": "closed-v1",
+    "post_outcome_readiness_only_after_continuity_terminal": 1,
+    "post_outcome_readiness_slots": 2,
+    "post_outcome_readiness_slot_ms": 1000,
+    "post_outcome_readiness_request_timeout_ms": 900,
+    "post_outcome_readiness_receive_iteration_cap": 64,
+    "post_outcome_readiness_registration_requests": 1,
+    "post_outcome_readiness_service_requests": 1,
+    "post_outcome_readiness_initial_imsa_transaction": 3,
+    "post_outcome_readiness_final_imsa_transaction": 5,
+    "post_outcome_readiness_retention": (
+        "registration-ready-and-voice-ready-wwan-booleans-only-v1"
+    ),
     "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
-    "runner_child_status_contract": "closed-reducer-primary-v2",
+    "runner_child_status_contract": "closed-reducer-primary-v3",
     "target_credit": "none",
     **EXPERIMENTS[EXPERIMENT],
 }
@@ -199,17 +248,16 @@ MAX_JSON_BYTES = 128 * 1024
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
-PRE_STRATEGY_KEYS = frozenset(next(iter(PRE_STRATEGIES.values())))
-if any(frozenset(values) != PRE_STRATEGY_KEYS for values in PRE_STRATEGIES.values()):
-    raise RuntimeError("pre-strategy safety fields differ")
+NAS_STRATEGY_KEYS = frozenset(next(iter(NAS_STRATEGIES.values())))
+if any(frozenset(values) != NAS_STRATEGY_KEYS for values in NAS_STRATEGIES.values()):
+    raise RuntimeError("NAS-strategy safety fields differ")
 
 IDENTITY_KEYS = frozenset(
     {
         "variant",
-        "pre_strategy",
-        "imsa_pre_window_strategy",
+        "nas_strategy",
         *COMMON_SAFETY,
-        *PRE_STRATEGY_KEYS,
+        *NAS_STRATEGY_KEYS,
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -353,18 +401,17 @@ def _parse_document(raw: bytes) -> dict[str, object]:
     return document
 
 
-def _safety_values(pre_strategy: str) -> dict[str, int | str]:
-    if pre_strategy not in PRE_STRATEGIES:
-        raise AdmissionError("diagnostic pre-window strategy is invalid")
+def _safety_values(nas_strategy: str) -> dict[str, int | str]:
+    if nas_strategy not in NAS_STRATEGIES:
+        raise AdmissionError("diagnostic NAS strategy is invalid")
     return {
         **COMMON_SAFETY,
-        "imsa_pre_window_strategy": pre_strategy,
-        **PRE_STRATEGIES[pre_strategy],
+        **NAS_STRATEGIES[nas_strategy],
     }
 
 
 def _identity_values(
-    raw: bytes, experiment: str, pre_strategy: str, qmi_sha256: str
+    raw: bytes, experiment: str, nas_strategy: str, qmi_sha256: str
 ) -> None:
     try:
         lines = raw.decode("ascii").splitlines()
@@ -382,8 +429,8 @@ def _identity_values(
         raise AdmissionError("build identity field set changed")
     expected = {
         "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
-        "pre_strategy": pre_strategy,
-        **{key: str(value) for key, value in _safety_values(pre_strategy).items()},
+        "nas_strategy": nas_strategy,
+        **{key: str(value) for key, value in _safety_values(nas_strategy).items()},
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
         "builtin_initramfs_regular_file_count": str(
@@ -696,14 +743,14 @@ def _validate_build_relation(
 def _validate_document(
     document: dict[str, object],
     experiment: str,
-    pre_strategy: str,
+    nas_strategy: str,
     snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
     if set(document) != {
         "experiment",
         "files",
         "host_reduction",
-        "pre_strategy",
+        "nas_strategy",
         "safety",
         "schema",
     }:
@@ -711,10 +758,10 @@ def _validate_document(
     if (
         document.get("schema") != SCHEMA
         or document.get("experiment") != experiment
-        or document.get("pre_strategy") != pre_strategy
+        or document.get("nas_strategy") != nas_strategy
     ):
-        raise AdmissionError("admission schema, experiment, or pre-strategy changed")
-    expected_safety = _safety_values(pre_strategy)
+        raise AdmissionError("admission schema, experiment, or NAS strategy changed")
+    expected_safety = _safety_values(nas_strategy)
     safety = document.get("safety")
     if (
         not isinstance(safety, dict)
@@ -740,7 +787,7 @@ def _validate_document(
             raise AdmissionError("an admitted diagnostic artifact changed")
     qmi_sha = str(snapshots["qmi_binary"][1]["sha256"])
     _identity_values(
-        snapshots["build_identity"][0], experiment, pre_strategy, qmi_sha
+        snapshots["build_identity"][0], experiment, nas_strategy, qmi_sha
     )
     _validate_build_relation(snapshots)
 
@@ -759,12 +806,12 @@ def create(arguments: argparse.Namespace) -> None:
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
         "host_reduction": HOST_REDUCTION,
-        "pre_strategy": arguments.pre_strategy,
-        "safety": _safety_values(arguments.pre_strategy),
+        "nas_strategy": arguments.nas_strategy,
+        "safety": _safety_values(arguments.nas_strategy),
         "schema": SCHEMA,
     }
     _validate_document(
-        document, arguments.experiment, arguments.pre_strategy, snapshots
+        document, arguments.experiment, arguments.nas_strategy, snapshots
     )
     payload = _canonical(document)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
@@ -790,7 +837,7 @@ def verify(arguments: argparse.Namespace) -> None:
     document = _parse_document(raw)
     snapshots = _snapshots(_role_paths(arguments))
     _validate_document(
-        document, arguments.experiment, arguments.pre_strategy, snapshots
+        document, arguments.experiment, arguments.nas_strategy, snapshots
     )
 
 
@@ -806,7 +853,7 @@ def parser() -> argparse.ArgumentParser:
     create_parser.add_argument("--output", required=True)
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     create_parser.add_argument(
-        "--pre-strategy", choices=tuple(PRE_STRATEGIES), required=True
+        "--nas-strategy", choices=tuple(NAS_STRATEGIES), required=True
     )
     _add_roles(create_parser)
     verify_parser = commands.add_parser("verify")
@@ -814,7 +861,7 @@ def parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--expected-sha256", required=True)
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     verify_parser.add_argument(
-        "--pre-strategy", choices=tuple(PRE_STRATEGIES), required=True
+        "--nas-strategy", choices=tuple(NAS_STRATEGIES), required=True
     )
     _add_roles(verify_parser)
     return result

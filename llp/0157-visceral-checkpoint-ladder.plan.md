@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 software cycle passed and attended acceptance remains; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced through the v18 IMSA receive-identity repair)
+**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced through the v18 IMSA receive-identity repair)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -981,15 +981,41 @@ dispatch, read accepted kernel status, completed the five-second retained-route
 interval, released display reactivation, reopened touch, proved unchanged
 Count: 0, reached interactive-ready, and emitted
 `execution=stage0-noncredit result=passed`. The independent kernel replay again
-retained arm, submit-begin, and submit-done/result-0. This is the first complete
-rung-10 software cycle. Its evidence is
+retained arm, submit-begin, and submit-done/result-0. Its evidence is
 `/home/ccheever/n-silver-rung10-display-kernel-reactivate-317/runs/20260819T150146Z`.
 
-PID 1 acknowledged the post-run reboot at `20260819T151215Z`, but pinned
-`usb:3-2` remained electrically absent through the first follow-up probes.
-Exact stock postflight must be re-established before attended acceptance. The
-owner then must directly observe the five-second off/on interval, unchanged
-Count: 0, and the first post-wake Count: 1 with one short physical haptic click.
+The attended candidate-317 run at
+`/home/ccheever/n-silver-rung10-display-kernel-reactivate-317/runs/20260819T210021Z`
+invalidated those software markers as a wake-completion proof. The owner saw
+Count: 0 for only about 50 ms, then the panel remained black. At the lifecycle
+boundary PID 1 replayed the same 15 host records and the same kernel
+submit-done/result-0. The accepted nonblocking commit had queued behind the
+still-blocked DPMS-off transaction; it had not completed panel reactivation.
+Candidate 317 is therefore a classified attended failure, not the first
+complete software cycle. Its false-positive markers remain important evidence
+that queue acceptance cannot stand in for direct panel completion.
+
+Candidate 318 returns to real Linux suspend-to-idle and removes the blocker
+isolated by candidates 291–294. With Count: 0 resident, it asks the owner to
+physically unplug only N-SILVER, verifies DWC3 is `not attached`, disables the
+USB wake source, unbinds the configfs gadget, arms rtc0 for five seconds, and
+writes `freeze` to `/sys/power/state`. Linux device PM owns display quiesce and
+resume. The same Exact host then out-fence-proves the restored Count: 0 frame,
+reopens touch, accepts Count: 1 plus the stock RT6010 haptic, waits for DONE,
+and requires the same tether to return as DWC3 `configured`. Only a bounded
+checkpoint set is replayed after reconnection.
+
+Integrated host tests pass 25/25. The unstripped/stripped host SHA-256 values
+are `1b2afcf9...` and `0f807955...`; PID 1 is `2a64a049...`. The candidate uses
+an unmodified base kernel source diff, preserves `Module.symvers` at
+`5139c877...` and stock `msm_drm.ko` at `b40f4f88...`, and has no fatal kernel
+build diagnostic. Its final `boot.img` SHA-256 is
+`9ed403525d5d7dd847e4bb05151d8769788041d9d6ce4bb6291e4c0c17f46b59`.
+The image and attended-only runner are staged at
+`/home/ccheever/n-silver-rung10-system-freeze-physical-usb-318` on the
+Minisforum. Candidate 317's acknowledged reboot at `20260819T211049Z` did not
+return the pinned serial through five spaced probes ending
+`20260819T211244Z`, so candidate 318 awaits exact-stock physical recovery.
 
 #### 10b. Event wake from idle
 
@@ -2833,6 +2859,185 @@ query control must still run first; only a complete and interpretable result
 under the v18 contract can release a freshly matched v18 quiet comparator.
 Another entry failure remains infrastructure-invalid regardless of how precisely its closed
 class is diagnosed, and grants no causal, registration, call, or rung credit.
+
+The repaired v18 pair was built from clean commit
+`a9a26270d642086c777c5d52219acdc8c07af231` (tree
+`4fe8b3b4a257f2c9e57e8830599d7d19c4b42ddb`). Image 149 was the query
+control: boot SHA-256
+`8b46c8bb13b18a07e8326138ca54dc9ec0e5e60459d23571d23f3101a3058329`,
+identity `c59183a9dabe9a69a7ca85dfd50ff300169c9bed4db26c7eadac029542ec210b`,
+QMI binary `df25a08002a7b8dd31e692252ccbe3c85fc31278d236830503bb9b30f8fe1ded`,
+and canonical admission
+`7d6cbbfa404066561996f7782e45b58da611722d8d166c9d9e95d621de60650a`.
+Image 150 was the fresh quiet comparator: boot SHA-256
+`68d1c81f71da5986824b673cfcf4db843dfc4cfe56a69843d5523bc12ae766e9`,
+identity `df518cb99c73b1fcf56a795263235eba171ce0fecb766919fc436c1fcaea9ba1`,
+QMI binary `a3603fa59379b7c295bb071391a1ec0814daa23a6ef13205342a424eb15d6cea`,
+and canonical admission
+`ed54c57794dc7976afd74e460561b4389cb71043101c1f401a30db5fbfd4209f`.
+Independent audits closed both roots, archives, kernels, boot containers, AVB
+footers, signing state, twelve admission roles, pair normalization, and the
+compile-time no-dial boundary before either run.
+
+Image 149's sole v18 run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-149-query-imsa-registration-60x1s/runs/20260819T204853Z.nclear-ims.olzdAn`.
+It completed the query PRE exactly: sixty slots, 61 IMSA drain checkpoints,
+two RX-only IMS-WDS drains, sixty successful responses with sixty present
+zero registration values, IMSA transaction 63, and the common post-delay.
+After seven healthy legacy-NAS attempts, its quiet final window consumed a
+persistent, well-formed DISCONNECTED observation at slot 8's post-subslot
+boundary, with eight completed slots, seventeen credited WDS drains, final-age
+bucket `8`, `both/basic-other/cm-other`, and all reconfiguration,
+wrong-family, malformed, recovery, current-connected, and drain-error bits
+zero. The failure, launch, reducer-status, empty summary, fastboot, and
+`LATEST_FAILURE` hashes are respectively
+`b67e9441168f0b22abc9d7757d62612a056e8ae0d6330c90f97adef8587a7a23`,
+`d170f04f49d7711351b726942a1dacaa44fdd8ab96b82ea200fae9e892136c92`,
+`d4926b8fd44262a32ce85707ef768cfd8d6d59e6506f2c98c00143391c5182f6`,
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+`7369170ee9fa6ff1d2e23f3e7af479689b1685a84efca901a673c95cda4f957a`,
+and `a717b26b625e3744110de96421d7f9cee93256553ef676b8e74cffc29e667ea7`.
+
+Image 150's sole run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-150-quiet-imsa-rx-60x1s/runs/20260819T210619Z.nclear-ims.gxYGNN`.
+It completed the quiet PRE exactly with zero IMSA requests/responses, IMSA
+transaction 3, the same 61/two receive checkpoints, the common post-delay,
+and seven healthy legacy-NAS attempts. Its final window consumed the same
+coarse persistent DISCONNECTED shape at slot 6's post-subslot boundary, with
+six completed slots, thirteen credited WDS drains, and final-age bucket `6`.
+The failure, launch, reducer-status, empty summary, fastboot, and pointer
+SHA-256 values are respectively
+`ed777252aef7c78afabbee51d397774aad521a9466a16003ded1a90f61ac0ce3`,
+`8c3bfbbfeee9325183fe704d3678b0b9356658eb9b6df33cad0a19ed5a3a266a`,
+`a601d99d7b9686e05a0e0a8abed8c2927a9f251468d0fbe8efb5db8a4b0c9512`,
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+`8f14745e1f1fb9c0cf5c2ec59d2cb288b7b1ac30a535c7dc579802b7047bf071`,
+and `5f38341eb506c5d3001b2a6597a88e7da7394bce09ad0c48c07ed5f59ea76ed7`.
+Both runs durably proved restoration to the exact stock kernel; independent
+postflight re-read the no-final-LF `/proc/version` digest and a completed stock
+boot.
+
+Both arms are valid, but the frozen v18 causal result is inconclusive. The
+quiet arm did not survive, and the two outcomes differ by two scheduled slots
+and six seconds, so they do not meet v18's matched-boundary negative branch.
+The quiet run does show descriptively that the sixty-query package was not
+required for the post-hoc endpoint “some coarse persistent disconnect occurs
+within the final horizon,” but that endpoint was not the predeclared v18
+causal result. The pair cannot establish a protective delay, identical modem
+event, cause, actor, or emission time. It grants no registration, call, audio,
+or rung credit, and neither v18 image may be retried as a substitute for a new
+question.
+
+### v19 NAS automatic-registration package discriminator
+
+The next bounded N-CLEAR discriminator isolates the sole state-mutating
+operation in the late legacy-NAS loop: NAS `0x0022` Initiate Network Register
+with automatic-selection TLV bytes `01 01 00 01`. That operation is triggered
+by a generation-specific legacy enum which is explicitly informational for
+the IMS experiment, and it is absent from the retained stock-shaped pre-DMS
+NAS bootstrap. The experiment is
+`ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only`.
+Both fresh arms use the repaired v18 `quiet-imsa-rx-60x1s` PRE, its exact
+post-delay, general WDS, sole post-DFS IMS-owner schedule, corrected IMSA
+`0x0023`/`0x0024` receive contract, and the same final
+`quiet-wds-rx-16x3s` observation. The sole selector is
+`send-nas-auto-register-once` versus `omit-nas-auto-register`.
+
+The common late NAS owner binds secondary subscription as transaction 1,
+then requires one successful, structurally valid serving-system observation
+at transaction 2 with one known public registration state other than `1`,
+followed by successful system-info, signal-info, and RF-band observations at
+transactions 3 through 5. A clean receive-only IMS-WDS drain and a clean IMSA
+drain occur immediately before the private monotonic origin. A pre-existing
+transition or malformed/overflowing queue is pre-treatment invalidity, not an
+arm outcome.
+
+The first absolute nine-second slot owns the treatment. During its first
+900 ms, the send arm transmits exactly transaction 6 with the four admitted
+TLV bytes and requires one matching QMI-success response. The omit arm
+prevalidates transaction 6, advances the local cursor to 7 without a send,
+records one reserved transaction, and rejects any type-2 response. Both arms
+run the same bounded NAS endpoint pump through 900 ms, perform the same
+boundary drain by 1,000 ms, then remain idle until the absolute 9,000 ms slot
+boundary. A transaction reservation is host bookkeeping only: the modem sees
+no transaction-6 datagram in the omit arm. Admission and reduction bind sent,
+response, and reserved counts separately; a shared final cursor may never be
+used to imply equal wire cardinality. The treatment is the whole
+request/response/receive package, not outbound bytes alone.
+
+Six more absolute nine-second slots begin at origin offsets 9,000 through
+54,000 ms. In each, both arms send the same four requests with the same wire
+transactions: serving system followed by `0x004d`, `0x004f`, and `0x0031`.
+All four matching responses must complete within one shared 900-ms request
+window; the producer then pumps and drains the NAS endpoint through 1,000 ms
+and leaves it unread for the remaining eight seconds. Registration state is
+validated against the known public enum and retained only as a closed
+legacy-state-one boolean; it never gates continuation. The producer continues
+all six slots even if that boolean becomes one. Successful arms therefore
+send transactions 7 through 30 byte-for-byte identically and reach cursor 31.
+At the absolute 63,000-ms cutoff both arms perform the same bounded NAS drain,
+close the extra legacy owner, and enter the inherited final observation
+without another QMI request or an unbounded timing gap.
+
+IMS-WDS and IMSA remain unread between the clean treatment-entry drain and
+the final entry. The inherited final entry drain therefore closes the entire
+63-second action/tail interval before setting the 48-second final origin; a
+queued semantic transition is a valid arm endpoint, while drain, clock,
+framing, cap, or schedule failure is infrastructure-invalid. A completed arm
+retains exact common transactions 31/8/3 at that boundary, followed by the
+unchanged 16-slot, 33-WDS-drain, zero-final-IMSA-request schedule.
+
+The primary endpoint is deliberately broader and predeclared: a well-formed
+strict `disconnected` IMS-WDS transition, with no reconfiguration,
+wrong-family, malformed, drain-error, recovered, or current-connected bit,
+observed anywhere from treatment entry through final cutoff. Exact boundary,
+host-consumption age, bearer-age bucket, and the closed cause projection remain
+secondary descriptive fields. They do not need to match for the binary
+necessity result, and they never prove identical modem cause or emission time.
+Every other semantic status shape is interpretable but outside this primary
+endpoint; infrastructure invalidity remains inconclusive.
+
+If the 111-second continuity endpoint completes without a transition, the
+producer seals that outcome before a strictly post-outcome readiness tail. It
+then performs exactly one IMSA registration query and one IMSA service query
+in two absolute one-second slots, ending at IMSA transaction 5. Only response
+integrity plus the closed booleans `registration_ready` and
+`voice_ready_wwan` cross reduction. These requests cannot change the already
+sealed continuity endpoint and remain discovery-only: they are neither call
+admission nor rung credit.
+
+Both v19 capsules are built and sealed before the first run. Any valid,
+restoration-proved control outcome releases the already-audited omit arm;
+status-1 infrastructure failure, pre-treatment semantic loss, common-prefix
+mismatch, malformed post-outcome readiness evidence, receipt/admission
+failure, or unproved restoration does not. Pair interpretation is symmetric:
+
+- send-arm target disconnect plus omit-arm survival supports contribution by
+  the whole automatic-registration package to that broad loss endpoint;
+- send-arm survival plus omit-arm target disconnect supports a protective
+  contribution by the package within this schedule;
+- target disconnect in both arms shows the package was not necessary for a
+  strict persistent disconnect somewhere in the fixed horizon, regardless of
+  timing differences;
+- survival in both arms is continuity-neutral within the horizon and permits
+  only the predeclared comparison of the post-outcome readiness booleans;
+- a non-target semantic outcome, invalid arm, or unclosed pair is
+  inconclusive.
+
+V19 advances the canonical admission, launch, failure, result, and host
+reduction contracts and rejects v18 or mixed records. Admission binds the
+absolute 9,000/900/1,000/63,000/111,000-ms schedule, transaction-6
+send/reserve split, common transactions 7 through 30, NAS receive caps,
+pre-treatment drains, owner-close point, fixed quiet final schedule,
+post-outcome-only readiness tail, forbidden raw retention, and unchanged
+no-dial/target-none barriers. Native tests must prove the sole wire delta,
+full-datagram send accounting, six common request groups, absolute deadlines,
+all queue caps, and zero final-window transmission. Reducer, runner, and
+admission tests must exhaust ordered progress, sent/reserved cardinality,
+every continuity boundary, broad endpoint classification, readiness ordering,
+mixed-schema rejection, private sealing, durable receipts, and exact stock
+restoration. This design itself authorizes no build, transfer, boot, retry,
+call, or rung credit.
 
 ### 17c. SMS
 

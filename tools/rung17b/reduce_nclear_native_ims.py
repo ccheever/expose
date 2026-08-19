@@ -167,12 +167,305 @@ IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE = re.compile(
 _V16_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
 )
-FINAL_OBSERVATION_EXPERIMENT = (
+_V18_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
 )
-HOST_REDUCTION_CONTRACT = (
+FINAL_OBSERVATION_EXPERIMENT = (
+    "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
+)
+_V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
 )
+HOST_REDUCTION_CONTRACT = (
+    "first-required-substep-qmi-error-class-detail-closed-v4"
+)
+NAS_STRATEGIES = {
+    "send-nas-auto-register-once": {
+        "send": 1,
+        "omit": 0,
+        "action_sent": 1,
+        "action_responses": 1,
+        "action_reserved": 0,
+        "total_sent": 30,
+        "total_responses": 30,
+    },
+    "omit-nas-auto-register": {
+        "send": 0,
+        "omit": 1,
+        "action_sent": 0,
+        "action_responses": 0,
+        "action_reserved": 1,
+        "total_sent": 29,
+        "total_responses": 29,
+    },
+}
+
+# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — the
+# reducer admits only the producer's fixed package schedule.  In particular,
+# the shared transaction cursor is not evidence that the omit arm sent tx6.
+NAS_AUTO_REGISTER_PREFIX_RE = re.compile(
+    rb"nas_auto_register phase=prefix-terminal "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"result=complete common_prefix_requests=5 common_prefix_responses=5 "
+    rb"nas_legacy_registration_one=0 nas_requests_sent=5 nas_responses=5 "
+    rb"nas_transactions_reserved=0 nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
+    rb"nas_next_transaction=6 ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_ENTRY_RE = re.compile(
+    rb"nas_auto_register phase=entry "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"slots=7 slot_ms=9000 request_window_ms=900 rx_cutoff_ms=1000 "
+    rb"tail_cutoff_ms=63000 horizon_ms=111000 nas_receive_cap=64 "
+    rb"ims_wds_drains=1 imsa_drain_checkpoints=1 "
+    rb"nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=0 "
+    rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
+    rb"nas_next_transaction=6 ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_SLOT_RE = re.compile(
+    rb"nas_auto_register phase=slot "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"slot=([0-6]) boundary=slot-end request_sent=([0-4]) "
+    rb"response_successes=([0-4]) transaction_reserved=([01]) "
+    rb"nas_legacy_registration_one=([01]) "
+    rb"nas_requests_sent=([0-9]|[12][0-9]|30) "
+    rb"nas_responses=([0-9]|[12][0-9]|30) "
+    rb"nas_transactions_reserved=([01]) nas_slots_completed=([1-7]) "
+    rb"nas_drain_checkpoints=([2468]|1[024]) "
+    rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
+    rb"nas_next_transaction=(7|11|15|19|23|27|31) "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_CUTOFF_RE = re.compile(
+    rb"nas_auto_register phase=cutoff "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"slot=7 boundary=window-end result=complete action_window_status=0 "
+    rb"nas_requests_sent=(29|30) nas_responses=(29|30) "
+    rb"nas_transactions_reserved=([01]) nas_slots_completed=7 "
+    rb"nas_drain_checkpoints=15 "
+    rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
+    rb"nas_next_transaction=31 owner_closed=1 "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+_NAS_AUTO_REGISTER_INVALID_BOUNDARY_RE = (
+    rb"prefix-open|prefix-bind-response|prefix-serving-response|"
+    rb"prefix-system-response|prefix-signal-response|prefix-rf-band-response|"
+    rb"entry-imsa-drain|entry-wds-drain|origin|slot-start|request-window|"
+    rb"rx-cutoff|slot-end|window-end|owner-close"
+)
+_NAS_AUTO_REGISTER_INVALID_REASON_RE = (
+    rb"internal-contract|lookup|transport|response-status|response-shape|"
+    rb"serving-state|imsa-drain|wds-drain|wds-continuity|clock|deadline|"
+    rb"unexpected-response|unexpected-packet-type|peer-mismatch|"
+    rb"packet-oversize|wire-invalid|indication-cap|transaction|owner-close"
+)
+_NAS_AUTO_REGISTER_FAILED_CHECK_RE = (
+    rb"internal-contract|prefix-open|prefix-bind-send|prefix-bind-response|"
+    rb"prefix-serving-send|prefix-serving-response|prefix-system-send|"
+    rb"prefix-system-response|prefix-signal-send|prefix-signal-response|"
+    rb"prefix-rf-band-send|prefix-rf-band-response|entry-imsa-drain|"
+    rb"entry-wds-drain|entry-wds-continuity|origin-clock|slot-start-clock|"
+    rb"slot-start-deadline|treatment-reserve|request-send|request-response|"
+    rb"request-window-rx|request-window-deadline|rx-cutoff-rx|"
+    rb"rx-cutoff-deadline|slot-end-deadline|transaction|window-end-clock|"
+    rb"window-end-deadline|window-end-rx|owner-close"
+)
+NAS_AUTO_REGISTER_INVALID_RE = re.compile(
+    rb"nas_auto_register phase=invalid "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"slot=(-1|[0-7]) boundary=("
+    + _NAS_AUTO_REGISTER_INVALID_BOUNDARY_RE
+    + rb") reason=("
+    + _NAS_AUTO_REGISTER_INVALID_REASON_RE
+    + rb") failed_check=("
+    + _NAS_AUTO_REGISTER_FAILED_CHECK_RE
+    + rb") action_window_status=([12]) "
+    rb"nas_requests_sent=([0-9]|[12][0-9]|30) "
+    rb"nas_responses=([0-9]|[12][0-9]|30) "
+    rb"nas_transactions_reserved=([01]) nas_slots_completed=([0-7]) "
+    rb"nas_drain_checkpoints=(0|[1-9]|1[0-5]) "
+    rb"nas_indications_consumed=(0|[1-9]|[1-5][0-9]|6[0-4]) "
+    rb"nas_legacy_registration_one=([01]) "
+    rb"nas_next_transaction=([1-9]|[12][0-9]|3[01]) owner_closed=([01]) "
+    rb"ims_wds_drains=([01]) imsa_drain_checkpoints=([01]) "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_CONTINUITY_ENTRY_RE = re.compile(
+    rb"nas_auto_register_continuity phase=entry "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"boundary=final-entry result=begin nas_next_transaction=31 "
+    rb"ims_wds_next_transaction=8 imsa_next_transaction=3"
+)
+
+_CONTINUITY_STATUS_RE = (
+    rb"none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed"
+)
+_CONTINUITY_CAUSE_SHAPE_RE = rb"none|basic|verbose|both"
+_CONTINUITY_BASIC_END_RE = (
+    rb"absent|client-end|network-end|regular-deactivation|filter-tft|other"
+)
+_CONTINUITY_VERBOSE_TYPE_RE = (
+    rb"absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other"
+)
+_CONTINUITY_VERBOSE_END_RE = (
+    rb"absent|pdn-inactivity-timer|mpit-expired|network-initiated|"
+    rb"app-preempted|regular-deactivation|data-policy|radio-mobility|"
+    rb"resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|"
+    rb"client-end|explicit-deactivation|other"
+)
+NAS_AUTO_REGISTER_CONTINUITY_TERMINAL_RE = re.compile(
+    rb"nas_auto_register_continuity phase=terminal "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"boundary=(final-entry|slot-start|slot-post-subslots|final-cutoff) "
+    rb"result=(target-disconnected|non-target|survived) "
+    rb"continuity_status=([023]) "
+    rb"final_slots_completed=(0|[1-9]|1[0-6]) "
+    rb"final_wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) status=("
+    + _CONTINUITY_STATUS_RE
+    + rb") reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=0 drain=0 cause_shape=("
+    + _CONTINUITY_CAUSE_SHAPE_RE
+    + rb") basic_end=("
+    + _CONTINUITY_BASIC_END_RE
+    + rb") verbose_type=("
+    + _CONTINUITY_VERBOSE_TYPE_RE
+    + rb") verbose_end=("
+    + _CONTINUITY_VERBOSE_END_RE
+    + rb") bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus) "
+    rb"nas_next_transaction=31 ims_wds_next_transaction=8 "
+    rb"imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_CONTINUITY_INVALID_RE = re.compile(
+    rb"nas_auto_register_continuity phase=invalid "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"boundary=(final-entry|slot-start|slot-post-subslots|final-cutoff) "
+    rb"result=infrastructure-invalid continuity_status=1 "
+    rb"final_slots_completed=(0|[1-9]|1[0-6]) "
+    rb"final_wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) status=("
+    + _CONTINUITY_STATUS_RE
+    + rb") reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) cause_shape=("
+    + _CONTINUITY_CAUSE_SHAPE_RE
+    + rb") basic_end=("
+    + _CONTINUITY_BASIC_END_RE
+    + rb") verbose_type=("
+    + _CONTINUITY_VERBOSE_TYPE_RE
+    + rb") verbose_end=("
+    + _CONTINUITY_VERBOSE_END_RE
+    + rb") bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus) "
+    rb"nas_next_transaction=31 ims_wds_next_transaction=8 "
+    rb"imsa_next_transaction=3"
+)
+NAS_AUTO_REGISTER_READINESS_SLOT_RE = re.compile(
+    rb"nas_auto_register_readiness phase=slot "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"slot=([01]) boundary=slot-end query=(registration|voice) "
+    rb"response_success=1 registration_ready=([01]) voice_ready_wwan=([01]) "
+    rb"slots_completed=([12]) imsa_next_transaction=([45])"
+)
+NAS_AUTO_REGISTER_READINESS_TERMINAL_RE = re.compile(
+    rb"nas_auto_register_readiness phase=terminal "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"result=complete readiness_status=0 slots_completed=2 "
+    rb"registration_requests=1 voice_requests=1 response_successes=2 "
+    rb"registration_ready=([01]) voice_ready_wwan=([01]) "
+    rb"imsa_next_transaction=5"
+)
+_NAS_READINESS_INVALID_BOUNDARY_RE = (
+    rb"entry|registration-request|registration-slot-end|voice-request|"
+    rb"voice-slot-end|terminal"
+)
+_NAS_READINESS_INVALID_REASON_RE = (
+    rb"internal-contract|clock|deadline|transport|peer-mismatch|packet-oversize|"
+    rb"wire-invalid|unexpected-response|unexpected-packet-type|"
+    rb"unexpected-indication|indication-cap|response-status|response-shape|"
+    rb"transaction"
+)
+_NAS_READINESS_FAILED_CHECK_RE = (
+    rb"internal-contract|entry-transaction|origin-clock|slot-start-deadline|"
+    rb"request-send|request-response|request-window-rx|slot-end-rx|"
+    rb"slot-end-deadline|terminal-transaction"
+)
+NAS_AUTO_REGISTER_READINESS_INVALID_RE = re.compile(
+    rb"nas_auto_register_readiness phase=invalid "
+    rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"slot=(-1|[0-2]) boundary=("
+    + _NAS_READINESS_INVALID_BOUNDARY_RE
+    + rb") reason=("
+    + _NAS_READINESS_INVALID_REASON_RE
+    + rb") failed_check=("
+    + _NAS_READINESS_FAILED_CHECK_RE
+    + rb") readiness_status=1 slots_completed=([0-2]) "
+    rb"registration_requests=([0-2]) voice_requests=([0-2]) "
+    rb"response_successes=([0-2]) registration_ready=([01]) "
+    rb"voice_ready_wwan=([01]) imsa_next_transaction=([3-5])"
+)
+
+CONTINUITY_BOUNDARY_CODES = {
+    "final-entry": 1,
+    "slot-start": 2,
+    "slot-post-subslots": 3,
+    "final-cutoff": 4,
+}
+CONTINUITY_STATUS_CODES = {
+    "none": 0,
+    "connected": 1,
+    "unknown": 2,
+    "disconnected": 3,
+    "suspended": 4,
+    "authenticating": 5,
+    "reserved": 6,
+    "mixed": 7,
+}
+CONTINUITY_CAUSE_SHAPE_CODES = {
+    "none": 0,
+    "basic": 1,
+    "verbose": 2,
+    "both": 3,
+}
+CONTINUITY_BASIC_END_CODES = {
+    "absent": 0,
+    "client-end": 1,
+    "network-end": 2,
+    "regular-deactivation": 3,
+    "filter-tft": 4,
+    "other": 5,
+}
+CONTINUITY_VERBOSE_TYPE_CODES = {
+    "absent": 0,
+    "mip": 1,
+    "internal": 2,
+    "cm": 3,
+    "3gpp": 4,
+    "ppp": 5,
+    "ehrpd": 6,
+    "ipv6": 7,
+    "other": 8,
+}
+CONTINUITY_VERBOSE_END_CODES = {
+    value: index
+    for index, value in enumerate(
+        (
+            "absent",
+            "pdn-inactivity-timer",
+            "mpit-expired",
+            "network-initiated",
+            "app-preempted",
+            "regular-deactivation",
+            "data-policy",
+            "radio-mobility",
+            "resource-interface",
+            "filter-tft",
+            "auth-profile",
+            "protocol",
+            "protocol-timeout",
+            "client-end",
+            "explicit-deactivation",
+            "other",
+        )
+    )
+}
 PRE_WINDOW_STRATEGIES = {
     "query-imsa-registration-60x1s": {
         "query": 1,
@@ -327,6 +620,19 @@ IMSA_PRE_WINDOW_INVALID_RE = re.compile(
 IMS_WDS_PRE_WINDOW_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid phase=pre-window "
     rb"attempt=(-1|60) boundary=(entry|window-end) "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"final_age_3s_bucket=absent"
+)
+IMS_WDS_NAS_AUTO_REGISTER_CONTINUITY_RE = re.compile(
+    rb"ims_wds result=connection-continuity-invalid "
+    rb"phase=nas-auto-register attempt=-1 boundary=entry "
     rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
     rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
     rb"current_connected=([01]) malformed=([01]) drain=([01]) "
@@ -714,6 +1020,77 @@ V17_OUTPUT_ORDER = tuple(
     if name not in {"imsa_pre_gate_success", "dfs_socket_path_success"}
 )
 
+V19_OUTPUT_ORDER = (
+    *V17_OUTPUT_ORDER[:10],
+    "imsa_pre_quiet_strategy",
+    *V17_OUTPUT_ORDER[12:27],
+    "nas_auto_register_send_strategy",
+    "nas_auto_register_omit_strategy",
+    "nas_auto_register_prefix_terminal",
+    "nas_auto_register_entry",
+    "nas_auto_register_slot_records",
+    "nas_auto_register_cutoff",
+    "nas_auto_register_window_status",
+    "nas_auto_register_slots_completed",
+    "nas_auto_register_drain_checkpoints",
+    "nas_auto_register_entry_wds_drains",
+    "nas_auto_register_entry_imsa_drains",
+    "nas_auto_register_common_prefix_requests",
+    "nas_auto_register_common_prefix_responses",
+    "nas_auto_register_action_requests",
+    "nas_auto_register_action_responses",
+    "nas_auto_register_reserved_transactions",
+    "nas_auto_register_common_tail_groups",
+    "nas_auto_register_common_tail_requests",
+    "nas_auto_register_common_tail_responses",
+    "nas_auto_register_total_requests",
+    "nas_auto_register_total_responses",
+    "nas_auto_register_indications_consumed",
+    "nas_auto_register_owner_closed",
+    "nas_auto_register_final_transaction",
+    "nas_legacy_registration_one",
+    *V17_OUTPUT_ORDER[27:41],
+    "nas_auto_register_continuity_entry",
+    "nas_auto_register_continuity_terminal",
+    "nas_auto_register_continuity_survived",
+    "nas_auto_register_primary_disconnect",
+    "nas_auto_register_non_target_semantic",
+    "nas_auto_register_continuity_boundary_code",
+    "nas_auto_register_continuity_status_code",
+    "nas_auto_register_continuity_reconfiguration",
+    "nas_auto_register_continuity_wrong_family",
+    "nas_auto_register_continuity_recovered",
+    "nas_auto_register_continuity_current_connected",
+    "nas_auto_register_continuity_cause_shape_code",
+    "nas_auto_register_continuity_basic_end_code",
+    "nas_auto_register_continuity_verbose_type_code",
+    "nas_auto_register_continuity_verbose_end_code",
+    "nas_auto_register_continuity_bearer_age_code",
+    "nas_auto_register_continuity_final_age_code",
+    "nas_auto_register_continuity_final_slots_completed",
+    "nas_auto_register_continuity_final_wds_drains",
+    "nas_auto_register_readiness_applicable",
+    "nas_auto_register_readiness_slot_records",
+    "nas_auto_register_readiness_terminal",
+    "nas_auto_register_readiness_status",
+    "nas_auto_register_readiness_registration_requests",
+    "nas_auto_register_readiness_voice_requests",
+    "nas_auto_register_readiness_response_successes",
+    "nas_auto_register_registration_ready",
+    "nas_auto_register_voice_ready_wwan",
+    "nas_auto_register_readiness_final_transaction",
+    *(
+        name
+        for name in V17_OUTPUT_ORDER[41:]
+        if name
+        not in {
+            "legacy_nas_terminal",
+            "legacy_nas_attempts",
+            "nas_legacy_registration_one",
+        }
+    ),
+)
+
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
     "imss_secondary",
@@ -743,6 +1120,17 @@ QMI_CALL_DONE_V17_KEYS = (
     *QMI_CALL_DONE_KEYS[: QMI_CALL_DONE_KEYS.index("imsa_pre_sockets")],
     "imsa_pre_window_status",
     *QMI_CALL_DONE_KEYS[QMI_CALL_DONE_KEYS.index("imsa_pre_sockets") + 1 :],
+)
+QMI_CALL_DONE_V19_KEYS = (
+    *QMI_CALL_DONE_V17_KEYS[
+        : QMI_CALL_DONE_V17_KEYS.index("imsa_pre_window_status") + 1
+    ],
+    "nas_action_status",
+    "nas_continuity_status",
+    "nas_readiness_status",
+    *QMI_CALL_DONE_V17_KEYS[
+        QMI_CALL_DONE_V17_KEYS.index("imsa_pre_window_status") + 1 :
+    ],
 )
 QMI_CELLULAR_DONE_KEYS = (
     "pdc_primary",
@@ -778,6 +1166,17 @@ QMI_CELLULAR_DONE_FIXED_KEYS = (
     "nas_legacy_registration_one",
     *QMI_CELLULAR_DONE_KEYS[QMI_CELLULAR_DONE_KEYS.index("nas") + 1 :],
 )
+QMI_CELLULAR_DONE_V19_KEYS = (
+    *QMI_CELLULAR_DONE_FIXED_KEYS[
+        : QMI_CELLULAR_DONE_FIXED_KEYS.index("dms") + 1
+    ],
+    "nas_action_status",
+    "nas_continuity_status",
+    "nas_readiness_status",
+    *QMI_CELLULAR_DONE_FIXED_KEYS[
+        QMI_CELLULAR_DONE_FIXED_KEYS.index("dms") + 1 :
+    ],
+)
 IMS_UPSTREAM_KEYS = (
     "imss_primary",
     "imss_secondary",
@@ -804,6 +1203,23 @@ class ErrorCode(str, Enum):
     MODE_CONTRACT = "mode_contract"
     EXPERIMENT_CONTRACT = "experiment_contract"
     FINAL_OBSERVATION_STRATEGY_CONTRACT = "final_observation_strategy_contract"
+    NAS_AUTO_REGISTER_SHAPE = "nas_auto_register_shape"
+    NAS_AUTO_REGISTER_ORDER = "nas_auto_register_order"
+    NAS_AUTO_REGISTER_INVALID = "nas_auto_register_invalid"
+    NAS_AUTO_REGISTER_CONTINUITY_SHAPE = (
+        "nas_auto_register_continuity_shape"
+    )
+    NAS_AUTO_REGISTER_CONTINUITY_ORDER = (
+        "nas_auto_register_continuity_order"
+    )
+    NAS_AUTO_REGISTER_CONTINUITY_INVALID = (
+        "nas_auto_register_continuity_invalid"
+    )
+    NAS_AUTO_REGISTER_READINESS_SHAPE = "nas_auto_register_readiness_shape"
+    NAS_AUTO_REGISTER_READINESS_ORDER = "nas_auto_register_readiness_order"
+    NAS_AUTO_REGISTER_READINESS_INVALID = (
+        "nas_auto_register_readiness_invalid"
+    )
     IMSA_FINAL_ENTRY_CONTRACT = "imsa_final_entry_contract"
     IMSA_FINAL_SLOT_CONTRACT = "imsa_final_slot_contract"
     IMSA_FINAL_TERMINAL_CONTRACT = "imsa_final_terminal_contract"
@@ -874,6 +1290,61 @@ class ReduceError(Exception):
             raise TypeError("ReduceError requires a closed ErrorCode")
         self.code = code
         super().__init__(code.value)
+
+
+class V19ProjectionError(ReduceError):
+    """One normalized v19 failure receipt assembled from closed fields."""
+
+    def __init__(self, code: ErrorCode, fields: tuple[tuple[str, object], ...]):
+        if code not in {
+            ErrorCode.NAS_AUTO_REGISTER_INVALID,
+            ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+            ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+        }:
+            raise TypeError("v19 projection error requires a v19 invalid code")
+        if not fields or any(
+            not isinstance(key, str)
+            or not key
+            or not isinstance(value, (str, int))
+            for key, value in fields
+        ):
+            raise TypeError("v19 projection error requires closed fields")
+        self.detail = " ".join(f"{key}={value}" for key, value in fields)
+        super().__init__(code)
+
+
+# Public v19 never exposes a private v18 detailed exception.  Keep this small
+# allowlist explicit so the runner cannot silently re-admit a historical code
+# when the private adapter evolves.
+PUBLIC_V19_CODE_ONLY_ERROR_CODES = frozenset(
+    {
+        ErrorCode.INPUT_BYTES_BOUND,
+        ErrorCode.INPUT_LINE_BOUND,
+        ErrorCode.EXPERIMENT_CONTRACT,
+        ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT,
+        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+        ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE,
+        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+        ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE,
+        ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER,
+        ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+        ErrorCode.IMSA_PRE_WINDOW_ORDER,
+        ErrorCode.CELLULAR_DONE_SHAPE,
+        ErrorCode.CALL_DONE_SHAPE,
+        ErrorCode.IO,
+        ErrorCode.INTERNAL,
+    }
+)
+PUBLIC_V19_STRUCTURED_ERROR_CODES = frozenset(
+    {
+        ErrorCode.IMSA_PRE_WINDOW_INVALID,
+        ErrorCode.NAS_AUTO_REGISTER_INVALID,
+        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+        ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+    }
+)
 
 
 class ContinuityError(ReduceError):
@@ -2277,6 +2748,8 @@ def _reduce_stream_core(
     expected_experiment: str | None = None,
     expected_strategy: str | None = None,
     expected_host_contract: str | None = None,
+    *,
+    allow_v19_combined_final_wds_drain: bool = False,
 ) -> bytes:
     # @ref LLP 0157#17b-phone-call — an unattended native diagnostic may
     # retain only bounded registration/control facts and never raw QMI bodies.
@@ -2289,10 +2762,12 @@ def _reduce_stream_core(
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
     if (
         expected_host_contract is not None
-        and expected_host_contract != HOST_REDUCTION_CONTRACT
+        and expected_host_contract != _V18_HOST_REDUCTION_CONTRACT
     ):
         raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
-    require_nas_projection = expected_host_contract == HOST_REDUCTION_CONTRACT
+    require_nas_projection = (
+        expected_host_contract == _V18_HOST_REDUCTION_CONTRACT
+    )
     strategy_contract = (
         FINAL_OBSERVATION_STRATEGIES[expected_strategy]
         if expected_strategy is not None
@@ -3223,13 +3698,33 @@ def _reduce_stream_core(
                 match.group(11), 65535
             )
             final_age_3s_bucket = match.group(12).decode("ascii")
+            pending_flags = (
+                pending_final_continuity["flags"]
+                if pending_final_continuity is not None
+                else ()
+            )
+            # A v19 drain may first consume a semantic disconnect and then
+            # fail on a later packet.  The public endpoint is infrastructure,
+            # but its immediately preceding WDS marker remains authoritative.
+            # @ref LLP 0157#v19-nas-automatic-registration-package-discriminator
+            combined_final_wds_drain = (
+                allow_v19_combined_final_wds_drain
+                and reason == "wds-drain"
+                and isinstance(pending_flags, tuple)
+                and len(pending_flags) == 6
+                and (pending_flags[4] == 1 or pending_flags[5] == 1)
+            )
             if (
                 strategy != expected_strategy
                 or ims_wds_next_transaction is None
                 or (reason == "prerequisite") != (failed_check != "none")
                 or (reason == "wds-continuity")
                 != (final_window_status == 2)
-                or (reason != "wds-continuity" and final_age_3s_bucket != "absent")
+                or (
+                    reason != "wds-continuity"
+                    and final_age_3s_bucket != "absent"
+                    and not combined_final_wds_drain
+                )
             ):
                 raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
             require_legacy_nas_prefix_join()
@@ -3241,7 +3736,12 @@ def _reduce_stream_core(
                     strategy, slot, boundary
                 )
                 if (
-                    reason != "wds-continuity"
+                    reason
+                    != (
+                        "wds-drain"
+                        if combined_final_wds_drain
+                        else "wds-continuity"
+                    )
                     or expected_progress is None
                     or (
                         slots_completed,
@@ -5058,18 +5558,20 @@ def _reproject_v17_final_continuity(error: ContinuityError) -> None:
     error.detail = error.detail.replace(private_pre, "", 1)
 
 
-def reduce_stream(
+def _reduce_v18_stream(
     source: BinaryIO,
     expected_experiment: str | None = None,
     expected_strategy: str | None = None,
     expected_host_contract: str | None = None,
+    *,
+    allow_v19_combined_final_wds_drain: bool = False,
 ) -> bytes:
     """Reduce only the one exact v17 fixed contract."""
-    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+    if expected_experiment != _V18_FINAL_OBSERVATION_EXPERIMENT:
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
     if expected_strategy not in PRE_WINDOW_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
-    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+    if expected_host_contract != _V18_HOST_REDUCTION_CONTRACT:
         raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
     prepared, projection, mapped_failed_check = _prepare_v17_stream(
         source, expected_strategy
@@ -5103,7 +5605,10 @@ def reduce_stream(
             prepared,
             _V16_FINAL_OBSERVATION_EXPERIMENT,
             "quiet-wds-rx-16x3s",
-            HOST_REDUCTION_CONTRACT,
+            _V18_HOST_REDUCTION_CONTRACT,
+            allow_v19_combined_final_wds_drain=(
+                allow_v19_combined_final_wds_drain
+            ),
         )
     except FinalObservationError as error:
         _reproject_v17_final_error(
@@ -5126,11 +5631,1876 @@ def reduce_stream(
     ).encode("ascii")
 
 
+def _closed_bucket_code(value: str, cap: str) -> int:
+    if value == "absent":
+        return 0
+    if value == cap:
+        return int(cap.removesuffix("plus")) + 1
+    if value.isdecimal():
+        number = int(value)
+        cap_number = int(cap.removesuffix("plus"))
+        if 0 <= number < cap_number:
+            return number + 1
+    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+
+
+def _render_fixed_int_record(
+    prefix: bytes,
+    keys: tuple[str, ...],
+    fields: dict[str, int],
+    suffix: tuple[bytes, ...] = (),
+) -> bytes:
+    if set(fields) != set(keys):
+        raise ReduceError(ErrorCode.INTERNAL)
+    pieces = [
+        key.encode("ascii") + b"=" + str(fields[key]).encode("ascii")
+        for key in keys
+    ]
+    return prefix + b" ".join((*pieces, *suffix)) + b"\n"
+
+
+def _quiet_final_adapter_lines() -> list[bytes]:
+    """Build the private v18-shaped quiet final used only by the core adapter."""
+    lines = [
+        b"ims_final_observation phase=entry strategy=quiet-wds-rx-16x3s "
+        b"pre_strategy=quiet-imsa-rx-60x1s slots=16 slot_ms=3000 "
+        b"subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 "
+        b"window_ms=48000 scheduled_wds_drains=33 "
+        b"ims_wds_next_transaction=8 imsa_next_transaction=3 "
+        b"final_age_3s_bucket=absent\n"
+    ]
+    for slot in range(16):
+        for boundary, drains in (
+            ("slot-start", 2 * slot + 1),
+            ("slot-post-subslots", 2 * slot + 2),
+        ):
+            lines.append(
+                (
+                    "ims_final_observation phase=slot "
+                    "strategy=quiet-wds-rx-16x3s "
+                    "pre_strategy=quiet-imsa-rx-60x1s "
+                    f"slot={slot} boundary={boundary} wds_drains={drains} "
+                    "imsa_registration_requests=0 imsa_voice_requests=0 "
+                    "ims_wds_next_transaction=8\n"
+                ).encode("ascii")
+            )
+    lines.append(
+        b"ims_final_observation phase=terminal "
+        b"strategy=quiet-wds-rx-16x3s "
+        b"pre_strategy=quiet-imsa-rx-60x1s slot=16 boundary=window-end "
+        b"result=complete final_window_status=0 completion_code=4 "
+        b"slots_completed=16 wds_drains=33 imsa_registration_requests=0 "
+        b"imsa_voice_requests=0 ready_samples=0 ims_wds_next_transaction=8 "
+        b"imsa_next_transaction=3 imsa_transaction_delta=0 "
+        b"final_age_3s_bucket=absent\n"
+    )
+    return lines
+
+
+def _private_v18_done_suffix(legacy_one: int) -> list[bytes]:
+    cellular = {key: 0 for key in QMI_CELLULAR_DONE_FIXED_KEYS}
+    cellular["nas_legacy_registration_one"] = legacy_one
+    call = {key: 0 for key in QMI_CALL_DONE_V17_KEYS}
+    call.update(
+        {
+            "imsa_pre_window_status": 0,
+            "dfs_socket_prepare": 1,
+            "dfs_sockets": 1,
+            "imsa_status": 4,
+            "dial_authorization": 1,
+            "outgoing_call": 1,
+            "incoming_call": 1,
+        }
+    )
+    return [
+        _render_fixed_int_record(
+            b"qmi_cellular_done ", QMI_CELLULAR_DONE_FIXED_KEYS, cellular
+        ),
+        _render_fixed_int_record(
+            b"qmi_call_done ", QMI_CALL_DONE_V17_KEYS, call,
+            (b"android_stack=false", b"target=diagnostic-none"),
+        ),
+        b"EXPOSE payload event=payload_done script=/expose-rc "
+        b"lines=80 failures=0\n",
+    ]
+
+
+def _private_v18_success_suffix(legacy_one: int) -> list[bytes]:
+    return [
+        b"legacy_nas_terminal phase=serving outcome=success attempts=7 "
+        b"nas_serving_observation=0 nas_legacy_registration_one="
+        + str(legacy_one).encode("ascii")
+        + b"\n",
+        *_quiet_final_adapter_lines(),
+        *_private_v18_done_suffix(legacy_one),
+    ]
+
+
+def _require_v19_upstream_success(
+    transformed: list[bytes], legacy_one: int = 0
+) -> None:
+    private = io.BytesIO(
+        b"".join((*transformed, *_private_v18_success_suffix(legacy_one)))
+    )
+    try:
+        _reduce_v18_stream(
+            private,
+            _V18_FINAL_OBSERVATION_EXPERIMENT,
+            "quiet-imsa-rx-60x1s",
+            _V18_HOST_REDUCTION_CONTRACT,
+        )
+    except ReduceError as error:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER) from error
+
+
+def _require_v19_completed_action_prefix(
+    transformed: list[bytes], legacy_one: int
+) -> None:
+    """Seal the private common/PRE/action adapter before final observation."""
+    private = io.BytesIO(
+        b"".join(
+            (
+                *transformed,
+                *_quiet_final_adapter_lines(),
+                *_private_v18_done_suffix(legacy_one),
+            )
+        )
+    )
+    try:
+        _reduce_v18_stream(
+            private,
+            _V18_FINAL_OBSERVATION_EXPERIMENT,
+            "quiet-imsa-rx-60x1s",
+            _V18_HOST_REDUCTION_CONTRACT,
+        )
+    except ReduceError as error:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER) from error
+
+
+def _v19_continuity_position(
+    boundary: str, slots: int, drains: int, *, survived: bool
+) -> tuple[int, str] | None:
+    if survived:
+        return (16, "window-end") if (
+            boundary == "final-cutoff" and slots == 16 and drains == 33
+        ) else None
+    if boundary == "final-entry" and slots == 0 and drains == 0:
+        return -1, "entry"
+    if (
+        boundary == "slot-start"
+        and 1 <= slots < 16
+        and drains == 2 * slots
+    ):
+        return slots, "slot-start"
+    if (
+        boundary == "slot-post-subslots"
+        and 0 <= slots < 16
+        and drains == 2 * slots + 1
+    ):
+        return slots, "slot-post-subslots"
+    if boundary == "final-cutoff" and slots == 16 and drains == 32:
+        return 16, "window-end"
+    return None
+
+
+def _v19_wds_projection(
+    body: bytes,
+) -> tuple[int, str, str, tuple[int, ...], tuple[str, ...]] | None:
+    match = IMS_WDS_FINAL_CONTINUITY_INVALID_RE.fullmatch(body)
+    if match is None or match.group(1) != b"final-observation":
+        return None
+    attempt = int(match.group(2))
+    boundary = match.group(3).decode("ascii")
+    status = match.group(4).decode("ascii")
+    flags = tuple(int(value) for value in match.groups()[4:10])
+    semantic = tuple(value.decode("ascii") for value in match.groups()[10:])
+    return attempt, boundary, status, flags, semantic
+
+
+def _v19_validate_continuity_terminal(
+    match: re.Match[bytes],
+    wds: tuple[int, str, str, tuple[int, ...], tuple[str, ...]] | None,
+) -> dict[str, int | str]:
+    boundary = match.group(2).decode("ascii")
+    result = match.group(3).decode("ascii")
+    continuity_status = int(match.group(4))
+    slots = int(match.group(5))
+    drains = int(match.group(6))
+    status = match.group(7).decode("ascii")
+    flags = tuple(int(match.group(index)) for index in range(8, 12))
+    cause = tuple(match.group(index).decode("ascii") for index in range(12, 18))
+    survived = result == "survived"
+    if continuity_status != {
+        "survived": 0,
+        "target-disconnected": 2,
+        "non-target": 3,
+    }[result]:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+    position = _v19_continuity_position(
+        boundary, slots, drains, survived=survived
+    )
+    if position is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+    if survived:
+        if (
+            wds is not None
+            or status != "connected"
+            or flags != (0, 0, 0, 1)
+            or cause != (
+                "none", "absent", "absent", "absent", "absent", "absent"
+            )
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+    else:
+        if wds is None:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+        wds_attempt, wds_boundary, wds_status, wds_flags, wds_cause = wds
+        terminal_flags = (*flags, 0, 0)
+        if (
+            (wds_attempt, wds_boundary) != position
+            or wds_status != status
+            or wds_flags != terminal_flags
+            or wds_cause != cause
+            or not _final_continuity_has_semantic_failure(
+                status, terminal_flags
+            )
+            or not _continuity_cause_state_reachable(status, *cause[:5])
+            or not _final_age_reachable(status, *position, cause[5])
+            or not _v17_final_bearer_age_reachable(
+                status, *position, cause[4]
+            )
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+        primary = (
+            status == "disconnected"
+            and flags == (0, 0, 0, 0)
+        )
+        if (result == "target-disconnected") != primary:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+        if result not in {"target-disconnected", "non-target"}:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+    return {
+        "result": result,
+        "boundary": boundary,
+        "slots": slots,
+        "drains": drains,
+        "status": status,
+        "reconfiguration": flags[0],
+        "wrong_family": flags[1],
+        "recovered": flags[2],
+        "current_connected": flags[3],
+        "cause_shape": cause[0],
+        "basic_end": cause[1],
+        "verbose_type": cause[2],
+        "verbose_end": cause[3],
+        "bearer_age": cause[4],
+        "final_age": cause[5],
+    }
+
+
+def _v19_validate_continuity_invalid(
+    match: re.Match[bytes],
+    wds: tuple[int, str, str, tuple[int, ...], tuple[str, ...]] | None,
+    final_invalid: dict[str, int | str] | None,
+) -> None:
+    boundary = match.group(2).decode("ascii")
+    slots = int(match.group(3))
+    drains = int(match.group(4))
+    status = match.group(5).decode("ascii")
+    flags = tuple(int(match.group(index)) for index in range(6, 12))
+    cause = tuple(
+        match.group(index).decode("ascii") for index in range(12, 18)
+    )
+    position = (
+        (0, "slot-start")
+        if boundary == "slot-start" and slots == 0 and drains == 0
+        else _v19_continuity_position(
+            boundary, slots, drains, survived=False
+        )
+    )
+    if position is None or final_invalid is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+    attempt, old_boundary = position
+    if (
+        final_invalid["slot"] != attempt
+        or final_invalid["boundary"] != old_boundary
+        or final_invalid["status"] != 1
+        or final_invalid["reason"] == "wds-continuity"
+        or final_invalid["slots"] != slots
+        or final_invalid["registration_requests"] != 0
+        or final_invalid["voice_requests"] != 0
+        or final_invalid["wds_transaction"] != 8
+        or final_invalid["final_age"] != cause[5]
+        or not _continuity_cause_state_reachable(status, *cause[:5])
+        or not _final_age_reachable(status, attempt, old_boundary, cause[5])
+    ):
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+    expected_drain = int(final_invalid["reason"] == "wds-drain")
+    if flags[5] != expected_drain:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+    if wds is not None:
+        wds_attempt, wds_boundary, wds_status, wds_flags, wds_cause = wds
+        if (
+            (wds_attempt, wds_boundary) != position
+            or wds_status != status
+            or wds_flags[:5] != flags[:5]
+            or expected_drain != 1
+            or (wds_flags[4] != 1 and wds_flags[5] != 1)
+            or wds_cause != cause
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+    elif (
+        status != "connected"
+        or flags[:5] != (0, 0, 0, 1, 0)
+        or cause != (
+            "none", "absent", "absent", "absent", "absent", "absent"
+        )
+    ):
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+
+
+def _v19_action_invalid_reachable(
+    strategy: str,
+    state: str,
+    credited_slots: int,
+    credited_indications: int,
+    credited_legacy_one: int,
+    values: tuple[int | str, ...],
+) -> bool:
+    (
+        slot,
+        boundary,
+        reason,
+        failed_check,
+        status,
+        sent,
+        responses,
+        reserved,
+        completed,
+        drains,
+        indications,
+        legacy_one,
+        transaction,
+        owner_closed,
+        wds_drains,
+        imsa_drains,
+    ) = values
+    contract = NAS_STRATEGIES[strategy]
+    receive_reasons = {
+        "transport",
+        "response-status",
+        "response-shape",
+        "serving-state",
+        "deadline",
+        "unexpected-response",
+        "unexpected-packet-type",
+        "peer-mismatch",
+        "packet-oversize",
+        "wire-invalid",
+        "indication-cap",
+    }
+    no_response_reasons = {
+        "transport",
+        "deadline",
+        "unexpected-response",
+        "unexpected-packet-type",
+        "peer-mismatch",
+        "packet-oversize",
+        "wire-invalid",
+        "indication-cap",
+    }
+    if failed_check == "owner-close":
+        expected = (
+            contract["total_sent"],
+            contract["total_responses"],
+            contract["action_reserved"],
+            7,
+            15,
+            credited_legacy_one,
+            31,
+        )
+        observed = (
+            sent,
+            responses,
+            reserved,
+            completed,
+            drains,
+            legacy_one,
+            transaction,
+        )
+        return (
+            state == "active"
+            and credited_slots == 7
+            and slot == 7
+            and boundary == "owner-close"
+            and reason == "transaction"
+            and status == 1
+            and indications >= credited_indications
+            and indications <= 64
+            and legacy_one == credited_legacy_one
+            and owner_closed == 1
+            and wds_drains == 1
+            and imsa_drains == 1
+            and observed != expected
+        )
+    if (
+        responses > sent
+        or sent - responses > 1
+        or transaction != sent + reserved + 1
+        or reserved > contract["action_reserved"]
+        or indications > 64
+        or indications < credited_indications
+        or (credited_legacy_one and not legacy_one)
+        or (reason == "indication-cap" and indications != 64)
+    ):
+        return False
+    base_zero = (
+        sent,
+        responses,
+        reserved,
+        completed,
+        drains,
+        indications,
+        legacy_one,
+        transaction,
+        wds_drains,
+        imsa_drains,
+    )
+    if failed_check == "internal-contract":
+        return (
+            state == "before-prefix"
+            and slot == -1
+            and boundary == "prefix-open"
+            and base_zero == (0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
+            and (
+                (reason == "internal-contract" and owner_closed == 0)
+                or (reason == "transaction" and owner_closed == 1)
+            )
+            and status == 1
+        )
+    if failed_check == "prefix-open":
+        return (
+            state == "before-prefix"
+            and slot == -1
+            and boundary == "prefix-open"
+            and reason == "lookup"
+            and base_zero == (0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
+            and owner_closed == 0
+            and status == 1
+        )
+    prefix_steps = {
+        "bind": (0, "prefix-bind-response"),
+        "serving": (1, "prefix-serving-response"),
+        "system": (2, "prefix-system-response"),
+        "signal": (3, "prefix-signal-response"),
+        "rf-band": (4, "prefix-rf-band-response"),
+    }
+    for name, (prior, expected_boundary) in prefix_steps.items():
+        send_check = f"prefix-{name}-send"
+        response_check = f"prefix-{name}-response"
+        if failed_check not in {send_check, response_check}:
+            continue
+        common = (
+            state == "before-prefix"
+            and slot == -1
+            and boundary == expected_boundary
+            and status == 1
+            and reserved == 0
+            and completed == 0
+            and drains == 0
+            and legacy_one == 0
+            and owner_closed == 1
+            and wds_drains == 0
+            and imsa_drains == 0
+        )
+        if not common:
+            return False
+        if failed_check == send_check:
+            return (
+                reason == "transport"
+                and sent == prior
+                and responses == prior
+                and transaction == prior + 1
+                and (prior != 0 or indications == 0)
+            )
+        if (
+            reason == "clock"
+            and sent == prior
+            and responses == prior
+            and transaction == prior + 1
+            and (prior != 0 or indications == 0)
+        ):
+            return True
+        if (
+            reason in receive_reasons - {"serving-state"}
+            and sent == prior + 1
+            and responses == prior
+            and transaction == prior + 2
+        ):
+            return True
+        return (
+            name == "serving"
+            and reason == "serving-state"
+            and sent == prior + 1
+            and responses in {prior, prior + 1}
+            and transaction == prior + 2
+        )
+    if (
+        state == "before-prefix"
+        and failed_check == "transaction"
+        and slot == -1
+        and boundary == "prefix-rf-band-response"
+    ):
+        return (
+            reason == "transaction"
+            and status == 1
+            and base_zero == (5, 5, 0, 0, 0, indications, 0, 6, 0, 0)
+            and owner_closed == 1
+        )
+
+    entry_base = (5, 5, 0, 0, 0, legacy_one, 6)
+    if failed_check == "entry-imsa-drain":
+        return (
+            state == "prefix"
+            and slot == -1
+            and boundary == "entry-imsa-drain"
+            and reason == "imsa-drain"
+            and status == 1
+            and (sent, responses, reserved, completed, drains, legacy_one,
+                 transaction) == entry_base
+            and indications == credited_indications
+            and owner_closed == 1
+            and wds_drains == 0
+            and imsa_drains == 0
+        )
+    if failed_check in {"entry-wds-drain", "entry-wds-continuity"}:
+        semantic = failed_check == "entry-wds-continuity"
+        return (
+            state == "prefix"
+            and slot == -1
+            and boundary == "entry-wds-drain"
+            and reason == ("wds-continuity" if semantic else "wds-drain")
+            and status == (2 if semantic else 1)
+            and (sent, responses, reserved, completed, drains, legacy_one,
+                 transaction) == entry_base
+            and indications == credited_indications
+            and owner_closed == 1
+            and wds_drains == 0
+            and imsa_drains == 1
+        )
+    if failed_check == "origin-clock":
+        return (
+            state == "prefix"
+            and slot == -1
+            and boundary == "origin"
+            and reason == "clock"
+            and status == 1
+            and (sent, responses, reserved, completed, drains, legacy_one,
+                 transaction) == entry_base
+            and indications == credited_indications
+            and owner_closed == 1
+            and wds_drains == 1
+            and imsa_drains == 1
+        )
+    if status == 2:
+        return False
+
+    if state != "active" or owner_closed != 1 or wds_drains != 1 or imsa_drains != 1:
+        return False
+    if slot == 7:
+        final_progress = (
+            contract["total_sent"],
+            contract["total_responses"],
+            contract["action_reserved"],
+            7,
+        )
+        if (
+            (sent, responses, reserved, completed) != final_progress
+            or transaction != 31
+            or legacy_one != credited_legacy_one
+            or credited_slots != 7
+        ):
+            return False
+        if failed_check == "window-end-rx":
+            return (
+                boundary == "window-end"
+                and reason in no_response_reasons
+                and drains == 14
+            )
+        return False
+
+    if slot != credited_slots or not 0 <= slot < 7:
+        return False
+    base_sent = 5 + (
+        contract["action_sent"] if slot >= 1 else 0
+    ) + 4 * max(0, slot - 1)
+    base_reserved = contract["action_reserved"] if slot >= 1 else 0
+    base = (
+        base_sent,
+        base_sent,
+        base_reserved,
+        slot,
+        2 * slot,
+        base_sent + base_reserved + 1,
+    )
+    if legacy_one and slot == 0:
+        return False
+    def legacy_reachable(response_count: int) -> bool:
+        if credited_legacy_one:
+            return legacy_one == 1
+        if slot == 0 or response_count == base_sent:
+            return legacy_one == 0
+        return legacy_one in {0, 1}
+
+    if failed_check in {"slot-start-clock", "slot-start-deadline"}:
+        return (
+            boundary == "slot-start"
+            and reason == (
+                "clock" if failed_check == "slot-start-clock" else "deadline"
+            )
+            and (sent, responses, reserved, completed, drains, transaction)
+            == base
+            and legacy_reachable(responses)
+            and indications == credited_indications
+        )
+    if failed_check == "treatment-reserve":
+        return (
+            strategy == "omit-nas-auto-register"
+            and slot == 0
+            and boundary == "request-window"
+            and reason == "transaction"
+            and (sent, responses, reserved, completed, drains, transaction)
+            == base
+            and legacy_one == 0
+            and indications == credited_indications
+        )
+    if (
+        failed_check in {"request-send", "request-response"}
+        or (failed_check == "transaction" and boundary != "slot-end")
+    ):
+        if slot == 0:
+            if failed_check == "transaction":
+                return (
+                    boundary == "slot-start"
+                    and reason == "transaction"
+                    and (sent, responses, reserved, completed, drains,
+                         transaction) == base
+                    and legacy_one == 0
+                    and indications == credited_indications
+                )
+            if strategy != "send-nas-auto-register-once":
+                return False
+            if failed_check == "request-send":
+                expected = base
+                allowed_reason = reason == "transport"
+            else:
+                expected = (
+                    base_sent + 1, base_sent, 0, 0, 0, base_sent + 2
+                )
+                allowed_reason = reason in receive_reasons - {"serving-state"}
+            return (
+                boundary == "request-window"
+                and allowed_reason
+                and (sent, responses, reserved, completed, drains,
+                     transaction) == expected
+                and legacy_one == 0
+                and (
+                    failed_check != "request-send"
+                    or indications == credited_indications
+                )
+            )
+        for ordinal in range(4):
+            before = (
+                base_sent + ordinal,
+                base_sent + ordinal,
+                base_reserved,
+                slot,
+                2 * slot,
+                base_sent + base_reserved + ordinal + 1,
+            )
+            after_send = (
+                base_sent + ordinal + 1,
+                base_sent + ordinal,
+                base_reserved,
+                slot,
+                2 * slot,
+                base_sent + base_reserved + ordinal + 2,
+            )
+            if (
+                failed_check == "transaction"
+                and reason == "transaction"
+                and boundary == "request-window"
+                and (sent, responses, reserved, completed, drains,
+                     transaction) == before
+                and legacy_reachable(responses)
+                and (
+                    ordinal != 0
+                    or indications == credited_indications
+                )
+            ):
+                return True
+            if (
+                failed_check == "request-send"
+                and reason == "transport"
+                and boundary == "request-window"
+                and (sent, responses, reserved, completed, drains,
+                     transaction) == before
+                and legacy_reachable(responses)
+                and (
+                    ordinal != 0
+                    or indications == credited_indications
+                )
+            ):
+                return True
+            if (
+                failed_check == "request-response"
+                and reason in (
+                    receive_reasons
+                    if ordinal == 0
+                    else receive_reasons - {"serving-state"}
+                )
+                and boundary == "request-window"
+                and (sent, responses, reserved, completed, drains,
+                     transaction) == after_send
+                and legacy_reachable(responses)
+            ):
+                return True
+        return False
+    full_sent = base_sent + (
+        contract["action_sent"] if slot == 0 else 4
+    )
+    full_reserved = (
+        contract["action_reserved"] if slot == 0 else base_reserved
+    )
+    full = (
+        full_sent,
+        full_sent,
+        full_reserved,
+        slot,
+        full_sent + full_reserved + 1,
+    )
+    if not legacy_reachable(responses):
+        return False
+    if failed_check == "request-window-rx":
+        return (
+            boundary == "request-window"
+            and reason in no_response_reasons
+            and (sent, responses, reserved, completed, transaction) == full
+            and drains == 2 * slot
+        )
+    if failed_check == "rx-cutoff-rx":
+        return (
+            boundary == "rx-cutoff"
+            and reason in no_response_reasons
+            and (sent, responses, reserved, completed, transaction) == full
+            and drains == 2 * slot + 1
+        )
+    if failed_check == "slot-end-deadline":
+        return (
+            boundary == "slot-end"
+            and reason == "deadline"
+            and (sent, responses, reserved, completed, transaction) == full
+            and drains == 2 * slot + 2
+        )
+    if failed_check == "transaction":
+        return (
+            boundary == "slot-end"
+            and reason == "transaction"
+            and (sent, responses, reserved, completed, transaction)
+            == (full_sent, full_sent, full_reserved, slot + 1,
+                full_sent + full_reserved + 1)
+            and drains == 2 * slot + 2
+        )
+    return False
+
+
+def _v19_readiness_invalid_reachable(
+    values: tuple[int | str, ...],
+    credited_slots: int,
+    credited_registration_ready: int,
+    credited_voice_ready: int,
+) -> bool:
+    (
+        slot,
+        boundary,
+        reason,
+        failed_check,
+        completed,
+        registration_requests,
+        voice_requests,
+        responses,
+        registration_ready,
+        voice_ready,
+        transaction,
+    ) = values
+    progress = (
+        completed,
+        registration_requests,
+        voice_requests,
+        responses,
+        registration_ready,
+        voice_ready,
+        transaction,
+    )
+    if (
+        responses > registration_requests + voice_requests
+        or registration_requests > 1
+        or voice_requests > 1
+        or credited_slots not in {0, 1, 2}
+        or credited_registration_ready not in {0, 1}
+        or credited_voice_ready not in {0, 1}
+    ):
+        return False
+    entry = (0, 0, 0, 0, 0, 0, 3)
+    if failed_check == "entry-transaction":
+        # The defensive entry guard also covers unprojected pointer/fd/name
+        # inputs.  Its sole printable, configured-v19 snapshot is therefore
+        # admitted even though the upstream cursor itself is three.
+        return (
+            credited_slots == 0
+            and slot == -1
+            and boundary == "entry"
+            and reason == "internal-contract"
+            and progress == entry
+        )
+    if failed_check == "origin-clock":
+        return (
+            credited_slots == 0
+            and slot == -1
+            and boundary == "entry"
+            and reason == "clock"
+            and progress == entry
+        )
+    if failed_check == "internal-contract":
+        return False
+
+    if slot in {0, 1} and credited_slots == slot:
+        expected_boundary = (
+            "registration-request" if slot == 0 else "voice-request"
+        )
+        slot_end_boundary = (
+            "registration-slot-end" if slot == 0 else "voice-slot-end"
+        )
+        base = (
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+        ) if slot == 0 else (
+            1,
+            1,
+            0,
+            1,
+            credited_registration_ready,
+            0,
+            4,
+        )
+        if failed_check == "slot-start-deadline":
+            return (
+                boundary == expected_boundary
+                and reason in {"clock", "deadline"}
+                and progress == base
+            )
+        if failed_check == "request-send":
+            return (
+                boundary == expected_boundary
+                and reason == "transport"
+                and progress == base
+            )
+
+        after_send = list(base)
+        after_send[1 if slot == 0 else 2] += 1
+        after_send[6] += 1
+        after_send_tuple = tuple(after_send)
+        request_window_reasons = {
+            "deadline",
+            "transport",
+            "peer-mismatch",
+            "packet-oversize",
+            "wire-invalid",
+            "unexpected-response",
+            "unexpected-packet-type",
+            "unexpected-indication",
+            "indication-cap",
+        }
+        if failed_check == "request-window-rx":
+            return (
+                boundary == expected_boundary
+                and reason in request_window_reasons
+                and progress == after_send_tuple
+            )
+        if failed_check == "request-response":
+            return (
+                boundary == expected_boundary
+                and reason in {"response-status", "response-shape"}
+                and progress == after_send_tuple
+            )
+
+        after_response = list(after_send)
+        after_response[3] += 1
+        if slot == 0:
+            if voice_ready != 0:
+                return False
+            after_response[4] = registration_ready
+        else:
+            if registration_ready != credited_registration_ready:
+                return False
+            after_response[5] = voice_ready
+        after_response_tuple = tuple(after_response)
+        if failed_check == "slot-end-deadline":
+            return (
+                boundary == slot_end_boundary
+                and reason == "deadline"
+                and progress == after_response_tuple
+            )
+        if failed_check == "slot-end-rx":
+            return (
+                boundary == slot_end_boundary
+                and reason in request_window_reasons - {"deadline"}
+                and progress == after_response_tuple
+            )
+        return False
+
+    if failed_check == "terminal-transaction":
+        expected = (
+            2,
+            1,
+            1,
+            2,
+            credited_registration_ready,
+            credited_voice_ready,
+            5,
+        )
+        return (
+            credited_slots == 2
+            and slot == 2
+            and boundary == "terminal"
+            and reason == "transaction"
+            and registration_ready == credited_registration_ready
+            and voice_ready == credited_voice_ready
+            and progress != expected
+        )
+    return False
+
+
+def _v19_failure_fields(
+    names: tuple[str, ...], values: tuple[object, ...]
+) -> tuple[tuple[str, object], ...]:
+    if len(names) != len(values):
+        raise ReduceError(ErrorCode.INTERNAL)
+    return tuple(zip(names, values))
+
+
+def _prepare_v19_stream(
+    source: BinaryIO, nas_strategy: str
+) -> tuple[io.BytesIO, io.BytesIO | None, dict[str, int], dict[str, int | str]]:
+    contract = NAS_STRATEGIES[nas_strategy]
+    transformed: list[bytes] = []
+    consumed = 0
+    action_state = "before-prefix"
+    action_slots = 0
+    action_indications = 0
+    legacy_one = 0
+    action_entry_wds: tuple[
+        str, tuple[int, ...], tuple[str, ...]
+    ] | None = None
+    continuity_state = "before-entry"
+    continuity: dict[str, int | str] | None = None
+    continuity_wds: tuple[int, str, str, tuple[int, ...], tuple[str, ...]] | None = None
+    final_invalid_seen = False
+    final_invalid_projection: dict[str, int | str] | None = None
+    final_terminal_seen = False
+    final_entry_seen = False
+    final_slot_start_records = 0
+    final_slot_post_records = 0
+    private_final_start: int | None = None
+    private_final_end: int | None = None
+    readiness_slots = 0
+    readiness_registration_ready = 0
+    readiness_voice_ready = 0
+    readiness_terminal = False
+    call_done_seen = False
+    cellular_done_seen = False
+    projection = {
+        "nas_auto_register_send_strategy": contract["send"],
+        "nas_auto_register_omit_strategy": contract["omit"],
+        "nas_auto_register_prefix_terminal": 0,
+        "nas_auto_register_entry": 0,
+        "nas_auto_register_slot_records": 0,
+        "nas_auto_register_cutoff": 0,
+        "nas_auto_register_window_status": 3,
+        "nas_auto_register_slots_completed": 0,
+        "nas_auto_register_drain_checkpoints": 0,
+        "nas_auto_register_entry_wds_drains": 0,
+        "nas_auto_register_entry_imsa_drains": 0,
+        "nas_auto_register_common_prefix_requests": 0,
+        "nas_auto_register_common_prefix_responses": 0,
+        "nas_auto_register_action_requests": 0,
+        "nas_auto_register_action_responses": 0,
+        "nas_auto_register_reserved_transactions": 0,
+        "nas_auto_register_common_tail_groups": 0,
+        "nas_auto_register_common_tail_requests": 0,
+        "nas_auto_register_common_tail_responses": 0,
+        "nas_auto_register_total_requests": 0,
+        "nas_auto_register_total_responses": 0,
+        "nas_auto_register_indications_consumed": 0,
+        "nas_auto_register_owner_closed": 0,
+        "nas_auto_register_final_transaction": 0,
+        "nas_legacy_registration_one": 0,
+    }
+
+    while True:
+        line = source.readline(MAX_LINE_BYTES + 1)
+        if not line:
+            break
+        consumed += len(line)
+        if consumed > MAX_INPUT_BYTES:
+            raise ReduceError(ErrorCode.INPUT_BYTES_BOUND)
+        if len(line) > MAX_LINE_BYTES:
+            raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
+        body = _exact_record_body(line)
+        if body is None:
+            if line.startswith(b"nas_auto_register_readiness "):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
+            if line.startswith(b"nas_auto_register_continuity "):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+            if line.startswith(b"nas_auto_register "):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
+
+        if (
+            continuity_wds is not None
+            and not final_invalid_seen
+            and not body.startswith(
+                b"ims_final_observation phase=invalid "
+            )
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+
+        if action_entry_wds is not None and not body.startswith(
+            b"nas_auto_register phase=invalid "
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+        if body.startswith(b"legacy_nas_terminal "):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+        if body.startswith(b"imsa_pre_window phase=invalid "):
+            if action_state != "before-prefix" or continuity_state != "before-entry":
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            private = io.BytesIO(b"".join((*transformed, body + b"\n")))
+            try:
+                _reduce_v18_stream(
+                    private,
+                    _V18_FINAL_OBSERVATION_EXPERIMENT,
+                    "quiet-imsa-rx-60x1s",
+                    _V18_HOST_REDUCTION_CONTRACT,
+                )
+            except PreWindowError:
+                # PreWindowError already uses the v19-safe `strategy=` name
+                # and carries neither `pre_strategy` nor legacy-NAS state.
+                raise
+            except ReduceError as error:
+                if error.code in {
+                    ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+                    ErrorCode.IMSA_PRE_WINDOW_ORDER,
+                }:
+                    raise
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER) from error
+            raise ReduceError(ErrorCode.IMSA_PRE_WINDOW_ORDER)
+
+        if body.startswith(
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=nas-auto-register "
+        ):
+            match = IMS_WDS_NAS_AUTO_REGISTER_CONTINUITY_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            status = match.group(1).decode("ascii")
+            flags = tuple(int(match.group(index)) for index in range(2, 8))
+            cause = tuple(
+                match.group(index).decode("ascii")
+                for index in range(8, 13)
+            )
+            semantic = _final_continuity_has_semantic_failure(status, flags)
+            state_reachable = (
+                not (flags[2] and status in {"none", "connected"})
+                and _continuity_cause_state_reachable(status, *cause)
+            )
+            infrastructure = flags[4] == 1 or flags[5] == 1
+            if (
+                action_state != "prefix"
+                or action_entry_wds is not None
+                or not state_reachable
+                or not (semantic or infrastructure)
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            action_entry_wds = (
+                "infrastructure" if infrastructure else "semantic",
+                flags,
+                cause,
+            )
+            continue
+
+        if body.startswith(b"nas_auto_register phase=prefix-terminal "):
+            match = NAS_AUTO_REGISTER_PREFIX_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            if (
+                action_state != "before-prefix"
+                or match.group(1).decode("ascii") != nas_strategy
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            action_indications = int(match.group(2))
+            action_state = "prefix"
+            projection["nas_auto_register_prefix_terminal"] = 1
+            projection["nas_auto_register_common_prefix_requests"] = 5
+            projection["nas_auto_register_common_prefix_responses"] = 5
+            continue
+
+        if body.startswith(b"nas_auto_register phase=entry "):
+            match = NAS_AUTO_REGISTER_ENTRY_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            if (
+                action_state != "prefix"
+                or match.group(1).decode("ascii") != nas_strategy
+                or int(match.group(2)) != action_indications
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            action_state = "active"
+            projection["nas_auto_register_entry"] = 1
+            projection["nas_auto_register_entry_wds_drains"] = 1
+            projection["nas_auto_register_entry_imsa_drains"] = 1
+            continue
+
+        if body.startswith(b"nas_auto_register phase=slot "):
+            match = NAS_AUTO_REGISTER_SLOT_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            strategy = match.group(1).decode("ascii")
+            values = tuple(int(match.group(index)) for index in range(2, 13))
+            (
+                slot,
+                sent_now,
+                responses_now,
+                reserved_now,
+                observed_legacy_one,
+                sent,
+                responses,
+                reserved,
+                completed,
+                drains,
+                indications,
+            ) = values
+            next_transaction = int(match.group(13))
+            expected_now = contract["action_sent"] if slot == 0 else 4
+            expected_reserved_now = contract["action_reserved"] if slot == 0 else 0
+            expected_sent = 5 + contract["action_sent"] + 4 * slot
+            expected_responses = 5 + contract["action_responses"] + 4 * slot
+            expected_reserved = contract["action_reserved"]
+            expected_transaction = 7 + 4 * slot
+            if (
+                action_state != "active"
+                or strategy != nas_strategy
+                or slot != action_slots
+                or sent_now != expected_now
+                or responses_now != expected_now
+                or reserved_now != expected_reserved_now
+                or sent != expected_sent
+                or responses != expected_responses
+                or reserved != expected_reserved
+                or completed != slot + 1
+                or drains != 2 * (slot + 1)
+                or next_transaction != expected_transaction
+                or indications < action_indications
+                or (slot == 0 and observed_legacy_one != 0)
+                or (legacy_one == 1 and observed_legacy_one != 1)
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            action_slots += 1
+            action_indications = indications
+            legacy_one = observed_legacy_one
+            projection["nas_auto_register_slot_records"] = action_slots
+            projection["nas_auto_register_slots_completed"] = action_slots
+            projection["nas_auto_register_drain_checkpoints"] = drains
+            projection["nas_auto_register_action_requests"] = contract["action_sent"]
+            projection["nas_auto_register_action_responses"] = contract["action_responses"]
+            projection["nas_auto_register_reserved_transactions"] = reserved
+            projection["nas_auto_register_common_tail_groups"] = max(0, action_slots - 1)
+            projection["nas_auto_register_common_tail_requests"] = 4 * max(0, action_slots - 1)
+            projection["nas_auto_register_common_tail_responses"] = 4 * max(0, action_slots - 1)
+            projection["nas_auto_register_total_requests"] = sent
+            projection["nas_auto_register_total_responses"] = responses
+            projection["nas_auto_register_indications_consumed"] = indications
+            projection["nas_legacy_registration_one"] = legacy_one
+            continue
+
+        if body.startswith(b"nas_auto_register phase=cutoff "):
+            match = NAS_AUTO_REGISTER_CUTOFF_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            strategy = match.group(1).decode("ascii")
+            sent, responses, reserved, indications = (
+                int(match.group(index)) for index in range(2, 6)
+            )
+            if (
+                action_state != "active"
+                or action_slots != 7
+                or strategy != nas_strategy
+                or sent != contract["total_sent"]
+                or responses != contract["total_responses"]
+                or reserved != contract["action_reserved"]
+                or indications < action_indications
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            action_indications = indications
+            action_state = "cutoff"
+            projection["nas_auto_register_cutoff"] = 1
+            projection["nas_auto_register_window_status"] = 0
+            projection["nas_auto_register_drain_checkpoints"] = 15
+            projection["nas_auto_register_indications_consumed"] = indications
+            projection["nas_auto_register_owner_closed"] = 1
+            projection["nas_auto_register_final_transaction"] = 31
+            transformed.append(
+                b"legacy_nas_terminal phase=serving outcome=success attempts=7 "
+                b"nas_serving_observation=0 nas_legacy_registration_one="
+                + str(legacy_one).encode("ascii")
+                + b"\n"
+            )
+            continue
+
+        if body.startswith(b"nas_auto_register phase=invalid "):
+            match = NAS_AUTO_REGISTER_INVALID_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+            strategy = match.group(1).decode("ascii")
+            raw_values: tuple[int | str, ...] = (
+                int(match.group(2)),
+                match.group(3).decode("ascii"),
+                match.group(4).decode("ascii"),
+                match.group(5).decode("ascii"),
+                *(int(match.group(index)) for index in range(6, 18)),
+            )
+            if strategy != nas_strategy or not _v19_action_invalid_reachable(
+                strategy,
+                action_state,
+                action_slots,
+                action_indications,
+                legacy_one,
+                raw_values,
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            failed_check = str(raw_values[3])
+            action_status = int(raw_values[4])
+            if failed_check in {"entry-wds-drain", "entry-wds-continuity"}:
+                expected_kind = (
+                    "semantic"
+                    if failed_check == "entry-wds-continuity"
+                    else "infrastructure"
+                )
+                if (
+                    action_entry_wds is None
+                    or action_entry_wds[0] != expected_kind
+                    or action_status != (2 if expected_kind == "semantic" else 1)
+                ):
+                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            elif action_entry_wds is not None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            names = (
+                "strategy", "slot", "boundary", "reason", "failed_check",
+                "action_window_status", "nas_requests_sent", "nas_responses",
+                "nas_transactions_reserved", "nas_slots_completed",
+                "nas_drain_checkpoints", "nas_indications_consumed",
+                "nas_legacy_registration_one", "nas_next_transaction",
+                "owner_closed", "ims_wds_drains", "imsa_drain_checkpoints",
+                "ims_wds_next_transaction", "imsa_next_transaction",
+            )
+            values = (
+                strategy,
+                *raw_values,
+                8,
+                3,
+            )
+            _require_v19_upstream_success(transformed)
+            raise V19ProjectionError(
+                ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                _v19_failure_fields(names, values),
+            )
+
+        if body.startswith(b"nas_auto_register_continuity phase=entry "):
+            match = NAS_AUTO_REGISTER_CONTINUITY_ENTRY_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+            if (
+                action_state != "cutoff"
+                or continuity_state != "before-entry"
+                or match.group(1).decode("ascii") != nas_strategy
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            _require_v19_completed_action_prefix(transformed, legacy_one)
+            continuity_state = "active"
+            private_final_start = len(transformed)
+            continue
+
+        if body.startswith(b"ims_wds result=connection-continuity-invalid phase=final-observation "):
+            parsed_wds = _v19_wds_projection(body)
+            if (
+                continuity_state != "active"
+                or parsed_wds is None
+                or continuity_wds is not None
+                or final_invalid_seen
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            continuity_wds = parsed_wds
+            transformed.append(body + b"\n")
+            continue
+
+        if body.startswith(b"ims_final_observation ") and continuity_state == "active":
+            phase_match = re.match(rb"ims_final_observation phase=([^ ]+) ", body)
+            phase = phase_match.group(1) if phase_match is not None else b""
+            if phase == b"entry":
+                final_entry_seen = True
+            elif phase == b"slot":
+                if b" boundary=slot-start " in body:
+                    final_slot_start_records += 1
+                elif b" boundary=slot-post-subslots " in body:
+                    final_slot_post_records += 1
+            elif phase == b"terminal":
+                final_terminal_seen = True
+            elif phase == b"invalid":
+                if final_invalid_seen:
+                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                try:
+                    translated, _ = _translate_v17_final_record(
+                        body, "quiet-imsa-rx-60x1s", True
+                    )
+                except ReduceError as error:
+                    raise ReduceError(
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE
+                    ) from error
+                invalid_match = IMSA_FINAL_INVALID_RE.fullmatch(
+                    translated[:-1]
+                )
+                if invalid_match is None:
+                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+                final_invalid_seen = True
+                final_invalid_projection = {
+                    "slot": int(invalid_match.group(2)),
+                    "boundary": invalid_match.group(3).decode("ascii"),
+                    "reason": invalid_match.group(4).decode("ascii"),
+                    "failed_check": invalid_match.group(5).decode("ascii"),
+                    "status": int(invalid_match.group(6)),
+                    "slots": int(invalid_match.group(7)),
+                    "drains": int(invalid_match.group(8)),
+                    "registration_requests": int(invalid_match.group(9)),
+                    "voice_requests": int(invalid_match.group(10)),
+                    "wds_transaction": int(invalid_match.group(11)),
+                    "final_age": invalid_match.group(12).decode("ascii"),
+                }
+            transformed.append(body + b"\n")
+            continue
+
+        if body.startswith(b"nas_auto_register_continuity phase=terminal "):
+            match = NAS_AUTO_REGISTER_CONTINUITY_TERMINAL_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+            if (
+                continuity_state != "active"
+                or match.group(1).decode("ascii") != nas_strategy
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            continuity = _v19_validate_continuity_terminal(match, continuity_wds)
+            survived = continuity["result"] == "survived"
+            if survived != final_terminal_seen or survived == final_invalid_seen:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            if not survived and not final_invalid_seen:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            if (
+                not survived
+                and (
+                    final_invalid_projection is None
+                    or final_invalid_projection["status"] != 2
+                    or final_invalid_projection["reason"] != "wds-continuity"
+                )
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            continuity_state = "terminal"
+            private_final_end = len(transformed)
+            continue
+
+        if body.startswith(b"nas_auto_register_continuity phase=invalid "):
+            match = NAS_AUTO_REGISTER_CONTINUITY_INVALID_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+            if (
+                continuity_state != "active"
+                or match.group(1).decode("ascii") != nas_strategy
+                or not final_invalid_seen
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            boundary = match.group(2).decode("ascii")
+            slots, drains = int(match.group(3)), int(match.group(4))
+            _v19_validate_continuity_invalid(
+                match, continuity_wds, final_invalid_projection
+            )
+            if private_final_start is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+            private = io.BytesIO(
+                b"".join((*transformed, *_private_v18_done_suffix(legacy_one)))
+            )
+            try:
+                _reduce_v18_stream(
+                    private,
+                    _V18_FINAL_OBSERVATION_EXPERIMENT,
+                    "quiet-imsa-rx-60x1s",
+                    _V18_HOST_REDUCTION_CONTRACT,
+                    allow_v19_combined_final_wds_drain=True,
+                )
+            except (FinalObservationError, ContinuityError):
+                pass
+            except ReduceError as error:
+                raise ReduceError(
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                ) from error
+            else:
+                raise ReduceError(
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                )
+            names = (
+                "strategy", "boundary", "result", "continuity_status",
+                "final_slots_completed", "final_wds_drains", "status",
+                "reconfiguration", "wrong_family", "recovered",
+                "current_connected", "malformed", "drain", "cause_shape",
+                "basic_end", "verbose_type", "verbose_end",
+                "bearer_age_5s_bucket", "final_age_3s_bucket",
+                "nas_next_transaction", "ims_wds_next_transaction",
+                "imsa_next_transaction",
+            )
+            values = (
+                nas_strategy, boundary, "infrastructure-invalid", 1, slots,
+                drains, match.group(5).decode("ascii"),
+                *(int(match.group(index)) for index in range(6, 12)),
+                *(match.group(index).decode("ascii") for index in range(12, 18)),
+                31, 8, 3,
+            )
+            raise V19ProjectionError(
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+                _v19_failure_fields(names, values),
+            )
+
+        if body.startswith(b"nas_auto_register_readiness phase=slot "):
+            match = NAS_AUTO_REGISTER_READINESS_SLOT_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
+            strategy = match.group(1).decode("ascii")
+            slot = int(match.group(2))
+            query = match.group(3).decode("ascii")
+            registration_ready = int(match.group(4))
+            voice_ready = int(match.group(5))
+            completed = int(match.group(6))
+            transaction = int(match.group(7))
+            expected_query = "registration" if slot == 0 else "voice"
+            if (
+                continuity_state != "terminal"
+                or continuity is None
+                or continuity["result"] != "survived"
+                or strategy != nas_strategy
+                or slot != readiness_slots
+                or query != expected_query
+                or completed != slot + 1
+                or transaction != slot + 4
+                or (slot == 0 and voice_ready != 0)
+                or (
+                    slot == 1
+                    and registration_ready != readiness_registration_ready
+                )
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER)
+            readiness_slots += 1
+            readiness_registration_ready = registration_ready
+            readiness_voice_ready = voice_ready
+            continue
+
+        if body.startswith(b"nas_auto_register_readiness phase=terminal "):
+            match = NAS_AUTO_REGISTER_READINESS_TERMINAL_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
+            if (
+                continuity_state != "terminal"
+                or continuity is None
+                or continuity["result"] != "survived"
+                or match.group(1).decode("ascii") != nas_strategy
+                or readiness_slots != 2
+                or int(match.group(2)) != readiness_registration_ready
+                or int(match.group(3)) != readiness_voice_ready
+                or readiness_terminal
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER)
+            readiness_terminal = True
+            continue
+
+        if body.startswith(b"nas_auto_register_readiness phase=invalid "):
+            match = NAS_AUTO_REGISTER_READINESS_INVALID_RE.fullmatch(body)
+            if match is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
+            strategy = match.group(1).decode("ascii")
+            values: tuple[int | str, ...] = (
+                int(match.group(2)),
+                match.group(3).decode("ascii"),
+                match.group(4).decode("ascii"),
+                match.group(5).decode("ascii"),
+                *(int(match.group(index)) for index in range(6, 13)),
+            )
+            if (
+                continuity_state != "terminal"
+                or continuity is None
+                or continuity["result"] != "survived"
+                or strategy != nas_strategy
+                or not _v19_readiness_invalid_reachable(
+                    values,
+                    readiness_slots,
+                    readiness_registration_ready,
+                    readiness_voice_ready,
+                )
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER)
+            names = (
+                "strategy", "slot", "boundary", "reason", "failed_check",
+                "readiness_status", "slots_completed",
+                "registration_requests", "voice_requests",
+                "response_successes", "registration_ready",
+                "voice_ready_wwan", "imsa_next_transaction",
+            )
+            receipt_values = (strategy, *values[:4], 1, *values[4:])
+            private = io.BytesIO(
+                b"".join((*transformed, *_private_v18_done_suffix(legacy_one)))
+            )
+            try:
+                _reduce_v18_stream(
+                    private,
+                    _V18_FINAL_OBSERVATION_EXPERIMENT,
+                    "quiet-imsa-rx-60x1s",
+                    _V18_HOST_REDUCTION_CONTRACT,
+                )
+            except ReduceError as error:
+                raise ReduceError(
+                    ErrorCode.NAS_AUTO_REGISTER_READINESS_ORDER
+                ) from error
+            raise V19ProjectionError(
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+                _v19_failure_fields(names, receipt_values),
+            )
+
+        if body.startswith(b"nas_auto_register"):
+            if body.startswith(b"nas_auto_register_continuity "):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_SHAPE)
+            if body.startswith(b"nas_auto_register_readiness "):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+
+        if body.startswith(b"qmi_cellular_done "):
+            fields = _parse_fixed_int_record(
+                body, b"qmi_cellular_done ", QMI_CELLULAR_DONE_V19_KEYS
+            )
+            if fields is None or continuity is None:
+                raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+            result = str(continuity["result"])
+            continuity_status = {
+                "survived": 0,
+                "target-disconnected": 2,
+                "non-target": 3,
+            }[result]
+            readiness_status = 0 if result == "survived" else 2
+            if (
+                fields["nas_action_status"] != 0
+                or fields["nas_continuity_status"] != continuity_status
+                or fields["nas_readiness_status"] != readiness_status
+                or fields["nas_serving_observation"] != 0
+                or fields["nas_legacy_registration_one"] != legacy_one
+            ):
+                raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+            old_fields = {
+                key: value
+                for key, value in fields.items()
+                if key
+                not in {
+                    "nas_action_status",
+                    "nas_continuity_status",
+                    "nas_readiness_status",
+                }
+            }
+            transformed.append(
+                _render_fixed_int_record(
+                    b"qmi_cellular_done ", QMI_CELLULAR_DONE_FIXED_KEYS,
+                    old_fields,
+                )
+            )
+            cellular_done_seen = True
+            continue
+
+        if body.startswith(b"qmi_call_done "):
+            fields = _parse_fixed_int_record(
+                body,
+                b"qmi_call_done ",
+                QMI_CALL_DONE_V19_KEYS,
+                (b"android_stack=false", b"target=diagnostic-none"),
+            )
+            if fields is None or continuity is None:
+                raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+            result = str(continuity["result"])
+            expected = {
+                "survived": (0, 0, 4),
+                "target-disconnected": (2, 2, 5),
+                "non-target": (3, 2, 6),
+            }[result]
+            if (
+                fields["nas_action_status"] != 0
+                or fields["nas_continuity_status"] != expected[0]
+                or fields["nas_readiness_status"] != expected[1]
+                or fields["imsa_status"] != expected[2]
+            ):
+                raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+            old_fields = {
+                key: value
+                for key, value in fields.items()
+                if key
+                not in {
+                    "nas_action_status",
+                    "nas_continuity_status",
+                    "nas_readiness_status",
+                }
+            }
+            old_fields["imsa_status"] = 4
+            transformed.append(
+                _render_fixed_int_record(
+                    b"qmi_call_done ", QMI_CALL_DONE_V17_KEYS, old_fields,
+                    (b"android_stack=false", b"target=diagnostic-none"),
+                )
+            )
+            call_done_seen = True
+            continue
+
+        transformed.append(body + b"\n")
+
+    if (
+        action_state != "cutoff"
+        or continuity_state != "terminal"
+        or continuity is None
+        or private_final_start is None
+        or private_final_end is None
+        or not cellular_done_seen
+        or not call_done_seen
+        or (
+            continuity["result"] == "survived"
+            and (readiness_slots != 2 or not readiness_terminal)
+        )
+        or (
+            continuity["result"] != "survived"
+            and (readiness_slots != 0 or readiness_terminal)
+        )
+    ):
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+    actual = io.BytesIO(b"".join(transformed))
+    synthetic: io.BytesIO | None = None
+    if continuity["result"] != "survived":
+        synthetic = io.BytesIO(
+            b"".join(
+                (
+                    *transformed[:private_final_start],
+                    *_quiet_final_adapter_lines(),
+                    *transformed[private_final_end:],
+                )
+            )
+        )
+    projection.update(
+        {
+            "nas_auto_register_continuity_entry": 1,
+            "nas_auto_register_continuity_terminal": 1,
+            "nas_auto_register_continuity_survived": int(
+                continuity["result"] == "survived"
+            ),
+            "nas_auto_register_primary_disconnect": int(
+                continuity["result"] == "target-disconnected"
+            ),
+            "nas_auto_register_non_target_semantic": int(
+                continuity["result"] == "non-target"
+            ),
+            "nas_auto_register_continuity_boundary_code": CONTINUITY_BOUNDARY_CODES[
+                str(continuity["boundary"])
+            ],
+            "nas_auto_register_continuity_status_code": CONTINUITY_STATUS_CODES[
+                str(continuity["status"])
+            ],
+            "nas_auto_register_continuity_reconfiguration": int(
+                continuity["reconfiguration"]
+            ),
+            "nas_auto_register_continuity_wrong_family": int(
+                continuity["wrong_family"]
+            ),
+            "nas_auto_register_continuity_recovered": int(
+                continuity["recovered"]
+            ),
+            "nas_auto_register_continuity_current_connected": int(
+                continuity["current_connected"]
+            ),
+            "nas_auto_register_continuity_cause_shape_code": CONTINUITY_CAUSE_SHAPE_CODES[
+                str(continuity["cause_shape"])
+            ],
+            "nas_auto_register_continuity_basic_end_code": CONTINUITY_BASIC_END_CODES[
+                str(continuity["basic_end"])
+            ],
+            "nas_auto_register_continuity_verbose_type_code": CONTINUITY_VERBOSE_TYPE_CODES[
+                str(continuity["verbose_type"])
+            ],
+            "nas_auto_register_continuity_verbose_end_code": CONTINUITY_VERBOSE_END_CODES[
+                str(continuity["verbose_end"])
+            ],
+            "nas_auto_register_continuity_bearer_age_code": _closed_bucket_code(
+                str(continuity["bearer_age"]), "24plus"
+            ),
+            "nas_auto_register_continuity_final_age_code": _closed_bucket_code(
+                str(continuity["final_age"]), "16plus"
+            ),
+            "nas_auto_register_continuity_final_slots_completed": int(
+                continuity["slots"]
+            ),
+            "nas_auto_register_continuity_final_wds_drains": int(
+                continuity["drains"]
+            ),
+            "nas_auto_register_readiness_applicable": int(
+                continuity["result"] == "survived"
+            ),
+            "nas_auto_register_readiness_slot_records": readiness_slots,
+            "nas_auto_register_readiness_terminal": int(readiness_terminal),
+            "nas_auto_register_readiness_status": (
+                0 if readiness_terminal else 2
+            ),
+            "nas_auto_register_readiness_registration_requests": int(
+                readiness_slots >= 1
+            ),
+            "nas_auto_register_readiness_voice_requests": int(
+                readiness_slots >= 2
+            ),
+            "nas_auto_register_readiness_response_successes": readiness_slots,
+            "nas_auto_register_registration_ready": readiness_registration_ready,
+            "nas_auto_register_voice_ready_wwan": readiness_voice_ready,
+            "nas_auto_register_readiness_final_transaction": (
+                5 if readiness_terminal else 3
+            ),
+            "_v19_final_entry_seen": int(final_entry_seen),
+            "_v19_final_slot_start_records": final_slot_start_records,
+            "_v19_final_slot_post_records": final_slot_post_records,
+        }
+    )
+    return actual, synthetic, projection, continuity
+
+
+def reduce_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+) -> bytes:
+    """Reduce only the exact v19 NAS package discriminator contract."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_strategy not in NAS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    actual, synthetic, projection, continuity = _prepare_v19_stream(
+        source, expected_strategy
+    )
+    if synthetic is None:
+        try:
+            core = _reduce_v18_stream(
+                actual,
+                _V18_FINAL_OBSERVATION_EXPERIMENT,
+                "quiet-imsa-rx-60x1s",
+                _V18_HOST_REDUCTION_CONTRACT,
+            )
+        except ReduceError as error:
+            raise ReduceError(
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            ) from error
+    else:
+        try:
+            _reduce_v18_stream(
+                actual,
+                _V18_FINAL_OBSERVATION_EXPERIMENT,
+                "quiet-imsa-rx-60x1s",
+                _V18_HOST_REDUCTION_CONTRACT,
+            )
+        except ContinuityError:
+            pass
+        except ReduceError as error:
+            raise ReduceError(
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            ) from error
+        else:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER)
+        try:
+            core = _reduce_v18_stream(
+                synthetic,
+                _V18_FINAL_OBSERVATION_EXPERIMENT,
+                "quiet-imsa-rx-60x1s",
+                _V18_HOST_REDUCTION_CONTRACT,
+            )
+        except ReduceError as error:
+            raise ReduceError(
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+            ) from error
+    values = {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in core.decode("ascii").splitlines()
+        )
+    }
+    values.update(projection)
+    if continuity["result"] != "survived":
+        values.update(
+            {
+                "imsa_final_entry": projection["_v19_final_entry_seen"],
+                "imsa_final_slot_start_records": projection[
+                    "_v19_final_slot_start_records"
+                ],
+                "imsa_final_slot_post_records": projection[
+                    "_v19_final_slot_post_records"
+                ],
+                "imsa_final_slots_completed": projection[
+                    "nas_auto_register_continuity_final_slots_completed"
+                ],
+                "ims_wds_final_window_drains": projection[
+                    "nas_auto_register_continuity_final_wds_drains"
+                ],
+                "imsa_final_registration_requests": 0,
+                "imsa_final_voice_requests": 0,
+                "imsa_final_ready_samples": 0,
+                "imsa_final_window_status": 2,
+                "imsa_final_completion_code": (
+                    5
+                    if continuity["result"] == "target-disconnected"
+                    else 6
+                ),
+                "imsa_final_transaction_delta": 0,
+                "imsa_final_terminal": 0,
+            }
+        )
+    return "".join(
+        f"{name}={values[name]}\n" for name in V19_OUTPUT_ORDER
+    ).encode("ascii")
+
+
 def main() -> int:
     try:
         if len(sys.argv) != 4 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
-        if sys.argv[2] not in PRE_WINDOW_STRATEGIES:
+        if sys.argv[2] not in NAS_STRATEGIES:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
         if sys.argv[3] != HOST_REDUCTION_CONTRACT:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
@@ -5142,19 +7512,25 @@ def main() -> int:
         sys.stdout.buffer.flush()
         return 0
     except ReduceError as error:
-        detail = (
-            f" {error.detail}"
-            if isinstance(
-                error,
-                (
-                    ContinuityError,
-                    PassiveConnectError,
-                    FinalObservationError,
-                    PreWindowError,
-                ),
-            )
-            else ""
+        structured = (
+            error.code == ErrorCode.IMSA_PRE_WINDOW_INVALID
+            and isinstance(error, PreWindowError)
+        ) or (
+            error.code
+            in {
+                ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+                ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+            }
+            and isinstance(error, V19ProjectionError)
         )
+        if error.code in PUBLIC_V19_STRUCTURED_ERROR_CODES and not structured:
+            error = ReduceError(ErrorCode.INTERNAL)
+        elif error.code not in (
+            PUBLIC_V19_CODE_ONLY_ERROR_CODES | PUBLIC_V19_STRUCTURED_ERROR_CODES
+        ):
+            error = ReduceError(ErrorCode.INTERNAL)
+        detail = f" {error.detail}" if structured else ""
         print(
             f"native IMS diagnostic reduction failed code={error.code.value}{detail}",
             file=sys.stderr,
