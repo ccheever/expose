@@ -89,7 +89,7 @@ PAYLOAD_DONE_RE = re.compile(
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
     rb"phase=(pre-socket|final) "
-    rb"reason=(malformed|disconnected|reconfiguration|wrong-family|drain)"
+    rb"reason=(malformed|not-connected|reconfiguration|wrong-family|drain)"
 )
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 
@@ -208,12 +208,12 @@ class ErrorCode(str, Enum):
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
     IMS_WDS_CONTINUITY_INVALID_SHAPE = "ims_wds_continuity_invalid_shape"
     IMS_WDS_CONTINUITY_PRE_MALFORMED = "ims_wds_continuity_pre_malformed"
-    IMS_WDS_CONTINUITY_PRE_DISCONNECTED = "ims_wds_continuity_pre_disconnected"
+    IMS_WDS_CONTINUITY_PRE_NOT_CONNECTED = "ims_wds_continuity_pre_not_connected"
     IMS_WDS_CONTINUITY_PRE_RECONFIGURATION = "ims_wds_continuity_pre_reconfiguration"
     IMS_WDS_CONTINUITY_PRE_WRONG_FAMILY = "ims_wds_continuity_pre_wrong_family"
     IMS_WDS_CONTINUITY_PRE_DRAIN = "ims_wds_continuity_pre_drain"
     IMS_WDS_CONTINUITY_FINAL_MALFORMED = "ims_wds_continuity_final_malformed"
-    IMS_WDS_CONTINUITY_FINAL_DISCONNECTED = "ims_wds_continuity_final_disconnected"
+    IMS_WDS_CONTINUITY_FINAL_NOT_CONNECTED = "ims_wds_continuity_final_not_connected"
     IMS_WDS_CONTINUITY_FINAL_RECONFIGURATION = "ims_wds_continuity_final_reconfiguration"
     IMS_WDS_CONTINUITY_FINAL_WRONG_FAMILY = "ims_wds_continuity_final_wrong_family"
     IMS_WDS_CONTINUITY_FINAL_DRAIN = "ims_wds_continuity_final_drain"
@@ -417,12 +417,12 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
             continuity_errors = {
                 (b"pre-socket", b"malformed"): ErrorCode.IMS_WDS_CONTINUITY_PRE_MALFORMED,
-                (b"pre-socket", b"disconnected"): ErrorCode.IMS_WDS_CONTINUITY_PRE_DISCONNECTED,
+                (b"pre-socket", b"not-connected"): ErrorCode.IMS_WDS_CONTINUITY_PRE_NOT_CONNECTED,
                 (b"pre-socket", b"reconfiguration"): ErrorCode.IMS_WDS_CONTINUITY_PRE_RECONFIGURATION,
                 (b"pre-socket", b"wrong-family"): ErrorCode.IMS_WDS_CONTINUITY_PRE_WRONG_FAMILY,
                 (b"pre-socket", b"drain"): ErrorCode.IMS_WDS_CONTINUITY_PRE_DRAIN,
                 (b"final", b"malformed"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_MALFORMED,
-                (b"final", b"disconnected"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_DISCONNECTED,
+                (b"final", b"not-connected"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_NOT_CONNECTED,
                 (b"final", b"reconfiguration"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_RECONFIGURATION,
                 (b"final", b"wrong-family"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_WRONG_FAMILY,
                 (b"final", b"drain"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_DRAIN,

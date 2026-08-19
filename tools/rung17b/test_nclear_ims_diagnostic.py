@@ -153,6 +153,18 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         )
         self.assertLess(first_drain, final_query)
         self.assertLess(final_query, second_drain)
+        first_drain_guard = main.rfind("if (ims_wds == 0)", 0, first_drain)
+        self.assertGreaterEqual(first_drain_guard, 0)
+        self.assertNotIn("if (dfs_policy == 0)", main[first_drain_guard:first_drain])
+        reason_start = source.index(
+            "static const char *ims_wds_continuity_failure_reason("
+        )
+        reason_end = source.index("\n}\n#endif", reason_start)
+        reason_helper = source[reason_start:reason_end]
+        self.assertLess(
+            reason_helper.index("observation != NULL && observation->failed"),
+            reason_helper.index("return \"drain\""),
+        )
         self.assertIn("if (settings_transaction != 7u) goto failed;", function)
         observer_start = source.index(
             "static int observe_ims_wds_connected_indication("

@@ -163,7 +163,7 @@ static int test_connected_observation(void) {
         sizeof(packet), 6u) == 0);
     CHECK(observation.failed && observation.seen == 1u);
     CHECK(observation.failure ==
-        EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED);
+        EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
@@ -171,14 +171,27 @@ static int test_connected_observation(void) {
     CHECK(observation.failed && observation.seen == 0u);
     CHECK(observation.failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED);
 
-    memcpy(packet, connected_ipv6, sizeof(packet));
-    memset(&observation, 0, sizeof(observation));
-    packet[10] = 0x01; /* DISCONNECTED. */
-    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-        sizeof(packet), 6u) == 0);
-    CHECK(observation.failed && observation.seen == 0u);
-    CHECK(observation.failure ==
-        EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED);
+    {
+        static const uint8_t not_connected_statuses[] = {
+            0x00, /* UNKNOWN */
+            0x01, /* DISCONNECTED */
+            0x03, /* SUSPENDED */
+            0x04, /* AUTHENTICATING */
+            0xff, /* Reserved/unknown enum value. */
+        };
+        size_t index;
+
+        for (index = 0; index < sizeof(not_connected_statuses); index++) {
+            memcpy(packet, connected_ipv6, sizeof(packet));
+            memset(&observation, 0, sizeof(observation));
+            packet[10] = not_connected_statuses[index];
+            CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+                sizeof(packet), 6u) == 0);
+            CHECK(observation.failed && observation.seen == 0u);
+            CHECK(observation.failure ==
+                EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED);
+        }
+    }
 
     memcpy(packet, connected_ipv6, sizeof(packet));
     memset(&observation, 0, sizeof(observation));

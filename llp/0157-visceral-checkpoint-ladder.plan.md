@@ -1449,7 +1449,7 @@ the retry at `20260819T010940Z` identified the actual fixed failure as
 exact stock identity and kernel digest. No raw ACM was retained, so neither is
 experimental evidence and Image 127 has not been run. The producer now
 projects only a closed failure phase (`pre-socket` or `final`) and reason
-(`malformed`, `disconnected`, `reconfiguration`, `wrong-family`, or bounded
+(`malformed`, `not-connected`, `reconfiguration`, `wrong-family`, or bounded
 drain failure). A fresh same-commit pair is required because that categorical
 producer change alters the QMI binary; the first successful active control
 must precede any passive-arm interpretation.

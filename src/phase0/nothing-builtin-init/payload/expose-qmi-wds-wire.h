@@ -49,7 +49,7 @@ struct expose_qmi_wds_continuity {
 enum expose_qmi_wds_connected_failure {
     EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE = 0,
     EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED = 1,
-    EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED = 2,
+    EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED = 2,
     EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION = 3,
     EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY = 4,
 };
@@ -234,7 +234,7 @@ static inline int expose_qmi_wds_connected_observe(
     }
     if (status.status != EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED) {
         state->failed = 1;
-        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED;
+        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED;
         return 0;
     }
     if (status.reconfiguration_required != 0u) {

@@ -7527,21 +7527,23 @@ static int observe_ims_wds_connected_indication(uint16_t message_id,
 static const char *ims_wds_continuity_failure_reason(
         const struct expose_qmi_wds_connected_observation *observation,
         int drain_result) {
-    if (drain_result != 0 || observation == NULL || !observation->failed)
-        return "drain";
-    switch (observation->failure) {
-    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED:
-        return "malformed";
-    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED:
-        return "disconnected";
-    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION:
-        return "reconfiguration";
-    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY:
-        return "wrong-family";
-    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE:
-    default:
-        return "drain";
+    if (observation != NULL && observation->failed) {
+        switch (observation->failure) {
+        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED:
+            return "malformed";
+        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED:
+            return "not-connected";
+        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION:
+            return "reconfiguration";
+        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY:
+            return "wrong-family";
+        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE:
+        default:
+            break;
+        }
     }
+    (void)drain_result;
+    return "drain";
 }
 #endif
 
@@ -8077,7 +8079,7 @@ int main(void) {
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary) : 1;
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    if (dfs_policy == 0) {
+    if (ims_wds == 0) {
         int drain_result = qmi_drain_observed_indications_nowait(
             &ims_wds_client, observe_ims_wds_connected_indication,
             &ims_wds_connected);

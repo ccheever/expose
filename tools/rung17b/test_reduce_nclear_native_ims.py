@@ -422,8 +422,8 @@ class NativeImsReducerTest(unittest.TestCase):
         cases = (
             (
                 b"ims_wds result=connection-continuity-invalid "
-                b"phase=pre-socket reason=disconnected\n",
-                ErrorCode.IMS_WDS_CONTINUITY_PRE_DISCONNECTED,
+                b"phase=pre-socket reason=not-connected\n",
+                ErrorCode.IMS_WDS_CONTINUITY_PRE_NOT_CONNECTED,
             ),
             (
                 b"ims_wds result=connection-continuity-invalid "
