@@ -2520,11 +2520,24 @@ static int bootstrap_imsa(struct qmi_client *client) {
         indications, sizeof(indications));
 }
 
-static int query_imsa_voice_ready(struct qmi_client *client) {
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
+        struct expose_qmi_wds_connected_observation *observation,
+        const char *phase, int attempt, const char *boundary);
+#endif
+
+static int query_imsa_voice_ready(struct qmi_client *client,
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *ims_wds_observation) {
     uint8_t response[1024];
     size_t response_length;
     uint16_t error;
     int attempt;
+
+#ifndef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    (void)ims_wds_client;
+    (void)ims_wds_observation;
+#endif
 
     for (attempt = 0; attempt < 16; attempt++) {
         uint32_t registration = UINT32_MAX;
@@ -2534,6 +2547,16 @@ static int query_imsa_voice_ready(struct qmi_client *client) {
         int registration_result;
         int services_result;
 
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+        /* Keep bearer poison distinct from the admitted clean IMSA timeout:
+         * 0 is ready, 1 is a complete negative, and 2 is invalid evidence.
+         * @ref LLP 0157#17b-phone-call — a continuity loss must fail the
+         * producer itself, even though the host reducer also rejects it. */
+        if (validate_ims_wds_continuity_nowait(ims_wds_client,
+                ims_wds_observation, "final", attempt,
+                "before-registration") != 0)
+            return 2;
+#endif
         response_length = 0;
         error = 0xffff;
         registration_result = qmi_request(client, 0x0020, NULL, 0, response,
@@ -2566,6 +2589,12 @@ static int query_imsa_voice_ready(struct qmi_client *client) {
         }
         printf("imsa_voice attempt=%d status=%d qmi_error=%u service=%u technology=%u\n",
             attempt, services_result, error, voice_service, voice_technology);
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+        if (validate_ims_wds_continuity_nowait(ims_wds_client,
+                ims_wds_observation, "final", attempt,
+                "after-voice") != 0)
+            return 2;
+#endif
         if (registration_result == 0 && services_result == 0 &&
 #ifdef EXPOSE_RUNG17B_CALL_ENABLED
                 registration == EXPOSE_RUNG17B_IMSA_REGISTRATION &&
@@ -2580,7 +2609,7 @@ static int query_imsa_voice_ready(struct qmi_client *client) {
             puts("imsa_ready registration=registered service=available technology=wwan");
             return 0;
         }
-        sleep(3);
+        if (attempt + 1 < 16) sleep(3);
     }
     puts("imsa_ready result=timeout registration_required=2 service_required=2 technology_required=1");
     return 1;
@@ -7524,26 +7553,55 @@ static int observe_ims_wds_connected_indication(uint16_t message_id,
         packet_length, 6u);
 }
 
-static const char *ims_wds_continuity_failure_reason(
-        const struct expose_qmi_wds_connected_observation *observation,
-        int drain_result) {
-    if (observation != NULL && observation->failed) {
-        switch (observation->failure) {
-        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED:
-            return "malformed";
-        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED:
-            return "not-connected";
-        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION:
-            return "reconfiguration";
-        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY:
-            return "wrong-family";
-        case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE:
-        default:
-            break;
-        }
+static const char *ims_wds_continuity_status(
+        const struct expose_qmi_wds_connected_observation *observation) {
+    if (observation == NULL) return "none";
+    switch (observation->transition_class) {
+    case EXPOSE_QMI_WDS_STATUS_CLASS_UNKNOWN:
+        return "unknown";
+    case EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED:
+        return "disconnected";
+    case EXPOSE_QMI_WDS_STATUS_CLASS_SUSPENDED:
+        return "suspended";
+    case EXPOSE_QMI_WDS_STATUS_CLASS_AUTHENTICATING:
+        return "authenticating";
+    case EXPOSE_QMI_WDS_STATUS_CLASS_RESERVED:
+        return "reserved";
+    case EXPOSE_QMI_WDS_STATUS_CLASS_MIXED:
+        return "mixed";
+    case EXPOSE_QMI_WDS_STATUS_CLASS_NONE:
+    default:
+        return observation->current_connected ? "connected" : "none";
     }
-    (void)drain_result;
-    return "drain";
+}
+
+static int report_ims_wds_continuity_invalid(
+        const struct expose_qmi_wds_connected_observation *observation,
+        const char *phase, int attempt, const char *boundary,
+        int drain_result) {
+    if (observation == NULL || phase == NULL || boundary == NULL) return 1;
+    printf("ims_wds result=connection-continuity-invalid phase=%s attempt=%d boundary=%s status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u\n",
+        phase, attempt, boundary, ims_wds_continuity_status(observation),
+        observation->reconfiguration_seen, observation->wrong_family_seen,
+        observation->recovered_after_transition,
+        observation->current_connected, observation->malformed_seen,
+        drain_result != 0 ? 1u : 0u);
+    return 1;
+}
+
+static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
+        struct expose_qmi_wds_connected_observation *observation,
+        const char *phase, int attempt, const char *boundary) {
+    int drain_result;
+
+    if (client == NULL || observation == NULL || phase == NULL ||
+            boundary == NULL)
+        return 1;
+    drain_result = qmi_drain_observed_indications_nowait(client,
+        observe_ims_wds_connected_indication, observation);
+    if (drain_result == 0 && !observation->failed) return 0;
+    return report_ims_wds_continuity_invalid(observation, phase, attempt,
+        boundary, drain_result);
 }
 #endif
 
@@ -7705,6 +7763,7 @@ static int run_wds_ims(struct qmi_client *client,
     }
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     connected_observation->seen = 1u;
+    connected_observation->current_connected = 1u;
 #endif
 #endif
 
@@ -7724,11 +7783,16 @@ static int run_wds_ims(struct qmi_client *client,
 #endif
 #endif
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    if (qmi_request_observed(client, 0x002d, request, request_length,
+    result = qmi_request_observed(client, 0x002d, request, request_length,
             response, sizeof(response), &response_length, 30000,
             observe_ims_wds_connected_indication,
-            connected_observation) != 0 ||
-            connected_observation->failed ||
+            connected_observation);
+    if (result == 0 && connected_observation->failed) {
+        (void)report_ims_wds_continuity_invalid(connected_observation,
+            "settings-immediate", -1, "response-observer", 0);
+        goto failed;
+    }
+    if (result != 0 ||
             (result = response_result(response, response_length, &error)) != 0) {
 #else
     if (qmi_request(client, 0x002d, request, request_length, response,
@@ -7790,9 +7854,14 @@ static int read_ims_owner_settings_post_dfs(struct qmi_client *client,
     if (qmi_request_observed(client, 0x002d, request, request_length,
             response, sizeof(response), &response_length, 30000,
             observe_ims_wds_connected_indication,
-            connected_observation) != 0 ||
-            connected_observation->failed ||
-            (result = response_result(response, response_length, &error)) != 0)
+            connected_observation) != 0)
+        return 1;
+    if (connected_observation->failed) {
+        (void)report_ims_wds_continuity_invalid(connected_observation,
+            "settings-post-dfs", -1, "response-observer", 0);
+        return 2;
+    }
+    if ((result = response_result(response, response_length, &error)) != 0)
         return 1;
     // The diagnostic retains only the fixed success relation. Response
     // bodies can contain live network configuration and never cross the
@@ -8071,23 +8140,24 @@ int main(void) {
     dfs_policy = ipa_filter == 0 ?
         bootstrap_dfs_policy(&dfs_policy_client) : 1;
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS
-    if (dfs_policy == 0 &&
+    if (dfs_policy == 0) {
+        int post_dfs_settings_result =
             read_ims_owner_settings_post_dfs(&ims_wds_client,
-                &ims_wds_connected) != 0)
-        dfs_policy = 1;
+                &ims_wds_connected);
+
+        if (post_dfs_settings_result != 0) {
+            dfs_policy = 1;
+            if (post_dfs_settings_result == 2) ims_wds = 1;
+        }
+    }
 #endif
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary) : 1;
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     if (ims_wds == 0) {
-        int drain_result = qmi_drain_observed_indications_nowait(
-            &ims_wds_client, observe_ims_wds_connected_indication,
-            &ims_wds_connected);
-
-        if (drain_result != 0 || ims_wds_connected.failed) {
-            printf("ims_wds result=connection-continuity-invalid phase=pre-socket reason=%s\n",
-                ims_wds_continuity_failure_reason(&ims_wds_connected,
-                    drain_result));
+        if (validate_ims_wds_continuity_nowait(&ims_wds_client,
+                &ims_wds_connected, "pre-socket", -1,
+                "after-pre-loop") != 0) {
             ims_wds = 1;
             dfs_policy = 1;
             imsa_pre_sockets = 1;
@@ -8171,25 +8241,11 @@ int main(void) {
      * @ref LLP 0157#17b-phone-call — isolate the registration discriminator
      * from the later call-ready manifest and attended-call acceptance gate. */
     imsa_status = imsa_init == 0 ?
-        query_imsa_voice_ready(&imsa_secondary) : 1;
-    if (ims_wds == 0) {
-        int drain_result = qmi_drain_observed_indications_nowait(
-            &ims_wds_client, observe_ims_wds_connected_indication,
-            &ims_wds_connected);
-
-        if (drain_result != 0 || ims_wds_connected.failed) {
-            printf("ims_wds result=connection-continuity-invalid phase=final reason=%s\n",
-                ims_wds_continuity_failure_reason(&ims_wds_connected,
-                    drain_result));
-            ims_wds = 1;
-            dfs_policy = 1;
-            imsa_status = 1;
-            voice_prerequisites_ok = 0;
-        }
-    }
+        query_imsa_voice_ready(&imsa_secondary, &ims_wds_client,
+            &ims_wds_connected) : 1;
 #else
     imsa_status = voice_prerequisites_ok ?
-        query_imsa_voice_ready(&imsa_secondary) : 1;
+        query_imsa_voice_ready(&imsa_secondary, NULL, NULL) : 1;
 #endif
     dial_authorization_status = 1;
     voice_call = voice_prerequisites_ok && imsa_status == 0 ?

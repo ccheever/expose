@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -141,31 +142,56 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             function.count("observe_ims_wds_connected_indication"), 2
         )
         main = source[source.index("int main(void)") :]
-        self.assertEqual(
-            main.count("qmi_drain_observed_indications_nowait("),
-            2,
-        )
-        self.assertIn("ims_wds_connected.failed", source)
-        first_drain = main.index("qmi_drain_observed_indications_nowait(")
-        final_query = main.index("query_imsa_voice_ready(&imsa_secondary)")
-        second_drain = main.index(
-            "qmi_drain_observed_indications_nowait(", first_drain + 1
+        self.assertEqual(main.count("validate_ims_wds_continuity_nowait("), 1)
+        first_drain = main.index("validate_ims_wds_continuity_nowait(")
+        final_query = main.index(
+            "query_imsa_voice_ready(&imsa_secondary, &ims_wds_client,"
         )
         self.assertLess(first_drain, final_query)
-        self.assertLess(final_query, second_drain)
         first_drain_guard = main.rfind("if (ims_wds == 0)", 0, first_drain)
         self.assertGreaterEqual(first_drain_guard, 0)
         self.assertNotIn("if (dfs_policy == 0)", main[first_drain_guard:first_drain])
-        reason_start = source.index(
-            "static const char *ims_wds_continuity_failure_reason("
+        query_start = source.index("static int query_imsa_voice_ready(")
+        query_end = source.index(
+            "\n#ifndef EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS", query_start
         )
-        reason_end = source.index("\n}\n#endif", reason_start)
-        reason_helper = source[reason_start:reason_end]
+        query = source[query_start:query_end]
+        self.assertEqual(query.count("validate_ims_wds_continuity_nowait("), 2)
         self.assertLess(
-            reason_helper.index("observation != NULL && observation->failed"),
-            reason_helper.index("return \"drain\""),
+            query.index('"before-registration"'),
+            query.index("qmi_request(client, 0x0020"),
         )
+        self.assertGreater(
+            query.index('"after-voice"'), query.index('printf("imsa_voice')
+        )
+        self.assertEqual(query.count("return 2;"), 2)
+        self.assertIn("if (attempt + 1 < 16) sleep(3);", query)
+        self.assertIn(
+            "(imsa_status != 0 && imsa_status != 1)",
+            source,
+        )
+        validator_start = source.index(
+            "static int validate_ims_wds_continuity_nowait(",
+            source.index("static int observe_ims_wds_connected_indication("),
+        )
+        validator_end = source.index("\n}\n#endif", validator_start)
+        validator = source[validator_start:validator_end]
+        self.assertIn("qmi_drain_observed_indications_nowait", validator)
+        self.assertIn("report_ims_wds_continuity_invalid", validator)
+        reporter_start = source.index(
+            "static int report_ims_wds_continuity_invalid("
+        )
+        reporter_end = source.index("\n}\n", reporter_start)
+        reporter = source[reporter_start:reporter_end]
+        self.assertIn("reconfiguration=%u wrong_family=%u recovered=%u", reporter)
+        self.assertIn("malformed=%u drain=%u", reporter)
         self.assertIn("if (settings_transaction != 7u) goto failed;", function)
+        self.assertIn('"settings-immediate", -1, "response-observer"', function)
+        late_start = source.index("static int read_ims_owner_settings_post_dfs(")
+        late_end = source.index("\n}\n#endif", late_start)
+        late_helper = source[late_start:late_end]
+        self.assertIn('"settings-post-dfs", -1, "response-observer"', late_helper)
+        self.assertIn("return 2;", late_helper)
         observer_start = source.index(
             "static int observe_ims_wds_connected_indication("
         )
@@ -358,7 +384,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v5", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v6", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
@@ -647,6 +673,10 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000",
             "imsa_pre_reverse_filter_attempts=60",
             "imsa_pre_reverse_filter_interval_us=1000000",
+            'INITRAMFS_MTIME_EPOCH="1755302689"',
+            'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
+            "builtin_initramfs_mtime_epoch=",
+            "builtin_initramfs_topology_sha256=",
             "diagnostic_experiment=",
             "wds_policy_settings_request_count=",
             "ims_owner_post_dfs_settings_request_count=",
@@ -691,6 +721,178 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         ):
             self.assertIn(direct_input, manifest_block)
         self.assertTrue(REDUCER.is_file())
+
+    def test_builder_canonicalizes_and_retains_initramfs_mtimes(self) -> None:
+        builder = BUILDER.read_text(encoding="utf-8")
+        kernel_builder = KERNEL_BUILDER.read_text(encoding="utf-8")
+        final_payload = builder.index(
+            'chmod 0644 "$NEW_ROOT/expose-noncredit-image.json"'
+        )
+        normalize = builder.index(
+            'touch -h -d "@$INITRAMFS_MTIME_EPOCH" -- "$initramfs_path"'
+        )
+        kernel_launch = builder.index('BUILTIN_INITRAMFS_DIR="$NEW_ROOT"')
+        self.assertLess(final_payload, normalize)
+        self.assertLess(normalize, kernel_launch)
+        self.assertIn('find "$NEW_ROOT" -depth -print0 |', builder)
+        self.assertNotIn('done < <(find "$NEW_ROOT"', builder)
+        self.assertIn(
+            '[ "$(stat -c \'%Y\' -- "$initramfs_path")" = \\\n'
+            '            "$INITRAMFS_MTIME_EPOCH" ]',
+            builder,
+        )
+        self.assertIn(
+            'BUILTIN_INITRAMFS_MTIME_EPOCH="$INITRAMFS_MTIME_EPOCH"',
+            builder,
+        )
+        self.assertIn(
+            'BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256="$INITRAMFS_TOPOLOGY_SHA256"',
+            builder,
+        )
+        self.assertIn("builtin_initramfs_manifest_version=3", kernel_builder)
+        self.assertIn("builtin_initramfs_mtime_epoch=", kernel_builder)
+        self.assertIn("builtin_initramfs_entry_count=", kernel_builder)
+        self.assertIn("builtin_initramfs_regular_file_count=", kernel_builder)
+        self.assertIn("builtin_initramfs_topology_sha256=", kernel_builder)
+        self.assertIn("builtin_initramfs_archive_verified=", kernel_builder)
+        self.assertIn(
+            "find \"$BUILTIN_INITRAMFS_DIR\" -printf '%T@\\t%M\\t%s\\t%P -> %l\\n'",
+            kernel_builder,
+        )
+        self.assertIn(
+            'stat -c \'%Y\' -- "$initramfs_path"', kernel_builder
+        )
+
+    def test_kernel_builder_newc_verifier_checks_actual_archive(self) -> None:
+        builder = KERNEL_BUILDER.read_text(encoding="utf-8")
+        anchor = "import hashlib\nimport re\nimport stat\nimport sys\n"
+        start = builder.index(anchor)
+        end = builder.index("\nPY\n", start)
+        verifier = builder[start:end]
+        compile(verifier, "builtin-initramfs-newc-verifier", "exec")
+        epoch = 1755302689
+
+        def newc_row(name: str, mode: int, data: bytes, inode: int) -> bytes:
+            name_bytes = name.encode("ascii") + b"\0"
+            fields = (
+                inode,
+                mode,
+                0,
+                0,
+                1,
+                epoch,
+                len(data),
+                0,
+                0,
+                0,
+                0,
+                len(name_bytes),
+                0,
+            )
+            row = b"070701" + b"".join(
+                f"{value:08x}".encode("ascii") for value in fields
+            )
+            row += name_bytes
+            row += b"\0" * ((-len(row)) % 4)
+            row += data
+            row += b"\0" * ((-len(row)) % 4)
+            return row
+
+        payload = b"proof\n"
+        archive = newc_row("payload", stat.S_IFREG | 0o644, payload, 1)
+        archive += newc_row("link", stat.S_IFLNK | 0o777, b"payload\0", 2)
+        archive += newc_row("TRAILER!!!", 0, b"", 3)
+        archive += b"\0" * ((-len(archive)) % 512)
+        topology = bytearray(b"builtin-initramfs-topology-v1\0")
+        for path, mode, target in (
+            ("", "drwxr-xr-x", ""),
+            ("link", "lrwxrwxrwx", "payload"),
+            ("payload", "-rw-r--r--", ""),
+        ):
+            topology.extend(
+                mode.encode("ascii")
+                + b"\0"
+                + path.encode("ascii")
+                + b"\0"
+                + target.encode("ascii")
+                + b"\0"
+            )
+        topology_sha256 = hashlib.sha256(topology).hexdigest()
+        manifest = (
+            "builtin_initramfs_manifest_version=3\n"
+            "builtin_initramfs_dir=<normalized>\n"
+            f"builtin_initramfs_mtime_epoch={epoch}\n"
+            "builtin_initramfs_entry_count=3\n"
+            "builtin_initramfs_regular_file_count=1\n"
+            f"builtin_initramfs_topology_sha256={topology_sha256}\n"
+            f"{epoch}.0000000000\tdrwxr-xr-x\t4096\t -> \n"
+            f"{epoch}.0000000000\t-rw-r--r--\t{len(payload)}\tpayload -> \n"
+            f"{epoch}.0000000000\tlrwxrwxrwx\t7\tlink -> payload\n"
+            f"{hashlib.sha256(payload).hexdigest()}  payload\n"
+        ).encode("ascii")
+        with tempfile.TemporaryDirectory() as temporary:
+            archive_path = Path(temporary) / "initramfs_data.cpio"
+            manifest_path = Path(temporary) / "builtin-initramfs.manifest"
+            archive_path.write_bytes(archive)
+            manifest_path.write_bytes(manifest)
+            command = [
+                sys.executable,
+                "-c",
+                verifier,
+                str(archive_path),
+                str(manifest_path),
+                str(epoch),
+                "3",
+                "1",
+                topology_sha256,
+            ]
+            accepted = subprocess.run(
+                command,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertEqual(accepted.stdout, "2 1\n")
+            corrupted = bytearray(archive)
+            corrupted[46:54] = f"{epoch + 1:08x}".encode("ascii")
+            archive_path.write_bytes(corrupted)
+            rejected = subprocess.run(
+                command,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+
+            missing_link_nul = bytearray(archive)
+            link_target_offset = archive.rfind(b"payload\0")
+            self.assertGreaterEqual(link_target_offset, 0)
+            missing_link_nul[link_target_offset + len(b"payload")] = ord("X")
+            archive_path.write_bytes(missing_link_nul)
+            rejected = subprocess.run(
+                command,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+
+            corrupted = bytearray(archive)
+            payload_offset = archive.index(payload)
+            corrupted[payload_offset] ^= 0x01
+            archive_path.write_bytes(corrupted)
+            rejected = subprocess.run(
+                command,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
 
     def test_builder_signing_state_recheck_fails_closed(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
@@ -766,12 +968,31 @@ class NclearImsDiagnosticTest(unittest.TestCase):
     def test_runner_roots_admission_before_any_admitted_tool(self) -> None:
         from tools.rung17b.test_nclear_ims_admission import NclearImsAdmissionTest
 
+        fixture_builder = NclearImsAdmissionTest()
+        production_topology_sha256 = admission.BUILTIN_INITRAMFS_TOPOLOGY_SHA256
+        self.addCleanup(
+            setattr,
+            admission,
+            "BUILTIN_INITRAMFS_TOPOLOGY_SHA256",
+            production_topology_sha256,
+        )
+        admission.BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
+            fixture_builder.FIXTURE_TOPOLOGY_SHA256
+        )
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             fixture_root = root / "fixture"
             fixture_root.mkdir()
-            fixture = NclearImsAdmissionTest().fixture(fixture_root)
+            fixture = fixture_builder.fixture(fixture_root)
             shutil.copyfile(Path(admission.__file__), Path(fixture.admission_tool))
+            fixture_admission_tool = Path(fixture.admission_tool)
+            fixture_admission_tool.write_text(
+                fixture_admission_tool.read_text(encoding="utf-8").replace(
+                    production_topology_sha256,
+                    fixture_builder.FIXTURE_TOPOLOGY_SHA256,
+                ),
+                encoding="utf-8",
+            )
             Path(fixture.admission_tool).chmod(0o600)
             fixture.runner = str(RUNNER)
             admission.create(fixture)

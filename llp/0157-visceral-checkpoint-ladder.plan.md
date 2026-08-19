@@ -1411,10 +1411,11 @@ variant sends no packet-status request: it requires a strict type-4/message-
 two Settings reads. One shared sticky semantic state observes the retained
 owner during Start and every status/Settings response wait, tolerates repeated
 valid CONNECTED indications as continuity rather than additional credit, and
-rejects any malformed, disconnected, reconfiguration, or wrong-family
-transition. Bounded nonblocking drains at the pre-socket IMSA boundary and
-again after the final registration/voice queries close queued transitions
-before either a boundary or terminal negative result can be accepted.
+rejects any malformed, non-CONNECTED, reconfiguration, or wrong-family
+transition. A bounded nonblocking drain at the pre-socket IMSA boundary and
+paired drains before each final registration query and after its matching
+voice response close queued transitions before either a boundary or terminal
+negative result can be accepted.
 
 The retained stock header traces justify the indication envelope and its
 placement on the observed task/transaction lineage, but they retain neither
@@ -1453,6 +1454,65 @@ projects only a closed failure phase (`pre-socket` or `final`) and reason
 drain failure). A fresh same-commit pair is required because that categorical
 producer change alters the QMI binary; the first successful active control
 must precede any passive-arm interpretation.
+
+Images 128 and 129 were the first fresh producer pair after that categorical
+change. Both came from clean commit
+`aa8a08c2c17acfe7831e740efc9bdd3e65f01cad`; Image 128 is the active control,
+boot SHA-256
+`4fd57934f5b87587a644fb5aca620cb8af76c9e7a8cd66cd8dc8492769a030cc`,
+under admission
+`d5a5917ccfea40838eb877a9fb27ca5d70c454912a2a9c3fd74dde32452fce99`.
+Image 129 is the unrun passive arm, boot SHA-256
+`f6b9c88e8ddcd43da984d2611e84e6fbdd5507af3ceac66c60e6a7a73a5dda80`,
+under admission
+`86af25d9caa0ee0ff765f5d9849faa38679d5a47180e6f21bc1db16d0cfac24b`.
+The Image 128 attempt at `20260819T014444Z` placed no call, failed closed with
+zero summary bytes and the privacy-safe code
+`ims_wds_continuity_final_not_connected`, and restored the exact stock
+identity and stock-kernel digest. The code proves that the first drain after
+the pre-socket observation loop was clean and that a well-framed type-4 WDS
+`0x0022` indication with status other than CONNECTED was later consumed on the
+retained IMS owner. It does not distinguish UNKNOWN, DISCONNECTED, SUSPENDED,
+AUTHENTICATING, or a reserved status, nor prove whether a later CONNECTED
+indication recovered the bearer.
+
+The same audit found two reasons not to interpret that attempt or run Image
+129. First, the final drain followed the last final IMSA observation and its
+trailing three-second sleep, so the transition might have occurred after the
+measured terminal boundary rather than confounding the observations. Second,
+`CONFIG_INITRAMFS_PRESERVE_MTIME=y` retained 18 different regular-file mtimes
+between the two images, including 15 otherwise byte-identical helpers; the
+v2 built-in manifest did not record that hidden archive metadata. No admitted
+control path reads those mtimes, so they are not a plausible explanation for
+the WDS indication, but they violate the strict A/B construction. Images 128
+and 129 therefore remain quarantined as experimental evidence.
+
+The successor producer removes both ambiguities before another physical run.
+It canonicalizes every built-in-initramfs entry to Unix epoch `1755302689`
+after the final payload mutation, fails the build if any entry differs, records
+every entry mtime, mode, size, and link target in built-in manifest v3, and
+makes admission v6 verify every metadata row at that exact epoch. The closed
+root has exactly 207 entries and 197 regular files; admission requires an
+exact regular-file-to-digest bijection rather than accepting an extra or
+unhashed row. It also binds the complete path/type/mode/symlink-target map to
+the domain-separated topology SHA-256
+`9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127`;
+counts alone cannot substitute another same-cardinality tree. After the kernel
+build, the builder parses the actual uncompressed
+`usr/initramfs_data.cpio` and requires its 206 non-trailer entries, 197 regular
+files, topology, metadata, link targets, sizes, and regular-file digests to
+match the retained manifest before admitting the boot image. The WDS observer
+now retains only a closed
+status class (`unknown`, `disconnected`, `suspended`, `authenticating`,
+`reserved`, or `mixed`), reconfiguration and wrong-family bits, whether a
+later CONNECTED indication recovered the bearer, the current CONNECTED bit,
+and malformed/drain bits. It performs RX-only drains before each final IMSA
+registration query and after its paired voice response, omits the obsolete
+sleep after attempt 15, and treats the last clean in-loop drain as the
+terminal cutoff. The pre-socket drain remains. Any failure crosses the host
+boundary only as that fixed vocabulary; raw indication bytes, bearer IDs, and
+subscriber data remain absent. A fresh deterministic active control must pass
+before a same-commit passive arm is built or interpreted.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

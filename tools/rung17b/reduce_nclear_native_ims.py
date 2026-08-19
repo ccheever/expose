@@ -88,8 +88,12 @@ PAYLOAD_DONE_RE = re.compile(
 )
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
-    rb"phase=(pre-socket|final) "
-    rb"reason=(malformed|not-connected|reconfiguration|wrong-family|drain)"
+    rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final) "
+    rb"attempt=(-1|[0-9]|1[0-5]) "
+    rb"boundary=(response-observer|after-pre-loop|before-registration|after-voice) "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01])"
 )
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 
@@ -207,16 +211,7 @@ class ErrorCode(str, Enum):
     MODE_CONTRACT = "mode_contract"
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
     IMS_WDS_CONTINUITY_INVALID_SHAPE = "ims_wds_continuity_invalid_shape"
-    IMS_WDS_CONTINUITY_PRE_MALFORMED = "ims_wds_continuity_pre_malformed"
-    IMS_WDS_CONTINUITY_PRE_NOT_CONNECTED = "ims_wds_continuity_pre_not_connected"
-    IMS_WDS_CONTINUITY_PRE_RECONFIGURATION = "ims_wds_continuity_pre_reconfiguration"
-    IMS_WDS_CONTINUITY_PRE_WRONG_FAMILY = "ims_wds_continuity_pre_wrong_family"
-    IMS_WDS_CONTINUITY_PRE_DRAIN = "ims_wds_continuity_pre_drain"
-    IMS_WDS_CONTINUITY_FINAL_MALFORMED = "ims_wds_continuity_final_malformed"
-    IMS_WDS_CONTINUITY_FINAL_NOT_CONNECTED = "ims_wds_continuity_final_not_connected"
-    IMS_WDS_CONTINUITY_FINAL_RECONFIGURATION = "ims_wds_continuity_final_reconfiguration"
-    IMS_WDS_CONTINUITY_FINAL_WRONG_FAMILY = "ims_wds_continuity_final_wrong_family"
-    IMS_WDS_CONTINUITY_FINAL_DRAIN = "ims_wds_continuity_final_drain"
+    IMS_WDS_CONTINUITY_INVALID = "ims_wds_continuity_invalid"
     IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT = "ims_owner_immediate_settings_contract"
     WDS_SETTINGS_CONTRACT = "wds_settings_contract"
     WDS_READY_CONTRACT = "wds_ready_contract"
@@ -264,6 +259,32 @@ class ReduceError(Exception):
             raise TypeError("ReduceError requires a closed ErrorCode")
         self.code = code
         super().__init__(code.value)
+
+
+class ContinuityError(ReduceError):
+    """One privacy-safe, closed WDS continuity classification."""
+
+    def __init__(
+        self,
+        phase: str,
+        attempt: int,
+        boundary: str,
+        status: str,
+        reconfiguration: int,
+        wrong_family: int,
+        recovered: int,
+        current_connected: int,
+        malformed: int,
+        drain: int,
+    ) -> None:
+        self.detail = (
+            f"phase={phase} attempt={attempt} boundary={boundary} "
+            f"status={status} reconfiguration={reconfiguration} "
+            f"wrong_family={wrong_family} recovered={recovered} "
+            f"current_connected={current_connected} malformed={malformed} "
+            f"drain={drain}"
+        )
+        super().__init__(ErrorCode.IMS_WDS_CONTINUITY_INVALID)
 
 
 def _marker_tail(line: bytes, marker: bytes) -> bytes | None:
@@ -415,19 +436,32 @@ def reduce_stream(source: BinaryIO) -> bytes:
             match = IMS_WDS_CONTINUITY_INVALID_RE.fullmatch(stripped)
             if match is None:
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
-            continuity_errors = {
-                (b"pre-socket", b"malformed"): ErrorCode.IMS_WDS_CONTINUITY_PRE_MALFORMED,
-                (b"pre-socket", b"not-connected"): ErrorCode.IMS_WDS_CONTINUITY_PRE_NOT_CONNECTED,
-                (b"pre-socket", b"reconfiguration"): ErrorCode.IMS_WDS_CONTINUITY_PRE_RECONFIGURATION,
-                (b"pre-socket", b"wrong-family"): ErrorCode.IMS_WDS_CONTINUITY_PRE_WRONG_FAMILY,
-                (b"pre-socket", b"drain"): ErrorCode.IMS_WDS_CONTINUITY_PRE_DRAIN,
-                (b"final", b"malformed"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_MALFORMED,
-                (b"final", b"not-connected"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_NOT_CONNECTED,
-                (b"final", b"reconfiguration"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_RECONFIGURATION,
-                (b"final", b"wrong-family"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_WRONG_FAMILY,
-                (b"final", b"drain"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_DRAIN,
-            }
-            raise ReduceError(continuity_errors[(match.group(1), match.group(2))])
+            phase = match.group(1).decode("ascii")
+            attempt = int(match.group(2))
+            boundary = match.group(3).decode("ascii")
+            status = match.group(4).decode("ascii")
+            flags = tuple(int(value) for value in match.groups()[4:])
+            if (
+                (
+                    phase in {"settings-immediate", "settings-post-dfs"}
+                    and (attempt != -1 or boundary != "response-observer")
+                )
+                or (
+                    phase == "pre-socket"
+                    and (attempt != -1 or boundary != "after-pre-loop")
+                )
+                or (
+                    phase == "final"
+                    and (attempt < 0 or boundary not in {"before-registration", "after-voice"})
+                )
+                or (
+                    status in {"none", "connected"}
+                    and not any(flags[0:2] + flags[4:6])
+                )
+                or (flags[2] and status in {"none", "connected"})
+            ):
+                raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
+            raise ContinuityError(phase, attempt, boundary, status, *flags)
         if line.startswith(b"ims_wds phase=settings-immediate-diagnostic "):
             match = IMS_OWNER_IMMEDIATE_SETTINGS_RE.fullmatch(stripped)
             expected_transaction = (
@@ -739,8 +773,9 @@ def main() -> int:
         sys.stdout.buffer.flush()
         return 0
     except ReduceError as error:
+        detail = f" {error.detail}" if isinstance(error, ContinuityError) else ""
         print(
-            f"native IMS diagnostic reduction failed code={error.code.value}",
+            f"native IMS diagnostic reduction failed code={error.code.value}{detail}",
             file=sys.stderr,
         )
         return 1

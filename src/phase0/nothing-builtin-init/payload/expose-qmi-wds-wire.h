@@ -11,7 +11,11 @@
 #define EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS 0x0022u
 #define EXPOSE_QMI_WDS_GET_PACKET_STATISTICS 0x0024u
 #define EXPOSE_QMI_WDS_GET_CURRENT_SETTINGS 0x002du
+#define EXPOSE_QMI_WDS_CONNECTION_STATUS_UNKNOWN 0x00u
+#define EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED 0x01u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED 0x02u
+#define EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED 0x03u
+#define EXPOSE_QMI_WDS_CONNECTION_STATUS_AUTHENTICATING 0x04u
 
 struct expose_qmi_wds_statistics {
     uint32_t tx_packets;
@@ -54,10 +58,27 @@ enum expose_qmi_wds_connected_failure {
     EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY = 4,
 };
 
+enum expose_qmi_wds_status_class {
+    EXPOSE_QMI_WDS_STATUS_CLASS_NONE = 0,
+    EXPOSE_QMI_WDS_STATUS_CLASS_UNKNOWN = 1,
+    EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED = 2,
+    EXPOSE_QMI_WDS_STATUS_CLASS_SUSPENDED = 3,
+    EXPOSE_QMI_WDS_STATUS_CLASS_AUTHENTICATING = 4,
+    EXPOSE_QMI_WDS_STATUS_CLASS_RESERVED = 5,
+    EXPOSE_QMI_WDS_STATUS_CLASS_MIXED = 6,
+};
+
 struct expose_qmi_wds_connected_observation {
     unsigned int seen;
     int failed;
     enum expose_qmi_wds_connected_failure failure;
+    enum expose_qmi_wds_status_class transition_class;
+    unsigned int transition_seen;
+    unsigned int reconfiguration_seen;
+    unsigned int wrong_family_seen;
+    unsigned int recovered_after_transition;
+    unsigned int current_connected;
+    unsigned int malformed_seen;
 };
 
 static inline uint32_t expose_qmi_wds_le32(const uint8_t *value) {
@@ -208,9 +229,11 @@ static inline int expose_qmi_wds_parse_status_indication(
 /*
  * Admit one or more strict CONNECTED indications for a selected WDS family.
  * Family omission is allowed by the wire grammar, but an explicit family
- * must match.  Every malformed, disconnected, reconfiguration, or
- * wrong-family indication poisons the observation permanently; repeated
- * valid CONNECTED indications are continuity rather than a second credit.
+ * must match. Every malformed, non-CONNECTED, reconfiguration, or wrong-
+ * family indication poisons the observation permanently; repeated valid
+ * CONNECTED indications are continuity rather than a second credit. The
+ * retained state distinguishes unknown, disconnected, suspended,
+ * authenticating, reserved, and mixed transitions without retaining bytes.
  *
  * The helper retains only bounded semantic state; bearer IDs and packet bytes
  * never cross this interface.
@@ -218,36 +241,67 @@ static inline int expose_qmi_wds_parse_status_indication(
  * @ref LLP 0157#17b-phone-call — the N-CLEAR IMS discriminator compares an
  * active status request with a fail-closed passive indication observation.
  */
+static inline enum expose_qmi_wds_status_class
+expose_qmi_wds_status_classify(uint8_t status) {
+    switch (status) {
+    case EXPOSE_QMI_WDS_CONNECTION_STATUS_UNKNOWN:
+        return EXPOSE_QMI_WDS_STATUS_CLASS_UNKNOWN;
+    case EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED:
+        return EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED;
+    case EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED:
+        return EXPOSE_QMI_WDS_STATUS_CLASS_SUSPENDED;
+    case EXPOSE_QMI_WDS_CONNECTION_STATUS_AUTHENTICATING:
+        return EXPOSE_QMI_WDS_STATUS_CLASS_AUTHENTICATING;
+    default:
+        return EXPOSE_QMI_WDS_STATUS_CLASS_RESERVED;
+    }
+}
+
 static inline int expose_qmi_wds_connected_observe(
         struct expose_qmi_wds_connected_observation *state,
         const uint8_t *packet, size_t packet_length,
         uint8_t required_family) {
     struct expose_qmi_wds_status_indication status;
+    enum expose_qmi_wds_status_class status_class;
 
     if (state == NULL) return -1;
-    if (state->failed) return 0;
     if (expose_qmi_wds_parse_status_indication(packet, packet_length,
             &status) != 0) {
         state->failed = 1;
-        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED;
+        state->malformed_seen = 1u;
+        if (state->failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE)
+            state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED;
         return 0;
     }
     if (status.status != EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED) {
+        status_class = expose_qmi_wds_status_classify(status.status);
+        if (state->transition_seen == 0u)
+            state->transition_class = status_class;
+        else if (state->transition_class != status_class)
+            state->transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_MIXED;
+        state->transition_seen = 1u;
+        state->current_connected = 0u;
         state->failed = 1;
-        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED;
-        return 0;
+        if (state->failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE)
+            state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED;
+    } else {
+        state->seen = 1u;
+        state->current_connected = 1u;
+        if (state->transition_seen != 0u)
+            state->recovered_after_transition = 1u;
     }
     if (status.reconfiguration_required != 0u) {
+        state->reconfiguration_seen = 1u;
         state->failed = 1;
-        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION;
-        return 0;
+        if (state->failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE)
+            state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION;
     }
     if (status.family_present && status.family != required_family) {
+        state->wrong_family_seen = 1u;
         state->failed = 1;
-        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY;
-        return 0;
+        if (state->failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE)
+            state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY;
     }
-    state->seen = 1u;
     return 0;
 }
 

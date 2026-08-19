@@ -152,7 +152,8 @@ static int test_connected_observation(void) {
 
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
         sizeof(connected_ipv6), 6u) == 0);
-    CHECK(!observation.failed && observation.seen == 1u);
+    CHECK(!observation.failed && observation.seen == 1u &&
+        observation.current_connected == 1u);
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
         sizeof(connected_ipv6), 6u) == 0);
     CHECK(!observation.failed && observation.seen == 1u);
@@ -164,12 +165,21 @@ static int test_connected_observation(void) {
     CHECK(observation.failed && observation.seen == 1u);
     CHECK(observation.failure ==
         EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED);
+    CHECK(observation.transition_seen == 1u &&
+        observation.transition_class ==
+            EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED &&
+        observation.current_connected == 0u);
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
+        sizeof(connected_ipv6), 6u) == 0);
+    CHECK(observation.failed && observation.recovered_after_transition == 1u &&
+        observation.current_connected == 1u);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
         sizeof(connected_ipv6) - 1u, 6u) == 0);
     CHECK(observation.failed && observation.seen == 0u);
     CHECK(observation.failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED);
+    CHECK(observation.malformed_seen == 1u);
 
     {
         static const uint8_t not_connected_statuses[] = {
@@ -178,6 +188,13 @@ static int test_connected_observation(void) {
             0x03, /* SUSPENDED */
             0x04, /* AUTHENTICATING */
             0xff, /* Reserved/unknown enum value. */
+        };
+        static const enum expose_qmi_wds_status_class expected_classes[] = {
+            EXPOSE_QMI_WDS_STATUS_CLASS_UNKNOWN,
+            EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED,
+            EXPOSE_QMI_WDS_STATUS_CLASS_SUSPENDED,
+            EXPOSE_QMI_WDS_STATUS_CLASS_AUTHENTICATING,
+            EXPOSE_QMI_WDS_STATUS_CLASS_RESERVED,
         };
         size_t index;
 
@@ -190,6 +207,9 @@ static int test_connected_observation(void) {
             CHECK(observation.failed && observation.seen == 0u);
             CHECK(observation.failure ==
                 EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED);
+            CHECK(observation.transition_class == expected_classes[index] &&
+                observation.transition_seen == 1u &&
+                observation.current_connected == 0u);
         }
     }
 
@@ -198,7 +218,8 @@ static int test_connected_observation(void) {
     packet[11] = 0x01; /* Reconfiguration required. */
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
         sizeof(packet), 6u) == 0);
-    CHECK(observation.failed && observation.seen == 0u);
+    CHECK(observation.failed && observation.seen == 1u &&
+        observation.reconfiguration_seen == 1u);
     CHECK(observation.failure ==
         EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION);
 
@@ -207,9 +228,27 @@ static int test_connected_observation(void) {
     packet[15] = 0x04; /* Explicit IPv4 on the retained IPv6 owner. */
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
         sizeof(packet), 6u) == 0);
-    CHECK(observation.failed && observation.seen == 0u);
+    CHECK(observation.failed && observation.seen == 1u &&
+        observation.wrong_family_seen == 1u);
     CHECK(observation.failure ==
         EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY);
+
+    memcpy(packet, connected_ipv6, sizeof(packet));
+    memset(&observation, 0, sizeof(observation));
+    packet[10] = EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED;
+    packet[11] = 0x01; /* Preserve simultaneous ancillary semantics. */
+    packet[15] = 0x04;
+    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+        sizeof(packet), 6u) == 0);
+    CHECK(observation.failed && observation.transition_seen == 1u &&
+        observation.reconfiguration_seen == 1u &&
+        observation.wrong_family_seen == 1u);
+    packet[10] = EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED;
+    packet[11] = 0x00;
+    packet[15] = 0x06;
+    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+        sizeof(packet), 6u) == 0);
+    CHECK(observation.transition_class == EXPOSE_QMI_WDS_STATUS_CLASS_MIXED);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation,

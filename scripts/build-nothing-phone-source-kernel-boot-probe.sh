@@ -48,6 +48,14 @@ Important optional environment:
   SYSTEM_TRUSTED_KEYS        Optional PEM certificate bundle for CONFIG_SYSTEM_TRUSTED_KEYS.
   BOOT_RAMDISK_IMAGE         Optional ramdisk image to place in the repacked boot.img.
   BUILTIN_INITRAMFS_DIR      Optional directory to embed via CONFIG_INITRAMFS_SOURCE.
+  BUILTIN_INITRAMFS_MTIME_EPOCH
+                             Optional decimal Unix epoch required for every
+                             built-in initramfs entry. When set, the builder
+                             rejects any timestamp drift and records entry
+                             mtimes in the retained manifest.
+  BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256
+                             Optional SHA-256 of the closed topology encoding
+                             bound by the built-in initramfs manifest.
   BUILTIN_ONLY_NO_INSTALLED_INITBOOT_OVERLAY_DIAGNOSTIC_ONLY
                              Defaults to 0. Setting it to 1 requires a built-in
                              initramfs and enables CONFIG_INITRAMFS_FORCE so the
@@ -439,9 +447,39 @@ BUILTIN_INITRAMFS_MANIFEST="$OUT_DIR/builtin-initramfs.manifest"
 BUILTIN_INITRAMFS_MANIFEST_SHA256=""
 BUILTIN_INITRAMFS_ROOT_UID=""
 BUILTIN_INITRAMFS_ROOT_GID=""
+BUILTIN_INITRAMFS_MTIME_EPOCH="${BUILTIN_INITRAMFS_MTIME_EPOCH:-}"
+BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256="${BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256:-}"
+BUILTIN_INITRAMFS_TOPOLOGY_SHA256=""
+BUILTIN_INITRAMFS_ENTRY_COUNT=""
+BUILTIN_INITRAMFS_REGULAR_FILE_COUNT=""
+BUILTIN_INITRAMFS_ARCHIVE_ENTRY_COUNT=""
+BUILTIN_INITRAMFS_ARCHIVE_REGULAR_FILE_COUNT=""
+BUILTIN_INITRAMFS_ARCHIVE_SHA256=""
+BUILTIN_INITRAMFS_ARCHIVE_VERIFIED="no"
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     BUILTIN_INITRAMFS_ROOT_UID="$(id -u)"
     BUILTIN_INITRAMFS_ROOT_GID="$(id -g)"
+fi
+if [ -n "$BUILTIN_INITRAMFS_MTIME_EPOCH" ]; then
+    if ! [[ "$BUILTIN_INITRAMFS_MTIME_EPOCH" =~ ^(0|[1-9][0-9]*)$ ]]; then
+        echo "ERROR: BUILTIN_INITRAMFS_MTIME_EPOCH must be a canonical decimal Unix epoch" >&2
+        exit 1
+    fi
+    if [ -z "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+        echo "ERROR: BUILTIN_INITRAMFS_MTIME_EPOCH requires BUILTIN_INITRAMFS_DIR" >&2
+        exit 1
+    fi
+fi
+if [ -n "$BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256" ]; then
+    if ! [[ "$BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256" =~ ^[0-9a-f]{64}$ ]] ||
+            [ "$BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256" = "$(printf '0%.0s' {1..64})" ]; then
+        echo "ERROR: BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256 must be a nonzero lowercase SHA-256" >&2
+        exit 1
+    fi
+    if [ -z "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+        echo "ERROR: BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256 requires BUILTIN_INITRAMFS_DIR" >&2
+        exit 1
+    fi
 fi
 STOCK_KMI_TRACE_PATCH_FILE="$REPO_ROOT/scripts/kernel-patches/nothing-phone-stock-kmi-sig-ok-trace.patch"
 STOCK_KMI_TRACE_PATCH_SHA256=""
@@ -628,16 +666,79 @@ if [ -n "${BOOT_RAMDISK_IMAGE:-}" ]; then
 fi
 
 if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
+    if [ -n "$BUILTIN_INITRAMFS_MTIME_EPOCH" ]; then
+        find "$BUILTIN_INITRAMFS_DIR" -print0 |
+            while IFS= read -r -d '' initramfs_path; do
+                if [ "$(stat -c '%Y' -- "$initramfs_path")" != \
+                        "$BUILTIN_INITRAMFS_MTIME_EPOCH" ]; then
+                    echo "ERROR: built-in initramfs entry has a noncanonical mtime: $initramfs_path" >&2
+                    exit 1
+                fi
+            done
+    fi
+    BUILTIN_INITRAMFS_ENTRY_COUNT="$(
+        find "$BUILTIN_INITRAMFS_DIR" -printf x | wc -c | tr -d '[:space:]'
+    )"
+    BUILTIN_INITRAMFS_REGULAR_FILE_COUNT="$(
+        find "$BUILTIN_INITRAMFS_DIR" -type f -printf x |
+            wc -c | tr -d '[:space:]'
+    )"
+    BUILTIN_INITRAMFS_TOPOLOGY_SHA256="$(
+        python3 - "$BUILTIN_INITRAMFS_DIR" <<'PY'
+import hashlib
+import os
+import stat
+import sys
+
+root = os.fsencode(sys.argv[1])
+entries = {}
+
+
+def visit(path, relative):
+    info = os.lstat(path)
+    mode = stat.filemode(info.st_mode).encode("ascii")
+    target = os.readlink(path) if stat.S_ISLNK(info.st_mode) else b""
+    entries[relative] = (mode, target)
+    if stat.S_ISDIR(info.st_mode):
+        for name in sorted(os.listdir(path)):
+            child_relative = name if not relative else relative + b"/" + name
+            visit(os.path.join(path, name), child_relative)
+
+
+visit(root, b"")
+encoded = bytearray(b"builtin-initramfs-topology-v1\0")
+for relative in sorted(entries):
+    mode, target = entries[relative]
+    encoded.extend(mode + b"\0" + relative + b"\0" + target + b"\0")
+print(hashlib.sha256(encoded).hexdigest())
+PY
+    )"
+    if [ -n "$BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256" ] &&
+            [ "$BUILTIN_INITRAMFS_TOPOLOGY_SHA256" != \
+                "$BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256" ]; then
+        echo "ERROR: built-in initramfs topology changed" >&2
+        exit 1
+    fi
     # The manifest SHA-256 is a cross-machine reproducibility pin, so its
-    # ordering must not depend on the operator's locale.
+    # ordering must not depend on the operator's locale. Entry mtimes are part
+    # of the archive bytes when CONFIG_INITRAMFS_PRESERVE_MTIME=y, so retain
+    # them instead of silently masking build-time entropy.
     {
-        echo "builtin_initramfs_manifest_version=2"
+        echo "builtin_initramfs_manifest_version=3"
         echo "builtin_initramfs_dir=<normalized>"
-        find "$BUILTIN_INITRAMFS_DIR" -printf '%M\t%s\t%P -> %l\n' | LC_ALL=C sort
-        while IFS= read -r -d '' rel_path; do
-            file_path="$BUILTIN_INITRAMFS_DIR/$rel_path"
-            printf '%s  %s\n' "$(sha256sum "$file_path" | awk '{ print $1 }')" "$rel_path"
-        done < <(cd "$BUILTIN_INITRAMFS_DIR" && find . -type f -printf '%P\0' | LC_ALL=C sort -z)
+        echo "builtin_initramfs_mtime_epoch=${BUILTIN_INITRAMFS_MTIME_EPOCH:-<unconstrained>}"
+        echo "builtin_initramfs_entry_count=$BUILTIN_INITRAMFS_ENTRY_COUNT"
+        echo "builtin_initramfs_regular_file_count=$BUILTIN_INITRAMFS_REGULAR_FILE_COUNT"
+        echo "builtin_initramfs_topology_sha256=$BUILTIN_INITRAMFS_TOPOLOGY_SHA256"
+        find "$BUILTIN_INITRAMFS_DIR" -printf '%T@\t%M\t%s\t%P -> %l\n' | LC_ALL=C sort
+        (cd "$BUILTIN_INITRAMFS_DIR" && find . -type f -printf '%P\0') |
+            LC_ALL=C sort -z |
+            while IFS= read -r -d '' rel_path; do
+                file_path="$BUILTIN_INITRAMFS_DIR/$rel_path"
+                printf '%s  %s\n' \
+                    "$(sha256sum "$file_path" | awk '{ print $1 }')" \
+                    "$rel_path"
+            done
     } >"$BUILTIN_INITRAMFS_MANIFEST"
     BUILTIN_INITRAMFS_MANIFEST_SHA256="$(sha256sum "$BUILTIN_INITRAMFS_MANIFEST" | awk '{ print $1 }')"
 fi
@@ -771,6 +872,7 @@ if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ]; then
     echo "  builtin_initramfs_manifest: $BUILTIN_INITRAMFS_MANIFEST"
     echo "  builtin_initramfs_manifest_sha256: $BUILTIN_INITRAMFS_MANIFEST_SHA256"
     echo "  builtin_initramfs_root_map: $BUILTIN_INITRAMFS_ROOT_UID:$BUILTIN_INITRAMFS_ROOT_GID -> 0:0"
+    echo "  builtin_initramfs_topology_sha256: $BUILTIN_INITRAMFS_TOPOLOGY_SHA256"
 fi
 if [ -n "${BOOT_CMDLINE_APPEND:-}" ]; then
     echo "  boot_cmdline_append: $BOOT_CMDLINE_APPEND"
@@ -1114,6 +1216,186 @@ make -C "$KERNEL_WORKTREE" O="$KERNEL_OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$MAKE
 KERNEL_IMAGE="$KERNEL_OUT/arch/arm64/boot/Image"
 require_file "$KERNEL_IMAGE"
 
+if [ -n "${BUILTIN_INITRAMFS_DIR:-}" ] &&
+        [ -n "$BUILTIN_INITRAMFS_MTIME_EPOCH" ]; then
+    BUILTIN_INITRAMFS_ARCHIVE="$KERNEL_OUT/usr/initramfs_data.cpio"
+    require_file "$BUILTIN_INITRAMFS_ARCHIVE"
+    builtin_initramfs_archive_facts="$(
+        python3 - \
+            "$BUILTIN_INITRAMFS_ARCHIVE" \
+            "$BUILTIN_INITRAMFS_MANIFEST" \
+            "$BUILTIN_INITRAMFS_MTIME_EPOCH" \
+            "$BUILTIN_INITRAMFS_ENTRY_COUNT" \
+            "$BUILTIN_INITRAMFS_REGULAR_FILE_COUNT" \
+            "$BUILTIN_INITRAMFS_TOPOLOGY_SHA256" <<'PY'
+import hashlib
+import re
+import stat
+import sys
+
+(
+    archive_path,
+    manifest_path,
+    epoch_text,
+    entry_text,
+    regular_text,
+    topology_text,
+) = sys.argv[1:]
+epoch = int(epoch_text, 10)
+expected_entry_count = int(entry_text, 10)
+expected_regular_count = int(regular_text, 10)
+
+with open(manifest_path, "rb") as handle:
+    lines = handle.read().splitlines()
+expected_header = [
+    b"builtin_initramfs_manifest_version=3",
+    b"builtin_initramfs_dir=<normalized>",
+    b"builtin_initramfs_mtime_epoch=" + epoch_text.encode("ascii"),
+    b"builtin_initramfs_entry_count=" + entry_text.encode("ascii"),
+    b"builtin_initramfs_regular_file_count=" + regular_text.encode("ascii"),
+    b"builtin_initramfs_topology_sha256=" + topology_text.encode("ascii"),
+]
+if lines[:6] != expected_header:
+    raise SystemExit("built-in initramfs manifest header mismatch")
+
+metadata = {}
+digests = {}
+for line in lines[6:]:
+    if len(line) >= 67 and line[64:66] == b"  ":
+        digest = line[:64].decode("ascii")
+        path = line[66:].decode("ascii")
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or path in digests:
+            raise SystemExit("built-in initramfs digest row mismatch")
+        digests[path] = digest
+        continue
+    fields = line.split(b"\t", 3)
+    if len(fields) != 4:
+        raise SystemExit("built-in initramfs metadata row mismatch")
+    timestamp, mode_raw, size_raw, framed_path = fields
+    if (
+        not re.fullmatch(epoch_text.encode("ascii") + rb"\.0+", timestamp)
+        or not re.fullmatch(
+            rb"[bcdlps-][r-][w-][xSs-][r-][w-][xSs-][r-][w-][xTt-]",
+            mode_raw,
+        )
+        or not re.fullmatch(rb"0|[1-9][0-9]*", size_raw)
+    ):
+        raise SystemExit("built-in initramfs metadata field mismatch")
+    path_raw, separator, target_raw = framed_path.partition(b" -> ")
+    if not separator:
+        raise SystemExit("built-in initramfs metadata path mismatch")
+    path = path_raw.decode("ascii")
+    target = target_raw.decode("ascii")
+    if (
+        path in metadata
+        or path.startswith("/")
+        or (path and any(part in {"", ".", ".."} for part in path.split("/")))
+        or (mode_raw.startswith(b"l") and not target)
+        or (not mode_raw.startswith(b"l") and target)
+    ):
+        raise SystemExit("built-in initramfs metadata path mismatch")
+    metadata[path] = (
+        mode_raw.decode("ascii"),
+        int(size_raw.decode("ascii"), 10),
+        target,
+    )
+
+regular_paths = {path for path, facts in metadata.items() if facts[0].startswith("-")}
+if (
+    len(metadata) != expected_entry_count
+    or len(regular_paths) != expected_regular_count
+    or set(digests) != regular_paths
+    or "" not in metadata
+):
+    raise SystemExit("built-in initramfs manifest topology mismatch")
+
+topology = bytearray(b"builtin-initramfs-topology-v1\0")
+for path in sorted(metadata):
+    mode, _size, target = metadata[path]
+    topology.extend(
+        mode.encode("ascii")
+        + b"\0"
+        + path.encode("ascii")
+        + b"\0"
+        + target.encode("ascii")
+        + b"\0"
+    )
+if hashlib.sha256(topology).hexdigest() != topology_text:
+    raise SystemExit("built-in initramfs topology digest mismatch")
+
+with open(archive_path, "rb") as handle:
+    archive_bytes = handle.read()
+offset = 0
+archive = {}
+while True:
+    header = archive_bytes[offset : offset + 110]
+    if len(header) != 110 or header[:6] not in {b"070701", b"070702"}:
+        raise SystemExit("built-in initramfs newc header mismatch")
+    try:
+        values = [
+            int(header[6 + index * 8 : 14 + index * 8], 16)
+            for index in range(13)
+        ]
+    except ValueError as error:
+        raise SystemExit("built-in initramfs newc field mismatch") from error
+    mode, mtime, data_size, name_size = (
+        values[1], values[5], values[6], values[11]
+    )
+    offset += 110
+    name_raw = archive_bytes[offset : offset + name_size]
+    if len(name_raw) != name_size or not name_raw.endswith(b"\0"):
+        raise SystemExit("built-in initramfs newc name mismatch")
+    offset += name_size
+    offset = (offset + 3) & ~3
+    data = archive_bytes[offset : offset + data_size]
+    if len(data) != data_size:
+        raise SystemExit("built-in initramfs newc data mismatch")
+    offset += data_size
+    offset = (offset + 3) & ~3
+    name = name_raw[:-1].decode("ascii")
+    if name == "TRAILER!!!":
+        if data_size != 0:
+            raise SystemExit("built-in initramfs trailer mismatch")
+        break
+    if name in archive:
+        raise SystemExit("duplicate built-in initramfs archive path")
+    archive[name] = (mode, mtime, data)
+
+if any(archive_bytes[offset:]):
+    raise SystemExit("built-in initramfs archive has nonzero trailing bytes")
+if set(archive) != set(metadata) - {""}:
+    raise SystemExit("built-in initramfs archive topology mismatch")
+
+archive_regular_count = 0
+for path, (mode, mtime, data) in archive.items():
+    expected_mode, expected_size, expected_target = metadata[path]
+    if stat.filemode(mode) != expected_mode or mtime != epoch:
+        raise SystemExit("built-in initramfs archive metadata mismatch")
+    if stat.S_ISREG(mode):
+        archive_regular_count += 1
+        if len(data) != expected_size or hashlib.sha256(data).hexdigest() != digests[path]:
+            raise SystemExit("built-in initramfs archive file mismatch")
+    elif stat.S_ISLNK(mode):
+        expected_link_data = expected_target.encode("ascii") + b"\0"
+        if len(data) != expected_size + 1 or data != expected_link_data:
+            raise SystemExit("built-in initramfs archive symlink mismatch")
+    elif data:
+        raise SystemExit("built-in initramfs archive special-file data mismatch")
+
+if len(archive) != expected_entry_count - 1 or archive_regular_count != expected_regular_count:
+    raise SystemExit("built-in initramfs archive count mismatch")
+print(len(archive), archive_regular_count)
+PY
+    )"
+    read -r BUILTIN_INITRAMFS_ARCHIVE_ENTRY_COUNT \
+        BUILTIN_INITRAMFS_ARCHIVE_REGULAR_FILE_COUNT \
+        <<<"$builtin_initramfs_archive_facts"
+    BUILTIN_INITRAMFS_ARCHIVE_SHA256="$(
+        sha256sum "$BUILTIN_INITRAMFS_ARCHIVE" | awk '{ print $1 }'
+    )"
+    BUILTIN_INITRAMFS_ARCHIVE_VERIFIED="yes"
+fi
+
 if [ -f "$KERNEL_OUT/certs/signing_key.pem" ]; then
     MODULE_SIGNING_KEY_SHA256="$(sha256sum "$KERNEL_OUT/certs/signing_key.pem" | awk '{ print $1 }')"
 fi
@@ -1389,6 +1671,14 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
     echo "builtin_initramfs_root_uid=$BUILTIN_INITRAMFS_ROOT_UID"
     echo "builtin_initramfs_root_gid=$BUILTIN_INITRAMFS_ROOT_GID"
+    echo "builtin_initramfs_mtime_epoch=${BUILTIN_INITRAMFS_MTIME_EPOCH:-}"
+    echo "builtin_initramfs_entry_count=$BUILTIN_INITRAMFS_ENTRY_COUNT"
+    echo "builtin_initramfs_regular_file_count=$BUILTIN_INITRAMFS_REGULAR_FILE_COUNT"
+    echo "builtin_initramfs_topology_sha256=$BUILTIN_INITRAMFS_TOPOLOGY_SHA256"
+    echo "builtin_initramfs_archive_entry_count=$BUILTIN_INITRAMFS_ARCHIVE_ENTRY_COUNT"
+    echo "builtin_initramfs_archive_regular_file_count=$BUILTIN_INITRAMFS_ARCHIVE_REGULAR_FILE_COUNT"
+    echo "builtin_initramfs_archive_sha256=$BUILTIN_INITRAMFS_ARCHIVE_SHA256"
+    echo "builtin_initramfs_archive_verified=$BUILTIN_INITRAMFS_ARCHIVE_VERIFIED"
     echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "disable_module_sig_protect=$DISABLE_MODULE_SIG_PROTECT"
@@ -1471,6 +1761,14 @@ HEADER_KEYS=(--header_version --pagesize --cmdline --os_version --os_patch_level
     echo "builtin_initramfs_manifest_sha256=$BUILTIN_INITRAMFS_MANIFEST_SHA256"
     echo "builtin_initramfs_root_uid=$BUILTIN_INITRAMFS_ROOT_UID"
     echo "builtin_initramfs_root_gid=$BUILTIN_INITRAMFS_ROOT_GID"
+    echo "builtin_initramfs_mtime_epoch=${BUILTIN_INITRAMFS_MTIME_EPOCH:-}"
+    echo "builtin_initramfs_entry_count=$BUILTIN_INITRAMFS_ENTRY_COUNT"
+    echo "builtin_initramfs_regular_file_count=$BUILTIN_INITRAMFS_REGULAR_FILE_COUNT"
+    echo "builtin_initramfs_topology_sha256=$BUILTIN_INITRAMFS_TOPOLOGY_SHA256"
+    echo "builtin_initramfs_archive_entry_count=$BUILTIN_INITRAMFS_ARCHIVE_ENTRY_COUNT"
+    echo "builtin_initramfs_archive_regular_file_count=$BUILTIN_INITRAMFS_ARCHIVE_REGULAR_FILE_COUNT"
+    echo "builtin_initramfs_archive_sha256=$BUILTIN_INITRAMFS_ARCHIVE_SHA256"
+    echo "builtin_initramfs_archive_verified=$BUILTIN_INITRAMFS_ARCHIVE_VERIFIED"
     echo "boot_cmdline_append=${BOOT_CMDLINE_APPEND:-}"
     echo "boot_cmdline_override=${BOOT_CMDLINE_OVERRIDE:-}"
     echo "replacement_kernel_module_symvers_lines=$MODULE_SYMVERS_LINES"

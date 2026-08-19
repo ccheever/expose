@@ -18,7 +18,13 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v5"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v6"
+BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
+BUILTIN_INITRAMFS_ENTRY_COUNT = 207
+BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
+BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
+    "9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
+)
 EXPERIMENTS = {
     "disabled-baseline": {
         "ims_owner_connected_indication_required": 0,
@@ -81,6 +87,10 @@ IDENTITY_KEYS = frozenset(
         "imsa_pre_reverse_filter_attempts",
         "imsa_pre_reverse_filter_interval_us",
         "imsa_pre_reverse_filter_owner",
+        "builtin_initramfs_mtime_epoch",
+        "builtin_initramfs_entry_count",
+        "builtin_initramfs_regular_file_count",
+        "builtin_initramfs_topology_sha256",
         "diagnostic_experiment",
         "wds_policy_settings_request_count",
         "ims_owner_post_dfs_settings_request_count",
@@ -241,6 +251,12 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         "imsa_pre_reverse_filter_attempts": "60",
         "imsa_pre_reverse_filter_interval_us": "1000000",
         "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
+        "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
+        "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
+        "builtin_initramfs_regular_file_count": str(
+            BUILTIN_INITRAMFS_REGULAR_FILE_COUNT
+        ),
+        "builtin_initramfs_topology_sha256": BUILTIN_INITRAMFS_TOPOLOGY_SHA256,
         "diagnostic_experiment": experiment,
         "wds_policy_settings_request_count": str(
             EXPERIMENTS[experiment]["wds_policy_settings_request_count"]
@@ -335,16 +351,78 @@ def _manifest_value(raw: bytes, key: str) -> str:
     return matches[0]
 
 
-def _builtin_manifest_entries(raw: bytes) -> dict[str, str]:
+def _builtin_manifest_entries(
+    raw: bytes,
+) -> tuple[dict[str, str], dict[str, tuple[str, int, str]]]:
     lines = raw.splitlines()
-    if lines[:2] != [
-        b"builtin_initramfs_manifest_version=2",
+    expected_header = [
+        b"builtin_initramfs_manifest_version=3",
         b"builtin_initramfs_dir=<normalized>",
-    ]:
+        ("builtin_initramfs_mtime_epoch=" + BUILTIN_INITRAMFS_MTIME_EPOCH).encode(
+            "ascii"
+        ),
+        f"builtin_initramfs_entry_count={BUILTIN_INITRAMFS_ENTRY_COUNT}".encode(
+            "ascii"
+        ),
+        (
+            "builtin_initramfs_regular_file_count="
+            f"{BUILTIN_INITRAMFS_REGULAR_FILE_COUNT}"
+        ).encode("ascii"),
+        (
+            "builtin_initramfs_topology_sha256="
+            + BUILTIN_INITRAMFS_TOPOLOGY_SHA256
+        ).encode("ascii"),
+    ]
+    if lines[:6] != expected_header:
         raise AdmissionError("built-in initramfs manifest header changed")
     entries: dict[str, str] = {}
-    for line in lines[2:]:
+    metadata: dict[str, tuple[str, int, str]] = {}
+    for line in lines[6:]:
         if len(line) < 67 or line[64:66] != b"  ":
+            fields = line.split(b"\t", 3)
+            if len(fields) != 4:
+                raise AdmissionError("built-in initramfs metadata row is invalid")
+            timestamp, mode, size, framed_path = fields
+            if re.fullmatch(
+                BUILTIN_INITRAMFS_MTIME_EPOCH.encode("ascii") + rb"\.0+",
+                timestamp,
+            ) is None or re.fullmatch(
+                rb"[bcdlps-][r-][w-][xSs-][r-][w-][xSs-][r-][w-][xTt-]",
+                mode,
+            ) is None:
+                raise AdmissionError("built-in initramfs metadata changed")
+            if re.fullmatch(rb"0|[1-9][0-9]*", size) is None:
+                raise AdmissionError("built-in initramfs metadata size is invalid")
+            path_raw, separator, target_raw = framed_path.partition(b" -> ")
+            if not separator:
+                raise AdmissionError("built-in initramfs metadata path is invalid")
+            try:
+                path = path_raw.decode("ascii")
+                target = target_raw.decode("ascii")
+            except UnicodeDecodeError as error:
+                raise AdmissionError(
+                    "built-in initramfs metadata path is not ASCII"
+                ) from error
+            if (
+                path in metadata
+                or path.startswith("/")
+                or "\\" in path
+                or "\x00" in path
+                or (
+                    path != ""
+                    and any(
+                        part in {"", ".", ".."} for part in path.split("/")
+                    )
+                )
+                or "\\" in target
+                or "\x00" in target
+            ):
+                raise AdmissionError("built-in initramfs metadata path is invalid")
+            if (mode.startswith(b"l") and not target) or (
+                not mode.startswith(b"l") and target
+            ):
+                raise AdmissionError("built-in initramfs link metadata is invalid")
+            metadata[path] = (mode.decode("ascii"), int(size), target)
             continue
         digest = line[:64].decode("ascii", errors="ignore")
         try:
@@ -354,7 +432,30 @@ def _builtin_manifest_entries(raw: bytes) -> dict[str, str]:
         if SHA256_RE.fullmatch(digest) is None or not path or path in entries:
             raise AdmissionError("built-in initramfs digest row is invalid")
         entries[path] = digest
-    return entries
+    regular_paths = {
+        path for path, (mode, _size, _target) in metadata.items() if mode.startswith("-")
+    }
+    if (
+        "" not in metadata
+        or len(metadata) != BUILTIN_INITRAMFS_ENTRY_COUNT
+        or len(regular_paths) != BUILTIN_INITRAMFS_REGULAR_FILE_COUNT
+        or set(entries) != regular_paths
+    ):
+        raise AdmissionError("built-in initramfs metadata closure is incomplete")
+    topology = bytearray(b"builtin-initramfs-topology-v1\0")
+    for path in sorted(metadata):
+        mode, _size, target = metadata[path]
+        topology.extend(
+            mode.encode("ascii")
+            + b"\0"
+            + path.encode("ascii")
+            + b"\0"
+            + target.encode("ascii")
+            + b"\0"
+        )
+    if hashlib.sha256(topology).hexdigest() != BUILTIN_INITRAMFS_TOPOLOGY_SHA256:
+        raise AdmissionError("built-in initramfs topology changed")
+    return entries, metadata
 
 
 def _validate_build_relation(
@@ -407,7 +508,7 @@ def _validate_build_relation(
         manifest_entries, "cert-00-020a9b00.pem"
     )
 
-    builtin_entries = _builtin_manifest_entries(
+    builtin_entries, builtin_metadata = _builtin_manifest_entries(
         snapshots["builtin_initramfs_manifest"][0]
     )
     expected_builtin = {
@@ -427,6 +528,14 @@ def _validate_build_relation(
     }
     if any(builtin_entries.get(path) != digest for path, digest in expected_builtin.items()):
         raise AdmissionError("built-in initramfs helper relation changed")
+    expected_snapshot_metadata = {
+        "expose-qmi-cellular": ("-rwxrwxr-x", snapshots["qmi_binary"][1]["size"]),
+        "expose-rc": ("-rw-r--r--", snapshots["payload"][1]["size"]),
+    }
+    for path, (mode, size) in expected_snapshot_metadata.items():
+        actual = builtin_metadata.get(path)
+        if actual is None or actual[0] != mode or actual[1] != size or actual[2]:
+            raise AdmissionError("built-in initramfs role metadata changed")
 
     kernel_manifest = snapshots["kernel_manifest"][0]
     expected_kernel_values = {
@@ -435,6 +544,19 @@ def _validate_build_relation(
         "builtin_initramfs_manifest_sha256": str(
             snapshots["builtin_initramfs_manifest"][1]["sha256"]
         ),
+        "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
+        "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
+        "builtin_initramfs_regular_file_count": str(
+            BUILTIN_INITRAMFS_REGULAR_FILE_COUNT
+        ),
+        "builtin_initramfs_topology_sha256": BUILTIN_INITRAMFS_TOPOLOGY_SHA256,
+        "builtin_initramfs_archive_entry_count": str(
+            BUILTIN_INITRAMFS_ENTRY_COUNT - 1
+        ),
+        "builtin_initramfs_archive_regular_file_count": str(
+            BUILTIN_INITRAMFS_REGULAR_FILE_COUNT
+        ),
+        "builtin_initramfs_archive_verified": "yes",
         "disable_module_sig_protect": "1",
         "require_stock_kmi_hardening": "0",
         "diagnostic_config_delta": "CONFIG_MODULE_SIG_PROTECT=n",
@@ -449,6 +571,11 @@ def _validate_build_relation(
     for key, value in expected_kernel_values.items():
         if _manifest_value(kernel_manifest, key) != value:
             raise AdmissionError("kernel build manifest does not bind the admitted boot")
+    archive_sha256 = _manifest_value(
+        kernel_manifest, "builtin_initramfs_archive_sha256"
+    )
+    if SHA256_RE.fullmatch(archive_sha256) is None or archive_sha256 == "0" * 64:
+        raise AdmissionError("built-in initramfs archive digest is invalid")
 
 
 def _validate_document(

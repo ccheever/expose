@@ -14,6 +14,39 @@ from tools.rung17b import nclear_ims_admission as admission
 
 
 class NclearImsAdmissionTest(unittest.TestCase):
+    FIXTURE_TOPOLOGY_SHA256 = (
+        "b8c337f48ba373ca4afacbfe60586850c705608e7f2c7a63e24b892c717aec3a"
+    )
+
+    def setUp(self) -> None:
+        self.production_topology_sha256 = (
+            admission.BUILTIN_INITRAMFS_TOPOLOGY_SHA256
+        )
+        admission.BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
+            self.FIXTURE_TOPOLOGY_SHA256
+        )
+
+    def tearDown(self) -> None:
+        admission.BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
+            self.production_topology_sha256
+        )
+
+    @staticmethod
+    def refresh_builtin_manifest_relation(arguments: argparse.Namespace) -> None:
+        manifest_sha = hashlib.sha256(
+            Path(arguments.builtin_initramfs_manifest).read_bytes()
+        ).hexdigest()
+        kernel_path = Path(arguments.kernel_manifest)
+        lines = kernel_path.read_text(encoding="ascii").splitlines()
+        replaced = 0
+        for index, line in enumerate(lines):
+            if line.startswith("builtin_initramfs_manifest_sha256="):
+                lines[index] = "builtin_initramfs_manifest_sha256=" + manifest_sha
+                replaced += 1
+        if replaced != 1:
+            raise AssertionError("fixture kernel manifest relation is not unique")
+        kernel_path.write_text("\n".join(lines) + "\n", encoding="ascii")
+
     def fixture(self, root: Path, experiment: str = "disabled-baseline") -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
@@ -40,6 +73,11 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "imsa_pre_reverse_filter_attempts=60",
                     "imsa_pre_reverse_filter_interval_us=1000000",
                     "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
+                    "builtin_initramfs_mtime_epoch=1755302689",
+                    "builtin_initramfs_entry_count=207",
+                    "builtin_initramfs_regular_file_count=197",
+                    "builtin_initramfs_topology_sha256="
+                    + self.FIXTURE_TOPOLOGY_SHA256,
                     f"diagnostic_experiment={experiment}",
                     "wds_policy_settings_request_count="
                     f"{experiment_counts['wds_policy_settings_request_count']}",
@@ -125,20 +163,53 @@ class NclearImsAdmissionTest(unittest.TestCase):
             encoding="ascii",
         )
         paths["integration_inputs"].chmod(0o600)
+        required_builtin = {
+            "expose-qmi-cellular": (qmi_sha, "-rwxrwxr-x", len(contents["qmi_binary"])),
+            "expose-rc": (payload_sha, "-rw-r--r--", len(contents["payload"])),
+            "expose-exact-native-host-gate": (generic_sha, "-rw-------", 1),
+            "expose-pd-mapper": (generic_sha, "-rw-------", 1),
+            "expose-qrtr-lookup": (generic_sha, "-rw-------", 1),
+            "expose-rmtfs": (generic_sha, "-rw-------", 1),
+            "expose-rung17-cellular-fetch-input": (generic_sha, "-rw-------", 1),
+            "expose-tqftpserv": (generic_sha, "-rw-------", 1),
+            "lib/modules/qrtr-smd.ko": (generic_sha, "-rw-------", 1),
+            "lib/modules/smp2p.ko": (generic_sha, "-rw-------", 1),
+            "lib/modules/smp2p_sleepstate.ko": (generic_sha, "-rw-------", 1),
+        }
+        filler_files = {
+            f"fixture/file-{index:03d}": (generic_sha, "-rw-------", 1)
+            for index in range(186)
+        }
+        builtin_files = {**required_builtin, **filler_files}
+        builtin_dirs = (
+            "",
+            "lib",
+            "lib/modules",
+            "fixture",
+            *(f"fixture/dir-{index}" for index in range(6)),
+        )
+        metadata_rows = "".join(
+            f"1755302689.0000000000\tdrwx------\t4096\t{path} -> \n"
+            for path in builtin_dirs
+        ) + "".join(
+            f"1755302689.0000000000\t{mode}\t{size}\t{path} -> \n"
+            for path, (_digest, mode, size) in builtin_files.items()
+        )
+        digest_rows = "".join(
+            f"{digest}  {path}\n"
+            for path, (digest, _mode, _size) in builtin_files.items()
+        )
         paths["builtin_initramfs_manifest"].write_text(
-            "builtin_initramfs_manifest_version=2\n"
+            "builtin_initramfs_manifest_version=3\n"
             "builtin_initramfs_dir=<normalized>\n"
-            f"{qmi_sha}  expose-qmi-cellular\n"
-            f"{payload_sha}  expose-rc\n"
-            f"{generic_sha}  expose-exact-native-host-gate\n"
-            f"{generic_sha}  expose-pd-mapper\n"
-            f"{generic_sha}  expose-qrtr-lookup\n"
-            f"{generic_sha}  expose-rmtfs\n"
-            f"{generic_sha}  expose-rung17-cellular-fetch-input\n"
-            f"{generic_sha}  expose-tqftpserv\n"
-            f"{generic_sha}  lib/modules/qrtr-smd.ko\n"
-            f"{generic_sha}  lib/modules/smp2p.ko\n"
-            f"{generic_sha}  lib/modules/smp2p_sleepstate.ko\n",
+            "builtin_initramfs_mtime_epoch=1755302689\n"
+            "builtin_initramfs_entry_count=207\n"
+            "builtin_initramfs_regular_file_count=197\n"
+            "builtin_initramfs_topology_sha256="
+            + self.FIXTURE_TOPOLOGY_SHA256
+            + "\n"
+            + metadata_rows
+            + digest_rows,
             encoding="ascii",
         )
         paths["builtin_initramfs_manifest"].chmod(0o600)
@@ -152,6 +223,15 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     f"repo_commit={generic_commit}",
                     "repo_dirty=no",
                     f"builtin_initramfs_manifest_sha256={builtin_sha}",
+                    "builtin_initramfs_mtime_epoch=1755302689",
+                    "builtin_initramfs_entry_count=207",
+                    "builtin_initramfs_regular_file_count=197",
+                    "builtin_initramfs_topology_sha256="
+                    + self.FIXTURE_TOPOLOGY_SHA256,
+                    "builtin_initramfs_archive_entry_count=206",
+                    "builtin_initramfs_archive_regular_file_count=197",
+                    f"builtin_initramfs_archive_sha256={generic_sha}",
+                    "builtin_initramfs_archive_verified=yes",
                     "disable_module_sig_protect=1",
                     "require_stock_kmi_hardening=0",
                     "diagnostic_config_delta=CONFIG_MODULE_SIG_PROTECT=n",
@@ -318,8 +398,73 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ),
                 encoding="ascii",
             )
+            self.refresh_builtin_manifest_relation(arguments)
             with self.assertRaises(admission.AdmissionError):
                 admission.create(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            path = Path(arguments.builtin_initramfs_manifest)
+            path.write_text(
+                path.read_text(encoding="ascii").replace(
+                    "1755302689.0000000000\t-rwxrwxr-x\t"
+                    f"{Path(arguments.qmi_binary).stat().st_size}"
+                    "\texpose-qmi-cellular",
+                    "1755302690.0000000000\t-rwxrwxr-x\t"
+                    f"{Path(arguments.qmi_binary).stat().st_size}"
+                    "\texpose-qmi-cellular",
+                ),
+                encoding="ascii",
+            )
+            self.refresh_builtin_manifest_relation(arguments)
+            with self.assertRaises(admission.AdmissionError):
+                admission.create(arguments)
+
+    def test_builtin_manifest_metadata_topology_and_sizes_are_closed(self) -> None:
+        mutations = (
+            lambda text, arguments: text.replace(
+                f"\t{Path(arguments.qmi_binary).stat().st_size}"
+                "\texpose-qmi-cellular -> ",
+                f"\t{Path(arguments.qmi_binary).stat().st_size + 1}"
+                "\texpose-qmi-cellular -> ",
+            ),
+            lambda text, _arguments: text.replace(
+                "\t-rwxrwxr-x\t", "\t-rw-rw-r--\t", 1
+            ),
+            lambda text, _arguments: text.replace(
+                "1" * 64 + "  fixture/file-000\n", "", 1
+            ),
+            lambda text, _arguments: text
+            + "1" * 64
+            + "  fixture/dir-0\n",
+            lambda text, _arguments: text
+            + "1755302689.0000000000\tdrwx------\t4096\textra-dir -> \n",
+            lambda text, _arguments: text.replace(
+                "1755302689.0000000000\t-rw-------\t1\tfixture/file-000 -> ",
+                "1755302689.0000000000\t-rrrrrrrrr\t1\tfixture/file-000 -> ",
+                1,
+            ),
+            lambda text, _arguments: text.replace(
+                "1755302689.0000000000\tdrwx------\t4096\tfixture/dir-0 -> ",
+                "1755302689.0000000000\tlrwxrwxrwx\t7\tfixture/dir-0 -> fixture",
+                1,
+            ),
+            lambda text, _arguments: text.replace(
+                "fixture/file-000", "fixture/file-renamed"
+            ),
+        )
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                with tempfile.TemporaryDirectory() as temporary:
+                    arguments = self.fixture(Path(temporary))
+                    path = Path(arguments.builtin_initramfs_manifest)
+                    original = path.read_text(encoding="ascii")
+                    changed = mutation(original, arguments)
+                    self.assertNotEqual(changed, original)
+                    path.write_text(changed, encoding="ascii")
+                    self.refresh_builtin_manifest_relation(arguments)
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.create(arguments)
 
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))

@@ -341,7 +341,7 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v5":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v6":
         fail()
     if document["experiment"] != experiment:
         fail()

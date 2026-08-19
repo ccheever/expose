@@ -30,6 +30,10 @@ TQFTPSERV_SOURCE_COMMIT="b6bb92d40cfffe28621abcf7bfaa6d99beea46cb"
 SMP2P_SHA256="cec577c80157a19db07a361ef0a3e852737c4a1bddeadf16d8e2049e4b002aa4"
 SMP2P_SLEEPSTATE_SHA256="3ec699c4d0ea515c5c3078af735eb70ab0364114ba549d7e72bb3f17eb69b843"
 QRTR_SMD_SHA256="e82ee26171eb44dcf5ca70456fedb9d1ad929510e3c63eeedbce4dc28c83a605"
+INITRAMFS_MTIME_EPOCH="1755302689"
+INITRAMFS_ENTRY_COUNT="207"
+INITRAMFS_REGULAR_FILE_COUNT="197"
+INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
 
 IMAGE_NUMBER="${IMAGE_NUMBER:-011}"
 EXPOSE_INIT_TAG="nclear-rung17-cellular-mss-qrtr-probe-from-acm163-${IMAGE_NUMBER}"
@@ -545,6 +549,10 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "imsa_pre_reverse_filter_attempts=60"
         echo "imsa_pre_reverse_filter_interval_us=1000000"
         echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
+        echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
+        echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
+        echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
+        echo "builtin_initramfs_topology_sha256=$INITRAMFS_TOPOLOGY_SHA256"
         diagnostic_experiment="disabled-baseline"
         diagnostic_policy_settings_count=0
         diagnostic_post_dfs_settings_count=0
@@ -761,6 +769,30 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
 fi
 chmod 0644 "$NEW_ROOT/expose-noncredit-image.json"
 
+# CONFIG_INITRAMFS_PRESERVE_MTIME=y makes filesystem timestamps part of the
+# embedded archive. Canonicalize every entry after the final payload mutation
+# so independently built experiment arms do not retain wall-clock entropy.
+# @ref LLP 0157#17b-phone-call — a causal A/B must differ only in its admitted
+# wire intervention and derived labels, including archive metadata.
+find "$NEW_ROOT" -depth -print0 |
+    while IFS= read -r -d '' initramfs_path; do
+        touch -h -d "@$INITRAMFS_MTIME_EPOCH" -- "$initramfs_path"
+    done
+find "$NEW_ROOT" -print0 |
+    while IFS= read -r -d '' initramfs_path; do
+        [ "$(stat -c '%Y' -- "$initramfs_path")" = \
+            "$INITRAMFS_MTIME_EPOCH" ] ||
+            die "failed to canonicalize initramfs mtime: $initramfs_path"
+    done
+initramfs_entry_count="$(find "$NEW_ROOT" -printf x | wc -c | tr -d '[:space:]')"
+initramfs_regular_file_count="$(
+    find "$NEW_ROOT" -type f -printf x | wc -c | tr -d '[:space:]'
+)"
+[ "$initramfs_entry_count" = "$INITRAMFS_ENTRY_COUNT" ] ||
+    die "built-in initramfs entry count changed: $initramfs_entry_count"
+[ "$initramfs_regular_file_count" = "$INITRAMFS_REGULAR_FILE_COUNT" ] ||
+    die "built-in initramfs regular-file count changed: $initramfs_regular_file_count"
+
 cp "$0" "$OUTPUT_DIR/integration-evidence/"
 cp "$BASE_ARTIFACT/boot.img.sha256" \
     "$OUTPUT_DIR/integration-evidence/known-good-boot.img.sha256"
@@ -776,6 +808,8 @@ CLANG_DIR="$CLANG_DIR" \
 SYSTEM_TRUSTED_KEYS="$TRUSTED_KEY" \
 MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR" \
 BUILTIN_INITRAMFS_DIR="$NEW_ROOT" \
+BUILTIN_INITRAMFS_MTIME_EPOCH="$INITRAMFS_MTIME_EPOCH" \
+BUILTIN_INITRAMFS_EXPECTED_TOPOLOGY_SHA256="$INITRAMFS_TOPOLOGY_SHA256" \
 BOOT_CMDLINE_APPEND="rdinit=/expose-init init=/expose-init expose.probe=$OUTPUT_LABEL panic=30 ramoops.mem_address=0xaffbff000 ramoops.mem_size=0x400000 ramoops.record_size=0 ramoops.console_size=0x200000 ramoops.pmsg_size=0x200000 ramoops.ftrace_size=0 ramoops.mem_type=2" \
 DISABLE_MODULE_SIG_PROTECT=1 \
 KBUILD_BUILD_USER=kleaf \
