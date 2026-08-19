@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v19"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v20"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -61,7 +61,7 @@ NAS_STRATEGIES = {
 }
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
-        "first-required-substep-qmi-error-class-detail-closed-v4"
+        "first-required-substep-qmi-error-class-detail-closed-v5"
     ),
     "producer_wire_delta": 1,
     "raw_retention": "forbidden",
@@ -226,6 +226,12 @@ COMMON_SAFETY = {
     ),
     "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
     "runner_child_status_contract": "closed-reducer-primary-v3",
+    # @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
+    # v20 admits the public 81-line recipe only when the reducer seals its
+    # exact normalization to the historical private-v18 80-line replay.
+    "payload_done_public_physical_lines": 81,
+    "payload_done_private_v18_physical_lines": 80,
+    "payload_done_normalization": "public-v19-to-private-v18-v1",
     "target_credit": "none",
     **EXPERIMENTS[EXPERIMENT],
 }

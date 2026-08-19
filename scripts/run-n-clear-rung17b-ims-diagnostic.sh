@@ -43,7 +43,7 @@ EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-auto-registe
 # repaired quiet PRE and final window are fixed; the sole arm selector controls
 # whether the transaction-6 automatic-register package is sent or reserved.
 EXPECTED_NAS_STRATEGY="${EXPECTED_NAS_STRATEGY:-}"
-HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v4"
+HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v5"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -1386,7 +1386,7 @@ try:
             "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v19"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v20"
         or experiment
         != "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
         or document["experiment"] != experiment
@@ -1414,7 +1414,7 @@ try:
     if (
         document["host_reduction"] != {
             "bootstrap_nas_primary_projection":
-                "first-required-substep-qmi-error-class-detail-closed-v4",
+                "first-required-substep-qmi-error-class-detail-closed-v5",
             "producer_wire_delta": 1,
             "raw_retention": "forbidden",
         }
@@ -1484,6 +1484,9 @@ try:
         "post_outcome_readiness_initial_imsa_transaction": 3,
         "post_outcome_readiness_final_imsa_transaction": 5,
         "runner_child_status_contract": "closed-reducer-primary-v3",
+        "payload_done_public_physical_lines": 81,
+        "payload_done_private_v18_physical_lines": 80,
+        "payload_done_normalization": "public-v19-to-private-v18-v1",
         **arm,
     }
     safety = document["safety"]
@@ -2435,7 +2438,10 @@ for identity_contract in \
         "post_outcome_readiness_initial_imsa_transaction=3" \
         "post_outcome_readiness_final_imsa_transaction=5" \
         "pdc_qms_contract=bootstrap-vs-call-admission-v1" \
-        "runner_child_status_contract=closed-reducer-primary-v3"; do
+        "runner_child_status_contract=closed-reducer-primary-v3" \
+        "payload_done_public_physical_lines=81" \
+        "payload_done_private_v18_physical_lines=80" \
+        "payload_done_normalization=public-v19-to-private-v18-v1"; do
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
         die "build identity does not match the closed diagnostic contract"
 done

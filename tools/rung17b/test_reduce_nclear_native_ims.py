@@ -41,6 +41,7 @@ from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import V17_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V19_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import (
     _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
@@ -56,6 +57,11 @@ from tools.rung17b.reduce_nclear_native_ims import reduce_stream as reduce_v19_s
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
+V19_PAYLOAD = (
+    Path(__file__).resolve().parents[2]
+    / "src/phase0/nothing-builtin-init/payload"
+    / "expose-rung17b-n-clear-ims-diagnostic-target.rc"
+)
 
 BEGIN_MODE = (
     b"qmi_cellular_begin transport=qrtr android_stack=false\n"
@@ -7556,6 +7562,9 @@ def v19_stream(
             ).replace(b"imsa_status=4 ", f"imsa_status={imsa_status} ".encode(), 1)
             lines.append(line)
             continue
+        if line.startswith(b"EXPOSE payload event=payload_done "):
+            lines.append(V19_PAYLOAD_DONE)
+            continue
         lines.append(line)
     return b"\n".join(lines) + b"\n"
 
@@ -7816,7 +7825,92 @@ class NativeImsReducerV19Test(unittest.TestCase):
         self.assertEqual(raised.exception.code, code)
         return raised.exception
 
-    def test_both_arms_project_exact_closed_v4_order_and_wire_cardinality(self) -> None:
+    def test_v19_payload_done_matches_recipe_and_normalizes_exactly_once(self) -> None:
+        self.assertEqual(
+            V19_HOST_REDUCTION_CONTRACT,
+            "first-required-substep-qmi-error-class-detail-closed-v5",
+        )
+        self.assertEqual(len(V19_PAYLOAD.read_bytes().splitlines()), 81)
+        self.assertEqual(
+            V19_PAYLOAD_DONE,
+            b"EXPOSE payload event=payload_done script=/expose-rc "
+            b"lines=81 failures=0",
+        )
+        private_payload_done = (
+            b"EXPOSE payload event=payload_done script=/expose-rc "
+            b"lines=80 failures=0"
+        )
+        for strategy in NAS_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "final-entry", 0),
+                ("non-target", "final-cutoff", 16),
+            ):
+                with self.subTest(
+                    strategy=strategy,
+                    result=result,
+                    boundary=boundary,
+                    slot=slot,
+                ):
+                    source = v19_stream(
+                        strategy,
+                        result=result,
+                        boundary=boundary,
+                        slot=slot,
+                    )
+                    self.assertEqual(source.count(V19_PAYLOAD_DONE), 1)
+                    self.assertNotIn(private_payload_done, source)
+                    self.assertEqual(
+                        len(
+                            reduce_v19_stream(
+                                BytesIO(source),
+                                V19_EXPERIMENT,
+                                strategy,
+                                V19_HOST_REDUCTION_CONTRACT,
+                            ).splitlines()
+                        ),
+                        len(V19_OUTPUT_ORDER),
+                    )
+
+            clean = v19_stream(strategy)
+            for malformed in (
+                private_payload_done,
+                V19_PAYLOAD_DONE.replace(b"lines=81", b"lines=82"),
+                V19_PAYLOAD_DONE.replace(b"failures=0", b"failures=1"),
+            ):
+                with self.subTest(strategy=strategy, malformed=malformed):
+                    self.assert_v19_error(
+                        clean.replace(V19_PAYLOAD_DONE, malformed, 1),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                    )
+
+            duplicate = clean.replace(
+                V19_PAYLOAD_DONE + b"\n",
+                (V19_PAYLOAD_DONE + b"\n") * 2,
+                1,
+            )
+            self.assert_v19_error(
+                duplicate,
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            )
+
+            reordered = clean.splitlines()
+            payload_done = reordered.pop()
+            call_done = next(
+                index
+                for index, line in enumerate(reordered)
+                if line.startswith(b"qmi_call_done ")
+            )
+            reordered.insert(call_done, payload_done)
+            self.assert_v19_error(
+                b"\n".join(reordered) + b"\n",
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+            )
+
+    def test_both_arms_project_exact_closed_v5_order_and_wire_cardinality(self) -> None:
         for strategy, contract in NAS_STRATEGIES.items():
             for registration_ready, voice_ready in ((0, 0), (1, 1)):
                 with self.subTest(

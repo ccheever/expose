@@ -271,9 +271,19 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         os.stat(arguments.output).st_mode & 0o777, 0o600
                     )
                     self.assertEqual(document["schema"], admission.SCHEMA)
+                    self.assertEqual(
+                        document["schema"],
+                        "nclear-rung17b-ims-diagnostic-admission-v20",
+                    )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(document["nas_strategy"], nas_strategy)
                     self.assertEqual(document["host_reduction"], admission.HOST_REDUCTION)
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "bootstrap_nas_primary_projection"
+                        ],
+                        "first-required-substep-qmi-error-class-detail-closed-v5",
+                    )
                     self.assertIs(
                         type(document["host_reduction"]["producer_wire_delta"]),
                         int,
@@ -347,6 +357,17 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertNotIn("ims_final_observation_expected_status", send)
         self.assertEqual(send["post_outcome_readiness_initial_imsa_transaction"], 3)
         self.assertEqual(send["post_outcome_readiness_final_imsa_transaction"], 5)
+        self.assertEqual(send["payload_done_public_physical_lines"], 81)
+        self.assertIs(type(send["payload_done_public_physical_lines"]), int)
+        self.assertEqual(send["payload_done_private_v18_physical_lines"], 80)
+        self.assertIs(
+            type(send["payload_done_private_v18_physical_lines"]), int
+        )
+        self.assertEqual(
+            send["payload_done_normalization"],
+            "public-v19-to-private-v18-v1",
+        )
+        self.assertIs(type(send["payload_done_normalization"]), str)
         for values in (send, omit):
             for key, value in values.items():
                 with self.subTest(key=key):
@@ -409,6 +430,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v19",
                 "nclear-rung17b-ims-diagnostic-admission-v18",
                 "nclear-rung17b-ims-diagnostic-admission-v17",
                 "nclear-rung17b-ims-diagnostic-admission-v16",
@@ -439,7 +461,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         ),
                     ),
                     (
-                        "old-host-contract",
+                        "closed-v4-host-contract",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "bootstrap_nas_primary_projection",
+                            "first-required-substep-qmi-error-class-detail-closed-v4",
+                        ),
+                    ),
+                    (
+                        "closed-v3-host-contract",
                         lambda document: document["host_reduction"].__setitem__(
                             "bootstrap_nas_primary_projection",
                             "first-required-substep-qmi-error-class-detail-closed-v3",
@@ -558,8 +587,17 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertEqual(
             pairs["diagnostic_experiment"], "$diagnostic_experiment"
         )
+        self.assertEqual(pairs["payload_done_public_physical_lines"], "81")
+        self.assertEqual(
+            pairs["payload_done_private_v18_physical_lines"], "80"
+        )
+        self.assertEqual(
+            pairs["payload_done_normalization"],
+            "public-v19-to-private-v18-v1",
+        )
         self.assertEqual(text.count("emit_v19_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
+        self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
         self.assertNotIn("legacy_nas_health_contract", text)
 

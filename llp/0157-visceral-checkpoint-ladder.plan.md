@@ -3039,6 +3039,65 @@ mixed-schema rejection, private sealing, durable receipts, and exact stock
 restoration. This design itself authorizes no build, transfer, boot, retry,
 call, or rung credit.
 
+#### Image 151 infrastructure-invalid result and v20 host repair
+
+Image 151's sole send-arm run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-151-send-nas-auto-register-once/runs/20260819T231441Z.nclear-ims.CjRCuU`.
+It used admission SHA-256
+`86c32476b358ebb863ad1eeee07d3103a23929c0bfe53d4f00f5b5c41fc485f3`,
+boot SHA-256
+`f56b9371008954f66825b105181c72723a5f401f5dbff1a4013f22880df2e991`,
+reducer SHA-256
+`1e84d572f8336b4cbfc646f192699198e264f2bc10140db6f870f6c018b52dfa`,
+and runner SHA-256
+`4b99881c7e356c80fc7f1a200edc9695cfc76994c2cf9f76f14a35023f51f725`.
+The primary reducer exited 1 with the fieldless closed error
+`nas_auto_register_continuity_order`; the public summary was empty. The
+failure and launch receipts were durable and the runner restored and proved
+the exact stock kernel. Restoration closes device safety only. This is a
+status-1 infrastructure-invalid run, not a valid send-arm outcome, and it
+earns no causal, readiness, registration, call, audio, or rung credit.
+
+The cause is deterministic and host-side. The admitted v19 `/expose-rc`
+source has SHA-256
+`2eb8999bd2883e2dd348f97bf6261490ad95f27bc6707be359b4faf5de8ddcd8`,
+is 5,606 bytes, ends in LF, and contains exactly 81 LF-terminated physical
+lines. The stage-0 recipe counter therefore correctly emitted the public
+terminal marker `lines=81 failures=0`. The v19 adapter admitted the rest of
+that completed stream but passed this marker unchanged into the sealed v18
+replay, whose historical contract requires `lines=80 failures=0`. The private
+`payload_done_shape` failure was consequently projected as the public
+fieldless `nas_auto_register_continuity_order`. This mismatch reproduces for
+both strategies and every semantic terminal class, so Image 151 supplies no
+evidence about the automatic-registration package.
+
+The host-only repair advances admission to
+`nclear-rung17b-ims-diagnostic-admission-v20` and public host reduction to
+`first-required-substep-qmi-error-class-detail-closed-v5`. Admission, build
+identity, embedded noncredit metadata, and the rooted runner bind the typed
+facts `payload_done_public_physical_lines=81`,
+`payload_done_private_v18_physical_lines=80`, and
+`payload_done_normalization=public-v19-to-private-v18-v1`. The v19 adapter
+must require the exact public 81-line marker once, after the joined completion
+records, and normalize it to the historical private 80-line marker before
+replay. Public 80, 82, missing, duplicate, failed, or misordered completion
+markers remain closed failures. The v19 experiment, two NAS strategies,
+producer schedule and marker grammar, 105-field successful reduction,
+launch-v6, failure-v6, and result-v9 schemas do not change.
+
+The sealed Image 152 omit arm, admission SHA-256
+`0f0717eb34fd5a7bed94379b771d9362debbe1b14452d01a922cf03513af1172`
+and boot SHA-256
+`6bfde54b2a44996ea82a87b345f33b216f60952d3a50acc014f8129085d7c7bd`,
+remains held and unrun. Neither v19/closed-v4 capsule can be promoted or
+re-admitted under v20: both lack the new build-identity and noncredit facts.
+A fresh, matched v20/closed-v5 send/omit pair must be built, audited, and
+sealed. The fresh send arm runs first; only a valid, restoration-proved send
+outcome under the existing v19 release table may release its already sealed
+fresh omit mate. The Image 151 failure does not release Image 152, and this
+repair note itself authorizes no build, transfer, boot, retry, call, or rung
+credit.
+
 ### 17c. SMS
 
 Send one SMS through the native telephony service and receive an independently

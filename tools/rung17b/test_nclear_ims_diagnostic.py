@@ -44,7 +44,7 @@ PAYLOAD = (
 EXPERIMENT = (
     "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
 )
-HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v4"
+HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v5"
 STRATEGIES = (
     "send-nas-auto-register-once",
     "omit-nas-auto-register",
@@ -140,6 +140,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         cls.producer = PRODUCER.read_text(encoding="utf-8")
         cls.wire = WIRE.read_text(encoding="utf-8")
         cls.payload = PAYLOAD.read_text(encoding="utf-8")
+        cls.payload_bytes = PAYLOAD.read_bytes()
         cls.bash = shutil.which("bash")
         if cls.bash is None:
             raise unittest.SkipTest("bash is unavailable")
@@ -274,7 +275,7 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 )
                 self.assertEqual(completed.returncode, 0, completed.stderr)
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v19",
+            "nclear-rung17b-ims-diagnostic-admission-v20",
             EXPERIMENT,
             HOST_CONTRACT,
             "EXPECTED_NAS_STRATEGY",
@@ -285,6 +286,19 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             self.assertIn(token, self.runner + ADMISSION.read_text())
         self.assertNotIn("EXPECTED_PRE_STRATEGY", self.runner)
         self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v3", self.runner)
+        self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v4", self.runner)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v19", self.runner)
+        self.assertEqual(reducer.HOST_REDUCTION_CONTRACT, HOST_CONTRACT)
+        for key, value in (
+            ("payload_done_public_physical_lines", 81),
+            ("payload_done_private_v18_physical_lines", 80),
+            ("payload_done_normalization", "public-v19-to-private-v18-v1"),
+        ):
+            with self.subTest(safety=key):
+                self.assertEqual(admission.COMMON_SAFETY[key], value)
+                python_value = f'"{value}"' if isinstance(value, str) else str(value)
+                self.assertIn(f'"{key}": {python_value}', self.runner)
+                self.assertIn(f'"{key}={value}"', self.runner)
 
     def test_builder_selector_is_exactly_once_and_cli_only_for_v19(self) -> None:
         for token in (
@@ -396,6 +410,32 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         )
 
     def test_payload_is_fixed_v19_no_dial_recipe(self) -> None:
+        physical_lines = self.payload_bytes.splitlines(keepends=True)
+        self.assertTrue(self.payload_bytes.endswith(b"\n"))
+        self.assertNotIn(b"\r", self.payload_bytes)
+        self.assertEqual(self.payload_bytes.count(b"\n"), 81)
+        self.assertEqual(len(physical_lines), 81)
+        self.assertTrue(all(line.endswith(b"\n") for line in physical_lines))
+        self.assertEqual(
+            reducer.V19_PAYLOAD_DONE,
+            b"EXPOSE payload event=payload_done script=/expose-rc "
+            b"lines=81 failures=0",
+        )
+        self.assertEqual(
+            reducer.PAYLOAD_DONE,
+            b"EXPOSE payload event=payload_done script=/expose-rc "
+            b"lines=80 failures=0",
+        )
+        self.assertEqual(
+            admission.COMMON_SAFETY["payload_done_public_physical_lines"],
+            len(physical_lines),
+        )
+        self.assertEqual(
+            admission.COMMON_SAFETY[
+                "payload_done_private_v18_physical_lines"
+            ],
+            80,
+        )
         commands = [
             line for line in self.payload.splitlines()
             if line and not line.startswith("#")
@@ -416,6 +456,29 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         )
         self.assertIn("transactions 7 through 30 remain common", self.payload)
         self.assertIn("sent or reserved locally", self.payload)
+
+    def test_v19_fixture_and_reducer_reject_wrong_public_payload_line_count(self) -> None:
+        line_82 = reducer.V19_PAYLOAD_DONE.replace(b"lines=81", b"lines=82")
+        for strategy in STRATEGIES:
+            source = v19_stream(strategy)
+            with self.subTest(strategy=strategy, fixture="public-81"):
+                self.assertEqual(source.count(reducer.V19_PAYLOAD_DONE), 1)
+                self.assertNotIn(reducer.PAYLOAD_DONE, source)
+                reduced(strategy)
+            for label, marker in (
+                ("private-80", reducer.PAYLOAD_DONE),
+                ("public-82", line_82),
+            ):
+                with self.subTest(strategy=strategy, fixture=label):
+                    status = self.reducer_failure(
+                        source.replace(reducer.V19_PAYLOAD_DONE, marker, 1),
+                        strategy,
+                    )
+                    self.assertEqual(
+                        status,
+                        b"native IMS diagnostic reduction failed "
+                        b"code=nas_auto_register_continuity_order\n",
+                    )
 
     def test_reducer_emits_exact_v19_order_for_each_arm_and_outcome(self) -> None:
         outcomes = (
@@ -1296,6 +1359,81 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     self.assertNotEqual(rejected.returncode, 0)
                     self.assertIn(
                         "EXPECTED_NAS_STRATEGY is invalid", rejected.stderr
+                    )
+
+    def test_runner_rejects_old_or_mutated_payload_normalization_contract(self) -> None:
+        mutations = (
+            (
+                "admission-v19",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v19"
+                ),
+            ),
+            (
+                "host-reduction-closed-v4",
+                lambda document: document["host_reduction"].__setitem__(
+                    "bootstrap_nas_primary_projection",
+                    "first-required-substep-qmi-error-class-detail-closed-v4",
+                ),
+            ),
+            (
+                "missing-public-lines",
+                lambda document: document["safety"].pop(
+                    "payload_done_public_physical_lines"
+                ),
+            ),
+            (
+                "mutated-private-lines",
+                lambda document: document["safety"].__setitem__(
+                    "payload_done_private_v18_physical_lines", 81
+                ),
+            ),
+            (
+                "mutated-normalization",
+                lambda document: document["safety"].__setitem__(
+                    "payload_done_normalization",
+                    "public-v19-to-private-v18-v2",
+                ),
+            ),
+        )
+        for label, mutate in mutations:
+            with self.subTest(mutation=label):
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    runner_path, _ = self.stage_artifacts(root, STRATEGIES[0])
+                    admission_path = root / "diagnostic-admission.json"
+                    document = json.loads(admission_path.read_bytes())
+                    mutate(document)
+                    admission_path.write_bytes(admission._canonical(document))
+                    admission_sha = hashlib.sha256(
+                        admission_path.read_bytes()
+                    ).hexdigest()
+                    environment = os.environ.copy()
+                    environment.update(
+                        {
+                            "RUN_ROOT": str(root),
+                            "EXPECTED_ADMISSION_SHA256": admission_sha,
+                            "EXPECTED_EXPERIMENT": EXPERIMENT,
+                            "EXPECTED_NAS_STRATEGY": STRATEGIES[0],
+                            "CAPTURE_SECONDS": "240",
+                        }
+                    )
+                    completed = subprocess.run(
+                        [
+                            self.bash,
+                            str(runner_path),
+                            "--verify-artifacts-only",
+                        ],
+                        check=False,
+                        text=True,
+                        env=environment,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    self.assertNotEqual(completed.returncode, 0)
+                    self.assertIn(
+                        "diagnostic artifact admission failed",
+                        completed.stderr,
                     )
 
     def test_host_never_persists_raw_acm_stream(self) -> None:

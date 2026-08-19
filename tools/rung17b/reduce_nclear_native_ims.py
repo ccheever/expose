@@ -105,6 +105,12 @@ PAYLOAD_DONE_RE = re.compile(
     rb"EXPOSE payload event=payload_done script=/expose-rc lines=80 "
     rb"failures=([0-9]{1,2})"
 )
+# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — v19's
+# exact recipe has 81 physical lines, while its sealed private-v18 replay must
+# retain the historical 80-line contract.
+V19_PAYLOAD_DONE = (
+    b"EXPOSE payload event=payload_done script=/expose-rc lines=81 failures=0"
+)
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
     rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final) "
@@ -177,7 +183,7 @@ _V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
 )
 HOST_REDUCTION_CONTRACT = (
-    "first-required-substep-qmi-error-class-detail-closed-v4"
+    "first-required-substep-qmi-error-class-detail-closed-v5"
 )
 NAS_STRATEGIES = {
     "send-nas-auto-register-once": {
@@ -6624,6 +6630,7 @@ def _prepare_v19_stream(
     readiness_terminal = False
     call_done_seen = False
     cellular_done_seen = False
+    payload_done_seen = False
     projection = {
         "nas_auto_register_send_strategy": contract["send"],
         "nas_auto_register_omit_strategy": contract["omit"],
@@ -7282,6 +7289,20 @@ def _prepare_v19_stream(
                 )
             )
             call_done_seen = True
+            continue
+
+        if body.startswith(b"EXPOSE payload event=payload_done"):
+            if (
+                body != V19_PAYLOAD_DONE
+                or payload_done_seen
+                or not cellular_done_seen
+                or not call_done_seen
+            ):
+                raise ReduceError(
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER
+                )
+            transformed.append(PAYLOAD_DONE + b"\n")
+            payload_done_seen = True
             continue
 
         transformed.append(body + b"\n")
