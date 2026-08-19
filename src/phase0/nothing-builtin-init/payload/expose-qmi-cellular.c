@@ -4544,8 +4544,10 @@ static int bootstrap_nas(struct qmi_client *client, unsigned int subscription,
         0x37, 0x02, 0x00, 0x03, 0x05,
     };
     static const uint8_t event_report[] = { 0x12, 0x01, 0x00, 0x01 };
+    // @ref LLP 0157#17b-phone-call — 0x0070 TLV 0x01 is 8 value bytes, 11 total
     static const uint8_t system_info[] = {
         0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00,
     };
     static const uint8_t indication_register[] = {
         0x10, 0x01, 0x00, 0x01,

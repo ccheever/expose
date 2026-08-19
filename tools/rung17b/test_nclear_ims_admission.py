@@ -264,7 +264,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 {
                     "bootstrap_nas_primary_projection":
                         "first-required-substep-qmi-error-class-detail-closed-v3",
-                    "producer_wire_delta": 0,
+                    "producer_wire_delta": 1,
                     "raw_retention": "forbidden",
                 },
             )
@@ -412,7 +412,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_host_reduction_is_exact_and_v14_rejects_old_schemas(self) -> None:
+    def test_host_reduction_is_exact_and_v15_rejects_old_schemas(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
@@ -442,21 +442,27 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("missing-wire-delta", lambda document: document[
                     "host_reduction"
                 ].pop("producer_wire_delta")),
-                ("nonzero-wire-delta", lambda document: document[
+                ("zero-wire-delta", lambda document: document[
                     "host_reduction"
-                ].__setitem__("producer_wire_delta", 1)),
+                ].__setitem__("producer_wire_delta", 0)),
                 ("string-wire-delta", lambda document: document[
                     "host_reduction"
-                ].__setitem__("producer_wire_delta", "0")),
+                ].__setitem__("producer_wire_delta", "1")),
                 ("boolean-wire-delta", lambda document: document[
                     "host_reduction"
                 ].__setitem__("producer_wire_delta", False)),
+                ("wrong-positive-wire-delta", lambda document: document[
+                    "host_reduction"
+                ].__setitem__("producer_wire_delta", 2)),
                 ("missing-raw-retention", lambda document: document[
                     "host_reduction"
                 ].pop("raw_retention")),
                 ("raw-retention-enabled", lambda document: document[
                     "host_reduction"
                 ].__setitem__("raw_retention", "allowed")),
+                ("v14", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v14"
+                )),
                 ("v13", lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v13"
                 )),

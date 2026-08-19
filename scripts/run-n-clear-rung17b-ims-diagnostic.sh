@@ -39,8 +39,8 @@ ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
 EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
-# @ref LLP 0157#17b-phone-call — the admission binds the one final-window wire
-# delta and its prerequisite/child-status evidence contracts in every launch,
+# @ref LLP 0157#17b-phone-call — v15 binds the one-byte common QMI producer
+# repair and prerequisite/child-status evidence contracts in every launch,
 # failure receipt, reducer invocation, and result.
 EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v3"
@@ -1006,7 +1006,7 @@ try:
             "experiment", "files", "host_reduction", "safety", "schema",
             "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v14":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v15":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
@@ -1023,7 +1023,7 @@ try:
         document["host_reduction"] != {
             "bootstrap_nas_primary_projection":
                 "first-required-substep-qmi-error-class-detail-closed-v3",
-            "producer_wire_delta": 0,
+            "producer_wire_delta": 1,
             "raw_retention": "forbidden",
         }
         or type(document["host_reduction"].get("producer_wire_delta")) is not int

@@ -2266,6 +2266,59 @@ or endpoint is retained. As with v12 and v13, this changes only runner,
 reducer, admission-tool, and derived admission bytes around the exact same
 Image-141 boot. Run the paired wrapper only; Image 142 remains withheld.
 
+The clean host-v14 source commit is
+`2cc02f856cffb1941f8199fc613800a939ea8bb3`. Its immutable paired capsule is
+`/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-141-v14-nas-qmi-detail`,
+with canonical admission SHA-256
+`f7b1cebf5048b355e751eb0573a56e970ca4de32139576b070172fe44335ed7f`.
+Independent stable-file, canonical-admission, role-identity,
+cross-schema-rejection, and rooted-runner audits passed. The nine image roles
+remain byte-identical to v13; only the runner, reducer, admission tool, and
+derived JSON changed.
+
+The sole v14 paired run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-141-v14-nas-qmi-detail/runs/20260819T135018Z.nclear-ims.BY7450`.
+Its launch receipt, closed reducer status, failure receipt, and durable
+`LATEST_FAILURE` pointer have SHA-256 values
+`3d591983226b52f412f2afc233fa38ca9ab2acbc3bb54285851101d2a4ee4753`,
+`b1c322ef298e45ae4ba3aff171d3e3282493311256bc02dcbd34997318a4a170`,
+`72083fa279c66e7b315328ae102bacd5ade04783230b6fb641408ecf9590883b`,
+and `7533c7eb08efb5045b2c788060c144be30d2098f515a341698a9c487101dfdfa`.
+The exact closed suffix is
+`nas_primary_failure_phase=system-info
+nas_primary_failure_outcome=response-status-1
+nas_primary_failure_qmi_error_class=request-invalid
+nas_primary_failure_qmi_error_detail=malformed-message`. It occurred at entry
+with slot `-1`, IMS-WDS transaction `0`, and zero final-window drains or IMSA
+requests. The five-file failure capsule is exact and private, the child outcome
+is closed-reducer-primary with ACM status 13 retained only as auxiliary, and
+both the admitted cleanup receipt and an independent serial-pinned postflight
+prove the exact stock-kernel digest. This is still not a paired-arm result and
+does not authorize Image 142.
+
+The malformed request has a local byte-exact cause. The `system_info` array
+declares TLV `0x01` length `8` but contains only seven value bytes: ten bytes
+total instead of the required eleven. The generic QMI request path copies
+`sizeof(system_info)`, so the modem receives a truncated TLV. The historical
+[generated request descriptor](https://github.com/bcyj/android_tools_leeco_msm8996/blob/f242858a8cbb2c9ad9b5b2e53d75380ae775727a/qmi/services/network_access_service_v01.c#L6637-L6641)
+independently specifies mandatory TLV `0x01` with a generic eight-byte value,
+matching the eleven-byte corrected encoding. Keep `0x0070` required, add the
+missing zero byte, and rebuild a fresh matched paired/quiet image pair. Run the
+corrected paired arm first. Do not rerun the malformed Image 141, and do not
+use old Image 142 as its control: the common producer wire bytes no longer
+match after this repair.
+
+The corrected pair uses admission schema
+`nclear-rung17b-ims-diagnostic-admission-v15`. It retains the v14 NAS failure
+projection token and unchanged image-safety/identity fields, but changes the
+exact top-level host-reduction fact to `producer_wire_delta=1`; `0`, booleans,
+strings, and other integers fail closed. This is a one-byte common producer
+repair, not a host-only reinterpretation. The reducer grammar remains v3.
+Images 143 and 144 are respectively the fresh corrected paired and quiet
+builds from one clean commit; publish both immutable capsules only after
+normalized pair audit, execute Image 143 first, and keep Image 144 sealed until
+Image 143 produces a complete interpretable final-window result.
+
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM
 verbose reasons: PDP inactivity to `pdn-inactivity-timer`; ESM/PDP establish

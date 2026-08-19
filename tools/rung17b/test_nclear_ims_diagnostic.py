@@ -94,6 +94,159 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             self.assertEqual(run_result.returncode, 0, run_result.stderr)
             self.assertEqual(run_result.stdout, "qmi_pdc_wire_tests=PASS\n")
 
+    def test_nas_limit_system_info_request_has_complete_u64_tlv(self) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        start = source.index("static int bootstrap_nas(")
+        end = source.index("\n}\n\nstatic int bootstrap_wds(", start) + 2
+        function = source[start:end]
+
+        self.assertEqual(function.count('"nas-system-info"'), 1)
+        self.assertIn(
+            'bootstrap_checked_request(client, "nas-system-info", 0x0070,\n'
+            "            system_info, sizeof(system_info)) != 0",
+            function,
+        )
+        event = function.index('"nas-event"')
+        system_info = function.index('"nas-system-info"')
+        indications = function.index('"nas-indications"')
+        self.assertLess(event, system_info)
+        self.assertLess(system_info, indications)
+
+        compiler = shutil.which("cc")
+        self.assertIsNotNone(compiler)
+        harness = "\n\n".join(
+            (
+                r"""
+#include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
+
+struct qmi_client {
+    int fd;
+};
+
+static const char *const expected_domains[] = {
+    "nas-bind", "nas-serving", "nas-signal", "nas-event",
+    "nas-system-info", "nas-indications", "nas-dual-standby",
+    "nas-query-cc", "nas-query-4d", "nas-query-ac", "nas-query-31",
+    "nas-query-43a", "nas-query-43b", "nas-query-150",
+    "nas-query-7e", "nas-query-7c",
+};
+static const uint16_t expected_messages[] = {
+    0x0045, 0x0034, 0x006c, 0x0002, 0x0070, 0x0003, 0x0075,
+    0x00cc, 0x004d, 0x00ac, 0x0031, 0x0043, 0x0043, 0x0150,
+    0x007e, 0x007c,
+};
+static const size_t expected_lengths[] = {
+    4, 0, 106, 4, 11, 72, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+static const uint8_t expected_system_info[] = {
+    0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00,
+};
+
+_Static_assert(ARRAY_SIZE(expected_domains) == 16u,
+    "NAS request schedule changed");
+_Static_assert(ARRAY_SIZE(expected_messages) == ARRAY_SIZE(expected_domains),
+    "NAS request IDs and domains diverged");
+_Static_assert(ARRAY_SIZE(expected_lengths) == ARRAY_SIZE(expected_domains),
+    "NAS request lengths and domains diverged");
+_Static_assert(sizeof(expected_system_info) == 11u,
+    "NAS 0x0070 TLV must occupy eleven bytes");
+
+static size_t calls;
+static int fixture_failed;
+
+static int client_open(struct qmi_client *client, int service) {
+    if (client->fd != -1 || service != 3) fixture_failed = 1;
+    client->fd = 17;
+    return 0;
+}
+
+static int bootstrap_checked_request(struct qmi_client *client,
+        const char *domain, uint16_t message, const uint8_t *request,
+        size_t request_length) {
+    size_t index = calls++;
+
+    if (client->fd != 17 || index >= ARRAY_SIZE(expected_domains)) {
+        fixture_failed = 1;
+        return 0;
+    }
+    if (strcmp(domain, expected_domains[index]) != 0 ||
+            message != expected_messages[index] ||
+            request_length != expected_lengths[index] ||
+            ((request == NULL) != (request_length == 0u))) {
+        fixture_failed = 1;
+    }
+    if (index == 4u &&
+            (request_length != sizeof(expected_system_info) ||
+             memcmp(request, expected_system_info,
+                 sizeof(expected_system_info)) != 0)) {
+        fixture_failed = 1;
+    }
+    return 0;
+}
+""".strip(),
+                function,
+                r"""
+int main(void) {
+    struct qmi_client client = { .fd = -1 };
+
+    if (expected_system_info[0] != 0x01u ||
+            ((size_t)expected_system_info[1] |
+             ((size_t)expected_system_info[2] << 8)) !=
+                sizeof(expected_system_info) - 3u) return 1;
+    if (bootstrap_nas(&client, 0u, 1) != 0) return 2;
+    if (fixture_failed) return 3;
+    if (calls != ARRAY_SIZE(expected_domains)) return 4;
+    puts("nas-system-info-wire-ok");
+    return 0;
+}
+""".strip(),
+            )
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            harness_path = root / "test-nas-system-info-wire.c"
+            executable = root / "test-nas-system-info-wire"
+            harness_path.write_text(harness + "\n", encoding="utf-8")
+            compile_result = subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-O2",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-pedantic",
+                    str(harness_path),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
+            run_result = subprocess.run(
+                [str(executable)],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stderr)
+            self.assertEqual(
+                run_result.stdout,
+                "bootstrap_nas subscription=0 full=1\n"
+                "nas-system-info-wire-ok\n",
+            )
+
     def test_source_has_structural_no_dial_barriers(self) -> None:
         source = QMI.read_text(encoding="utf-8")
         start = source.index("static int run_public_test_call(")
@@ -1042,11 +1195,12 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v14", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v15", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v14", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v13", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v12", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v11", text)
-        self.assertIn('"producer_wire_delta": 0', text)
+        self.assertIn('"producer_wire_delta": 1', text)
         self.assertIn('"raw_retention": "forbidden"', text)
         self.assertIn(
             '"bootstrap_nas_primary_projection":\n                '
@@ -3109,6 +3263,13 @@ cleanup
             original_admission = admission_path.read_bytes()
             admission_mutations = (
                 (
+                    "v14",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v14",
+                    ),
+                ),
+                (
                     "v13",
                     lambda document: document.__setitem__(
                         "schema",
@@ -3137,9 +3298,33 @@ cleanup
                     ),
                 ),
                 (
+                    "missing-wire-delta",
+                    lambda document: document["host_reduction"].pop(
+                        "producer_wire_delta"
+                    ),
+                ),
+                (
+                    "zero-wire-delta",
+                    lambda document: document["host_reduction"].__setitem__(
+                        "producer_wire_delta", 0
+                    ),
+                ),
+                (
                     "boolean-wire-delta",
                     lambda document: document["host_reduction"].__setitem__(
                         "producer_wire_delta", False
+                    ),
+                ),
+                (
+                    "string-wire-delta",
+                    lambda document: document["host_reduction"].__setitem__(
+                        "producer_wire_delta", "1"
+                    ),
+                ),
+                (
+                    "wrong-positive-wire-delta",
+                    lambda document: document["host_reduction"].__setitem__(
+                        "producer_wire_delta", 2
                     ),
                 ),
             )
