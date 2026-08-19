@@ -265,7 +265,7 @@ FINAL_OBSERVATION_FAILED_CHECKS = (
     "pre-window-dfs-socket-prepare",
     "pre-window-dfs-socket-query",
     "post-general-wds",
-    "post-nas-observation",
+    "post-nas-health",
     "entry-imsa-fd",
     "entry-ims-wds-fd",
     "entry-imsa-transaction-not-63",
@@ -296,6 +296,24 @@ IMSA_FINAL_INVALID_RE = re.compile(
     rb"imsa_voice_requests=(0|[1-9]|1[0-6]) "
     rb"ims_wds_next_transaction=([0-9]{1,5}) "
     rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus)"
+)
+LEGACY_NAS_TERMINAL_RE = re.compile(
+    rb"legacy_nas_terminal phase=(open|bind|serving) "
+    rb"outcome=(success|lookup-failed|transport-failed|response-status-1|"
+    rb"response-status-minus-1|tlv-missing|tlv-duplicate|tlv-malformed|"
+    rb"enum-invalid) attempts=(0|[1-7]) nas_serving_observation=([01]) "
+    rb"nas_legacy_registration_one=([01])"
+)
+LEGACY_NAS_SERVING_FAILURE_OUTCOMES = frozenset(
+    {
+        "transport-failed",
+        "response-status-1",
+        "response-status-minus-1",
+        "tlv-missing",
+        "tlv-duplicate",
+        "tlv-malformed",
+        "enum-invalid",
+    }
 )
 NAS_BEGIN_RE = re.compile(
     rb"bootstrap_nas subscription=([01]) full=([01])"
@@ -444,6 +462,13 @@ V9_OUTPUT_ORDER = (
     "imsa_final_terminal",
     *V9_OUTPUT_ORDER[17:],
 )
+V9_OUTPUT_ORDER = (
+    *V9_OUTPUT_ORDER[:-3],
+    "legacy_nas_terminal",
+    "nas_serving_observation_success",
+    "nas_legacy_registration_one",
+    *V9_OUTPUT_ORDER[-3:],
+)
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -498,6 +523,12 @@ QMI_CELLULAR_DONE_KEYS = (
     "ui_config",
     "ui_proof",
 )
+QMI_CELLULAR_DONE_FIXED_KEYS = (
+    *QMI_CELLULAR_DONE_KEYS[: QMI_CELLULAR_DONE_KEYS.index("nas")],
+    "nas_serving_observation",
+    "nas_legacy_registration_one",
+    *QMI_CELLULAR_DONE_KEYS[QMI_CELLULAR_DONE_KEYS.index("nas") + 1 :],
+)
 IMS_UPSTREAM_KEYS = (
     "imss_primary",
     "imss_secondary",
@@ -531,6 +562,9 @@ class ErrorCode(str, Enum):
     IMSA_FINAL_INVALID_ORDER = "imsa_final_invalid_order"
     IMSA_FINAL_OBSERVATION_INVALID = "imsa_final_observation_invalid"
     NAS_PRIMARY_PROJECTION_INVALID = "nas_primary_projection_invalid"
+    LEGACY_NAS_TERMINAL_SHAPE = "legacy_nas_terminal_shape"
+    LEGACY_NAS_TERMINAL_ORDER = "legacy_nas_terminal_order"
+    LEGACY_NAS_TERMINAL_CONTRACT = "legacy_nas_terminal_contract"
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
     IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE = "ims_owner_passive_connect_invalid_shape"
     IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER = "ims_owner_passive_connect_invalid_order"
@@ -707,6 +741,9 @@ class FinalObservationError(ReduceError):
         nas_primary_failure_outcome: str | None = None,
         nas_primary_failure_qmi_error_class: str | None = None,
         nas_primary_failure_qmi_error_detail: str | None = None,
+        post_nas_failure_phase: str | None = None,
+        post_nas_failure_outcome: str | None = None,
+        post_nas_attempts: int | None = None,
     ) -> None:
         if strategy not in FINAL_OBSERVATION_STRATEGIES:
             raise TypeError("FinalObservationError strategy is not closed")
@@ -767,6 +804,30 @@ class FinalObservationError(ReduceError):
             raise TypeError(
                 "FinalObservationError NAS projection has no matching check"
             )
+        if failed_check == "post-nas-health":
+            if (
+                post_nas_failure_phase is None
+                or post_nas_failure_outcome is None
+                or type(post_nas_attempts) is not int
+                or not _legacy_nas_terminal_valid(
+                    post_nas_failure_phase,
+                    post_nas_failure_outcome,
+                    post_nas_attempts,
+                    1,
+                    0,
+                )
+            ):
+                raise TypeError(
+                    "FinalObservationError post-NAS projection is not closed"
+                )
+        elif (
+            post_nas_failure_phase is not None
+            or post_nas_failure_outcome is not None
+            or post_nas_attempts is not None
+        ):
+            raise TypeError(
+                "FinalObservationError post-NAS projection has no matching check"
+            )
         if final_window_status not in {1, 2} or any(
             value < 0 or value > 65535
             for value in (
@@ -809,6 +870,12 @@ class FinalObservationError(ReduceError):
                     " nas_primary_failure_qmi_error_detail="
                     f"{nas_primary_failure_qmi_error_detail}"
                 )
+        if failed_check == "post-nas-health":
+            self.detail += (
+                f" post_nas_failure_phase={post_nas_failure_phase} "
+                f"post_nas_failure_outcome={post_nas_failure_outcome} "
+                f"post_nas_attempts={post_nas_attempts}"
+            )
         super().__init__(ErrorCode.IMSA_FINAL_OBSERVATION_INVALID)
 
 
@@ -1282,6 +1349,112 @@ def _nas_line_body(line: bytes) -> bytes | None:
     return body
 
 
+def _legacy_nas_terminal_valid(
+    phase: str,
+    outcome: str,
+    attempts: int,
+    nas_serving_observation: int,
+    nas_legacy_registration_one: int,
+) -> bool:
+    """Accept only states constructible by the native terminal classifier."""
+    if outcome == "success":
+        return (
+            phase == "serving"
+            and 1 <= attempts <= 7
+            and nas_serving_observation == 0
+            and nas_legacy_registration_one in {0, 1}
+        )
+    if nas_serving_observation != 1 or nas_legacy_registration_one != 0:
+        return False
+    if phase == "open":
+        return outcome == "lookup-failed" and attempts == 0
+    if phase == "bind":
+        return (
+            outcome
+            in {
+                "transport-failed",
+                "response-status-1",
+                "response-status-minus-1",
+            }
+            and attempts == 0
+        )
+    return (
+        phase == "serving"
+        and outcome in LEGACY_NAS_SERVING_FAILURE_OUTCOMES
+        and 1 <= attempts <= 7
+    )
+
+
+class LegacyNasTerminalProjection:
+    """Retain one closed legacy-NAS health result and one informational bit."""
+
+    # @ref LLP 0157#17b-phone-call — legacy NAS registration is informational;
+    # only a single well-formed terminal serving exchange is a health gate.
+    def __init__(self) -> None:
+        self.terminal: tuple[str, str, int, int, int] | None = None
+
+    def consume(self, line: bytes) -> None:
+        if self.terminal is not None:
+            raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_ORDER)
+        body = _nas_line_body(line)
+        match = (
+            LEGACY_NAS_TERMINAL_RE.fullmatch(body)
+            if body is not None
+            else None
+        )
+        if match is None:
+            raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_SHAPE)
+        phase, outcome = (
+            match.group(index).decode("ascii") for index in (1, 2)
+        )
+        attempts, observation, registration_one = (
+            int(match.group(index)) for index in (3, 4, 5)
+        )
+        if not _legacy_nas_terminal_valid(
+            phase, outcome, attempts, observation, registration_one
+        ):
+            raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_SHAPE)
+        self.terminal = (
+            phase,
+            outcome,
+            attempts,
+            observation,
+            registration_one,
+        )
+
+    def require_health_success(self) -> tuple[int, int]:
+        if self.terminal is None or self.terminal[1] != "success":
+            raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT)
+        return self.terminal[3], self.terminal[4]
+
+    def final_projection(
+        self, failed_check: str, reason: str
+    ) -> tuple[str, str, int] | None:
+        dms_index = FINAL_OBSERVATION_FAILED_CHECKS.index(
+            "uim-data-plane-dms"
+        )
+        health_index = FINAL_OBSERVATION_FAILED_CHECKS.index(
+            "post-nas-health"
+        )
+        failed_index = FINAL_OBSERVATION_FAILED_CHECKS.index(failed_check)
+        if reason == "prerequisite" and failed_index < dms_index:
+            return None
+        if reason == "prerequisite" and failed_index == dms_index:
+            if self.terminal is not None:
+                raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT)
+            return None
+        if reason == "prerequisite" and failed_index < health_index:
+            if self.terminal is None:
+                raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT)
+            return None
+        if reason == "prerequisite" and failed_index == health_index:
+            if self.terminal is None or self.terminal[1] == "success":
+                raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT)
+            return self.terminal[0], self.terminal[1], self.terminal[2]
+        self.require_health_success()
+        return None
+
+
 class NasPrimaryProjection:
     """Validate the fixed NAS bootstrap and retain one closed primary cause."""
 
@@ -1509,6 +1682,9 @@ class NasPrimaryProjection:
         ):
             self._invalid()
 
+    def require_settled(self, require_started: bool) -> None:
+        self._require_settled(require_started)
+
     def require_success(self, require_started: bool) -> None:
         self._require_settled(require_started)
         if self.primary_failure is not None or self.secondary_failure:
@@ -1621,6 +1797,9 @@ def reduce_stream(
     pending_final_query_deadline_possible = False
     pending_final_continuity: dict[str, object] | None = None
     nas_projection = NasPrimaryProjection()
+    legacy_nas_projection = LegacyNasTerminalProjection()
+    legacy_nas_prefix_snapshot: tuple[object, ...] | None = None
+    legacy_nas_prefix_joined = False
 
     def owner_pre_dfs_schedule_complete() -> bool:
         if expected_immediate_transaction == 0:
@@ -1704,6 +1883,110 @@ def reduce_stream(
             == next_pre_attempt
         )
 
+    def fixed_window_pre_final_context() -> bool:
+        """Close the broad producer state allowed at the query-NAS return."""
+        return (
+            fixed_window
+            and qmi_started
+            and diagnostic_mode_seen
+            and not final_started
+            and not final_terminal_seen
+            and not cellular_done_seen
+            and not call_done_seen
+            and final_window_state == "before-entry"
+            and final_window_slot == 0
+            and final_window_wds_drains == 0
+            and final_window_registration_requests == 0
+            and final_window_voice_requests == 0
+            and final_window_ready_samples == 0
+            and next_registration_attempt == 0
+            and next_voice_attempt == 0
+            and pending_voice_attempt is None
+            and not final_registration_present
+            and not pending_registration_ready
+            and not pending_final_query_deadline_possible
+            and pending_final_continuity is None
+            and pre_records_accounted()
+            and counts["voice_dial_records"] == 0
+            and counts["voice_dial_disabled_records"] == 0
+            and counts["qmi_cellular_done"] == 0
+            and counts["qmi_call_done"] == 0
+            and counts["payload_done"] == 0
+            and counts["payload_fail_fast"] == 0
+            and (
+                fixed_window_settled_prefix()
+                or (
+                    ims_owner_connection_seen
+                    and not ims_owner_immediate_settings_seen
+                    and not ims_owner_ready_seen
+                    and not settings_seen
+                    and not wds_ready_seen
+                    and dfs_phase_index == 0
+                    and not ims_owner_post_dfs_settings_seen
+                    and not ims_owner_post_dfs_link_configured_seen
+                    and next_pre_attempt == 0
+                    and next_dfs_query == 0
+                )
+            )
+        )
+
+    def fixed_window_prefix_state() -> tuple[object, ...]:
+        """Freeze every recognized state value that predates final entry."""
+        return (
+            tuple(counts.items()),
+            dfs_phase_index,
+            next_dfs_query,
+            next_pre_attempt,
+            next_registration_attempt,
+            next_voice_attempt,
+            pending_voice_attempt,
+            qmi_started,
+            diagnostic_mode_seen,
+            ims_owner_connection_seen,
+            ims_owner_immediate_settings_seen,
+            ims_owner_settings_deferred_seen,
+            ims_owner_ready_seen,
+            settings_seen,
+            ims_owner_post_dfs_settings_seen,
+            ims_owner_post_dfs_link_configured_seen,
+            wds_ready_seen,
+            pre_closed,
+            final_started,
+            final_terminal_seen,
+            cellular_done_seen,
+            call_done_seen,
+            pre_registration_present,
+            pre_registration_present_count,
+            pre_registration_observed,
+            final_registration_present,
+            final_window_state,
+            final_window_slot,
+            final_window_wds_drains,
+            final_window_registration_requests,
+            final_window_voice_requests,
+            final_window_ready_samples,
+            pending_registration_ready,
+            pending_final_query_deadline_possible,
+            (
+                nas_projection.state,
+                nas_projection.started,
+                nas_projection.primary_bind_success,
+                nas_projection.secondary_bind_success,
+                nas_projection.secondary_failure,
+                nas_projection.full_index,
+                nas_projection.primary_failure,
+            ),
+        )
+
+    def require_legacy_nas_prefix_join() -> None:
+        """Join the query terminal to the first fixed-window boundary."""
+        nonlocal legacy_nas_prefix_joined
+        if legacy_nas_prefix_snapshot is None or legacy_nas_prefix_joined:
+            return
+        if fixed_window_prefix_state() != legacy_nas_prefix_snapshot:
+            raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_ORDER)
+        legacy_nas_prefix_joined = True
+
     def fixed_window_settled_prefix() -> bool:
         """Recognize a producer terminal before the fixed-window entry gate."""
         if (
@@ -1769,7 +2052,7 @@ def reduce_stream(
         }
         full_prefix_checks = {
             "post-general-wds",
-            "post-nas-observation",
+            "post-nas-health",
             "entry-imsa-fd",
             "entry-ims-wds-fd",
             "entry-imsa-transaction-not-63",
@@ -1789,7 +2072,10 @@ def reduce_stream(
             and next_dfs_query == 0
         )
         if failed_check in common_checks:
-            if not fixed_window_settled_prefix():
+            if (
+                not fixed_window_settled_prefix()
+                and not legacy_nas_prefix_joined
+            ):
                 return False
             if failed_check in owner_blockers:
                 return (
@@ -2082,6 +2368,23 @@ def reduce_stream(
             )
         ):
             raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
+        if fixed_window and line.startswith(b"legacy_nas_terminal"):
+            if (
+                not fixed_window_pre_final_context()
+                or legacy_nas_prefix_snapshot is not None
+            ):
+                raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_ORDER)
+            nas_projection.require_settled(require_nas_projection)
+            legacy_nas_projection.consume(line)
+            terminal = legacy_nas_projection.terminal
+            if terminal is None:
+                raise ReduceError(ErrorCode.INTERNAL)
+            counts["legacy_nas_terminal"] = 1
+            counts["nas_serving_observation_success"] = int(
+                terminal[3] == 0
+            )
+            counts["nas_legacy_registration_one"] = terminal[4]
+            legacy_nas_prefix_snapshot = fixed_window_prefix_state()
         if line.startswith(b"qmi_cellular_begin "):
             if stripped != QMI_BEGIN or qmi_started:
                 raise ReduceError(ErrorCode.BEGIN_CONTRACT)
@@ -2119,6 +2422,8 @@ def reduce_stream(
             ims_owner_connection_seen = True
             counts["ims_owner_connected_indication_success"] = 1
         if line.startswith(b"ims_wds result=passive-connect-invalid"):
+            if legacy_nas_prefix_snapshot is not None:
+                raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_ORDER)
             nas_projection.require_success(require_nas_projection)
             match = (
                 IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE.fullmatch(stripped)
@@ -2214,6 +2519,8 @@ def reduce_stream(
                 bearer_age_5s_bucket,
             )
         if line.startswith(b"ims_final_observation phase=entry "):
+            require_legacy_nas_prefix_join()
+            legacy_nas_projection.require_health_success()
             nas_projection.require_success(require_nas_projection)
             match = IMSA_FINAL_ENTRY_RE.fullmatch(stripped)
             strategy = (
@@ -2298,6 +2605,7 @@ def reduce_stream(
                 )
 
         if line.startswith(b"ims_final_observation phase=terminal "):
+            legacy_nas_projection.require_health_success()
             nas_projection.require_success(require_nas_projection)
             match = IMSA_FINAL_TERMINAL_RE.fullmatch(stripped)
             if match is None or not fixed_window:
@@ -2365,6 +2673,7 @@ def reduce_stream(
                 or (reason != "wds-continuity" and final_age_3s_bucket != "absent")
             ):
                 raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
+            require_legacy_nas_prefix_join()
             nas_primary_projection = nas_projection.final_projection(
                 failed_check, reason, require_nas_projection
             )
@@ -2389,6 +2698,7 @@ def reduce_stream(
                     != pending_final_continuity["final_age_3s_bucket"]
                 ):
                     raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
+                legacy_nas_projection.final_projection(failed_check, reason)
                 continuity = pending_final_continuity
                 raise ContinuityError(
                     str(continuity["phase"]),
@@ -2424,6 +2734,9 @@ def reduce_stream(
                 ims_wds_next_transaction,
             ):
                 raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
+            post_nas_projection = legacy_nas_projection.final_projection(
+                failed_check, reason
+            )
             raise FinalObservationError(
                 strategy,
                 slot,
@@ -2441,6 +2754,11 @@ def reduce_stream(
                     nas_primary_projection
                     if nas_primary_projection is not None
                     else (None, None, None, None)
+                ),
+                *(
+                    post_nas_projection
+                    if post_nas_projection is not None
+                    else (None, None, None)
                 ),
             )
         if line.startswith(b"ims_wds result=connection-continuity-invalid"):
@@ -2478,6 +2796,10 @@ def reduce_stream(
                     bearer_age_5s_bucket,
                 ) = semantic_fields
                 final_age_3s_bucket = None
+            if legacy_nas_prefix_snapshot is not None:
+                if phase != "final-observation":
+                    raise ReduceError(ErrorCode.LEGACY_NAS_TERMINAL_ORDER)
+                require_legacy_nas_prefix_join()
             if (
                 (
                     phase in {"settings-immediate", "settings-post-dfs"}
@@ -3207,14 +3529,37 @@ def reduce_stream(
             fields = _parse_fixed_int_record(
                 tail,
                 b"qmi_cellular_done ",
-                QMI_CELLULAR_DONE_KEYS,
+                (
+                    QMI_CELLULAR_DONE_FIXED_KEYS
+                    if fixed_window
+                    else QMI_CELLULAR_DONE_KEYS
+                ),
             )
             if fields is None:
                 raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
             if cellular_done_seen or call_done_seen or not final_terminal_seen:
                 raise ReduceError(ErrorCode.CELLULAR_DONE_ORDER)
-            if fixed_window and any(value != 0 for value in fields.values()):
-                raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+            if fixed_window:
+                terminal_observation, terminal_registration = (
+                    legacy_nas_projection.require_health_success()
+                )
+                if (
+                    terminal_observation != 0
+                    or fields["nas_serving_observation"] != 0
+                    or fields["nas_legacy_registration_one"] not in {0, 1}
+                    or fields["nas_legacy_registration_one"]
+                    != terminal_registration
+                    or any(
+                        value != 0
+                        for key, value in fields.items()
+                        if key
+                        not in {
+                            "nas_serving_observation",
+                            "nas_legacy_registration_one",
+                        }
+                    )
+                ):
+                    raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
             cellular_done_seen = True
             counts["qmi_cellular_done"] = 1
             if fields["dsd_primary"] == 0 and fields["dsd_secondary"] == 0:
@@ -3237,6 +3582,7 @@ def reduce_stream(
 
     if fixed_window:
         nas_projection.require_success(require_nas_projection)
+        legacy_nas_projection.require_health_success()
     if pending_final_continuity is not None:
         raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
     if pending_voice_attempt is not None:
@@ -3292,6 +3638,9 @@ def reduce_stream(
             or counts["dfs_socket_query_batches"] != 0
             or counts["voice_dial_records"] != 0
             or counts["voice_dial_disabled_records"] != 0
+            or counts["legacy_nas_terminal"] != 1
+            or counts["nas_serving_observation_success"] != 1
+            or counts["nas_legacy_registration_one"] not in {0, 1}
             or counts["qmi_call_done"] != 1
             or counts["qmi_cellular_done"] != 1
             or counts["payload_done"] != 1

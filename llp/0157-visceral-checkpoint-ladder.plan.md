@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 sacrificial-DPMS-owner wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced to split PDC/bootstrap admission v11)
+**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 software cycle passed and attended acceptance remains; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced through legacy-NAS health/registration admission v16)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -700,8 +700,8 @@ same Exact state and accept the next real input. Power management is a classic
 reason alternative phone systems become unusable, so this stays ahead of the
 app capstone even though the flexible track permits earlier work elsewhere.
 
-**Kernel-timed retained-route wake with isolated DPMS ownership staged;
-physical acceptance pending 2026-08-19.** The Exact host treats screen-off as
+**Kernel-timed retained-route software wake passed; physical acceptance
+pending 2026-08-19.** The Exact host treats screen-off as
 one explicit transaction: confirm RT6010 `play=0`, close the FocalTech evdev
 descriptor and discard queued contacts, then preserve the connector, mode,
 plane, framebuffer, and resident Exact Count: 0 state while setting connector
@@ -710,7 +710,7 @@ transition but can remain blocked afterward. Candidate 315 proved that behavior
 directly: the kernel independently accepted the delayed `ACTIVE=1` wake while
 the calling userspace owner never returned from its earlier DPMS-off ioctl.
 
-The staged candidate therefore duplicates the same attested DRM file and
+The accepted software candidate therefore duplicates the same attested DRM file and
 pre-readies a sacrificial OS thread that owns only the blocking DPMS-off call.
 The resident Exact state owner arms a private diagnostic endpoint in built-in
 generic DRM core for 5250 ms, dispatches that thread, and remains scheduled.
@@ -939,7 +939,7 @@ trapped in the earlier blocking DPMS-off ioctl until the 600-second lifecycle
 watchdog killed it, so it never polled status, reopened touch, or proved Count:
 0. This is a classified failure, not rung credit.
 
-Candidate 316 keeps the verified kernel mechanism and moves only the blocking
+Candidate 316 kept the verified kernel mechanism and moved only the blocking
 DPMS-off ioctl into the pre-readied sacrificial thread described above. Linux
 backend tests pass 18/18, including its pipe-controlled scheduling-boundary
 test; integrated Exact-host tests pass 24/24. The static AArch64 host has no
@@ -949,23 +949,47 @@ stock `msm_drm.ko` (`b40f4f88...`); the 316 kernel build has no warning/error
 diagnostic. Image/AVB construction passes, and the final `boot.img` SHA-256 is
 `e401741ace5c54729f8d46a7799df1b34829a6331558a83ef2f88703539f63a6`.
 
-The image and hash-pinned runner are staged at
-`/home/ccheever/n-silver-rung10-display-kernel-reactivate-316` on the
-Minisforum. Candidate 315's acknowledged reboot did not restore N-SILVER. The
-owner's later reboot restored PINK on `usb:5-1` and CLEAR on `usb:3-1`, but
-repeated low-level USB, ADB, and fastboot probes through `20260819T074356Z`
-still found pinned `usb:3-2` electrically absent. Candidate 316 remains unrun
-until several spaced probes re-establish exact stock on N-SILVER. Its guarded
-wait mode checks the low-level port plus exact serial, devpath, product, build,
-fingerprint, slot, and completed boot. Only five consecutive ten-second samples
-can release the software-only run. A twelve-hour watcher is recording those
-samples at
-`/home/ccheever/n-silver-rung10-display-kernel-reactivate-316/recovery-watch-20260819T074907Z.log`.
+The owner's physical reset restored exact stock at `20260819T134726Z`, and five
+guarded samples released candidate 316 at `20260819T134820Z`. Its software-only
+run reached sacrificial-thread readiness, kernel arm, and DPMS-off begin. PID 1
+again replayed the exact arm, submit-begin, and submit-done/result-0 sequence,
+but the resident host emitted no later checkpoint before the 600-second
+lifecycle watchdog killed it. The acknowledged reboot did not restore stock by
+`20260819T140500Z`. Candidate 316 is therefore a classified failure, not rung
+credit. Because ACM was intentionally disabled at the display-off boundary and
+the killed payload interpreter never reached its later file-read commands, the
+evidence cannot yet distinguish a blocked DPMS dispatch from a blocked status
+read or later resident-owner step.
 
-Rung 10 still requires a clean software cycle plus exact stock postflight,
-followed by the owner's direct observation of the five-second off/on interval,
-unchanged Count: 0, and first post-wake Count: 1 with one short physical haptic
-click.
+Candidate 317 preserved candidate 316's host and kernel transaction. It changed
+only PID 1 to scan at most 131072 bytes from the host's fixed regular output
+file and replay at most 32 selected `EXACTPHONE suspend=`, `wake=`,
+interactive-ready, and pass lines before the existing bounded kernel-log
+replay. The fixed path is opened with `O_NOFOLLOW`; the replay has no dependency
+on the timed-out payload interpreter. The integrated PID 1 SHA-256 is
+`93252886f60cd6d7252be81af25cbbcb3359a76e109b8195b7b54623aafe8594`.
+Candidates 315–317 have byte-identical kernel source diffs, complete
+`Module.symvers`, and stock `msm_drm.ko`; candidate 317's kernel build has no
+warning/error diagnostic. Image/AVB construction passes, and the final
+`boot.img` SHA-256 is
+`c82b4568bd3ac15887da99c90255856a35754bc6735fcf2284d55484929c9735`.
+
+The owner's recovery established five consecutive exact-stock samples and
+released candidate 317 at `20260819T150146Z`. Its PID 1 replay retained 15
+selected host records. The resident owner returned from sacrificial-thread
+dispatch, read accepted kernel status, completed the five-second retained-route
+interval, released display reactivation, reopened touch, proved unchanged
+Count: 0, reached interactive-ready, and emitted
+`execution=stage0-noncredit result=passed`. The independent kernel replay again
+retained arm, submit-begin, and submit-done/result-0. This is the first complete
+rung-10 software cycle. Its evidence is
+`/home/ccheever/n-silver-rung10-display-kernel-reactivate-317/runs/20260819T150146Z`.
+
+PID 1 acknowledged the post-run reboot at `20260819T151215Z`, but pinned
+`usb:3-2` remained electrically absent through the first follow-up probes.
+Exact stock postflight must be re-established before attended acceptance. The
+owner then must directly observe the five-second off/on interval, unchanged
+Count: 0, and the first post-wake Count: 1 with one short physical haptic click.
 
 #### 10b. Event wake from idle
 
@@ -2315,9 +2339,119 @@ exact top-level host-reduction fact to `producer_wire_delta=1`; `0`, booleans,
 strings, and other integers fail closed. This is a one-byte common producer
 repair, not a host-only reinterpretation. The reducer grammar remains v3.
 Images 143 and 144 are respectively the fresh corrected paired and quiet
-builds from one clean commit; publish both immutable capsules only after
-normalized pair audit, execute Image 143 first, and keep Image 144 sealed until
-Image 143 produces a complete interpretable final-window result.
+builds from one clean commit. Their frozen pre-run rule required both immutable
+capsules to pass normalized pair audit, Image 143 to run first, and Image 144
+to remain sealed unless Image 143 produced a complete interpretable
+final-window result. As recorded below, Image 143 did not produce that result,
+so Image 144 remains sealed.
+
+The clean corrected-image source commit is
+`0f3363aa87622edfe3ffaf228bda5c22fc9c39ca`. Image 143's admitted boot,
+build identity, and strategy-specific QMI binary have SHA-256 values
+`8601f7fec4958cb60a18c82aa0153d91e7223256c2379b6bd377e6bbd518e505`,
+`700d1c98323b91cbec5b0aa6cc3e692229e405ba1244c1440bd0e44bebc4d3bf`,
+and `7c7730e3e4a4d67e25ef538fda63f06c53090e339a1cc1ecfed0074bb79b4472`.
+Its immutable v15 capsule is
+`/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-143-paired-imsa-16x3s`;
+the 3,704-byte canonical admission has SHA-256
+`1e1526689ad9013cc111059282a960691c3797087b6d58fd28641a296275b0b6`.
+Image 144's corresponding boot, identity, and quiet-arm QMI binary have
+SHA-256 values
+`c28ba28c26cebc3ff0f9ff5650efb43421b1bab11d6b4a6a13d40bf2a643c4db`,
+`f0e9a7bab9718bb7ef554c5a4f829ad82f777d024b427768a02c195bcd201ba6`,
+and `1bc8dd31effad6c2df426955531029be5ede985e9025a0c93ef330b90f510221`.
+Its immutable v15 capsule is
+`/home/ccheever/expose-build/admissions/nclear-rung17b-ims-diagnostic-144-quiet-wds-rx-16x3s`;
+the 3,707-byte canonical admission has SHA-256
+`ed6f4c7a2f4ca3c238a9fc9668b1cbb551580f3ef214f59d80ca6672f61b904e`.
+Independent source, normalized-pair, semantic, stable-file, admission, and
+rooted-runner audits passed before Image 143 was transferred.
+
+The sole Image 143 run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-143-paired-imsa-16x3s/runs/20260819T143501Z.nclear-ims.nazHRu`.
+Its 1,390-byte failure receipt, 909-byte launch receipt, 337-byte reducer
+status, 164-byte fastboot receipt, empty reduced summary, and 108-byte durable
+`LATEST_FAILURE` pointer have SHA-256 values
+`8abfe8c26fcc1fc77b02041a9481dc91c4c3ab34a5794b14b674f891f631e45b`,
+`eecbeae2e829bef0657cfbab6a5889ee2b540cd73102ce922c1a5b9e1c2508b5`,
+`b271c876342b2a78946b4e2e9dc292fcd55c5d4dd9530b9a974221a132d0c041`,
+`e11400ae48c8087f05d4f47535601320e705b3571f46ee8c952d9602b6748a00`,
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+and `d1f3f884be7c4c0d012a61a914ad5b5428fec0f7e680aac1311cc75830a9f217`.
+The exact closed result is
+`code=imsa_final_observation_invalid strategy=paired-imsa-16x3s slot=-1
+boundary=entry reason=prerequisite failed_check=post-nas-observation
+final_window_status=1 slots_completed=0 wds_drains=0
+imsa_registration_requests=0 imsa_voice_requests=0
+ims_wds_next_transaction=8 final_age_3s_bucket=absent`. Thus the corrected
+`0x0070` request passed the earlier malformed-message boundary, but execution
+still stopped at the post-NAS prerequisite before entering slot zero. It is
+not paired-arm evidence. The receipt records primary/final/reducer status 1,
+ACM status 13 only as auxiliary, closed reducer-primary handling, and
+restoration proved against stock kernel SHA-256
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`;
+an independent serial-pinned postflight proved the same stock state.
+
+The new stop exposes a source-level contradiction rather than a QMI wire
+failure. `query_nas` returns success only after both a terminal QMI-success
+response and a parsed legacy registration value equal to `1`. The immediately
+adjacent voice prerequisite deliberately excludes that legacy `nas` verdict
+because its generation-specific registration enum may lag an otherwise ready
+IMS bearer. The fixed-window entry then accidentally restores the excluded
+gate with `.post_nas_observation_ok = nas == 0`. Image 143 therefore cannot
+distinguish healthy legacy-NAS service with a known non-`1` registration value
+from a failed terminal query, even though those cases have different bearing
+on whether the IMS observation window is safe to enter.
+
+Admission v16 closes that ambiguity by splitting health from informational
+registration. Its common contract is exactly
+`legacy_nas_health_contract=terminal-serving-qmi-success-single-known-state-v1`,
+`legacy_nas_registration_role=informational-closed-boolean-v1`,
+`legacy_nas_terminal_contract=closed-v1`, `legacy_nas_max_attempts=7`,
+`legacy_nas_interval_ms=8000`, `legacy_nas_aux_queries_per_attempt=3`,
+`legacy_nas_auto_register_max_requests=1`, and
+`legacy_nas_split_qmi_wire_delta=0`. These fields bind the safety admission,
+build identity, and noncredit image metadata. Health requires the terminal
+serving-system query to receive QMI success and exactly one known parsed state;
+the legacy registered/not-registered observation remains a closed boolean but
+is informational and cannot gate the window. The split changes no request
+bytes, service/message IDs, request order, attempt count, eight-second cadence,
+the configured three-query auxiliary sequence after each transport-complete
+serving attempt, or the one-request automatic-registration ceiling. The host
+reduction remains
+`first-required-substep-qmi-error-class-detail-closed-v3` with integer
+`producer_wire_delta=1` and forbidden raw retention. The v16 verifier rejects
+schemas v15 through v11; retained older capsules remain self-verifiable only
+with their own embedded admission tools.
+
+The fixed-window producer emits one closed terminal record in the exact form
+`legacy_nas_terminal phase=<open|bind|serving> outcome=<closed-outcome>
+attempts=<0..7> nas_serving_observation=<0|1>
+nas_legacy_registration_one=<0|1>`. Success is only
+`serving/success/1..7/0/<0|1>`; open failure is only
+`open/lookup-failed/0/1/0`; bind failures are transport or response status at
+attempt zero; and serving failures are transport, response status, missing,
+duplicate, malformed, or invalid-enum at attempts one through seven. Because
+`query_nas` runs exactly when `dms == 0`, an earliest prerequisite before
+`uim-data-plane-dms` may have zero or one terminal record, the DMS prerequisite
+itself requires none, and every later prerequisite requires exactly one. The
+reducer snapshots the complete recognized prefix at that record and requires
+an unchanged join at the first entry, invalid, or final-continuity boundary.
+For a successful fixed window, `qmi_cellular_done` replaces the legacy `nas`
+field with exact `nas_serving_observation=0` and the joined informational
+boolean; non-fixed output retains the old record unchanged. A
+`post-nas-health` failure retains only `post_nas_failure_phase`,
+`post_nas_failure_outcome`, and `post_nas_attempts`; no QMI error, response
+byte count, packet, PLMN, or raw line crosses the reducer. The fixed summary
+and result-v7 retain the closed registration boolean as context without
+granting it admission authority.
+
+Image 144 remains sealed on Builder2, untransferred, and unrun. It is obsolete
+as a comparator because its v15 common executable and identity retain the
+contradictory gate. Do not run either old image again. Build a fresh v16
+paired/quiet pair from one clean commit and unchanged signing state, admit and
+audit both, run the paired image first, and release the new quiet arm only
+after a complete interpretable paired result.
 
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM

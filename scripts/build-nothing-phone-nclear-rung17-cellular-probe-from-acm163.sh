@@ -164,7 +164,7 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#17b-phone-call — admission v11 compares only the paired-IMSA
+# @ref LLP 0157#17b-phone-call — admission v16 compares only the paired-IMSA
 # window with its cadence-matched RX-only arm on one common sole-postDFS base.
 case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
     ""|paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
@@ -172,15 +172,15 @@ case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
 esac
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v11 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v16 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v11 IMS diagnostic rejects historical schedule selectors"
+        die "the v16 IMS diagnostic rejects historical schedule selectors"
     [ -n "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-        die "the v11 IMS diagnostic requires a final-observation strategy"
+        die "the v16 IMS diagnostic requires a final-observation strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v11 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v16 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
         die "the final-observation strategy is valid only in IMS diagnostic mode"
@@ -660,6 +660,16 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "ims_wds_bearer_age_bucket_cap=24plus"
         echo "ims_wds_final_age_bucket_ms=3000"
         echo "ims_wds_final_age_bucket_cap=16plus"
+        # @ref LLP 0157#17b-phone-call — the v16 image identity binds the
+        # legacy-NAS health/registration split without changing its QMI wire.
+        echo "legacy_nas_health_contract=terminal-serving-qmi-success-single-known-state-v1"
+        echo "legacy_nas_registration_role=informational-closed-boolean-v1"
+        echo "legacy_nas_terminal_contract=closed-v1"
+        echo "legacy_nas_max_attempts=7"
+        echo "legacy_nas_interval_ms=8000"
+        echo "legacy_nas_aux_queries_per_attempt=3"
+        echo "legacy_nas_auto_register_max_requests=1"
+        echo "legacy_nas_split_qmi_wire_delta=0"
         echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
         echo "runner_child_status_contract=closed-reducer-primary-v2"
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
@@ -832,6 +842,8 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     diagnostic_post_dfs_settings_transaction=7
     diagnostic_total_settings_count=1
     diagnostic_link_configuration_phase="post-dfs"
+    # @ref LLP 0157#17b-phone-call — noncredit image metadata repeats the
+    # exact admitted v16 legacy-NAS split; it is not a host-only side record.
     jq --arg experiment "$diagnostic_experiment" \
         --arg strategy "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" \
         --arg readiness "$diagnostic_final_readiness" \
@@ -890,6 +902,14 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_wds_failure_recovery_window_ms: 3000,
         ims_wds_final_age_bucket_cap: "16plus",
         ims_wds_final_age_bucket_ms: 3000,
+        legacy_nas_auto_register_max_requests: 1,
+        legacy_nas_aux_queries_per_attempt: 3,
+        legacy_nas_health_contract: "terminal-serving-qmi-success-single-known-state-v1",
+        legacy_nas_interval_ms: 8000,
+        legacy_nas_max_attempts: 7,
+        legacy_nas_registration_role: "informational-closed-boolean-v1",
+        legacy_nas_split_qmi_wire_delta: 0,
+        legacy_nas_terminal_contract: "closed-v1",
         pdc_qms_contract: "bootstrap-vs-call-admission-v1",
         runner_child_status_contract: "closed-reducer-primary-v2",
         target_credit: "none",

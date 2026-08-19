@@ -13,6 +13,12 @@ import unittest
 from tools.rung17b import nclear_ims_admission as admission
 
 
+BUILDER = (
+    Path(__file__).resolve().parents[2]
+    / "scripts/build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh"
+)
+
+
 class NclearImsAdmissionTest(unittest.TestCase):
     FIXTURE_TOPOLOGY_SHA256 = (
         "b8c337f48ba373ca4afacbfe60586850c705608e7f2c7a63e24b892c717aec3a"
@@ -344,6 +350,16 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "first-failing-v1",
                 "ims_final_observation_window_ms": 48000,
                 "ims_final_observation_wds_drain_count": 33,
+                "legacy_nas_auto_register_max_requests": 1,
+                "legacy_nas_aux_queries_per_attempt": 3,
+                "legacy_nas_health_contract":
+                    "terminal-serving-qmi-success-single-known-state-v1",
+                "legacy_nas_interval_ms": 8000,
+                "legacy_nas_max_attempts": 7,
+                "legacy_nas_registration_role":
+                    "informational-closed-boolean-v1",
+                "legacy_nas_split_qmi_wire_delta": 0,
+                "legacy_nas_terminal_contract": "closed-v1",
                 "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
                 "runner_child_status_contract": "closed-reducer-primary-v2",
                 "wds_policy_settings_request_count": 0,
@@ -362,6 +378,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("ims_wds_final_age_bucket_ms", 1000),
                 ("ims_final_observation_wds_drain_count", 32),
                 ("ims_final_observation_prerequisite_classifier", "generic"),
+                ("legacy_nas_health_contract", "any-query-success"),
+                ("legacy_nas_registration_role", "health-gating"),
+                ("legacy_nas_terminal_contract", "open"),
+                ("legacy_nas_max_attempts", 6),
+                ("legacy_nas_interval_ms", 7999),
+                ("legacy_nas_aux_queries_per_attempt", 2),
+                ("legacy_nas_auto_register_max_requests", 0),
+                ("legacy_nas_split_qmi_wire_delta", 1),
                 ("pdc_qms_contract", "call-admission-required-for-bootstrap"),
                 ("runner_child_status_contract", "acm-first"),
                 ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
@@ -389,6 +413,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
             ("ims_wds_final_age_bucket_ms", "1000"),
             ("ims_final_observation_wds_drain_count", "32"),
             ("ims_final_observation_prerequisite_classifier", "generic"),
+            ("legacy_nas_health_contract", "any-query-success"),
+            ("legacy_nas_registration_role", "health-gating"),
+            ("legacy_nas_terminal_contract", "open"),
+            ("legacy_nas_max_attempts", "6"),
+            ("legacy_nas_interval_ms", "7999"),
+            ("legacy_nas_aux_queries_per_attempt", "2"),
+            ("legacy_nas_auto_register_max_requests", "0"),
+            ("legacy_nas_split_qmi_wire_delta", "1"),
             ("pdc_qms_contract", "call-admission-required-for-bootstrap"),
             ("runner_child_status_contract", "acm-first"),
             ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
@@ -412,7 +444,92 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_host_reduction_is_exact_and_v15_rejects_old_schemas(self) -> None:
+    def test_v16_legacy_nas_contract_is_exact_and_typed(self) -> None:
+        expected = {
+            "legacy_nas_health_contract":
+                "terminal-serving-qmi-success-single-known-state-v1",
+            "legacy_nas_registration_role":
+                "informational-closed-boolean-v1",
+            "legacy_nas_terminal_contract": "closed-v1",
+            "legacy_nas_max_attempts": 7,
+            "legacy_nas_interval_ms": 8000,
+            "legacy_nas_aux_queries_per_attempt": 3,
+            "legacy_nas_auto_register_max_requests": 1,
+            "legacy_nas_split_qmi_wire_delta": 0,
+        }
+        numeric_keys = {
+            "legacy_nas_max_attempts",
+            "legacy_nas_interval_ms",
+            "legacy_nas_aux_queries_per_attempt",
+            "legacy_nas_auto_register_max_requests",
+            "legacy_nas_split_qmi_wire_delta",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            path = Path(arguments.output)
+            original = path.read_bytes()
+            document = json.loads(original)
+            self.assertEqual(
+                {key: document["safety"][key] for key in expected}, expected
+            )
+            for key in numeric_keys:
+                self.assertIs(type(document["safety"][key]), int)
+
+            mutations: list[tuple[str, str, object]] = []
+            for key, value in expected.items():
+                mutations.append(("missing", key, None))
+                if key in numeric_keys:
+                    mutations.extend(
+                        (
+                            ("string", key, str(value)),
+                            ("boolean", key, bool(value)),
+                            ("wrong-value", key, int(value) + 1),
+                        )
+                    )
+                else:
+                    mutations.extend(
+                        (
+                            ("non-string", key, 0),
+                            ("wrong-value", key, str(value) + "-changed"),
+                        )
+                    )
+
+            for mutation, key, value in mutations:
+                with self.subTest(mutation=mutation, key=key):
+                    changed = json.loads(original)
+                    if mutation == "missing":
+                        del changed["safety"][key]
+                    else:
+                        changed["safety"][key] = value
+                    path.write_bytes(admission._canonical(changed))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
+
+    def test_builder_binds_v16_legacy_nas_contract_twice(self) -> None:
+        text = BUILDER.read_text(encoding="utf-8")
+        expected: dict[str, int | str] = {
+            "legacy_nas_health_contract":
+                "terminal-serving-qmi-success-single-known-state-v1",
+            "legacy_nas_registration_role":
+                "informational-closed-boolean-v1",
+            "legacy_nas_terminal_contract": "closed-v1",
+            "legacy_nas_max_attempts": 7,
+            "legacy_nas_interval_ms": 8000,
+            "legacy_nas_aux_queries_per_attempt": 3,
+            "legacy_nas_auto_register_max_requests": 1,
+            "legacy_nas_split_qmi_wire_delta": 0,
+        }
+        for key, value in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(text.count(key), 2)
+                self.assertIn(f'echo "{key}={value}"', text)
+                self.assertIn(f"{key}: {json.dumps(value)},", text)
+
+    def test_host_reduction_is_exact_and_v16_rejects_old_schemas(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
@@ -460,6 +577,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("raw-retention-enabled", lambda document: document[
                     "host_reduction"
                 ].__setitem__("raw_retention", "allowed")),
+                ("v15", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v15"
+                )),
                 ("v14", lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v14"
                 )),

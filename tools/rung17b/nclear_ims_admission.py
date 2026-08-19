@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v15"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v16"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -38,8 +38,9 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#17b-phone-call — schema v15 binds the common one-byte producer
-# repair while preserving the NAS failure projection and image-safety schedule.
+# @ref LLP 0157#17b-phone-call — schema v16 separates the bounded legacy-NAS
+# health gate from its informational registration observation while preserving
+# the paired/quiet wire schedule and the v15 NAS failure projection.
 STRATEGIES = {
     "paired-imsa-16x3s": {
         "ims_final_observation_imsa_registration_request_count": 16,
@@ -91,6 +92,16 @@ COMMON_SAFETY = {
     "ims_wds_failure_recovery_window_ms": 3000,
     "ims_wds_final_age_bucket_cap": "16plus",
     "ims_wds_final_age_bucket_ms": 3000,
+    "legacy_nas_auto_register_max_requests": 1,
+    "legacy_nas_aux_queries_per_attempt": 3,
+    "legacy_nas_health_contract": (
+        "terminal-serving-qmi-success-single-known-state-v1"
+    ),
+    "legacy_nas_interval_ms": 8000,
+    "legacy_nas_max_attempts": 7,
+    "legacy_nas_registration_role": "informational-closed-boolean-v1",
+    "legacy_nas_split_qmi_wire_delta": 0,
+    "legacy_nas_terminal_contract": "closed-v1",
     "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
     "runner_child_status_contract": "closed-reducer-primary-v2",
     "target_credit": "none",
@@ -154,6 +165,14 @@ IDENTITY_KEYS = frozenset(
         "ims_wds_bearer_age_bucket_cap",
         "ims_wds_final_age_bucket_ms",
         "ims_wds_final_age_bucket_cap",
+        "legacy_nas_auto_register_max_requests",
+        "legacy_nas_aux_queries_per_attempt",
+        "legacy_nas_health_contract",
+        "legacy_nas_interval_ms",
+        "legacy_nas_max_attempts",
+        "legacy_nas_registration_role",
+        "legacy_nas_split_qmi_wire_delta",
+        "legacy_nas_terminal_contract",
         "pdc_qms_contract",
         "runner_child_status_contract",
         "builtin_initramfs_mtime_epoch",
@@ -661,7 +680,15 @@ def _validate_document(
     ):
         raise AdmissionError("admission schema, experiment, or strategy changed")
     expected_safety = _safety_values(strategy)
-    if document.get("safety") != expected_safety:
+    safety = document.get("safety")
+    if (
+        not isinstance(safety, dict)
+        or set(safety) != set(expected_safety)
+        or any(
+            type(safety[key]) is not type(value) or safety[key] != value
+            for key, value in expected_safety.items()
+        )
+    ):
         raise AdmissionError("admission safety contract changed")
     host_reduction = document.get("host_reduction")
     if (

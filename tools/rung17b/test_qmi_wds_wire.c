@@ -35,6 +35,272 @@ static int append_tlv(uint8_t *packet, size_t capacity, size_t *length,
     return 0;
 }
 
+static int begin_nas_serving_response(uint8_t *packet, size_t capacity,
+        size_t *length) {
+    static const uint8_t success[] = { 0x00, 0x00, 0x00, 0x00 };
+
+    if (packet == NULL || length == NULL || capacity < 14u) return -1;
+    memset(packet, 0, capacity);
+    packet[0] = 0x02u;
+    packet[1] = 0x01u;
+    put_le16(packet + 3u, EXPOSE_QMI_NAS_GET_SERVING_SYSTEM);
+    *length = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    return append_tlv(packet, capacity, length, 0x02u, success,
+        (uint16_t)sizeof(success));
+}
+
+static int nas_terminal_matrix_expected(
+        enum expose_qmi_nas_terminal_phase phase,
+        enum expose_qmi_nas_terminal_outcome outcome,
+        unsigned int attempts, unsigned int observation,
+        unsigned int legacy_registration_one) {
+    if (phase == EXPOSE_QMI_NAS_TERMINAL_PHASE_SERVING &&
+            outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_SUCCESS)
+        return attempts >= 1u && attempts <= 7u && observation == 0u &&
+            legacy_registration_one <= 1u;
+    if (observation != 1u || legacy_registration_one != 0u) return 0;
+    if (phase == EXPOSE_QMI_NAS_TERMINAL_PHASE_OPEN)
+        return outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_LOOKUP_FAILED &&
+            attempts == 0u;
+    if (phase == EXPOSE_QMI_NAS_TERMINAL_PHASE_BIND)
+        return attempts == 0u &&
+            (outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TRANSPORT_FAILED ||
+             outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_1 ||
+             outcome ==
+                EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_MINUS_1);
+    if (phase != EXPOSE_QMI_NAS_TERMINAL_PHASE_SERVING || attempts < 1u ||
+            attempts > 7u)
+        return 0;
+    return outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TRANSPORT_FAILED ||
+        outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_1 ||
+        outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_MINUS_1 ||
+        outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MISSING ||
+        outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_DUPLICATE ||
+        outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED ||
+        outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_ENUM_INVALID;
+}
+
+static int test_nas_terminal_observation(void) {
+    static const struct {
+        enum expose_qmi_nas_terminal_phase value;
+        const char *name;
+    } phases[] = {
+        { EXPOSE_QMI_NAS_TERMINAL_PHASE_OPEN, "open" },
+        { EXPOSE_QMI_NAS_TERMINAL_PHASE_BIND, "bind" },
+        { EXPOSE_QMI_NAS_TERMINAL_PHASE_SERVING, "serving" },
+    };
+    static const struct {
+        enum expose_qmi_nas_terminal_outcome value;
+        const char *name;
+    } outcomes[] = {
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_SUCCESS, "success" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_LOOKUP_FAILED, "lookup-failed" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TRANSPORT_FAILED,
+          "transport-failed" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_1,
+          "response-status-1" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_MINUS_1,
+          "response-status-minus-1" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MISSING, "tlv-missing" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_DUPLICATE, "tlv-duplicate" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED, "tlv-malformed" },
+        { EXPOSE_QMI_NAS_TERMINAL_OUTCOME_ENUM_INVALID, "enum-invalid" },
+    };
+    uint8_t packet[128];
+    uint8_t serving[8] = { 0u, 1u, 1u, 0u, 0u, 0u, 0u, 0u };
+    size_t packet_length;
+    size_t index;
+    unsigned int attempts;
+    unsigned int observation;
+    unsigned int legacy;
+    int phase;
+    int outcome;
+    struct expose_qmi_nas_terminal_observation terminal;
+
+    for (index = 0; index < sizeof(phases) / sizeof(phases[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_terminal_phase_name(phases[index].value),
+            phases[index].name) == 0);
+    CHECK(expose_qmi_nas_terminal_phase_name(
+        (enum expose_qmi_nas_terminal_phase)-1) == NULL);
+    CHECK(expose_qmi_nas_terminal_phase_name(
+        (enum expose_qmi_nas_terminal_phase)3) == NULL);
+    for (index = 0; index < sizeof(outcomes) / sizeof(outcomes[0]); index++)
+        CHECK(strcmp(expose_qmi_nas_terminal_outcome_name(
+            outcomes[index].value), outcomes[index].name) == 0);
+    CHECK(expose_qmi_nas_terminal_outcome_name(
+        (enum expose_qmi_nas_terminal_outcome)-1) == NULL);
+    CHECK(expose_qmi_nas_terminal_outcome_name(
+        (enum expose_qmi_nas_terminal_outcome)9) == NULL);
+
+    CHECK(!expose_qmi_nas_terminal_observation_valid(NULL));
+    for (phase = 0; phase <= 3; phase++) {
+        for (outcome = 0; outcome <= 9; outcome++) {
+            for (attempts = 0u; attempts <= 8u; attempts++) {
+                for (observation = 0u; observation <= 2u; observation++) {
+                    for (legacy = 0u; legacy <= 2u; legacy++) {
+                        int expected;
+
+                        terminal.phase =
+                            (enum expose_qmi_nas_terminal_phase)phase;
+                        terminal.outcome =
+                            (enum expose_qmi_nas_terminal_outcome)outcome;
+                        terminal.attempts = attempts;
+                        terminal.nas_serving_observation = observation;
+                        terminal.nas_legacy_registration_one = legacy;
+                        expected = nas_terminal_matrix_expected(
+                            terminal.phase, terminal.outcome, attempts,
+                            observation, legacy);
+                        CHECK(!!expose_qmi_nas_terminal_observation_valid(
+                            &terminal) == expected);
+                    }
+                }
+            }
+        }
+    }
+
+    for (index = 0u; index <= 4u; index++) {
+        CHECK(begin_nas_serving_response(packet, sizeof(packet),
+            &packet_length) == 0);
+        serving[0] = (uint8_t)index;
+        serving[4] = 0u;
+        CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+            serving, 5u) == 0);
+        CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+            packet_length, 0, (unsigned int)index + 1u, &terminal) == 0);
+        CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) ==
+            (int)index);
+        CHECK(terminal.phase == EXPOSE_QMI_NAS_TERMINAL_PHASE_SERVING &&
+            terminal.outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_SUCCESS &&
+            terminal.attempts == (unsigned int)index + 1u &&
+            terminal.nas_serving_observation == 0u &&
+            terminal.nas_legacy_registration_one == (index == 1u) &&
+            expose_qmi_nas_terminal_observation_valid(&terminal));
+    }
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    serving[0] = 1u;
+    serving[4] = 2u;
+    serving[5] = 0x08u;
+    serving[6] = 0x0bu;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 7u) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 7u, &terminal) == 0);
+    CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) == 1);
+    CHECK(terminal.outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_SUCCESS &&
+        terminal.attempts == 7u && terminal.nas_serving_observation == 0u &&
+        terminal.nas_legacy_registration_one == 1u);
+
+    CHECK(expose_qmi_nas_terminal_from_serving_response(NULL, 0u, 1, 1u,
+        &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_1 &&
+        expose_qmi_nas_terminal_observation_valid(&terminal));
+    CHECK(expose_qmi_nas_terminal_from_serving_response(NULL, 0u, -1, 7u,
+        &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_MINUS_1 &&
+        expose_qmi_nas_terminal_observation_valid(&terminal));
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 1u, &terminal) == 0);
+    CHECK(terminal.outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MISSING);
+    CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) == -1);
+
+    serving[0] = 1u;
+    serving[4] = 0u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 5u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 5u) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 2u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_DUPLICATE);
+    CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) == 1);
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 4u) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 3u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    serving[4] = 1u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 5u) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 4u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+    CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) == 1);
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    serving[4] = 0u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 6u) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 5u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+    CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) == 1);
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    serving[0] = 5u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 5u) == 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 6u, &terminal) == 0);
+    CHECK(terminal.outcome == EXPOSE_QMI_NAS_TERMINAL_OUTCOME_ENUM_INVALID);
+    CHECK(expose_qmi_nas_legacy_registration(packet, packet_length) == 5);
+
+    packet[5]++;
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 6u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+    packet[5]--;
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length - 1u, 0, 6u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+    packet[3] = 0x25u;
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 6u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+
+    CHECK(begin_nas_serving_response(packet, sizeof(packet),
+        &packet_length) == 0);
+    serving[0] = 1u;
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        serving, 5u) == 0);
+    packet[10] = 1u;
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 7u, &terminal) == 0);
+    CHECK(terminal.outcome ==
+        EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED);
+
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 2, 1u, &terminal) != 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 0u, &terminal) != 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 8u, &terminal) != 0);
+    CHECK(expose_qmi_nas_terminal_from_serving_response(packet,
+        packet_length, 0, 1u, NULL) != 0);
+    return 0;
+}
+
 static int begin_status_indication(uint8_t *packet, size_t capacity,
         size_t *length, uint8_t status, uint8_t reconfiguration_required) {
     const uint8_t value[] = { status, reconfiguration_required };
@@ -909,9 +1175,9 @@ static int test_final_observation_prerequisite_contract(void) {
         FINAL_CASE(post_general_wds_ok,
             EXPOSE_QMI_WDS_FINAL_CHECK_POST_GENERAL_WDS,
             "post-general-wds"),
-        FINAL_CASE(post_nas_observation_ok,
-            EXPOSE_QMI_WDS_FINAL_CHECK_POST_NAS_OBSERVATION,
-            "post-nas-observation"),
+        FINAL_CASE(post_nas_health_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_POST_NAS_HEALTH,
+            "post-nas-health"),
         FINAL_CASE(entry_imsa_fd_ok,
             EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_FD,
             "entry-imsa-fd"),
@@ -1398,6 +1664,7 @@ static int test_ipv4_settings(void) {
 }
 
 int main(void) {
+    CHECK(test_nas_terminal_observation() == 0);
     CHECK(test_start_network() == 0);
     CHECK(test_status() == 0);
     CHECK(test_status_indication() == 0);

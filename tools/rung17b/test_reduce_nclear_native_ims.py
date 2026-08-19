@@ -175,7 +175,7 @@ EXPECTED_FAILED_CHECKS = (
     "pre-window-dfs-socket-prepare",
     "pre-window-dfs-socket-query",
     "post-general-wds",
-    "post-nas-observation",
+    "post-nas-health",
     "entry-imsa-fd",
     "entry-ims-wds-fd",
     "entry-imsa-transaction-not-63",
@@ -196,6 +196,35 @@ QMI_CELLULAR_DONE = (
     b"dpm=0 wda=0 ipa=0 ipa_filter=0 syshealth=0 dms=0 nas=0 wds=0 "
     b"ui_config=0 ui_proof=0"
 )
+
+
+def legacy_nas_terminal(
+    *,
+    phase: str = "serving",
+    outcome: str = "success",
+    attempts: int = 7,
+    nas_serving_observation: int = 0,
+    nas_legacy_registration_one: int = 0,
+) -> bytes:
+    return (
+        f"legacy_nas_terminal phase={phase} outcome={outcome} "
+        f"attempts={attempts} "
+        f"nas_serving_observation={nas_serving_observation} "
+        f"nas_legacy_registration_one={nas_legacy_registration_one}"
+    ).encode("ascii")
+
+
+def fixed_qmi_cellular_done(nas_legacy_registration_one: int = 0) -> bytes:
+    return (
+        b"qmi_cellular_done pdc_primary=0 pdc_secondary=0 pdc_qms=0 "
+        b"time_sync=0 voice_global=0 voice_primary=0 voice_secondary=0 "
+        b"nas_primary=0 nas_secondary=0 wds_primary=0 wds_secondary=0 "
+        b"dsd_primary=0 dsd_secondary=0 uim_primary=0 uim=0 provisioning=0 "
+        b"dpm=0 wda=0 ipa=0 ipa_filter=0 syshealth=0 dms=0 "
+        b"nas_serving_observation=0 nas_legacy_registration_one="
+        + str(nas_legacy_registration_one).encode("ascii")
+        + b" wds=0 ui_config=0 ui_proof=0"
+    )
 
 
 def nas_result(
@@ -283,7 +312,9 @@ def nas_projection_prefix(
 
 
 def fixed_window_lines(
-    strategy: str, ready_slots: frozenset[int] = frozenset()
+    strategy: str,
+    ready_slots: frozenset[int] = frozenset(),
+    nas_legacy_registration_one: int = 0,
 ) -> list[bytes]:
     if strategy not in {PAIRED_STRATEGY, QUIET_STRATEGY}:
         raise AssertionError("test strategy is not closed")
@@ -292,6 +323,12 @@ def fixed_window_lines(
     lines.extend(
         f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1 registration_present=1".encode()
         for attempt in range(60)
+    )
+    lines.append(
+        legacy_nas_terminal(
+            attempts=7,
+            nas_legacy_registration_one=nas_legacy_registration_one,
+        )
     )
     lines.append(
         (
@@ -361,7 +398,7 @@ def fixed_window_lines(
             "final_age_3s_bucket=absent"
         ).encode()
     )
-    lines.append(QMI_CELLULAR_DONE)
+    lines.append(fixed_qmi_cellular_done(nas_legacy_registration_one))
     lines.append(
         (
             "qmi_call_done imss_primary=0 imss_secondary=0 imss_rebind=0 "
@@ -381,9 +418,15 @@ def fixed_window_lines(
 
 
 def fixed_window_stream(
-    strategy: str, ready_slots: frozenset[int] = frozenset()
+    strategy: str,
+    ready_slots: frozenset[int] = frozenset(),
+    nas_legacy_registration_one: int = 0,
 ) -> bytes:
-    return b"\n".join(fixed_window_lines(strategy, ready_slots)) + b"\n"
+    return b"\n".join(
+        fixed_window_lines(
+            strategy, ready_slots, nas_legacy_registration_one
+        )
+    ) + b"\n"
 
 
 def fixed_window_prefix_before(strategy: str, marker: bytes) -> list[bytes]:
@@ -1735,7 +1778,10 @@ class NativeImsReducerTest(unittest.TestCase):
             PAIRED_STRATEGY,
         )
         quiet = reduced_fixed(
-            fixed_window_stream(QUIET_STRATEGY), QUIET_STRATEGY
+            fixed_window_stream(
+                QUIET_STRATEGY, nas_legacy_registration_one=1
+            ),
+            QUIET_STRATEGY,
         )
         for result in (paired, quiet):
             self.assertNotIn("imsa_ready", result)
@@ -1754,6 +1800,8 @@ class NativeImsReducerTest(unittest.TestCase):
             self.assertEqual(result["dfs_socket_query_batches"], 0)
             self.assertEqual(result["voice_dial_records"], 0)
             self.assertEqual(result["voice_dial_disabled_records"], 0)
+            self.assertEqual(result["legacy_nas_terminal"], 1)
+            self.assertEqual(result["nas_serving_observation_success"], 1)
             self.assertEqual(result["qmi_cellular_done"], 1)
             self.assertEqual(result["qmi_call_done"], 1)
             self.assertEqual(result["payload_done"], 1)
@@ -1766,6 +1814,7 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(paired["imsa_final_transaction_delta"], 32)
         self.assertEqual(paired["imsa_registration_samples"], 16)
         self.assertEqual(paired["imsa_voice_samples"], 16)
+        self.assertEqual(paired["nas_legacy_registration_one"], 0)
         self.assertEqual(quiet["imsa_final_paired_strategy"], 0)
         self.assertEqual(quiet["imsa_final_quiet_strategy"], 1)
         self.assertEqual(quiet["imsa_final_registration_requests"], 0)
@@ -1775,6 +1824,647 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(quiet["imsa_final_transaction_delta"], 0)
         self.assertEqual(quiet["imsa_registration_samples"], 0)
         self.assertEqual(quiet["imsa_voice_samples"], 0)
+        self.assertEqual(quiet["nas_legacy_registration_one"], 1)
+
+    def test_v16_legacy_nas_terminal_matrix_is_exhaustive(self) -> None:
+        phases = ("open", "bind", "serving")
+        outcomes = (
+            "success",
+            "lookup-failed",
+            "transport-failed",
+            "response-status-1",
+            "response-status-minus-1",
+            "tlv-missing",
+            "tlv-duplicate",
+            "tlv-malformed",
+            "enum-invalid",
+        )
+
+        def producer_valid(
+            phase: str,
+            outcome: str,
+            attempts: int,
+            observation: int,
+            registration_one: int,
+        ) -> bool:
+            if outcome == "success":
+                return (
+                    phase == "serving"
+                    and 1 <= attempts <= 7
+                    and observation == 0
+                    and registration_one in {0, 1}
+                )
+            if observation != 1 or registration_one != 0:
+                return False
+            if phase == "open":
+                return outcome == "lookup-failed" and attempts == 0
+            if phase == "bind":
+                return outcome in {
+                    "transport-failed",
+                    "response-status-1",
+                    "response-status-minus-1",
+                } and attempts == 0
+            return phase == "serving" and outcome in {
+                "transport-failed",
+                "response-status-1",
+                "response-status-minus-1",
+                "tlv-missing",
+                "tlv-duplicate",
+                "tlv-malformed",
+                "enum-invalid",
+            } and 1 <= attempts <= 7
+
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            entry_prefix = fixed_window_prefix_before(
+                strategy, b"ims_final_observation phase=entry "
+            )
+            terminal_index = next(
+                index
+                for index, line in enumerate(entry_prefix)
+                if line.startswith(b"legacy_nas_terminal ")
+            )
+            health_invalid = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="post-nas-health",
+            )
+            for phase in phases:
+                for outcome in outcomes:
+                    for attempts in range(8):
+                        for observation in (0, 1):
+                            for registration_one in (0, 1):
+                                marker = legacy_nas_terminal(
+                                    phase=phase,
+                                    outcome=outcome,
+                                    attempts=attempts,
+                                    nas_serving_observation=observation,
+                                    nas_legacy_registration_one=registration_one,
+                                )
+                                valid = producer_valid(
+                                    phase,
+                                    outcome,
+                                    attempts,
+                                    observation,
+                                    registration_one,
+                                )
+                                with self.subTest(
+                                    strategy=strategy,
+                                    phase=phase,
+                                    outcome=outcome,
+                                    attempts=attempts,
+                                    observation=observation,
+                                    registration_one=registration_one,
+                                ):
+                                    if valid and outcome == "success":
+                                        lines = fixed_window_lines(
+                                            strategy,
+                                            nas_legacy_registration_one=
+                                                registration_one,
+                                        )
+                                        index = next(
+                                            i
+                                            for i, line in enumerate(lines)
+                                            if line.startswith(
+                                                b"legacy_nas_terminal "
+                                            )
+                                        )
+                                        lines[index] = marker
+                                        result = reduced_fixed(
+                                            b"\n".join(lines) + b"\n",
+                                            strategy,
+                                        )
+                                        self.assertEqual(
+                                            result[
+                                                "nas_legacy_registration_one"
+                                            ],
+                                            registration_one,
+                                        )
+                                        continue
+                                    lines = list(entry_prefix)
+                                    lines[terminal_index] = marker
+                                    source = BytesIO(
+                                        b"\n".join((*lines, health_invalid))
+                                        + b"\n"
+                                    )
+                                    if valid:
+                                        with self.assertRaises(
+                                            FinalObservationError
+                                        ) as raised:
+                                            reduce_stream(
+                                                source,
+                                                FINAL_EXPERIMENT,
+                                                strategy,
+                                            )
+                                        self.assertTrue(
+                                            raised.exception.detail.endswith(
+                                                " post_nas_failure_phase="
+                                                f"{phase} "
+                                                "post_nas_failure_outcome="
+                                                f"{outcome} "
+                                                f"post_nas_attempts={attempts}"
+                                            )
+                                        )
+                                    else:
+                                        with self.assertRaises(ReduceError):
+                                            reduce_stream(
+                                                source,
+                                                FINAL_EXPERIMENT,
+                                                strategy,
+                                            )
+
+    def test_v16_legacy_nas_terminal_once_position_and_health_join(self) -> None:
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            pristine = fixed_window_lines(strategy)
+            terminal_index = next(
+                index
+                for index, line in enumerate(pristine)
+                if line.startswith(b"legacy_nas_terminal ")
+            )
+            entry_index = next(
+                index
+                for index, line in enumerate(pristine)
+                if line.startswith(b"ims_final_observation phase=entry ")
+            )
+            self.assertEqual(terminal_index + 1, entry_index)
+            old_qmi = list(pristine)
+            old_qmi[old_qmi.index(fixed_qmi_cellular_done())] = QMI_CELLULAR_DONE
+            mutations = {
+                "absent": pristine[:terminal_index] + pristine[terminal_index + 1 :],
+                "duplicate": pristine[:entry_index] + [
+                    pristine[terminal_index]
+                ] + pristine[entry_index:],
+                "after-entry": (
+                    pristine[:terminal_index]
+                    + pristine[terminal_index + 1 : entry_index + 1]
+                    + [pristine[terminal_index]]
+                    + pristine[entry_index + 1 :]
+                ),
+                "prefixed": pristine[:terminal_index]
+                + [b"private " + pristine[terminal_index]]
+                + pristine[terminal_index + 1 :],
+                "noncanonical-attempt": pristine[:terminal_index]
+                + [
+                    pristine[terminal_index].replace(
+                        b"attempts=7", b"attempts=07"
+                    )
+                ]
+                + pristine[terminal_index + 1 :],
+                "old-fixed-qmi-done": old_qmi,
+            }
+            for name, lines in mutations.items():
+                with self.subTest(strategy=strategy, mutation=name):
+                    with self.assertRaises(ReduceError):
+                        reduce_stream(
+                            BytesIO(b"\n".join(lines) + b"\n"),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                        )
+
+            mismatched_done = fixed_window_stream(
+                strategy, nas_legacy_registration_one=1
+            ).replace(
+                b"nas_legacy_registration_one=1 wds=0",
+                b"nas_legacy_registration_one=0 wds=0",
+                1,
+            )
+            with self.assertRaises(ReduceError) as mismatch:
+                reduce_stream(
+                    BytesIO(mismatched_done), FINAL_EXPERIMENT, strategy
+                )
+            self.assertEqual(
+                mismatch.exception.code, ErrorCode.CELLULAR_DONE_SHAPE
+            )
+
+    def test_v16_legacy_nas_terminal_joins_reachable_partial_prefixes(self) -> None:
+        partial_prefixes = (
+            (BEGIN_MODE + PASSIVE_CONNECTION).splitlines(),
+            (
+                BEGIN_MODE
+                + PASSIVE_CONNECTION
+                + SOLE_SETTINGS_DEFERRED
+            ).splitlines(),
+        )
+        terminals = (
+            legacy_nas_terminal(),
+            legacy_nas_terminal(
+                phase="serving",
+                outcome="tlv-malformed",
+                attempts=7,
+                nas_serving_observation=1,
+            ),
+        )
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            for partial, terminal in zip(partial_prefixes, terminals):
+                prefix = inject_nas_trace(list(partial))
+                invalid = fixed_invalid_marker(
+                    strategy,
+                    -1,
+                    "entry",
+                    "prerequisite",
+                    0,
+                    0,
+                    0,
+                    0,
+                    failed_check="bootstrap-init-syshealth",
+                    ims_wds_next_transaction=7,
+                )
+                with self.subTest(strategy=strategy, partial=partial[-1]):
+                    with self.assertRaises(FinalObservationError) as raised:
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join((*prefix, terminal, invalid))
+                                + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertNotIn("post_nas_", raised.exception.detail)
+
+        deferred = (
+            BEGIN_MODE + PASSIVE_CONNECTION + SOLE_SETTINGS_DEFERRED
+        ).splitlines()
+        moved_prefix_records = (
+            (
+                (BEGIN_MODE + PASSIVE_CONNECTION).splitlines(),
+                SOLE_SETTINGS_DEFERRED.rstrip(b"\n"),
+            ),
+            (deferred, SOLE_OWNER_READY.rstrip(b"\n")),
+            (
+                [*deferred, SOLE_OWNER_READY.rstrip(b"\n")],
+                b"wds_policy result=ready mux=2 family=ipv6 "
+                b"dormancy_bytes=18 fd=33",
+            ),
+            (
+                fixed_window_prefix_before(
+                    PAIRED_STRATEGY,
+                    b"bootstrap domain=dfs-policy-endpoint ",
+                ),
+                b"bootstrap domain=dfs-policy-endpoint message=0x0021 "
+                b"status=0 qmi_error=0 bytes=14",
+            ),
+            (
+                fixed_window_prefix_before(
+                    PAIRED_STRATEGY,
+                    b"bootstrap domain=dfs-policy-enable ",
+                ),
+                b"bootstrap domain=dfs-policy-enable message=0x002b "
+                b"status=0 qmi_error=0 bytes=14",
+            ),
+            (
+                SOLE_THROUGH_DFS.splitlines(),
+                SOLE_POST_DFS_SETTINGS.rstrip(b"\n"),
+            ),
+            (
+                [
+                    *SOLE_THROUGH_POST_DFS.splitlines(),
+                    b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                    b"registration=1 technology=1 registration_present=1",
+                ],
+                b"dfs_socket_query index=0 modem_items=32 "
+                b"native_matches=0 result=replied",
+            ),
+        )
+        invalid = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            -1,
+            "entry",
+            "prerequisite",
+            0,
+            0,
+            0,
+            0,
+            failed_check="bootstrap-init-syshealth",
+            ims_wds_next_transaction=7,
+        )
+        for prefix, moved in moved_prefix_records:
+            with self.subTest(moved=moved):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(
+                            b"\n".join(
+                                (*prefix, legacy_nas_terminal(), moved, invalid)
+                            )
+                            + b"\n"
+                        ),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.LEGACY_NAS_TERMINAL_ORDER,
+                )
+
+        entry_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"ims_final_observation phase=entry "
+        )
+        continuity = fixed_continuity_marker(-1, "entry", "absent")
+        continuity_invalid = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            -1,
+            "entry",
+            "wds-continuity",
+            0,
+            0,
+            0,
+            0,
+            final_age_3s_bucket="absent",
+        )
+        with self.assertRaises(ContinuityError):
+            reduce_stream(
+                BytesIO(
+                    b"\n".join(
+                        (*entry_prefix, continuity, continuity_invalid)
+                    )
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        mutated = [*entry_prefix]
+        terminal_index = next(
+            index
+            for index, line in enumerate(mutated)
+            if line.startswith(b"legacy_nas_terminal ")
+        )
+        mutated.insert(
+            terminal_index + 1,
+            b"voice_dial target=private digits=1 status=0 qmi_error=0 "
+            b"call_id_present=1",
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join((*mutated, continuity, continuity_invalid))
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.LEGACY_NAS_TERMINAL_ORDER
+        )
+
+    def test_v16_legacy_nas_cardinality_is_partitioned_at_data_dms(self) -> None:
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            before_dms = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="bootstrap-init-syshealth",
+                ims_wds_next_transaction=0,
+            )
+            for terminal in ((), (legacy_nas_terminal(),)):
+                with self.subTest(
+                    strategy=strategy,
+                    failed_check="bootstrap-init-syshealth",
+                    terminal_count=len(terminal),
+                ):
+                    with self.assertRaises(FinalObservationError):
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join(
+                                    (*BEGIN_MODE.splitlines(), *terminal, before_dms)
+                                )
+                                + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                        )
+
+            at_dms = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="uim-data-plane-dms",
+                ims_wds_next_transaction=0,
+            )
+            with self.assertRaises(FinalObservationError):
+                reduce_stream(
+                    BytesIO(BEGIN_MODE + at_dms + b"\n"),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+            with self.assertRaises(ReduceError) as present_at_dms:
+                reduce_stream(
+                    BytesIO(
+                        b"\n".join(
+                            (
+                                *BEGIN_MODE.splitlines(),
+                                legacy_nas_terminal(),
+                                at_dms,
+                            )
+                        )
+                        + b"\n"
+                    ),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+            self.assertEqual(
+                present_at_dms.exception.code,
+                ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
+            )
+
+            after_dms = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="ims-owner-dfs-wds",
+                ims_wds_next_transaction=7,
+            )
+            with self.assertRaises(ReduceError) as absent_after_dms:
+                reduce_stream(
+                    BytesIO(BEGIN_MODE + after_dms + b"\n"),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+            self.assertEqual(
+                absent_after_dms.exception.code,
+                ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
+            )
+            with self.assertRaises(FinalObservationError):
+                reduce_stream(
+                    BytesIO(
+                        b"\n".join(
+                            (
+                                *BEGIN_MODE.splitlines(),
+                                legacy_nas_terminal(),
+                                after_dms,
+                            )
+                        )
+                        + b"\n"
+                    ),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+
+    def test_v16_absent_legacy_nas_is_rejected_at_every_final_boundary(self) -> None:
+        boundaries = (
+            (-1, "entry", b"ims_final_observation phase=entry ", 0, 0),
+            (5, "slot-start", b"slot=5 boundary=slot-start", 5, 10),
+            (
+                5,
+                "slot-post-subslots",
+                b"slot=5 boundary=slot-post-subslots",
+                5,
+                11,
+            ),
+            (
+                16,
+                "window-end",
+                b"ims_final_observation phase=terminal ",
+                16,
+                32,
+            ),
+        )
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            paired = strategy == PAIRED_STRATEGY
+            for slot, boundary, anchor, slots, drains in boundaries:
+                prefix = [
+                    line
+                    for line in fixed_window_prefix_before(strategy, anchor)
+                    if not line.startswith(b"legacy_nas_terminal ")
+                ]
+                requests = (
+                    slot + 1
+                    if paired and boundary == "slot-post-subslots"
+                    else slot if paired and slot >= 0 else 0
+                )
+                continuity = fixed_continuity_marker(
+                    slot,
+                    boundary,
+                    "absent" if slot == -1 else (
+                        "16plus" if slot == 16 else "5"
+                    ),
+                )
+                age = "absent" if slot == -1 else (
+                    "16plus" if slot == 16 else "5"
+                )
+                invalid = fixed_invalid_marker(
+                    strategy,
+                    slot,
+                    boundary,
+                    "wds-continuity",
+                    slots,
+                    drains,
+                    requests,
+                    requests,
+                    final_age_3s_bucket=age,
+                )
+                with self.subTest(strategy=strategy, boundary=boundary):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join((*prefix, continuity, invalid))
+                                + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
+                    )
+
+    def test_v16_post_nas_failure_suffix_is_exact_and_not_borrowed(self) -> None:
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            prefix = fixed_window_prefix_before(
+                strategy, b"ims_final_observation phase=entry "
+            )
+            index = next(
+                i
+                for i, line in enumerate(prefix)
+                if line.startswith(b"legacy_nas_terminal ")
+            )
+            prefix[index] = legacy_nas_terminal(
+                phase="bind",
+                outcome="transport-failed",
+                attempts=0,
+                nas_serving_observation=1,
+            )
+            earlier = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="post-general-wds",
+            )
+            with self.assertRaises(FinalObservationError) as raised:
+                reduce_stream(
+                    BytesIO(b"\n".join((*prefix, earlier)) + b"\n"),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+            self.assertNotIn("post_nas_", raised.exception.detail)
+
+            later = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="entry-imsa-fd",
+            )
+            with self.assertRaises(ReduceError) as rejected:
+                reduce_stream(
+                    BytesIO(b"\n".join((*prefix, later)) + b"\n"),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+            self.assertEqual(
+                rejected.exception.code,
+                ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
+            )
+
+            old_token = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="post-nas-health",
+            ).replace(b"post-nas-health", b"post-nas-observation")
+            with self.assertRaises(ReduceError) as rejected_old:
+                reduce_stream(
+                    BytesIO(b"\n".join((*prefix, old_token)) + b"\n"),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                )
+            self.assertEqual(
+                rejected_old.exception.code,
+                ErrorCode.IMSA_FINAL_INVALID_SHAPE,
+            )
 
     def test_v9_strategy_entry_slot_and_terminal_contracts_fail_closed(self) -> None:
         with self.assertRaises(ReduceError) as raised:
@@ -2278,11 +2968,35 @@ class NativeImsReducerTest(unittest.TestCase):
                 "pre-window-registration-nonzero": (nonzero_registration, 8),
             }
         )
+        post_nas_failure_prefix = [
+            (
+                legacy_nas_terminal(
+                    outcome="tlv-malformed",
+                    attempts=7,
+                    nas_serving_observation=1,
+                )
+                if line.startswith(b"legacy_nas_terminal ")
+                else line
+            )
+            for line in entry_prefix
+        ]
         for check in EXPECTED_FAILED_CHECKS[47:]:
             accepted[check] = (
-                entry_prefix,
+                post_nas_failure_prefix
+                if check == "post-nas-health"
+                else entry_prefix,
                 9 if check == "entry-ims-wds-transaction-not-8" else 8,
             )
+
+        data_dms_index = EXPECTED_FAILED_CHECKS.index("uim-data-plane-dms")
+        for check, (prefix, transaction) in tuple(accepted.items()):
+            if EXPECTED_FAILED_CHECKS.index(check) <= data_dms_index:
+                continue
+            if not any(
+                line.startswith(b"legacy_nas_terminal ") for line in prefix
+            ):
+                prefix = [*prefix, legacy_nas_terminal()]
+            accepted[check] = (prefix, transaction)
 
         self.assertEqual(len(accepted), 54)
         self.assertEqual(
@@ -2378,7 +3092,12 @@ class NativeImsReducerTest(unittest.TestCase):
                     )
                     with self.assertRaises(expected_error) as raised:
                         reduce_stream(
-                            BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                            BytesIO(
+                                b"\n".join(
+                                    (*prefix, legacy_nas_terminal(), marker)
+                                )
+                                + b"\n"
+                            ),
                             FINAL_EXPERIMENT,
                             PAIRED_STRATEGY,
                         )

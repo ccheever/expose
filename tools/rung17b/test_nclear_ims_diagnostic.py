@@ -969,7 +969,11 @@ int main(void) {
 
         main = source[source.index("int main(void)") :]
         wds = main.index("run_wds()")
-        nas = main.index("query_nas()", wds)
+        nas = main.index(
+            "query_nas(&nas_serving_observation,\n"
+            "        &nas_legacy_registration_one)",
+            wds,
+        )
         fixed_window = main.index("run_imsa_fixed_final_observation(", nas)
         call = main.index("run_public_test_call(", fixed_window)
         self.assertLess(wds, nas)
@@ -1195,7 +1199,8 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v15", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v16", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v15", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v14", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v13", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v12", text)
@@ -1212,17 +1217,61 @@ int main(void) {
             '"cellular_ui_publication": "disabled-diagnostic"',
             '"imsa_pre_window_contract": "60-valid-present-max0-v1"',
             '"ims_final_observation_prerequisite_classifier": "first-failing-v1"',
+            '"legacy_nas_health_contract":\n            '
+            '"terminal-serving-qmi-success-single-known-state-v1"',
+            '"legacy_nas_registration_role":\n            '
+            '"informational-closed-boolean-v1"',
+            '"legacy_nas_terminal_contract": "closed-v1"',
+            '"legacy_nas_max_attempts": 7',
+            '"legacy_nas_interval_ms": 8000',
+            '"legacy_nas_aux_queries_per_attempt": 3',
+            '"legacy_nas_auto_register_max_requests": 1',
+            '"legacy_nas_split_qmi_wire_delta": 0',
             '"pdc_qms_contract": "bootstrap-vs-call-admission-v1"',
             '"runner_child_status_contract": "closed-reducer-primary-v2"',
             '"cellular_ui_publication=disabled-diagnostic"',
             '"imsa_pre_window_contract=60-valid-present-max0-v1"',
             '"ims_final_observation_prerequisite_classifier=first-failing-v1"',
+            '"legacy_nas_health_contract='
+            'terminal-serving-qmi-success-single-known-state-v1"',
+            '"legacy_nas_registration_role='
+            'informational-closed-boolean-v1"',
+            '"legacy_nas_terminal_contract=closed-v1"',
+            '"legacy_nas_max_attempts=7"',
+            '"legacy_nas_interval_ms=8000"',
+            '"legacy_nas_aux_queries_per_attempt=3"',
+            '"legacy_nas_auto_register_max_requests=1"',
+            '"legacy_nas_split_qmi_wire_delta=0"',
             '"pdc_qms_contract=bootstrap-vs-call-admission-v1"',
             '"runner_child_status_contract=closed-reducer-primary-v2"',
         ):
             self.assertIn(contract, text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
+        self.assertIn(
+            '"legacy_nas_terminal", "nas_serving_observation_success",\n'
+            '    "nas_legacy_registration_one", "qmi_cellular_done"',
+            text,
+        )
+        self.assertIn(
+            '[ "$legacy_nas_terminal:$nas_serving_observation_success" = '
+            '"1:1" ]',
+            text,
+        )
+        self.assertIn(
+            '0) nas_legacy_registration_boolean=false', text
+        )
+        self.assertIn(
+            '1) nas_legacy_registration_boolean=true', text
+        )
+        self.assertIn(
+            'echo "nas_legacy_registration_one='
+            '$nas_legacy_registration_boolean"',
+            text,
+        )
+        self.assertNotIn(
+            "schema=nclear-rung17b-ims-diagnostic-result-v6", text
+        )
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
         self.assertIn(
             "schema=nclear-rung17b-ims-diagnostic-failure-v4", text
@@ -1286,7 +1335,7 @@ int main(void) {
         )
         ignore_signals = text.index("trap '' INT TERM HUP", final_proof)
         result_write = text.index(
-            'schema=nclear-rung17b-ims-diagnostic-result-v6', final_proof
+            'schema=nclear-rung17b-ims-diagnostic-result-v7', final_proof
         )
         final_fsync = text.index(
             'fsync_paths "$RUN_ROOT/runs" "$RUN_ROOT"', result_write
@@ -2798,6 +2847,108 @@ cleanup
                 self.assertFalse(runtime(payload))
                 self.assertFalse(publisher(payload))
 
+        post_base = base.replace(
+            b"failed_check=bootstrap-init-nas-primary",
+            b"failed_check=post-nas-health",
+        )
+        valid_post_nas = [
+            ("open", "lookup-failed", 0),
+            *(
+                ("bind", outcome, 0)
+                for outcome in (
+                    "transport-failed",
+                    "response-status-1",
+                    "response-status-minus-1",
+                )
+            ),
+            *(
+                ("serving", outcome, attempts)
+                for outcome in (
+                    "transport-failed",
+                    "response-status-1",
+                    "response-status-minus-1",
+                    "tlv-missing",
+                    "tlv-duplicate",
+                    "tlv-malformed",
+                    "enum-invalid",
+                )
+                for attempts in range(1, 8)
+            ),
+        ]
+        for phase, outcome, attempts in valid_post_nas:
+            payload = (
+                post_base
+                + f" post_nas_failure_phase={phase} ".encode("ascii")
+                + f"post_nas_failure_outcome={outcome} ".encode("ascii")
+                + f"post_nas_attempts={attempts}\n".encode("ascii")
+            )
+            with self.subTest(
+                post_nas_phase=phase,
+                post_nas_outcome=outcome,
+                post_nas_attempts=attempts,
+            ):
+                self.assertTrue(runtime(payload))
+                self.assertTrue(publisher(payload))
+
+        post_valid = (
+            post_base
+            + b" post_nas_failure_phase=open "
+            b"post_nas_failure_outcome=lookup-failed post_nas_attempts=0\n"
+        )
+        invalid_post_nas = (
+            post_base + b"\n",
+            post_base
+            + b" post_nas_failure_phase=open "
+            b"post_nas_failure_outcome=lookup-failed\n",
+            post_base
+            + b" post_nas_failure_outcome=lookup-failed "
+            b"post_nas_failure_phase=open post_nas_attempts=0\n",
+            post_base
+            + b" post_nas_failure_phase=open "
+            b"post_nas_failure_outcome=transport-failed post_nas_attempts=0\n",
+            post_base
+            + b" post_nas_failure_phase=bind "
+            b"post_nas_failure_outcome=tlv-missing post_nas_attempts=0\n",
+            post_base
+            + b" post_nas_failure_phase=serving "
+            b"post_nas_failure_outcome=tlv-missing post_nas_attempts=0\n",
+            post_base
+            + b" post_nas_failure_phase=serving "
+            b"post_nas_failure_outcome=success post_nas_attempts=1\n",
+            post_base
+            + b" post_nas_failure_phase=serving "
+            b"post_nas_failure_outcome=enum-invalid post_nas_attempts=8\n",
+            post_base
+            + b" post_nas_failure_phase=serving "
+            b"post_nas_failure_outcome=enum-invalid post_nas_attempts=01\n",
+            post_valid.rstrip(b"\n") + b" raw=1\n",
+            post_valid.rstrip(b"\n")
+            + b" post_nas_failure_outcome=lookup-failed\n",
+            base
+            + b" post_nas_failure_phase=open "
+            b"post_nas_failure_outcome=lookup-failed post_nas_attempts=0\n",
+            post_base
+            + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed "
+            b"post_nas_failure_phase=open "
+            b"post_nas_failure_outcome=lookup-failed post_nas_attempts=0\n",
+            post_base.replace(
+                b"failed_check=post-nas-health",
+                b"failed_check=post-nas-observation",
+            )
+            + b" post_nas_failure_phase=open "
+            b"post_nas_failure_outcome=lookup-failed post_nas_attempts=0\n",
+            post_base.replace(
+                b"failed_check=post-nas-health",
+                b"failed_check=post-nas-observation",
+            )
+            + b"\n",
+        )
+        for payload in invalid_post_nas:
+            with self.subTest(invalid_post_nas=payload[-120:]):
+                self.assertFalse(runtime(payload))
+                self.assertFalse(publisher(payload))
+
         unchanged_other_records = (
             b"native IMS diagnostic reduction failed code=io\n",
             b"native IMS diagnostic reduction failed code=io "
@@ -2877,7 +3028,7 @@ cleanup
             "ims_final_observation_max_lateness_ms=100",
             "paired-imsa-16x3s",
             "quiet-wds-rx-16x3s",
-            "the v11 IMS diagnostic forbids an unadmitted QMI trace patch",
+            "the v16 IMS diagnostic forbids an unadmitted QMI trace patch",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
@@ -3263,6 +3414,13 @@ cleanup
             original_admission = admission_path.read_bytes()
             admission_mutations = (
                 (
+                    "v15",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v15",
+                    ),
+                ),
+                (
                     "v14",
                     lambda document: document.__setitem__(
                         "schema",
@@ -3290,12 +3448,23 @@ cleanup
                         "nclear-rung17b-ims-diagnostic-admission-v11",
                     ),
                 ),
-                (
-                    "v10",
-                    lambda document: document.__setitem__(
-                        "schema",
-                        "nclear-rung17b-ims-diagnostic-admission-v10",
-                    ),
+                *(
+                    (
+                        "wrong-" + key,
+                        lambda document, key=key, value=value: document[
+                            "safety"
+                        ].__setitem__(key, value),
+                    )
+                    for key, value in (
+                        ("legacy_nas_health_contract", "any-query-success"),
+                        ("legacy_nas_registration_role", "health-gating"),
+                        ("legacy_nas_terminal_contract", "open"),
+                        ("legacy_nas_max_attempts", 6),
+                        ("legacy_nas_interval_ms", 7999),
+                        ("legacy_nas_aux_queries_per_attempt", 2),
+                        ("legacy_nas_auto_register_max_requests", 0),
+                        ("legacy_nas_split_qmi_wire_delta", 1),
+                    )
                 ),
                 (
                     "missing-wire-delta",

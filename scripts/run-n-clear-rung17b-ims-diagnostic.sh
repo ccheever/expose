@@ -39,9 +39,8 @@ ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
 EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
-# @ref LLP 0157#17b-phone-call — v15 binds the one-byte common QMI producer
-# repair and prerequisite/child-status evidence contracts in every launch,
-# failure receipt, reducer invocation, and result.
+# @ref LLP 0157#17b-phone-call — v16 binds the closed legacy-NAS health and
+# informational registration split in every admitted launch and result.
 EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v3"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
@@ -394,17 +393,53 @@ NAS_PRIMARY_FAILURE_SUFFIX = re.compile(
     rb"missing-argument|argument-too-long|invalid-data-format|invalid-argument|"
     rb"invalid-operation)))\n\Z"
 )
+POST_NAS_FAILED_CHECK = re.compile(
+    rb" failed_check=post-nas-health(?= |\n)"
+)
+OLD_POST_NAS_FAILED_CHECK = re.compile(
+    rb" failed_check=post-nas-observation(?= |\n)"
+)
+POST_NAS_FAILURE_FIELD = re.compile(rb" post_nas_[a-z0-9_]+=")
+POST_NAS_FAILURE_SUFFIX = re.compile(
+    rb" post_nas_failure_phase=(open|bind|serving) "
+    rb"post_nas_failure_outcome=(lookup-failed|transport-failed|"
+    rb"response-status-1|response-status-minus-1|tlv-missing|tlv-duplicate|"
+    rb"tlv-malformed|enum-invalid) post_nas_attempts=(0|[1-7])\n\Z"
+)
+
+def post_nas_failure_valid(match):
+    if match is None:
+        return False
+    phase, outcome, attempts = match.groups()
+    if phase == b"open":
+        return outcome == b"lookup-failed" and attempts == b"0"
+    if phase == b"bind":
+        return outcome in {
+            b"transport-failed", b"response-status-1",
+            b"response-status-minus-1",
+        } and attempts == b"0"
+    return outcome in {
+        b"transport-failed", b"response-status-1",
+        b"response-status-minus-1", b"tlv-missing", b"tlv-duplicate",
+        b"tlv-malformed", b"enum-invalid",
+    } and attempts != b"0"
 
 def closed_reducer_status(value):
     if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
         return False
+    if OLD_POST_NAS_FAILED_CHECK.search(value) is not None:
+        return False
     primary_checks = NAS_PRIMARY_FAILED_CHECK.findall(value)
     projection_fields = NAS_PRIMARY_FAILURE_FIELD.findall(value)
-    if not primary_checks:
-        return not projection_fields
-    return (
-        len(primary_checks) == 1
-        and projection_fields in (
+    post_checks = POST_NAS_FAILED_CHECK.findall(value)
+    post_fields = POST_NAS_FAILURE_FIELD.findall(value)
+    if primary_checks and post_checks:
+        return False
+    if primary_checks:
+        return (
+            len(primary_checks) == 1
+            and not post_fields
+            and projection_fields in (
             [
                 b" nas_primary_failure_phase=",
                 b" nas_primary_failure_outcome=",
@@ -421,8 +456,20 @@ def closed_reducer_status(value):
                 b" nas_primary_failure_qmi_error_detail=",
             ],
         )
-        and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
-    )
+            and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
+        )
+    if post_checks:
+        return (
+            len(post_checks) == 1
+            and not projection_fields
+            and post_fields == [
+                b" post_nas_failure_phase=",
+                b" post_nas_failure_outcome=",
+                b" post_nas_attempts=",
+            ]
+            and post_nas_failure_valid(POST_NAS_FAILURE_SUFFIX.search(value))
+        )
+    return not projection_fields and not post_fields
 
 def fail():
     raise RuntimeError
@@ -1006,7 +1053,7 @@ try:
             "experiment", "files", "host_reduction", "safety", "schema",
             "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v15":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v16":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
@@ -1071,6 +1118,16 @@ try:
         "ims_wds_bearer_age_bucket_cap": "24plus",
         "ims_wds_final_age_bucket_ms": 3000,
         "ims_wds_final_age_bucket_cap": "16plus",
+        "legacy_nas_health_contract":
+            "terminal-serving-qmi-success-single-known-state-v1",
+        "legacy_nas_registration_role":
+            "informational-closed-boolean-v1",
+        "legacy_nas_terminal_contract": "closed-v1",
+        "legacy_nas_max_attempts": 7,
+        "legacy_nas_interval_ms": 8000,
+        "legacy_nas_aux_queries_per_attempt": 3,
+        "legacy_nas_auto_register_max_requests": 1,
+        "legacy_nas_split_qmi_wire_delta": 0,
         "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
         "runner_child_status_contract": "closed-reducer-primary-v2",
         "target_credit": "none",
@@ -1219,17 +1276,53 @@ NAS_PRIMARY_FAILURE_SUFFIX = re.compile(
     rb"missing-argument|argument-too-long|invalid-data-format|invalid-argument|"
     rb"invalid-operation)))\n\Z"
 )
+POST_NAS_FAILED_CHECK = re.compile(
+    rb" failed_check=post-nas-health(?= |\n)"
+)
+OLD_POST_NAS_FAILED_CHECK = re.compile(
+    rb" failed_check=post-nas-observation(?= |\n)"
+)
+POST_NAS_FAILURE_FIELD = re.compile(rb" post_nas_[a-z0-9_]+=")
+POST_NAS_FAILURE_SUFFIX = re.compile(
+    rb" post_nas_failure_phase=(open|bind|serving) "
+    rb"post_nas_failure_outcome=(lookup-failed|transport-failed|"
+    rb"response-status-1|response-status-minus-1|tlv-missing|tlv-duplicate|"
+    rb"tlv-malformed|enum-invalid) post_nas_attempts=(0|[1-7])\n\Z"
+)
+
+def post_nas_failure_valid(match):
+    if match is None:
+        return False
+    phase, outcome, attempts = match.groups()
+    if phase == b"open":
+        return outcome == b"lookup-failed" and attempts == b"0"
+    if phase == b"bind":
+        return outcome in {
+            b"transport-failed", b"response-status-1",
+            b"response-status-minus-1",
+        } and attempts == b"0"
+    return outcome in {
+        b"transport-failed", b"response-status-1",
+        b"response-status-minus-1", b"tlv-missing", b"tlv-duplicate",
+        b"tlv-malformed", b"enum-invalid",
+    } and attempts != b"0"
 
 def closed_reducer_status(value):
     if CLOSED.fullmatch(value) is None:
         return False
+    if OLD_POST_NAS_FAILED_CHECK.search(value) is not None:
+        return False
     primary_checks = NAS_PRIMARY_FAILED_CHECK.findall(value)
     projection_fields = NAS_PRIMARY_FAILURE_FIELD.findall(value)
-    if not primary_checks:
-        return not projection_fields
-    return (
-        len(primary_checks) == 1
-        and projection_fields in (
+    post_checks = POST_NAS_FAILED_CHECK.findall(value)
+    post_fields = POST_NAS_FAILURE_FIELD.findall(value)
+    if primary_checks and post_checks:
+        return False
+    if primary_checks:
+        return (
+            len(primary_checks) == 1
+            and not post_fields
+            and projection_fields in (
             [
                 b" nas_primary_failure_phase=",
                 b" nas_primary_failure_outcome=",
@@ -1246,8 +1339,20 @@ def closed_reducer_status(value):
                 b" nas_primary_failure_qmi_error_detail=",
             ],
         )
-        and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
-    )
+            and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
+        )
+    if post_checks:
+        return (
+            len(post_checks) == 1
+            and not projection_fields
+            and post_fields == [
+                b" post_nas_failure_phase=",
+                b" post_nas_failure_outcome=",
+                b" post_nas_attempts=",
+            ]
+            and post_nas_failure_valid(POST_NAS_FAILURE_SUFFIX.search(value))
+        )
+    return not projection_fields and not post_fields
 
 def fields(value):
     return (
@@ -1371,7 +1476,9 @@ expected = (
     "ims_upstream_chain_success", "imsa_pre_gate_success",
     "dfs_socket_path_success",
     "diagnostic_call_path_disabled", "qmi_call_done",
-    "qmi_cellular_done", "payload_done", "payload_fail_fast",
+    "legacy_nas_terminal", "nas_serving_observation_success",
+    "nas_legacy_registration_one", "qmi_cellular_done", "payload_done",
+    "payload_fail_fast",
 )
 try:
     raw = open(sys.argv[1], "rb").read()
@@ -1516,6 +1623,14 @@ for identity_contract in \
         "ims_final_observation_prerequisite_classifier=first-failing-v1" \
         "imsa_pre_window_contract=60-valid-present-max0-v1" \
         "cellular_ui_publication=disabled-diagnostic" \
+        "legacy_nas_health_contract=terminal-serving-qmi-success-single-known-state-v1" \
+        "legacy_nas_registration_role=informational-closed-boolean-v1" \
+        "legacy_nas_terminal_contract=closed-v1" \
+        "legacy_nas_max_attempts=7" \
+        "legacy_nas_interval_ms=8000" \
+        "legacy_nas_aux_queries_per_attempt=3" \
+        "legacy_nas_auto_register_max_requests=1" \
+        "legacy_nas_split_qmi_wire_delta=0" \
         "pdc_qms_contract=bootstrap-vs-call-admission-v1" \
         "runner_child_status_contract=closed-reducer-primary-v2"; do
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
@@ -1722,6 +1837,17 @@ validate_summary || die "privacy-filtered summary schema changed"
 [ "$(summary_value payload_done)" = 1 ] || die "stage0 recipe did not complete"
 [ "$(summary_value payload_fail_fast)" = 0 ] || die "stage0 fail-fast marker was observed"
 
+legacy_nas_terminal="$(summary_value legacy_nas_terminal)"
+nas_serving_observation_success="$(summary_value nas_serving_observation_success)"
+nas_legacy_registration_one="$(summary_value nas_legacy_registration_one)"
+[ "$legacy_nas_terminal:$nas_serving_observation_success" = "1:1" ] ||
+    die "legacy NAS terminal health was not proved exactly once"
+case "$nas_legacy_registration_one" in
+    0) nas_legacy_registration_boolean=false ;;
+    1) nas_legacy_registration_boolean=true ;;
+    *) die "legacy NAS registration is outside its closed boolean domain" ;;
+esac
+
 settings_count="$(summary_value wds_policy_settings_success)"
 post_dfs_settings_count="$(summary_value ims_owner_post_dfs_settings_success)"
 status_request_count="$(summary_value ims_owner_connection_status_request_success)"
@@ -1793,7 +1919,7 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v6"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v7"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "strategy=$EXPECTED_STRATEGY"
@@ -1804,6 +1930,7 @@ trap '' INT TERM HUP
     echo "build_identity_sha256=$build_identity_sha"
     echo "runner_sha256=$runner_sha"
     echo "reducer_sha256=$reducer_sha"
+    echo "nas_legacy_registration_one=$nas_legacy_registration_boolean"
     echo "wds_policy_settings_success=$settings_count"
     echo "ims_owner_connection_status_request_success=$status_request_count"
     echo "ims_owner_connected_indication_success=$connected_indication_count"

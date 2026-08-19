@@ -1256,7 +1256,6 @@ static int run_ipa_filter_request(const char *phase, const char *hex) {
 
 static int parse_nas(const uint8_t *response, size_t length) {
     size_t offset = sizeof(struct qmi_header);
-    int registration = -1;
     while (offset + 3 <= length) {
         uint8_t type = response[offset++];
         uint16_t tlv_length = get_le16(response + offset);
@@ -1271,7 +1270,6 @@ static int parse_nas(const uint8_t *response, size_t length) {
             printf("nas_serving registration=%u cs_attached=%u ps_attached=%u selected_network=%u radio=%u radio_count=%u\n",
                 value[0], value[1], value[2], value[3], radio,
                 radio_count);
-            registration = value[0];
         } else if (type == 0x12 && tlv_length >= 4) {
             uint16_t mcc = get_le16(value);
             uint16_t mnc = get_le16(value + 2);
@@ -1293,7 +1291,7 @@ static int parse_nas(const uint8_t *response, size_t length) {
         }
         offset += tlv_length;
     }
-    return registration;
+    return expose_qmi_nas_legacy_registration(response, length);
 }
 
 static int parse_dms_mode(const uint8_t *response, size_t response_length,
@@ -5107,8 +5105,46 @@ static void query_nas_observations(struct qmi_client *client, int attempt) {
     }
 }
 
-static int query_nas(void) {
+static int emit_legacy_nas_terminal(
+        const struct expose_qmi_nas_terminal_observation *terminal,
+        unsigned int *nas_serving_observation,
+        unsigned int *nas_legacy_registration_one, int legacy_result) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    const char *phase;
+    const char *outcome;
+#endif
+
+    if (nas_serving_observation == NULL ||
+            nas_legacy_registration_one == NULL ||
+            !expose_qmi_nas_terminal_observation_valid(terminal))
+        return 1;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    phase = expose_qmi_nas_terminal_phase_name(terminal->phase);
+    outcome = expose_qmi_nas_terminal_outcome_name(terminal->outcome);
+    if (phase == NULL || outcome == NULL) return 1;
+#endif
+    *nas_serving_observation = terminal->nas_serving_observation;
+    *nas_legacy_registration_one =
+        terminal->nas_legacy_registration_one;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    printf("legacy_nas_terminal phase=%s outcome=%s attempts=%u nas_serving_observation=%u nas_legacy_registration_one=%u\n",
+        phase, outcome, terminal->attempts,
+        terminal->nas_serving_observation,
+        terminal->nas_legacy_registration_one);
+#endif
+    return legacy_result;
+}
+
+static int query_nas(unsigned int *nas_serving_observation,
+        unsigned int *nas_legacy_registration_one) {
     struct qmi_client client;
+    struct expose_qmi_nas_terminal_observation terminal = {
+        .phase = EXPOSE_QMI_NAS_TERMINAL_PHASE_OPEN,
+        .outcome = EXPOSE_QMI_NAS_TERMINAL_OUTCOME_LOOKUP_FAILED,
+        .attempts = 0u,
+        .nas_serving_observation = 1u,
+        .nas_legacy_registration_one = 0u,
+    };
     uint8_t request[8];
     uint8_t response[4096];
     uint8_t secondary_subscription = 1;
@@ -5118,20 +5154,30 @@ static int query_nas(void) {
     int registration = -1;
     int attempt;
     int result = -1;
+    int bind_transport_failed;
 
     if (client_open(&client, 3) != 0) {
         printf("nas_result lookup_failed errno=%d\n", errno);
-        return -1;
+        return emit_legacy_nas_terminal(&terminal,
+            nas_serving_observation, nas_legacy_registration_one, -1);
     }
     append_tlv(request, sizeof(request), &request_length, 0x01,
         &secondary_subscription, sizeof(secondary_subscription));
-    if (qmi_request(&client, 0x0045, request, request_length, response,
-            sizeof(response), &response_length) != 0 ||
+    bind_transport_failed = qmi_request(&client, 0x0045, request,
+        request_length, response, sizeof(response), &response_length) != 0;
+    if (bind_transport_failed ||
             (result = response_result(response, response_length, &error)) != 0) {
         printf("nas_bind subscription=secondary status=%d qmi_error=%u errno=%d\n",
             result, error, errno);
         close(client.fd);
-        return 1;
+        terminal.phase = EXPOSE_QMI_NAS_TERMINAL_PHASE_BIND;
+        terminal.outcome = bind_transport_failed ?
+            EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TRANSPORT_FAILED :
+            result == 1 ?
+                EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_1 :
+                EXPOSE_QMI_NAS_TERMINAL_OUTCOME_RESPONSE_STATUS_MINUS_1;
+        return emit_legacy_nas_terminal(&terminal,
+            nas_serving_observation, nas_legacy_registration_one, 1);
     }
     printf("nas_bind subscription=secondary status=0 qmi_error=0 bytes=%zu\n",
         response_length);
@@ -5142,12 +5188,29 @@ static int query_nas(void) {
             printf("nas_result transport_failed attempt=%d errno=%d\n",
                 attempt, errno);
             close(client.fd);
-            return -1;
+            terminal.phase = EXPOSE_QMI_NAS_TERMINAL_PHASE_SERVING;
+            terminal.outcome =
+                EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TRANSPORT_FAILED;
+            terminal.attempts = (unsigned int)attempt + 1u;
+            terminal.nas_serving_observation = 1u;
+            terminal.nas_legacy_registration_one = 0u;
+            return emit_legacy_nas_terminal(&terminal,
+                nas_serving_observation, nas_legacy_registration_one, -1);
         }
         result = response_result(response, response_length, &error);
         printf("nas_result attempt=%d status=%d qmi_error=%u bytes=%zu\n",
             attempt, result, error, response_length);
         print_hex("nas_response", response, response_length);
+        if (expose_qmi_nas_terminal_from_serving_response(response,
+                response_length, result, (unsigned int)attempt + 1u,
+                &terminal) != 0) {
+            terminal.phase = EXPOSE_QMI_NAS_TERMINAL_PHASE_SERVING;
+            terminal.outcome =
+                EXPOSE_QMI_NAS_TERMINAL_OUTCOME_TLV_MALFORMED;
+            terminal.attempts = (unsigned int)attempt + 1u;
+            terminal.nas_serving_observation = 1u;
+            terminal.nas_legacy_registration_one = 0u;
+        }
         if (result == 0) registration = parse_nas(response, response_length);
         query_nas_observations(&client, attempt);
         if (registration == 1) break;
@@ -5170,7 +5233,9 @@ static int query_nas(void) {
         sleep(8);
     }
     close(client.fd);
-    return result == 0 && registration == 1 ? 0 : 1;
+    return emit_legacy_nas_terminal(&terminal, nas_serving_observation,
+        nas_legacy_registration_one,
+        result == 0 && registration == 1 ? 0 : 1);
 }
 
 static int parse_wds_status(const uint8_t *response, size_t length,
@@ -8790,6 +8855,8 @@ int main(void) {
     int syshealth;
     pid_t syshealth_pid = -1;
     int nas;
+    unsigned int nas_serving_observation = 1u;
+    unsigned int nas_legacy_registration_one = 0u;
     int wds;
     int ui_config;
     int ui_proof;
@@ -9060,7 +9127,15 @@ int main(void) {
     // causally bound to this modem-owned rmnet route.
     ui_config = wds == 0 ? publish_cellular_network() : 1;
 #endif
-    nas = dms == 0 ? query_nas() : 1;
+    nas = dms == 0 ? query_nas(&nas_serving_observation,
+        &nas_legacy_registration_one) : 1;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    /* The historical scalar is still computed to preserve query behavior,
+     * but only terminal serving health may gate the fixed window.
+     * @ref LLP 0157#17b-phone-call — legacy NAS registration is informational
+     * in v16 and cannot regain admission authority through the old scalar. */
+    (void)nas;
+#endif
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
     /* Never place a call after a failed bootstrap step. IMSA remains the
      * authoritative readiness query, while the legacy NAS result is excluded
@@ -9155,7 +9230,7 @@ int main(void) {
         .pre_dfs_socket_prepare_skipped = dfs_socket_prepare == 1,
         .pre_dfs_socket_query_skipped = dfs_sockets == 1,
         .post_general_wds_ok = wds == 0,
-        .post_nas_observation_ok = nas == 0,
+        .post_nas_health_ok = nas_serving_observation == 0u,
         .entry_imsa_fd_ok = imsa_secondary.fd >= 0,
         .entry_ims_wds_fd_ok = ims_wds_client.fd >= 0,
         .entry_imsa_transaction_63 = imsa_secondary.transaction == 63u,
@@ -9266,6 +9341,16 @@ int main(void) {
     if (uim_primary.fd >= 0) close(uim_primary.fd);
     if (syshealth == 0)
         syshealth = stop_syshealth_server(syshealth_pid);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
+        pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
+        voice_primary_init, voice_secondary_init, nas_primary_init,
+        nas_secondary_init, wds_primary_init, wds_secondary_init,
+        dsd_primary_init, dsd_secondary_init,
+        uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
+        syshealth, dms, nas_serving_observation,
+        nas_legacy_registration_one, wds, ui_config, ui_proof);
+#else
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas=%d wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
         voice_primary_init, voice_secondary_init, nas_primary_init,
@@ -9273,6 +9358,7 @@ int main(void) {
         dsd_primary_init, dsd_secondary_init,
         uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
         syshealth, dms, nas, wds, ui_config, ui_proof);
+#endif
 #ifndef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
     final_result = pdc_primary_init == 0 && pdc_secondary_init == 0 &&
         pdc_qms_init == 0 &&
@@ -9309,6 +9395,7 @@ int main(void) {
             ims_qos != 0 || ims_wds != 0 ||
             ims_link_observer != 0 || wds_policy != 0 || dfs_policy != 0 ||
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+            nas_serving_observation != 0u ||
             imsa_pre_sockets != 1 || dfs_socket_prepare != 1 ||
             dfs_sockets != 1 ||
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
