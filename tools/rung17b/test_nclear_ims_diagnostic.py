@@ -140,14 +140,12 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertGreaterEqual(
             function.count("observe_ims_wds_connected_indication"), 2
         )
+        main = source[source.index("int main(void)") :]
         self.assertEqual(
-            source.count(
-                "qmi_drain_observed_indications_nowait(&ims_wds_client,"
-            ),
+            main.count("qmi_drain_observed_indications_nowait("),
             2,
         )
         self.assertIn("ims_wds_connected.failed", source)
-        main = source[source.index("int main(void)") :]
         first_drain = main.index("qmi_drain_observed_indications_nowait(")
         final_query = main.index("query_imsa_voice_ready(&imsa_secondary)")
         second_drain = main.index(

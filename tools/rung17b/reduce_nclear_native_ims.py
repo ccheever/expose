@@ -82,6 +82,15 @@ VOICE_DIAL_DISABLED = (
 PAYLOAD_DONE = (
     b"EXPOSE payload event=payload_done script=/expose-rc lines=80 failures=0"
 )
+PAYLOAD_DONE_RE = re.compile(
+    rb"EXPOSE payload event=payload_done script=/expose-rc lines=80 "
+    rb"failures=([0-9]{1,2})"
+)
+IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
+    rb"ims_wds result=connection-continuity-invalid "
+    rb"phase=(pre-socket|final) "
+    rb"reason=(malformed|disconnected|reconfiguration|wrong-family|drain)"
+)
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 
 OUTPUT_ORDER = (
@@ -197,6 +206,17 @@ class ErrorCode(str, Enum):
     BEGIN_CONTRACT = "begin_contract"
     MODE_CONTRACT = "mode_contract"
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
+    IMS_WDS_CONTINUITY_INVALID_SHAPE = "ims_wds_continuity_invalid_shape"
+    IMS_WDS_CONTINUITY_PRE_MALFORMED = "ims_wds_continuity_pre_malformed"
+    IMS_WDS_CONTINUITY_PRE_DISCONNECTED = "ims_wds_continuity_pre_disconnected"
+    IMS_WDS_CONTINUITY_PRE_RECONFIGURATION = "ims_wds_continuity_pre_reconfiguration"
+    IMS_WDS_CONTINUITY_PRE_WRONG_FAMILY = "ims_wds_continuity_pre_wrong_family"
+    IMS_WDS_CONTINUITY_PRE_DRAIN = "ims_wds_continuity_pre_drain"
+    IMS_WDS_CONTINUITY_FINAL_MALFORMED = "ims_wds_continuity_final_malformed"
+    IMS_WDS_CONTINUITY_FINAL_DISCONNECTED = "ims_wds_continuity_final_disconnected"
+    IMS_WDS_CONTINUITY_FINAL_RECONFIGURATION = "ims_wds_continuity_final_reconfiguration"
+    IMS_WDS_CONTINUITY_FINAL_WRONG_FAMILY = "ims_wds_continuity_final_wrong_family"
+    IMS_WDS_CONTINUITY_FINAL_DRAIN = "ims_wds_continuity_final_drain"
     IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT = "ims_owner_immediate_settings_contract"
     WDS_SETTINGS_CONTRACT = "wds_settings_contract"
     WDS_READY_CONTRACT = "wds_ready_contract"
@@ -227,7 +247,10 @@ class ErrorCode(str, Enum):
     CALL_DONE_ORDER = "call_done_order"
     CELLULAR_DONE_SHAPE = "cellular_done_shape"
     CELLULAR_DONE_ORDER = "cellular_done_order"
-    PAYLOAD_DONE_CONTRACT = "payload_done_contract"
+    PAYLOAD_DONE_SHAPE = "payload_done_shape"
+    PAYLOAD_DONE_FAILURES = "payload_done_failures"
+    PAYLOAD_DONE_ORDER = "payload_done_order"
+    PAYLOAD_DONE_DUPLICATE = "payload_done_duplicate"
     IMSA_PAIR_EOF = "imsa_pair_eof"
     IO = "io"
     INTERNAL = "internal"
@@ -388,6 +411,23 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 raise ReduceError(ErrorCode.IMS_OWNER_CONNECTION_CONTRACT)
             ims_owner_connection_seen = True
             counts["ims_owner_connected_indication_success"] = 1
+        if line.startswith(b"ims_wds result=connection-continuity-invalid"):
+            match = IMS_WDS_CONTINUITY_INVALID_RE.fullmatch(stripped)
+            if match is None:
+                raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
+            continuity_errors = {
+                (b"pre-socket", b"malformed"): ErrorCode.IMS_WDS_CONTINUITY_PRE_MALFORMED,
+                (b"pre-socket", b"disconnected"): ErrorCode.IMS_WDS_CONTINUITY_PRE_DISCONNECTED,
+                (b"pre-socket", b"reconfiguration"): ErrorCode.IMS_WDS_CONTINUITY_PRE_RECONFIGURATION,
+                (b"pre-socket", b"wrong-family"): ErrorCode.IMS_WDS_CONTINUITY_PRE_WRONG_FAMILY,
+                (b"pre-socket", b"drain"): ErrorCode.IMS_WDS_CONTINUITY_PRE_DRAIN,
+                (b"final", b"malformed"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_MALFORMED,
+                (b"final", b"disconnected"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_DISCONNECTED,
+                (b"final", b"reconfiguration"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_RECONFIGURATION,
+                (b"final", b"wrong-family"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_WRONG_FAMILY,
+                (b"final", b"drain"): ErrorCode.IMS_WDS_CONTINUITY_FINAL_DRAIN,
+            }
+            raise ReduceError(continuity_errors[(match.group(1), match.group(2))])
         if line.startswith(b"ims_wds phase=settings-immediate-diagnostic "):
             match = IMS_OWNER_IMMEDIATE_SETTINGS_RE.fullmatch(stripped)
             expected_transaction = (
@@ -666,12 +706,17 @@ def reduce_stream(source: BinaryIO) -> bytes:
             if fields["dsd_primary"] == 0 and fields["dsd_secondary"] == 0:
                 counts["dsd_initial_success"] = 1
         if line.startswith(b"EXPOSE payload event=payload_done"):
-            if (
-                stripped != PAYLOAD_DONE
-                or not call_done_seen
-                or counts["payload_done"]
-            ):
-                raise ReduceError(ErrorCode.PAYLOAD_DONE_CONTRACT)
+            match = PAYLOAD_DONE_RE.fullmatch(stripped)
+            if match is None:
+                raise ReduceError(ErrorCode.PAYLOAD_DONE_SHAPE)
+            if counts["payload_done"]:
+                raise ReduceError(ErrorCode.PAYLOAD_DONE_DUPLICATE)
+            if int(match.group(1)) != 0:
+                raise ReduceError(ErrorCode.PAYLOAD_DONE_FAILURES)
+            if not call_done_seen:
+                raise ReduceError(ErrorCode.PAYLOAD_DONE_ORDER)
+            if stripped != PAYLOAD_DONE:
+                raise ReduceError(ErrorCode.PAYLOAD_DONE_SHAPE)
             counts["payload_done"] = 1
         if line.startswith(b"EXPOSE payload event=payload_fail_fast_stop"):
             counts["payload_fail_fast"] += 1

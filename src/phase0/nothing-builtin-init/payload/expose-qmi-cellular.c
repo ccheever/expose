@@ -7523,6 +7523,26 @@ static int observe_ims_wds_connected_indication(uint16_t message_id,
     return expose_qmi_wds_connected_observe(observation, packet,
         packet_length, 6u);
 }
+
+static const char *ims_wds_continuity_failure_reason(
+        const struct expose_qmi_wds_connected_observation *observation,
+        int drain_result) {
+    if (drain_result != 0 || observation == NULL || !observation->failed)
+        return "drain";
+    switch (observation->failure) {
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED:
+        return "malformed";
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED:
+        return "disconnected";
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION:
+        return "reconfiguration";
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY:
+        return "wrong-family";
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE:
+    default:
+        return "drain";
+    }
+}
 #endif
 
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
@@ -8057,14 +8077,19 @@ int main(void) {
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary) : 1;
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    if (dfs_policy == 0 &&
-            (qmi_drain_observed_indications_nowait(&ims_wds_client,
-                observe_ims_wds_connected_indication,
-                &ims_wds_connected) != 0 || ims_wds_connected.failed)) {
-        puts("ims_wds result=connection-continuity-invalid");
-        ims_wds = 1;
-        dfs_policy = 1;
-        imsa_pre_sockets = 1;
+    if (dfs_policy == 0) {
+        int drain_result = qmi_drain_observed_indications_nowait(
+            &ims_wds_client, observe_ims_wds_connected_indication,
+            &ims_wds_connected);
+
+        if (drain_result != 0 || ims_wds_connected.failed) {
+            printf("ims_wds result=connection-continuity-invalid phase=pre-socket reason=%s\n",
+                ims_wds_continuity_failure_reason(&ims_wds_connected,
+                    drain_result));
+            ims_wds = 1;
+            dfs_policy = 1;
+            imsa_pre_sockets = 1;
+        }
     }
 #endif
     // Stock does not create this mux-1 reverse-filter client until after IMSA
@@ -8145,15 +8170,20 @@ int main(void) {
      * from the later call-ready manifest and attended-call acceptance gate. */
     imsa_status = imsa_init == 0 ?
         query_imsa_voice_ready(&imsa_secondary) : 1;
-    if (ims_wds == 0 &&
-            (qmi_drain_observed_indications_nowait(&ims_wds_client,
-                observe_ims_wds_connected_indication,
-                &ims_wds_connected) != 0 || ims_wds_connected.failed)) {
-        puts("ims_wds result=connection-continuity-invalid");
-        ims_wds = 1;
-        dfs_policy = 1;
-        imsa_status = 1;
-        voice_prerequisites_ok = 0;
+    if (ims_wds == 0) {
+        int drain_result = qmi_drain_observed_indications_nowait(
+            &ims_wds_client, observe_ims_wds_connected_indication,
+            &ims_wds_connected);
+
+        if (drain_result != 0 || ims_wds_connected.failed) {
+            printf("ims_wds result=connection-continuity-invalid phase=final reason=%s\n",
+                ims_wds_continuity_failure_reason(&ims_wds_connected,
+                    drain_result));
+            ims_wds = 1;
+            dfs_policy = 1;
+            imsa_status = 1;
+            voice_prerequisites_ok = 0;
+        }
     }
 #else
     imsa_status = voice_prerequisites_ok ?

@@ -46,9 +46,18 @@ struct expose_qmi_wds_continuity {
     int failed;
 };
 
+enum expose_qmi_wds_connected_failure {
+    EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE = 0,
+    EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED = 1,
+    EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED = 2,
+    EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION = 3,
+    EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY = 4,
+};
+
 struct expose_qmi_wds_connected_observation {
     unsigned int seen;
     int failed;
+    enum expose_qmi_wds_connected_failure failure;
 };
 
 static inline uint32_t expose_qmi_wds_le32(const uint8_t *value) {
@@ -218,11 +227,24 @@ static inline int expose_qmi_wds_connected_observe(
     if (state == NULL) return -1;
     if (state->failed) return 0;
     if (expose_qmi_wds_parse_status_indication(packet, packet_length,
-                &status) != 0 ||
-            status.status != EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED ||
-            status.reconfiguration_required != 0u ||
-            (status.family_present && status.family != required_family)) {
+            &status) != 0) {
         state->failed = 1;
+        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED;
+        return 0;
+    }
+    if (status.status != EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED) {
+        state->failed = 1;
+        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED;
+        return 0;
+    }
+    if (status.reconfiguration_required != 0u) {
+        state->failed = 1;
+        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION;
+        return 0;
+    }
+    if (status.family_present && status.family != required_family) {
+        state->failed = 1;
+        state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY;
         return 0;
     }
     state->seen = 1u;

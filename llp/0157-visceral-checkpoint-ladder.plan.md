@@ -1426,6 +1426,34 @@ treated as a request counter and is deliberately not forced to zero. A fresh
 same-commit, same-signing-state image pair and independently rooted admissions
 are required; this planned comparison is not yet experimental evidence.
 
+Images 126 and 127 implemented that pair from clean commit
+`5542310c72813097de39809cd4cbda1e7dc553fb` and one shared six-file signing
+state. Their normalized artifacts differ only in the admitted active/passive
+schedule, the resulting QMI binary, the embedded image label, and derived
+output metadata. Image 126 is the 100,663,296-byte active control with SHA-256
+`ee61f469699fc8d26a40f3dfc193fd9b7e556cea713435440300c8edd6a53ef6`;
+Image 127 is the same-size passive variant with SHA-256
+`6ebdd69f1a90560513091a37b9dfc6f7da775395f8bef5f2c5d5f674d4957565`.
+Their initial canonical v5 admission digests are respectively
+`dca70863ab60dc2f277e1dc203385f5e8f84d6d0f87cd3487da7abea8de82e2c`
+and
+`48521cd04ae48b39154443bd72898e18cf9482b5b00cff68c43985e8699a2390`.
+
+Image 126 did not produce an accepted control result. The attempt at
+`20260819T005916Z` failed closed with a zero-byte summary and the then-coarse
+`payload_done_contract` reducer code. A host-only categorical reducer update
+left the boot bytes unchanged; under admission
+`a283ff21126e9843145a31503218cd3cd637409c5a33caf0b7667675a70a4392`,
+the retry at `20260819T010940Z` identified the actual fixed failure as
+`ims_wds_continuity_invalid`. Both attempts placed no call and restored the
+exact stock identity and kernel digest. No raw ACM was retained, so neither is
+experimental evidence and Image 127 has not been run. The producer now
+projects only a closed failure phase (`pre-socket` or `final`) and reason
+(`malformed`, `disconnected`, `reconfiguration`, `wrong-family`, or bounded
+drain failure). A fresh same-commit pair is required because that categorical
+producer change alters the QMI binary; the first successful active control
+must precede any passive-arm interpretation.
+
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response
 before beginning its uninterrupted hold. After a run-bound callback command,

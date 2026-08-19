@@ -418,6 +418,40 @@ class NativeImsReducerTest(unittest.TestCase):
                     reduce_stream(BytesIO(source))
                 self.assertEqual(raised.exception.code, expected)
 
+    def test_continuity_and_payload_failures_have_closed_distinct_codes(self) -> None:
+        cases = (
+            (
+                b"ims_wds result=connection-continuity-invalid "
+                b"phase=pre-socket reason=disconnected\n",
+                ErrorCode.IMS_WDS_CONTINUITY_PRE_DISCONNECTED,
+            ),
+            (
+                b"ims_wds result=connection-continuity-invalid "
+                b"phase=final reason=malformed\n",
+                ErrorCode.IMS_WDS_CONTINUITY_FINAL_MALFORMED,
+            ),
+            (
+                b"EXPOSE payload event=payload_done script=/expose-rc "
+                b"lines=80 failures=1\n",
+                ErrorCode.PAYLOAD_DONE_FAILURES,
+            ),
+            (
+                b"EXPOSE payload event=payload_done script=/expose-rc "
+                b"lines=81 failures=0\n",
+                ErrorCode.PAYLOAD_DONE_SHAPE,
+            ),
+            (
+                b"EXPOSE payload event=payload_done script=/expose-rc "
+                b"lines=80 failures=0\n",
+                ErrorCode.PAYLOAD_DONE_ORDER,
+            ),
+        )
+        for source, expected in cases:
+            with self.subTest(expected=expected):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(BytesIO(source))
+                self.assertEqual(raised.exception.code, expected)
+
     def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
         secret = b"2025550123"
         result = subprocess.run(

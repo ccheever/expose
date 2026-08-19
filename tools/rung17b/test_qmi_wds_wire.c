@@ -162,11 +162,14 @@ static int test_connected_observation(void) {
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
         sizeof(packet), 6u) == 0);
     CHECK(observation.failed && observation.seen == 1u);
+    CHECK(observation.failure ==
+        EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
         sizeof(connected_ipv6) - 1u, 6u) == 0);
     CHECK(observation.failed && observation.seen == 0u);
+    CHECK(observation.failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED);
 
     memcpy(packet, connected_ipv6, sizeof(packet));
     memset(&observation, 0, sizeof(observation));
@@ -174,6 +177,8 @@ static int test_connected_observation(void) {
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
         sizeof(packet), 6u) == 0);
     CHECK(observation.failed && observation.seen == 0u);
+    CHECK(observation.failure ==
+        EXPOSE_QMI_WDS_CONNECTED_FAILURE_DISCONNECTED);
 
     memcpy(packet, connected_ipv6, sizeof(packet));
     memset(&observation, 0, sizeof(observation));
@@ -181,6 +186,8 @@ static int test_connected_observation(void) {
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
         sizeof(packet), 6u) == 0);
     CHECK(observation.failed && observation.seen == 0u);
+    CHECK(observation.failure ==
+        EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION);
 
     memcpy(packet, connected_ipv6, sizeof(packet));
     memset(&observation, 0, sizeof(observation));
@@ -188,6 +195,8 @@ static int test_connected_observation(void) {
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
         sizeof(packet), 6u) == 0);
     CHECK(observation.failed && observation.seen == 0u);
+    CHECK(observation.failure ==
+        EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation,
