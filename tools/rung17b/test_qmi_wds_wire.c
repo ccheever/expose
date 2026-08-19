@@ -49,6 +49,24 @@ static int begin_nas_serving_response(uint8_t *packet, size_t capacity,
         (uint16_t)sizeof(success));
 }
 
+static int begin_imsa_pre_response(uint8_t *packet, size_t capacity,
+        size_t *length, uint16_t transaction, uint16_t result,
+        uint16_t error) {
+    uint8_t status[4];
+
+    if (packet == NULL || length == NULL || capacity < 14u) return -1;
+    memset(packet, 0, capacity);
+    packet[0] = 0x02u;
+    put_le16(packet + 1u, transaction);
+    put_le16(packet + 3u,
+        EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE);
+    *length = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    put_le16(status, result);
+    put_le16(status + 2u, error);
+    return append_tlv(packet, capacity, length, 0x02u, status,
+        (uint16_t)sizeof(status));
+}
+
 static int nas_terminal_matrix_expected(
         enum expose_qmi_nas_terminal_phase phase,
         enum expose_qmi_nas_terminal_outcome outcome,
@@ -1151,21 +1169,9 @@ static int test_final_observation_prerequisite_contract(void) {
         FINAL_CASE(post_dfs_settings_link_ok,
             EXPOSE_QMI_WDS_FINAL_CHECK_POST_DFS_SETTINGS_LINK,
             "post-dfs-settings-link"),
-        FINAL_CASE(pre_no_registration_observed,
-            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_OBSERVED,
-            "pre-window-registration-observed"),
-        FINAL_CASE(pre_query_success,
-            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_QUERY_FAILURE,
-            "pre-window-query-failure"),
-        FINAL_CASE(pre_registration_present,
-            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_MISSING,
-            "pre-window-registration-missing"),
-        FINAL_CASE(pre_registration_zero,
-            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_NONZERO,
-            "pre-window-registration-nonzero"),
-        FINAL_CASE(pre_wds_continuity_ok,
-            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WDS_CONTINUITY,
-            "pre-window-wds-continuity"),
+        FINAL_CASE(pre_window_complete,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WINDOW_COMPLETE,
+            "pre-window-incomplete"),
         FINAL_CASE(pre_dfs_socket_prepare_skipped,
             EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_PREPARE,
             "pre-window-dfs-socket-prepare"),
@@ -1184,9 +1190,9 @@ static int test_final_observation_prerequisite_contract(void) {
         FINAL_CASE(entry_ims_wds_fd_ok,
             EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_FD,
             "entry-ims-wds-fd"),
-        FINAL_CASE(entry_imsa_transaction_63,
-            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_63,
-            "entry-imsa-transaction-not-63"),
+        FINAL_CASE(entry_imsa_transaction_exact,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_EXACT,
+            "entry-imsa-transaction-mismatch"),
         FINAL_CASE(entry_ims_wds_transaction_8,
             EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_TRANSACTION_8,
             "entry-ims-wds-transaction-not-8"),
@@ -1290,6 +1296,354 @@ static int test_final_observation_prerequisite_contract(void) {
             *next = 1u;
         }
     }
+    return 0;
+}
+
+static int test_imsa_pre_window_contract(void) {
+    static const struct {
+        enum expose_qmi_imsa_pre_window_strategy value;
+        const char *name;
+    } strategies[] = {
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION,
+          "query-imsa-registration-60x1s" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX,
+          "quiet-imsa-rx-60x1s" },
+    };
+    static const struct {
+        enum expose_qmi_imsa_pre_window_boundary value;
+        const char *name;
+    } boundaries[] = {
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY, "entry" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START, "slot-start" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW,
+          "request-window" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END, "slot-end" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END, "window-end" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_POST_DELAY, "post-delay" },
+    };
+    static const struct {
+        enum expose_qmi_imsa_pre_window_invalid_reason value;
+        const char *name;
+    } reasons[] = {
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT,
+          "internal-contract" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK, "clock" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE, "deadline" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN, "imsa-drain" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_UNEXPECTED_RESPONSE,
+          "unexpected-response" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_TRANSPORT,
+          "registration-transport" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_RESPONSE,
+          "registration-response" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_MISSING,
+          "registration-missing" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_NONZERO,
+          "registration-nonzero" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION, "transaction" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_DRAIN, "wds-drain" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_CONTINUITY,
+          "wds-continuity" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_OBSERVER, "observer" },
+    };
+    static const struct {
+        enum expose_qmi_imsa_pre_window_failed_check value;
+        const char *name;
+    } checks[] = {
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT,
+          "internal-contract" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN,
+          "entry-imsa-drain" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_DRAIN,
+          "entry-wds-drain" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_CONTINUITY,
+          "entry-wds-continuity" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ORIGIN_CLOCK, "origin-clock" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_CLOCK,
+          "slot-start-clock" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_DEADLINE,
+          "slot-start-deadline" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_SEND,
+          "registration-send" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_RESPONSE,
+          "registration-response" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_MISSING,
+          "registration-missing" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_NONZERO,
+          "registration-nonzero" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_RX,
+          "request-window-rx" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_DEADLINE,
+          "request-window-deadline" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_RX, "slot-end-rx" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE,
+          "slot-end-deadline" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_UNEXPECTED_RESPONSE,
+          "unexpected-response" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION, "transaction" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_CLOCK, "cutoff-clock" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_DRAIN,
+          "cutoff-wds-drain" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_CONTINUITY,
+          "cutoff-wds-continuity" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_CLOCK,
+          "post-delay-clock" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_DEADLINE,
+          "post-delay-deadline" },
+    };
+    static const struct {
+        enum expose_qmi_imsa_pre_window_response_result value;
+        const char *name;
+    } response_names[] = {
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_ZERO, "zero" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE, "wire" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_STATUS, "status" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING, "missing" },
+        { EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO, "nonzero" },
+    };
+    uint8_t packet[128];
+    uint8_t zero[] = { 0u, 0u, 0u, 0u };
+    uint8_t nonzero[] = { 1u, 0u, 0u, 0u };
+    uint8_t short_value[] = { 0u, 0u, 0u };
+    size_t packet_length;
+    size_t index;
+    unsigned int slot;
+    unsigned int indications;
+    uint32_t offset_ms = UINT32_MAX;
+
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS == 60u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS == 1000u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_REQUEST_DEADLINE_MS == 900u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS == 100u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_WINDOW_MS == 60000u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_MS == 8000u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_OFFSET_MS == 68000u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_DRAIN_CHECKPOINTS == 61u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_WDS_DRAINS == 2u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP == 64u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION == 3u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION == 8u);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE == 0);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID == 1);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_SEMANTIC_CONTINUITY_INVALID == 2);
+    CHECK(EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED == 3);
+
+    /* Entry uses its own counter; the 65th accepted-shape indication is not
+     * credited and therefore cannot make a capped drain look clean. */
+    indications = 0u;
+    for (index = 0u;
+            index < EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP; index++)
+        CHECK(expose_qmi_imsa_pre_window_credit_indication(
+            &indications) == 0);
+    CHECK(indications == 64u);
+    CHECK(expose_qmi_imsa_pre_window_credit_indication(&indications) != 0);
+    CHECK(indications == 64u);
+
+    /* A slot shares one counter across its request-window pump, slot-end pump,
+     * and endpoint drain; splitting those calls must not reset the cap. */
+    indications = 0u;
+    for (index = 0u; index < 32u; index++)
+        CHECK(expose_qmi_imsa_pre_window_credit_indication(
+            &indications) == 0);
+    for (; index < EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP; index++)
+        CHECK(expose_qmi_imsa_pre_window_credit_indication(
+            &indications) == 0);
+    CHECK(indications == 64u);
+    CHECK(expose_qmi_imsa_pre_window_credit_indication(&indications) != 0);
+    CHECK(indications == 64u);
+    CHECK(expose_qmi_imsa_pre_window_credit_indication(NULL) != 0);
+    for (index = 0; index < sizeof(strategies) / sizeof(strategies[0]);
+            index++)
+        CHECK(strcmp(expose_qmi_imsa_pre_window_strategy_name(
+            strategies[index].value), strategies[index].name) == 0);
+    CHECK(expose_qmi_imsa_pre_window_strategy_name(
+        (enum expose_qmi_imsa_pre_window_strategy)99) == NULL);
+    for (index = 0; index < sizeof(boundaries) / sizeof(boundaries[0]);
+            index++)
+        CHECK(strcmp(expose_qmi_imsa_pre_window_boundary_name(
+            boundaries[index].value), boundaries[index].name) == 0);
+    CHECK(expose_qmi_imsa_pre_window_boundary_name(
+        (enum expose_qmi_imsa_pre_window_boundary)99) == NULL);
+    for (index = 0; index < sizeof(reasons) / sizeof(reasons[0]); index++)
+        CHECK(strcmp(expose_qmi_imsa_pre_window_invalid_reason_name(
+            reasons[index].value), reasons[index].name) == 0);
+    CHECK(expose_qmi_imsa_pre_window_invalid_reason_name(
+        (enum expose_qmi_imsa_pre_window_invalid_reason)99) == NULL);
+    for (index = 0; index < sizeof(checks) / sizeof(checks[0]); index++)
+        CHECK(strcmp(expose_qmi_imsa_pre_window_failed_check_name(
+            checks[index].value), checks[index].name) == 0);
+    CHECK(expose_qmi_imsa_pre_window_failed_check_name(
+        (enum expose_qmi_imsa_pre_window_failed_check)99) == NULL);
+    for (index = 0; index <
+            sizeof(response_names) / sizeof(response_names[0]); index++)
+        CHECK(strcmp(expose_qmi_imsa_pre_window_response_result_name(
+            response_names[index].value), response_names[index].name) == 0);
+    CHECK(expose_qmi_imsa_pre_window_response_result_name(
+        (enum expose_qmi_imsa_pre_window_response_result)99) == NULL);
+
+    CHECK(expose_qmi_imsa_pre_window_receive_errno(EAGAIN, 0u) ==
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_EMPTY);
+    CHECK(expose_qmi_imsa_pre_window_receive_errno(EWOULDBLOCK, 0u) ==
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_EMPTY);
+    CHECK(expose_qmi_imsa_pre_window_receive_errno(EINTR, 0u) ==
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_RETRY);
+    CHECK(expose_qmi_imsa_pre_window_receive_errno(EINTR, 1u) ==
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_FAIL);
+    CHECK(expose_qmi_imsa_pre_window_receive_errno(EIO, 0u) ==
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_FAIL);
+    CHECK(expose_qmi_imsa_pre_window_receive_errno(EAGAIN, 2u) ==
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_FAIL);
+
+    CHECK(expose_qmi_imsa_pre_window_datagram_complete(7u, 7));
+    CHECK(!expose_qmi_imsa_pre_window_datagram_complete(7u, -1));
+    CHECK(!expose_qmi_imsa_pre_window_datagram_complete(7u, 0));
+    CHECK(!expose_qmi_imsa_pre_window_datagram_complete(7u, 6));
+    CHECK(!expose_qmi_imsa_pre_window_datagram_complete(7u, 8));
+
+    for (slot = 0u; slot <= EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS; slot++) {
+        struct expose_qmi_imsa_pre_window_progress progress;
+        struct expose_qmi_imsa_pre_window_progress broken;
+        int strategy;
+
+        CHECK(expose_qmi_imsa_pre_window_offset_ms(slot, &offset_ms) == 0);
+        CHECK(offset_ms == slot * EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS);
+        for (strategy = EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION;
+                strategy <= EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX;
+                strategy++) {
+            unsigned int requests = strategy ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ? slot : 0u;
+
+            CHECK(expose_qmi_imsa_pre_window_expected_progress(
+                (enum expose_qmi_imsa_pre_window_strategy)strategy, slot, 0u,
+                &progress) == 0);
+            CHECK(progress.slots_completed == slot);
+            CHECK(progress.imsa_drain_checkpoints == slot + 1u);
+            CHECK(progress.ims_wds_drains == 1u);
+            CHECK(progress.imsa_registration_requests == requests);
+            CHECK(progress.imsa_response_successes == requests);
+            CHECK(progress.imsa_registration_present == requests);
+            CHECK(progress.imsa_registration_nonzero == 0u);
+            CHECK(progress.imsa_next_transaction == 3u + requests);
+            CHECK(progress.ims_wds_next_transaction == 8u);
+            CHECK(expose_qmi_imsa_pre_window_progress_is_exact(
+                (enum expose_qmi_imsa_pre_window_strategy)strategy, 0u,
+                &progress));
+#define BREAK_PROGRESS(member) do { \
+    broken = progress; \
+    broken.member++; \
+    CHECK(!expose_qmi_imsa_pre_window_progress_is_exact( \
+        (enum expose_qmi_imsa_pre_window_strategy)strategy, 0u, &broken)); \
+} while (0)
+            BREAK_PROGRESS(slots_completed);
+            BREAK_PROGRESS(imsa_drain_checkpoints);
+            BREAK_PROGRESS(ims_wds_drains);
+            BREAK_PROGRESS(imsa_registration_requests);
+            BREAK_PROGRESS(imsa_response_successes);
+            BREAK_PROGRESS(imsa_registration_present);
+            BREAK_PROGRESS(imsa_registration_nonzero);
+            BREAK_PROGRESS(imsa_next_transaction);
+            BREAK_PROGRESS(ims_wds_next_transaction);
+#undef BREAK_PROGRESS
+            if (slot == EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS) {
+                CHECK(expose_qmi_imsa_pre_window_expected_progress(
+                    (enum expose_qmi_imsa_pre_window_strategy)strategy, slot,
+                    1u, &progress) == 0);
+                CHECK(progress.ims_wds_drains == 2u);
+                CHECK(expose_qmi_imsa_pre_window_progress_is_exact(
+                    (enum expose_qmi_imsa_pre_window_strategy)strategy, 1u,
+                    &progress));
+            }
+        }
+    }
+    CHECK(expose_qmi_imsa_pre_window_offset_ms(61u, &offset_ms) != 0);
+    CHECK(expose_qmi_imsa_pre_window_offset_ms(0u, NULL) != 0);
+    CHECK(expose_qmi_imsa_pre_window_expected_progress(
+        EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION, 61u, 0u,
+        &(struct expose_qmi_imsa_pre_window_progress){ 0 }) != 0);
+    CHECK(expose_qmi_imsa_pre_window_expected_progress(
+        EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION, 59u, 1u,
+        &(struct expose_qmi_imsa_pre_window_progress){ 0 }) != 0);
+    CHECK(expose_qmi_imsa_pre_window_expected_progress(
+        (enum expose_qmi_imsa_pre_window_strategy)99, 0u, 0u,
+        &(struct expose_qmi_imsa_pre_window_progress){ 0 }) != 0);
+    CHECK(!expose_qmi_imsa_pre_window_progress_is_exact(
+        EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX, 0u, NULL));
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_ZERO);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 4u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+    packet[0] = 0x04u;
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+    packet[0] = 0x02u;
+    put_le16(packet + 3u, EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x02u, zero,
+        sizeof(zero)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    packet[8] = 3u;
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    packet[7] = 0x10u;
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, nonzero,
+        sizeof(nonzero)) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 1u, 42u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u, zero,
+        sizeof(zero)) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_STATUS);
+
+    CHECK(begin_imsa_pre_response(packet, sizeof(packet), &packet_length,
+        3u, 0u, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x12u,
+        short_value, sizeof(short_value)) == 0);
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
+    packet[5]++;
+    CHECK(expose_qmi_imsa_pre_window_registration_response(packet,
+        packet_length, 3u) == EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE);
     return 0;
 }
 
@@ -1672,6 +2026,7 @@ int main(void) {
     CHECK(test_connected_observation() == 0);
     CHECK(test_connected_age_and_cause_latch() == 0);
     CHECK(test_final_observation_prerequisite_contract() == 0);
+    CHECK(test_imsa_pre_window_contract() == 0);
     CHECK(test_final_observation_contract() == 0);
     CHECK(test_passive_connect_classification() == 0);
     CHECK(test_statistics() == 0);

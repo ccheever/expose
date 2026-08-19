@@ -10,13 +10,27 @@ import unittest
 
 from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
+from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_EXPERIMENT
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
 from tools.rung17b.reduce_nclear_native_ims import HOST_REDUCTION_CONTRACT
+from tools.rung17b.reduce_nclear_native_ims import PRE_WINDOW_STRATEGIES
+from tools.rung17b.reduce_nclear_native_ims import (
+    PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    PRE_NOT_ATTEMPTED_FAILED_CHECKS,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS,
+)
+from tools.rung17b.reduce_nclear_native_ims import PreWindowError
 from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
+from tools.rung17b.reduce_nclear_native_ims import V17_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_class
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_detail
+from tools.rung17b.reduce_nclear_native_ims import _translate_v17_final_record
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream
 
 
@@ -109,6 +123,8 @@ FINAL_EXPERIMENT = (
 )
 PAIRED_STRATEGY = "paired-imsa-16x3s"
 QUIET_STRATEGY = "quiet-wds-rx-16x3s"
+QUERY_PRE_STRATEGY = "query-imsa-registration-60x1s"
+QUIET_PRE_STRATEGY = "quiet-imsa-rx-60x1s"
 NAS_FULL_REQUESTS = (
     ("nas-serving", "0034", "serving", True),
     ("nas-signal", "006c", "signal", True),
@@ -429,6 +445,360 @@ def fixed_window_stream(
     ) + b"\n"
 
 
+def v17_pre_lines(strategy: str) -> list[bytes]:
+    if strategy not in PRE_WINDOW_STRATEGIES:
+        raise AssertionError("test PRE strategy is not closed")
+    query = strategy == QUERY_PRE_STRATEGY
+    lines = [
+        (
+            "imsa_pre_window phase=entry "
+            f"strategy={strategy} slots=60 slot_ms=1000 "
+            "request_deadline_ms=900 max_late_ms=100 window_ms=60000 "
+            "scheduled_imsa_drain_checkpoints=61 "
+            "scheduled_ims_wds_drains=2 imsa_drain_checkpoints=1 "
+            "ims_wds_drains=1 imsa_next_transaction=3 "
+            "ims_wds_next_transaction=8"
+        ).encode("ascii")
+    ]
+    for slot in range(60):
+        k = slot + 1
+        bit = int(query)
+        requests = k if query else 0
+        transaction = 3 + k if query else 3
+        lines.append(
+            (
+                "imsa_pre_window phase=slot "
+                f"strategy={strategy} slot={slot} boundary=slot-end "
+                f"request_sent={bit} response_success={bit} "
+                f"registration_present={bit} registration_zero={bit} "
+                f"slots_completed={k} imsa_drain_checkpoints={k + 1} "
+                "ims_wds_drains=1 "
+                f"imsa_registration_requests={requests} "
+                f"imsa_response_successes={requests} "
+                f"imsa_registration_present={requests} "
+                "imsa_registration_nonzero=0 "
+                f"imsa_next_transaction={transaction} "
+                "ims_wds_next_transaction=8"
+            ).encode("ascii")
+        )
+    requests = 60 if query else 0
+    transaction = 63 if query else 3
+    lines.extend(
+        (
+            (
+                "imsa_pre_window phase=terminal "
+                f"strategy={strategy} slot=60 boundary=window-end "
+                "result=complete pre_window_status=0 slots_completed=60 "
+                "imsa_drain_checkpoints=61 ims_wds_drains=2 "
+                f"imsa_registration_requests={requests} "
+                f"imsa_response_successes={requests} "
+                f"imsa_registration_present={requests} "
+                "imsa_registration_nonzero=0 "
+                f"imsa_transaction_delta={requests} "
+                "ims_wds_transaction_delta=0 "
+                f"imsa_next_transaction={transaction} "
+                "ims_wds_next_transaction=8"
+            ).encode("ascii"),
+            (
+                "imsa_pre_window phase=post-delay "
+                f"strategy={strategy} delay_ms=8000 result=complete "
+                f"imsa_next_transaction={transaction} "
+                "ims_wds_next_transaction=8"
+            ).encode("ascii"),
+        )
+    )
+    return lines
+
+
+def v17_final_lines(strategy: str) -> list[bytes]:
+    transaction = 63 if strategy == QUERY_PRE_STRATEGY else 3
+    lines = [
+        (
+            "ims_final_observation phase=entry "
+            "strategy=quiet-wds-rx-16x3s "
+            f"pre_strategy={strategy} slots=16 slot_ms=3000 "
+            "subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 "
+            "window_ms=48000 scheduled_wds_drains=33 "
+            "ims_wds_next_transaction=8 "
+            f"imsa_next_transaction={transaction} "
+            "final_age_3s_bucket=absent"
+        ).encode("ascii")
+    ]
+    for slot in range(16):
+        for boundary, drains in (
+            ("slot-start", 2 * slot + 1),
+            ("slot-post-subslots", 2 * slot + 2),
+        ):
+            lines.append(
+                (
+                    "ims_final_observation phase=slot "
+                    "strategy=quiet-wds-rx-16x3s "
+                    f"pre_strategy={strategy} slot={slot} "
+                    f"boundary={boundary} wds_drains={drains} "
+                    "imsa_registration_requests=0 imsa_voice_requests=0 "
+                    "ims_wds_next_transaction=8"
+                ).encode("ascii")
+            )
+    lines.append(
+        (
+            "ims_final_observation phase=terminal "
+            "strategy=quiet-wds-rx-16x3s "
+            f"pre_strategy={strategy} slot=16 boundary=window-end "
+            "result=complete final_window_status=0 completion_code=4 "
+            "slots_completed=16 wds_drains=33 "
+            "imsa_registration_requests=0 imsa_voice_requests=0 "
+            "ready_samples=0 ims_wds_next_transaction=8 "
+            f"imsa_next_transaction={transaction} "
+            "imsa_transaction_delta=0 final_age_3s_bucket=absent"
+        ).encode("ascii")
+    )
+    return lines
+
+
+def v17_qmi_call_done() -> bytes:
+    return (
+        b"qmi_call_done imss_primary=0 imss_secondary=0 imss_rebind=0 "
+        b"imsa_init=0 dfs_watch=0 dsd_secondary_rebind=0 admin_wds=0 "
+        b"dsd_primary_rebind=0 dsd_ims=0 ims_control=0 ims_qos=0 "
+        b"ims_wds=0 ims_link_observer=0 wds_policy=0 dfs_policy=0 "
+        b"imsa_pre_window_status=0 dfs_socket_prepare=1 dfs_sockets=1 "
+        b"prerequisites_ok=0 imsa_status=4 dial_authorization=1 "
+        b"outgoing_call=1 incoming_call=1 android_stack=false "
+        b"target=diagnostic-none"
+    )
+
+
+def v17_lines(
+    strategy: str, nas_legacy_registration_one: int = 0
+) -> list[bytes]:
+    return [
+        *SOLE_THROUGH_POST_DFS.rstrip(b"\n").splitlines(),
+        *v17_pre_lines(strategy),
+        *nas_bootstrap_lines(),
+        legacy_nas_terminal(
+            attempts=7,
+            nas_legacy_registration_one=nas_legacy_registration_one,
+        ),
+        *v17_final_lines(strategy),
+        fixed_qmi_cellular_done(nas_legacy_registration_one),
+        v17_qmi_call_done(),
+        b"EXPOSE payload event=payload_done script=/expose-rc lines=80 failures=0",
+    ]
+
+
+def v17_stream(
+    strategy: str, nas_legacy_registration_one: int = 0
+) -> bytes:
+    return b"\n".join(v17_lines(strategy, nas_legacy_registration_one)) + b"\n"
+
+
+def reduced_v17(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_stream(
+        BytesIO(source),
+        FINAL_OBSERVATION_EXPERIMENT,
+        strategy,
+        HOST_REDUCTION_CONTRACT,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def v17_pre_invalid(
+    strategy: str,
+    slot: int,
+    boundary: str,
+    reason: str,
+    failed_check: str,
+    progress: tuple[int, int, int, int, int, int, int, int],
+    *,
+    status: int = 1,
+) -> bytes:
+    c, d, w, q, u, v, n, transaction = progress
+    return (
+        "imsa_pre_window phase=invalid "
+        f"strategy={strategy} slot={slot} boundary={boundary} "
+        f"reason={reason} failed_check={failed_check} "
+        f"pre_window_status={status} slots_completed={c} "
+        f"imsa_drain_checkpoints={d} ims_wds_drains={w} "
+        f"imsa_registration_requests={q} imsa_response_successes={u} "
+        f"imsa_registration_present={v} imsa_registration_nonzero={n} "
+        f"imsa_next_transaction={transaction} ims_wds_next_transaction=8"
+    ).encode("ascii")
+
+
+def v17_final_invalid(
+    pre_strategy: str,
+    *,
+    failed_check: str,
+    ims_wds_next_transaction: int,
+    reason: str = "prerequisite",
+    slot: int = -1,
+    boundary: str = "entry",
+    status: int = 1,
+    slots_completed: int = 0,
+    wds_drains: int = 0,
+    imsa_next_transaction: int | None = None,
+    final_age_3s_bucket: str = "absent",
+) -> bytes:
+    transaction = (
+        63 if pre_strategy == QUERY_PRE_STRATEGY else 3
+    ) if imsa_next_transaction is None else imsa_next_transaction
+    return (
+        "ims_final_observation phase=invalid "
+        "strategy=quiet-wds-rx-16x3s "
+        f"pre_strategy={pre_strategy} slot={slot} boundary={boundary} "
+        f"reason={reason} failed_check={failed_check} "
+        f"final_window_status={status} slots_completed={slots_completed} "
+        f"wds_drains={wds_drains} imsa_registration_requests=0 "
+        "imsa_voice_requests=0 "
+        f"imsa_next_transaction={transaction} "
+        f"ims_wds_next_transaction={ims_wds_next_transaction} "
+        f"final_age_3s_bucket={final_age_3s_bucket}"
+    ).encode("ascii")
+
+
+def pre_wds_failure_marker(
+    attempt: int,
+    boundary: str,
+    kind: str,
+    *,
+    bearer_age_5s_bucket: str | None = None,
+) -> bytes:
+    if kind == "drain":
+        state = (
+            "status=connected reconfiguration=0 wrong_family=0 recovered=0 "
+            "current_connected=1 malformed=0 drain=1 "
+            "cause_shape=none basic_end=absent verbose_type=absent "
+            "verbose_end=absent bearer_age_5s_bucket=absent "
+            "final_age_3s_bucket=absent"
+        )
+    elif kind == "semantic":
+        bearer_age = (
+            "12" if attempt == 60 else "6"
+        ) if bearer_age_5s_bucket is None else bearer_age_5s_bucket
+        state = (
+            "status=disconnected reconfiguration=0 wrong_family=0 "
+            "recovered=0 current_connected=0 malformed=0 drain=0 "
+            "cause_shape=none basic_end=absent verbose_type=absent "
+            f"verbose_end=absent bearer_age_5s_bucket={bearer_age} "
+            "final_age_3s_bucket=absent"
+        )
+    else:
+        raise AssertionError("test WDS failure kind is not closed")
+    return (
+        "ims_wds result=connection-continuity-invalid phase=pre-window "
+        f"attempt={attempt} boundary={boundary} {state}"
+    ).encode("ascii")
+
+
+def pre_connected_wds_failure_marker(
+    attempt: int, boundary: str, kind: str, recovered: int
+) -> bytes:
+    if kind == "drain":
+        reconfiguration = 0
+        drain = 1
+    elif kind == "semantic":
+        reconfiguration = 1
+        drain = 0
+    else:
+        raise AssertionError("test connected WDS failure kind is not closed")
+    return (
+        "ims_wds result=connection-continuity-invalid phase=pre-window "
+        f"attempt={attempt} boundary={boundary} status=connected "
+        f"reconfiguration={reconfiguration} wrong_family=0 "
+        f"recovered={recovered} current_connected=1 malformed=0 "
+        f"drain={drain} cause_shape=none basic_end=absent "
+        "verbose_type=absent verbose_end=absent "
+        "bearer_age_5s_bucket=absent final_age_3s_bucket=absent"
+    ).encode("ascii")
+
+
+def expected_pre_wds_failure_suffix(kind: str, attempt: int) -> bytes:
+    if kind == "drain":
+        return (
+            b" status=connected reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=1 malformed=0 drain=1 cause_shape=none "
+            b"basic_end=absent verbose_type=absent verbose_end=absent "
+            b"bearer_age_5s_bucket=absent"
+        )
+    if kind == "semantic":
+        bearer_age = 12 if attempt == 60 else 6
+        return (
+            b" status=disconnected reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0 drain=0 "
+            b"cause_shape=none basic_end=absent verbose_type=absent "
+            b"verbose_end=absent bearer_age_5s_bucket="
+            + str(bearer_age).encode("ascii")
+        )
+    raise AssertionError("test WDS failure kind is not closed")
+
+
+def expected_v17_pre_suffix(
+    strategy: str,
+    status: int,
+    legacy_attempts: int,
+    *,
+    actual_transaction: int | None = None,
+) -> bytes:
+    if status == 0:
+        query = strategy == QUERY_PRE_STRATEGY
+        requests = 60 if query else 0
+        return (
+            f" pre_strategy={strategy} imsa_pre_window_status=0 "
+            "imsa_pre_post_delay=1 imsa_pre_slots_completed=60 "
+            "imsa_pre_drain_checkpoints=61 ims_wds_pre_window_drains=2 "
+            f"imsa_pre_registration_requests={requests} "
+            f"imsa_pre_response_successes={requests} "
+            f"imsa_pre_registration_present={requests} "
+            "imsa_pre_registration_nonzero=0 "
+            f"imsa_pre_transaction_delta={requests} "
+            "ims_wds_pre_window_transaction_delta=0 "
+            f"imsa_pre_final_transaction={63 if query else 3} "
+            f"legacy_nas_attempts={legacy_attempts}"
+        ).encode("ascii")
+    if status != 3 or actual_transaction not in {0, 1, 2, 3}:
+        raise AssertionError("test no-PRE suffix is outside its closed domain")
+    return (
+        f" pre_strategy={strategy} imsa_pre_window_status=3 "
+        "imsa_pre_post_delay=0 imsa_pre_slots_completed=0 "
+        "imsa_pre_drain_checkpoints=0 ims_wds_pre_window_drains=0 "
+        "imsa_pre_registration_requests=0 imsa_pre_response_successes=0 "
+        "imsa_pre_registration_present=0 imsa_pre_registration_nonzero=0 "
+        "imsa_pre_transaction_delta=0 "
+        "ims_wds_pre_window_transaction_delta=0 "
+        f"imsa_pre_final_transaction={actual_transaction} "
+        f"legacy_nas_attempts={legacy_attempts}"
+    ).encode("ascii")
+
+
+def expected_v17_final_error_detail(
+    strategy: str,
+    failed_check: str,
+    ims_wds_next_transaction: int,
+    pre_status: int,
+    legacy_attempts: int,
+    *,
+    actual_transaction: int | None = None,
+) -> bytes:
+    return (
+        "strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+        f"reason=prerequisite failed_check={failed_check} "
+        "final_window_status=1 slots_completed=0 wds_drains=0 "
+        "imsa_registration_requests=0 imsa_voice_requests=0 "
+        f"ims_wds_next_transaction={ims_wds_next_transaction} "
+        "final_age_3s_bucket=absent"
+    ).encode("ascii") + expected_v17_pre_suffix(
+        strategy,
+        pre_status,
+        legacy_attempts,
+        actual_transaction=actual_transaction,
+    )
+
+
 def fixed_window_prefix_before(strategy: str, marker: bytes) -> list[bytes]:
     lines = fixed_window_lines(strategy)
     matches = [index for index, line in enumerate(lines) if marker in line]
@@ -503,6 +873,34 @@ def fixed_continuity_marker(
     ).encode("ascii")
 
 
+def v17_final_continuity_marker(
+    slot: int,
+    boundary: str,
+    final_age_3s_bucket: str,
+    bearer_age_5s_bucket: str,
+    *,
+    connected: bool = False,
+) -> bytes:
+    if connected:
+        state = (
+            "status=connected reconfiguration=1 wrong_family=0 recovered=0 "
+            "current_connected=1 malformed=0 drain=0 cause_shape=none "
+            "basic_end=absent verbose_type=absent verbose_end=absent"
+        )
+    else:
+        state = (
+            "status=disconnected reconfiguration=0 wrong_family=0 recovered=0 "
+            "current_connected=0 malformed=0 drain=0 cause_shape=none "
+            "basic_end=absent verbose_type=absent verbose_end=absent"
+        )
+    return (
+        "ims_wds result=connection-continuity-invalid "
+        f"phase=final-observation attempt={slot} boundary={boundary} "
+        f"{state} bearer_age_5s_bucket={bearer_age_5s_bucket} "
+        f"final_age_3s_bucket={final_age_3s_bucket}"
+    ).encode("ascii")
+
+
 def fixed_nonsemantic_drain_continuity_marker(
     slot: int, boundary: str, status: str
 ) -> bytes:
@@ -544,7 +942,7 @@ def reduced(text: bytes) -> dict[str, int]:
     }
 
 
-class NativeImsReducerTest(unittest.TestCase):
+class LegacyNativeImsReducerExamples:
     def test_projects_only_fixed_safe_facts(self) -> None:
         source = b"\n".join(
             (
@@ -1770,7 +2168,7 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertIn("imsa_voice_samples=0", raised.exception.detail)
         self.assertIn("imsa_query_failures=2", raised.exception.detail)
 
-    def test_v9_fixed_window_projects_both_exact_strategies(self) -> None:
+    def legacy_v9_fixed_window_projects_both_exact_strategies(self) -> None:
         paired = reduced_fixed(
             fixed_window_stream(
                 PAIRED_STRATEGY, frozenset({0, 5, 15})
@@ -1826,7 +2224,7 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(quiet["imsa_voice_samples"], 0)
         self.assertEqual(quiet["nas_legacy_registration_one"], 1)
 
-    def test_v16_legacy_nas_terminal_matrix_is_exhaustive(self) -> None:
+    def legacy_v16_legacy_nas_terminal_matrix_is_exhaustive(self) -> None:
         phases = ("open", "bind", "serving")
         outcomes = (
             "success",
@@ -1978,7 +2376,7 @@ class NativeImsReducerTest(unittest.TestCase):
                                                 strategy,
                                             )
 
-    def test_v16_legacy_nas_terminal_once_position_and_health_join(self) -> None:
+    def legacy_v16_legacy_nas_terminal_once_position_and_health_join(self) -> None:
         for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
             pristine = fixed_window_lines(strategy)
             terminal_index = next(
@@ -2041,7 +2439,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 mismatch.exception.code, ErrorCode.CELLULAR_DONE_SHAPE
             )
 
-    def test_v16_legacy_nas_terminal_joins_reachable_partial_prefixes(self) -> None:
+    def legacy_v16_legacy_nas_terminal_joins_reachable_partial_prefixes(self) -> None:
         partial_prefixes = (
             (BEGIN_MODE + PASSIVE_CONNECTION).splitlines(),
             (
@@ -2211,7 +2609,7 @@ class NativeImsReducerTest(unittest.TestCase):
             raised.exception.code, ErrorCode.LEGACY_NAS_TERMINAL_ORDER
         )
 
-    def test_v16_legacy_nas_cardinality_is_partitioned_at_data_dms(self) -> None:
+    def legacy_v16_legacy_nas_cardinality_is_partitioned_at_data_dms(self) -> None:
         for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
             before_dms = fixed_invalid_marker(
                 strategy,
@@ -2319,7 +2717,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     strategy,
                 )
 
-    def test_v16_absent_legacy_nas_is_rejected_at_every_final_boundary(self) -> None:
+    def legacy_v16_absent_legacy_nas_is_rejected_at_every_final_boundary(self) -> None:
         boundaries = (
             (-1, "entry", b"ims_final_observation phase=entry ", 0, 0),
             (5, "slot-start", b"slot=5 boundary=slot-start", 5, 10),
@@ -2387,7 +2785,7 @@ class NativeImsReducerTest(unittest.TestCase):
                         ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
                     )
 
-    def test_v16_post_nas_failure_suffix_is_exact_and_not_borrowed(self) -> None:
+    def legacy_v16_post_nas_failure_suffix_is_exact_and_not_borrowed(self) -> None:
         for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
             prefix = fixed_window_prefix_before(
                 strategy, b"ims_final_observation phase=entry "
@@ -2466,7 +2864,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 ErrorCode.IMSA_FINAL_INVALID_SHAPE,
             )
 
-    def test_v9_strategy_entry_slot_and_terminal_contracts_fail_closed(self) -> None:
+    def legacy_v9_strategy_entry_slot_and_terminal_contracts_fail_closed(self) -> None:
         with self.assertRaises(ReduceError) as raised:
             reduce_stream(
                 BytesIO(fixed_window_stream(PAIRED_STRATEGY)),
@@ -2584,7 +2982,7 @@ class NativeImsReducerTest(unittest.TestCase):
             )
         self.assertEqual(raised.exception.code, ErrorCode.CALL_DONE_SHAPE)
 
-    def test_v9_accepts_only_producer_reachable_infrastructure_failures(self) -> None:
+    def legacy_v9_accepts_only_producer_reachable_infrastructure_failures(self) -> None:
         entry_prefix = fixed_window_prefix_before(
             PAIRED_STRATEGY, b"ims_final_observation phase=entry "
         )
@@ -2640,6 +3038,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0,
                     failed_check="bootstrap-init-syshealth",
                     ims_wds_next_transaction=0,
+                    imsa_next_transaction=3,
                 ),
             ),
             (
@@ -2845,7 +3244,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
                 )
 
-    def test_v9_prerequisite_failed_check_set_and_prefix_matrix(self) -> None:
+    def legacy_v9_prerequisite_failed_check_set_and_prefix_matrix(self) -> None:
         self.assertEqual(FINAL_OBSERVATION_FAILED_CHECKS, EXPECTED_FAILED_CHECKS)
 
         entry_prefix = fixed_window_prefix_before(
@@ -3216,7 +3615,7 @@ class NativeImsReducerTest(unittest.TestCase):
             raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
         )
 
-    def test_v9_prerequisite_failed_check_spoofing_fails_closed(self) -> None:
+    def legacy_v9_prerequisite_failed_check_spoofing_fails_closed(self) -> None:
         entry_prefix = fixed_window_prefix_before(
             PAIRED_STRATEGY, b"ims_final_observation phase=entry "
         )
@@ -3404,7 +3803,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
                 )
 
-    def test_v9_continuity_requires_immediate_matching_invalid_receipt(self) -> None:
+    def legacy_v9_continuity_requires_immediate_matching_invalid_receipt(self) -> None:
         cases = (
             (
                 PAIRED_STRATEGY,
@@ -3604,7 +4003,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
                 )
 
-    def test_v9_continuity_requires_semantic_failure_without_drain(self) -> None:
+    def legacy_v9_continuity_requires_semantic_failure_without_drain(self) -> None:
         boundaries = (
             (-1, "entry", b"ims_final_observation phase=entry ", 0, 0),
             (5, "slot-start", b"slot=5 boundary=slot-start", 5, 10),
@@ -3705,7 +4104,7 @@ class NativeImsReducerTest(unittest.TestCase):
         with self.assertRaises(ContinuityError):
             reduce_stream(BytesIO(legacy_clean_drain))
 
-    def test_v14_nas_primary_required_failure_projection_matrix(self) -> None:
+    def legacy_v14_nas_primary_required_failure_projection_matrix(self) -> None:
         outcomes = (
             ("transport", "transport-failed", None, None),
             (
@@ -3818,7 +4217,7 @@ class NativeImsReducerTest(unittest.TestCase):
                             qmi_error_detail,
                         )
 
-    def test_v14_nas_qmi_error_projection_is_exhaustive_over_nonzero_u16(
+    def legacy_v14_nas_qmi_error_projection_is_exhaustive_over_nonzero_u16(
         self,
     ) -> None:
         no_effect = {26}
@@ -3936,7 +4335,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     _nas_qmi_error_detail(invalid)  # type: ignore[arg-type]
 
-    def test_v14_nas_qmi_error_projection_reaches_both_strategies(
+    def legacy_v14_nas_qmi_error_projection_reaches_both_strategies(
         self,
     ) -> None:
         projections = (
@@ -3996,7 +4395,7 @@ class NativeImsReducerTest(unittest.TestCase):
                         )
                     )
 
-    def test_v14_nas_qmi_error_class_detail_suffix_grammar_is_closed(
+    def legacy_v14_nas_qmi_error_class_detail_suffix_grammar_is_closed(
         self,
     ) -> None:
         def projected_error(
@@ -4177,7 +4576,7 @@ class NativeImsReducerTest(unittest.TestCase):
                         qmi_error_detail,
                     )
 
-    def test_v14_nas_primary_first_required_failure_ignores_optionals(self) -> None:
+    def legacy_v14_nas_primary_first_required_failure_ignores_optionals(self) -> None:
         marker = nas_prerequisite_marker(PAIRED_STRATEGY)
         multiple = nas_bootstrap_lines(
             primary_failures={
@@ -4272,7 +4671,7 @@ class NativeImsReducerTest(unittest.TestCase):
                         )
                     )
 
-    def test_v14_nas_primary_order_and_join_fail_closed(self) -> None:
+    def legacy_v14_nas_primary_order_and_join_fail_closed(self) -> None:
         marker = nas_prerequisite_marker(PAIRED_STRATEGY)
         valid_failure = nas_bootstrap_lines(
             primary_failures={"nas-serving": "status-1"}
@@ -4465,7 +4864,7 @@ class NativeImsReducerTest(unittest.TestCase):
             )
         self.assertNotIn("nas_primary_failure_", earlier.exception.detail)
 
-    def test_v14_nas_primary_numeric_and_shape_inputs_fail_closed(self) -> None:
+    def legacy_v14_nas_primary_numeric_and_shape_inputs_fail_closed(self) -> None:
         invalid_bind_results = (
             b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=+1",
             b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=-0",
@@ -4527,7 +4926,7 @@ class NativeImsReducerTest(unittest.TestCase):
             ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
         )
 
-    def test_v14_host_contract_requires_nas_on_every_terminal_path(self) -> None:
+    def legacy_v14_host_contract_requires_nas_on_every_terminal_path(self) -> None:
         partial = [
             b"bootstrap_nas subscription=0 full=0",
             nas_result("nas-bind", "0045"),
@@ -4756,7 +5155,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     HOST_REDUCTION_CONTRACT,
                 )
 
-    def test_v14_nas_projection_cli_is_closed_and_private(self) -> None:
+    def legacy_v14_nas_projection_cli_is_closed_and_private(self) -> None:
         secret = b"2025550123"
         endpoint = b"qmi_service service=3 node=4294967295 port=65535"
         nas_lines = nas_bootstrap_lines(
@@ -4808,7 +5207,7 @@ class NativeImsReducerTest(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, result.stderr)
 
-    def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
+    def legacy_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
         secret = b"2025550123"
         result = subprocess.run(
             [
@@ -4918,7 +5317,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 )
                 self.assertNotIn(b"private-secret", invalid_experiment.stderr)
 
-    def test_v14_cli_requires_experiment_strategy_and_host_contract(self) -> None:
+    def legacy_v14_cli_requires_experiment_strategy_and_host_contract(self) -> None:
         self.assertEqual(
             HOST_REDUCTION_CONTRACT,
             "first-required-substep-qmi-error-class-detail-closed-v3",
@@ -5053,6 +5452,1495 @@ class NativeImsReducerTest(unittest.TestCase):
     def test_input_limit_fails_without_echoing_input(self) -> None:
         with self.assertRaises(ReduceError):
             reduce_stream(BytesIO(b"x" * (MAX_INPUT_BYTES + 1)))
+
+
+class NativeImsReducerV17Test(unittest.TestCase):
+    def assert_v17_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(source),
+                FINAL_OBSERVATION_EXPERIMENT,
+                strategy,
+                HOST_REDUCTION_CONTRACT,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    @staticmethod
+    def base_progress(strategy: str, slots: int, wds: int = 1) -> tuple[int, ...]:
+        query = strategy == QUERY_PRE_STRATEGY
+        count = slots if query else 0
+        return (
+            slots,
+            slots + 1,
+            wds,
+            count,
+            count,
+            count,
+            0,
+            3 + slots if query else 3,
+        )
+
+    @staticmethod
+    def final_continuity_source(
+        strategy: str,
+        slot: int,
+        boundary: str,
+        bearer_age_5s_bucket: str,
+        *,
+        connected: bool = False,
+    ) -> bytes:
+        if slot == -1 and boundary == "entry":
+            target = b"ims_final_observation phase=entry "
+            progress = (0, 0)
+            final_age = "absent"
+        elif 1 <= slot < 16 and boundary == "slot-start":
+            target = f"slot={slot} boundary=slot-start".encode("ascii")
+            progress = (slot, 2 * slot)
+            final_age = "absent" if connected else str(slot)
+        elif 0 <= slot < 16 and boundary == "slot-post-subslots":
+            target = f"slot={slot} boundary=slot-post-subslots".encode("ascii")
+            progress = (slot, 2 * slot + 1)
+            final_age = "absent" if connected else str(slot)
+        elif slot == 16 and boundary == "window-end":
+            target = b"ims_final_observation phase=terminal "
+            progress = (16, 32)
+            final_age = "absent" if connected else "16plus"
+        else:
+            raise AssertionError("test final continuity position is not closed")
+        lines = v17_lines(strategy)
+        matches = [index for index, line in enumerate(lines) if target in line]
+        if len(matches) != 1:
+            raise AssertionError("test final target must identify one line")
+        continuity = v17_final_continuity_marker(
+            slot,
+            boundary,
+            final_age,
+            bearer_age_5s_bucket,
+            connected=connected,
+        )
+        invalid = v17_final_invalid(
+            strategy,
+            failed_check="none",
+            ims_wds_next_transaction=8,
+            reason="wds-continuity",
+            slot=slot,
+            boundary=boundary,
+            status=2,
+            slots_completed=progress[0],
+            wds_drains=progress[1],
+            final_age_3s_bucket=final_age,
+        )
+        return b"\n".join((*lines[: matches[0]], continuity, invalid)) + b"\n"
+
+    @staticmethod
+    def pre_prefix(strategy: str, state: str, slots: int = 0) -> list[bytes]:
+        lines = SOLE_THROUGH_POST_DFS.rstrip(b"\n").splitlines()
+        pre = v17_pre_lines(strategy)
+        if state == "before-entry":
+            return lines
+        if state == "active":
+            return [*lines, *pre[: 1 + slots]]
+        if state == "terminal":
+            return [*lines, *pre[:62]]
+        raise AssertionError("test PRE state is not closed")
+
+    def test_v17_projects_both_pre_strategies_in_exact_order(self) -> None:
+        expected_order = (
+            "qmi_begin", "diagnostic_mode", "wds_policy_ready",
+            "wds_policy_settings_success",
+            "ims_owner_connection_status_request_success",
+            "ims_owner_connected_indication_success",
+            "ims_owner_immediate_settings_transaction",
+            "dfs_policy_success_steps", "ims_owner_post_dfs_settings_success",
+            "ims_owner_post_dfs_settings_transaction",
+            "imsa_pre_query_strategy", "imsa_pre_quiet_strategy",
+            "imsa_pre_entry", "imsa_pre_slot_records", "imsa_pre_terminal",
+            "imsa_pre_window_status", "imsa_pre_post_delay",
+            "imsa_pre_slots_completed", "imsa_pre_drain_checkpoints",
+            "ims_wds_pre_window_drains", "imsa_pre_registration_requests",
+            "imsa_pre_response_successes", "imsa_pre_registration_present",
+            "imsa_pre_registration_nonzero", "imsa_pre_transaction_delta",
+            "ims_wds_pre_window_transaction_delta", "imsa_pre_final_transaction",
+            "imsa_final_paired_strategy", "imsa_final_quiet_strategy",
+            "imsa_final_entry", "imsa_final_slot_start_records",
+            "imsa_final_slot_post_records", "imsa_final_slots_completed",
+            "ims_wds_final_window_drains", "imsa_final_registration_requests",
+            "imsa_final_voice_requests", "imsa_final_ready_samples",
+            "imsa_final_window_status", "imsa_final_completion_code",
+            "imsa_final_transaction_delta", "imsa_final_terminal",
+            "dfs_socket_query_batches", "voice_dial_records",
+            "voice_dial_disabled_records", "dsd_initial_success",
+            "ims_upstream_chain_success", "diagnostic_call_path_disabled",
+            "qmi_call_done", "legacy_nas_terminal",
+            "nas_serving_observation_success", "legacy_nas_attempts",
+            "nas_legacy_registration_one", "qmi_cellular_done", "payload_done",
+            "payload_fail_fast",
+        )
+        self.assertEqual(V17_OUTPUT_ORDER, expected_order)
+        for strategy in PRE_WINDOW_STRATEGIES:
+            with self.subTest(strategy=strategy):
+                source = v17_stream(strategy, 1)
+                output = reduce_stream(
+                    BytesIO(source),
+                    FINAL_OBSERVATION_EXPERIMENT,
+                    strategy,
+                    HOST_REDUCTION_CONTRACT,
+                )
+                keys = [line.split(b"=", 1)[0].decode("ascii") for line in output.splitlines()]
+                self.assertEqual(keys, list(expected_order))
+                result = reduced_v17(source, strategy)
+                query = strategy == QUERY_PRE_STRATEGY
+                self.assertEqual(result["imsa_pre_query_strategy"], int(query))
+                self.assertEqual(result["imsa_pre_quiet_strategy"], int(not query))
+                self.assertEqual(result["imsa_pre_entry"], 1)
+                self.assertEqual(result["imsa_pre_slot_records"], 60)
+                self.assertEqual(result["imsa_pre_terminal"], 1)
+                self.assertEqual(result["imsa_pre_window_status"], 0)
+                self.assertEqual(result["imsa_pre_post_delay"], 1)
+                self.assertEqual(result["imsa_pre_slots_completed"], 60)
+                self.assertEqual(result["imsa_pre_drain_checkpoints"], 61)
+                self.assertEqual(result["ims_wds_pre_window_drains"], 2)
+                self.assertEqual(result["imsa_pre_registration_requests"], 60 if query else 0)
+                self.assertEqual(result["imsa_pre_response_successes"], 60 if query else 0)
+                self.assertEqual(result["imsa_pre_registration_present"], 60 if query else 0)
+                self.assertEqual(result["imsa_pre_registration_nonzero"], 0)
+                self.assertEqual(result["imsa_pre_transaction_delta"], 60 if query else 0)
+                self.assertEqual(result["ims_wds_pre_window_transaction_delta"], 0)
+                self.assertEqual(result["imsa_pre_final_transaction"], 63 if query else 3)
+                self.assertEqual(result["imsa_final_paired_strategy"], 0)
+                self.assertEqual(result["imsa_final_quiet_strategy"], 1)
+                self.assertEqual(result["imsa_final_window_status"], 0)
+                self.assertEqual(result["imsa_final_completion_code"], 4)
+                self.assertEqual(result["imsa_final_transaction_delta"], 0)
+                self.assertEqual(result["legacy_nas_attempts"], 7)
+                self.assertEqual(result["nas_legacy_registration_one"], 1)
+                for retired in (
+                    "imsa_pre_samples", "imsa_pre_registration_max",
+                    "imsa_registration_samples", "imsa_registration_max",
+                    "imsa_voice_samples", "imsa_voice_available_wwan_samples",
+                    "imsa_query_failures", "imsa_pre_gate_success",
+                    "dfs_socket_path_success",
+                ):
+                    self.assertNotIn(retired, result)
+                for private in (b"imsa_pre_window phase=", b"bootstrap domain=", b"qmi_error="):
+                    self.assertNotIn(private, output)
+
+    def test_v17_clean_fsm_rejects_marker_status_order_and_cross_strategy_mutations(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            clean = v17_stream(strategy)
+            other = QUIET_PRE_STRATEGY if strategy == QUERY_PRE_STRATEGY else QUERY_PRE_STRATEGY
+            mutations = {
+                "old-pre": clean.replace(
+                    v17_pre_lines(strategy)[0],
+                    b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=0 technology=1 registration_present=1",
+                    1,
+                ),
+                "wrong-entry-strategy": clean.replace(
+                    f"strategy={strategy} slots=60".encode(),
+                    f"strategy={other} slots=60".encode(), 1,
+                ),
+                "missing-entry": clean.replace(v17_pre_lines(strategy)[0] + b"\n", b"", 1),
+                "duplicate-entry": clean.replace(
+                    v17_pre_lines(strategy)[0] + b"\n",
+                    v17_pre_lines(strategy)[0] + b"\n" + v17_pre_lines(strategy)[0] + b"\n",
+                    1,
+                ),
+                "slot-number": clean.replace(b"slot=17 boundary=slot-end", b"slot=18 boundary=slot-end", 1),
+                "slot-checkpoint": clean.replace(b"slots_completed=18 imsa_drain_checkpoints=19", b"slots_completed=18 imsa_drain_checkpoints=20", 1),
+                "slot-wds": clean.replace(b"slot=17 boundary=slot-end", b"slot=17 boundary=slot-end", 1).replace(b"imsa_drain_checkpoints=19 ims_wds_drains=1", b"imsa_drain_checkpoints=19 ims_wds_drains=2", 1),
+                "missing-slot": clean.replace(v17_pre_lines(strategy)[18] + b"\n", b"", 1),
+                "terminal-before-slot": clean.replace(
+                    v17_pre_lines(strategy)[60] + b"\n" + v17_pre_lines(strategy)[61] + b"\n",
+                    v17_pre_lines(strategy)[61] + b"\n" + v17_pre_lines(strategy)[60] + b"\n",
+                    1,
+                ),
+                "missing-terminal": clean.replace(v17_pre_lines(strategy)[61] + b"\n", b"", 1),
+                "missing-post-delay": clean.replace(v17_pre_lines(strategy)[62] + b"\n", b"", 1),
+                "wrong-final-pre-strategy": clean.replace(
+                    b"strategy=quiet-wds-rx-16x3s pre_strategy=" + strategy.encode(),
+                    b"strategy=quiet-wds-rx-16x3s pre_strategy=" + other.encode(), 1,
+                ),
+                "old-final-marker": clean.replace(b" pre_strategy=" + strategy.encode(), b"", 1),
+                "old-pre-samples-field": clean.replace(
+                    b"scheduled_wds_drains=33 ims_wds_next_transaction=8",
+                    b"scheduled_wds_drains=33 pre_samples=60 ims_wds_next_transaction=8",
+                    1,
+                ),
+                "paired-final": clean.replace(b"strategy=quiet-wds-rx-16x3s", b"strategy=paired-imsa-16x3s", 1),
+                "old-qmi-done": clean.replace(fixed_qmi_cellular_done(), QMI_CELLULAR_DONE, 1),
+                "old-qmi-call": clean.replace(v17_qmi_call_done(), fixed_window_lines(QUIET_STRATEGY)[-2], 1),
+            }
+            for name, source in mutations.items():
+                with self.subTest(strategy=strategy, mutation=name):
+                    with self.assertRaises(ReduceError):
+                        reduced_v17(source, strategy)
+
+    def test_v17_pre_invalid_reachability_matrix_is_closed_for_both_strategies(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            query = strategy == QUERY_PRE_STRATEGY
+            n = 7
+            base = self.base_progress(strategy, n)
+            sent = (n, n + 1, 1, n + 1, n, n, 0, n + 4)
+            missing = (n, n + 1, 1, n + 1, n + 1, n, 0, n + 4)
+            valid = (n, n + 1, 1, n + 1, n + 1, n + 1, 0, n + 4)
+            nonzero = (*valid[:6], 1, valid[7])
+            cases: list[tuple[str, int, int, str, str, str, tuple[int, ...], int, str | None]] = [
+                ("before-entry", 0, -1, "entry", "internal-contract", "internal-contract", (0, 0, 0, 0, 0, 0, 0, 3), 1, None),
+                ("before-entry", 0, -1, "entry", "imsa-drain", "entry-imsa-drain", (0, 0, 0, 0, 0, 0, 0, 3), 1, None),
+                ("before-entry", 0, -1, "entry", "wds-drain", "entry-wds-drain", (0, 1, 0, 0, 0, 0, 0, 3), 1, "drain"),
+                ("before-entry", 0, -1, "entry", "wds-continuity", "entry-wds-continuity", (0, 1, 0, 0, 0, 0, 0, 3), 2, "semantic"),
+                ("before-entry", 0, -1, "entry", "clock", "origin-clock", self.base_progress(strategy, 0), 1, None),
+                ("active", n, n, "slot-start", "clock", "slot-start-clock", base, 1, None),
+                ("active", n, n, "slot-start", "deadline", "slot-start-deadline", base, 1, None),
+                ("active", n, n, "request-window", "imsa-drain", "request-window-rx", sent if query else base, 1, None),
+                ("active", n, n, "request-window", "deadline", "request-window-deadline", valid if query else base, 1, None),
+                ("active", n, n, "slot-end", "imsa-drain", "slot-end-rx", valid if query else base, 1, None),
+                ("active", n, n, "slot-end", "deadline", "slot-end-deadline", valid if query else base, 1, None),
+                ("active", n, n, "request-window", "unexpected-response", "unexpected-response", sent if query else base, 1, None),
+                ("active", n, n, "slot-end", "unexpected-response", "unexpected-response", valid if query else base, 1, None),
+                ("active", n, n, "slot-start", "transaction", "transaction", base, 1, None),
+            ]
+            if query:
+                cases.extend(
+                    (
+                        ("active", n, n, "slot-start", "registration-transport", "registration-send", base, 1, None),
+                        ("active", n, n, "request-window", "registration-response", "registration-response", sent, 1, None),
+                        ("active", n, n, "request-window", "registration-missing", "registration-missing", missing, 1, None),
+                        ("active", n, n, "request-window", "registration-nonzero", "registration-nonzero", nonzero, 1, None),
+                        ("active", n, n, "request-window", "transaction", "transaction", sent, 1, None),
+                        ("active", n, n, "request-window", "imsa-drain", "request-window-rx", valid, 1, None),
+                        ("active", n, n, "request-window", "deadline", "request-window-deadline", sent, 1, None),
+                    )
+                )
+            full = self.base_progress(strategy, 60)
+            cases.extend(
+                (
+                    ("active", 60, 60, "window-end", "transaction", "transaction", full, 1, None),
+                    ("active", 60, 60, "window-end", "clock", "cutoff-clock", full, 1, None),
+                    ("active", 60, 60, "window-end", "wds-drain", "cutoff-wds-drain", full, 1, "drain"),
+                    ("active", 60, 60, "window-end", "wds-continuity", "cutoff-wds-continuity", full, 2, "semantic"),
+                    ("terminal", 60, 60, "post-delay", "clock", "post-delay-clock", self.base_progress(strategy, 60, 2), 1, None),
+                    ("terminal", 60, 60, "post-delay", "deadline", "post-delay-deadline", self.base_progress(strategy, 60, 2), 1, None),
+                )
+            )
+            for state, completed, slot, boundary, reason, check, progress, status, wds_kind in cases:
+                with self.subTest(strategy=strategy, check=check, boundary=boundary, progress=progress):
+                    lines = self.pre_prefix(strategy, state, completed)
+                    if wds_kind is not None:
+                        lines.append(pre_wds_failure_marker(slot, boundary, wds_kind))
+                    marker = v17_pre_invalid(
+                        strategy, slot, boundary, reason, check, progress, status=status
+                    )
+                    lines.append(marker)
+                    source = b"private subscriber=2025550123\n" + b"\n".join(lines) + b"\n"
+                    error = self.assert_v17_error(
+                        source, strategy, ErrorCode.IMSA_PRE_WINDOW_INVALID
+                    )
+                    self.assertIsInstance(error, PreWindowError)
+                    self.assertIn(
+                        f"failed_check={check}".encode(), error.detail.encode()
+                    )
+                    if wds_kind is not None:
+                        self.assertTrue(
+                            error.detail.encode().endswith(
+                                expected_pre_wds_failure_suffix(wds_kind, slot)
+                            )
+                        )
+                    else:
+                        self.assertNotIn(b" status=", error.detail.encode())
+                    self.assertNotIn(
+                        b"final_age_3s_bucket", error.detail.encode()
+                    )
+                    self.assertNotIn(b"2025550123", error.detail.encode())
+
+    def test_v17_origin_clock_failure_is_before_pre_entry(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            marker = v17_pre_invalid(
+                strategy,
+                -1,
+                "entry",
+                "clock",
+                "origin-clock",
+                self.base_progress(strategy, 0),
+            )
+            producer_shaped = (
+                b"\n".join((*self.pre_prefix(strategy, "before-entry"), marker))
+                + b"\n"
+            )
+            with self.subTest(strategy=strategy, position="before-entry"):
+                error = self.assert_v17_error(
+                    producer_shaped,
+                    strategy,
+                    ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                )
+                self.assertIsInstance(error, PreWindowError)
+                self.assertIn(b"failed_check=origin-clock", error.detail.encode())
+            after_entry = (
+                b"\n".join((*self.pre_prefix(strategy, "active", 0), marker))
+                + b"\n"
+            )
+            with self.subTest(strategy=strategy, position="after-entry"):
+                error = self.assert_v17_error(
+                    after_entry,
+                    strategy,
+                    ErrorCode.IMSA_PRE_WINDOW_ORDER,
+                )
+                self.assertNotIsInstance(error, PreWindowError)
+
+    def test_v17_pre_continuity_bearer_age_schedule_bounds_are_exact(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            entry_progress = (0, 1, 0, 0, 0, 0, 0, 3)
+            cutoff_progress = self.base_progress(strategy, 60)
+            cases = (
+                (
+                    "before-entry",
+                    0,
+                    -1,
+                    "entry",
+                    "entry-wds-continuity",
+                    entry_progress,
+                    ("0", "24plus"),
+                    None,
+                ),
+                (
+                    "active",
+                    60,
+                    60,
+                    "window-end",
+                    "cutoff-wds-continuity",
+                    cutoff_progress,
+                    ("12", "24plus"),
+                    "11",
+                ),
+            )
+            for (
+                state,
+                completed,
+                slot,
+                boundary,
+                failed_check,
+                progress,
+                valid_ages,
+                too_young,
+            ) in cases:
+                invalid = v17_pre_invalid(
+                    strategy,
+                    slot,
+                    boundary,
+                    "wds-continuity",
+                    failed_check,
+                    progress,
+                    status=2,
+                )
+                prefix = self.pre_prefix(strategy, state, completed)
+                for age in valid_ages:
+                    continuity = pre_wds_failure_marker(
+                        slot,
+                        boundary,
+                        "semantic",
+                        bearer_age_5s_bucket=age,
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        boundary=boundary,
+                        bearer_age=age,
+                    ):
+                        error = self.assert_v17_error(
+                            b"\n".join((*prefix, continuity, invalid)) + b"\n",
+                            strategy,
+                            ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                        )
+                        self.assertIsInstance(error, PreWindowError)
+                        self.assertIn(
+                            f"bearer_age_5s_bucket={age}", error.detail
+                        )
+                if too_young is not None:
+                    continuity = pre_wds_failure_marker(
+                        slot,
+                        boundary,
+                        "semantic",
+                        bearer_age_5s_bucket=too_young,
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        boundary=boundary,
+                        bearer_age=too_young,
+                    ):
+                        error = self.assert_v17_error(
+                            b"\n".join((*prefix, continuity, invalid)) + b"\n",
+                            strategy,
+                            ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                        )
+                        self.assertNotIsInstance(error, PreWindowError)
+
+    def test_v17_pre_connected_recovery_state_is_unreachable(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            entry_progress = (0, 1, 0, 0, 0, 0, 0, 3)
+            cutoff_progress = self.base_progress(strategy, 60)
+            positions = (
+                (
+                    "before-entry",
+                    0,
+                    -1,
+                    "entry",
+                    entry_progress,
+                    "entry-wds",
+                ),
+                (
+                    "active",
+                    60,
+                    60,
+                    "window-end",
+                    cutoff_progress,
+                    "cutoff-wds",
+                ),
+            )
+            for (
+                state,
+                completed,
+                slot,
+                boundary,
+                progress,
+                check_prefix,
+            ) in positions:
+                prefix = self.pre_prefix(strategy, state, completed)
+                for kind, reason, check_suffix, status in (
+                    ("drain", "wds-drain", "drain", 1),
+                    ("semantic", "wds-continuity", "continuity", 2),
+                ):
+                    invalid = v17_pre_invalid(
+                        strategy,
+                        slot,
+                        boundary,
+                        reason,
+                        f"{check_prefix}-{check_suffix}",
+                        progress,
+                        status=status,
+                    )
+                    reachable = pre_connected_wds_failure_marker(
+                        slot, boundary, kind, 0
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        boundary=boundary,
+                        kind=kind,
+                        recovered=0,
+                    ):
+                        error = self.assert_v17_error(
+                            b"\n".join((*prefix, reachable, invalid)) + b"\n",
+                            strategy,
+                            ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                        )
+                        self.assertIsInstance(error, PreWindowError)
+
+                    impossible = pre_connected_wds_failure_marker(
+                        slot, boundary, kind, 1
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        boundary=boundary,
+                        kind=kind,
+                        recovered=1,
+                    ):
+                        error = self.assert_v17_error(
+                            b"\n".join((*prefix, impossible, invalid)) + b"\n",
+                            strategy,
+                            ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                        )
+                        self.assertNotIsInstance(error, PreWindowError)
+
+    def test_v17_pre_invalid_adjacency_progress_and_privacy_mutations_fail_closed(self) -> None:
+        strategy = QUERY_PRE_STRATEGY
+        progress = self.base_progress(strategy, 60)
+        marker = v17_pre_invalid(
+            strategy, 60, "window-end", "wds-continuity",
+            "cutoff-wds-continuity", progress, status=2,
+        )
+        prefix = self.pre_prefix(strategy, "active", 60)
+        continuity = pre_wds_failure_marker(60, "window-end", "semantic")
+        valid = b"\n".join((*prefix, continuity, marker)) + b"\n"
+        self.assert_v17_error(valid, strategy, ErrorCode.IMSA_PRE_WINDOW_INVALID)
+        mutations = (
+            b"\n".join((*prefix, marker)) + b"\n",
+            b"\n".join((*prefix, continuity, b"untrusted interposed", marker)) + b"\n",
+            b"\n".join((*prefix, continuity.replace(b"attempt=60", b"attempt=-1"), marker)) + b"\n",
+            b"\n".join((*prefix, continuity.replace(b"bearer_age_5s_bucket=12", b"bearer_age_5s_bucket=absent"), marker)) + b"\n",
+            b"\n".join((*prefix, pre_wds_failure_marker(60, "window-end", "drain"), marker)) + b"\n",
+            valid.replace(b"slots_completed=60", b"slots_completed=59", 1),
+            valid.replace(b"pre_window_status=2", b"pre_window_status=1", 1),
+            valid.replace(b"failed_check=cutoff-wds-continuity", b"failed_check=cutoff-wds-drain", 1),
+            b"\n".join(
+                (
+                    SOLE_POST_DFS_LINK.rstrip(b"\n"),
+                    v17_pre_invalid(
+                        strategy, -1, "entry", "imsa-drain",
+                        "entry-imsa-drain", (0, 0, 0, 0, 0, 0, 0, 3),
+                    ),
+                )
+            ) + b"\n",
+        )
+        for index, source in enumerate(mutations):
+            with self.subTest(index=index):
+                error = self.assert_v17_error(
+                    source, strategy, ErrorCode.IMSA_PRE_WINDOW_ORDER
+                    if index not in {2, 3}
+                    else ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                )
+                self.assertNotIsInstance(error, PreWindowError)
+
+    def test_v17_pre_invalid_transaction_reachability_is_exact(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            for transaction in range(4):
+                marker = v17_pre_invalid(
+                    strategy,
+                    -1,
+                    "entry",
+                    "internal-contract",
+                    "internal-contract",
+                    (0, 0, 0, 0, 0, 0, 0, transaction),
+                )
+                with self.subTest(
+                    strategy=strategy,
+                    check="internal-contract",
+                    transaction=transaction,
+                ):
+                    error = self.assert_v17_error(
+                        b"\n".join((*self.pre_prefix(strategy, "before-entry"), marker))
+                        + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                    )
+                    self.assertIsInstance(error, PreWindowError)
+                    self.assertIn(
+                        f"imsa_next_transaction={transaction}".encode("ascii"),
+                        error.detail.encode("ascii"),
+                    )
+
+            entry_drain = v17_pre_invalid(
+                strategy,
+                -1,
+                "entry",
+                "imsa-drain",
+                "entry-imsa-drain",
+                (0, 0, 0, 0, 0, 0, 0, 3),
+            )
+            slot_start = v17_pre_invalid(
+                strategy,
+                0,
+                "slot-start",
+                "clock",
+                "slot-start-clock",
+                self.base_progress(strategy, 0),
+            )
+            full_transaction = v17_pre_invalid(
+                strategy,
+                60,
+                "window-end",
+                "transaction",
+                "transaction",
+                self.base_progress(strategy, 60),
+            )
+            invalid = (
+                b"\n".join(
+                    (
+                        *self.pre_prefix(strategy, "before-entry"),
+                        entry_drain.replace(
+                            b"imsa_next_transaction=3",
+                            b"imsa_next_transaction=2",
+                        ),
+                    )
+                )
+                + b"\n",
+                b"\n".join(
+                    (
+                        *self.pre_prefix(strategy, "active", 0),
+                        slot_start.replace(
+                            b"imsa_next_transaction=3",
+                            b"imsa_next_transaction=2",
+                        ),
+                    )
+                )
+                + b"\n",
+                b"\n".join(
+                    (
+                        *self.pre_prefix(strategy, "before-entry"),
+                        v17_pre_invalid(
+                            strategy,
+                            -1,
+                            "entry",
+                            "internal-contract",
+                            "internal-contract",
+                            (0, 0, 0, 0, 0, 0, 0, 4),
+                        ),
+                    )
+                )
+                + b"\n",
+                b"\n".join(
+                    (
+                        *self.pre_prefix(strategy, "active", 60),
+                        full_transaction.replace(
+                            b"ims_wds_drains=1", b"ims_wds_drains=2"
+                        ),
+                    )
+                )
+                + b"\n",
+                b"\n".join(
+                    (
+                        *self.pre_prefix(strategy, "before-entry"),
+                        v17_pre_invalid(
+                            strategy,
+                            -1,
+                            "entry",
+                            "internal-contract",
+                            "internal-contract",
+                            (0, 0, 0, 0, 0, 0, 0, 3),
+                        ).replace(
+                            b"imsa_next_transaction=3",
+                            b"imsa_next_transaction=03",
+                        ),
+                    )
+                )
+                + b"\n",
+            )
+            for index, source in enumerate(invalid):
+                with self.subTest(strategy=strategy, invalid=index):
+                    self.assert_v17_error(
+                        source,
+                        strategy,
+                        ErrorCode.IMSA_PRE_WINDOW_SHAPE
+                        if index == 4
+                        else ErrorCode.IMSA_PRE_WINDOW_ORDER,
+                    )
+
+    def test_v17_upstream_no_pre_and_downstream_pre_join_are_strict(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            transaction = 63 if strategy == QUERY_PRE_STRATEGY else 3
+            upstream = [
+                *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                *nas_bootstrap_lines(),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="bootstrap-init-syshealth",
+                    ims_wds_next_transaction=0,
+                    imsa_next_transaction=3,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="upstream"):
+                error = self.assert_v17_error(
+                    b"\n".join(upstream) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                )
+                self.assertIsInstance(error, FinalObservationError)
+                self.assertEqual(
+                    error.detail.encode(),
+                    expected_v17_final_error_detail(
+                        strategy,
+                        "bootstrap-init-syshealth",
+                        0,
+                        3,
+                        0,
+                        actual_transaction=3,
+                    ),
+                )
+            for actual_transaction in range(4):
+                bounded_upstream = [
+                    *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                    *nas_bootstrap_lines(),
+                    v17_final_invalid(
+                        strategy,
+                        failed_check="bootstrap-init-syshealth",
+                        ims_wds_next_transaction=0,
+                        imsa_next_transaction=actual_transaction,
+                    ),
+                ]
+                with self.subTest(
+                    strategy=strategy,
+                    arm="upstream-transaction",
+                    transaction=actual_transaction,
+                ):
+                    error = self.assert_v17_error(
+                        b"\n".join(bounded_upstream) + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                    )
+                    self.assertEqual(
+                        error.detail.encode(),
+                        expected_v17_final_error_detail(
+                            strategy,
+                            "bootstrap-init-syshealth",
+                            0,
+                            3,
+                            0,
+                            actual_transaction=actual_transaction,
+                        ),
+                    )
+            for invalid_transaction in (b"4", b"03"):
+                invalid_upstream = b"\n".join(upstream) + b"\n"
+                invalid_upstream = invalid_upstream.replace(
+                    b"imsa_next_transaction=3",
+                    b"imsa_next_transaction=" + invalid_transaction,
+                    1,
+                )
+                with self.subTest(
+                    strategy=strategy,
+                    arm="upstream-transaction-invalid",
+                    transaction=invalid_transaction,
+                ):
+                    self.assert_v17_error(
+                        invalid_upstream,
+                        strategy,
+                        ErrorCode.IMSA_FINAL_INVALID_ORDER
+                        if invalid_transaction == b"4"
+                        else ErrorCode.IMSA_FINAL_INVALID_SHAPE,
+                    )
+            upstream_with_terminal = [
+                *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                *nas_bootstrap_lines(),
+                legacy_nas_terminal(attempts=7),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="bootstrap-init-syshealth",
+                    ims_wds_next_transaction=0,
+                    imsa_next_transaction=3,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="upstream-terminal"):
+                error = self.assert_v17_error(
+                    b"\n".join(upstream_with_terminal) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                )
+                self.assertIsInstance(error, FinalObservationError)
+                self.assertEqual(
+                    error.detail.encode(),
+                    expected_v17_final_error_detail(
+                        strategy,
+                        "bootstrap-init-syshealth",
+                        0,
+                        3,
+                        7,
+                        actual_transaction=3,
+                    ),
+                )
+            dms_with_terminal = [
+                *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                *nas_bootstrap_lines(),
+                legacy_nas_terminal(attempts=7),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="uim-data-plane-dms",
+                    ims_wds_next_transaction=0,
+                    imsa_next_transaction=3,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="dms-forbids-terminal"):
+                self.assert_v17_error(
+                    b"\n".join(dms_with_terminal) + b"\n",
+                    strategy,
+                    ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
+                )
+            qos_first_failure_is_impossible = [
+                *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                *nas_bootstrap_lines(),
+                legacy_nas_terminal(attempts=7),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="ims-owner-dfs-qos-invariant",
+                    ims_wds_next_transaction=0,
+                    imsa_next_transaction=3,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="qos-first-failure"):
+                self.assert_v17_error(
+                    b"\n".join(qos_first_failure_is_impossible) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                )
+            later_without_pre = [
+                *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                *nas_bootstrap_lines(),
+                legacy_nas_terminal(attempts=7),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="post-general-wds",
+                    ims_wds_next_transaction=8,
+                    imsa_next_transaction=3,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="later-requires-pre"):
+                self.assert_v17_error(
+                    b"\n".join(later_without_pre) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                )
+            for failed_check, ims_wds_transaction in (
+                ("bootstrap-init-syshealth", 8),
+                ("pre-window-incomplete", 8),
+            ):
+                impossible_complete_prefix = [
+                    *SOLE_THROUGH_POST_DFS.rstrip(b"\n").splitlines(),
+                    *nas_bootstrap_lines(),
+                    legacy_nas_terminal(attempts=7),
+                    v17_final_invalid(
+                        strategy,
+                        failed_check=failed_check,
+                        ims_wds_next_transaction=ims_wds_transaction,
+                        imsa_next_transaction=3,
+                    ),
+                ]
+                with self.subTest(
+                    strategy=strategy,
+                    arm="complete-common-prefix-forbids-no-pre",
+                    failed_check=failed_check,
+                ):
+                    self.assert_v17_error(
+                        b"\n".join(impossible_complete_prefix) + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                    )
+            downstream = [
+                *SOLE_THROUGH_POST_DFS.rstrip(b"\n").splitlines(),
+                *v17_pre_lines(strategy),
+                *nas_bootstrap_lines(),
+                legacy_nas_terminal(attempts=7),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="post-general-wds",
+                    ims_wds_next_transaction=8,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="downstream"):
+                error = self.assert_v17_error(
+                    b"\n".join(downstream) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                )
+                self.assertIsInstance(error, FinalObservationError)
+                self.assertEqual(
+                    error.detail.encode(),
+                    expected_v17_final_error_detail(
+                        strategy, "post-general-wds", 8, 0, 7
+                    ),
+                )
+            incomplete = [
+                *SOLE_THROUGH_POST_DFS.rstrip(b"\n").splitlines(),
+                v17_pre_lines(strategy)[0],
+                *nas_bootstrap_lines(),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="post-general-wds",
+                    ims_wds_next_transaction=8,
+                ),
+            ]
+            with self.subTest(strategy=strategy, arm="missing-pre-terminal"):
+                self.assert_v17_error(
+                    b"\n".join(incomplete) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_PRE_WINDOW_ORDER,
+                )
+            self.assertEqual(transaction, PRE_WINDOW_STRATEGIES[strategy]["final_transaction"])
+
+    def test_v17_status3_imsa_transaction_partition_is_exhaustive(self) -> None:
+        expected_order = tuple(
+            check
+            for check in EXPECTED_FAILED_CHECKS[2:40]
+            if check != "ims-owner-dfs-qos-invariant"
+        )
+        self.assertEqual(len(expected_order), 37)
+        self.assertEqual(
+            PRE_NOT_ATTEMPTED_FAILED_CHECKS, frozenset(expected_order)
+        )
+        imsa_index = expected_order.index("bootstrap-init-imsa")
+        expected_requires_three = frozenset(expected_order[imsa_index + 1 :])
+        self.assertEqual(
+            PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS,
+            expected_requires_three,
+        )
+
+        for strategy in PRE_WINDOW_STRATEGIES:
+            for failed_check in expected_order:
+                for transaction in range(4):
+                    marker = v17_final_invalid(
+                        strategy,
+                        failed_check=failed_check,
+                        ims_wds_next_transaction=0,
+                        imsa_next_transaction=transaction,
+                    )
+                    allowed = (
+                        failed_check not in expected_requires_three
+                        or transaction == 3
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        failed_check=failed_check,
+                        transaction=transaction,
+                    ):
+                        if allowed:
+                            translated, mapped = _translate_v17_final_record(
+                                marker, strategy, False
+                            )
+                            self.assertTrue(
+                                translated.startswith(
+                                    b"ims_final_observation phase=invalid "
+                                    b"strategy=quiet-wds-rx-16x3s "
+                                )
+                            )
+                            self.assertIsNone(mapped)
+                        else:
+                            with self.assertRaises(ReduceError) as raised:
+                                _translate_v17_final_record(
+                                    marker, strategy, False
+                                )
+                            self.assertEqual(
+                                raised.exception.code,
+                                ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                            )
+
+    def test_v17_final_failed_check_vocabulary_and_transaction_join_are_exact(self) -> None:
+        retired = (
+            "pre-window-registration-observed",
+            "pre-window-query-failure",
+            "pre-window-registration-missing",
+            "pre-window-registration-nonzero",
+            "pre-window-wds-continuity",
+            "entry-imsa-transaction-not-63",
+        )
+        self.assertIn("pre-window-incomplete", FINAL_OBSERVATION_FAILED_CHECKS)
+        self.assertIn(
+            "entry-imsa-transaction-mismatch",
+            FINAL_OBSERVATION_FAILED_CHECKS,
+        )
+        for token in retired:
+            self.assertNotIn(token, FINAL_OBSERVATION_FAILED_CHECKS)
+
+        expected_pre_impossible = frozenset(
+            {
+                "internal-contract",
+                "bootstrap-init-dsd-secondary",
+                "bootstrap-init-dsd-primary",
+                "uim-data-plane-dpm",
+                "uim-data-plane-wda",
+                "uim-data-plane-ipa",
+                "uim-data-plane-dms",
+                "ims-owner-dfs-dsd-secondary-rebind",
+                "ims-owner-dfs-admin-wds",
+                "ims-owner-dfs-dsd-primary-rebind",
+                "ims-owner-dfs-dsd-ims",
+                "ims-owner-dfs-control",
+                "ims-owner-dfs-wds",
+                "ims-owner-dfs-qos-invariant",
+                "ims-owner-dfs-link-observer",
+                "ims-owner-dfs-wds-policy",
+                "ims-owner-dfs-ipa-filter",
+                "ims-owner-dfs-policy",
+                "post-dfs-settings-link",
+                "pre-window-incomplete",
+                "pre-window-dfs-socket-prepare",
+                "pre-window-dfs-socket-query",
+                "entry-imsa-fd",
+                "entry-ims-wds-fd",
+                "entry-imsa-transaction-mismatch",
+                "entry-ims-wds-transaction-not-8",
+                "entry-observer-unseen",
+                "entry-observer-transition",
+                "entry-observer-malformed",
+                "entry-observer-reconfiguration",
+                "entry-observer-wrong-family",
+                "entry-observer-failed",
+                "entry-observer-not-current",
+            }
+        )
+        self.assertEqual(
+            PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
+            expected_pre_impossible,
+        )
+
+        for strategy in PRE_WINDOW_STRATEGIES:
+            expected = PRE_WINDOW_STRATEGIES[strategy]["final_transaction"]
+            mismatch = 62 if expected == 63 else 4
+            lines = v17_lines(strategy)
+            entry_index = next(
+                index
+                for index, line in enumerate(lines)
+                if line.startswith(b"ims_final_observation phase=entry ")
+            )
+            complete_prefix = lines[:entry_index]
+
+            for failed_check in (
+                "bootstrap-init-syshealth",
+                "post-general-wds",
+            ):
+                marker = v17_final_invalid(
+                    strategy,
+                    failed_check=failed_check,
+                    ims_wds_next_transaction=8,
+                    imsa_next_transaction=expected,
+                )
+                with self.subTest(
+                    strategy=strategy,
+                    failed_check=failed_check,
+                    transaction=expected,
+                ):
+                    error = self.assert_v17_error(
+                        b"\n".join((*complete_prefix, marker)) + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                    )
+                    self.assertIsInstance(error, FinalObservationError)
+                    self.assertIn(
+                        f"failed_check={failed_check}".encode("ascii"),
+                        error.detail.encode("ascii"),
+                    )
+                    self.assertNotIn(
+                        b"entry-imsa-transaction-not-63",
+                        error.detail.encode("ascii"),
+                    )
+
+            for failed_check in sorted(expected_pre_impossible):
+                marker = v17_final_invalid(
+                    strategy,
+                    failed_check=failed_check,
+                    ims_wds_next_transaction=8,
+                    imsa_next_transaction=expected,
+                )
+                with self.subTest(
+                    strategy=strategy,
+                    failed_check=failed_check,
+                    invariant="completed-pre-requires-prerequisite",
+                ):
+                    self.assert_v17_error(
+                        b"\n".join((*complete_prefix, marker)) + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                    )
+
+            exact_transaction = v17_final_invalid(
+                strategy,
+                failed_check="entry-imsa-transaction-mismatch",
+                ims_wds_next_transaction=8,
+                imsa_next_transaction=expected,
+            )
+            later_with_mismatch = v17_final_invalid(
+                strategy,
+                failed_check="entry-ims-wds-transaction-not-8",
+                ims_wds_next_transaction=7,
+                imsa_next_transaction=mismatch,
+            )
+            earlier_with_mismatch = v17_final_invalid(
+                strategy,
+                failed_check="post-general-wds",
+                ims_wds_next_transaction=8,
+                imsa_next_transaction=mismatch,
+            )
+            no_pre_incomplete = [
+                *BEGIN_MODE.rstrip(b"\n").splitlines(),
+                *nas_bootstrap_lines(),
+                legacy_nas_terminal(attempts=7),
+                v17_final_invalid(
+                    strategy,
+                    failed_check="pre-window-incomplete",
+                    ims_wds_next_transaction=8,
+                    imsa_next_transaction=3,
+                ),
+            ]
+            for name, source in (
+                (
+                    "exact-is-not-mismatch",
+                    b"\n".join((*complete_prefix, exact_transaction)) + b"\n",
+                ),
+                (
+                    "later-check-requires-exact",
+                    b"\n".join((*complete_prefix, later_with_mismatch)) + b"\n",
+                ),
+                (
+                    "earlier-check-still-requires-exact",
+                    b"\n".join((*complete_prefix, earlier_with_mismatch))
+                    + b"\n",
+                ),
+                ("incomplete-without-pre", b"\n".join(no_pre_incomplete) + b"\n"),
+            ):
+                with self.subTest(strategy=strategy, invalid=name):
+                    self.assert_v17_error(
+                        source, strategy, ErrorCode.IMSA_FINAL_INVALID_ORDER
+                    )
+
+            canonical = v17_final_invalid(
+                strategy,
+                failed_check="post-general-wds",
+                ims_wds_next_transaction=8,
+            )
+            for token in retired:
+                old = canonical.replace(
+                    b"failed_check=post-general-wds",
+                    f"failed_check={token}".encode("ascii"),
+                    1,
+                )
+                with self.subTest(strategy=strategy, retired=token):
+                    self.assert_v17_error(
+                        b"\n".join((*complete_prefix, old)) + b"\n",
+                        strategy,
+                        ErrorCode.IMSA_FINAL_INVALID_SHAPE,
+                    )
+
+    def test_v17_final_continuity_reuses_quiet_window_and_appends_pre_join(self) -> None:
+        continuity = (
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=final-observation attempt=-1 boundary=entry "
+            b"status=disconnected reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0 drain=0 "
+            b"cause_shape=none basic_end=absent verbose_type=absent "
+            b"verbose_end=absent bearer_age_5s_bucket=13 "
+            b"final_age_3s_bucket=absent"
+        )
+        for strategy in PRE_WINDOW_STRATEGIES:
+            lines = v17_lines(strategy)
+            entry_index = next(
+                index
+                for index, line in enumerate(lines)
+                if line.startswith(b"ims_final_observation phase=entry ")
+            )
+            invalid = v17_final_invalid(
+                strategy,
+                failed_check="none",
+                ims_wds_next_transaction=8,
+                reason="wds-continuity",
+                status=2,
+            )
+            source = b"\n".join((*lines[:entry_index], continuity, invalid)) + b"\n"
+            with self.subTest(strategy=strategy, arm="valid"):
+                error = self.assert_v17_error(
+                    source, strategy, ErrorCode.IMS_WDS_CONTINUITY_INVALID
+                )
+                self.assertIsInstance(error, ContinuityError)
+                self.assertTrue(
+                    error.detail.encode().endswith(
+                        expected_v17_pre_suffix(strategy, 0, 7)
+                    )
+                )
+                self.assertIn(
+                    b"strategy=quiet-wds-rx-16x3s", error.detail.encode()
+                )
+                self.assertIn(
+                    b"imsa_registration_requests=0 imsa_voice_requests=0",
+                    error.detail.encode(),
+                )
+                self.assertNotIn(b"imsa_pre_samples=", error.detail.encode())
+                self.assertNotIn(
+                    b"imsa_pre_registration_max=", error.detail.encode()
+                )
+            with self.subTest(strategy=strategy, arm="adjacency"):
+                self.assert_v17_error(
+                    b"\n".join(
+                        (*lines[:entry_index], continuity, b"interposed", invalid)
+                    ) + b"\n",
+                    strategy,
+                    ErrorCode.IMSA_FINAL_INVALID_ORDER,
+                )
+            wrong_pre = invalid.replace(
+                f"pre_strategy={strategy}".encode(),
+                f"pre_strategy={QUIET_PRE_STRATEGY if strategy == QUERY_PRE_STRATEGY else QUERY_PRE_STRATEGY}".encode(),
+                1,
+            )
+            with self.subTest(strategy=strategy, arm="cross-strategy"):
+                self.assert_v17_error(
+                    b"\n".join((*lines[:entry_index], continuity, wrong_pre)) + b"\n",
+                    strategy,
+                    ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT,
+                )
+
+    def test_v17_final_continuity_bearer_age_schedule_bounds_are_exact(self) -> None:
+        positions = [(-1, "entry", 13)]
+        positions.extend(
+            (slot, "slot-start", (68 + 3 * slot) // 5)
+            for slot in range(1, 16)
+        )
+        positions.extend(
+            (slot, "slot-post-subslots", (70 + 3 * slot) // 5)
+            for slot in range(16)
+        )
+        positions.append((16, "window-end", 23))
+        self.assertEqual(len(positions), 33)
+
+        for strategy in PRE_WINDOW_STRATEGIES:
+            for slot, boundary, minimum in positions:
+                for age in (str(minimum), "24plus"):
+                    with self.subTest(
+                        strategy=strategy,
+                        slot=slot,
+                        boundary=boundary,
+                        bearer_age=age,
+                        state="nonconnected-valid",
+                    ):
+                        error = self.assert_v17_error(
+                            self.final_continuity_source(
+                                strategy, slot, boundary, age
+                            ),
+                            strategy,
+                            ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+                        )
+                        self.assertIsInstance(error, ContinuityError)
+                        self.assertIn(
+                            f"bearer_age_5s_bucket={age}", error.detail
+                        )
+
+                too_young = str(minimum - 1)
+                with self.subTest(
+                    strategy=strategy,
+                    slot=slot,
+                    boundary=boundary,
+                    bearer_age=too_young,
+                    state="nonconnected-too-young",
+                ):
+                    error = self.assert_v17_error(
+                        self.final_continuity_source(
+                            strategy, slot, boundary, too_young
+                        ),
+                        strategy,
+                        ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                    )
+                    self.assertNotIsInstance(error, ContinuityError)
+
+                with self.subTest(
+                    strategy=strategy,
+                    slot=slot,
+                    boundary=boundary,
+                    bearer_age="absent",
+                    state="connected-valid",
+                ):
+                    error = self.assert_v17_error(
+                        self.final_continuity_source(
+                            strategy,
+                            slot,
+                            boundary,
+                            "absent",
+                            connected=True,
+                        ),
+                        strategy,
+                        ErrorCode.IMS_WDS_CONTINUITY_INVALID,
+                    )
+                    self.assertIsInstance(error, ContinuityError)
+
+                with self.subTest(
+                    strategy=strategy,
+                    slot=slot,
+                    boundary=boundary,
+                    bearer_age="24plus",
+                    state="connected-invalid",
+                ):
+                    error = self.assert_v17_error(
+                        self.final_continuity_source(
+                            strategy,
+                            slot,
+                            boundary,
+                            "24plus",
+                            connected=True,
+                        ),
+                        strategy,
+                        ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE,
+                    )
+                    self.assertNotIsInstance(error, ContinuityError)
+
+    def test_v17_legacy_attempts_final_join_and_old_shapes_fail_closed(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            for attempts in (1, 7):
+                source = v17_stream(strategy).replace(b"attempts=7 ", f"attempts={attempts} ".encode(), 1)
+                with self.subTest(strategy=strategy, attempts=attempts):
+                    self.assertEqual(reduced_v17(source, strategy)["legacy_nas_attempts"], attempts)
+            for replacement in (b"attempts=0 ", b"attempts=8 ", b"attempts=07 "):
+                with self.subTest(strategy=strategy, replacement=replacement):
+                    self.assert_v17_error(
+                        v17_stream(strategy).replace(b"attempts=7 ", replacement, 1),
+                        strategy,
+                        ErrorCode.LEGACY_NAS_TERMINAL_SHAPE,
+                    )
+            lines = v17_lines(strategy)
+            legacy_index = next(i for i, line in enumerate(lines) if line.startswith(b"legacy_nas_terminal "))
+            final_index = next(i for i, line in enumerate(lines) if line.startswith(b"ims_final_observation phase=entry "))
+            mutated = [*lines]
+            mutated.insert(legacy_index + 1, v17_pre_lines(strategy)[-1])
+            self.assert_v17_error(
+                b"\n".join(mutated) + b"\n",
+                strategy,
+                ErrorCode.IMSA_PRE_WINDOW_ORDER,
+            )
+            missing = [line for i, line in enumerate(lines) if i != legacy_index]
+            self.assert_v17_error(
+                b"\n".join(missing) + b"\n",
+                strategy,
+                ErrorCode.LEGACY_NAS_TERMINAL_CONTRACT,
+            )
+            reordered = [*lines]
+            marker = reordered.pop(legacy_index)
+            reordered.insert(final_index + 1, marker)
+            self.assert_v17_error(
+                b"\n".join(reordered) + b"\n",
+                strategy,
+                ErrorCode.LEGACY_NAS_TERMINAL_ORDER,
+            )
+
+    def test_v17_public_and_cli_contract_reject_v16_and_wrong_argv(self) -> None:
+        with self.assertRaisesRegex(ReduceError, "experiment_contract"):
+            reduce_stream(BytesIO(v17_stream(QUERY_PRE_STRATEGY)))
+        with self.assertRaisesRegex(ReduceError, "experiment_contract"):
+            reduce_stream(
+                BytesIO(fixed_window_stream(QUIET_STRATEGY)),
+                FINAL_EXPERIMENT,
+                QUIET_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            )
+        failures = (
+            (),
+            (FINAL_OBSERVATION_EXPERIMENT,),
+            (FINAL_OBSERVATION_EXPERIMENT, QUERY_PRE_STRATEGY),
+            (FINAL_EXPERIMENT, QUERY_PRE_STRATEGY, HOST_REDUCTION_CONTRACT),
+            (FINAL_OBSERVATION_EXPERIMENT, QUIET_STRATEGY, HOST_REDUCTION_CONTRACT),
+            (FINAL_OBSERVATION_EXPERIMENT, "private-strategy", HOST_REDUCTION_CONTRACT),
+            (FINAL_OBSERVATION_EXPERIMENT, QUERY_PRE_STRATEGY, "old-contract"),
+            (FINAL_OBSERVATION_EXPERIMENT, QUERY_PRE_STRATEGY, HOST_REDUCTION_CONTRACT, "extra"),
+        )
+        for arguments in failures:
+            with self.subTest(arguments=arguments):
+                result = subprocess.run(
+                    [sys.executable, "-I", "-S", str(REDUCER), *arguments],
+                    input=b"private subscriber=2025550123\n",
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b"")
+                self.assertNotIn(b"2025550123", result.stderr)
+        for strategy in PRE_WINDOW_STRATEGIES:
+            success = subprocess.run(
+                [
+                    sys.executable, "-I", "-S", str(REDUCER),
+                    FINAL_OBSERVATION_EXPERIMENT, strategy,
+                    HOST_REDUCTION_CONTRACT,
+                ],
+                input=v17_stream(strategy),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(success.returncode, 0, success.stderr)
+            self.assertEqual(success.stderr, b"")
+            self.assertEqual(success.stdout, reduce_stream(
+                BytesIO(v17_stream(strategy)), FINAL_OBSERVATION_EXPERIMENT,
+                strategy, HOST_REDUCTION_CONTRACT,
+            ))
+
+    def test_v17_recognized_records_require_exact_line_endings(self) -> None:
+        for strategy in PRE_WINDOW_STRATEGIES:
+            pre_marker = v17_pre_invalid(
+                strategy,
+                -1,
+                "entry",
+                "internal-contract",
+                "internal-contract",
+                (0, 0, 0, 0, 0, 0, 0, 3),
+            )
+            pre_prefix = (
+                b"\n".join(self.pre_prefix(strategy, "before-entry")) + b"\n"
+            )
+            final_marker = v17_final_invalid(
+                strategy,
+                failed_check="bootstrap-init-syshealth",
+                ims_wds_next_transaction=0,
+                imsa_next_transaction=3,
+            )
+            final_prefix = b"\n".join(
+                (*BEGIN_MODE.rstrip(b"\n").splitlines(), *nas_bootstrap_lines())
+            ) + b"\n"
+
+            for ending in (b"\n", b"\r\n"):
+                with self.subTest(
+                    strategy=strategy, record="pre", ending=ending
+                ):
+                    error = self.assert_v17_error(
+                        pre_prefix + pre_marker + ending,
+                        strategy,
+                        ErrorCode.IMSA_PRE_WINDOW_INVALID,
+                    )
+                    self.assertIsInstance(error, PreWindowError)
+                with self.subTest(
+                    strategy=strategy, record="final", ending=ending
+                ):
+                    error = self.assert_v17_error(
+                        final_prefix + final_marker + ending,
+                        strategy,
+                        ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+                    )
+                    self.assertIsInstance(error, FinalObservationError)
+
+            for ending in (b"", b"\r\r\n"):
+                with self.subTest(
+                    strategy=strategy, malformed="pre", ending=ending
+                ):
+                    self.assert_v17_error(
+                        pre_prefix + pre_marker + ending,
+                        strategy,
+                        ErrorCode.IMSA_PRE_WINDOW_SHAPE,
+                    )
+                with self.subTest(
+                    strategy=strategy, malformed="final", ending=ending
+                ):
+                    self.assert_v17_error(
+                        final_prefix + final_marker + ending,
+                        strategy,
+                        ErrorCode.IMSA_FINAL_INVALID_SHAPE,
+                    )
+
+    def test_v17_cli_pre_failure_receipt_is_exact_and_private(self) -> None:
+        strategy = QUIET_PRE_STRATEGY
+        marker = v17_pre_invalid(
+            strategy,
+            0,
+            "slot-start",
+            "clock",
+            "slot-start-clock",
+            self.base_progress(strategy, 0),
+        )
+        source = (
+            b"private subscriber=2025550123 qmi_error=secret\n"
+            + b"\n".join((*self.pre_prefix(strategy, "active", 0), marker))
+            + b"\n"
+        )
+        result = subprocess.run(
+            [
+                sys.executable, "-I", "-S", str(REDUCER),
+                FINAL_OBSERVATION_EXPERIMENT, strategy,
+                HOST_REDUCTION_CONTRACT,
+            ],
+            input=source,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertEqual(
+            result.stderr,
+            b"native IMS diagnostic reduction failed code=imsa_pre_window_invalid "
+            b"strategy=quiet-imsa-rx-60x1s slot=0 boundary=slot-start "
+            b"reason=clock failed_check=slot-start-clock pre_window_status=1 "
+            b"slots_completed=0 imsa_drain_checkpoints=1 ims_wds_drains=1 "
+            b"imsa_registration_requests=0 imsa_response_successes=0 "
+            b"imsa_registration_present=0 imsa_registration_nonzero=0 "
+            b"imsa_next_transaction=3 ims_wds_next_transaction=8\n",
+        )
+        self.assertNotIn(b"2025550123", result.stderr)
+        self.assertNotIn(b"secret", result.stderr)
+
+    def test_v17_input_bounds_fail_without_echoing_input(self) -> None:
+        self.assert_v17_error(
+            b"x" * (MAX_INPUT_BYTES + 1),
+            QUERY_PRE_STRATEGY,
+            ErrorCode.INPUT_LINE_BOUND,
+        )
 
 
 if __name__ == "__main__":

@@ -2453,7 +2453,243 @@ paired/quiet pair from one clean commit and unchanged signing state, admit and
 audit both, run the paired image first, and release the new quiet arm only
 after a complete interpretable paired result.
 
-Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
+That v16 pair was built from clean commit
+`a633dd2755c9020ab39a9e65270cc1222fb36a7c` (tree
+`b24e0a694145a7a59598255a1e69cba38991085b`). Image 145 is the paired
+control: boot SHA-256
+`13925f00314c8787ba73980520c44053ca88d246bb94cba2c359c33398963a9a`,
+identity `faa33acbe42b7efb03624c2a62eb003ce2f8f0dcc3ddb89f5b0fa620876e1dd4`,
+QMI binary `c4335b2d30b25699a076b0398f0e7c4ff2a16e59e59de1870edc5aeb8a8f19ec`,
+and canonical v16 admission
+`118da4eee854571942c17da1fdafb99287e68f7d6c23bdb9528049c2064fa21c`.
+Image 146 is its quiet comparator: boot SHA-256
+`f062a229dca377613a8066a9bbb96610612834db813991610347f4165834c5ba`,
+identity `0ebf0fe050a8393f01205f08a7df223e1e5499042a456a95b5cf41cfd1dbe551`,
+QMI binary `535cc0c8fb6aa5162d7d2c7cd096b85e77f7b71af9a60b1342d93fbecce2b2d6`,
+and canonical admission
+`fe1f1a75c4baff0e8af40142d6976cf03de5058986365fe30620fd7f9dc34678`.
+Independent audits closed each root through its manifest, actual newc, unique
+embedded gzip, kernel Image, boot-v4 container, AVB hash footer, signing
+inputs, build identity, integration manifest, and all twelve admission roles.
+The normalized root delta was exactly the strategy-selected QMI executable,
+the label-bearing init, and derived noncredit JSON. Both capsules passed their
+source and embedded verifiers plus rooted runner verification before transfer.
+
+The sole Image 145 run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-145-paired-imsa-16x3s/runs/20260819T155121Z.nclear-ims.901UVb`.
+Its closed reducer record is
+`code=ims_wds_continuity_invalid phase=final-observation attempt=6
+boundary=slot-post-subslots status=disconnected reconfiguration=0
+wrong_family=0 recovered=0 current_connected=0 malformed=0 drain=0
+cause_shape=both basic_end=other verbose_type=cm verbose_end=other
+bearer_age_5s_bucket=24plus dfs_policy_success_steps=5 imsa_pre_samples=60
+imsa_pre_registration_max=0 imsa_registration_samples=7
+imsa_registration_max=0 imsa_voice_samples=7
+imsa_voice_available_wwan_samples=0 imsa_query_failures=0
+dfs_socket_query_batches=0 final_age_3s_bucket=6
+strategy=paired-imsa-16x3s slots_completed=6 wds_drains=13
+imsa_registration_requests=7 imsa_voice_requests=7
+final_window_status=2`. The failure, launch, reducer-status, empty summary,
+fastboot, and `LATEST_FAILURE` SHA-256 values are respectively
+`bbfe1cb31e20740968f01889115c38667eaba59a1dab7ddc91405eaca8876f16`,
+`1b1b0e917659259a98040835d55beb363b68dc110245a35cc4ba27b7d38c455f`,
+`1d89544fa7f38e7c3b611dbea146802292c5e9e3216509e9e9297ff84fae2713`,
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+`a08a87dd6e6f3ae696f05400ed3824146a27bdcb20fa78cae5f75d91da817272`,
+and `72fad2dc8a608205e84372672e436c8d0e1933ba0400e117d93a024fac8a54fc`.
+The reducer proves six complete slots, seven successful registration/voice
+pairs, and thirteen credited WDS drains before the slot-six post-subslot drain
+consumed the disconnected indication. This is a complete closed paired-control
+outcome even though it is not a clean 48-second terminal completion, so it
+authorized only the already-audited quiet comparator.
+
+The sole Image 146 run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-146-quiet-wds-rx-16x3s/runs/20260819T160125Z.nclear-ims.8TDoE3`.
+Its closed record matches the control in phase, attempt, boundary, strict
+disconnect state, recovery/current bits, cause projection, both age buckets,
+common prefix, six completed slots, thirteen WDS drains, and status `2`; it
+differs in the admitted strategy and in the exact zero final IMSA sample and
+request counts. In particular it records
+`strategy=quiet-wds-rx-16x3s slots_completed=6 wds_drains=13
+imsa_registration_samples=0 imsa_voice_samples=0
+imsa_registration_requests=0 imsa_voice_requests=0
+final_age_3s_bucket=6 final_window_status=2`.
+The failure, launch, reducer-status, empty summary, fastboot, and
+`LATEST_FAILURE` SHA-256 values are respectively
+`44381edeaca5603d42dbfd8128d769f81247b82e8aecccefd9fcb724a46aee21`,
+`c7e3321c82c642622d0cb29667b698492494127f4068c382b9458c3daea913eb`,
+`81b975ed0adc41f358f44a0b214d24472cc5f3c84eb82ee01a7f1c4950fe6c89`,
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+`db6855e2ba7189116129ba5d745241e3a4354b4bd14d0cede11279d63e1cf8a7`,
+and `2e699d1453e3e17d61c4383f1678ec044a741cb530f4d971fc8616c703159fdb`.
+Both failure receipts bind the exact runner/reducer/admission/image/identity,
+classify ACM status `13` only as an auxiliary failure after closed reducer
+evidence, retain an empty privacy summary, and prove restoration to stock
+kernel SHA-256
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`;
+serial-pinned postflight checks independently observed that stock kernel and a
+completed stock boot after each run.
+
+The matched result selects the negative branch of this discriminator: the
+final paired IMSA registration-plus-voice polling package was not necessary
+for a retained-owner disconnect within the fixed window. It does not prove
+the requests had no effect, that the modem emitted both indications at an
+identical instant, or that their unretained numeric causes or actors matched.
+Bucket `6` records first host consumption in `[18 s, 21 s)` from each private
+window origin, not modem emission time; `both/basic-other/cm-other` is a lossy
+well-formed projection, not a cause identity; and the three-second recovery
+result is not indefinite persistence. Both arms still share sixty pre-window
+IMSA registration queries and the entire admitted bootstrap. A
+registration-only final arm is not justified because quiet did not survive.
+If causal diagnosis continues, the next independently admitted experiment
+must target a still-common operation, beginning with a cadence- and
+receive-equivalent removal of the sixty pre-window IMSA request package before
+the already-quiet final window. No blind retry or ad hoc device run follows
+from this pair, and neither run grants IMS registration, call, or rung credit.
+
+### v17 pre-window IMSA package discriminator
+
+The next discriminator is a new matched v17 pair, not another v16 final-arm
+variant. Its only selectable axis is `pre_strategy`: the control uses
+`query-imsa-registration-60x1s` and the treatment-removal arm uses
+`quiet-imsa-rx-60x1s`. Both arms retain the sole post-DFS IMS-owner Settings
+read/link, the common eight-second post-pre delay, general WDS observation,
+informational closed legacy-NAS sequence, and the same final
+`quiet-wds-rx-16x3s` safety window. There is no selectable final strategy and
+no dial-capable target. The causal target is the sixty empty-payload IMSA
+registration-query package, projected as the whole request, response, and
+endpoint-pump package rather than as outbound bytes alone.
+
+The pre window is one absolute monotonic schedule: sixty 1,000 ms slots from
+`t0`, a 900 ms request deadline, at most 100 ms lateness, and a 60,000 ms
+cutoff. An IMSA RX drain immediately precedes entry and each slot-end cutoff,
+for exactly 61 checkpoints. Entry has its own 64-indication cap; each slot
+shares one cumulative 64-indication cap across both continuous pumps and its
+endpoint drain. Exhaustion or any unexpected,
+late, missing, malformed, duplicate, nonzero, wrong-status, wrong-message, or
+wrong-transaction response invalid. In the query arm, transactions 3 through
+62 must produce exactly sixty successful responses with one exact zero
+registration TLV each and leave transaction 63. In the quiet arm no IMSA
+request is sent, any response is invalid, and transaction 3 is unchanged.
+The endpoint pump continues receiving after the query response until the
+absolute slot boundary, so the arms preserve RX cadence rather than turning a
+fast response into an early sleep.
+
+Exactly two RX-only IMS-WDS drains bracket that interval: one clean entry
+drain immediately before `t0` and one cutoff drain at `t0 + 60,000 ms`. There
+are no per-slot WDS drains. Each drain has a 64-message iteration cap whose
+exhaustion is invalid; the WDS request and transaction deltas must both remain
+zero. The entry drain is necessary because a DISCONNECTED indication buffered
+before treatment could otherwise first be consumed at cutoff and be falsely
+attributed to the pre-window arm. It also changes the v16 schedule, which had
+only the single post-loop WDS observation, so only the fresh v17 query and
+quiet arms may be compared causally. WDS timing is host-boundary-only: a
+cutoff observation does not identify modem emission time.
+
+Both arms skip and forbid the historical reverse-filter prepare/query owner.
+After a valid cutoff they wait to the common absolute deadline at
+`t0 + 68,000 ms`, then retain the inherited general-WDS and closed legacy-NAS
+sequence. The final safety observation is always sixteen absolute 3,000 ms
+slots, 33 receive-only WDS drains, zero IMSA registration or voice requests,
+zero IMSA and WDS transaction deltas, readiness `not-observed`, terminal IMSA
+status 4, and no target credit. `legacy_nas_attempts` remains a required closed
+output in the range one through seven.
+
+Pre-window status is a closed reachability contract: 0 means complete, 1 an
+infrastructure invalidity, 2 a semantic WDS-continuity invalidity,
+and 3 not attempted because an earlier common-prefix prerequisite failed. A
+status-3 path emits no `imsa_pre_window` marker, preserves the v16 general-WDS
+and legacy-NAS tail, and reaches neither a pre-window request/drain nor a
+final-window drain or transaction. Its pure first-prerequisite final-invalid
+record may report the actual prefix-reachable IMSA and IMS-WDS transactions,
+and its later exact `qmi_call_done` may carry status 3. Once PRE entry is
+attempted, an invalid status 1 or 2 record is terminal and suppresses the
+common-tail and final-window wire and markers. Cleanup may still emit exact
+`qmi_cellular_done` and `qmi_call_done` records carrying status 1 or 2, but
+they cannot supersede the already-authoritative PRE-invalid record. A
+successful result therefore requires status 0 and the full joined
+producer/reducer cardinalities.
+
+For the four entry/cutoff WDS drain or continuity failures only, the closed
+PRE-invalid projection retains the joined WDS phenotype: status class,
+reconfiguration/wrong-family/recovery/current/malformed/drain bits, closed
+basic and verbose cause classes, and the five-second bearer-age bucket. The
+suffix is mandatory for those four checks and forbidden for every other PRE
+failure. Its shape and state must be producer-reachable: a drain failure has a
+drain bit without a semantic bearer failure, while a continuity failure has a
+non-CONNECTED or malformed/reconfigured/wrong-family semantic state. It
+contains no numeric modem cause, raw packet, identifier, address, timestamp,
+or final-window age. Thus an invalid arm preserves the bounded cutoff
+phenotype needed to diagnose the confound without becoming causal pair
+evidence. A `connected` PRE projection must have `current_connected=1` and
+`recovered=0`: recovery is set only after a retained non-CONNECTED transition,
+and such a trace keeps that transition class rather than returning the closed
+status to `connected`.
+
+The retained-owner `first_connected_ms` origin is immutable and precedes the
+PRE entry drain. Consequently, a non-CONNECTED continuity projection at the
+entry drain may use any non-absent five-second bearer-age bucket, but the PRE
+cutoff at `t0 + 60,000 ms` must use bucket 12 or later. A completed PRE and
+post-delay place final observation no earlier than `t0 + 68,000 ms`: final
+entry therefore requires bucket 13 or later, slot-start `s` requires at least
+`floor((68 + 3s) / 5)`, slot-post-subslots `s` at least
+`floor((70 + 3s) / 5)`, and window-end at least 23. `24plus` satisfies every
+lower bound. Connected semantic failures continue to require an absent bearer
+age. These are elapsed-schedule reachability checks, not modem event times.
+
+The shared final prerequisite contract exposes only the truthful boolean
+`pre_window_complete`; failure is `pre-window-incomplete`. It checks the
+arm-selected IMSA transaction with `entry_imsa_transaction_exact`, whose
+failure is `entry-imsa-transaction-mismatch` (63 for query, 3 for quiet).
+The old query-specific registration booleans, `pre_samples=60`,
+`imsa_pre_registration_max=0`, and `entry-imsa-transaction-not-63` are not
+part of external v17 producer or reduced continuity grammar; the joined PRE
+terminal and counters carry that evidence instead.
+The public summary likewise omits the stale v16-derived
+`imsa_pre_gate_success` and `dfs_socket_path_success` scalars. Explicit PRE
+status, terminal/cardinality counters, and the admitted reverse-filter skip
+facts are the v17 evidence.
+
+A completed PRE is also a closed dataflow proof, not an independent suffix
+that may be joined to every prerequisite token. Status 0 proves the DPM/WDA/
+IPA and DMS inputs, both DSD bootstrap/rebind inputs, the IMS control/WDS/QoS/
+link/policy/filter/DFS chain, the sole post-DFS Settings/link result, both
+literal reverse-filter skips, both live entry descriptors, the clean retained
+observer, and exact arm-selected IMSA plus transaction-8 IMS-WDS state. The
+reducer and both runner validators reject a status-0 record that claims any of
+those as its first failure, claims `internal-contract` or
+`pre-window-incomplete`, or changes the completed arm's IMSA transaction.
+Independent earlier checks—such as syshealth, IMSA bootstrap, recovered UIM
+state, provisioning, or IMSS rebind—may still be the first final prerequisite
+failure even when PRE completed, because they are not inputs to PRE entry.
+Conversely, status 3 admits only producer-reachable pre-entry prerequisite
+checks; QoS cannot be first because `run_wds_ims` necessarily reports the
+earlier IMS-WDS failure. Any status-0 runtime final failure after NAS health,
+including `failed_check=none`, must join one through seven closed legacy-NAS
+attempts.
+
+For status 3, a first failure after `bootstrap-init-imsa` proves that the IMSA
+bootstrap completed and therefore requires final IMSA transaction 3; a first
+failure at or before that check may retain 0 through 3. IMS-WDS transaction
+state is joined independently: the DSD/DPM/WDA/IPA/DMS causal blockers require
+0, IMS-WDS itself permits 0 through 7, link/policy/filter/DFS failures require
+7, post-DFS Settings/link permits 7 or 8, and unrelated earlier checks permit
+0 through 8. The runner validates the same partitions as the reducer rather
+than accepting a merely in-range suffix.
+
+Build and inspect the fresh query control first. Release the quiet comparator
+only after that control is complete and interpretable under this exact
+two-drain contract. If both valid arms disconnect at a matched closed
+boundary, the sixty-query request/response/pump package is not necessary for
+that phenotype within the observation window. If the query control
+disconnects and quiet survives, the package contributes within the window;
+this still does not establish a keepalive, exact timer, actor, numeric cause,
+or modem emission time. A surviving control, a timing/cardinality violation,
+or any invalid arm leaves the pair inconclusive. This design authorizes no
+build, transfer, boot, device access, retry, registration, call, or rung
+credit; each external step requires separate explicit authorization.
+
+The inherited common cause instrumentation remains `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM
 verbose reasons: PDP inactivity to `pdn-inactivity-timer`; ESM/PDP establish
 or modify expiry to `protocol-timeout`; client end to `client-end`; normal
@@ -2466,16 +2702,16 @@ private final-window origin, in three-second buckets `0` through `15` capped
 at `16plus`; no raw value, identifier, address, or timestamp crosses the
 privacy boundary.
 
-Interpretation stays narrow. If both a valid paired control and the quiet arm
-disconnect, the final paired IMSA polling package is not necessary for the
-failure within this fixed window. If the control disconnects and quiet
-survives all 48 seconds, that paired polling package contributes within the
-window, but this does not establish a keepalive or identify a timer. If the
-control survives, or either arm violates a timing/query contract, the pair is
-inconclusive. Both arms already sent the sixty common pre-window registration
-queries; a positive difference also combines final registration and voice
-queries, so the next discriminator would be a cadence-identical
-registration-only arm.
+Interpretation stays narrow and follows the v17 branch above. A matched valid
+disconnect in both pre strategies shows that the sixty-query pre-window
+package is not necessary for that closed phenotype within the combined
+observation horizon. A query-control disconnect followed by quiet-arm
+survival supports contribution by the whole request/response/pump package,
+not a keepalive, exact timer, actor, or outbound-byte-only mechanism. A clean
+query control, any timing/cardinality violation, or any invalid arm is
+inconclusive. Both final windows are quiet, so this experiment cannot justify
+a registration-only final arm; any later discriminator must target another
+operation still common to both valid v17 arms.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

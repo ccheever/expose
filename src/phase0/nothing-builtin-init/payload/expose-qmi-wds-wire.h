@@ -111,6 +111,127 @@ enum expose_qmi_wds_verbose_end {
 #define EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE 3
 #define EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE 4
 
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE 0x0020u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE 0x0021u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS 60u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS 1000u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_REQUEST_DEADLINE_MS 900u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS 100u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_WINDOW_MS 60000u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_MS 8000u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_OFFSET_MS 68000u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_DRAIN_CHECKPOINTS 61u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_WDS_DRAINS 2u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP 64u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION 3u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION 8u
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE 0
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID 1
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_SEMANTIC_CONTINUITY_INVALID 2
+#define EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED 3
+
+/* The v17 discriminator changes only the sixty pre-window registration
+ * requests.  Both arms retain the same absolute IMSA receive schedule, the
+ * same two RX-only WDS boundaries, and the already-quiet final window.
+ *
+ * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — isolate the
+ * common pre-window query package without reintroducing final IMSA polling or
+ * a dial-capable path. */
+enum expose_qmi_imsa_pre_window_strategy {
+    EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION = 0,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX,
+};
+
+enum expose_qmi_imsa_pre_window_boundary {
+    EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY = 0,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_POST_DELAY,
+};
+
+enum expose_qmi_imsa_pre_window_invalid_reason {
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT = 0,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_UNEXPECTED_RESPONSE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_TRANSPORT,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_RESPONSE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_MISSING,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_NONZERO,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_DRAIN,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_CONTINUITY,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_OBSERVER,
+};
+
+enum expose_qmi_imsa_pre_window_failed_check {
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT = 0,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_DRAIN,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_CONTINUITY,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ORIGIN_CLOCK,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_CLOCK,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_DEADLINE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_SEND,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_RESPONSE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_MISSING,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_NONZERO,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_RX,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_DEADLINE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_RX,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_UNEXPECTED_RESPONSE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_CLOCK,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_DRAIN,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_CONTINUITY,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_CLOCK,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_DEADLINE,
+};
+
+enum expose_qmi_imsa_pre_window_response_result {
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_ZERO = 0,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_STATUS,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO,
+};
+
+enum expose_qmi_imsa_pre_window_receive_errno_result {
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_FAIL = -1,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_EMPTY = 0,
+    EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_RETRY = 1,
+};
+
+struct expose_qmi_imsa_pre_window_progress {
+    unsigned int slots_completed;
+    unsigned int imsa_drain_checkpoints;
+    unsigned int ims_wds_drains;
+    unsigned int imsa_registration_requests;
+    unsigned int imsa_response_successes;
+    unsigned int imsa_registration_present;
+    unsigned int imsa_registration_nonzero;
+    uint16_t imsa_next_transaction;
+    uint16_t ims_wds_next_transaction;
+};
+
+static inline int expose_qmi_imsa_pre_window_credit_indication(
+        unsigned int *indications) {
+    if (indications == NULL ||
+            *indications >= EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP)
+        return -1;
+    (*indications)++;
+    return 0;
+}
+
+static inline int expose_qmi_imsa_pre_window_datagram_complete(
+        size_t request_length, ptrdiff_t sent_length) {
+    return sent_length >= 0 && (size_t)sent_length == request_length;
+}
+
 enum expose_qmi_wds_final_observation_strategy {
     EXPOSE_QMI_WDS_FINAL_OBSERVATION_PAIRED_IMSA = 0,
     EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_WDS_RX,
@@ -222,18 +343,14 @@ enum expose_qmi_wds_final_observation_failed_check {
     EXPOSE_QMI_WDS_FINAL_CHECK_IMS_IPA_FILTER,
     EXPOSE_QMI_WDS_FINAL_CHECK_IMS_DFS_POLICY,
     EXPOSE_QMI_WDS_FINAL_CHECK_POST_DFS_SETTINGS_LINK,
-    EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_OBSERVED,
-    EXPOSE_QMI_WDS_FINAL_CHECK_PRE_QUERY_FAILURE,
-    EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_MISSING,
-    EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_NONZERO,
-    EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WDS_CONTINUITY,
+    EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WINDOW_COMPLETE,
     EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_PREPARE,
     EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_QUERY,
     EXPOSE_QMI_WDS_FINAL_CHECK_POST_GENERAL_WDS,
     EXPOSE_QMI_WDS_FINAL_CHECK_POST_NAS_HEALTH,
     EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_FD,
     EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_FD,
-    EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_63,
+    EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_EXACT,
     EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_TRANSACTION_8,
     EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_SEEN,
     EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_TRANSITION,
@@ -283,18 +400,14 @@ struct expose_qmi_wds_final_observation_contract {
     unsigned int ims_ipa_filter_ok;
     unsigned int ims_dfs_policy_ok;
     unsigned int post_dfs_settings_link_ok;
-    unsigned int pre_no_registration_observed;
-    unsigned int pre_query_success;
-    unsigned int pre_registration_present;
-    unsigned int pre_registration_zero;
-    unsigned int pre_wds_continuity_ok;
+    unsigned int pre_window_complete;
     unsigned int pre_dfs_socket_prepare_skipped;
     unsigned int pre_dfs_socket_query_skipped;
     unsigned int post_general_wds_ok;
     unsigned int post_nas_health_ok;
     unsigned int entry_imsa_fd_ok;
     unsigned int entry_ims_wds_fd_ok;
-    unsigned int entry_imsa_transaction_63;
+    unsigned int entry_imsa_transaction_exact;
     unsigned int entry_ims_wds_transaction_8;
     unsigned int entry_observer_seen;
     unsigned int entry_observer_no_transition;
@@ -631,6 +744,255 @@ static inline int expose_qmi_wds_response_is_success(const uint8_t *packet,
         offset += value_length;
     }
     return seen == 1u;
+}
+
+static inline const char *expose_qmi_imsa_pre_window_strategy_name(
+        enum expose_qmi_imsa_pre_window_strategy strategy) {
+    switch (strategy) {
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION:
+        return "query-imsa-registration-60x1s";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX:
+        return "quiet-imsa-rx-60x1s";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_imsa_pre_window_boundary_name(
+        enum expose_qmi_imsa_pre_window_boundary boundary) {
+    switch (boundary) {
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY: return "entry";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START:
+        return "slot-start";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW:
+        return "request-window";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END: return "slot-end";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END:
+        return "window-end";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_POST_DELAY:
+        return "post-delay";
+    default: return NULL;
+    }
+}
+
+static inline const char *expose_qmi_imsa_pre_window_invalid_reason_name(
+        enum expose_qmi_imsa_pre_window_invalid_reason reason) {
+    switch (reason) {
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT:
+        return "internal-contract";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK: return "clock";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE: return "deadline";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN:
+        return "imsa-drain";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_UNEXPECTED_RESPONSE:
+        return "unexpected-response";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_TRANSPORT:
+        return "registration-transport";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_RESPONSE:
+        return "registration-response";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_MISSING:
+        return "registration-missing";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_NONZERO:
+        return "registration-nonzero";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION:
+        return "transaction";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_DRAIN:
+        return "wds-drain";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_CONTINUITY:
+        return "wds-continuity";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_OBSERVER: return "observer";
+    default: return NULL;
+    }
+}
+
+static inline const char *expose_qmi_imsa_pre_window_failed_check_name(
+        enum expose_qmi_imsa_pre_window_failed_check check) {
+    switch (check) {
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT:
+        return "internal-contract";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN:
+        return "entry-imsa-drain";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_DRAIN:
+        return "entry-wds-drain";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_CONTINUITY:
+        return "entry-wds-continuity";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ORIGIN_CLOCK:
+        return "origin-clock";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_CLOCK:
+        return "slot-start-clock";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_DEADLINE:
+        return "slot-start-deadline";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_SEND:
+        return "registration-send";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_RESPONSE:
+        return "registration-response";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_MISSING:
+        return "registration-missing";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_NONZERO:
+        return "registration-nonzero";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_RX:
+        return "request-window-rx";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_DEADLINE:
+        return "request-window-deadline";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_RX:
+        return "slot-end-rx";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE:
+        return "slot-end-deadline";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_UNEXPECTED_RESPONSE:
+        return "unexpected-response";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION:
+        return "transaction";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_CLOCK:
+        return "cutoff-clock";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_DRAIN:
+        return "cutoff-wds-drain";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_CONTINUITY:
+        return "cutoff-wds-continuity";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_CLOCK:
+        return "post-delay-clock";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_DEADLINE:
+        return "post-delay-deadline";
+    default: return NULL;
+    }
+}
+
+static inline const char *expose_qmi_imsa_pre_window_response_result_name(
+        enum expose_qmi_imsa_pre_window_response_result result) {
+    switch (result) {
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_ZERO: return "zero";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE: return "wire";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_STATUS: return "status";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING: return "missing";
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO: return "nonzero";
+    default: return NULL;
+    }
+}
+
+static inline enum expose_qmi_imsa_pre_window_receive_errno_result
+expose_qmi_imsa_pre_window_receive_errno(int receive_errno,
+        unsigned int stop_requested) {
+    if (stop_requested > 1u)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_FAIL;
+    if (receive_errno == EAGAIN || receive_errno == EWOULDBLOCK)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_EMPTY;
+    if (receive_errno == EINTR && stop_requested == 0u)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_RETRY;
+    return EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_FAIL;
+}
+
+static inline enum expose_qmi_imsa_pre_window_response_result
+expose_qmi_imsa_pre_window_registration_response(
+        const uint8_t *packet, size_t packet_length,
+        uint16_t expected_transaction) {
+    size_t offset;
+    unsigned int result_seen = 0u;
+    unsigned int registration_seen = 0u;
+    uint16_t result = UINT16_MAX;
+    uint16_t error = UINT16_MAX;
+    uint32_t registration = UINT32_MAX;
+
+    if (expose_qmi_wire_validate(packet, packet_length) != 0 ||
+            packet[0] != 0x02u ||
+            expose_qmi_wire_le16(packet + 1u) != expected_transaction ||
+            expose_qmi_wire_le16(packet + 3u) !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE;
+    offset = EXPOSE_QMI_WIRE_HEADER_SIZE;
+    while (offset < packet_length) {
+        uint8_t type = packet[offset];
+        uint16_t value_length = expose_qmi_wire_le16(packet + offset + 1u);
+
+        offset += 3u;
+        if (type == 0x02u) {
+            if (result_seen != 0u || value_length != 4u)
+                return EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE;
+            result = expose_qmi_wire_le16(packet + offset);
+            error = expose_qmi_wire_le16(packet + offset + 2u);
+            result_seen++;
+        } else if (type == 0x12u) {
+            if (registration_seen != 0u || value_length != 4u)
+                return EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE;
+            registration = expose_qmi_wds_le32(packet + offset);
+            registration_seen++;
+        }
+        offset += value_length;
+    }
+    if (result_seen != 1u)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE;
+    if (result != 0u || error != 0u)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_STATUS;
+    if (registration_seen == 0u)
+        return EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING;
+    return registration == 0u ? EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_ZERO :
+        EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO;
+}
+
+static inline int expose_qmi_imsa_pre_window_offset_ms(unsigned int slot,
+        uint32_t *offset_ms) {
+    uint64_t offset;
+
+    if (offset_ms == NULL || slot > EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS)
+        return -1;
+    offset = (uint64_t)slot * EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS;
+    if (offset > EXPOSE_QMI_IMSA_PRE_WINDOW_WINDOW_MS) return -1;
+    *offset_ms = (uint32_t)offset;
+    return 0;
+}
+
+static inline int expose_qmi_imsa_pre_window_expected_progress(
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        unsigned int slots_completed, unsigned int cutoff_complete,
+        struct expose_qmi_imsa_pre_window_progress *progress) {
+    unsigned int requests;
+
+    if (progress == NULL || slots_completed >
+            EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS || cutoff_complete > 1u ||
+            (cutoff_complete != 0u && slots_completed !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS) ||
+            expose_qmi_imsa_pre_window_strategy_name(strategy) == NULL)
+        return -1;
+    requests = strategy == EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ?
+        slots_completed : 0u;
+    *progress = (struct expose_qmi_imsa_pre_window_progress) {
+        .slots_completed = slots_completed,
+        .imsa_drain_checkpoints = slots_completed + 1u,
+        .ims_wds_drains = 1u + cutoff_complete,
+        .imsa_registration_requests = requests,
+        .imsa_response_successes = requests,
+        .imsa_registration_present = requests,
+        .imsa_registration_nonzero = 0u,
+        .imsa_next_transaction = (uint16_t)
+            (EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION + requests),
+        .ims_wds_next_transaction =
+            EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION,
+    };
+    return 0;
+}
+
+static inline int expose_qmi_imsa_pre_window_progress_is_exact(
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        unsigned int cutoff_complete,
+        const struct expose_qmi_imsa_pre_window_progress *progress) {
+    struct expose_qmi_imsa_pre_window_progress expected;
+
+    return progress != NULL &&
+        expose_qmi_imsa_pre_window_expected_progress(strategy,
+            progress->slots_completed, cutoff_complete, &expected) == 0 &&
+        progress->imsa_drain_checkpoints ==
+            expected.imsa_drain_checkpoints &&
+        progress->ims_wds_drains == expected.ims_wds_drains &&
+        progress->imsa_registration_requests ==
+            expected.imsa_registration_requests &&
+        progress->imsa_response_successes ==
+            expected.imsa_response_successes &&
+        progress->imsa_registration_present ==
+            expected.imsa_registration_present &&
+        progress->imsa_registration_nonzero ==
+            expected.imsa_registration_nonzero &&
+        progress->imsa_next_transaction ==
+            expected.imsa_next_transaction &&
+        progress->ims_wds_next_transaction ==
+            expected.ims_wds_next_transaction;
 }
 
 static inline const char *expose_qmi_nas_terminal_phase_name(
@@ -1219,16 +1581,8 @@ static inline const char *expose_qmi_wds_final_observation_failed_check_name(
         return "ims-owner-dfs-policy";
     case EXPOSE_QMI_WDS_FINAL_CHECK_POST_DFS_SETTINGS_LINK:
         return "post-dfs-settings-link";
-    case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_OBSERVED:
-        return "pre-window-registration-observed";
-    case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_QUERY_FAILURE:
-        return "pre-window-query-failure";
-    case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_MISSING:
-        return "pre-window-registration-missing";
-    case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_NONZERO:
-        return "pre-window-registration-nonzero";
-    case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WDS_CONTINUITY:
-        return "pre-window-wds-continuity";
+    case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WINDOW_COMPLETE:
+        return "pre-window-incomplete";
     case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_PREPARE:
         return "pre-window-dfs-socket-prepare";
     case EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_QUERY:
@@ -1241,8 +1595,8 @@ static inline const char *expose_qmi_wds_final_observation_failed_check_name(
         return "entry-imsa-fd";
     case EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_FD:
         return "entry-ims-wds-fd";
-    case EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_63:
-        return "entry-imsa-transaction-not-63";
+    case EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_EXACT:
+        return "entry-imsa-transaction-mismatch";
     case EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_TRANSACTION_8:
         return "entry-ims-wds-transaction-not-8";
     case EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_SEEN:
@@ -1340,16 +1694,8 @@ expose_qmi_wds_final_observation_first_failed_check(
         EXPOSE_QMI_WDS_FINAL_CHECK_IMS_DFS_POLICY);
     EXPOSE_FINAL_REQUIRE(post_dfs_settings_link_ok,
         EXPOSE_QMI_WDS_FINAL_CHECK_POST_DFS_SETTINGS_LINK);
-    EXPOSE_FINAL_REQUIRE(pre_no_registration_observed,
-        EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_OBSERVED);
-    EXPOSE_FINAL_REQUIRE(pre_query_success,
-        EXPOSE_QMI_WDS_FINAL_CHECK_PRE_QUERY_FAILURE);
-    EXPOSE_FINAL_REQUIRE(pre_registration_present,
-        EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_MISSING);
-    EXPOSE_FINAL_REQUIRE(pre_registration_zero,
-        EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_NONZERO);
-    EXPOSE_FINAL_REQUIRE(pre_wds_continuity_ok,
-        EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WDS_CONTINUITY);
+    EXPOSE_FINAL_REQUIRE(pre_window_complete,
+        EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WINDOW_COMPLETE);
     EXPOSE_FINAL_REQUIRE(pre_dfs_socket_prepare_skipped,
         EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_PREPARE);
     EXPOSE_FINAL_REQUIRE(pre_dfs_socket_query_skipped,
@@ -1362,8 +1708,8 @@ expose_qmi_wds_final_observation_first_failed_check(
         EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_FD);
     EXPOSE_FINAL_REQUIRE(entry_ims_wds_fd_ok,
         EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_FD);
-    EXPOSE_FINAL_REQUIRE(entry_imsa_transaction_63,
-        EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_63);
+    EXPOSE_FINAL_REQUIRE(entry_imsa_transaction_exact,
+        EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_EXACT);
     EXPOSE_FINAL_REQUIRE(entry_ims_wds_transaction_8,
         EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_TRANSACTION_8);
     EXPOSE_FINAL_REQUIRE(entry_observer_seen,

@@ -14,6 +14,7 @@ import tempfile
 import unittest
 
 from tools.rung17b import nclear_ims_admission as admission
+from tools.rung17b import reduce_nclear_native_ims as reducer
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -28,6 +29,49 @@ RUNNER = REPO / "scripts/run-n-clear-rung17b-ims-diagnostic.sh"
 REDUCER = REPO / "tools/rung17b/reduce_nclear_native_ims.py"
 QMI_PDC_WIRE_TEST = REPO / "tools/rung17b/test_qmi_pdc_wire.c"
 QMI_WDS_WIRE_TEST = REPO / "tools/rung17b/test_qmi_wds_wire.c"
+
+
+def v17_downstream_failure(
+    body: bytes,
+    *,
+    pre_strategy: str = "query-imsa-registration-60x1s",
+    pre_status: int = 0,
+    legacy_nas_attempts: int = 0,
+    final_transaction: int | None = None,
+) -> bytes:
+    """Append the exact privacy-safe v17 downstream-failure join."""
+    if body.endswith(b"\n"):
+        body = body[:-1]
+    if pre_status == 0:
+        query = pre_strategy == "query-imsa-registration-60x1s"
+        post_delay, slots, checkpoints, wds_drains = 1, 60, 61, 2
+        requests = successes = present = 60 if query else 0
+        transaction_delta = 60 if query else 0
+        expected_final = 63 if query else 3
+    elif pre_status == 3:
+        post_delay = slots = checkpoints = wds_drains = 0
+        requests = successes = present = transaction_delta = 0
+        expected_final = 0 if final_transaction is None else final_transaction
+    else:
+        raise ValueError("only downstream-reachable PRE statuses are valid")
+    if final_transaction is None:
+        final_transaction = expected_final
+    return body + (
+        " pre_strategy=" + pre_strategy
+        + f" imsa_pre_window_status={pre_status}"
+        + f" imsa_pre_post_delay={post_delay}"
+        + f" imsa_pre_slots_completed={slots}"
+        + f" imsa_pre_drain_checkpoints={checkpoints}"
+        + f" ims_wds_pre_window_drains={wds_drains}"
+        + f" imsa_pre_registration_requests={requests}"
+        + f" imsa_pre_response_successes={successes}"
+        + f" imsa_pre_registration_present={present}"
+        + " imsa_pre_registration_nonzero=0"
+        + f" imsa_pre_transaction_delta={transaction_delta}"
+        + " ims_wds_pre_window_transaction_delta=0"
+        + f" imsa_pre_final_transaction={final_transaction}"
+        + f" legacy_nas_attempts={legacy_nas_attempts}\n"
+    ).encode("ascii")
 
 
 class NclearImsDiagnosticTest(unittest.TestCase):
@@ -877,6 +921,256 @@ int main(void) {
             "expose_qmi_wds_passive_connect_wait_started(boundary)", source
         )
 
+    def test_v17_pre_window_is_absolute_two_drain_and_receive_matched(
+        self,
+    ) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        wire = QMI_WDS_WIRE.read_text(encoding="utf-8")
+        native_test = QMI_WDS_WIRE_TEST.read_text(encoding="utf-8")
+        top = source[: source.index("#ifndef AF_QIPCRTR")]
+        function_start = source.index("static int run_imsa_pre_window(")
+        function_end = source.index(
+            "\nstatic int observe_imsa_final_indication(", function_start
+        )
+        function = source[function_start:function_end]
+
+        for constant in (
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS 60u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS 1000u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_REQUEST_DEADLINE_MS 900u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS 100u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_WINDOW_MS 60000u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_MS 8000u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_OFFSET_MS 68000u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_DRAIN_CHECKPOINTS 61u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_WDS_DRAINS 2u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP 64u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION 3u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION 8u",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE 0",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID 1",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_SEMANTIC_CONTINUITY_INVALID 2",
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED 3",
+        ):
+            self.assertIn(constant, wire)
+
+        self.assertIn(
+            "defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY)", top
+        )
+        self.assertIn(
+            "defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)", top
+        )
+        self.assertIn(
+            '"the pre-window query and quiet strategies are mutually exclusive"',
+            top,
+        )
+        self.assertIn(
+            '"v17 requires exactly one pre-window strategy and the quiet final window"',
+            top,
+        )
+
+        entry_imsa = function.index(
+            "receive_result = drain_imsa_pre_nowait(imsa_client,\n"
+            "        EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX"
+        )
+        wds_calls = []
+        cursor = 0
+        while True:
+            position = function.find("drain_imsa_pre_window_wds(", cursor)
+            if position < 0:
+                break
+            wds_calls.append(position)
+            cursor = position + 1
+        self.assertEqual(len(wds_calls), 2)
+        origin = function.index("origin_ms = monotonic_milliseconds();")
+        entry_marker = function.index(
+            'printf("imsa_pre_window phase=entry strategy=%s'
+        )
+        self.assertLess(entry_imsa, wds_calls[0])
+        self.assertLess(wds_calls[0], origin)
+        self.assertLess(origin, entry_marker)
+
+        loop_start = function.index(
+            "for (slot = 0u; slot < EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS; slot++)"
+        )
+        pre_cutoff_validation = function.rindex(
+            "if (!expose_qmi_imsa_pre_window_progress_is_exact(strategy, 0u,",
+            loop_start,
+            wds_calls[1],
+        )
+        loop = function[loop_start:pre_cutoff_validation]
+        self.assertNotIn("drain_imsa_pre_window_wds(", loop)
+        self.assertEqual(loop.count("pump_imsa_pre_until("), 2)
+        self.assertEqual(loop.count("qmi_send_request_hardened_nowait("), 1)
+        self.assertIn(
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE,\n"
+            "                NULL, 0u, &request_transaction",
+            loop,
+        )
+        send = loop.index("qmi_send_request_hardened_nowait(")
+        query_guard = loop.rfind(
+            "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY", 0, send
+        )
+        self.assertGreaterEqual(query_guard, 0)
+        self.assertLess(send, loop.index("#endif", send))
+        sender_start = source.index(
+            "static int qmi_send_request_hardened_nowait("
+        )
+        sender_end = source.index("\n}\n#endif", sender_start) + 2
+        sender = source[sender_start:sender_end]
+        sender_guard = source.rfind(
+            "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY",
+            0,
+            sender_start,
+        )
+        self.assertGreaterEqual(sender_guard, 0)
+        self.assertLess(sender_start, source.index("#endif", sender_start))
+        datagram_send = sender.index(
+            "sendto(client->fd, request, request_length, MSG_DONTWAIT,"
+        )
+        full_datagram_check = sender.index(
+            "if (!expose_qmi_imsa_pre_window_datagram_complete(request_length,\n"
+            "            (ptrdiff_t)sent))"
+        )
+        transaction_credit = sender.index("client->transaction++;")
+        self.assertLess(datagram_send, full_datagram_check)
+        self.assertLess(full_datagram_check, transaction_credit)
+        self.assertNotIn(
+            "sendto(client->fd, request, request_length, 0,", sender
+        )
+        self.assertIn(
+            "slot_start_ms = imsa_pre_deadline(origin_ms,", loop
+        )
+        self.assertIn(
+            "request_deadline_ms = imsa_pre_deadline(origin_ms,", loop
+        )
+        self.assertIn("slot_end_ms = imsa_pre_deadline(origin_ms,", loop)
+
+        endpoint_drain = loop.index(
+            "receive_result = drain_imsa_pre_nowait(imsa_client, strategy,"
+        )
+        slot_end_check = "if (wait_until_imsa_pre_deadline(slot_end_ms) != 0)"
+        self.assertEqual(loop.count(slot_end_check), 2)
+        second_lateness_check = loop.index(slot_end_check, endpoint_drain)
+        slot_credit = loop.index("progress.slots_completed++;", endpoint_drain)
+        slot_marker = loop.index(
+            'printf("imsa_pre_window phase=slot strategy=%s', slot_credit
+        )
+        self.assertLess(endpoint_drain, second_lateness_check)
+        self.assertLess(second_lateness_check, slot_credit)
+        self.assertLess(slot_credit, slot_marker)
+
+        self.assertLess(pre_cutoff_validation, wds_calls[1])
+        terminal_marker = function.index(
+            'printf("imsa_pre_window phase=terminal strategy=%s'
+        )
+        self.assertLess(wds_calls[1], terminal_marker)
+        post_cutoff = function[wds_calls[1]:terminal_marker]
+        self.assertNotIn("report_imsa_pre_window_invalid(", post_cutoff)
+        self.assertNotIn(
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID",
+            post_cutoff,
+        )
+        self.assertIn(
+            "pre_window_status=0 slots_completed=60 "
+            "imsa_drain_checkpoints=61 ims_wds_drains=2",
+            function,
+        )
+        self.assertIn(
+            "imsa_pre_window phase=post-delay strategy=%s delay_ms=8000 "
+            "result=complete",
+            function,
+        )
+        self.assertNotIn("sleep(", function)
+        self.assertNotIn("EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS", function)
+        self.assertNotIn("EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US", function)
+
+        consume_start = source.index(
+            "static enum imsa_pre_receive_result "
+            "consume_imsa_pre_packet_nowait("
+        )
+        consume_end = source.index(
+            "\nstatic enum imsa_pre_receive_result pump_imsa_pre_until(",
+            consume_start,
+        )
+        consume = source[consume_start:consume_end]
+        self.assertIn("if (header->type == 4u)", consume)
+        self.assertIn(
+            "message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE",
+            consume,
+        )
+        self.assertIn(
+            "message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE", consume
+        )
+        self.assertIn(
+            "expose_qmi_imsa_pre_window_credit_indication(\n"
+            "                &slot->indications)",
+            consume,
+        )
+        self.assertIn("header->type != 2u", consume)
+        self.assertIn(
+            "strategy != EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION",
+            consume,
+        )
+        self.assertIn("slot->response_seen != 0u", consume)
+        self.assertIn(
+            "expose_qmi_imsa_pre_window_registration_response(", consume
+        )
+        self.assertEqual(
+            native_test.count(
+                "CHECK(expose_qmi_imsa_pre_window_credit_indication("
+                "&indications) != 0);"
+            ),
+            2,
+        )
+        self.assertGreaterEqual(native_test.count("CHECK(indications == 64u);"), 4)
+        self.assertIn("for (index = 0u; index < 32u; index++)", native_test)
+        self.assertIn(
+            "index < EXPOSE_QMI_IMSA_PRE_WINDOW_IMSA_INDICATION_CAP; index++",
+            native_test,
+        )
+
+        main = source[source.index("int main(void)") :]
+        self.assertIn(
+            "int imsa_pre_window_status =\n"
+            "        EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED;",
+            main,
+        )
+        pre_call = main.index("imsa_pre_window_status = run_imsa_pre_window(")
+        pre_region_end = main.index("dfs_socket_prepare = 1;", pre_call)
+        self.assertNotIn(
+            "report_imsa_pre_window_invalid(", main[pre_call:pre_region_end]
+        )
+        self.assertIn(
+            "EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||\n"
+            "                imsa_pre_window_status ==\n"
+            "                    EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED",
+            main,
+        )
+        self.assertIn(
+            ".pre_window_complete = imsa_pre_window_status ==\n"
+            "            EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE",
+            main,
+        )
+        self.assertIn(".entry_imsa_transaction_exact =", main)
+        self.assertIn("? 63u : 3u", main)
+        self.assertIn("pre-window-incomplete", wire)
+        self.assertIn("entry-imsa-transaction-mismatch", wire)
+        for obsolete in (
+            "pre_samples=",
+            "imsa_pre_registration_max=",
+            "pre_no_registration_observed",
+            "pre_query_success",
+            "pre_registration_zero",
+            "entry_imsa_transaction_63",
+            "pre-window-registration-observed",
+            "pre-window-query-failure",
+            "pre-window-registration-missing",
+            "pre-window-registration-nonzero",
+            "entry-imsa-transaction-not-63",
+        ):
+            self.assertNotIn(obsolete, wire)
+
     def test_fixed_final_window_is_cadence_matched_and_no_dial(self) -> None:
         source = QMI.read_text(encoding="utf-8")
         wire = QMI_WDS_WIRE.read_text(encoding="utf-8")
@@ -961,6 +1255,7 @@ int main(void) {
         self.assertIn("boundary=slot-post-subslots", function)
         self.assertIn(
             'printf("ims_final_observation phase=terminal strategy=%s '
+            'pre_strategy=%s '
             'slot=16 boundary=window-end result=complete '
             'final_window_status=0 completion_code=%d slots_completed=16 '
             'wds_drains=33',
@@ -983,7 +1278,7 @@ int main(void) {
             "imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE",
             main[fixed_window:],
         )
-        self.assertIn(
+        self.assertNotIn(
             "imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE",
             main[fixed_window:],
         )
@@ -1054,6 +1349,10 @@ int main(void) {
         self.assertNotIn("start-agm", text)
         self.assertNotIn("optional:start-qmi-cellular ims_diagnostic", text)
         self.assertNotIn("optional:wait-qmi-cellular ims_diagnostic", text)
+        self.assertIn("exact sixty-slot absolute pre-window arm", text)
+        self.assertIn("Both arms forbid the reverse-filter owner", text)
+        self.assertNotIn("up to sixty one-second", text)
+        self.assertNotIn("A separately identified variant", text)
 
         tool = (
             REPO / "src/phase0/nothing-builtin-init/payload/expose-tool.c"
@@ -1145,6 +1444,49 @@ int main(void) {
             self.assertIn("forbids call-enabled inputs", result.stderr)
             self.assertFalse(forbidden.exists())
 
+    def test_v17_builder_rejects_old_and_mixed_arm_selectors_early(self) -> None:
+        cases = (
+            {
+                "RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY":
+                    "quiet-wds-rx-16x3s",
+            },
+            {
+                "RUNG17B_IMS_DIAGNOSTIC": "1",
+                "RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS": "1",
+                "RUNG17B_DIAGNOSTIC_PRE_STRATEGY":
+                    "query-imsa-registration-60x1s",
+                "RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS": "1",
+            },
+            {
+                "RUNG17B_IMS_DIAGNOSTIC": "1",
+                "RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS": "1",
+                "RUNG17B_DIAGNOSTIC_PRE_STRATEGY": "paired-imsa-16x3s",
+            },
+        )
+        for selectors in cases:
+            with self.subTest(selectors=selectors):
+                with tempfile.TemporaryDirectory() as temporary:
+                    forbidden = Path(temporary) / "must-not-exist"
+                    environment = os.environ.copy()
+                    environment.update(
+                        {
+                            "AARCH64_CC": "true",
+                            "HOST_CC": "true",
+                            "EXPOSE_BUILD_ROOT": str(forbidden),
+                            **selectors,
+                        }
+                    )
+                    result = subprocess.run(
+                        ["bash", str(BUILDER)],
+                        cwd=REPO,
+                        env=environment,
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(forbidden.exists())
+
     def test_runner_is_pinned_private_and_explicit(self) -> None:
         subprocess.run(["bash", "-n", str(BUILDER)], check=True, cwd=REPO)
         subprocess.run(["bash", "-n", str(RUNNER)], check=True, cwd=REPO)
@@ -1159,8 +1501,11 @@ int main(void) {
         self.assertIn("call_action=compile-time-disabled", text)
         self.assertIn("EXPECTED_ADMISSION_SHA256", text)
         self.assertIn("EXPECTED_STOCK_KERNEL_SHA256", text)
-        self.assertIn('EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"', text)
-        self.assertIn('echo "strategy=$EXPECTED_STRATEGY"', text)
+        self.assertIn(
+            'EXPECTED_PRE_STRATEGY="${EXPECTED_PRE_STRATEGY:-}"', text
+        )
+        self.assertIn('echo "pre_strategy=$EXPECTED_PRE_STRATEGY"', text)
+        self.assertNotIn("EXPECTED_STRATEGY", text)
         self.assertIn(
             'TEMP_BOOT=1\nTEMP_BOOT_WAS_ARMED=1\n'
             'adb_host -s "$SERIAL" reboot bootloader',
@@ -1169,7 +1514,7 @@ int main(void) {
         self.assertIn('REDUCER="$RUN_ROOT/reduce_nclear_native_ims.py"', text)
         self.assertIn(
             '"${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" '
-            '\\\n    "$EXPECTED_STRATEGY" '
+            '\\\n    "$EXPECTED_PRE_STRATEGY" '
             '"$ADMITTED_HOST_REDUCTION_CONTRACT" \\',
             text,
         )
@@ -1199,7 +1544,8 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v16", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v17", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v16", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v15", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v14", text)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v13", text)
@@ -1215,7 +1561,20 @@ int main(void) {
         self.assertIn('[ "${#admission_lines[@]}" -eq 5 ]', text)
         for contract in (
             '"cellular_ui_publication": "disabled-diagnostic"',
-            '"imsa_pre_window_contract": "60-valid-present-max0-v1"',
+            '"target": "diagnostic-none"',
+            '"imsa_pre_window_slots": 60',
+            '"imsa_pre_window_imsa_drain_checkpoints": 61',
+            '"imsa_pre_window_imsa_entry_drain_indication_cap": 64',
+            '"imsa_pre_window_imsa_indication_cap_per_slot": 64',
+            '"ims_wds_pre_window_drain_count": 2',
+            '"ims_wds_pre_window_entry_required_clean": 1',
+            '"ims_wds_pre_window_observation":\n            '
+            '"clean-entry-and-cutoff-rx-only-v1"',
+            '"imsa_pre_window_status_contract":\n            '
+            '"complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1"',
+            '"imsa_pre_window_failure_reachability":\n            '
+            '"upstream-no-pre-status3-attempted-invalid-terminal-v1"',
+            '"ims_final_observation_strategy": "quiet-wds-rx-16x3s"',
             '"ims_final_observation_prerequisite_classifier": "first-failing-v1"',
             '"legacy_nas_health_contract":\n            '
             '"terminal-serving-qmi-success-single-known-state-v1"',
@@ -1227,10 +1586,21 @@ int main(void) {
             '"legacy_nas_aux_queries_per_attempt": 3',
             '"legacy_nas_auto_register_max_requests": 1',
             '"legacy_nas_split_qmi_wire_delta": 0',
+            '"legacy_nas_attempts_output_contract":\n            '
+            '"terminal-attempt-count-1-through-7-v1"',
             '"pdc_qms_contract": "bootstrap-vs-call-admission-v1"',
             '"runner_child_status_contract": "closed-reducer-primary-v2"',
             '"cellular_ui_publication=disabled-diagnostic"',
-            '"imsa_pre_window_contract=60-valid-present-max0-v1"',
+            '"target=diagnostic-none"',
+            '"imsa_pre_window_imsa_drain_checkpoints=61"',
+            '"imsa_pre_window_imsa_entry_drain_indication_cap=64"',
+            '"imsa_pre_window_imsa_indication_cap_per_slot=64"',
+            '"ims_wds_pre_window_drain_count=2"',
+            '"ims_wds_pre_window_entry_required_clean=1"',
+            '"ims_wds_pre_window_observation=clean-entry-and-cutoff-rx-only-v1"',
+            '"imsa_pre_window_status_contract=complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1"',
+            '"imsa_pre_window_failure_reachability=upstream-no-pre-status3-attempted-invalid-terminal-v1"',
+            '"ims_final_observation_strategy=quiet-wds-rx-16x3s"',
             '"ims_final_observation_prerequisite_classifier=first-failing-v1"',
             '"legacy_nas_health_contract='
             'terminal-serving-qmi-success-single-known-state-v1"',
@@ -1242,6 +1612,7 @@ int main(void) {
             '"legacy_nas_aux_queries_per_attempt=3"',
             '"legacy_nas_auto_register_max_requests=1"',
             '"legacy_nas_split_qmi_wire_delta=0"',
+            '"legacy_nas_attempts_output_contract=terminal-attempt-count-1-through-7-v1"',
             '"pdc_qms_contract=bootstrap-vs-call-admission-v1"',
             '"runner_child_status_contract=closed-reducer-primary-v2"',
         ):
@@ -1250,9 +1621,12 @@ int main(void) {
         self.assertIn("validate_summary", text)
         self.assertIn(
             '"legacy_nas_terminal", "nas_serving_observation_success",\n'
-            '    "nas_legacy_registration_one", "qmi_cellular_done"',
+            '    "legacy_nas_attempts", "nas_legacy_registration_one",\n'
+            '    "qmi_cellular_done"',
             text,
         )
+        self.assertNotIn('"imsa_pre_gate_success"', text)
+        self.assertNotIn('"dfs_socket_path_success"', text)
         self.assertIn(
             '[ "$legacy_nas_terminal:$nas_serving_observation_success" = '
             '"1:1" ]',
@@ -1269,12 +1643,10 @@ int main(void) {
             '$nas_legacy_registration_boolean"',
             text,
         )
-        self.assertNotIn(
-            "schema=nclear-rung17b-ims-diagnostic-result-v6", text
-        )
+        self.assertIn("schema=nclear-rung17b-ims-diagnostic-result-v8", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
         self.assertIn(
-            "schema=nclear-rung17b-ims-diagnostic-failure-v4", text
+            "schema=nclear-rung17b-ims-diagnostic-failure-v5", text
         )
         self.assertIn('f"primary_exit_status={primary_status}"', text)
         self.assertIn('f"final_exit_status={final_status}"', text)
@@ -1335,7 +1707,7 @@ int main(void) {
         )
         ignore_signals = text.index("trap '' INT TERM HUP", final_proof)
         result_write = text.index(
-            'schema=nclear-rung17b-ims-diagnostic-result-v7', final_proof
+            'schema=nclear-rung17b-ims-diagnostic-result-v8', final_proof
         )
         final_fsync = text.index(
             'fsync_paths "$RUN_ROOT/runs" "$RUN_ROOT"', result_write
@@ -1530,8 +1902,8 @@ int main(void) {
                 f'RUNS_ROOT_ID="{runs_value.st_dev}:{runs_value.st_ino}"\n'
                 f'EVIDENCE_ROOT_ID="{evidence_value.st_dev}:{evidence_value.st_ino}"\n'
                 'STAMP="20260819T120000Z"\n'
-                'EXPECTED_EXPERIMENT="ims-owner-passive-connected-sole-post-dfs-settings-read-only"\n'
-                'EXPECTED_STRATEGY="paired-imsa-16x3s"\n'
+                'EXPECTED_EXPERIMENT="ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"\n'
+                'EXPECTED_PRE_STRATEGY="query-imsa-registration-60x1s"\n'
                 f'ACM_EXIT_STATUS="{acm_exit_status}"\n'
                 f'REDUCER_EXIT_STATUS="{reducer_exit_status}"\n'
                 f'REDUCER_STATUS_VALIDATION="{reducer_status_validation}"\n'
@@ -1562,7 +1934,7 @@ int main(void) {
                     encoding="ascii"
                 )
                 self.assertIn(
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v4\n",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v5\n",
                     receipt,
                 )
                 self.assertIn("primary_exit_status=7\n", receipt)
@@ -1573,7 +1945,10 @@ int main(void) {
                 self.assertIn("child_outcome=not-started\n", receipt)
                 self.assertIn("restore_required=true\n", receipt)
                 self.assertIn("stock_state=restored-and-proved\n", receipt)
-                self.assertIn("strategy=paired-imsa-16x3s\n", receipt)
+                self.assertIn(
+                    "pre_strategy=query-imsa-registration-60x1s\n", receipt
+                )
+                self.assertIn("target=diagnostic-none\n", receipt)
                 self.assertIn(
                     "expected_stock_kernel_sha256=" + "b" * 64 + "\n",
                     receipt,
@@ -1597,17 +1972,17 @@ int main(void) {
                     list(evidence.parents[1].glob(".LATEST_FAILURE.*")), []
                 )
 
-        closed_status = (
+        closed_status = v17_downstream_failure((
             b"native IMS diagnostic reduction failed "
-            b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
+            b"code=imsa_final_observation_invalid strategy=quiet-wds-rx-16x3s "
             b"slot=-1 boundary=entry reason=prerequisite "
             b"failed_check=bootstrap-init-nas-primary "
             b"final_window_status=1 slots_completed=0 wds_drains=0 "
             b"imsa_registration_requests=0 imsa_voice_requests=0 "
             b"ims_wds_next_transaction=8 final_age_3s_bucket=absent "
             b"nas_primary_failure_phase=bind-open "
-            b"nas_primary_failure_outcome=lookup-failed\n"
-        )
+            b"nas_primary_failure_outcome=lookup-failed"
+        ), pre_status=3, final_transaction=3)
         legacy_nas_primary_status = closed_status.replace(
             b" nas_primary_failure_phase=bind-open"
             b" nas_primary_failure_outcome=lookup-failed",
@@ -2036,6 +2411,20 @@ cleanup
                     "143 143 true restored-and-proved",
                 ],
             )
+
+    def test_runner_summary_order_is_exactly_the_reducer_v17_order(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        validator_start = text.index("validate_summary() {")
+        tuple_start = text.index("expected = (", validator_start)
+        tuple_end = text.index("\n)\ntry:", tuple_start) + 2
+        namespace: dict[str, object] = {}
+        exec(text[tuple_start:tuple_end], {}, namespace)
+        expected = namespace["expected"]
+        self.assertIsInstance(expected, tuple)
+        self.assertEqual(len(expected), 55)
+        self.assertEqual(expected, reducer.V17_OUTPUT_ORDER)
+        self.assertNotIn("imsa_pre_gate_success", expected)
+        self.assertNotIn("dfs_socket_path_success", expected)
 
     def test_runner_accepts_only_exact_fastboot_serial_and_usb_layout(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
@@ -2557,17 +2946,17 @@ cleanup
         start = text.index("classify_reducer_status() {")
         end = text.index("\n}\n\n# @ref LLP 0157", start) + 2
         function = text[start:end]
-        closed = (
+        closed = v17_downstream_failure((
             b"native IMS diagnostic reduction failed "
-            b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
+            b"code=imsa_final_observation_invalid strategy=quiet-wds-rx-16x3s "
             b"slot=-1 boundary=entry reason=prerequisite "
             b"failed_check=bootstrap-init-nas-primary "
             b"final_window_status=1 slots_completed=0 wds_drains=0 "
             b"imsa_registration_requests=0 imsa_voice_requests=0 "
             b"ims_wds_next_transaction=8 final_age_3s_bucket=absent "
             b"nas_primary_failure_phase=bind-open "
-            b"nas_primary_failure_outcome=lookup-failed\n"
-        )
+            b"nas_primary_failure_outcome=lookup-failed"
+        ), pre_status=3, final_transaction=3)
         legacy_nas_primary = closed.replace(
             b" nas_primary_failure_phase=bind-open"
             b" nas_primary_failure_outcome=lookup-failed",
@@ -2656,6 +3045,1259 @@ cleanup
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, "invalid\n")
 
+    def test_runner_status_classifiers_share_exact_pre_window_projection(
+        self,
+    ) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+
+        def embedded_classifier(anchor: str, closed_name: str):
+            anchor_start = text.index(anchor)
+            constants_start = text.index(
+                f"{closed_name} = re.compile(", anchor_start
+            )
+            helper_start = text.index(
+                "def closed_reducer_status(value):", constants_start
+            )
+            helper_end = text.index("\ndef ", helper_start + 4)
+            namespace = {"re": __import__("re")}
+            exec(
+                text[constants_start:helper_start]
+                + text[helper_start:helper_end],
+                namespace,
+            )
+            return namespace["closed_reducer_status"]
+
+        publisher = embedded_classifier(
+            "persist_failure_receipt() {", "CLOSED_REDUCER_STATUS"
+        )
+        runtime = embedded_classifier("classify_reducer_status() {", "CLOSED")
+        wds_entry_drain = (
+            b" status=connected reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=1 malformed=0 drain=1 cause_shape=none "
+            b"basic_end=absent verbose_type=absent verbose_end=absent "
+            b"bearer_age_5s_bucket=absent"
+        )
+        wds_cutoff_continuity = (
+            b" status=disconnected reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0 drain=0 "
+            b"cause_shape=both basic_end=other verbose_type=cm "
+            b"verbose_end=other bearer_age_5s_bucket=12"
+        )
+        valid = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_invalid "
+            b"strategy=query-imsa-registration-60x1s slot=-1 "
+            b"boundary=entry reason=imsa-drain failed_check=entry-imsa-drain "
+            b"pre_window_status=1 slots_completed=0 imsa_drain_checkpoints=0 "
+            b"ims_wds_drains=0 imsa_registration_requests=0 "
+            b"imsa_response_successes=0 imsa_registration_present=0 "
+            b"imsa_registration_nonzero=0 imsa_next_transaction=3 "
+            b"ims_wds_next_transaction=8\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_invalid "
+            b"strategy=query-imsa-registration-60x1s slot=-1 "
+            b"boundary=entry reason=wds-drain failed_check=entry-wds-drain "
+            b"pre_window_status=1 slots_completed=0 imsa_drain_checkpoints=1 "
+            b"ims_wds_drains=0 imsa_registration_requests=0 "
+            b"imsa_response_successes=0 imsa_registration_present=0 "
+            b"imsa_registration_nonzero=0 imsa_next_transaction=3 "
+            b"ims_wds_next_transaction=8"
+            + wds_entry_drain
+            + b"\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_invalid "
+            b"strategy=query-imsa-registration-60x1s slot=5 "
+            b"boundary=request-window reason=registration-response "
+            b"failed_check=registration-response pre_window_status=1 "
+            b"slots_completed=5 imsa_drain_checkpoints=6 ims_wds_drains=1 "
+            b"imsa_registration_requests=6 imsa_response_successes=5 "
+            b"imsa_registration_present=5 imsa_registration_nonzero=0 "
+            b"imsa_next_transaction=9 ims_wds_next_transaction=8\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_invalid strategy=quiet-imsa-rx-60x1s "
+            b"slot=60 boundary=window-end reason=wds-continuity "
+            b"failed_check=cutoff-wds-continuity pre_window_status=2 "
+            b"slots_completed=60 imsa_drain_checkpoints=61 ims_wds_drains=1 "
+            b"imsa_registration_requests=0 imsa_response_successes=0 "
+            b"imsa_registration_present=0 imsa_registration_nonzero=0 "
+            b"imsa_next_transaction=3 ims_wds_next_transaction=8"
+            + wds_cutoff_continuity
+            + b"\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_shape\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_order\n",
+        )
+        valid_with_age_cap = valid[3].replace(
+            b"bearer_age_5s_bucket=12", b"bearer_age_5s_bucket=24plus"
+        )
+        for payload in (*valid, valid_with_age_cap):
+            with self.subTest(valid=payload[:80]):
+                self.assertTrue(publisher(payload))
+                self.assertTrue(runtime(payload))
+
+        cutoff_by_strategy = {
+            "quiet": valid[3],
+            "query": valid[3].replace(
+                b"strategy=quiet-imsa-rx-60x1s",
+                b"strategy=query-imsa-registration-60x1s",
+            ).replace(
+                b"imsa_registration_requests=0 imsa_response_successes=0 "
+                b"imsa_registration_present=0",
+                b"imsa_registration_requests=60 imsa_response_successes=60 "
+                b"imsa_registration_present=60",
+            ).replace(
+                b"imsa_next_transaction=3", b"imsa_next_transaction=63"
+            ),
+        }
+        entry_by_strategy = {
+            name: payload.replace(
+                b"slot=60 boundary=window-end",
+                b"slot=-1 boundary=entry",
+            ).replace(
+                b"failed_check=cutoff-wds-continuity",
+                b"failed_check=entry-wds-continuity",
+            ).replace(
+                b"slots_completed=60 imsa_drain_checkpoints=61 "
+                b"ims_wds_drains=1 imsa_registration_requests=60 "
+                b"imsa_response_successes=60 imsa_registration_present=60 "
+                b"imsa_registration_nonzero=0 imsa_next_transaction=63",
+                b"slots_completed=0 imsa_drain_checkpoints=1 "
+                b"ims_wds_drains=0 imsa_registration_requests=0 "
+                b"imsa_response_successes=0 imsa_registration_present=0 "
+                b"imsa_registration_nonzero=0 imsa_next_transaction=3",
+            ).replace(
+                b"slots_completed=60 imsa_drain_checkpoints=61 "
+                b"ims_wds_drains=1",
+                b"slots_completed=0 imsa_drain_checkpoints=1 "
+                b"ims_wds_drains=0",
+            )
+            for name, payload in cutoff_by_strategy.items()
+        }
+        bearer_ages = (
+            (b"absent",)
+            + tuple(str(age).encode("ascii") for age in range(24))
+            + (b"24plus",)
+        )
+        for name, template in cutoff_by_strategy.items():
+            for bearer_age in bearer_ages:
+                payload = template.replace(
+                    b"bearer_age_5s_bucket=12",
+                    b"bearer_age_5s_bucket=" + bearer_age,
+                )
+                expected = (
+                    bearer_age == b"24plus"
+                    or bearer_age != b"absent" and int(bearer_age) >= 12
+                )
+                with self.subTest(
+                    pre_boundary="cutoff",
+                    strategy=name,
+                    bearer_age=bearer_age,
+                ):
+                    self.assertEqual(publisher(payload), expected)
+                    self.assertEqual(runtime(payload), expected)
+        for name, template in entry_by_strategy.items():
+            for bearer_age in bearer_ages:
+                payload = template.replace(
+                    b"bearer_age_5s_bucket=12",
+                    b"bearer_age_5s_bucket=" + bearer_age,
+                )
+                expected = bearer_age != b"absent"
+                with self.subTest(
+                    pre_boundary="entry",
+                    strategy=name,
+                    bearer_age=bearer_age,
+                ):
+                    self.assertEqual(publisher(payload), expected)
+                    self.assertEqual(runtime(payload), expected)
+
+        for boundary_name, templates in (
+            ("entry", entry_by_strategy),
+            ("cutoff", cutoff_by_strategy),
+        ):
+            for strategy_name, template in templates.items():
+                for failure_kind in ("drain", "continuity"):
+                    failure = template
+                    if failure_kind == "drain":
+                        failure = failure.replace(
+                            b"reason=wds-continuity", b"reason=wds-drain"
+                        ).replace(
+                            b"-wds-continuity", b"-wds-drain"
+                        ).replace(
+                            b"pre_window_status=2", b"pre_window_status=1"
+                        )
+                    for bits in range(64):
+                        (
+                            reconfiguration,
+                            wrong_family,
+                            recovered,
+                            current_connected,
+                            malformed,
+                            drain,
+                        ) = tuple((bits >> shift) & 1 for shift in range(6))
+                        connected_projection = (
+                            " status=connected "
+                            f"reconfiguration={reconfiguration} "
+                            f"wrong_family={wrong_family} "
+                            f"recovered={recovered} "
+                            f"current_connected={current_connected} "
+                            f"malformed={malformed} drain={drain} "
+                            "cause_shape=none basic_end=absent "
+                            "verbose_type=absent verbose_end=absent "
+                            "bearer_age_5s_bucket=absent"
+                        ).encode("ascii")
+                        payload = failure.replace(
+                            wds_cutoff_continuity, connected_projection
+                        )
+                        semantic = bool(
+                            reconfiguration or wrong_family or malformed
+                        )
+                        expected = (
+                            current_connected == 1
+                            and recovered == 0
+                            and (
+                                semantic
+                                if failure_kind == "continuity"
+                                else not semantic and drain == 1
+                            )
+                        )
+                        with self.subTest(
+                            pre_connected_boundary=boundary_name,
+                            strategy=strategy_name,
+                            failure_kind=failure_kind,
+                            flags=bits,
+                        ):
+                            self.assertEqual(publisher(payload), expected)
+                            self.assertEqual(runtime(payload), expected)
+
+        for transaction in range(4):
+            payload = (
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_pre_window_invalid "
+                b"strategy=query-imsa-registration-60x1s slot=-1 "
+                b"boundary=entry reason=internal-contract "
+                b"failed_check=internal-contract pre_window_status=1 "
+                b"slots_completed=0 imsa_drain_checkpoints=0 "
+                b"ims_wds_drains=0 imsa_registration_requests=0 "
+                b"imsa_response_successes=0 imsa_registration_present=0 "
+                b"imsa_registration_nonzero=0 "
+                + f"imsa_next_transaction={transaction} ".encode("ascii")
+                + b"ims_wds_next_transaction=8\n"
+            )
+            with self.subTest(internal_entry_transaction=transaction):
+                self.assertTrue(publisher(payload))
+                self.assertTrue(runtime(payload))
+
+        base = valid[2]
+        invalid = (
+            base.replace(b"reason=registration-response", b"reason=observer"),
+            base.replace(b"pre_window_status=1", b"pre_window_status=2"),
+            base.replace(b"slots_completed=5", b"slots_completed=4"),
+            base.replace(b"imsa_drain_checkpoints=6", b"imsa_drain_checkpoints=7"),
+            base.replace(b"imsa_registration_requests=6", b"imsa_registration_requests=5"),
+            base.replace(b"imsa_response_successes=5", b"imsa_response_successes=6"),
+            base.replace(b"imsa_next_transaction=9", b"imsa_next_transaction=8"),
+            valid[0].replace(
+                b"imsa_next_transaction=3", b"imsa_next_transaction=0"
+            ),
+            valid[1].replace(wds_entry_drain, b""),
+            valid[3].replace(wds_cutoff_continuity, b""),
+            valid[0].replace(
+                b"ims_wds_next_transaction=8",
+                b"ims_wds_next_transaction=8" + wds_entry_drain,
+            ),
+            valid[1].replace(b"drain=1", b"drain=0"),
+            valid[1].replace(b"status=connected", b"status=disconnected"),
+            valid[3].replace(
+                b"bearer_age_5s_bucket=12",
+                b"bearer_age_5s_bucket=absent",
+            ),
+            valid[3].replace(
+                b"bearer_age_5s_bucket=12", b"bearer_age_5s_bucket=24"
+            ),
+            valid[3].replace(
+                b"bearer_age_5s_bucket=12", b"bearer_age_5s_bucket=25"
+            ),
+            valid[3].replace(b"verbose_type=cm", b"verbose_type=absent"),
+            valid[3].replace(b"status=disconnected", b"status=connected"),
+            valid[3].replace(
+                b"status=disconnected reconfiguration=0",
+                b"reconfiguration=0 status=disconnected",
+            ),
+            valid[3].replace(
+                b" cause_shape=both", b" stray=1 cause_shape=both"
+            ),
+            (
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_pre_window_invalid "
+                b"strategy=query-imsa-registration-60x1s slot=-1 "
+                b"boundary=entry reason=internal-contract "
+                b"failed_check=internal-contract pre_window_status=1 "
+                b"slots_completed=0 imsa_drain_checkpoints=0 "
+                b"ims_wds_drains=0 imsa_registration_requests=0 "
+                b"imsa_response_successes=0 imsa_registration_present=0 "
+                b"imsa_registration_nonzero=0 imsa_next_transaction=4 "
+                b"ims_wds_next_transaction=8\n"
+            ),
+            base.replace(b"failed_check=registration-response ", b""),
+            base.rstrip(b"\n"),
+            base.rstrip(b"\n") + b"\r\n",
+            base.rstrip(b"\n") + b"\r\r\n",
+            valid[-1].replace(b"\n", b" unexpected=1\n"),
+        )
+        for payload in invalid:
+            with self.subTest(invalid=payload[:80]):
+                self.assertFalse(publisher(payload))
+                self.assertFalse(runtime(payload))
+
+        final_base = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "
+            b"strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+            b"reason=prerequisite failed_check=post-general-wds "
+            b"final_window_status=1 slots_completed=0 wds_drains=0 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent"
+        )
+        runtime_base = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "
+            b"strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+            b"reason=clock failed_check=none final_window_status=1 "
+            b"slots_completed=0 wds_drains=1 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent"
+        )
+        continuity_base = (
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation "
+            b"attempt=6 boundary=slot-post-subslots status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=0 cause_shape=none "
+            b"basic_end=absent verbose_type=absent verbose_end=absent "
+            b"bearer_age_5s_bucket=17 dfs_policy_success_steps=5 "
+            b"imsa_registration_samples=0 imsa_registration_max=0 "
+            b"imsa_voice_samples=0 imsa_voice_available_wwan_samples=0 "
+            b"imsa_query_failures=0 dfs_socket_query_batches=0 "
+            b"final_age_3s_bucket=6 strategy=quiet-wds-rx-16x3s "
+            b"slots_completed=6 wds_drains=13 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"final_window_status=2"
+        )
+        query_complete = v17_downstream_failure(
+            final_base, legacy_nas_attempts=3
+        )
+        quiet_complete = v17_downstream_failure(
+            final_base,
+            pre_strategy="quiet-imsa-rx-60x1s",
+            legacy_nas_attempts=3,
+        )
+        continuity_complete = v17_downstream_failure(
+            continuity_base, legacy_nas_attempts=3
+        )
+        early_complete = v17_downstream_failure(
+            final_base.replace(
+                b"failed_check=post-general-wds",
+                b"failed_check=bootstrap-init-syshealth",
+            ),
+            legacy_nas_attempts=3,
+        )
+        runtime_complete = v17_downstream_failure(
+            runtime_base, legacy_nas_attempts=1
+        )
+        post_general_without_nas_attempt = v17_downstream_failure(
+            final_base, legacy_nas_attempts=0
+        )
+        not_attempted = tuple(
+            v17_downstream_failure(
+                final_base.replace(
+                    b"failed_check=post-general-wds",
+                    b"failed_check=bootstrap-init-syshealth",
+                ),
+                pre_status=3,
+                final_transaction=transaction,
+            )
+            for transaction in range(4)
+        )
+        pre_completion_impossible = (
+            b"internal-contract",
+            b"bootstrap-init-dsd-secondary",
+            b"bootstrap-init-dsd-primary",
+            b"uim-data-plane-dpm",
+            b"uim-data-plane-wda",
+            b"uim-data-plane-ipa",
+            b"uim-data-plane-dms",
+            b"ims-owner-dfs-dsd-secondary-rebind",
+            b"ims-owner-dfs-admin-wds",
+            b"ims-owner-dfs-dsd-primary-rebind",
+            b"ims-owner-dfs-dsd-ims",
+            b"ims-owner-dfs-control",
+            b"ims-owner-dfs-wds",
+            b"ims-owner-dfs-qos-invariant",
+            b"ims-owner-dfs-link-observer",
+            b"ims-owner-dfs-wds-policy",
+            b"ims-owner-dfs-ipa-filter",
+            b"ims-owner-dfs-policy",
+            b"post-dfs-settings-link",
+            b"pre-window-incomplete",
+            b"pre-window-dfs-socket-prepare",
+            b"pre-window-dfs-socket-query",
+            b"entry-imsa-fd",
+            b"entry-ims-wds-fd",
+            b"entry-imsa-transaction-mismatch",
+            b"entry-ims-wds-transaction-not-8",
+            b"entry-observer-unseen",
+            b"entry-observer-transition",
+            b"entry-observer-malformed",
+            b"entry-observer-reconfiguration",
+            b"entry-observer-wrong-family",
+            b"entry-observer-failed",
+            b"entry-observer-not-current",
+        )
+        for payload in (
+            query_complete,
+            quiet_complete,
+            continuity_complete,
+            early_complete,
+            runtime_complete,
+            post_general_without_nas_attempt,
+            *not_attempted,
+        ):
+            with self.subTest(valid_downstream_join=payload[-120:]):
+                self.assertTrue(publisher(payload))
+                self.assertTrue(runtime(payload))
+
+        invalid_downstream = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=wrong\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid slot=-1\n",
+            final_base + b"\n",
+            continuity_base + b"\n",
+            query_complete.replace(
+                b"pre_strategy=query-imsa-registration-60x1s",
+                b"pre_strategy=quiet-imsa-rx-60x1s",
+            ),
+            quiet_complete.replace(
+                b"pre_strategy=quiet-imsa-rx-60x1s",
+                b"pre_strategy=query-imsa-registration-60x1s",
+            ),
+            query_complete.replace(
+                b"imsa_pre_post_delay=1 imsa_pre_slots_completed=60",
+                b"imsa_pre_slots_completed=60 imsa_pre_post_delay=1",
+            ),
+            query_complete.replace(
+                b" legacy_nas_attempts=3",
+                b" stray=1 legacy_nas_attempts=3",
+            ),
+            query_complete.replace(
+                b"imsa_pre_window_status=0",
+                b"imsa_pre_window_status=3",
+            ),
+            query_complete.replace(
+                b"imsa_pre_final_transaction=63",
+                b"imsa_pre_final_transaction=3",
+            ),
+            v17_downstream_failure(
+                final_base,
+                pre_status=3,
+                final_transaction=4,
+            ),
+            v17_downstream_failure(
+                final_base,
+                pre_status=3,
+                final_transaction=3,
+            ),
+            v17_downstream_failure(
+                continuity_base,
+                pre_status=3,
+                final_transaction=3,
+            ),
+            v17_downstream_failure(
+                final_base.replace(
+                    b"failed_check=post-general-wds",
+                    b"failed_check=pre-window-incomplete",
+                ),
+            ),
+            v17_downstream_failure(
+                final_base.replace(
+                    b"failed_check=post-general-wds",
+                    b"failed_check=pre-window-incomplete",
+                ),
+                pre_status=3,
+                final_transaction=3,
+            ),
+            not_attempted[0].replace(
+                b"imsa_pre_slots_completed=0",
+                b"imsa_pre_slots_completed=60",
+            ),
+            query_complete.replace(
+                b"failed_check=post-general-wds",
+                b"failed_check=pre-window-registration-observed",
+            ),
+            query_complete.replace(
+                b" final_window_status=1",
+                b" imsa_pre_samples=60 final_window_status=1",
+            ),
+            continuity_complete.replace(
+                b" final_window_status=2",
+                b" imsa_pre_registration_max=0 final_window_status=2",
+            ),
+            v17_downstream_failure(
+                final_base.replace(
+                    b"failed_check=post-general-wds",
+                    b"failed_check=uim-data-plane-dms",
+                ),
+                pre_status=3,
+                final_transaction=2,
+                legacy_nas_attempts=1,
+            ),
+            v17_downstream_failure(
+                final_base.replace(
+                    b"failed_check=post-general-wds",
+                    b"failed_check=ims-owner-dfs-qos-invariant",
+                ),
+                pre_status=3,
+                final_transaction=3,
+            ),
+            *(
+                query_complete.replace(
+                    b"failed_check=post-general-wds",
+                    b"failed_check=" + failed_check,
+                )
+                for failed_check in pre_completion_impossible
+            ),
+            quiet_complete.replace(
+                b"failed_check=post-general-wds",
+                b"failed_check=ims-owner-dfs-wds",
+            ),
+            v17_downstream_failure(runtime_base, legacy_nas_attempts=0),
+            query_complete.rstrip(b"\n")
+            + query_complete[query_complete.index(b" pre_strategy=") :],
+            v17_downstream_failure(
+                b"native IMS diagnostic reduction failed code=io"
+            ),
+            v17_downstream_failure(valid[0]),
+        )
+        for payload in invalid_downstream:
+            with self.subTest(invalid_downstream_join=payload[-120:]):
+                self.assertFalse(publisher(payload))
+                self.assertFalse(runtime(payload))
+
+    def test_runner_status_classifiers_close_full_v17_downstream_base(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+
+        def embedded_namespace(anchor: str, closed_name: str):
+            anchor_start = text.index(anchor)
+            constants_start = text.index(
+                f"{closed_name} = re.compile(", anchor_start
+            )
+            helper_start = text.index(
+                "def closed_reducer_status(value):", constants_start
+            )
+            helper_end = text.index("\ndef ", helper_start + 4)
+            namespace = {"re": __import__("re")}
+            exec(
+                text[constants_start:helper_start]
+                + text[helper_start:helper_end],
+                namespace,
+            )
+            return namespace
+
+        namespaces = (
+            embedded_namespace(
+                "persist_failure_receipt() {", "CLOSED_REDUCER_STATUS"
+            ),
+            embedded_namespace("classify_reducer_status() {", "CLOSED"),
+        )
+        classifiers = tuple(
+            namespace["closed_reducer_status"] for namespace in namespaces
+        )
+
+        def prerequisite_base(failed_check: bytes, transaction: int) -> bytes:
+            base = (
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_final_observation_invalid "
+                b"strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+                b"reason=prerequisite failed_check="
+                + failed_check
+                + b" final_window_status=1 slots_completed=0 wds_drains=0 "
+                b"imsa_registration_requests=0 imsa_voice_requests=0 "
+                + f"ims_wds_next_transaction={transaction} ".encode("ascii")
+                + b"final_age_3s_bucket=absent"
+            )
+            if failed_check == b"bootstrap-init-nas-primary":
+                base += (
+                    b" nas_primary_failure_phase=bind-open "
+                    b"nas_primary_failure_outcome=lookup-failed"
+                )
+            elif failed_check == b"post-nas-health":
+                base += (
+                    b" post_nas_failure_phase=serving "
+                    b"post_nas_failure_outcome=transport-failed "
+                    b"post_nas_attempts=1"
+                )
+            return base + b"\n"
+
+        for namespace in namespaces:
+            helper = namespace["final_invalid_failure_valid"]
+            not_attempted = namespace["PRE_NOT_ATTEMPTED_FAILED_CHECKS"]
+            zero_transaction = namespace[
+                "PRE_NOT_ATTEMPTED_TRANSACTION_ZERO_CHECKS"
+            ]
+            seven_transaction = namespace[
+                "PRE_NOT_ATTEMPTED_TRANSACTION_SEVEN_CHECKS"
+            ]
+            imsa_transaction_three = namespace[
+                "PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS"
+            ]
+            at_or_before_bootstrap_imsa = {
+                b"bootstrap-init-syshealth",
+                b"bootstrap-init-time-sync",
+                b"bootstrap-init-pdc-primary",
+                b"bootstrap-init-pdc-secondary",
+                b"bootstrap-init-pdc-qms",
+                b"bootstrap-init-voice-global",
+                b"bootstrap-init-voice-secondary",
+                b"bootstrap-init-voice-primary",
+                b"bootstrap-init-imss-primary",
+                b"bootstrap-init-imss-secondary",
+                b"bootstrap-init-imsa",
+            }
+            self.assertEqual(len(not_attempted), 37)
+            self.assertEqual(len(imsa_transaction_three), 26)
+            self.assertEqual(
+                not_attempted,
+                at_or_before_bootstrap_imsa | imsa_transaction_three,
+            )
+
+            def wds_transaction_reachable(
+                failed_check: bytes, transaction: int
+            ) -> bool:
+                return (
+                    transaction == 0
+                    if failed_check in zero_transaction
+                    else transaction == 7
+                    if failed_check in seven_transaction
+                    else transaction in {7, 8}
+                    if failed_check == b"post-dfs-settings-link"
+                    else transaction <= 7
+                    if failed_check == b"ims-owner-dfs-wds"
+                    else True
+                )
+
+            for failed_check in not_attempted:
+                for transaction in range(9):
+                    self.assertEqual(
+                        helper(
+                            prerequisite_base(failed_check, transaction), b"3"
+                        ),
+                        wds_transaction_reachable(failed_check, transaction),
+                        (failed_check, transaction),
+                    )
+                for imsa_transaction in range(4):
+                    for wds_transaction in range(9):
+                        payload = v17_downstream_failure(
+                            prerequisite_base(failed_check, wds_transaction),
+                            pre_status=3,
+                            final_transaction=imsa_transaction,
+                        )
+                        expected = (
+                            wds_transaction_reachable(
+                                failed_check, wds_transaction
+                            )
+                            and (
+                                failed_check not in imsa_transaction_three
+                                or imsa_transaction == 3
+                            )
+                        )
+                        self.assertEqual(
+                            namespace["closed_reducer_status"](payload),
+                            expected,
+                            (
+                                failed_check,
+                                imsa_transaction,
+                                wds_transaction,
+                            ),
+                        )
+
+            completed_allowed = (
+                {
+                    *not_attempted,
+                    b"post-general-wds",
+                    b"post-nas-health",
+                }
+                - namespace["PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS"]
+            )
+            self.assertEqual(len(completed_allowed), 22)
+            all_checks = (
+                not_attempted
+                | namespace["PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS"]
+                | {b"post-general-wds", b"post-nas-health"}
+            )
+            for failed_check in all_checks:
+                for transaction in range(9):
+                    self.assertEqual(
+                        helper(
+                            prerequisite_base(failed_check, transaction), b"0"
+                        ),
+                        failed_check in completed_allowed and transaction == 8,
+                        (failed_check, transaction),
+                    )
+
+        def final_failure(
+            slot: int,
+            boundary: str,
+            reason: str,
+            slots_completed: int,
+            wds_drains: int,
+        ) -> bytes:
+            body = (
+                "native IMS diagnostic reduction failed "
+                "code=imsa_final_observation_invalid "
+                "strategy=quiet-wds-rx-16x3s "
+                f"slot={slot} boundary={boundary} reason={reason} "
+                "failed_check=none final_window_status=1 "
+                f"slots_completed={slots_completed} wds_drains={wds_drains} "
+                "imsa_registration_requests=0 imsa_voice_requests=0 "
+                "ims_wds_next_transaction=8 final_age_3s_bucket=absent"
+            ).encode("ascii")
+            return v17_downstream_failure(body, legacy_nas_attempts=1)
+
+        valid_runtime = set()
+
+        def add_runtime(
+            slot: int,
+            boundary: str,
+            reason: str,
+            slots_completed: int,
+            wds_drains: int,
+        ) -> None:
+            valid_runtime.add(
+                (
+                    slot,
+                    boundary.encode("ascii"),
+                    reason.encode("ascii"),
+                    slots_completed,
+                    wds_drains,
+                )
+            )
+
+        add_runtime(-1, "entry", "wds-drain", 0, 0)
+        add_runtime(-1, "entry", "clock", 0, 1)
+        for slot in range(16):
+            before_start = 1 if slot == 0 else 2 * slot
+            add_runtime(slot, "slot-start", "clock", slot, before_start)
+            add_runtime(slot, "slot-start", "deadline", slot, before_start)
+            add_runtime(
+                slot,
+                "slot-start",
+                "imsa-drain",
+                slot,
+                before_start + (slot != 0),
+            )
+            if slot != 0:
+                add_runtime(
+                    slot, "slot-start", "deadline", slot, before_start + 1
+                )
+                add_runtime(
+                    slot, "slot-start", "wds-drain", slot, before_start
+                )
+            before_post = 2 * slot + 1
+            add_runtime(
+                slot, "slot-post-subslots", "deadline", slot, before_post
+            )
+            add_runtime(
+                slot,
+                "slot-post-subslots",
+                "deadline",
+                slot,
+                before_post + 1,
+            )
+            add_runtime(
+                slot, "slot-post-subslots", "wds-drain", slot, before_post
+            )
+            add_runtime(
+                slot,
+                "slot-post-subslots",
+                "imsa-drain",
+                slot,
+                before_post + 1,
+            )
+        add_runtime(16, "window-end", "deadline", 16, 32)
+        add_runtime(16, "window-end", "deadline", 16, 33)
+        add_runtime(16, "window-end", "wds-drain", 16, 32)
+        add_runtime(16, "window-end", "imsa-drain", 16, 33)
+        add_runtime(16, "window-end", "transaction", 16, 33)
+        self.assertEqual(len(valid_runtime), 149)
+
+        boundaries = (b"entry", b"slot-start", b"slot-post-subslots", b"window-end")
+        reasons = (
+            b"prerequisite",
+            b"clock",
+            b"deadline",
+            b"wds-drain",
+            b"imsa-drain",
+            b"transaction",
+        )
+        for namespace in namespaces:
+            helper = namespace["final_runtime_failure_valid"]
+            for slot in range(-1, 17):
+                for boundary in boundaries:
+                    for reason in reasons:
+                        for slots_completed in range(17):
+                            for wds_drains in range(34):
+                                observed = helper(
+                                    slot,
+                                    boundary,
+                                    reason,
+                                    slots_completed,
+                                    wds_drains,
+                                )
+                                expected = (
+                                    slot,
+                                    boundary,
+                                    reason,
+                                    slots_completed,
+                                    wds_drains,
+                                ) in valid_runtime
+                                if observed != expected:
+                                    self.fail(
+                                        "runtime schedule mismatch "
+                                        f"{(slot, boundary, reason, slots_completed, wds_drains)}"
+                                    )
+
+        for values in sorted(valid_runtime):
+            slot, boundary, reason, slots_completed, wds_drains = values
+            payload = final_failure(
+                slot,
+                boundary.decode("ascii"),
+                reason.decode("ascii"),
+                slots_completed,
+                wds_drains,
+            )
+            with self.subTest(valid_final_schedule=values):
+                self.assertTrue(all(classifier(payload) for classifier in classifiers))
+
+        prerequisite = v17_downstream_failure(
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "
+            b"strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+            b"reason=prerequisite failed_check=post-general-wds "
+            b"final_window_status=1 slots_completed=0 wds_drains=0 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent",
+            legacy_nas_attempts=3,
+        )
+        invalid_final = (
+            prerequisite.replace(b"slot=-1", b"slot=16", 1),
+            prerequisite.replace(b"boundary=entry", b"boundary=window-end", 1),
+            prerequisite.replace(b"reason=prerequisite", b"reason=observer", 1),
+            prerequisite.replace(b"final_window_status=1", b"final_window_status=2", 1),
+            prerequisite.replace(b"slots_completed=0", b"slots_completed=16", 1),
+            prerequisite.replace(b"wds_drains=0", b"wds_drains=33", 1),
+            prerequisite.replace(
+                b"imsa_registration_requests=0",
+                b"imsa_registration_requests=16",
+                1,
+            ),
+            prerequisite.replace(b"imsa_voice_requests=0", b"imsa_voice_requests=16", 1),
+            prerequisite.replace(
+                b"ims_wds_next_transaction=8",
+                b"ims_wds_next_transaction=65535",
+                1,
+            ),
+            prerequisite.replace(
+                b"final_age_3s_bucket=absent",
+                b"final_age_3s_bucket=16plus",
+                1,
+            ),
+            prerequisite.replace(
+                b"final_age_3s_bucket=absent",
+                b"final_age_3s_bucket=absent stray=1",
+                1,
+            ),
+            final_failure(0, "slot-start", "wds-drain", 0, 1),
+            final_failure(6, "slot-post-subslots", "deadline", 6, 15),
+            final_failure(16, "window-end", "clock", 16, 33),
+        )
+        for payload in invalid_final:
+            with self.subTest(invalid_final_base=payload[:180]):
+                self.assertFalse(any(classifier(payload) for classifier in classifiers))
+
+        def continuity_base(
+            attempt: int,
+            boundary: str,
+            slots_completed: int,
+            wds_drains: int,
+            final_age: str,
+            *,
+            status: str = "disconnected",
+            flags: tuple[int, int, int, int, int, int] = (0, 0, 0, 0, 0, 0),
+            cause: tuple[str, str, str, str] = (
+                "none",
+                "absent",
+                "absent",
+                "absent",
+            ),
+            bearer_age: str = "24plus",
+        ) -> bytes:
+            reconfiguration, wrong_family, recovered, current, malformed, drain = flags
+            cause_shape, basic_end, verbose_type, verbose_end = cause
+            return (
+                "native IMS diagnostic reduction failed "
+                "code=ims_wds_continuity_invalid phase=final-observation "
+                f"attempt={attempt} boundary={boundary} status={status} "
+                f"reconfiguration={reconfiguration} wrong_family={wrong_family} "
+                f"recovered={recovered} current_connected={current} "
+                f"malformed={malformed} drain={drain} cause_shape={cause_shape} "
+                f"basic_end={basic_end} verbose_type={verbose_type} "
+                f"verbose_end={verbose_end} bearer_age_5s_bucket={bearer_age} "
+                "dfs_policy_success_steps=5 imsa_registration_samples=0 "
+                "imsa_registration_max=0 imsa_voice_samples=0 "
+                "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+                "dfs_socket_query_batches=0 "
+                f"final_age_3s_bucket={final_age} "
+                "strategy=quiet-wds-rx-16x3s "
+                f"slots_completed={slots_completed} wds_drains={wds_drains} "
+                "imsa_registration_requests=0 imsa_voice_requests=0 "
+                "final_window_status=2\n"
+            ).encode("ascii")
+
+        valid_continuity_schedule = {
+            (-1, b"entry", 0, 0),
+            *((slot, b"slot-start", slot, 2 * slot) for slot in range(1, 16)),
+            *((slot, b"slot-post-subslots", slot, 2 * slot + 1) for slot in range(16)),
+            (16, b"window-end", 16, 32),
+        }
+        self.assertEqual(len(valid_continuity_schedule), 33)
+        for namespace in namespaces:
+            helper = namespace["final_continuity_failure_valid"]
+            for attempt in range(-1, 17):
+                final_age = (
+                    "absent"
+                    if attempt == -1
+                    else "16plus"
+                    if attempt == 16
+                    else str(attempt)
+                )
+                for boundary in boundaries:
+                    for slots_completed in range(17):
+                        for wds_drains in range(34):
+                            base = continuity_base(
+                                attempt,
+                                boundary.decode("ascii"),
+                                slots_completed,
+                                wds_drains,
+                                final_age,
+                            )
+                            observed = helper(base, b"0")
+                            expected = (
+                                attempt,
+                                boundary,
+                                slots_completed,
+                                wds_drains,
+                            ) in valid_continuity_schedule
+                            if observed != expected:
+                                self.fail(
+                                    "continuity schedule mismatch "
+                                    f"{(attempt, boundary, slots_completed, wds_drains)}"
+                                )
+
+        for attempt, boundary, slots_completed, wds_drains in sorted(
+            valid_continuity_schedule
+        ):
+            final_age = (
+                "absent"
+                if attempt == -1
+                else "16plus"
+                if attempt == 16
+                else str(attempt)
+            )
+            payload = v17_downstream_failure(
+                continuity_base(
+                    attempt,
+                    boundary.decode("ascii"),
+                    slots_completed,
+                    wds_drains,
+                    final_age,
+                ),
+                legacy_nas_attempts=1,
+            )
+            with self.subTest(valid_continuity_schedule=(attempt, boundary)):
+                self.assertTrue(all(classifier(payload) for classifier in classifiers))
+
+        final_bearer_ages = (
+            ("absent",)
+            + tuple(str(age) for age in range(24))
+            + ("24plus",)
+        )
+        for attempt, boundary, slots_completed, wds_drains in sorted(
+            valid_continuity_schedule
+        ):
+            final_age = (
+                "absent"
+                if attempt == -1
+                else "16plus"
+                if attempt == 16
+                else str(attempt)
+            )
+            minimum_bearer_age = (
+                13
+                if boundary == b"entry"
+                else (68 + 3 * attempt) // 5
+                if boundary == b"slot-start"
+                else (70 + 3 * attempt) // 5
+                if boundary == b"slot-post-subslots"
+                else 23
+            )
+            for bearer_age in final_bearer_ages:
+                base = continuity_base(
+                    attempt,
+                    boundary.decode("ascii"),
+                    slots_completed,
+                    wds_drains,
+                    final_age,
+                    bearer_age=bearer_age,
+                )
+                expected = (
+                    bearer_age == "24plus"
+                    or bearer_age != "absent"
+                    and int(bearer_age) >= minimum_bearer_age
+                )
+                payload = v17_downstream_failure(
+                    base, legacy_nas_attempts=1
+                )
+                for namespace, classifier in zip(namespaces, classifiers):
+                    self.assertEqual(
+                        namespace["final_continuity_failure_valid"](
+                            base, b"0"
+                        ),
+                        expected,
+                        (attempt, boundary, bearer_age),
+                    )
+                    self.assertEqual(
+                        classifier(payload),
+                        expected,
+                        (attempt, boundary, bearer_age),
+                    )
+
+        for bearer_age in final_bearer_ages:
+            base = continuity_base(
+                -1,
+                "entry",
+                0,
+                0,
+                "absent",
+                status="connected",
+                flags=(1, 0, 0, 1, 0, 0),
+                bearer_age=bearer_age,
+            )
+            expected = bearer_age == "absent"
+            payload = v17_downstream_failure(base, legacy_nas_attempts=1)
+            for namespace, classifier in zip(namespaces, classifiers):
+                self.assertEqual(
+                    namespace["final_continuity_failure_valid"](base, b"0"),
+                    expected,
+                    ("connected", bearer_age),
+                )
+                self.assertEqual(
+                    classifier(payload),
+                    expected,
+                    ("connected", bearer_age),
+                )
+
+        statuses = (
+            "none",
+            "connected",
+            "unknown",
+            "disconnected",
+            "suspended",
+            "authenticating",
+            "reserved",
+            "mixed",
+        )
+        nonconnected = set(statuses[2:])
+        for status in statuses:
+            for bits in range(64):
+                flags = tuple((bits >> shift) & 1 for shift in range(6))
+                reconfiguration, wrong_family, recovered, current, malformed, _ = flags
+                if status == "connected":
+                    cause = ("none", "absent", "absent", "absent")
+                    bearer_age = final_age = "absent"
+                    expected = (
+                        current == 1
+                        and recovered == 0
+                        and bool(reconfiguration or wrong_family or malformed)
+                    )
+                elif status in nonconnected:
+                    cause = ("none", "absent", "absent", "absent")
+                    bearer_age = "13"
+                    final_age = "absent"
+                    expected = not (current == 1 and recovered != 1)
+                else:
+                    cause = ("none", "absent", "absent", "absent")
+                    bearer_age = final_age = "absent"
+                    expected = False
+                base = continuity_base(
+                    -1,
+                    "entry",
+                    0,
+                    0,
+                    final_age,
+                    status=status,
+                    flags=flags,
+                    cause=cause,
+                    bearer_age=bearer_age,
+                )
+                for namespace in namespaces:
+                    self.assertEqual(
+                        namespace["final_continuity_failure_valid"](base, b"0"),
+                        expected,
+                        (status, flags),
+                    )
+
+        cause_shapes = ("none", "basic", "verbose", "both")
+        basic_ends = (
+            "absent",
+            "client-end",
+            "network-end",
+            "regular-deactivation",
+            "filter-tft",
+            "other",
+        )
+        verbose_types = (
+            "absent",
+            "mip",
+            "internal",
+            "cm",
+            "3gpp",
+            "ppp",
+            "ehrpd",
+            "ipv6",
+            "other",
+        )
+        verbose_ends = (
+            "absent",
+            "pdn-inactivity-timer",
+            "mpit-expired",
+            "network-initiated",
+            "app-preempted",
+            "regular-deactivation",
+            "data-policy",
+            "radio-mobility",
+            "resource-interface",
+            "filter-tft",
+            "auth-profile",
+            "protocol",
+            "protocol-timeout",
+            "client-end",
+            "explicit-deactivation",
+            "other",
+        )
+        for cause_shape in cause_shapes:
+            for basic_end in basic_ends:
+                for verbose_type in verbose_types:
+                    for verbose_end in verbose_ends:
+                        for bearer_age in ("absent", "13"):
+                            cause = (
+                                cause_shape,
+                                basic_end,
+                                verbose_type,
+                                verbose_end,
+                            )
+                            base = continuity_base(
+                                -1,
+                                "entry",
+                                0,
+                                0,
+                                "absent",
+                                cause=cause,
+                                bearer_age=bearer_age,
+                            )
+                            expected = reducer._continuity_cause_state_reachable(
+                                "disconnected",
+                                cause_shape,
+                                basic_end,
+                                verbose_type,
+                                verbose_end,
+                                bearer_age,
+                            )
+                            for namespace in namespaces:
+                                self.assertEqual(
+                                    namespace["final_continuity_failure_valid"](
+                                        base, b"0"
+                                    ),
+                                    expected,
+                                    (cause, bearer_age),
+                                )
+
+        valid_continuity = v17_downstream_failure(
+            continuity_base(6, "slot-post-subslots", 6, 13, "6"),
+            legacy_nas_attempts=1,
+        )
+        invalid_continuity = (
+            valid_continuity.replace(b"attempt=6", b"attempt=99", 1),
+            valid_continuity.replace(
+                b"boundary=slot-post-subslots", b"boundary=entry", 1
+            ),
+            valid_continuity.replace(b"status=disconnected", b"status=none", 1),
+            valid_continuity.replace(b"slots_completed=6", b"slots_completed=7", 1),
+            valid_continuity.replace(b"wds_drains=13", b"wds_drains=14", 1),
+            valid_continuity.replace(b"final_window_status=2", b"final_window_status=1", 1),
+            valid_continuity.replace(
+                b"strategy=quiet-wds-rx-16x3s",
+                b"strategy=paired-imsa-16x3s",
+                1,
+            ),
+            valid_continuity.replace(
+                b"dfs_policy_success_steps=5",
+                b"dfs_policy_success_steps=4",
+                1,
+            ),
+            valid_continuity.replace(
+                b"imsa_registration_requests=0",
+                b"imsa_registration_requests=1",
+                1,
+            ),
+            valid_continuity.replace(
+                b"final_window_status=2",
+                b"stray=1 final_window_status=2",
+                1,
+            ),
+            v17_downstream_failure(
+                continuity_base(6, "slot-post-subslots", 6, 13, "6"),
+                pre_status=3,
+                final_transaction=3,
+                legacy_nas_attempts=1,
+            ),
+        )
+        for payload in invalid_continuity:
+            with self.subTest(invalid_continuity_base=payload[:180]):
+                self.assertFalse(any(classifier(payload) for classifier in classifiers))
+
+        nas_primary = prerequisite.replace(
+            b"failed_check=post-general-wds",
+            b"failed_check=bootstrap-init-nas-primary",
+            1,
+        ).replace(
+            b" final_age_3s_bucket=absent",
+            b" final_age_3s_bucket=absent "
+            b"nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed",
+            1,
+        )
+        self.assertTrue(all(classifier(nas_primary) for classifier in classifiers))
+        for invalid in (
+            nas_primary.replace(b"phase=bind-open", b"phase=serving", 1),
+            nas_primary.replace(b"outcome=lookup-failed", b"outcome=transport-failed", 1),
+        ):
+            self.assertFalse(any(classifier(invalid) for classifier in classifiers))
+
     def test_runner_status_classifiers_share_exact_nas_primary_suffix(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
 
@@ -2682,20 +4324,27 @@ cleanup
         runtime = embedded_classifier("classify_reducer_status() {", "CLOSED")
         base = (
             b"native IMS diagnostic reduction failed "
-            b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
+            b"code=imsa_final_observation_invalid strategy=quiet-wds-rx-16x3s "
             b"slot=-1 boundary=entry reason=prerequisite "
             b"failed_check=bootstrap-init-nas-primary "
             b"final_window_status=1 slots_completed=0 wds_drains=0 "
             b"imsa_registration_requests=0 imsa_voice_requests=0 "
             b"ims_wds_next_transaction=8 final_age_3s_bucket=absent"
         )
+
+        def prefix_failure(body: bytes) -> bytes:
+            return v17_downstream_failure(
+                body, pre_status=3, final_transaction=3
+            )
+
+        def completed_failure(body: bytes, attempts: int = 0) -> bytes:
+            return v17_downstream_failure(
+                body, legacy_nas_attempts=attempts
+            )
         phases = (
             "bind-open", "bind", "serving", "signal", "event",
             "system-info", "indications", "dual-standby", "query-cc",
             "query-4d", "query-150", "query-7e", "query-7c",
-        )
-        outcomes = (
-            "lookup-failed", "transport-failed", "response-status-minus-1",
         )
         qmi_error_classes = (
             "no-effect", "unsupported-command", "state-unavailable", "other",
@@ -2706,18 +4355,25 @@ cleanup
         )
 
         for phase in phases:
+            outcomes = (
+                ("lookup-failed",)
+                if phase == "bind-open"
+                else ("transport-failed", "response-status-minus-1")
+            )
             for outcome in outcomes:
                 with self.subTest(phase=phase, outcome=outcome):
-                    payload = (
+                    payload = prefix_failure((
                         base
                         + f" nas_primary_failure_phase={phase} ".encode("ascii")
-                        + f"nas_primary_failure_outcome={outcome}\n".encode(
+                        + f"nas_primary_failure_outcome={outcome}".encode(
                             "ascii"
                         )
-                    )
+                    ))
                     self.assertTrue(runtime(payload))
                     self.assertTrue(publisher(payload))
 
+            if phase == "bind-open":
+                continue
             for qmi_error_detail in qmi_error_details:
                 with self.subTest(
                     phase=phase,
@@ -2725,16 +4381,16 @@ cleanup
                     qmi_error_class="request-invalid",
                     qmi_error_detail=qmi_error_detail,
                 ):
-                    payload = (
+                    payload = prefix_failure((
                         base
                         + f" nas_primary_failure_phase={phase} ".encode("ascii")
                         + b"nas_primary_failure_outcome=response-status-1 "
                         + b"nas_primary_failure_qmi_error_class=request-invalid "
                         + (
                             "nas_primary_failure_qmi_error_detail="
-                            f"{qmi_error_detail}\n"
+                            f"{qmi_error_detail}"
                         ).encode("ascii")
-                    )
+                    ))
                     self.assertTrue(runtime(payload))
                     self.assertTrue(publisher(payload))
 
@@ -2744,24 +4400,25 @@ cleanup
                     outcome="response-status-1",
                     qmi_error_class=qmi_error_class,
                 ):
-                    payload = (
+                    payload = prefix_failure((
                         base
                         + f" nas_primary_failure_phase={phase} ".encode("ascii")
                         + b"nas_primary_failure_outcome=response-status-1 "
                         + (
                             "nas_primary_failure_qmi_error_class="
-                            f"{qmi_error_class}\n"
+                            f"{qmi_error_class}"
                         ).encode("ascii")
-                    )
+                    ))
                     self.assertTrue(runtime(payload))
                     self.assertTrue(publisher(payload))
 
-        valid = (
+        valid_body = (
             base
             + b" nas_primary_failure_phase=bind-open "
-            b"nas_primary_failure_outcome=lookup-failed\n"
+            b"nas_primary_failure_outcome=lookup-failed"
         )
-        invalid = (
+        valid = prefix_failure(valid_body)
+        invalid_bodies = (
             base + b"\n",
             base + b" nas_primary_failure_phase=bind-open\n",
             base + b" nas_primary_failure_outcome=lookup-failed\n",
@@ -2816,8 +4473,8 @@ cleanup
             b"nas_primary_failure_qmi_error_class=request-invalid "
             b"nas_primary_failure_qmi_error_detail=invalid-argument "
             b"nas_primary_failure_qmi_error_detail=invalid-operation\n",
-            valid.rstrip(b"\n") + b" extra=1\n",
-            valid + b"native IMS diagnostic reduction failed code=io\n",
+            valid_body + b" extra=1\n",
+            valid_body + b"\nnative IMS diagnostic reduction failed code=io\n",
             base + b" nas_primary_failure_phase=bind-open "
             b"nas_primary_failure_phase=bind "
             b"nas_primary_failure_outcome=lookup-failed\n",
@@ -2842,6 +4499,7 @@ cleanup
             b"nas_primary_failure_outcome=lookup-failed "
             b"nas_primary_failure_detail=other\n",
         )
+        invalid = tuple(prefix_failure(payload) for payload in invalid_bodies)
         for payload in invalid:
             with self.subTest(invalid=payload[-100:]):
                 self.assertFalse(runtime(payload))
@@ -2876,12 +4534,12 @@ cleanup
             ),
         ]
         for phase, outcome, attempts in valid_post_nas:
-            payload = (
+            payload = completed_failure((
                 post_base
                 + f" post_nas_failure_phase={phase} ".encode("ascii")
                 + f"post_nas_failure_outcome={outcome} ".encode("ascii")
-                + f"post_nas_attempts={attempts}\n".encode("ascii")
-            )
+                + f"post_nas_attempts={attempts}".encode("ascii")
+            ), attempts)
             with self.subTest(
                 post_nas_phase=phase,
                 post_nas_outcome=outcome,
@@ -2890,12 +4548,13 @@ cleanup
                 self.assertTrue(runtime(payload))
                 self.assertTrue(publisher(payload))
 
-        post_valid = (
+        post_valid_body = (
             post_base
             + b" post_nas_failure_phase=open "
-            b"post_nas_failure_outcome=lookup-failed post_nas_attempts=0\n"
+            b"post_nas_failure_outcome=lookup-failed post_nas_attempts=0"
         )
-        invalid_post_nas = (
+        post_valid = completed_failure(post_valid_body)
+        invalid_post_nas_bodies = (
             post_base + b"\n",
             post_base
             + b" post_nas_failure_phase=open "
@@ -2921,8 +4580,8 @@ cleanup
             post_base
             + b" post_nas_failure_phase=serving "
             b"post_nas_failure_outcome=enum-invalid post_nas_attempts=01\n",
-            post_valid.rstrip(b"\n") + b" raw=1\n",
-            post_valid.rstrip(b"\n")
+            post_valid_body + b" raw=1\n",
+            post_valid_body
             + b" post_nas_failure_outcome=lookup-failed\n",
             base
             + b" post_nas_failure_phase=open "
@@ -2943,6 +4602,10 @@ cleanup
                 b"failed_check=post-nas-observation",
             )
             + b"\n",
+        )
+        invalid_post_nas = tuple(
+            completed_failure(payload)
+            for payload in invalid_post_nas_bodies
         )
         for payload in invalid_post_nas:
             with self.subTest(invalid_post_nas=payload[-120:]):
@@ -3007,11 +4670,22 @@ cleanup
             'EXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"',
             "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
             "call_action=compile-time-disabled",
+            "target=diagnostic-none",
             "target_credit=none",
-            "EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS=60",
-            "EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000",
-            "imsa_pre_reverse_filter_attempts=60",
-            "imsa_pre_reverse_filter_interval_us=1000000",
+            "RUNG17B_DIAGNOSTIC_PRE_STRATEGY",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
+            "imsa_pre_window_schedule=absolute-monotonic-v1",
+            "imsa_pre_window_imsa_drain_checkpoints=61",
+            "imsa_pre_window_imsa_entry_drain_indication_cap=64",
+            "imsa_pre_window_imsa_indication_cap_per_slot=64",
+            "ims_wds_pre_window_drain_count=2",
+            "ims_wds_pre_window_entry_required_clean=1",
+            "ims_wds_pre_window_observation=clean-entry-and-cutoff-rx-only-v1",
+            "imsa_pre_window_endpoint_pump=continues-after-response-v1",
+            "imsa_pre_window_status_contract=complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1",
+            "imsa_pre_window_failure_reachability=upstream-no-pre-status3-attempted-invalid-terminal-v1",
+            "post_pre_delay_deadline_offset_ms=68000",
             "ims_wds_failure_recovery_window_ms=3000",
             "ims_wds_disconnect_cause_projection=closed-v2-cm",
             "ims_wds_bearer_age_bucket_ms=5000",
@@ -3021,14 +4695,15 @@ cleanup
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1",
             "RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY",
-            "ims_final_observation_strategy=",
+            "ims_final_observation_strategy=quiet-wds-rx-16x3s",
             "ims_final_observation_window_ms=48000",
             "ims_final_observation_wds_drain_count=33",
             "ims_final_observation_request_timeout_ms=900",
             "ims_final_observation_max_lateness_ms=100",
-            "paired-imsa-16x3s",
+            "query-imsa-registration-60x1s",
+            "quiet-imsa-rx-60x1s",
             "quiet-wds-rx-16x3s",
-            "the v16 IMS diagnostic forbids an unadmitted QMI trace patch",
+            "the v17 IMS diagnostic forbids an unadmitted QMI trace patch",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
@@ -3042,13 +4717,43 @@ cleanup
             "ims_owner_post_dfs_settings_transaction=",
             "ims_owner_total_settings_request_count=",
             "ims_owner_link_configuration_phase=",
-            "ims-owner-passive-connected-sole-post-dfs-settings-read-only",
+            "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only",
             '"-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper"',
-            "the paired IMS diagnostic requires a pinned module-signing state",
+            "the v17 IMS diagnostic requires a pinned module-signing state",
             'MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR"',
             'sha256sum "${module_signing_cert_files[@]}"',
         ):
             self.assertIn(required, text)
+        self.assertNotIn("EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS", text)
+        self.assertNotIn("EXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US", text)
+        self.assertNotIn("paired-imsa-16x3s", text)
+        diagnostic_compile = text[
+            text.index('elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then') :
+            text.index('\nfi\n"$AARCH64_CC" -static', text.index(
+                'elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then'
+            ))
+        ]
+        self.assertEqual(
+            diagnostic_compile.count(
+                "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1"
+            ),
+            1,
+        )
+        self.assertEqual(
+            diagnostic_compile.count(
+                "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1"
+            ),
+            1,
+        )
+        self.assertEqual(
+            diagnostic_compile.count(
+                "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1"
+            ),
+            1,
+        )
+        self.assertIn('"$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror', text)
+        self.assertIn("grep -c 'ARM aarch64.*statically linked'", text)
+        self.assertIn("grep -qx '9'", text)
         self.assertIn(
             'die "diagnostic Current Settings hypotheses are mutually exclusive"',
             text,
@@ -3387,7 +5092,7 @@ cleanup
                     "RUN_ROOT": str(stage),
                     "EXPECTED_ADMISSION_SHA256": admission_digest,
                     "EXPECTED_EXPERIMENT": admission.EXPERIMENT,
-                    "EXPECTED_STRATEGY": fixture.strategy,
+                    "EXPECTED_PRE_STRATEGY": fixture.pre_strategy,
                 }
             )
             poison = root / "poison"
@@ -3413,6 +5118,13 @@ cleanup
 
             original_admission = admission_path.read_bytes()
             admission_mutations = (
+                (
+                    "v16",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v16",
+                    ),
+                ),
                 (
                     "v15",
                     lambda document: document.__setitem__(

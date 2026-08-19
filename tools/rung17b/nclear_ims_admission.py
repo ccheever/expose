@@ -18,14 +18,16 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v16"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v17"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
 BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
     "9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
 )
-EXPERIMENT = "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+EXPERIMENT = (
+    "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
+)
 EXPERIMENTS = {
     EXPERIMENT: {
         "ims_owner_connected_indication_required": 1,
@@ -38,21 +40,30 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#17b-phone-call — schema v16 separates the bounded legacy-NAS
-# health gate from its informational registration observation while preserving
-# the paired/quiet wire schedule and the v15 NAS failure projection.
-STRATEGIES = {
-    "paired-imsa-16x3s": {
-        "ims_final_observation_imsa_registration_request_count": 16,
-        "ims_final_observation_imsa_voice_request_count": 16,
-        "ims_final_observation_expected_imsa_status": 3,
-        "ims_final_observation_readiness": "performed",
+# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — schema v17 has
+# exactly one causal axis: presence or absence of the sixty-query pre-window
+# IMSA registration package.  The final window is the same RX-only safety
+# observation in both arms and is deliberately not selectable.
+PRE_STRATEGIES = {
+    "query-imsa-registration-60x1s": {
+        "imsa_pre_window_registration_requests": 60,
+        "imsa_pre_window_response_successes": 60,
+        "imsa_pre_window_registration_present": 60,
+        "imsa_pre_window_registration_nonzero": 0,
+        "imsa_pre_window_initial_transaction": 3,
+        "imsa_pre_window_transaction_delta": 60,
+        "imsa_pre_window_final_transaction": 63,
+        "imsa_pre_window_registration_observation": "required-zero",
     },
-    "quiet-wds-rx-16x3s": {
-        "ims_final_observation_imsa_registration_request_count": 0,
-        "ims_final_observation_imsa_voice_request_count": 0,
-        "ims_final_observation_expected_imsa_status": 4,
-        "ims_final_observation_readiness": "not-observed",
+    "quiet-imsa-rx-60x1s": {
+        "imsa_pre_window_registration_requests": 0,
+        "imsa_pre_window_response_successes": 0,
+        "imsa_pre_window_registration_present": 0,
+        "imsa_pre_window_registration_nonzero": 0,
+        "imsa_pre_window_initial_transaction": 3,
+        "imsa_pre_window_transaction_delta": 0,
+        "imsa_pre_window_final_transaction": 3,
+        "imsa_pre_window_registration_observation": "not-performed",
     },
 }
 HOST_REDUCTION = {
@@ -66,19 +77,67 @@ COMMON_SAFETY = {
     "call_action": "compile-time-disabled",
     "cellular_ui_publication": "disabled-diagnostic",
     "dial_literal": "invalid-diagnostic-sentinel",
-    "imsa_pre_reverse_filter_attempts": 60,
-    "imsa_pre_reverse_filter_interval_us": 1000000,
-    "imsa_pre_window_contract": "60-valid-present-max0-v1",
+    "target": "diagnostic-none",
+    "imsa_pre_window_causal_target": (
+        "sixty-empty-imsa-registration-query-package-v1"
+    ),
+    "imsa_pre_window_causal_projection": (
+        "whole-request-response-pump-package-v1"
+    ),
+    "imsa_pre_window_schedule": "absolute-monotonic-v1",
+    "imsa_pre_window_slots": 60,
+    "imsa_pre_window_slot_ms": 1000,
+    "imsa_pre_window_window_ms": 60000,
+    "imsa_pre_window_request_deadline_ms": 900,
+    "imsa_pre_window_max_lateness_ms": 100,
+    "imsa_pre_window_imsa_entry_drain_count": 1,
+    "imsa_pre_window_imsa_cutoff_drain_count": 60,
+    "imsa_pre_window_imsa_drain_checkpoints": 61,
+    "imsa_pre_window_imsa_indication_message_type": 4,
+    "imsa_pre_window_imsa_entry_drain_indication_cap": 64,
+    "imsa_pre_window_imsa_indication_cap_per_slot": 64,
+    "imsa_pre_window_imsa_type4_cap_exhaustion": "invalid",
+    "ims_wds_pre_window_entry_drain_count": 1,
+    "ims_wds_pre_window_entry_required_clean": 1,
+    "ims_wds_pre_window_cutoff_drain_count": 1,
+    "ims_wds_pre_window_drain_count": 2,
+    "ims_wds_pre_window_drain_iteration_cap": 64,
+    "ims_wds_pre_window_drain_cap_exhaustion": "invalid",
+    "ims_wds_pre_window_request_delta": 0,
+    "ims_wds_pre_window_transaction_delta": 0,
+    "ims_wds_pre_window_cutoff_offset_ms": 60000,
+    "ims_wds_pre_window_max_lateness_ms": 100,
+    "ims_wds_pre_window_event_time": "host-boundary-only",
+    "ims_wds_pre_window_observation": "clean-entry-and-cutoff-rx-only-v1",
+    "imsa_pre_window_endpoint_pump": "continues-after-response-v1",
+    "imsa_pre_window_status_contract": (
+        "complete0-infrastructure-invalid1-semantic-continuity-invalid2-"
+        "not-attempted3-v1"
+    ),
+    "imsa_pre_window_failure_reachability": (
+        "upstream-no-pre-status3-attempted-invalid-terminal-v1"
+    ),
+    "imsa_pre_reverse_filter_prepare": "skipped",
+    "imsa_pre_reverse_filter_query": "skipped",
+    "imsa_pre_reverse_filter_owner": "forbidden",
+    "post_pre_delay_schedule": "absolute-monotonic-v1",
+    "post_pre_delay_ms": 8000,
+    "post_pre_delay_deadline_offset_ms": 68000,
     "ims_final_observation_continue_after_ready": 1,
+    "ims_final_observation_expected_imsa_status": 4,
     "ims_final_observation_expected_status": 0,
+    "ims_final_observation_imsa_registration_request_count": 0,
+    "ims_final_observation_imsa_voice_request_count": 0,
     "ims_final_observation_ims_wds_request_delta": 0,
     "ims_final_observation_max_lateness_ms": 100,
     "ims_final_observation_prerequisite_classifier": "first-failing-v1",
+    "ims_final_observation_readiness": "not-observed",
     "ims_final_observation_registration_deadline_offset_ms": 1000,
     "ims_final_observation_request_timeout_ms": 900,
     "ims_final_observation_schedule": "absolute-monotonic-v1",
     "ims_final_observation_slot_ms": 3000,
     "ims_final_observation_slots": 16,
+    "ims_final_observation_strategy": "quiet-wds-rx-16x3s",
     "ims_final_observation_subslot_ms": 1000,
     "ims_final_observation_voice_deadline_offset_ms": 2000,
     "ims_final_observation_wds_cutoff_offset_ms": 48000,
@@ -97,6 +156,7 @@ COMMON_SAFETY = {
     "legacy_nas_health_contract": (
         "terminal-serving-qmi-success-single-known-state-v1"
     ),
+    "legacy_nas_attempts_output_contract": "terminal-attempt-count-1-through-7-v1",
     "legacy_nas_interval_ms": 8000,
     "legacy_nas_max_attempts": 7,
     "legacy_nas_registration_role": "informational-closed-boolean-v1",
@@ -126,55 +186,17 @@ MAX_JSON_BYTES = 128 * 1024
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
+PRE_STRATEGY_KEYS = frozenset(next(iter(PRE_STRATEGIES.values())))
+if any(frozenset(values) != PRE_STRATEGY_KEYS for values in PRE_STRATEGIES.values()):
+    raise RuntimeError("pre-strategy safety fields differ")
+
 IDENTITY_KEYS = frozenset(
     {
         "variant",
-        "call_action",
-        "cellular_ui_publication",
-        "dial_literal",
-        "target_credit",
-        "imsa_pre_reverse_filter_attempts",
-        "imsa_pre_reverse_filter_interval_us",
-        "imsa_pre_reverse_filter_owner",
-        "imsa_pre_window_contract",
-        "ims_final_observation_continue_after_ready",
-        "ims_final_observation_expected_imsa_status",
-        "ims_final_observation_expected_status",
-        "ims_final_observation_imsa_registration_request_count",
-        "ims_final_observation_imsa_voice_request_count",
-        "ims_final_observation_ims_wds_request_delta",
-        "ims_final_observation_max_lateness_ms",
-        "ims_final_observation_prerequisite_classifier",
-        "ims_final_observation_readiness",
-        "ims_final_observation_registration_deadline_offset_ms",
-        "ims_final_observation_request_timeout_ms",
-        "ims_final_observation_schedule",
-        "ims_final_observation_slot_ms",
-        "ims_final_observation_slots",
-        "ims_final_observation_strategy",
-        "ims_final_observation_subslot_ms",
-        "ims_final_observation_voice_deadline_offset_ms",
-        "ims_final_observation_wds_cutoff_offset_ms",
-        "ims_final_observation_wds_drain_count",
-        "ims_final_observation_wds_post_subslots_offset_ms",
-        "ims_final_observation_wds_slot_start_offset_ms",
-        "ims_final_observation_window_ms",
-        "ims_wds_failure_recovery_window_ms",
-        "ims_wds_disconnect_cause_projection",
-        "ims_wds_bearer_age_bucket_ms",
-        "ims_wds_bearer_age_bucket_cap",
-        "ims_wds_final_age_bucket_ms",
-        "ims_wds_final_age_bucket_cap",
-        "legacy_nas_auto_register_max_requests",
-        "legacy_nas_aux_queries_per_attempt",
-        "legacy_nas_health_contract",
-        "legacy_nas_interval_ms",
-        "legacy_nas_max_attempts",
-        "legacy_nas_registration_role",
-        "legacy_nas_split_qmi_wire_delta",
-        "legacy_nas_terminal_contract",
-        "pdc_qms_contract",
-        "runner_child_status_contract",
+        "pre_strategy",
+        "imsa_pre_window_strategy",
+        *COMMON_SAFETY,
+        *PRE_STRATEGY_KEYS,
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -318,18 +340,18 @@ def _parse_document(raw: bytes) -> dict[str, object]:
     return document
 
 
-def _safety_values(strategy: str) -> dict[str, int | str]:
-    if strategy not in STRATEGIES:
-        raise AdmissionError("diagnostic final-observation strategy is invalid")
+def _safety_values(pre_strategy: str) -> dict[str, int | str]:
+    if pre_strategy not in PRE_STRATEGIES:
+        raise AdmissionError("diagnostic pre-window strategy is invalid")
     return {
         **COMMON_SAFETY,
-        "ims_final_observation_strategy": strategy,
-        **STRATEGIES[strategy],
+        "imsa_pre_window_strategy": pre_strategy,
+        **PRE_STRATEGIES[pre_strategy],
     }
 
 
 def _identity_values(
-    raw: bytes, experiment: str, strategy: str, qmi_sha256: str
+    raw: bytes, experiment: str, pre_strategy: str, qmi_sha256: str
 ) -> None:
     try:
         lines = raw.decode("ascii").splitlines()
@@ -347,8 +369,8 @@ def _identity_values(
         raise AdmissionError("build identity field set changed")
     expected = {
         "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
-        **{key: str(value) for key, value in _safety_values(strategy).items()},
-        "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
+        "pre_strategy": pre_strategy,
+        **{key: str(value) for key, value in _safety_values(pre_strategy).items()},
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
         "builtin_initramfs_regular_file_count": str(
@@ -661,25 +683,25 @@ def _validate_build_relation(
 def _validate_document(
     document: dict[str, object],
     experiment: str,
-    strategy: str,
+    pre_strategy: str,
     snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
     if set(document) != {
         "experiment",
         "files",
         "host_reduction",
+        "pre_strategy",
         "safety",
         "schema",
-        "strategy",
     }:
         raise AdmissionError("admission has an unexpected top-level schema")
     if (
         document.get("schema") != SCHEMA
         or document.get("experiment") != experiment
-        or document.get("strategy") != strategy
+        or document.get("pre_strategy") != pre_strategy
     ):
-        raise AdmissionError("admission schema, experiment, or strategy changed")
-    expected_safety = _safety_values(strategy)
+        raise AdmissionError("admission schema, experiment, or pre-strategy changed")
+    expected_safety = _safety_values(pre_strategy)
     safety = document.get("safety")
     if (
         not isinstance(safety, dict)
@@ -705,7 +727,7 @@ def _validate_document(
             raise AdmissionError("an admitted diagnostic artifact changed")
     qmi_sha = str(snapshots["qmi_binary"][1]["sha256"])
     _identity_values(
-        snapshots["build_identity"][0], experiment, strategy, qmi_sha
+        snapshots["build_identity"][0], experiment, pre_strategy, qmi_sha
     )
     _validate_build_relation(snapshots)
 
@@ -724,11 +746,13 @@ def create(arguments: argparse.Namespace) -> None:
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
         "host_reduction": HOST_REDUCTION,
-        "safety": _safety_values(arguments.strategy),
+        "pre_strategy": arguments.pre_strategy,
+        "safety": _safety_values(arguments.pre_strategy),
         "schema": SCHEMA,
-        "strategy": arguments.strategy,
     }
-    _validate_document(document, arguments.experiment, arguments.strategy, snapshots)
+    _validate_document(
+        document, arguments.experiment, arguments.pre_strategy, snapshots
+    )
     payload = _canonical(document)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
     try:
@@ -752,7 +776,9 @@ def verify(arguments: argparse.Namespace) -> None:
         raise AdmissionError("admission is not the externally reviewed artifact")
     document = _parse_document(raw)
     snapshots = _snapshots(_role_paths(arguments))
-    _validate_document(document, arguments.experiment, arguments.strategy, snapshots)
+    _validate_document(
+        document, arguments.experiment, arguments.pre_strategy, snapshots
+    )
 
 
 def _add_roles(parser: argparse.ArgumentParser) -> None:
@@ -766,13 +792,17 @@ def parser() -> argparse.ArgumentParser:
     create_parser = commands.add_parser("create")
     create_parser.add_argument("--output", required=True)
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
-    create_parser.add_argument("--strategy", choices=tuple(STRATEGIES), required=True)
+    create_parser.add_argument(
+        "--pre-strategy", choices=tuple(PRE_STRATEGIES), required=True
+    )
     _add_roles(create_parser)
     verify_parser = commands.add_parser("verify")
     verify_parser.add_argument("--input", required=True)
     verify_parser.add_argument("--expected-sha256", required=True)
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
-    verify_parser.add_argument("--strategy", choices=tuple(STRATEGIES), required=True)
+    verify_parser.add_argument(
+        "--pre-strategy", choices=tuple(PRE_STRATEGIES), required=True
+    )
     _add_roles(verify_parser)
     return result
 

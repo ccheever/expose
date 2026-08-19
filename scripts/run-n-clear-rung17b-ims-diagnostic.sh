@@ -38,10 +38,11 @@ BUILTIN_INITRAMFS_MANIFEST="$RUN_ROOT/builtin-initramfs.manifest"
 ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
-EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
-# @ref LLP 0157#17b-phone-call — v16 binds the closed legacy-NAS health and
-# informational registration split in every admitted launch and result.
-EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
+EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only}"
+# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — v17's only arm
+# axis is the common pre-window IMSA registration package.  The final window is
+# fixed quiet and cannot be selected by the runner.
+EXPECTED_PRE_STRATEGY="${EXPECTED_PRE_STRATEGY:-}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v3"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
@@ -341,7 +342,7 @@ persist_failure_receipt() {
         "$primary_status" "$final_status" "$restore_required" \
         "$stock_state" "$ACM_EXIT_STATUS" "$REDUCER_EXIT_STATUS" \
         "$REDUCER_STATUS_VALIDATION" "$CHILD_OUTCOME" \
-        "$EXPECTED_EXPERIMENT" "$EXPECTED_STRATEGY" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_PRE_STRATEGY" \
         "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_STOCK_KERNEL_SHA256" \
         "${image_sha_before:-${ADMITTED_BOOT_SHA256:-absent}}" \
@@ -364,8 +365,10 @@ OUTPUTS = {
 HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 EXIT_STATUS = re.compile(r"(?:absent|0|[1-9][0-9]{0,2})")
-EXPERIMENT = "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
-STRATEGIES = {"paired-imsa-16x3s", "quiet-wds-rx-16x3s"}
+EXPERIMENT = "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
+PRE_STRATEGIES = {
+    "query-imsa-registration-60x1s", "quiet-imsa-rx-60x1s",
+}
 REDUCER_STATUS_VALIDATIONS = {"not-checked", "empty", "closed", "invalid"}
 CHILD_OUTCOMES = {
     "not-started", "cleanup-terminated", "joined-clean", "acm-failed",
@@ -375,6 +378,11 @@ CHILD_OUTCOMES = {
 CLOSED_REDUCER_STATUS = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
+)
+DOWNSTREAM_FAILURE_CODE = re.compile(
+    rb"native IMS diagnostic reduction failed "
+    rb"code=(?:imsa_final_observation_invalid|ims_wds_continuity_invalid)"
+    rb"(?= |\n)"
 )
 NAS_PRIMARY_FAILED_CHECK = re.compile(
     rb" failed_check=bootstrap-init-nas-primary(?= |\n)"
@@ -406,6 +414,689 @@ POST_NAS_FAILURE_SUFFIX = re.compile(
     rb"response-status-1|response-status-minus-1|tlv-missing|tlv-duplicate|"
     rb"tlv-malformed|enum-invalid) post_nas_attempts=(0|[1-7])\n\Z"
 )
+PRE_WINDOW_FAILURE = re.compile(
+    rb"native IMS diagnostic reduction failed code=imsa_pre_window_invalid "
+    rb"strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
+    rb"slot=(-1|0|[1-9]|[1-5][0-9]|60) "
+    rb"boundary=(entry|slot-start|request-window|slot-end|window-end|post-delay) "
+    rb"reason=(internal-contract|clock|deadline|imsa-drain|unexpected-response|"
+    rb"registration-transport|registration-response|registration-missing|"
+    rb"registration-nonzero|transaction|wds-drain|wds-continuity|observer) "
+    rb"failed_check=(internal-contract|entry-imsa-drain|entry-wds-drain|"
+    rb"entry-wds-continuity|origin-clock|slot-start-clock|slot-start-deadline|"
+    rb"registration-send|registration-response|registration-missing|"
+    rb"registration-nonzero|request-window-rx|request-window-deadline|"
+    rb"slot-end-rx|slot-end-deadline|unexpected-response|transaction|"
+    rb"cutoff-clock|cutoff-wds-drain|cutoff-wds-continuity|post-delay-clock|"
+    rb"post-delay-deadline) pre_window_status=([12]) "
+    rb"slots_completed=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_drain_checkpoints=(0|[1-9]|[1-5][0-9]|6[01]) "
+    rb"ims_wds_drains=([0-2]) "
+    rb"imsa_registration_requests=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_response_successes=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_registration_present=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_registration_nonzero=([01]) "
+    rb"imsa_next_transaction=(0|[1-9]|[1-5][0-9]|6[0-3]) "
+    rb"ims_wds_next_transaction=8"
+    rb"(?: status=(none|connected|unknown|disconnected|suspended|"
+    rb"authenticating|reserved|mixed) reconfiguration=([01]) "
+    rb"wrong_family=([01]) recovered=([01]) current_connected=([01]) "
+    rb"malformed=([01]) drain=([01]) cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|"
+    rb"filter-tft|other) verbose_type=(absent|mip|internal|cm|3gpp|ppp|"
+    rb"ehrpd|ipv6|other) verbose_end=(absent|pdn-inactivity-timer|"
+    rb"mpit-expired|network-initiated|app-preempted|regular-deactivation|"
+    rb"data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|"
+    rb"protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus))?\n\Z"
+)
+DOWNSTREAM_PRE_SUFFIX_FIELD = re.compile(
+    rb" (?:pre_strategy|imsa_pre_window_status|imsa_pre_post_delay|"
+    rb"imsa_pre_slots_completed|imsa_pre_drain_checkpoints|"
+    rb"ims_wds_pre_window_drains|imsa_pre_registration_requests|"
+    rb"imsa_pre_response_successes|imsa_pre_registration_present|"
+    rb"imsa_pre_registration_nonzero|imsa_pre_transaction_delta|"
+    rb"ims_wds_pre_window_transaction_delta|imsa_pre_final_transaction|"
+    rb"legacy_nas_attempts)="
+)
+OBSOLETE_V17_FINAL_FIELD = re.compile(
+    rb" (?:imsa_pre_(?:samples|registration_max)|"
+    rb"pre_(?:samples|no_registration_observed|query_success|"
+    rb"registration_present|registration_zero)|"
+    rb"entry_imsa_transaction_(?:63))="
+)
+OBSOLETE_V17_FINAL_CHECK = re.compile(
+    rb" failed_check=(?:pre-window-(?:registration|query)[a-z0-9-]*|"
+    rb"entry-imsa-transaction-(?!mismatch(?= |\n))[a-z0-9-]+)(?= |\n)"
+)
+DOWNSTREAM_PRE_SUFFIX = re.compile(
+    rb" pre_strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
+    rb"imsa_pre_window_status=(0|3) imsa_pre_post_delay=([01]) "
+    rb"imsa_pre_slots_completed=(0|60) imsa_pre_drain_checkpoints=(0|61) "
+    rb"ims_wds_pre_window_drains=([02]) "
+    rb"imsa_pre_registration_requests=(0|60) "
+    rb"imsa_pre_response_successes=(0|60) "
+    rb"imsa_pre_registration_present=(0|60) "
+    rb"imsa_pre_registration_nonzero=0 "
+    rb"imsa_pre_transaction_delta=(0|60) "
+    rb"ims_wds_pre_window_transaction_delta=0 "
+    rb"imsa_pre_final_transaction=(0|1|2|3|63) "
+    rb"legacy_nas_attempts=(0|[1-7])\n\Z"
+)
+PRE_NOT_ATTEMPTED_FAILED_CHECKS = {
+    b"bootstrap-init-syshealth", b"bootstrap-init-time-sync",
+    b"bootstrap-init-pdc-primary", b"bootstrap-init-pdc-secondary",
+    b"bootstrap-init-pdc-qms", b"bootstrap-init-voice-global",
+    b"bootstrap-init-voice-secondary", b"bootstrap-init-voice-primary",
+    b"bootstrap-init-imss-primary", b"bootstrap-init-imss-secondary",
+    b"bootstrap-init-imsa", b"bootstrap-init-dfs-watch",
+    b"bootstrap-init-nas-primary", b"bootstrap-init-nas-secondary",
+    b"bootstrap-init-wds-primary", b"bootstrap-init-wds-secondary",
+    b"bootstrap-init-dsd-secondary", b"bootstrap-init-dsd-primary",
+    b"uim-data-plane-dpm", b"uim-data-plane-wda",
+    b"uim-data-plane-ipa", b"uim-data-plane-uim-primary",
+    b"uim-data-plane-uim-query", b"uim-data-plane-provisioning",
+    b"uim-data-plane-dms", b"ims-owner-dfs-imss-rebind",
+    b"ims-owner-dfs-dsd-secondary-rebind", b"ims-owner-dfs-admin-wds",
+    b"ims-owner-dfs-dsd-primary-rebind", b"ims-owner-dfs-dsd-ims",
+    b"ims-owner-dfs-control", b"ims-owner-dfs-wds",
+    b"ims-owner-dfs-link-observer",
+    b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
+    b"ims-owner-dfs-policy", b"post-dfs-settings-link",
+}
+# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — status 0 already
+# proves this producer dependency chain and its unchanged entry state.
+PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS = {
+    b"internal-contract",
+    b"bootstrap-init-dsd-secondary", b"bootstrap-init-dsd-primary",
+    b"uim-data-plane-dpm", b"uim-data-plane-wda",
+    b"uim-data-plane-ipa", b"uim-data-plane-dms",
+    b"ims-owner-dfs-dsd-secondary-rebind", b"ims-owner-dfs-admin-wds",
+    b"ims-owner-dfs-dsd-primary-rebind", b"ims-owner-dfs-dsd-ims",
+    b"ims-owner-dfs-control", b"ims-owner-dfs-wds",
+    b"ims-owner-dfs-qos-invariant", b"ims-owner-dfs-link-observer",
+    b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
+    b"ims-owner-dfs-policy", b"post-dfs-settings-link",
+    b"pre-window-incomplete", b"pre-window-dfs-socket-prepare",
+    b"pre-window-dfs-socket-query", b"entry-imsa-fd",
+    b"entry-ims-wds-fd", b"entry-imsa-transaction-mismatch",
+    b"entry-ims-wds-transaction-not-8", b"entry-observer-unseen",
+    b"entry-observer-transition", b"entry-observer-malformed",
+    b"entry-observer-reconfiguration", b"entry-observer-wrong-family",
+    b"entry-observer-failed", b"entry-observer-not-current",
+}
+PRE_NOT_ATTEMPTED_TRANSACTION_ZERO_CHECKS = {
+    b"bootstrap-init-dsd-secondary", b"bootstrap-init-dsd-primary",
+    b"uim-data-plane-dpm", b"uim-data-plane-wda", b"uim-data-plane-ipa",
+    b"uim-data-plane-dms", b"ims-owner-dfs-dsd-secondary-rebind",
+    b"ims-owner-dfs-admin-wds", b"ims-owner-dfs-dsd-primary-rebind",
+    b"ims-owner-dfs-dsd-ims", b"ims-owner-dfs-control",
+}
+PRE_NOT_ATTEMPTED_TRANSACTION_SEVEN_CHECKS = {
+    b"ims-owner-dfs-link-observer", b"ims-owner-dfs-wds-policy",
+    b"ims-owner-dfs-ipa-filter", b"ims-owner-dfs-policy",
+}
+PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS = {
+    b"bootstrap-init-dfs-watch", b"bootstrap-init-nas-primary",
+    b"bootstrap-init-nas-secondary", b"bootstrap-init-wds-primary",
+    b"bootstrap-init-wds-secondary", b"bootstrap-init-dsd-secondary",
+    b"bootstrap-init-dsd-primary", b"uim-data-plane-dpm",
+    b"uim-data-plane-wda", b"uim-data-plane-ipa",
+    b"uim-data-plane-uim-primary", b"uim-data-plane-uim-query",
+    b"uim-data-plane-provisioning", b"uim-data-plane-dms",
+    b"ims-owner-dfs-imss-rebind", b"ims-owner-dfs-dsd-secondary-rebind",
+    b"ims-owner-dfs-admin-wds", b"ims-owner-dfs-dsd-primary-rebind",
+    b"ims-owner-dfs-dsd-ims", b"ims-owner-dfs-control",
+    b"ims-owner-dfs-wds", b"ims-owner-dfs-link-observer",
+    b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
+    b"ims-owner-dfs-policy", b"post-dfs-settings-link",
+}
+FINAL_INVALID_FAILURE = re.compile(
+    rb"native IMS diagnostic reduction failed "
+    rb"code=imsa_final_observation_invalid "
+    rb"strategy=quiet-wds-rx-16x3s "
+    rb"slot=(-1|0|[1-9]|1[0-6]) "
+    rb"boundary=(entry|slot-start|slot-post-subslots|window-end) "
+    rb"reason=(prerequisite|clock|deadline|wds-drain|imsa-drain|transaction) "
+    rb"failed_check=([a-z0-9-]+) final_window_status=1 "
+    rb"slots_completed=(0|[1-9]|1[0-6]) "
+    rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
+    rb"imsa_registration_requests=0 imsa_voice_requests=0 "
+    rb"ims_wds_next_transaction=([0-8]) "
+    rb"final_age_3s_bucket=absent"
+)
+FINAL_CONTINUITY_FAILURE = re.compile(
+    rb"native IMS diagnostic reduction failed "
+    rb"code=ims_wds_continuity_invalid phase=final-observation "
+    rb"attempt=(-1|0|[1-9]|1[0-6]) "
+    rb"boundary=(entry|slot-start|slot-post-subslots|window-end) "
+    rb"status=(none|connected|unknown|disconnected|suspended|"
+    rb"authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|"
+    rb"filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|"
+    rb"network-initiated|app-preempted|regular-deactivation|data-policy|"
+    rb"radio-mobility|resource-interface|filter-tft|auth-profile|protocol|"
+    rb"protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"dfs_policy_success_steps=5 imsa_registration_samples=0 "
+    rb"imsa_registration_max=0 imsa_voice_samples=0 "
+    rb"imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+    rb"dfs_socket_query_batches=0 "
+    rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus) "
+    rb"strategy=quiet-wds-rx-16x3s "
+    rb"slots_completed=(0|[1-9]|1[0-6]) "
+    rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
+    rb"imsa_registration_requests=0 imsa_voice_requests=0 "
+    rb"final_window_status=2\n\Z"
+)
+NONCONNECTED_STATUS_CLASSES = {
+    b"unknown", b"disconnected", b"suspended", b"authenticating",
+    b"reserved", b"mixed",
+}
+
+def cause_shape_reachable(
+        cause_shape, basic_end, verbose_type, verbose_end):
+    verbose_end_by_type = {
+        b"absent": {b"absent"},
+        b"internal": {
+            b"pdn-inactivity-timer", b"mpit-expired", b"network-initiated",
+            b"app-preempted", b"data-policy", b"radio-mobility",
+            b"resource-interface", b"other",
+        },
+        b"3gpp": {
+            b"regular-deactivation", b"filter-tft", b"auth-profile",
+            b"protocol", b"other",
+        },
+        b"mip": {b"other"},
+        b"cm": {
+            b"pdn-inactivity-timer", b"protocol-timeout", b"client-end",
+            b"regular-deactivation", b"explicit-deactivation",
+            b"radio-mobility", b"other",
+        },
+        b"ppp": {b"other"},
+        b"ehrpd": {b"other"},
+        b"ipv6": {b"other"},
+        b"other": {b"other"},
+    }
+    if verbose_end not in verbose_end_by_type.get(verbose_type, set()):
+        return False
+    present = (basic_end != b"absent", verbose_type != b"absent")
+    return {
+        b"none": (False, False), b"basic": (True, False),
+        b"verbose": (False, True), b"both": (True, True),
+    }.get(cause_shape) == present
+
+def final_runtime_failure_valid(
+        slot, boundary, reason, slots_completed, wds_drains):
+    if slot == -1:
+        return (
+            boundary == b"entry" and slots_completed == 0 and
+            ((reason == b"wds-drain" and wds_drains == 0) or
+             (reason == b"clock" and wds_drains == 1))
+        )
+    if 0 <= slot < 16:
+        if slots_completed != slot:
+            return False
+        if boundary == b"slot-start":
+            before = 1 if slot == 0 else 2 * slot
+            if reason == b"clock":
+                return wds_drains == before
+            if reason == b"deadline":
+                return wds_drains in {before, before + (slot != 0)}
+            if reason == b"wds-drain":
+                return slot != 0 and wds_drains == before
+            if reason == b"imsa-drain":
+                return wds_drains == before + (slot != 0)
+            return False
+        if boundary == b"slot-post-subslots":
+            before = 2 * slot + 1
+            if reason == b"deadline":
+                return wds_drains in {before, before + 1}
+            if reason == b"wds-drain":
+                return wds_drains == before
+            if reason == b"imsa-drain":
+                return wds_drains == before + 1
+        return False
+    if slot == 16 and boundary == b"window-end" and slots_completed == 16:
+        if reason == b"deadline":
+            return wds_drains in {32, 33}
+        if reason == b"wds-drain":
+            return wds_drains == 32
+        if reason in {b"imsa-drain", b"transaction"}:
+            return wds_drains == 33
+    return False
+
+def final_invalid_failure_valid(value, pre_status):
+    match = FINAL_INVALID_FAILURE.match(value)
+    if match is None:
+        return False
+    (
+        slot, boundary, reason, failed_check, slots_completed, wds_drains,
+        ims_wds_transaction,
+    ) = match.groups()
+    slot, slots_completed, wds_drains, ims_wds_transaction = map(
+        int, (slot, slots_completed, wds_drains, ims_wds_transaction)
+    )
+    remainder = value[match.end():]
+    if failed_check == b"bootstrap-init-nas-primary":
+        if NAS_PRIMARY_FAILURE_SUFFIX.fullmatch(remainder) is None:
+            return False
+        phase = re.search(
+            rb" nas_primary_failure_phase=([^ ]+)", remainder
+        ).group(1)
+        outcome = re.search(
+            rb" nas_primary_failure_outcome=([^ \n]+)", remainder
+        ).group(1)
+        if (phase == b"bind-open") != (outcome == b"lookup-failed"):
+            return False
+    elif failed_check == b"post-nas-health":
+        if POST_NAS_FAILURE_SUFFIX.fullmatch(remainder) is None:
+            return False
+    elif remainder != b"\n":
+        return False
+    if failed_check != b"none":
+        if pre_status == b"3":
+            if (
+                    failed_check in PRE_NOT_ATTEMPTED_TRANSACTION_ZERO_CHECKS
+                    and ims_wds_transaction != 0):
+                return False
+            if (
+                    failed_check in PRE_NOT_ATTEMPTED_TRANSACTION_SEVEN_CHECKS
+                    and ims_wds_transaction != 7):
+                return False
+            if (
+                    failed_check == b"post-dfs-settings-link" and
+                    ims_wds_transaction not in {7, 8}):
+                return False
+            if (
+                    failed_check == b"ims-owner-dfs-wds" and
+                    ims_wds_transaction == 8):
+                return False
+        allowed = (
+            PRE_NOT_ATTEMPTED_FAILED_CHECKS if pre_status == b"3" else
+            ({
+                *PRE_NOT_ATTEMPTED_FAILED_CHECKS,
+                b"post-general-wds", b"post-nas-health",
+            } - PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS)
+        )
+        return (
+            failed_check in allowed and reason == b"prerequisite" and
+            slot == -1 and boundary == b"entry" and
+            slots_completed == 0 and wds_drains == 0 and
+            (pre_status == b"3" or ims_wds_transaction == 8)
+        )
+    return (
+        pre_status == b"0" and ims_wds_transaction == 8 and
+        final_runtime_failure_valid(
+            slot, boundary, reason, slots_completed, wds_drains
+        )
+    )
+
+def final_continuity_failure_valid(value, pre_status):
+    match = FINAL_CONTINUITY_FAILURE.fullmatch(value)
+    if match is None or pre_status != b"0":
+        return False
+    (
+        attempt, boundary, status, reconfiguration, wrong_family, recovered,
+        current_connected, malformed, drain, cause_shape, basic_end,
+        verbose_type, verbose_end, bearer_age, final_age, slots_completed,
+        wds_drains,
+    ) = match.groups()
+    attempt, slots_completed, wds_drains = map(
+        int, (attempt, slots_completed, wds_drains)
+    )
+    flags = tuple(map(
+        int,
+        (reconfiguration, wrong_family, recovered, current_connected,
+         malformed, drain),
+    ))
+    if boundary == b"entry" and attempt == -1:
+        expected_progress = (0, 0)
+        expected_final_age = b"absent"
+        minimum_bearer_age = 13
+    elif boundary == b"slot-start" and 1 <= attempt < 16:
+        expected_progress = (attempt, 2 * attempt)
+        expected_final_age = str(attempt).encode("ascii")
+        minimum_bearer_age = (68 + 3 * attempt) // 5
+    elif boundary == b"slot-post-subslots" and 0 <= attempt < 16:
+        expected_progress = (attempt, 2 * attempt + 1)
+        expected_final_age = str(attempt).encode("ascii")
+        minimum_bearer_age = (70 + 3 * attempt) // 5
+    elif boundary == b"window-end" and attempt == 16:
+        expected_progress = (16, 32)
+        expected_final_age = b"16plus"
+        minimum_bearer_age = 23
+    else:
+        return False
+    if (slots_completed, wds_drains) != expected_progress:
+        return False
+    if status in NONCONNECTED_STATUS_CLASSES:
+        if bearer_age == b"absent" or final_age != expected_final_age:
+            return False
+        if (
+                bearer_age != b"24plus" and
+                int(bearer_age) < minimum_bearer_age):
+            return False
+    elif status == b"connected":
+        if bearer_age != b"absent" or final_age != b"absent":
+            return False
+    else:
+        return False
+    if not cause_shape_reachable(
+            cause_shape, basic_end, verbose_type, verbose_end):
+        return False
+    if status in NONCONNECTED_STATUS_CLASSES:
+        if flags[3] == 1 and flags[2] != 1:
+            return False
+    elif (
+            flags[3] != 1 or flags[2] != 0 or
+            not any((flags[0], flags[1], flags[4]))):
+        return False
+    return (
+        (status in NONCONNECTED_STATUS_CLASSES or cause_shape == b"none") and
+        (status in NONCONNECTED_STATUS_CLASSES or basic_end == b"absent") and
+        (status in NONCONNECTED_STATUS_CLASSES or verbose_type == b"absent")
+    )
+
+def downstream_failure_base_valid(value, pre_status):
+    if value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "):
+        return final_invalid_failure_valid(value, pre_status)
+    if value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation "):
+        return final_continuity_failure_valid(value, pre_status)
+    return False
+
+def downstream_pre_suffix_base(value):
+    match = DOWNSTREAM_PRE_SUFFIX.search(value)
+    if match is None:
+        return None
+    (
+        strategy, status, post_delay, slots, checkpoints, wds_drains,
+        requests, successes, present, transaction_delta, final_transaction,
+        legacy_nas_attempts,
+    ) = match.groups()
+    observed = tuple(
+        map(
+            int,
+            (
+                post_delay, slots, checkpoints, wds_drains, requests,
+                successes, present, transaction_delta, final_transaction,
+            ),
+        )
+    )
+    if status == b"0":
+        expected = (
+            (1, 60, 61, 2, 60, 60, 60, 60, 63)
+            if strategy == b"query-imsa-registration-60x1s"
+            else (1, 60, 61, 2, 0, 0, 0, 0, 3)
+        )
+        if observed != expected:
+            return None
+    elif observed[:8] != (0, 0, 0, 0, 0, 0, 0, 0) or not (
+            0 <= observed[8] <= 3):
+        return None
+    base = value[:match.start()] + b"\n"
+    if DOWNSTREAM_PRE_SUFFIX_FIELD.search(base) is not None:
+        return None
+    legacy_nas_attempts = int(legacy_nas_attempts)
+    failed_check = re.search(rb" failed_check=([a-z0-9-]+)(?= |\n)", base)
+    failed_check = None if failed_check is None else failed_check.group(1)
+    if not downstream_failure_base_valid(base, status):
+        return None
+    if status == b"3":
+        if (
+            not base.startswith(
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_final_observation_invalid "
+                b"strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+                b"reason=prerequisite "
+            )
+            or failed_check not in PRE_NOT_ATTEMPTED_FAILED_CHECKS
+            or (
+                failed_check in
+                PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS
+                and observed[8] != 3
+            )
+        ):
+            return None
+    elif failed_check in PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS:
+        return None
+    if failed_check == b"post-nas-health":
+        post_attempts = re.search(rb" post_nas_attempts=(0|[1-7])\n\Z", base)
+        if (post_attempts is None or
+                int(post_attempts.group(1)) != legacy_nas_attempts):
+            return None
+    if failed_check == b"uim-data-plane-dms" and legacy_nas_attempts != 0:
+        return None
+    after_health = {
+        b"none",
+        b"entry-imsa-fd", b"entry-ims-wds-fd",
+        b"entry-imsa-transaction-mismatch",
+        b"entry-ims-wds-transaction-not-8", b"entry-observer-unseen",
+        b"entry-observer-transition", b"entry-observer-malformed",
+        b"entry-observer-reconfiguration", b"entry-observer-wrong-family",
+        b"entry-observer-failed", b"entry-observer-not-current",
+    }
+    if (failed_check in after_health or base.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation ")) and (
+            legacy_nas_attempts == 0):
+        return None
+    return base
+
+def pre_window_failure_valid(match):
+    if match is None:
+        return False
+    (
+        strategy, slot, boundary, reason, failed_check, status,
+        completed, checkpoints, wds_drains, requests, successes, present,
+        nonzero, transaction, *wds_projection,
+    ) = match.groups()
+    slot, status, completed, checkpoints, wds_drains = map(
+        int, (slot, status, completed, checkpoints, wds_drains)
+    )
+    requests, successes, present, nonzero, transaction = map(
+        int, (requests, successes, present, nonzero, transaction)
+    )
+    expected_reason = {
+        b"internal-contract": b"internal-contract",
+        b"entry-imsa-drain": b"imsa-drain",
+        b"entry-wds-drain": b"wds-drain",
+        b"entry-wds-continuity": b"wds-continuity",
+        b"origin-clock": b"clock",
+        b"slot-start-clock": b"clock",
+        b"slot-start-deadline": b"deadline",
+        b"registration-send": b"registration-transport",
+        b"registration-response": b"registration-response",
+        b"registration-missing": b"registration-missing",
+        b"registration-nonzero": b"registration-nonzero",
+        b"request-window-rx": b"imsa-drain",
+        b"request-window-deadline": b"deadline",
+        b"slot-end-rx": b"imsa-drain",
+        b"slot-end-deadline": b"deadline",
+        b"unexpected-response": b"unexpected-response",
+        b"transaction": b"transaction",
+        b"cutoff-clock": b"clock",
+        b"cutoff-wds-drain": b"wds-drain",
+        b"cutoff-wds-continuity": b"wds-continuity",
+        b"post-delay-clock": b"clock",
+        b"post-delay-deadline": b"deadline",
+    }
+    if reason != expected_reason[failed_check]:
+        return False
+    if (reason == b"wds-continuity") != (status == 2):
+        return False
+    wds_failed_checks = {
+        b"entry-wds-drain", b"entry-wds-continuity",
+        b"cutoff-wds-drain", b"cutoff-wds-continuity",
+    }
+    if (failed_check in wds_failed_checks) != (wds_projection[0] is not None):
+        return False
+    if wds_projection[0] is not None:
+        (
+            wds_status, reconfiguration, wrong_family, recovered,
+            current_connected, malformed, drain, cause_shape, basic_end,
+            verbose_type, verbose_end, bearer_age,
+        ) = wds_projection
+        flags = tuple(map(
+            int,
+            (
+                reconfiguration, wrong_family, recovered, current_connected,
+                malformed, drain,
+            ),
+        ))
+        reconfiguration, wrong_family, recovered, current_connected, malformed, drain = flags
+        verbose_end_by_type = {
+            b"absent": {b"absent"},
+            b"internal": {
+                b"pdn-inactivity-timer", b"mpit-expired",
+                b"network-initiated", b"app-preempted", b"data-policy",
+                b"radio-mobility", b"resource-interface", b"other",
+            },
+            b"3gpp": {
+                b"regular-deactivation", b"filter-tft", b"auth-profile",
+                b"protocol", b"other",
+            },
+            b"mip": {b"other"},
+            b"cm": {
+                b"pdn-inactivity-timer", b"protocol-timeout", b"client-end",
+                b"regular-deactivation", b"explicit-deactivation",
+                b"radio-mobility", b"other",
+            },
+            b"ppp": {b"other"},
+            b"ehrpd": {b"other"},
+            b"ipv6": {b"other"},
+            b"other": {b"other"},
+        }
+        basic_present = basic_end != b"absent"
+        verbose_present = verbose_type != b"absent"
+        cause_reachable = (
+            verbose_end in verbose_end_by_type[verbose_type]
+            and {
+                b"none": (False, False), b"basic": (True, False),
+                b"verbose": (False, True), b"both": (True, True),
+            }[cause_shape] == (basic_present, verbose_present)
+        )
+        nonconnected = wds_status in {
+            b"unknown", b"disconnected", b"suspended", b"authenticating",
+            b"reserved", b"mixed",
+        }
+        if (
+                failed_check == b"cutoff-wds-continuity" and nonconnected and
+                (bearer_age == b"absent" or (
+                    bearer_age != b"24plus" and int(bearer_age) < 12))):
+            return False
+        cause_state_reachable = cause_reachable and (
+            (nonconnected and bearer_age != b"absent")
+            or (
+                not nonconnected and cause_shape == b"none"
+                and bearer_age == b"absent"
+            )
+        )
+        state_reachable = (
+            wds_status != b"none"
+            and not (wds_status == b"connected" and current_connected != 1)
+            and not (wds_status == b"connected" and recovered != 0)
+            and not (nonconnected and current_connected == 1 and recovered != 1)
+            and cause_state_reachable
+        )
+        semantic = (
+            bool(reconfiguration or wrong_family or malformed)
+            if wds_status == b"connected"
+            else malformed == 1 if wds_status == b"none" else nonconnected
+        )
+        drain_failure = drain == 1 and not semantic
+        expected_semantic = failed_check.endswith(b"-continuity")
+        if (
+            not state_reachable
+            or expected_semantic != semantic
+            or (not expected_semantic and not drain_failure)
+        ):
+            return False
+    query = strategy == b"query-imsa-registration-60x1s"
+    progress = (
+        completed, checkpoints, wds_drains, requests, successes, present,
+        nonzero, transaction,
+    )
+    def base(slots, drains=1):
+        count = slots if query else 0
+        return (
+            slots, slots + 1, drains, count, count, count, 0,
+            3 + slots if query else 3,
+        )
+    zero = (0, 0, 0, 0, 0, 0, 0, 3)
+    entry_wds = (0, 1, 0, 0, 0, 0, 0, 3)
+    if failed_check == b"internal-contract":
+        return (
+            slot == -1 and boundary == b"entry" and
+            progress[:7] == zero[:7] and 0 <= transaction <= 3
+        )
+    if failed_check == b"entry-imsa-drain":
+        return slot == -1 and boundary == b"entry" and progress == zero
+    if failed_check in {b"entry-wds-drain", b"entry-wds-continuity"}:
+        return slot == -1 and boundary == b"entry" and progress == entry_wds
+    if failed_check == b"origin-clock":
+        return slot == -1 and boundary == b"entry" and progress == base(0)
+    full = base(60)
+    if failed_check in {
+        b"cutoff-clock", b"cutoff-wds-drain", b"cutoff-wds-continuity",
+    }:
+        return slot == 60 and boundary == b"window-end" and progress == full
+    if failed_check in {b"post-delay-clock", b"post-delay-deadline"}:
+        return slot == 60 and boundary == b"post-delay" and progress == base(60, 2)
+    if failed_check == b"transaction" and slot == 60:
+        return boundary == b"window-end" and progress == full
+    if slot != completed or not 0 <= completed < 60:
+        return False
+    current = base(completed)
+    if query:
+        sent = (
+            completed, completed + 1, 1, completed + 1, completed,
+            completed, 0, completed + 4,
+        )
+        missing = (
+            completed, completed + 1, 1, completed + 1, completed + 1,
+            completed, 0, completed + 4,
+        )
+        valid = (
+            completed, completed + 1, 1, completed + 1, completed + 1,
+            completed + 1, 0, completed + 4,
+        )
+        nonzero_progress = (*valid[:6], 1, valid[7])
+    else:
+        sent = missing = valid = nonzero_progress = None
+    if failed_check in {b"slot-start-clock", b"slot-start-deadline"}:
+        return boundary == b"slot-start" and progress == current
+    if failed_check == b"registration-send":
+        return query and boundary == b"slot-start" and progress == current
+    if failed_check == b"registration-response":
+        return query and boundary == b"request-window" and progress == sent
+    if failed_check == b"registration-missing":
+        return query and boundary == b"request-window" and progress == missing
+    if failed_check == b"registration-nonzero":
+        return query and boundary == b"request-window" and progress == nonzero_progress
+    allowed = {sent, valid} if query else {current}
+    if failed_check in {b"request-window-rx", b"request-window-deadline"}:
+        return boundary == b"request-window" and progress in allowed
+    if failed_check in {b"slot-end-rx", b"slot-end-deadline"}:
+        return boundary == b"slot-end" and progress == (valid if query else current)
+    if failed_check == b"unexpected-response":
+        return boundary in {b"request-window", b"slot-end"} and progress in allowed
+    if failed_check == b"transaction":
+        return (
+            boundary == b"slot-start" and progress == current
+        ) or (
+            query and boundary == b"request-window" and progress == sent
+        )
+    return False
 
 def post_nas_failure_valid(match):
     if match is None:
@@ -426,6 +1117,40 @@ def post_nas_failure_valid(match):
 
 def closed_reducer_status(value):
     if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
+        return False
+    if (OBSOLETE_V17_FINAL_FIELD.search(value) is not None or
+            OBSOLETE_V17_FINAL_CHECK.search(value) is not None):
+        return False
+    if b"code=imsa_pre_window_invalid" in value:
+        return pre_window_failure_valid(PRE_WINDOW_FAILURE.fullmatch(value))
+    if b"code=imsa_pre_window_shape" in value:
+        return value == (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_shape\n"
+        )
+    if b"code=imsa_pre_window_order" in value:
+        return value == (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_order\n"
+        )
+    downstream = (
+        value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "
+        )
+        or value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation "
+        )
+    )
+    downstream_code = DOWNSTREAM_FAILURE_CODE.match(value) is not None
+    if downstream:
+        value = downstream_pre_suffix_base(value)
+        if value is None:
+            return False
+    elif downstream_code:
+        return False
+    elif DOWNSTREAM_PRE_SUFFIX_FIELD.search(value) is not None:
         return False
     if OLD_POST_NAS_FAILED_CHECK.search(value) is not None:
         return False
@@ -659,7 +1384,7 @@ try:
     (evidence_root, run_root, stamp, run_root_id, runs_root_id,
      evidence_root_id, primary_status, final_status,
      restore_required, stock_state, acm_exit_status, reducer_exit_status,
-     reducer_status_validation, child_outcome, experiment, strategy,
+     reducer_status_validation, child_outcome, experiment, pre_strategy,
      admission_sha, stock_kernel_sha, image_sha, identity_sha, runner_sha,
      reducer_sha) = sys.argv[1:]
     if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
@@ -685,7 +1410,7 @@ try:
             or reducer_status_validation not in REDUCER_STATUS_VALIDATIONS
             or child_outcome not in CHILD_OUTCOMES
             or experiment != EXPERIMENT
-            or strategy not in STRATEGIES
+            or pre_strategy not in PRE_STRATEGIES
             or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
             or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
             or any(HASH.fullmatch(value) is None for value in (
@@ -781,7 +1506,7 @@ try:
                             or reducer_status_validation != "closed"):
                         fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v4",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v5",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
@@ -790,7 +1515,7 @@ try:
                     f"reducer_status_validation={reducer_status_validation}",
                     f"child_outcome={child_outcome}",
                     f"experiment={experiment}",
-                    f"strategy={strategy}",
+                    f"pre_strategy={pre_strategy}",
                     f"admission_sha256={admission_sha}",
                     f"expected_stock_kernel_sha256={stock_kernel_sha}",
                     f"image_sha256={image_sha}",
@@ -798,6 +1523,7 @@ try:
                     f"runner_sha256={runner_sha}",
                     f"reducer_sha256={reducer_sha}",
                     "call_action=compile-time-disabled",
+                    "target=diagnostic-none",
                     "target_credit=none",
                     f"restore_required={restore_required}",
                     f"stock_state={stock_state}",
@@ -962,7 +1688,7 @@ trap 'exit 143' TERM HUP
 
 verify_admission() {
     "${PYTHON_LAUNCH[@]}" - "$EXPECTED_ADMISSION_SHA256" \
-        "$EXPECTED_EXPERIMENT" "$EXPECTED_STRATEGY" \
+        "$EXPECTED_EXPERIMENT" "$EXPECTED_PRE_STRATEGY" \
         "$ADMISSION" \
         boot_image "$BOOT_IMAGE" \
         build_identity "$BUILD_IDENTITY" \
@@ -1036,7 +1762,7 @@ def strict_object(pairs):
     return result
 
 try:
-    expected_sha, experiment, strategy, admission_path, *role_args = sys.argv[1:]
+    expected_sha, experiment, pre_strategy, admission_path, *role_args = sys.argv[1:]
     if len(role_args) % 2 or len(expected_sha) != 64:
         fail()
     paths = dict(zip(role_args[0::2], role_args[1::2]))
@@ -1051,19 +1777,21 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {
             "experiment", "files", "host_reduction", "safety", "schema",
-            "strategy"}:
+            "pre_strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v16":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v17":
         fail()
     if (experiment !=
-            "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+            "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
             or document["experiment"] != experiment
-            or document["strategy"] != strategy):
+            or document["pre_strategy"] != pre_strategy):
         fail()
     arm = {
-        "paired-imsa-16x3s": (16, 16, 3, "performed"),
-        "quiet-wds-rx-16x3s": (0, 0, 4, "not-observed"),
-    }.get(strategy)
+        "query-imsa-registration-60x1s":
+            (60, 60, 60, 0, 3, 60, 63, "required-zero"),
+        "quiet-imsa-rx-60x1s":
+            (0, 0, 0, 0, 3, 0, 3, "not-performed"),
+    }.get(pre_strategy)
     if arm is None:
         fail()
     if (
@@ -1080,6 +1808,7 @@ try:
         "call_action": "compile-time-disabled",
         "cellular_ui_publication": "disabled-diagnostic",
         "dial_literal": "invalid-diagnostic-sentinel",
+        "target": "diagnostic-none",
         "ims_owner_connected_indication_required": 1,
         "ims_owner_connection_status_request_count": 0,
         "ims_owner_immediate_settings_transaction": 0,
@@ -1087,24 +1816,71 @@ try:
         "ims_owner_post_dfs_settings_request_count": 1,
         "ims_owner_post_dfs_settings_transaction": 7,
         "ims_owner_total_settings_request_count": 1,
-        "imsa_pre_reverse_filter_attempts": 60,
-        "imsa_pre_reverse_filter_interval_us": 1000000,
-        "imsa_pre_window_contract": "60-valid-present-max0-v1",
+        "imsa_pre_window_strategy": pre_strategy,
+        "imsa_pre_window_causal_target":
+            "sixty-empty-imsa-registration-query-package-v1",
+        "imsa_pre_window_causal_projection":
+            "whole-request-response-pump-package-v1",
+        "imsa_pre_window_schedule": "absolute-monotonic-v1",
+        "imsa_pre_window_slots": 60,
+        "imsa_pre_window_slot_ms": 1000,
+        "imsa_pre_window_window_ms": 60000,
+        "imsa_pre_window_request_deadline_ms": 900,
+        "imsa_pre_window_max_lateness_ms": 100,
+        "imsa_pre_window_imsa_entry_drain_count": 1,
+        "imsa_pre_window_imsa_cutoff_drain_count": 60,
+        "imsa_pre_window_imsa_drain_checkpoints": 61,
+        "imsa_pre_window_imsa_indication_message_type": 4,
+        "imsa_pre_window_imsa_entry_drain_indication_cap": 64,
+        "imsa_pre_window_imsa_indication_cap_per_slot": 64,
+        "imsa_pre_window_imsa_type4_cap_exhaustion": "invalid",
+        "ims_wds_pre_window_entry_drain_count": 1,
+        "ims_wds_pre_window_entry_required_clean": 1,
+        "ims_wds_pre_window_cutoff_drain_count": 1,
+        "ims_wds_pre_window_drain_count": 2,
+        "ims_wds_pre_window_drain_iteration_cap": 64,
+        "ims_wds_pre_window_drain_cap_exhaustion": "invalid",
+        "ims_wds_pre_window_request_delta": 0,
+        "ims_wds_pre_window_transaction_delta": 0,
+        "ims_wds_pre_window_cutoff_offset_ms": 60000,
+        "ims_wds_pre_window_max_lateness_ms": 100,
+        "ims_wds_pre_window_event_time": "host-boundary-only",
+        "ims_wds_pre_window_observation":
+            "clean-entry-and-cutoff-rx-only-v1",
+        "imsa_pre_window_endpoint_pump": "continues-after-response-v1",
+        "imsa_pre_window_status_contract":
+            "complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1",
+        "imsa_pre_window_failure_reachability":
+            "upstream-no-pre-status3-attempted-invalid-terminal-v1",
+        "imsa_pre_window_registration_requests": arm[0],
+        "imsa_pre_window_response_successes": arm[1],
+        "imsa_pre_window_registration_present": arm[2],
+        "imsa_pre_window_registration_nonzero": arm[3],
+        "imsa_pre_window_initial_transaction": arm[4],
+        "imsa_pre_window_transaction_delta": arm[5],
+        "imsa_pre_window_final_transaction": arm[6],
+        "imsa_pre_window_registration_observation": arm[7],
+        "imsa_pre_reverse_filter_prepare": "skipped",
+        "imsa_pre_reverse_filter_query": "skipped",
+        "imsa_pre_reverse_filter_owner": "forbidden",
+        "post_pre_delay_schedule": "absolute-monotonic-v1",
+        "post_pre_delay_ms": 8000,
+        "post_pre_delay_deadline_offset_ms": 68000,
         "ims_final_observation_continue_after_ready": 1,
-        "ims_final_observation_expected_imsa_status": arm[2],
+        "ims_final_observation_expected_imsa_status": 4,
         "ims_final_observation_expected_status": 0,
-        "ims_final_observation_imsa_registration_request_count": arm[0],
-        "ims_final_observation_imsa_voice_request_count": arm[1],
+        "ims_final_observation_imsa_registration_request_count": 0,
+        "ims_final_observation_imsa_voice_request_count": 0,
         "ims_final_observation_ims_wds_request_delta": 0,
         "ims_final_observation_max_lateness_ms": 100,
         "ims_final_observation_prerequisite_classifier": "first-failing-v1",
-        "ims_final_observation_readiness": arm[3],
+        "ims_final_observation_readiness": "not-observed",
         "ims_final_observation_registration_deadline_offset_ms": 1000,
         "ims_final_observation_request_timeout_ms": 900,
         "ims_final_observation_schedule": "absolute-monotonic-v1",
         "ims_final_observation_slot_ms": 3000,
         "ims_final_observation_slots": 16,
-        "ims_final_observation_strategy": strategy,
+        "ims_final_observation_strategy": "quiet-wds-rx-16x3s",
         "ims_final_observation_subslot_ms": 1000,
         "ims_final_observation_voice_deadline_offset_ms": 2000,
         "ims_final_observation_wds_cutoff_offset_ms": 48000,
@@ -1120,6 +1896,8 @@ try:
         "ims_wds_final_age_bucket_cap": "16plus",
         "legacy_nas_health_contract":
             "terminal-serving-qmi-success-single-known-state-v1",
+        "legacy_nas_attempts_output_contract":
+            "terminal-attempt-count-1-through-7-v1",
         "legacy_nas_registration_role":
             "informational-closed-boolean-v1",
         "legacy_nas_terminal_contract": "closed-v1",
@@ -1161,7 +1939,7 @@ try:
             admitted_verifier,
         )
         admitted_verifier["_validate_document"](
-            document, experiment, strategy, rooted_snapshots
+            document, experiment, pre_strategy, rooted_snapshots
         )
     except BaseException:
         fail()
@@ -1259,6 +2037,11 @@ CLOSED = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
 )
+DOWNSTREAM_FAILURE_CODE = re.compile(
+    rb"native IMS diagnostic reduction failed "
+    rb"code=(?:imsa_final_observation_invalid|ims_wds_continuity_invalid)"
+    rb"(?= |\n)"
+)
 NAS_PRIMARY_FAILED_CHECK = re.compile(
     rb" failed_check=bootstrap-init-nas-primary(?= |\n)"
 )
@@ -1289,6 +2072,690 @@ POST_NAS_FAILURE_SUFFIX = re.compile(
     rb"response-status-1|response-status-minus-1|tlv-missing|tlv-duplicate|"
     rb"tlv-malformed|enum-invalid) post_nas_attempts=(0|[1-7])\n\Z"
 )
+PRE_WINDOW_FAILURE = re.compile(
+    rb"native IMS diagnostic reduction failed code=imsa_pre_window_invalid "
+    rb"strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
+    rb"slot=(-1|0|[1-9]|[1-5][0-9]|60) "
+    rb"boundary=(entry|slot-start|request-window|slot-end|window-end|post-delay) "
+    rb"reason=(internal-contract|clock|deadline|imsa-drain|unexpected-response|"
+    rb"registration-transport|registration-response|registration-missing|"
+    rb"registration-nonzero|transaction|wds-drain|wds-continuity|observer) "
+    rb"failed_check=(internal-contract|entry-imsa-drain|entry-wds-drain|"
+    rb"entry-wds-continuity|origin-clock|slot-start-clock|slot-start-deadline|"
+    rb"registration-send|registration-response|registration-missing|"
+    rb"registration-nonzero|request-window-rx|request-window-deadline|"
+    rb"slot-end-rx|slot-end-deadline|unexpected-response|transaction|"
+    rb"cutoff-clock|cutoff-wds-drain|cutoff-wds-continuity|post-delay-clock|"
+    rb"post-delay-deadline) pre_window_status=([12]) "
+    rb"slots_completed=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_drain_checkpoints=(0|[1-9]|[1-5][0-9]|6[01]) "
+    rb"ims_wds_drains=([0-2]) "
+    rb"imsa_registration_requests=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_response_successes=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_registration_present=(0|[1-9]|[1-5][0-9]|60) "
+    rb"imsa_registration_nonzero=([01]) "
+    rb"imsa_next_transaction=(0|[1-9]|[1-5][0-9]|6[0-3]) "
+    rb"ims_wds_next_transaction=8"
+    rb"(?: status=(none|connected|unknown|disconnected|suspended|"
+    rb"authenticating|reserved|mixed) reconfiguration=([01]) "
+    rb"wrong_family=([01]) recovered=([01]) current_connected=([01]) "
+    rb"malformed=([01]) drain=([01]) cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|"
+    rb"filter-tft|other) verbose_type=(absent|mip|internal|cm|3gpp|ppp|"
+    rb"ehrpd|ipv6|other) verbose_end=(absent|pdn-inactivity-timer|"
+    rb"mpit-expired|network-initiated|app-preempted|regular-deactivation|"
+    rb"data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|"
+    rb"protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus))?\n\Z"
+)
+DOWNSTREAM_PRE_SUFFIX_FIELD = re.compile(
+    rb" (?:pre_strategy|imsa_pre_window_status|imsa_pre_post_delay|"
+    rb"imsa_pre_slots_completed|imsa_pre_drain_checkpoints|"
+    rb"ims_wds_pre_window_drains|imsa_pre_registration_requests|"
+    rb"imsa_pre_response_successes|imsa_pre_registration_present|"
+    rb"imsa_pre_registration_nonzero|imsa_pre_transaction_delta|"
+    rb"ims_wds_pre_window_transaction_delta|imsa_pre_final_transaction|"
+    rb"legacy_nas_attempts)="
+)
+OBSOLETE_V17_FINAL_FIELD = re.compile(
+    rb" (?:imsa_pre_(?:samples|registration_max)|"
+    rb"pre_(?:samples|no_registration_observed|query_success|"
+    rb"registration_present|registration_zero)|"
+    rb"entry_imsa_transaction_(?:63))="
+)
+OBSOLETE_V17_FINAL_CHECK = re.compile(
+    rb" failed_check=(?:pre-window-(?:registration|query)[a-z0-9-]*|"
+    rb"entry-imsa-transaction-(?!mismatch(?= |\n))[a-z0-9-]+)(?= |\n)"
+)
+DOWNSTREAM_PRE_SUFFIX = re.compile(
+    rb" pre_strategy=(query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) "
+    rb"imsa_pre_window_status=(0|3) imsa_pre_post_delay=([01]) "
+    rb"imsa_pre_slots_completed=(0|60) imsa_pre_drain_checkpoints=(0|61) "
+    rb"ims_wds_pre_window_drains=([02]) "
+    rb"imsa_pre_registration_requests=(0|60) "
+    rb"imsa_pre_response_successes=(0|60) "
+    rb"imsa_pre_registration_present=(0|60) "
+    rb"imsa_pre_registration_nonzero=0 "
+    rb"imsa_pre_transaction_delta=(0|60) "
+    rb"ims_wds_pre_window_transaction_delta=0 "
+    rb"imsa_pre_final_transaction=(0|1|2|3|63) "
+    rb"legacy_nas_attempts=(0|[1-7])\n\Z"
+)
+PRE_NOT_ATTEMPTED_FAILED_CHECKS = {
+    b"bootstrap-init-syshealth", b"bootstrap-init-time-sync",
+    b"bootstrap-init-pdc-primary", b"bootstrap-init-pdc-secondary",
+    b"bootstrap-init-pdc-qms", b"bootstrap-init-voice-global",
+    b"bootstrap-init-voice-secondary", b"bootstrap-init-voice-primary",
+    b"bootstrap-init-imss-primary", b"bootstrap-init-imss-secondary",
+    b"bootstrap-init-imsa", b"bootstrap-init-dfs-watch",
+    b"bootstrap-init-nas-primary", b"bootstrap-init-nas-secondary",
+    b"bootstrap-init-wds-primary", b"bootstrap-init-wds-secondary",
+    b"bootstrap-init-dsd-secondary", b"bootstrap-init-dsd-primary",
+    b"uim-data-plane-dpm", b"uim-data-plane-wda",
+    b"uim-data-plane-ipa", b"uim-data-plane-uim-primary",
+    b"uim-data-plane-uim-query", b"uim-data-plane-provisioning",
+    b"uim-data-plane-dms", b"ims-owner-dfs-imss-rebind",
+    b"ims-owner-dfs-dsd-secondary-rebind", b"ims-owner-dfs-admin-wds",
+    b"ims-owner-dfs-dsd-primary-rebind", b"ims-owner-dfs-dsd-ims",
+    b"ims-owner-dfs-control", b"ims-owner-dfs-wds",
+    b"ims-owner-dfs-link-observer",
+    b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
+    b"ims-owner-dfs-policy", b"post-dfs-settings-link",
+}
+# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — status 0 already
+# proves this producer dependency chain and its unchanged entry state.
+PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS = {
+    b"internal-contract",
+    b"bootstrap-init-dsd-secondary", b"bootstrap-init-dsd-primary",
+    b"uim-data-plane-dpm", b"uim-data-plane-wda",
+    b"uim-data-plane-ipa", b"uim-data-plane-dms",
+    b"ims-owner-dfs-dsd-secondary-rebind", b"ims-owner-dfs-admin-wds",
+    b"ims-owner-dfs-dsd-primary-rebind", b"ims-owner-dfs-dsd-ims",
+    b"ims-owner-dfs-control", b"ims-owner-dfs-wds",
+    b"ims-owner-dfs-qos-invariant", b"ims-owner-dfs-link-observer",
+    b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
+    b"ims-owner-dfs-policy", b"post-dfs-settings-link",
+    b"pre-window-incomplete", b"pre-window-dfs-socket-prepare",
+    b"pre-window-dfs-socket-query", b"entry-imsa-fd",
+    b"entry-ims-wds-fd", b"entry-imsa-transaction-mismatch",
+    b"entry-ims-wds-transaction-not-8", b"entry-observer-unseen",
+    b"entry-observer-transition", b"entry-observer-malformed",
+    b"entry-observer-reconfiguration", b"entry-observer-wrong-family",
+    b"entry-observer-failed", b"entry-observer-not-current",
+}
+PRE_NOT_ATTEMPTED_TRANSACTION_ZERO_CHECKS = {
+    b"bootstrap-init-dsd-secondary", b"bootstrap-init-dsd-primary",
+    b"uim-data-plane-dpm", b"uim-data-plane-wda", b"uim-data-plane-ipa",
+    b"uim-data-plane-dms", b"ims-owner-dfs-dsd-secondary-rebind",
+    b"ims-owner-dfs-admin-wds", b"ims-owner-dfs-dsd-primary-rebind",
+    b"ims-owner-dfs-dsd-ims", b"ims-owner-dfs-control",
+}
+PRE_NOT_ATTEMPTED_TRANSACTION_SEVEN_CHECKS = {
+    b"ims-owner-dfs-link-observer", b"ims-owner-dfs-wds-policy",
+    b"ims-owner-dfs-ipa-filter", b"ims-owner-dfs-policy",
+}
+PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS = {
+    b"bootstrap-init-dfs-watch", b"bootstrap-init-nas-primary",
+    b"bootstrap-init-nas-secondary", b"bootstrap-init-wds-primary",
+    b"bootstrap-init-wds-secondary", b"bootstrap-init-dsd-secondary",
+    b"bootstrap-init-dsd-primary", b"uim-data-plane-dpm",
+    b"uim-data-plane-wda", b"uim-data-plane-ipa",
+    b"uim-data-plane-uim-primary", b"uim-data-plane-uim-query",
+    b"uim-data-plane-provisioning", b"uim-data-plane-dms",
+    b"ims-owner-dfs-imss-rebind", b"ims-owner-dfs-dsd-secondary-rebind",
+    b"ims-owner-dfs-admin-wds", b"ims-owner-dfs-dsd-primary-rebind",
+    b"ims-owner-dfs-dsd-ims", b"ims-owner-dfs-control",
+    b"ims-owner-dfs-wds", b"ims-owner-dfs-link-observer",
+    b"ims-owner-dfs-wds-policy", b"ims-owner-dfs-ipa-filter",
+    b"ims-owner-dfs-policy", b"post-dfs-settings-link",
+}
+FINAL_INVALID_FAILURE = re.compile(
+    rb"native IMS diagnostic reduction failed "
+    rb"code=imsa_final_observation_invalid "
+    rb"strategy=quiet-wds-rx-16x3s "
+    rb"slot=(-1|0|[1-9]|1[0-6]) "
+    rb"boundary=(entry|slot-start|slot-post-subslots|window-end) "
+    rb"reason=(prerequisite|clock|deadline|wds-drain|imsa-drain|transaction) "
+    rb"failed_check=([a-z0-9-]+) final_window_status=1 "
+    rb"slots_completed=(0|[1-9]|1[0-6]) "
+    rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
+    rb"imsa_registration_requests=0 imsa_voice_requests=0 "
+    rb"ims_wds_next_transaction=([0-8]) "
+    rb"final_age_3s_bucket=absent"
+)
+FINAL_CONTINUITY_FAILURE = re.compile(
+    rb"native IMS diagnostic reduction failed "
+    rb"code=ims_wds_continuity_invalid phase=final-observation "
+    rb"attempt=(-1|0|[1-9]|1[0-6]) "
+    rb"boundary=(entry|slot-start|slot-post-subslots|window-end) "
+    rb"status=(none|connected|unknown|disconnected|suspended|"
+    rb"authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|"
+    rb"filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|"
+    rb"network-initiated|app-preempted|regular-deactivation|data-policy|"
+    rb"radio-mobility|resource-interface|filter-tft|auth-profile|protocol|"
+    rb"protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"dfs_policy_success_steps=5 imsa_registration_samples=0 "
+    rb"imsa_registration_max=0 imsa_voice_samples=0 "
+    rb"imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+    rb"dfs_socket_query_batches=0 "
+    rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus) "
+    rb"strategy=quiet-wds-rx-16x3s "
+    rb"slots_completed=(0|[1-9]|1[0-6]) "
+    rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
+    rb"imsa_registration_requests=0 imsa_voice_requests=0 "
+    rb"final_window_status=2\n\Z"
+)
+NONCONNECTED_STATUS_CLASSES = {
+    b"unknown", b"disconnected", b"suspended", b"authenticating",
+    b"reserved", b"mixed",
+}
+
+def cause_shape_reachable(
+        cause_shape, basic_end, verbose_type, verbose_end):
+    verbose_end_by_type = {
+        b"absent": {b"absent"},
+        b"internal": {
+            b"pdn-inactivity-timer", b"mpit-expired", b"network-initiated",
+            b"app-preempted", b"data-policy", b"radio-mobility",
+            b"resource-interface", b"other",
+        },
+        b"3gpp": {
+            b"regular-deactivation", b"filter-tft", b"auth-profile",
+            b"protocol", b"other",
+        },
+        b"mip": {b"other"},
+        b"cm": {
+            b"pdn-inactivity-timer", b"protocol-timeout", b"client-end",
+            b"regular-deactivation", b"explicit-deactivation",
+            b"radio-mobility", b"other",
+        },
+        b"ppp": {b"other"},
+        b"ehrpd": {b"other"},
+        b"ipv6": {b"other"},
+        b"other": {b"other"},
+    }
+    if verbose_end not in verbose_end_by_type.get(verbose_type, set()):
+        return False
+    present = (basic_end != b"absent", verbose_type != b"absent")
+    return {
+        b"none": (False, False), b"basic": (True, False),
+        b"verbose": (False, True), b"both": (True, True),
+    }.get(cause_shape) == present
+
+def final_runtime_failure_valid(
+        slot, boundary, reason, slots_completed, wds_drains):
+    if slot == -1:
+        return (
+            boundary == b"entry" and slots_completed == 0 and
+            ((reason == b"wds-drain" and wds_drains == 0) or
+             (reason == b"clock" and wds_drains == 1))
+        )
+    if 0 <= slot < 16:
+        if slots_completed != slot:
+            return False
+        if boundary == b"slot-start":
+            before = 1 if slot == 0 else 2 * slot
+            if reason == b"clock":
+                return wds_drains == before
+            if reason == b"deadline":
+                return wds_drains in {before, before + (slot != 0)}
+            if reason == b"wds-drain":
+                return slot != 0 and wds_drains == before
+            if reason == b"imsa-drain":
+                return wds_drains == before + (slot != 0)
+            return False
+        if boundary == b"slot-post-subslots":
+            before = 2 * slot + 1
+            if reason == b"deadline":
+                return wds_drains in {before, before + 1}
+            if reason == b"wds-drain":
+                return wds_drains == before
+            if reason == b"imsa-drain":
+                return wds_drains == before + 1
+        return False
+    if slot == 16 and boundary == b"window-end" and slots_completed == 16:
+        if reason == b"deadline":
+            return wds_drains in {32, 33}
+        if reason == b"wds-drain":
+            return wds_drains == 32
+        if reason in {b"imsa-drain", b"transaction"}:
+            return wds_drains == 33
+    return False
+
+def final_invalid_failure_valid(value, pre_status):
+    match = FINAL_INVALID_FAILURE.match(value)
+    if match is None:
+        return False
+    (
+        slot, boundary, reason, failed_check, slots_completed, wds_drains,
+        ims_wds_transaction,
+    ) = match.groups()
+    slot, slots_completed, wds_drains, ims_wds_transaction = map(
+        int, (slot, slots_completed, wds_drains, ims_wds_transaction)
+    )
+    remainder = value[match.end():]
+    if failed_check == b"bootstrap-init-nas-primary":
+        if NAS_PRIMARY_FAILURE_SUFFIX.fullmatch(remainder) is None:
+            return False
+        phase = re.search(
+            rb" nas_primary_failure_phase=([^ ]+)", remainder
+        ).group(1)
+        outcome = re.search(
+            rb" nas_primary_failure_outcome=([^ \n]+)", remainder
+        ).group(1)
+        if (phase == b"bind-open") != (outcome == b"lookup-failed"):
+            return False
+    elif failed_check == b"post-nas-health":
+        if POST_NAS_FAILURE_SUFFIX.fullmatch(remainder) is None:
+            return False
+    elif remainder != b"\n":
+        return False
+    if failed_check != b"none":
+        if pre_status == b"3":
+            if (
+                    failed_check in PRE_NOT_ATTEMPTED_TRANSACTION_ZERO_CHECKS
+                    and ims_wds_transaction != 0):
+                return False
+            if (
+                    failed_check in PRE_NOT_ATTEMPTED_TRANSACTION_SEVEN_CHECKS
+                    and ims_wds_transaction != 7):
+                return False
+            if (
+                    failed_check == b"post-dfs-settings-link" and
+                    ims_wds_transaction not in {7, 8}):
+                return False
+            if (
+                    failed_check == b"ims-owner-dfs-wds" and
+                    ims_wds_transaction == 8):
+                return False
+        allowed = (
+            PRE_NOT_ATTEMPTED_FAILED_CHECKS if pre_status == b"3" else
+            ({
+                *PRE_NOT_ATTEMPTED_FAILED_CHECKS,
+                b"post-general-wds", b"post-nas-health",
+            } - PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS)
+        )
+        return (
+            failed_check in allowed and reason == b"prerequisite" and
+            slot == -1 and boundary == b"entry" and
+            slots_completed == 0 and wds_drains == 0 and
+            (pre_status == b"3" or ims_wds_transaction == 8)
+        )
+    return (
+        pre_status == b"0" and ims_wds_transaction == 8 and
+        final_runtime_failure_valid(
+            slot, boundary, reason, slots_completed, wds_drains
+        )
+    )
+
+def final_continuity_failure_valid(value, pre_status):
+    match = FINAL_CONTINUITY_FAILURE.fullmatch(value)
+    if match is None or pre_status != b"0":
+        return False
+    (
+        attempt, boundary, status, reconfiguration, wrong_family, recovered,
+        current_connected, malformed, drain, cause_shape, basic_end,
+        verbose_type, verbose_end, bearer_age, final_age, slots_completed,
+        wds_drains,
+    ) = match.groups()
+    attempt, slots_completed, wds_drains = map(
+        int, (attempt, slots_completed, wds_drains)
+    )
+    flags = tuple(map(
+        int,
+        (reconfiguration, wrong_family, recovered, current_connected,
+         malformed, drain),
+    ))
+    if boundary == b"entry" and attempt == -1:
+        expected_progress = (0, 0)
+        expected_final_age = b"absent"
+        minimum_bearer_age = 13
+    elif boundary == b"slot-start" and 1 <= attempt < 16:
+        expected_progress = (attempt, 2 * attempt)
+        expected_final_age = str(attempt).encode("ascii")
+        minimum_bearer_age = (68 + 3 * attempt) // 5
+    elif boundary == b"slot-post-subslots" and 0 <= attempt < 16:
+        expected_progress = (attempt, 2 * attempt + 1)
+        expected_final_age = str(attempt).encode("ascii")
+        minimum_bearer_age = (70 + 3 * attempt) // 5
+    elif boundary == b"window-end" and attempt == 16:
+        expected_progress = (16, 32)
+        expected_final_age = b"16plus"
+        minimum_bearer_age = 23
+    else:
+        return False
+    if (slots_completed, wds_drains) != expected_progress:
+        return False
+    if status in NONCONNECTED_STATUS_CLASSES:
+        if bearer_age == b"absent" or final_age != expected_final_age:
+            return False
+        if (
+                bearer_age != b"24plus" and
+                int(bearer_age) < minimum_bearer_age):
+            return False
+    elif status == b"connected":
+        if bearer_age != b"absent" or final_age != b"absent":
+            return False
+    else:
+        return False
+    if not cause_shape_reachable(
+            cause_shape, basic_end, verbose_type, verbose_end):
+        return False
+    if status in NONCONNECTED_STATUS_CLASSES:
+        if flags[3] == 1 and flags[2] != 1:
+            return False
+    elif (
+            flags[3] != 1 or flags[2] != 0 or
+            not any((flags[0], flags[1], flags[4]))):
+        return False
+    return (
+        (status in NONCONNECTED_STATUS_CLASSES or cause_shape == b"none") and
+        (status in NONCONNECTED_STATUS_CLASSES or basic_end == b"absent") and
+        (status in NONCONNECTED_STATUS_CLASSES or verbose_type == b"absent")
+    )
+
+def downstream_failure_base_valid(value, pre_status):
+    if value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "):
+        return final_invalid_failure_valid(value, pre_status)
+    if value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation "):
+        return final_continuity_failure_valid(value, pre_status)
+    return False
+
+
+def downstream_pre_suffix_base(value):
+    match = DOWNSTREAM_PRE_SUFFIX.search(value)
+    if match is None:
+        return None
+    (
+        strategy, status, post_delay, slots, checkpoints, wds_drains,
+        requests, successes, present, transaction_delta, final_transaction,
+        legacy_nas_attempts,
+    ) = match.groups()
+    observed = tuple(
+        map(
+            int,
+            (
+                post_delay, slots, checkpoints, wds_drains, requests,
+                successes, present, transaction_delta, final_transaction,
+            ),
+        )
+    )
+    if status == b"0":
+        expected = (
+            (1, 60, 61, 2, 60, 60, 60, 60, 63)
+            if strategy == b"query-imsa-registration-60x1s"
+            else (1, 60, 61, 2, 0, 0, 0, 0, 3)
+        )
+        if observed != expected:
+            return None
+    elif observed[:8] != (0, 0, 0, 0, 0, 0, 0, 0) or not (
+            0 <= observed[8] <= 3):
+        return None
+    base = value[:match.start()] + b"\n"
+    if DOWNSTREAM_PRE_SUFFIX_FIELD.search(base) is not None:
+        return None
+    legacy_nas_attempts = int(legacy_nas_attempts)
+    failed_check = re.search(rb" failed_check=([a-z0-9-]+)(?= |\n)", base)
+    failed_check = None if failed_check is None else failed_check.group(1)
+    if not downstream_failure_base_valid(base, status):
+        return None
+    if status == b"3":
+        if (
+            not base.startswith(
+                b"native IMS diagnostic reduction failed "
+                b"code=imsa_final_observation_invalid "
+                b"strategy=quiet-wds-rx-16x3s slot=-1 boundary=entry "
+                b"reason=prerequisite "
+            )
+            or failed_check not in PRE_NOT_ATTEMPTED_FAILED_CHECKS
+            or (
+                failed_check in
+                PRE_NOT_ATTEMPTED_IMSA_TRANSACTION_THREE_CHECKS
+                and observed[8] != 3
+            )
+        ):
+            return None
+    elif failed_check in PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS:
+        return None
+    if failed_check == b"post-nas-health":
+        post_attempts = re.search(rb" post_nas_attempts=(0|[1-7])\n\Z", base)
+        if (post_attempts is None or
+                int(post_attempts.group(1)) != legacy_nas_attempts):
+            return None
+    if failed_check == b"uim-data-plane-dms" and legacy_nas_attempts != 0:
+        return None
+    after_health = {
+        b"none",
+        b"entry-imsa-fd", b"entry-ims-wds-fd",
+        b"entry-imsa-transaction-mismatch",
+        b"entry-ims-wds-transaction-not-8", b"entry-observer-unseen",
+        b"entry-observer-transition", b"entry-observer-malformed",
+        b"entry-observer-reconfiguration", b"entry-observer-wrong-family",
+        b"entry-observer-failed", b"entry-observer-not-current",
+    }
+    if (failed_check in after_health or base.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation ")) and (
+            legacy_nas_attempts == 0):
+        return None
+    return base
+
+def pre_window_failure_valid(match):
+    if match is None:
+        return False
+    (
+        strategy, slot, boundary, reason, failed_check, status,
+        completed, checkpoints, wds_drains, requests, successes, present,
+        nonzero, transaction, *wds_projection,
+    ) = match.groups()
+    slot, status, completed, checkpoints, wds_drains = map(
+        int, (slot, status, completed, checkpoints, wds_drains)
+    )
+    requests, successes, present, nonzero, transaction = map(
+        int, (requests, successes, present, nonzero, transaction)
+    )
+    expected_reason = {
+        b"internal-contract": b"internal-contract",
+        b"entry-imsa-drain": b"imsa-drain",
+        b"entry-wds-drain": b"wds-drain",
+        b"entry-wds-continuity": b"wds-continuity",
+        b"origin-clock": b"clock",
+        b"slot-start-clock": b"clock",
+        b"slot-start-deadline": b"deadline",
+        b"registration-send": b"registration-transport",
+        b"registration-response": b"registration-response",
+        b"registration-missing": b"registration-missing",
+        b"registration-nonzero": b"registration-nonzero",
+        b"request-window-rx": b"imsa-drain",
+        b"request-window-deadline": b"deadline",
+        b"slot-end-rx": b"imsa-drain",
+        b"slot-end-deadline": b"deadline",
+        b"unexpected-response": b"unexpected-response",
+        b"transaction": b"transaction",
+        b"cutoff-clock": b"clock",
+        b"cutoff-wds-drain": b"wds-drain",
+        b"cutoff-wds-continuity": b"wds-continuity",
+        b"post-delay-clock": b"clock",
+        b"post-delay-deadline": b"deadline",
+    }
+    if reason != expected_reason[failed_check]:
+        return False
+    if (reason == b"wds-continuity") != (status == 2):
+        return False
+    wds_failed_checks = {
+        b"entry-wds-drain", b"entry-wds-continuity",
+        b"cutoff-wds-drain", b"cutoff-wds-continuity",
+    }
+    if (failed_check in wds_failed_checks) != (wds_projection[0] is not None):
+        return False
+    if wds_projection[0] is not None:
+        (
+            wds_status, reconfiguration, wrong_family, recovered,
+            current_connected, malformed, drain, cause_shape, basic_end,
+            verbose_type, verbose_end, bearer_age,
+        ) = wds_projection
+        flags = tuple(map(
+            int,
+            (
+                reconfiguration, wrong_family, recovered, current_connected,
+                malformed, drain,
+            ),
+        ))
+        reconfiguration, wrong_family, recovered, current_connected, malformed, drain = flags
+        verbose_end_by_type = {
+            b"absent": {b"absent"},
+            b"internal": {
+                b"pdn-inactivity-timer", b"mpit-expired",
+                b"network-initiated", b"app-preempted", b"data-policy",
+                b"radio-mobility", b"resource-interface", b"other",
+            },
+            b"3gpp": {
+                b"regular-deactivation", b"filter-tft", b"auth-profile",
+                b"protocol", b"other",
+            },
+            b"mip": {b"other"},
+            b"cm": {
+                b"pdn-inactivity-timer", b"protocol-timeout", b"client-end",
+                b"regular-deactivation", b"explicit-deactivation",
+                b"radio-mobility", b"other",
+            },
+            b"ppp": {b"other"},
+            b"ehrpd": {b"other"},
+            b"ipv6": {b"other"},
+            b"other": {b"other"},
+        }
+        basic_present = basic_end != b"absent"
+        verbose_present = verbose_type != b"absent"
+        cause_reachable = (
+            verbose_end in verbose_end_by_type[verbose_type]
+            and {
+                b"none": (False, False), b"basic": (True, False),
+                b"verbose": (False, True), b"both": (True, True),
+            }[cause_shape] == (basic_present, verbose_present)
+        )
+        nonconnected = wds_status in {
+            b"unknown", b"disconnected", b"suspended", b"authenticating",
+            b"reserved", b"mixed",
+        }
+        if (
+                failed_check == b"cutoff-wds-continuity" and nonconnected and
+                (bearer_age == b"absent" or (
+                    bearer_age != b"24plus" and int(bearer_age) < 12))):
+            return False
+        cause_state_reachable = cause_reachable and (
+            (nonconnected and bearer_age != b"absent")
+            or (
+                not nonconnected and cause_shape == b"none"
+                and bearer_age == b"absent"
+            )
+        )
+        state_reachable = (
+            wds_status != b"none"
+            and not (wds_status == b"connected" and current_connected != 1)
+            and not (wds_status == b"connected" and recovered != 0)
+            and not (nonconnected and current_connected == 1 and recovered != 1)
+            and cause_state_reachable
+        )
+        semantic = (
+            bool(reconfiguration or wrong_family or malformed)
+            if wds_status == b"connected"
+            else malformed == 1 if wds_status == b"none" else nonconnected
+        )
+        drain_failure = drain == 1 and not semantic
+        expected_semantic = failed_check.endswith(b"-continuity")
+        if (
+            not state_reachable
+            or expected_semantic != semantic
+            or (not expected_semantic and not drain_failure)
+        ):
+            return False
+    query = strategy == b"query-imsa-registration-60x1s"
+    progress = (
+        completed, checkpoints, wds_drains, requests, successes, present,
+        nonzero, transaction,
+    )
+    def base(slots, drains=1):
+        count = slots if query else 0
+        return (
+            slots, slots + 1, drains, count, count, count, 0,
+            3 + slots if query else 3,
+        )
+    zero = (0, 0, 0, 0, 0, 0, 0, 3)
+    entry_wds = (0, 1, 0, 0, 0, 0, 0, 3)
+    if failed_check == b"internal-contract":
+        return (
+            slot == -1 and boundary == b"entry" and
+            progress[:7] == zero[:7] and 0 <= transaction <= 3
+        )
+    if failed_check == b"entry-imsa-drain":
+        return slot == -1 and boundary == b"entry" and progress == zero
+    if failed_check in {b"entry-wds-drain", b"entry-wds-continuity"}:
+        return slot == -1 and boundary == b"entry" and progress == entry_wds
+    if failed_check == b"origin-clock":
+        return slot == -1 and boundary == b"entry" and progress == base(0)
+    full = base(60)
+    if failed_check in {
+        b"cutoff-clock", b"cutoff-wds-drain", b"cutoff-wds-continuity",
+    }:
+        return slot == 60 and boundary == b"window-end" and progress == full
+    if failed_check in {b"post-delay-clock", b"post-delay-deadline"}:
+        return slot == 60 and boundary == b"post-delay" and progress == base(60, 2)
+    if failed_check == b"transaction" and slot == 60:
+        return boundary == b"window-end" and progress == full
+    if slot != completed or not 0 <= completed < 60:
+        return False
+    current = base(completed)
+    if query:
+        sent = (
+            completed, completed + 1, 1, completed + 1, completed,
+            completed, 0, completed + 4,
+        )
+        missing = (
+            completed, completed + 1, 1, completed + 1, completed + 1,
+            completed, 0, completed + 4,
+        )
+        valid = (
+            completed, completed + 1, 1, completed + 1, completed + 1,
+            completed + 1, 0, completed + 4,
+        )
+        nonzero_progress = (*valid[:6], 1, valid[7])
+    else:
+        sent = missing = valid = nonzero_progress = None
+    if failed_check in {b"slot-start-clock", b"slot-start-deadline"}:
+        return boundary == b"slot-start" and progress == current
+    if failed_check == b"registration-send":
+        return query and boundary == b"slot-start" and progress == current
+    if failed_check == b"registration-response":
+        return query and boundary == b"request-window" and progress == sent
+    if failed_check == b"registration-missing":
+        return query and boundary == b"request-window" and progress == missing
+    if failed_check == b"registration-nonzero":
+        return query and boundary == b"request-window" and progress == nonzero_progress
+    allowed = {sent, valid} if query else {current}
+    if failed_check in {b"request-window-rx", b"request-window-deadline"}:
+        return boundary == b"request-window" and progress in allowed
+    if failed_check in {b"slot-end-rx", b"slot-end-deadline"}:
+        return boundary == b"slot-end" and progress == (valid if query else current)
+    if failed_check == b"unexpected-response":
+        return boundary in {b"request-window", b"slot-end"} and progress in allowed
+    if failed_check == b"transaction":
+        return (
+            boundary == b"slot-start" and progress == current
+        ) or (
+            query and boundary == b"request-window" and progress == sent
+        )
+    return False
 
 def post_nas_failure_valid(match):
     if match is None:
@@ -1309,6 +2776,40 @@ def post_nas_failure_valid(match):
 
 def closed_reducer_status(value):
     if CLOSED.fullmatch(value) is None:
+        return False
+    if (OBSOLETE_V17_FINAL_FIELD.search(value) is not None or
+            OBSOLETE_V17_FINAL_CHECK.search(value) is not None):
+        return False
+    if b"code=imsa_pre_window_invalid" in value:
+        return pre_window_failure_valid(PRE_WINDOW_FAILURE.fullmatch(value))
+    if b"code=imsa_pre_window_shape" in value:
+        return value == (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_shape\n"
+        )
+    if b"code=imsa_pre_window_order" in value:
+        return value == (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_pre_window_order\n"
+        )
+    downstream = (
+        value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "
+        )
+        or value.startswith(
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_continuity_invalid phase=final-observation "
+        )
+    )
+    downstream_code = DOWNSTREAM_FAILURE_CODE.match(value) is not None
+    if downstream:
+        value = downstream_pre_suffix_base(value)
+        if value is None:
+            return False
+    elif downstream_code:
+        return False
+    elif DOWNSTREAM_PRE_SUFFIX_FIELD.search(value) is not None:
         return False
     if OLD_POST_NAS_FAILED_CHECK.search(value) is not None:
         return False
@@ -1460,10 +2961,14 @@ expected = (
     "ims_owner_immediate_settings_transaction", "dfs_policy_success_steps",
     "ims_owner_post_dfs_settings_success",
     "ims_owner_post_dfs_settings_transaction",
-    "imsa_pre_samples", "imsa_pre_registration_max",
-    "imsa_registration_samples", "imsa_registration_max",
-    "imsa_voice_samples", "imsa_voice_available_wwan_samples",
-    "imsa_query_failures",
+    "imsa_pre_query_strategy", "imsa_pre_quiet_strategy",
+    "imsa_pre_entry", "imsa_pre_slot_records", "imsa_pre_terminal",
+    "imsa_pre_window_status", "imsa_pre_post_delay",
+    "imsa_pre_slots_completed", "imsa_pre_drain_checkpoints",
+    "ims_wds_pre_window_drains", "imsa_pre_registration_requests",
+    "imsa_pre_response_successes", "imsa_pre_registration_present",
+    "imsa_pre_registration_nonzero", "imsa_pre_transaction_delta",
+    "ims_wds_pre_window_transaction_delta", "imsa_pre_final_transaction",
     "imsa_final_paired_strategy", "imsa_final_quiet_strategy",
     "imsa_final_entry", "imsa_final_slot_start_records",
     "imsa_final_slot_post_records", "imsa_final_slots_completed",
@@ -1473,12 +2978,11 @@ expected = (
     "imsa_final_transaction_delta", "imsa_final_terminal",
     "dfs_socket_query_batches", "voice_dial_records",
     "voice_dial_disabled_records", "dsd_initial_success",
-    "ims_upstream_chain_success", "imsa_pre_gate_success",
-    "dfs_socket_path_success",
+    "ims_upstream_chain_success",
     "diagnostic_call_path_disabled", "qmi_call_done",
     "legacy_nas_terminal", "nas_serving_observation_success",
-    "nas_legacy_registration_one", "qmi_cellular_done", "payload_done",
-    "payload_fail_fast",
+    "legacy_nas_attempts", "nas_legacy_registration_one",
+    "qmi_cellular_done", "payload_done", "payload_fail_fast",
 )
 try:
     raw = open(sys.argv[1], "rb").read()
@@ -1563,11 +3067,11 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 [ "$EXPECTED_EXPERIMENT" = \
-    "ims-owner-passive-connected-sole-post-dfs-settings-read-only" ] ||
+    "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only" ] ||
     die "EXPECTED_EXPERIMENT is invalid"
-case "$EXPECTED_STRATEGY" in
-    paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
-    *) die "EXPECTED_STRATEGY is invalid" ;;
+case "$EXPECTED_PRE_STRATEGY" in
+    query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) ;;
+    *) die "EXPECTED_PRE_STRATEGY is invalid" ;;
 esac
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
@@ -1616,12 +3120,26 @@ ADMITTED_RUNNER_SHA256="${BASH_REMATCH[1]}"
 ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
-grep -Fqx "ims_final_observation_strategy=$EXPECTED_STRATEGY" \
+grep -Fqx "pre_strategy=$EXPECTED_PRE_STRATEGY" \
         "$BUILD_IDENTITY" ||
-    die "build identity does not match the selected strategy"
+    die "build identity does not match the selected pre-window strategy"
 for identity_contract in \
+        "target=diagnostic-none" \
+        "imsa_pre_window_strategy=$EXPECTED_PRE_STRATEGY" \
+        "imsa_pre_window_schedule=absolute-monotonic-v1" \
+        "imsa_pre_window_imsa_drain_checkpoints=61" \
+        "imsa_pre_window_imsa_entry_drain_indication_cap=64" \
+        "imsa_pre_window_imsa_indication_cap_per_slot=64" \
+        "ims_wds_pre_window_drain_count=2" \
+        "ims_wds_pre_window_entry_required_clean=1" \
+        "ims_wds_pre_window_event_time=host-boundary-only" \
+        "ims_wds_pre_window_observation=clean-entry-and-cutoff-rx-only-v1" \
+        "imsa_pre_window_endpoint_pump=continues-after-response-v1" \
+        "imsa_pre_window_status_contract=complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1" \
+        "imsa_pre_window_failure_reachability=upstream-no-pre-status3-attempted-invalid-terminal-v1" \
+        "post_pre_delay_deadline_offset_ms=68000" \
+        "ims_final_observation_strategy=quiet-wds-rx-16x3s" \
         "ims_final_observation_prerequisite_classifier=first-failing-v1" \
-        "imsa_pre_window_contract=60-valid-present-max0-v1" \
         "cellular_ui_publication=disabled-diagnostic" \
         "legacy_nas_health_contract=terminal-serving-qmi-success-single-known-state-v1" \
         "legacy_nas_registration_role=informational-closed-boolean-v1" \
@@ -1631,6 +3149,7 @@ for identity_contract in \
         "legacy_nas_aux_queries_per_attempt=3" \
         "legacy_nas_auto_register_max_requests=1" \
         "legacy_nas_split_qmi_wire_delta=0" \
+        "legacy_nas_attempts_output_contract=terminal-attempt-count-1-through-7-v1" \
         "pdc_qms_contract=bootstrap-vs-call-admission-v1" \
         "runner_child_status_contract=closed-reducer-primary-v2"; do
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
@@ -1704,7 +3223,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     die "N-CLEAR stock kernel differs from its external admission"
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-launch-v4"
+    echo "schema=nclear-rung17b-ims-diagnostic-launch-v5"
     echo "timestamp_utc=$STAMP"
     echo "serial=$SERIAL"
     echo "usb_port=$USB_PORT"
@@ -1713,7 +3232,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     echo "build=$BUILD"
     echo "slot=$SLOT_SUFFIX"
     echo "experiment=$EXPECTED_EXPERIMENT"
-    echo "strategy=$EXPECTED_STRATEGY"
+    echo "pre_strategy=$EXPECTED_PRE_STRATEGY"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "image_stat=$image_stat_before"
@@ -1722,6 +3241,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     echo "reducer_sha256=$reducer_sha"
     echo "stock_kernel_sha256=$stock_kernel_sha"
     echo "call_action=compile-time-disabled"
+    echo "target=diagnostic-none"
     echo "target_credit=none"
     echo "restore_required=true"
 } >"$EVIDENCE_ROOT/launch-receipt.txt"
@@ -1756,7 +3276,7 @@ DEFERRED_CHILD_SIGNAL=0
 trap 'defer_child_signal 130' INT
 trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
-    "$EXPECTED_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
+    "$EXPECTED_PRE_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -1829,7 +3349,6 @@ validate_summary || die "privacy-filtered summary schema changed"
 [ "$(summary_value dfs_policy_success_steps)" = 5 ] || die "DFS policy prefix was incomplete"
 [ "$(summary_value dsd_initial_success)" = 1 ] || die "dual DSD initialization was not proved"
 [ "$(summary_value ims_upstream_chain_success)" = 1 ] || die "DSD/rebind/IMS policy chain was not proved"
-[ "$(summary_value imsa_query_failures)" = 0 ] || die "an IMSA query failed"
 [ "$(summary_value voice_dial_records)" = 0 ] || die "a forbidden dial record was observed"
 [ "$(summary_value diagnostic_call_path_disabled)" = 1 ] || die "diagnostic call path status changed"
 [ "$(summary_value qmi_call_done)" = 1 ] || die "native IMS bootstrap summary is absent"
@@ -1839,6 +3358,7 @@ validate_summary || die "privacy-filtered summary schema changed"
 
 legacy_nas_terminal="$(summary_value legacy_nas_terminal)"
 nas_serving_observation_success="$(summary_value nas_serving_observation_success)"
+legacy_nas_attempts="$(summary_value legacy_nas_attempts)"
 nas_legacy_registration_one="$(summary_value nas_legacy_registration_one)"
 [ "$legacy_nas_terminal:$nas_serving_observation_success" = "1:1" ] ||
     die "legacy NAS terminal health was not proved exactly once"
@@ -1847,6 +3367,8 @@ case "$nas_legacy_registration_one" in
     1) nas_legacy_registration_boolean=true ;;
     *) die "legacy NAS registration is outside its closed boolean domain" ;;
 esac
+[ "$legacy_nas_attempts" -ge 1 ] && [ "$legacy_nas_attempts" -le 7 ] ||
+    die "legacy NAS attempts are outside the admitted output domain"
 
 settings_count="$(summary_value wds_policy_settings_success)"
 post_dfs_settings_count="$(summary_value ims_owner_post_dfs_settings_success)"
@@ -1855,21 +3377,40 @@ connected_indication_count="$(summary_value ims_owner_connected_indication_succe
 immediate_settings_transaction="$(summary_value ims_owner_immediate_settings_transaction)"
 post_dfs_settings_transaction="$(summary_value ims_owner_post_dfs_settings_transaction)"
 case "$EXPECTED_EXPERIMENT:$settings_count:$post_dfs_settings_count:$status_request_count:$connected_indication_count:$immediate_settings_transaction:$post_dfs_settings_transaction" in
-    ims-owner-passive-connected-sole-post-dfs-settings-read-only:0:1:0:1:0:7) ;;
+    ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only:0:1:0:1:0:7) ;;
     *) die "observed IMS-owner transaction schedule does not match the admitted experiment" ;;
 esac
-pre_samples="$(summary_value imsa_pre_samples)"
-registration_samples="$(summary_value imsa_registration_samples)"
-voice_query_samples="$(summary_value imsa_voice_samples)"
-voice_samples="$(summary_value imsa_voice_available_wwan_samples)"
-pre_gate="$(summary_value imsa_pre_gate_success)"
-dfs_socket="$(summary_value dfs_socket_path_success)"
-registration_max="$(summary_value imsa_registration_max)"
-pre_registration_max="$(summary_value imsa_pre_registration_max)"
+pre_query_strategy="$(summary_value imsa_pre_query_strategy)"
+pre_quiet_strategy="$(summary_value imsa_pre_quiet_strategy)"
+pre_entry="$(summary_value imsa_pre_entry)"
+pre_slot_records="$(summary_value imsa_pre_slot_records)"
+pre_terminal="$(summary_value imsa_pre_terminal)"
+pre_window_status="$(summary_value imsa_pre_window_status)"
+pre_post_delay="$(summary_value imsa_pre_post_delay)"
+pre_slots_completed="$(summary_value imsa_pre_slots_completed)"
+pre_drain_checkpoints="$(summary_value imsa_pre_drain_checkpoints)"
+pre_wds_drains="$(summary_value ims_wds_pre_window_drains)"
+pre_registration_requests="$(summary_value imsa_pre_registration_requests)"
+pre_response_successes="$(summary_value imsa_pre_response_successes)"
+pre_registration_present="$(summary_value imsa_pre_registration_present)"
+pre_registration_nonzero="$(summary_value imsa_pre_registration_nonzero)"
+pre_transaction_delta="$(summary_value imsa_pre_transaction_delta)"
+pre_wds_transaction_delta="$(summary_value ims_wds_pre_window_transaction_delta)"
+pre_final_transaction="$(summary_value imsa_pre_final_transaction)"
 dfs_batches="$(summary_value dfs_socket_query_batches)"
-[ "$pre_samples:$pre_registration_max:$pre_gate:$dfs_socket:$dfs_batches" = \
-        "60:0:0:0:0" ] ||
-    die "common pre-window IMSA/DFS boundary is not exact"
+[ "$pre_entry:$pre_slot_records:$pre_terminal:$pre_window_status:$pre_post_delay:$pre_slots_completed:$pre_drain_checkpoints:$pre_wds_drains:$pre_registration_nonzero:$pre_wds_transaction_delta:$dfs_batches" = \
+        "1:60:1:0:1:60:61:2:0:0:0" ] ||
+    die "common absolute pre-window IMSA/WDS boundary is not exact"
+
+case "$EXPECTED_PRE_STRATEGY:$pre_query_strategy:$pre_quiet_strategy:$pre_registration_requests:$pre_response_successes:$pre_registration_present:$pre_transaction_delta:$pre_final_transaction" in
+    query-imsa-registration-60x1s:1:0:60:60:60:60:63)
+        result="query-package-complete"
+        ;;
+    quiet-imsa-rx-60x1s:0:1:0:0:0:0:3)
+        result="quiet-control-complete"
+        ;;
+    *) die "pre-window strategy result does not match admission" ;;
+esac
 
 paired_strategy="$(summary_value imsa_final_paired_strategy)"
 quiet_strategy="$(summary_value imsa_final_quiet_strategy)"
@@ -1889,25 +3430,9 @@ final_terminal="$(summary_value imsa_final_terminal)"
         "1:16:16:16:33:0:1" ] ||
     die "fixed final-observation window is incomplete"
 
-case "$EXPECTED_STRATEGY:$paired_strategy:$quiet_strategy:$final_registration_requests:$final_voice_requests:$final_completion_code:$final_transaction_delta:$registration_samples:$voice_query_samples" in
-    paired-imsa-16x3s:1:0:16:16:3:32:16:16)
-        [ "$final_ready_samples" -le 16 ] ||
-            die "paired final readiness count overflowed"
-        if [ "$final_ready_samples" -gt 0 ]; then
-            [ "$registration_max" = 2 ] && [ "$voice_samples" -ge 1 ] ||
-                die "paired readiness lacks registered available-WWAN evidence"
-            result="ready-observed"
-        else
-            result="ready-not-observed"
-        fi
-        ;;
-    quiet-wds-rx-16x3s:0:1:0:0:4:0:0:0)
-        [ "$final_ready_samples:$registration_max:$voice_samples" = "0:0:0" ] ||
-            die "quiet final window contains IMSA-derived evidence"
-        result="imsa-not-observed"
-        ;;
-    *) die "final-observation strategy result does not match admission" ;;
-esac
+[ "$paired_strategy:$quiet_strategy:$final_registration_requests:$final_voice_requests:$final_ready_samples:$final_completion_code:$final_transaction_delta" = \
+        "0:1:0:0:0:4:0" ] ||
+    die "common quiet final-observation result does not match admission"
 
 # This is the last device observation before committing a success result.
 # Cleanup repeats the proof on every pre-commit failure, but no failure
@@ -1919,30 +3444,47 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v7"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v8"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
-    echo "strategy=$EXPECTED_STRATEGY"
+    echo "pre_strategy=$EXPECTED_PRE_STRATEGY"
     echo "call_placed=false"
     echo "credit=false"
+    echo "target=diagnostic-none"
+    echo "causal_target=sixty-empty-imsa-registration-query-package-v1"
+    echo "causal_projection=whole-request-response-pump-package-v1"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "build_identity_sha256=$build_identity_sha"
     echo "runner_sha256=$runner_sha"
     echo "reducer_sha256=$reducer_sha"
     echo "nas_legacy_registration_one=$nas_legacy_registration_boolean"
+    echo "legacy_nas_attempts=$legacy_nas_attempts"
     echo "wds_policy_settings_success=$settings_count"
     echo "ims_owner_connection_status_request_success=$status_request_count"
     echo "ims_owner_connected_indication_success=$connected_indication_count"
     echo "ims_owner_immediate_settings_transaction=$immediate_settings_transaction"
     echo "ims_owner_post_dfs_settings_success=$post_dfs_settings_count"
     echo "ims_owner_post_dfs_settings_transaction=$post_dfs_settings_transaction"
-    echo "imsa_pre_samples=$pre_samples"
-    echo "imsa_registration_samples=$registration_samples"
-    echo "imsa_voice_samples=$voice_query_samples"
-    echo "imsa_voice_available_wwan_samples=$voice_samples"
-    echo "imsa_pre_registration_max=$pre_registration_max"
-    echo "imsa_registration_max=$registration_max"
+    echo "imsa_pre_query_strategy=$pre_query_strategy"
+    echo "imsa_pre_quiet_strategy=$pre_quiet_strategy"
+    echo "imsa_pre_entry=$pre_entry"
+    echo "imsa_pre_slot_records=$pre_slot_records"
+    echo "imsa_pre_terminal=$pre_terminal"
+    echo "imsa_pre_window_status=$pre_window_status"
+    echo "imsa_pre_post_delay=$pre_post_delay"
+    echo "imsa_pre_slots_completed=$pre_slots_completed"
+    echo "imsa_pre_drain_checkpoints=$pre_drain_checkpoints"
+    echo "ims_wds_pre_window_drains=$pre_wds_drains"
+    echo "imsa_pre_registration_requests=$pre_registration_requests"
+    echo "imsa_pre_response_successes=$pre_response_successes"
+    echo "imsa_pre_registration_present=$pre_registration_present"
+    echo "imsa_pre_registration_nonzero=$pre_registration_nonzero"
+    echo "imsa_pre_transaction_delta=$pre_transaction_delta"
+    echo "ims_wds_pre_window_transaction_delta=$pre_wds_transaction_delta"
+    echo "imsa_pre_final_transaction=$pre_final_transaction"
+    echo "imsa_final_paired_strategy=$paired_strategy"
+    echo "imsa_final_quiet_strategy=$quiet_strategy"
     echo "imsa_final_entry=$final_entry"
     echo "imsa_final_slot_start_records=$final_slot_starts"
     echo "imsa_final_slot_post_records=$final_slot_posts"
@@ -1954,6 +3496,7 @@ trap '' INT TERM HUP
     echo "imsa_final_window_status=$final_window_status"
     echo "imsa_final_completion_code=$final_completion_code"
     echo "imsa_final_transaction_delta=$final_transaction_delta"
+    echo "imsa_final_terminal=$final_terminal"
     echo "ims_summary_sha256=$(sha256_file "$summary")"
     echo "stock_restored=true"
 } >"$EVIDENCE_ROOT/result.txt"

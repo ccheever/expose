@@ -90,6 +90,21 @@
         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW)
 #error "the quiet IMSA arm requires the common fixed-window implementation"
 #endif
+#if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW)
+#error "a fixed pre-window strategy requires the no-dial fixed diagnostic"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)
+#error "the pre-window query and quiet strategies are mutually exclusive"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW) && \
+        (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET) || \
+         (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) && \
+          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)))
+#error "v17 requires exactly one pre-window strategy and the quiet final window"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -1013,6 +1028,7 @@ static int qmi_request(struct qmi_client *client, uint16_t message_id,
 }
 
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
 static int qmi_send_request_nowait(struct qmi_client *client,
         uint16_t message_id, const uint8_t *tlvs, size_t tlv_length) {
     uint8_t request[2048];
@@ -1043,6 +1059,56 @@ static int qmi_send_request_nowait(struct qmi_client *client,
         if (sent >= 0) errno = EIO;
         return -1;
     }
+}
+#endif
+#endif
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
+/* Unlike the legacy DFS reply helper, a failed pre-window datagram must not
+ * consume a transaction or acquire request credit.  The caller can therefore
+ * project every invalid prefix without guessing whether a failed send changed
+ * the modem-visible sequence.
+ * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — the query arm is
+ * exactly transactions 3..62 and the receive-only arm remains at 3. */
+static int qmi_send_request_hardened_nowait(struct qmi_client *client,
+        uint16_t message_id, const uint8_t *tlvs, size_t tlv_length,
+        uint16_t *sent_transaction) {
+    uint8_t request[2048];
+    struct qmi_header *header = (struct qmi_header *)request;
+    struct sockaddr_qrtr remote;
+    size_t request_length = sizeof(*header) + tlv_length;
+    uint16_t transaction;
+    ssize_t sent;
+
+    if (client == NULL || client->fd < 0 || sent_transaction == NULL ||
+            (tlvs == NULL && tlv_length != 0u) ||
+            request_length < sizeof(*header) ||
+            request_length > sizeof(request) || client->transaction == 0u) {
+        errno = EINVAL;
+        return -1;
+    }
+    transaction = client->transaction;
+    memset(header, 0, sizeof(*header));
+    header->type = 0;
+    put_le16(&header->transaction, transaction);
+    put_le16(&header->message, message_id);
+    put_le16(&header->length, (uint16_t)tlv_length);
+    if (tlv_length != 0u)
+        memcpy(request + sizeof(*header), tlvs, tlv_length);
+    memset(&remote, 0, sizeof(remote));
+    remote.sq_family = AF_QIPCRTR;
+    remote.sq_node = client->node;
+    remote.sq_port = client->port;
+    sent = sendto(client->fd, request, request_length, MSG_DONTWAIT,
+        (struct sockaddr *)&remote, sizeof(remote));
+    if (!expose_qmi_imsa_pre_window_datagram_complete(request_length,
+            (ptrdiff_t)sent)) {
+        if (sent >= 0) errno = EIO;
+        return -1;
+    }
+    client->transaction++;
+    *sent_transaction = transaction;
+    return 0;
 }
 #endif
 
@@ -2369,6 +2435,8 @@ static int bootstrap_voice(struct qmi_client *client,
 }
 
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+#if !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW) || \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET)
 static int parse_imsa_u32_tlv(const uint8_t *message, size_t length,
         uint8_t wanted_type, uint32_t *value) {
     size_t offset = sizeof(struct qmi_header);
@@ -2387,6 +2455,7 @@ static int parse_imsa_u32_tlv(const uint8_t *message, size_t length,
     }
     return -1;
 }
+#endif
 
 static int bind_imss(struct qmi_client *client, uint32_t binding,
         const char *domain) {
@@ -2509,6 +2578,7 @@ static int prepare_dfs_watch(struct qmi_client *client) {
         indications, sizeof(indications));
 }
 
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
 static int dfs_query_tag(const uint8_t *indication, size_t length,
         uint8_t tag[2], uint8_t *query_items) {
     size_t offset = sizeof(struct qmi_header);
@@ -2606,6 +2676,7 @@ static int handle_dfs_socket_queries(struct qmi_client *client) {
     printf("dfs_socket_queries result=max-batches batches=%u\n", query);
     return 0;
 }
+#endif
 
 static int bootstrap_imsa(struct qmi_client *client) {
     uint8_t request[16];
@@ -2733,6 +2804,7 @@ static int query_imsa_voice_ready(struct qmi_client *client,
 }
 #endif
 
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
 #ifndef EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
 #define EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS 60
@@ -2819,6 +2891,7 @@ static int wait_imsa_registration_started(struct qmi_client *client,
     puts("imsa_pre_sockets result=timeout registration_required=1-or-2");
     return 1;
 }
+#endif
 
 #ifndef EXPOSE_RUNG17B_CALL_HOLD_SECONDS
 #define EXPOSE_RUNG17B_CALL_HOLD_SECONDS 30
@@ -7885,6 +7958,667 @@ static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
 }
 
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+enum imsa_pre_receive_result {
+    IMSA_PRE_RECEIVE_CONSUMED = 0,
+    IMSA_PRE_RECEIVE_EMPTY,
+    IMSA_PRE_RECEIVE_RX,
+    IMSA_PRE_RECEIVE_UNEXPECTED_RESPONSE,
+    IMSA_PRE_RECEIVE_REGISTRATION_RESPONSE,
+    IMSA_PRE_RECEIVE_REGISTRATION_MISSING,
+    IMSA_PRE_RECEIVE_REGISTRATION_NONZERO,
+    IMSA_PRE_RECEIVE_LATE_RESPONSE,
+};
+
+struct imsa_pre_slot_observation {
+    unsigned int indications;
+    unsigned int response_seen;
+    unsigned int response_success;
+    unsigned int registration_present;
+    unsigned int registration_zero;
+};
+
+static int64_t imsa_pre_deadline(int64_t origin_ms, uint32_t offset_ms) {
+    if (origin_ms < 0 ||
+            origin_ms > INT64_MAX - (int64_t)offset_ms) {
+        errno = EINVAL;
+        return -1;
+    }
+    return origin_ms + (int64_t)offset_ms;
+}
+
+static int wait_until_imsa_pre_deadline(int64_t deadline_ms) {
+    struct timespec deadline;
+    int64_t now;
+    int wait_result;
+
+    if (deadline_ms < 0 || deadline_ms > INT64_MAX -
+            (int64_t)EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS) {
+        errno = EINVAL;
+        return -1;
+    }
+    now = monotonic_milliseconds();
+    if (now < 0) return -1;
+    if (now > deadline_ms +
+            (int64_t)EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    deadline.tv_sec = (time_t)(deadline_ms / 1000);
+    deadline.tv_nsec = (long)(deadline_ms % 1000) * 1000000L;
+    while (now < deadline_ms) {
+        wait_result = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+            &deadline, NULL);
+        if (wait_result == EINTR) {
+            if (qmi_stop_requested) {
+                errno = ECANCELED;
+                return -1;
+            }
+            now = monotonic_milliseconds();
+            if (now < 0) return -1;
+            continue;
+        }
+        if (wait_result != 0) {
+            errno = wait_result;
+            return -1;
+        }
+        now = monotonic_milliseconds();
+        if (now < 0) return -1;
+    }
+    if (now > deadline_ms +
+            (int64_t)EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    return 0;
+}
+
+static enum imsa_pre_receive_result consume_imsa_pre_packet_nowait(
+        struct qmi_client *client,
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        uint16_t expected_transaction, int64_t response_deadline_ms,
+        struct imsa_pre_slot_observation *slot) {
+    uint8_t packet[8192];
+    struct sockaddr_qrtr sender;
+    socklen_t sender_length = sizeof(sender);
+    struct qmi_header *header;
+    enum expose_qmi_imsa_pre_window_response_result response_result;
+    int64_t observed_ms;
+    ssize_t length;
+
+    if (client == NULL || client->fd < 0 || slot == NULL ||
+            expose_qmi_imsa_pre_window_strategy_name(strategy) == NULL) {
+        errno = EINVAL;
+        return IMSA_PRE_RECEIVE_RX;
+    }
+    for (;;) {
+        enum expose_qmi_imsa_pre_window_receive_errno_result error_result;
+
+        memset(&sender, 0, sizeof(sender));
+        sender_length = sizeof(sender);
+        length = recvfrom(client->fd, packet, sizeof(packet),
+            MSG_DONTWAIT | MSG_TRUNC, (struct sockaddr *)&sender,
+            &sender_length);
+        if (length >= 0) break;
+        error_result = expose_qmi_imsa_pre_window_receive_errno(errno,
+            qmi_stop_requested ? 1u : 0u);
+        if (error_result == EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_RETRY)
+            continue;
+        if (error_result == EXPOSE_QMI_IMSA_PRE_WINDOW_RECEIVE_EMPTY)
+            return IMSA_PRE_RECEIVE_EMPTY;
+        return IMSA_PRE_RECEIVE_RX;
+    }
+    if (sender_length < sizeof(sender) ||
+            sender.sq_family != AF_QIPCRTR ||
+            sender.sq_node != client->node ||
+            sender.sq_port != client->port ||
+            (size_t)length > sizeof(packet) ||
+            expose_qmi_wire_validate(packet, (size_t)length) != 0) {
+        errno = EPROTO;
+        return IMSA_PRE_RECEIVE_RX;
+    }
+    header = (struct qmi_header *)packet;
+    if (header->type == 4u) {
+        uint16_t message_id = get_le16(&header->message);
+
+        if (message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE &&
+                message_id != EXPOSE_QMI_IMSA_PRE_WINDOW_VOICE_MESSAGE) {
+            errno = EPROTO;
+            return IMSA_PRE_RECEIVE_RX;
+        }
+        if (expose_qmi_imsa_pre_window_credit_indication(
+                &slot->indications) != 0) {
+            errno = EOVERFLOW;
+            return IMSA_PRE_RECEIVE_RX;
+        }
+        return IMSA_PRE_RECEIVE_CONSUMED;
+    }
+    if (header->type != 2u ||
+            strategy != EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ||
+            slot->response_seen != 0u ||
+            get_le16(&header->transaction) != expected_transaction ||
+            get_le16(&header->message) !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE) {
+        errno = EPROTO;
+        return IMSA_PRE_RECEIVE_UNEXPECTED_RESPONSE;
+    }
+    slot->response_seen = 1u;
+    observed_ms = monotonic_milliseconds();
+    if (observed_ms < 0) return IMSA_PRE_RECEIVE_RX;
+    if (observed_ms > response_deadline_ms)
+        return IMSA_PRE_RECEIVE_LATE_RESPONSE;
+    response_result = expose_qmi_imsa_pre_window_registration_response(
+        packet, (size_t)length, expected_transaction);
+    switch (response_result) {
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_ZERO:
+        slot->response_success = 1u;
+        slot->registration_present = 1u;
+        slot->registration_zero = 1u;
+        return IMSA_PRE_RECEIVE_CONSUMED;
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_MISSING:
+        slot->response_success = 1u;
+        return IMSA_PRE_RECEIVE_REGISTRATION_MISSING;
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_NONZERO:
+        slot->response_success = 1u;
+        slot->registration_present = 1u;
+        return IMSA_PRE_RECEIVE_REGISTRATION_NONZERO;
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_STATUS:
+    case EXPOSE_QMI_IMSA_PRE_WINDOW_RESPONSE_WIRE:
+    default:
+        return IMSA_PRE_RECEIVE_REGISTRATION_RESPONSE;
+    }
+}
+
+static enum imsa_pre_receive_result pump_imsa_pre_until(
+        struct qmi_client *client,
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        uint16_t expected_transaction, int64_t response_deadline_ms,
+        int64_t deadline_ms, struct imsa_pre_slot_observation *slot) {
+    for (;;) {
+        struct pollfd pollfd = { .fd = client == NULL ? -1 : client->fd,
+            .events = POLLIN };
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        int ready;
+        enum imsa_pre_receive_result result;
+
+        if (now < 0 || client == NULL || slot == NULL) {
+            errno = EINVAL;
+            return IMSA_PRE_RECEIVE_RX;
+        }
+        if (now >= deadline_ms) return now <= deadline_ms +
+                (int64_t)EXPOSE_QMI_IMSA_PRE_WINDOW_MAX_LATE_MS ?
+            IMSA_PRE_RECEIVE_CONSUMED : IMSA_PRE_RECEIVE_LATE_RESPONSE;
+        remaining = deadline_ms - now;
+        ready = poll(&pollfd, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR && !qmi_stop_requested) continue;
+            return IMSA_PRE_RECEIVE_RX;
+        }
+        if (ready == 0) continue;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (pollfd.revents & POLLIN) == 0) {
+            errno = EIO;
+            return IMSA_PRE_RECEIVE_RX;
+        }
+        result = consume_imsa_pre_packet_nowait(client, strategy,
+            expected_transaction, response_deadline_ms, slot);
+        if (result == IMSA_PRE_RECEIVE_EMPTY) continue;
+        if (result != IMSA_PRE_RECEIVE_CONSUMED) return result;
+    }
+}
+
+static enum imsa_pre_receive_result drain_imsa_pre_nowait(
+        struct qmi_client *client,
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        uint16_t expected_transaction, int64_t response_deadline_ms,
+        struct imsa_pre_slot_observation *slot) {
+    for (;;) {
+        enum imsa_pre_receive_result result =
+            consume_imsa_pre_packet_nowait(client, strategy,
+                expected_transaction, response_deadline_ms, slot);
+
+        if (result == IMSA_PRE_RECEIVE_EMPTY)
+            return IMSA_PRE_RECEIVE_CONSUMED;
+        if (result != IMSA_PRE_RECEIVE_CONSUMED) return result;
+    }
+}
+
+static int report_imsa_pre_window_invalid(
+        enum expose_qmi_imsa_pre_window_strategy strategy, int slot,
+        enum expose_qmi_imsa_pre_window_boundary boundary,
+        enum expose_qmi_imsa_pre_window_invalid_reason reason,
+        enum expose_qmi_imsa_pre_window_failed_check failed_check,
+        const struct expose_qmi_imsa_pre_window_progress *progress) {
+    const char *strategy_name =
+        expose_qmi_imsa_pre_window_strategy_name(strategy);
+    const char *boundary_name =
+        expose_qmi_imsa_pre_window_boundary_name(boundary);
+    const char *reason_name =
+        expose_qmi_imsa_pre_window_invalid_reason_name(reason);
+    const char *failed_check_name =
+        expose_qmi_imsa_pre_window_failed_check_name(failed_check);
+    const struct expose_qmi_imsa_pre_window_progress zero = { 0 };
+    unsigned int status =
+        reason == EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_CONTINUITY ?
+        EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_SEMANTIC_CONTINUITY_INVALID :
+        EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_INFRASTRUCTURE_INVALID;
+
+    if (progress == NULL) progress = &zero;
+    if (strategy_name == NULL || boundary_name == NULL ||
+            reason_name == NULL || failed_check_name == NULL)
+        return 1;
+    printf("imsa_pre_window phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s pre_window_status=%u slots_completed=%u imsa_drain_checkpoints=%u ims_wds_drains=%u imsa_registration_requests=%u imsa_response_successes=%u imsa_registration_present=%u imsa_registration_nonzero=%u imsa_next_transaction=%u ims_wds_next_transaction=%u\n",
+        strategy_name, slot, boundary_name, reason_name, failed_check_name,
+        status, progress->slots_completed,
+        progress->imsa_drain_checkpoints, progress->ims_wds_drains,
+        progress->imsa_registration_requests,
+        progress->imsa_response_successes,
+        progress->imsa_registration_present,
+        progress->imsa_registration_nonzero,
+        progress->imsa_next_transaction,
+        progress->ims_wds_next_transaction);
+    return (int)status;
+}
+
+static void apply_imsa_pre_slot_observation(
+        struct expose_qmi_imsa_pre_window_progress *progress,
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        const struct imsa_pre_slot_observation *slot,
+        unsigned int completed_before) {
+    unsigned int successful_before;
+
+    if (progress == NULL || slot == NULL) return;
+    successful_before =
+        strategy == EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ?
+        completed_before : 0u;
+    progress->imsa_response_successes =
+        successful_before + slot->response_success;
+    progress->imsa_registration_present =
+        successful_before + slot->registration_present;
+    progress->imsa_registration_nonzero =
+        slot->registration_present != 0u && slot->registration_zero == 0u ?
+        1u : 0u;
+}
+
+static int report_imsa_pre_receive_invalid(
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        unsigned int slot,
+        enum expose_qmi_imsa_pre_window_boundary boundary,
+        enum imsa_pre_receive_result receive_result,
+        const struct expose_qmi_imsa_pre_window_progress *progress) {
+    enum expose_qmi_imsa_pre_window_invalid_reason reason;
+    enum expose_qmi_imsa_pre_window_failed_check failed_check;
+
+    switch (receive_result) {
+    case IMSA_PRE_RECEIVE_UNEXPECTED_RESPONSE:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_UNEXPECTED_RESPONSE;
+        failed_check = EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_UNEXPECTED_RESPONSE;
+        break;
+    case IMSA_PRE_RECEIVE_REGISTRATION_RESPONSE:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_RESPONSE;
+        failed_check = EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_RESPONSE;
+        break;
+    case IMSA_PRE_RECEIVE_REGISTRATION_MISSING:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_MISSING;
+        failed_check = EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_MISSING;
+        break;
+    case IMSA_PRE_RECEIVE_REGISTRATION_NONZERO:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_NONZERO;
+        failed_check = EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_NONZERO;
+        break;
+    case IMSA_PRE_RECEIVE_LATE_RESPONSE:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE;
+        failed_check = boundary ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW ?
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_DEADLINE :
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE;
+        break;
+    case IMSA_PRE_RECEIVE_RX:
+    case IMSA_PRE_RECEIVE_EMPTY:
+    case IMSA_PRE_RECEIVE_CONSUMED:
+    default:
+        reason = EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN;
+        failed_check = boundary ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW ?
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_RX :
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_RX;
+        break;
+    }
+    return report_imsa_pre_window_invalid(strategy, (int)slot, boundary,
+        reason, failed_check, progress);
+}
+
+static int drain_imsa_pre_window_wds(
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation,
+        enum expose_qmi_imsa_pre_window_strategy strategy,
+        int attempt, enum expose_qmi_imsa_pre_window_boundary boundary,
+        struct expose_qmi_imsa_pre_window_progress *progress) {
+    const char *boundary_name =
+        expose_qmi_imsa_pre_window_boundary_name(boundary);
+    int result;
+
+    if (ims_wds_client == NULL || observation == NULL || progress == NULL ||
+            boundary_name == NULL)
+        return report_imsa_pre_window_invalid(strategy, attempt, boundary,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_OBSERVER,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT, progress);
+    result = validate_ims_wds_continuity_nowait(ims_wds_client, observation,
+        "pre-window", attempt, boundary_name);
+    if (result == 0) {
+        progress->ims_wds_drains++;
+        return 0;
+    }
+    return report_imsa_pre_window_invalid(strategy, attempt, boundary,
+        observation->failed ?
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_CONTINUITY :
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_WDS_DRAIN,
+        boundary == EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY ?
+            (observation->failed ?
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_CONTINUITY :
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_WDS_DRAIN) :
+            (observation->failed ?
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_CONTINUITY :
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_WDS_DRAIN),
+        progress);
+}
+
+static enum expose_qmi_imsa_pre_window_strategy
+compiled_imsa_pre_window_strategy(void) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
+    return EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION;
+#else
+    return EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX;
+#endif
+}
+
+static int run_imsa_pre_window(
+        struct qmi_client *imsa_client,
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation) {
+    const enum expose_qmi_imsa_pre_window_strategy strategy =
+        compiled_imsa_pre_window_strategy();
+    const char *strategy_name =
+        expose_qmi_imsa_pre_window_strategy_name(strategy);
+    struct expose_qmi_imsa_pre_window_progress progress = { 0 };
+    struct imsa_pre_slot_observation entry_observation = { 0 };
+    uint16_t initial_imsa_transaction;
+    uint16_t initial_wds_transaction;
+    int64_t origin_ms;
+    unsigned int slot;
+    enum imsa_pre_receive_result receive_result;
+
+    progress.imsa_next_transaction = imsa_client == NULL ? 0u :
+        imsa_client->transaction;
+    progress.ims_wds_next_transaction = ims_wds_client == NULL ? 0u :
+        ims_wds_client->transaction;
+    if (strategy_name == NULL || imsa_client == NULL ||
+            ims_wds_client == NULL || observation == NULL ||
+            imsa_client->fd < 0 || ims_wds_client->fd < 0 ||
+            imsa_client->transaction !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION ||
+            ims_wds_client->transaction !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_IMS_WDS_TRANSACTION ||
+            observation->seen != 1u ||
+            observation->current_connected != 1u || observation->failed ||
+            observation->transition_seen != 0u)
+        return report_imsa_pre_window_invalid(strategy, -1,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT, &progress);
+    initial_imsa_transaction = imsa_client->transaction;
+    initial_wds_transaction = ims_wds_client->transaction;
+
+    /* The IMSA queue is closed first.  The WDS entry drain then establishes
+     * the untreated bearer baseline, and the very next operation captures t0;
+     * logging or a request in that gap would reopen the attribution race.
+     * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — bracket the
+     * sixty-query treatment with exactly two WDS receive-only observations. */
+    receive_result = drain_imsa_pre_nowait(imsa_client,
+        EXPOSE_QMI_IMSA_PRE_WINDOW_QUIET_RX, 0u, INT64_MAX,
+        &entry_observation);
+    if (receive_result != IMSA_PRE_RECEIVE_CONSUMED)
+        return report_imsa_pre_window_invalid(strategy, -1,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_IMSA_DRAIN,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ENTRY_IMSA_DRAIN, &progress);
+    progress.imsa_drain_checkpoints = 1u;
+    {
+        int wds_result = drain_imsa_pre_window_wds(ims_wds_client,
+            observation, strategy, -1,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY, &progress);
+
+        if (wds_result != 0) return wds_result;
+    }
+    origin_ms = monotonic_milliseconds();
+    if (origin_ms < 0)
+        return report_imsa_pre_window_invalid(strategy, -1,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_ENTRY,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_ORIGIN_CLOCK, &progress);
+    printf("imsa_pre_window phase=entry strategy=%s slots=60 slot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=60000 scheduled_imsa_drain_checkpoints=61 scheduled_ims_wds_drains=2 imsa_drain_checkpoints=1 ims_wds_drains=1 imsa_next_transaction=3 ims_wds_next_transaction=8\n",
+        strategy_name);
+
+    for (slot = 0u; slot < EXPOSE_QMI_IMSA_PRE_WINDOW_SLOTS; slot++) {
+        struct imsa_pre_slot_observation slot_observation = { 0 };
+        uint32_t slot_offset_ms;
+        int64_t slot_start_ms;
+        int64_t request_deadline_ms;
+        int64_t slot_end_ms;
+        uint16_t request_transaction = imsa_client->transaction;
+        unsigned int completed_before = progress.slots_completed;
+        unsigned int request_sent = 0u;
+
+        if (expose_qmi_imsa_pre_window_offset_ms(slot, &slot_offset_ms) != 0 ||
+                (slot_start_ms = imsa_pre_deadline(origin_ms,
+                    slot_offset_ms)) < 0)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_CLOCK,
+                &progress);
+        if (wait_until_imsa_pre_deadline(slot_start_ms) != 0)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_DEADLINE,
+                &progress);
+        if (progress.slots_completed != slot ||
+                progress.imsa_drain_checkpoints != slot + 1u ||
+                imsa_client->transaction != progress.imsa_next_transaction ||
+                ims_wds_client->transaction != initial_wds_transaction)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION, &progress);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
+        if (qmi_send_request_hardened_nowait(imsa_client,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_REGISTRATION_MESSAGE,
+                NULL, 0u, &request_transaction) != 0)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_START,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_REGISTRATION_TRANSPORT,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REGISTRATION_SEND,
+                &progress);
+        request_sent = 1u;
+        progress.imsa_registration_requests++;
+        progress.imsa_next_transaction = imsa_client->transaction;
+        if (request_transaction != (uint16_t)
+                (initial_imsa_transaction + slot) ||
+                imsa_client->transaction != (uint16_t)
+                    (initial_imsa_transaction + slot + 1u))
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION, &progress);
+#endif
+        request_deadline_ms = imsa_pre_deadline(origin_ms,
+            slot_offset_ms +
+                EXPOSE_QMI_IMSA_PRE_WINDOW_REQUEST_DEADLINE_MS);
+        slot_end_ms = imsa_pre_deadline(origin_ms,
+            slot_offset_ms + EXPOSE_QMI_IMSA_PRE_WINDOW_SLOT_MS);
+        if (request_deadline_ms < 0 || slot_end_ms < 0)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_START_CLOCK,
+                &progress);
+        receive_result = pump_imsa_pre_until(imsa_client, strategy,
+            request_transaction, request_deadline_ms, request_deadline_ms,
+            &slot_observation);
+        apply_imsa_pre_slot_observation(&progress, strategy,
+            &slot_observation,
+            completed_before);
+        if (receive_result != IMSA_PRE_RECEIVE_CONSUMED)
+            return report_imsa_pre_receive_invalid(strategy, slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW,
+                receive_result, &progress);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
+        if (slot_observation.response_seen != 1u)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_REQUEST_WINDOW,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_REQUEST_WINDOW_DEADLINE,
+                &progress);
+#endif
+        receive_result = pump_imsa_pre_until(imsa_client, strategy,
+            request_transaction, request_deadline_ms, slot_end_ms,
+            &slot_observation);
+        apply_imsa_pre_slot_observation(&progress, strategy,
+            &slot_observation,
+            completed_before);
+        if (receive_result != IMSA_PRE_RECEIVE_CONSUMED)
+            return report_imsa_pre_receive_invalid(strategy, slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                receive_result, &progress);
+        if (wait_until_imsa_pre_deadline(slot_end_ms) != 0)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE,
+                &progress);
+        receive_result = drain_imsa_pre_nowait(imsa_client, strategy,
+            request_transaction, request_deadline_ms, &slot_observation);
+        apply_imsa_pre_slot_observation(&progress, strategy,
+            &slot_observation,
+            completed_before);
+        if (receive_result != IMSA_PRE_RECEIVE_CONSUMED)
+            return report_imsa_pre_receive_invalid(strategy, slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                receive_result, &progress);
+        /* A full bounded queue can consume the entire +100 ms allowance even
+         * though MSG_DONTWAIT itself never blocks.  Re-read the monotonic
+         * clock after the drain, before crediting or publishing the slot.
+         * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — every
+         * boundary includes the work performed by its closing checkpoint. */
+        if (wait_until_imsa_pre_deadline(slot_end_ms) != 0)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_SLOT_END_DEADLINE,
+                &progress);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY
+        if (slot_observation.response_seen != 1u ||
+                slot_observation.response_success != 1u ||
+                slot_observation.registration_present != 1u ||
+                slot_observation.registration_zero != 1u)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_INTERNAL_CONTRACT,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_INTERNAL_CONTRACT,
+                &progress);
+#else
+        if (slot_observation.response_seen != 0u)
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_UNEXPECTED_RESPONSE,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_UNEXPECTED_RESPONSE,
+                &progress);
+#endif
+        progress.slots_completed++;
+        progress.imsa_drain_checkpoints++;
+        if (!expose_qmi_imsa_pre_window_progress_is_exact(strategy, 0u,
+                &progress))
+            return report_imsa_pre_window_invalid(strategy, (int)slot,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_SLOT_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION, &progress);
+        printf("imsa_pre_window phase=slot strategy=%s slot=%u boundary=slot-end request_sent=%u response_success=%u registration_present=%u registration_zero=%u slots_completed=%u imsa_drain_checkpoints=%u ims_wds_drains=1 imsa_registration_requests=%u imsa_response_successes=%u imsa_registration_present=%u imsa_registration_nonzero=0 imsa_next_transaction=%u ims_wds_next_transaction=8\n",
+            strategy_name, slot, request_sent,
+            slot_observation.response_success,
+            slot_observation.registration_present,
+            slot_observation.registration_zero, progress.slots_completed,
+            progress.imsa_drain_checkpoints,
+            progress.imsa_registration_requests,
+            progress.imsa_response_successes,
+            progress.imsa_registration_present,
+            progress.imsa_next_transaction);
+    }
+
+    /* Close every producer-owned progress and transaction invariant while the
+     * cutoff is still unobserved.  Once a clean receive-only cutoff advances
+     * the WDS count to two, the only externally valid next record is terminal.
+     * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — do not relabel
+     * post-outcome bookkeeping as a pre-outcome transaction failure. */
+    if (!expose_qmi_imsa_pre_window_progress_is_exact(strategy, 0u,
+            &progress) ||
+            (uint16_t)(imsa_client->transaction -
+                initial_imsa_transaction) !=
+                progress.imsa_registration_requests ||
+            ims_wds_client->transaction != initial_wds_transaction)
+        return report_imsa_pre_window_invalid(strategy, 60,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_TRANSACTION,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_TRANSACTION, &progress);
+    {
+        int64_t cutoff_ms = imsa_pre_deadline(origin_ms,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_WINDOW_MS);
+        int wds_result;
+
+        if (cutoff_ms < 0)
+            return report_imsa_pre_window_invalid(strategy, 60,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_CLOCK, &progress);
+        if (wait_until_imsa_pre_deadline(cutoff_ms) != 0)
+            return report_imsa_pre_window_invalid(strategy, 60,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_CUTOFF_CLOCK, &progress);
+        wds_result = drain_imsa_pre_window_wds(ims_wds_client, observation,
+            strategy, 60, EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_WINDOW_END,
+            &progress);
+        if (wds_result != 0) return wds_result;
+    }
+    printf("imsa_pre_window phase=terminal strategy=%s slot=60 boundary=window-end result=complete pre_window_status=0 slots_completed=60 imsa_drain_checkpoints=61 ims_wds_drains=2 imsa_registration_requests=%u imsa_response_successes=%u imsa_registration_present=%u imsa_registration_nonzero=0 imsa_transaction_delta=%u ims_wds_transaction_delta=0 imsa_next_transaction=%u ims_wds_next_transaction=8\n",
+        strategy_name, progress.imsa_registration_requests,
+        progress.imsa_response_successes,
+        progress.imsa_registration_present,
+        progress.imsa_registration_requests,
+        progress.imsa_next_transaction);
+    {
+        int64_t post_delay_ms = imsa_pre_deadline(origin_ms,
+            EXPOSE_QMI_IMSA_PRE_WINDOW_POST_DELAY_OFFSET_MS);
+
+        if (post_delay_ms < 0)
+            return report_imsa_pre_window_invalid(strategy, 60,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_POST_DELAY,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_CLOCK,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_CLOCK,
+                &progress);
+        if (wait_until_imsa_pre_deadline(post_delay_ms) != 0)
+            return report_imsa_pre_window_invalid(strategy, 60,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_BOUNDARY_POST_DELAY,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_INVALID_DEADLINE,
+                EXPOSE_QMI_IMSA_PRE_WINDOW_CHECK_POST_DELAY_DEADLINE,
+                &progress);
+    }
+    printf("imsa_pre_window phase=post-delay strategy=%s delay_ms=8000 result=complete imsa_next_transaction=%u ims_wds_next_transaction=8\n",
+        strategy_name, progress.imsa_next_transaction);
+    return 0;
+}
+
 static int observe_imsa_final_indication(uint16_t message_id,
         const uint8_t *packet, size_t packet_length, void *opaque) {
     (void)packet;
@@ -7907,9 +8641,13 @@ static int report_imsa_final_observation_invalid_with_check(
         const struct expose_qmi_wds_connected_observation *observation,
         unsigned int slots_completed, unsigned int wds_drains,
         unsigned int registration_requests, unsigned int voice_requests,
+        uint16_t imsa_next_transaction,
         uint16_t ims_wds_next_transaction) {
     const char *strategy_name =
         expose_qmi_wds_final_observation_strategy_name(strategy);
+    const char *pre_strategy_name =
+        expose_qmi_imsa_pre_window_strategy_name(
+            compiled_imsa_pre_window_strategy());
     const char *boundary_name =
         expose_qmi_wds_final_observation_boundary_name(boundary);
     const char *reason_name =
@@ -7922,17 +8660,19 @@ static int report_imsa_final_observation_invalid_with_check(
         reason == EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_CONTINUITY ?
         2u : 1u;
 
-    if (strategy_name == NULL || boundary_name == NULL ||
+    if (strategy_name == NULL || pre_strategy_name == NULL ||
+            boundary_name == NULL ||
             reason_name == NULL || failed_check_name == NULL ||
             final_age == NULL ||
             ((reason == EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_PREREQUISITE) !=
              (failed_check != EXPOSE_QMI_WDS_FINAL_CHECK_NONE)))
         return 2;
-    printf("ims_final_observation phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s final_window_status=%u slots_completed=%u wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u final_age_3s_bucket=%s\n",
-        strategy_name, slot, boundary_name, reason_name, failed_check_name,
+    printf("ims_final_observation phase=invalid strategy=%s pre_strategy=%s slot=%d boundary=%s reason=%s failed_check=%s final_window_status=%u slots_completed=%u wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u imsa_next_transaction=%u ims_wds_next_transaction=%u final_age_3s_bucket=%s\n",
+        strategy_name, pre_strategy_name, slot, boundary_name, reason_name,
+        failed_check_name,
         final_window_status, slots_completed, wds_drains,
-        registration_requests, voice_requests, ims_wds_next_transaction,
-        final_age);
+        registration_requests, voice_requests, imsa_next_transaction,
+        ims_wds_next_transaction, final_age);
     return 2;
 }
 
@@ -7948,6 +8688,8 @@ static int report_imsa_final_observation_invalid(
     return report_imsa_final_observation_invalid_with_check(strategy, slot,
         boundary, reason, EXPOSE_QMI_WDS_FINAL_CHECK_NONE, observation,
         slots_completed, wds_drains, registration_requests, voice_requests,
+        compiled_imsa_pre_window_strategy() ==
+            EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ? 63u : 3u,
         ims_wds_next_transaction);
 }
 
@@ -8016,6 +8758,9 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
 #endif
     const char *strategy_name =
         expose_qmi_wds_final_observation_strategy_name(strategy);
+    const char *pre_strategy_name =
+        expose_qmi_imsa_pre_window_strategy_name(
+            compiled_imsa_pre_window_strategy());
     uint16_t initial_imsa_transaction;
     uint16_t initial_wds_transaction;
     unsigned int registration_requests = 0u;
@@ -8027,7 +8772,8 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
     unsigned int slot;
     enum expose_qmi_wds_final_observation_failed_check failed_check;
 
-    if (strategy_name == NULL || imsa_client == NULL ||
+    if (strategy_name == NULL || pre_strategy_name == NULL ||
+            imsa_client == NULL ||
             ims_wds_client == NULL || observation == NULL || contract == NULL)
         return 2;
     failed_check = expose_qmi_wds_final_observation_first_failed_check(
@@ -8037,6 +8783,7 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_PREREQUISITE,
             failed_check, observation, 0u, 0u, 0u, 0u,
+            imsa_client->transaction,
             ims_wds_client == NULL ? 0u : ims_wds_client->transaction);
     initial_imsa_transaction = imsa_client->transaction;
     initial_wds_transaction = ims_wds_client->transaction;
@@ -8044,8 +8791,8 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
     /* The pre-entry clean drain is also slot zero's +0 checkpoint.  This is
      * the first of exactly 33 WDS drains in either arm; no extra micro-gap
      * receive is admitted between the drain and the monotonic origin.
-     * @ref LLP 0157#17b-phone-call — final IMSA polling and a receive-only
-     * quiet arm must share one fixed bearer-observation schedule. */
+     * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — both PRE arms
+     * retain this same receive-only final bearer-observation schedule. */
     if (drain_final_observation_wds(ims_wds_client, observation, strategy,
             -1, EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY, 0u,
             &wds_drains, 0u, 0u) != 0)
@@ -8057,8 +8804,14 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_BOUNDARY_ENTRY,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_CLOCK, observation,
             0u, wds_drains, 0u, 0u, ims_wds_client->transaction);
-    printf("ims_final_observation phase=entry strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 pre_samples=60 ims_wds_next_transaction=8 imsa_next_transaction=63 final_age_3s_bucket=absent\n",
-        strategy_name);
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)
+    printf("ims_final_observation phase=entry strategy=%s pre_strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 ims_wds_next_transaction=8 imsa_next_transaction=%u final_age_3s_bucket=absent\n",
+        strategy_name, pre_strategy_name, initial_imsa_transaction);
+#else
+    printf("ims_final_observation phase=entry strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 pre_samples=60 ims_wds_next_transaction=8 imsa_next_transaction=%u final_age_3s_bucket=absent\n",
+        strategy_name, initial_imsa_transaction);
+#endif
 
     for (slot = 0u; slot < EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS; slot++) {
 #ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
@@ -8116,8 +8869,9 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                 observation, slots_completed, wds_drains,
                 registration_requests, voice_requests,
                 ims_wds_client->transaction);
-        printf("ims_final_observation phase=slot strategy=%s slot=%u boundary=slot-start wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u\n",
-            strategy_name, slot, wds_drains, registration_requests,
+        printf("ims_final_observation phase=slot strategy=%s pre_strategy=%s slot=%u boundary=slot-start wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u\n",
+            strategy_name, pre_strategy_name, slot, wds_drains,
+            registration_requests,
             voice_requests, ims_wds_client->transaction);
 
 #ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
@@ -8297,8 +9051,9 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
                 registration_requests, voice_requests,
                 ims_wds_client->transaction);
         slots_completed++;
-        printf("ims_final_observation phase=slot strategy=%s slot=%u boundary=slot-post-subslots wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u\n",
-            strategy_name, slot, wds_drains, registration_requests,
+        printf("ims_final_observation phase=slot strategy=%s pre_strategy=%s slot=%u boundary=slot-post-subslots wds_drains=%u imsa_registration_requests=%u imsa_voice_requests=%u ims_wds_next_transaction=%u\n",
+            strategy_name, pre_strategy_name, slot, wds_drains,
+            registration_requests,
             voice_requests, ims_wds_client->transaction);
     }
 
@@ -8357,9 +9112,10 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION, observation,
             slots_completed, wds_drains, registration_requests,
             voice_requests, ims_wds_client->transaction);
-    printf("ims_final_observation phase=terminal strategy=%s slot=16 boundary=window-end result=complete final_window_status=0 completion_code=%d slots_completed=16 wds_drains=33 imsa_registration_requests=%u imsa_voice_requests=%u ready_samples=%u ims_wds_next_transaction=8 imsa_transaction_delta=%u final_age_3s_bucket=absent\n",
-        strategy_name, completion_code, registration_requests,
-        voice_requests, ready_samples, expected_imsa_delta);
+    printf("ims_final_observation phase=terminal strategy=%s pre_strategy=%s slot=16 boundary=window-end result=complete final_window_status=0 completion_code=%d slots_completed=16 wds_drains=33 imsa_registration_requests=%u imsa_voice_requests=%u ready_samples=%u ims_wds_next_transaction=8 imsa_next_transaction=%u imsa_transaction_delta=%u final_age_3s_bucket=absent\n",
+        strategy_name, pre_strategy_name, completion_code,
+        registration_requests, voice_requests, ready_samples,
+        imsa_client->transaction, expected_imsa_delta);
     return completion_code;
 }
 #endif
@@ -8815,12 +9571,17 @@ int main(void) {
     int ims_link_observer;
     int wds_policy;
     int dfs_policy;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    int imsa_pre_window_status =
+        EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED;
+#else
     int imsa_pre_sockets;
+#endif
     int dfs_socket_prepare;
     int dfs_sockets;
     int pdc_qms_call_admission;
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
     struct imsa_pre_window_stats imsa_pre_stats = { 0 };
-#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     int pre_socket_continuity_result = 1;
 #endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS
@@ -9069,9 +9830,22 @@ int main(void) {
         }
     }
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    if (ims_wds == 0 && dfs_policy == 0 &&
+            post_dfs_settings_result == 0) {
+        imsa_pre_window_status = run_imsa_pre_window(&imsa_secondary,
+            &ims_wds_client, &ims_wds_connected);
+    }
+    /* Both v17 arms keep the reverse-filter owner absent.  In particular, the
+     * query control's sixty exact zero observations can never branch into the
+     * historical state-1/state-2 socket handshake.
+     * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — isolate only
+     * the pre-window IMSA package. */
+    dfs_socket_prepare = 1;
+    dfs_sockets = 1;
+#else
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary, &imsa_pre_stats) : 1;
-#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     if (ims_wds == 0 && dfs_policy == 0) {
         pre_socket_continuity_result = validate_ims_wds_continuity_nowait(
             &ims_wds_client, &ims_wds_connected, "pre-socket", -1,
@@ -9082,7 +9856,6 @@ int main(void) {
             imsa_pre_sockets = 1;
         }
     }
-#endif
     // Stock does not create this mux-1 reverse-filter client until after IMSA
     // reports registering. Opening it before the policy suppresses the first
     // single-filter query and leaves IMSA at state 0.
@@ -9093,7 +9866,20 @@ int main(void) {
     dfs_sockets = dfs_socket_prepare == 0 ?
         handle_dfs_socket_queries(&dfs_socket_client) : 1;
 #endif
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    /* A successful pre-window owns its absolute +68 s post-delay.  When an
+     * upstream prerequisite prevents entry, retain the historical common-tail
+     * settling interval without fabricating a PRE marker or touching either
+     * diagnostic socket.
+     * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — not-attempted
+     * is distinct from an attempted invalid experiment. */
+    if (imsa_pre_window_status ==
+            EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED)
+        sleep(8);
+#else
     sleep(8);
+#endif
     // The installed USIM is in physical slot 2, and QMS reports Verizon's
     // selected carrier configuration on subscription 2. Keep the registration
     // and packet-data claims on that same subscription; querying subscription
@@ -9112,7 +9898,14 @@ int main(void) {
      * after its exact call ID.
      * @ref LLP 0157#17b-phone-call — usable cellular data is an explicit part
      * of phone-call acceptance, not inherited from rung 17. */
-    wds = dms == 0 && provisioning == 0 && ipa == 0 && ipa_filter == 0 ?
+    wds = dms == 0 && provisioning == 0 && ipa == 0 && ipa_filter == 0
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+            && (imsa_pre_window_status ==
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
+                imsa_pre_window_status ==
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED)
+#endif
+        ?
         run_wds() : 1;
     ui_config = 0;
     printf("rung17b_general_data result=%s general_owner_fd=%d ims_bearer=separate\n",
@@ -9127,7 +9920,14 @@ int main(void) {
     // causally bound to this modem-owned rmnet route.
     ui_config = wds == 0 ? publish_cellular_network() : 1;
 #endif
-    nas = dms == 0 ? query_nas(&nas_serving_observation,
+    nas = dms == 0
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+            && (imsa_pre_window_status ==
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
+                imsa_pre_window_status ==
+                    EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED)
+#endif
+        ? query_nas(&nas_serving_observation,
         &nas_legacy_registration_one) : 1;
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
     /* The historical scalar is still computed to preserve query behavior,
@@ -9155,8 +9955,15 @@ int main(void) {
         dsd_secondary_rebind == 0 && admin_wds == 0 &&
         dsd_primary_rebind == 0 && dsd_ims == 0 && ims_control == 0 &&
         ims_qos == 0 && ims_wds == 0 && ims_link_observer == 0 &&
-        wds_policy == 0 && dfs_policy == 0 && imsa_pre_sockets == 0 &&
+        wds_policy == 0 && dfs_policy == 0 &&
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+        imsa_pre_window_status ==
+            EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE &&
+        dfs_socket_prepare == 1 && dfs_sockets == 1 &&
+#else
+        imsa_pre_sockets == 0 &&
         dfs_socket_prepare == 0 && dfs_sockets == 0 &&
+#endif
         uim_primary_init == 0 && uim == 0 && provisioning == 0 &&
         dms == 0 && dpm == 0 && wda == 0 && ipa == 0 &&
         ipa_filter == 0 && wds == 0;
@@ -9174,8 +9981,8 @@ int main(void) {
      * neither a new request nor a new drain while classifying it.  UI network
      * publication is deliberately absent from this diagnostic build and is
      * therefore not represented as proof here.
-     * @ref LLP 0157#17b-phone-call — preserve the fixed paired/quiet wire
-     * schedule while making an entry failure privacy-safe and actionable. */
+     * @ref LLP 0157#v17-pre-window-imsa-package-discriminator — join one
+     * completed PRE arm to the fixed quiet final entry contract. */
     final_observation_contract =
         (struct expose_qmi_wds_final_observation_contract) {
         .bootstrap_syshealth_ok = syshealth == 0,
@@ -9217,23 +10024,17 @@ int main(void) {
         .ims_ipa_filter_ok = ipa_filter == 0,
         .ims_dfs_policy_ok = dfs_policy_prefix_result == 0,
         .post_dfs_settings_link_ok = post_dfs_settings_result == 0,
-        .pre_no_registration_observed = imsa_pre_sockets == 1 &&
-            imsa_pre_stats.attempts ==
-                EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS,
-        .pre_query_success = imsa_pre_stats.attempts ==
-                EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS &&
-            imsa_pre_stats.query_failures == 0u,
-        .pre_registration_present = imsa_pre_stats.registration_present ==
-            EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS,
-        .pre_registration_zero = imsa_pre_stats.registration_nonzero == 0u,
-        .pre_wds_continuity_ok = pre_socket_continuity_result == 0,
+        .pre_window_complete = imsa_pre_window_status ==
+            EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE,
         .pre_dfs_socket_prepare_skipped = dfs_socket_prepare == 1,
         .pre_dfs_socket_query_skipped = dfs_sockets == 1,
         .post_general_wds_ok = wds == 0,
         .post_nas_health_ok = nas_serving_observation == 0u,
         .entry_imsa_fd_ok = imsa_secondary.fd >= 0,
         .entry_ims_wds_fd_ok = ims_wds_client.fd >= 0,
-        .entry_imsa_transaction_63 = imsa_secondary.transaction == 63u,
+        .entry_imsa_transaction_exact = imsa_secondary.transaction ==
+            (compiled_imsa_pre_window_strategy() ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ? 63u : 3u),
         .entry_ims_wds_transaction_8 = ims_wds_client.transaction == 8u,
         .entry_observer_seen = ims_wds_connected.seen == 1u,
         .entry_observer_no_transition =
@@ -9248,9 +10049,15 @@ int main(void) {
         .entry_observer_current =
             ims_wds_connected.current_connected == 1u,
     };
-    imsa_status = run_imsa_fixed_final_observation(&imsa_secondary,
-        &ims_wds_client, &ims_wds_connected,
-        &final_observation_contract);
+    if (imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
+            imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED)
+        imsa_status = run_imsa_fixed_final_observation(&imsa_secondary,
+            &ims_wds_client, &ims_wds_connected,
+            &final_observation_contract);
+    else
+        imsa_status = 2;
 #else
     imsa_status = imsa_init == 0 && ims_wds == 0 && dfs_policy == 0 &&
             ims_wds_client.fd >= 0 && ims_wds_connected.seen == 1u &&
@@ -9373,6 +10180,15 @@ int main(void) {
         nas == 0 && wds == 0 && ui_config == 0 && ui_proof == 0 ?
         0 : 1;
 #else
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+    printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_window_status=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=diagnostic-none\n",
+        imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
+        dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
+        dsd_ims, ims_control, ims_qos, ims_wds, ims_link_observer,
+        wds_policy, dfs_policy, imsa_pre_window_status, dfs_socket_prepare,
+        dfs_sockets, voice_prerequisites_ok, imsa_status,
+        dial_authorization_status, voice_call, incoming_call);
+#else
     printf("qmi_call_done imss_primary=%d imss_secondary=%d imss_rebind=%d imsa_init=%d dfs_watch=%d dsd_secondary_rebind=%d admin_wds=%d dsd_primary_rebind=%d dsd_ims=%d ims_control=%d ims_qos=%d ims_wds=%d ims_link_observer=%d wds_policy=%d dfs_policy=%d imsa_pre_sockets=%d dfs_socket_prepare=%d dfs_sockets=%d prerequisites_ok=%d imsa_status=%d dial_authorization=%d outgoing_call=%d incoming_call=%d android_stack=false target=attended-peer\n",
         imss_primary_init, imss_secondary_init, imss_rebind, imsa_init,
         dfs_watch, dsd_secondary_rebind, admin_wds, dsd_primary_rebind,
@@ -9380,6 +10196,7 @@ int main(void) {
         wds_policy, dfs_policy, imsa_pre_sockets, dfs_socket_prepare,
         dfs_sockets, voice_prerequisites_ok, imsa_status,
         dial_authorization_status, voice_call, incoming_call);
+#endif
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     /* A registration discriminator completes successfully whether IMSA is
      * ready or cleanly times out.  Its exit status names execution integrity,
@@ -9395,14 +10212,12 @@ int main(void) {
             ims_qos != 0 || ims_wds != 0 ||
             ims_link_observer != 0 || wds_policy != 0 || dfs_policy != 0 ||
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
+            imsa_pre_window_status !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
             nas_serving_observation != 0u ||
-            imsa_pre_sockets != 1 || dfs_socket_prepare != 1 ||
+            dfs_socket_prepare != 1 ||
             dfs_sockets != 1 ||
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET
             imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE ||
-#else
-            imsa_status != EXPOSE_QMI_WDS_FINAL_OBSERVATION_POLL_COMPLETE ||
-#endif
 #else
             !((imsa_pre_sockets == 0 && dfs_socket_prepare == 0 &&
                dfs_sockets == 0) ||

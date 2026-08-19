@@ -57,7 +57,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self,
         root: Path,
         experiment: str = admission.EXPERIMENT,
-        strategy: str = "paired-imsa-16x3s",
+        pre_strategy: str = "query-imsa-registration-60x1s",
     ) -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
@@ -79,9 +79,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
                     *(
                         f"{key}={value}"
-                        for key, value in admission._safety_values(strategy).items()
+                        for key, value in admission._safety_values(pre_strategy).items()
                     ),
-                    "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
+                    f"pre_strategy={pre_strategy}",
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
@@ -248,7 +248,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         arguments = argparse.Namespace(
             command="create",
             experiment=experiment,
-            strategy=strategy,
+            pre_strategy=pre_strategy,
             output=str(root / "admission.json"),
             input=str(root / "admission.json"),
             expected_sha256="",
@@ -285,111 +285,67 @@ class NclearImsAdmissionTest(unittest.TestCase):
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
 
-    def test_wrong_strategy_and_digest_fail(self) -> None:
+    def test_wrong_pre_strategy_and_digest_fail(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            arguments = self.fixture(Path(temporary), strategy="paired-imsa-16x3s")
+            arguments = self.fixture(
+                Path(temporary), pre_strategy="query-imsa-registration-60x1s"
+            )
             admission.create(arguments)
             raw = Path(arguments.output).read_bytes()
             arguments.expected_sha256 = "0" * 64
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
 
-    def test_each_strategy_has_exact_derived_contract(self) -> None:
-        for strategy, expected in admission.STRATEGIES.items():
-            with self.subTest(strategy=strategy):
+    def test_each_pre_strategy_has_exact_derived_contract(self) -> None:
+        for pre_strategy, expected in admission.PRE_STRATEGIES.items():
+            with self.subTest(pre_strategy=pre_strategy):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(
-                        Path(temporary), strategy=strategy
+                        Path(temporary), pre_strategy=pre_strategy
                     )
                     admission.create(arguments)
                     path = Path(arguments.output)
                     raw = path.read_bytes()
                     document = json.loads(raw)
-                    self.assertEqual(document["strategy"], strategy)
+                    self.assertEqual(document["pre_strategy"], pre_strategy)
+                    self.assertEqual(
+                        document["safety"]["imsa_pre_window_strategy"],
+                        pre_strategy,
+                    )
                     self.assertEqual(
                         document["safety"]["ims_final_observation_strategy"],
-                        strategy,
+                        "quiet-wds-rx-16x3s",
                     )
                     for key, value in expected.items():
                         self.assertEqual(document["safety"][key], value)
                     arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
                     admission.verify(arguments)
             arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
-            arguments.strategy = "quiet-wds-rx-16x3s"
+            arguments.pre_strategy = "quiet-imsa-rx-60x1s"
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
 
-    def test_strategy_and_common_schedule_are_closed(self) -> None:
+    def test_pre_strategy_and_common_schedule_are_closed(self) -> None:
         experiment = admission.EXPERIMENT
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary), experiment)
             admission.create(arguments)
             path = Path(arguments.output)
             document = json.loads(path.read_bytes())
-            expected = {
-                "cellular_ui_publication": "disabled-diagnostic",
-                "imsa_pre_window_contract": "60-valid-present-max0-v1",
-                "ims_owner_connected_indication_required": 1,
-                "ims_owner_connection_status_request_count": 0,
-                "ims_owner_immediate_settings_transaction": 0,
-                "ims_owner_link_configuration_phase": "post-dfs",
-                "ims_owner_post_dfs_settings_request_count": 1,
-                "ims_owner_post_dfs_settings_transaction": 7,
-                "ims_owner_total_settings_request_count": 1,
-                "ims_wds_bearer_age_bucket_cap": "24plus",
-                "ims_wds_bearer_age_bucket_ms": 5000,
-                "ims_wds_disconnect_cause_projection": "closed-v2-cm",
-                "ims_wds_final_age_bucket_cap": "16plus",
-                "ims_wds_final_age_bucket_ms": 3000,
-                "ims_final_observation_strategy": "paired-imsa-16x3s",
-                "ims_final_observation_imsa_registration_request_count": 16,
-                "ims_final_observation_imsa_voice_request_count": 16,
-                "ims_final_observation_expected_imsa_status": 3,
-                "ims_final_observation_readiness": "performed",
-                "ims_final_observation_prerequisite_classifier":
-                    "first-failing-v1",
-                "ims_final_observation_window_ms": 48000,
-                "ims_final_observation_wds_drain_count": 33,
-                "legacy_nas_auto_register_max_requests": 1,
-                "legacy_nas_aux_queries_per_attempt": 3,
-                "legacy_nas_health_contract":
-                    "terminal-serving-qmi-success-single-known-state-v1",
-                "legacy_nas_interval_ms": 8000,
-                "legacy_nas_max_attempts": 7,
-                "legacy_nas_registration_role":
-                    "informational-closed-boolean-v1",
-                "legacy_nas_split_qmi_wire_delta": 0,
-                "legacy_nas_terminal_contract": "closed-v1",
-                "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
-                "runner_child_status_contract": "closed-reducer-primary-v2",
-                "wds_policy_settings_request_count": 0,
-            }
-            for key, value in expected.items():
-                self.assertEqual(document["safety"][key], value)
+            expected = admission._safety_values(
+                "query-imsa-registration-60x1s"
+            )
+            self.assertEqual(document["safety"], expected)
 
-            for key, invalid in (
-                ("cellular_ui_publication", "enabled"),
-                ("imsa_pre_window_contract", "legacy-scalar"),
-                ("ims_owner_total_settings_request_count", 2),
-                ("ims_owner_link_configuration_phase", "immediate"),
-                ("ims_wds_disconnect_cause_projection", "open"),
-                ("ims_wds_bearer_age_bucket_ms", 1000),
-                ("ims_wds_bearer_age_bucket_cap", "unbounded"),
-                ("ims_wds_final_age_bucket_ms", 1000),
-                ("ims_final_observation_wds_drain_count", 32),
-                ("ims_final_observation_prerequisite_classifier", "generic"),
-                ("legacy_nas_health_contract", "any-query-success"),
-                ("legacy_nas_registration_role", "health-gating"),
-                ("legacy_nas_terminal_contract", "open"),
-                ("legacy_nas_max_attempts", 6),
-                ("legacy_nas_interval_ms", 7999),
-                ("legacy_nas_aux_queries_per_attempt", 2),
-                ("legacy_nas_auto_register_max_requests", 0),
-                ("legacy_nas_split_qmi_wire_delta", 1),
-                ("pdc_qms_contract", "call-admission-required-for-bootstrap"),
-                ("runner_child_status_contract", "acm-first"),
-                ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
-            ):
+            # Every safety value is an exact admission token.  This includes
+            # the two-drain causal schedule, the query-arm counters, the common
+            # final quiet window, and all inherited post-pre contracts.
+            for key, value in expected.items():
+                invalid: object
+                if type(value) is int:
+                    invalid = value + 1
+                else:
+                    invalid = value + "-changed"
                 with self.subTest(key=key):
                     changed = json.loads(path.read_bytes())
                     changed["safety"][key] = invalid
@@ -402,29 +358,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     path.unlink()
                     admission.create(arguments)
 
-        for key, wrong in (
-            ("cellular_ui_publication", "enabled"),
-            ("imsa_pre_window_contract", "legacy-scalar"),
-            ("ims_owner_total_settings_request_count", "2"),
-            ("ims_owner_link_configuration_phase", "immediate"),
-            ("ims_wds_disconnect_cause_projection", "open"),
-            ("ims_wds_bearer_age_bucket_ms", "1000"),
-            ("ims_wds_bearer_age_bucket_cap", "unbounded"),
-            ("ims_wds_final_age_bucket_ms", "1000"),
-            ("ims_final_observation_wds_drain_count", "32"),
-            ("ims_final_observation_prerequisite_classifier", "generic"),
-            ("legacy_nas_health_contract", "any-query-success"),
-            ("legacy_nas_registration_role", "health-gating"),
-            ("legacy_nas_terminal_contract", "open"),
-            ("legacy_nas_max_attempts", "6"),
-            ("legacy_nas_interval_ms", "7999"),
-            ("legacy_nas_aux_queries_per_attempt", "2"),
-            ("legacy_nas_auto_register_max_requests", "0"),
-            ("legacy_nas_split_qmi_wire_delta", "1"),
-            ("pdc_qms_contract", "call-admission-required-for-bootstrap"),
-            ("runner_child_status_contract", "acm-first"),
-            ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
-        ):
+        for key, value in expected.items():
+            wrong = str(value) + "-changed"
             with self.subTest(identity_key=key):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(Path(temporary), experiment)
@@ -444,7 +379,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_v16_legacy_nas_contract_is_exact_and_typed(self) -> None:
+    def test_v17_legacy_nas_contract_is_exact_and_typed(self) -> None:
         expected = {
             "legacy_nas_health_contract":
                 "terminal-serving-qmi-success-single-known-state-v1",
@@ -456,6 +391,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "legacy_nas_aux_queries_per_attempt": 3,
             "legacy_nas_auto_register_max_requests": 1,
             "legacy_nas_split_qmi_wire_delta": 0,
+            "legacy_nas_attempts_output_contract":
+                "terminal-attempt-count-1-through-7-v1",
         }
         numeric_keys = {
             "legacy_nas_max_attempts",
@@ -509,7 +446,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
-    def test_builder_binds_v16_legacy_nas_contract_twice(self) -> None:
+    def test_builder_binds_v17_legacy_nas_contract_twice(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         expected: dict[str, int | str] = {
             "legacy_nas_health_contract":
@@ -522,6 +459,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "legacy_nas_aux_queries_per_attempt": 3,
             "legacy_nas_auto_register_max_requests": 1,
             "legacy_nas_split_qmi_wire_delta": 0,
+            "legacy_nas_attempts_output_contract":
+                "terminal-attempt-count-1-through-7-v1",
         }
         for key, value in expected.items():
             with self.subTest(key=key):
@@ -529,7 +468,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 self.assertIn(f'echo "{key}={value}"', text)
                 self.assertIn(f"{key}: {json.dumps(value)},", text)
 
-    def test_host_reduction_is_exact_and_v16_rejects_old_schemas(self) -> None:
+    def test_host_reduction_is_exact_and_v17_rejects_old_schemas(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
@@ -577,6 +516,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("raw-retention-enabled", lambda document: document[
                     "host_reduction"
                 ].__setitem__("raw_retention", "allowed")),
+                ("v16", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v16"
+                )),
                 ("v15", lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v15"
                 )),
@@ -616,6 +558,17 @@ class NclearImsAdmissionTest(unittest.TestCase):
             document["unexpected"] = True
             path.write_text(json.dumps(document) + "\n", encoding="ascii")
             path.chmod(0o600)
+            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            path = Path(arguments.output)
+            document = json.loads(path.read_bytes())
+            document["strategy"] = document.pop("pre_strategy")
+            path.write_bytes(admission._canonical(document))
             arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)

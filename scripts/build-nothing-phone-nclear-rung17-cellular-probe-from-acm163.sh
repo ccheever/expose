@@ -61,6 +61,9 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
+RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
+# A nonempty inherited v16 selector is itself invalid; it must never silently
+# select or label v17's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
 MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 N_CLEAR_SERIAL="00339362A001843"
@@ -164,42 +167,47 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#17b-phone-call — admission v16 compares only the paired-IMSA
-# window with its cadence-matched RX-only arm on one common sole-postDFS base.
-case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
-    ""|paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
-    *) die "RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY is invalid" ;;
+# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — the sole v17 arm
+# selector controls only the sixty-slot pre-window IMSA registration package.
+# Both arms compile the same final quiet WDS-RX window.
+case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
+    ""|query-imsa-registration-60x1s|quiet-imsa-rx-60x1s) ;;
+    *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
 esac
+[ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
+    die "the v17 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v16 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v17 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v16 IMS diagnostic rejects historical schedule selectors"
-    [ -n "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-        die "the v16 IMS diagnostic requires a final-observation strategy"
+        die "the v17 IMS diagnostic rejects historical schedule selectors"
+    [ -n "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
+        die "the v17 IMS diagnostic requires a pre-window strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v16 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v17 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
-    [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-        die "the final-observation strategy is valid only in IMS diagnostic mode"
+    [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
+        die "the pre-window strategy is valid only in IMS diagnostic mode"
 fi
-diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-settings-read-only"
-diagnostic_final_registration_requests=0
-diagnostic_final_voice_requests=0
-diagnostic_final_imsa_status=0
-diagnostic_final_readiness=""
-case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
-    paired-imsa-16x3s)
-        diagnostic_final_registration_requests=16
-        diagnostic_final_voice_requests=16
-        diagnostic_final_imsa_status=3
-        diagnostic_final_readiness="performed"
+diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
+diagnostic_pre_registration_requests=0
+diagnostic_pre_response_successes=0
+diagnostic_pre_registration_present=0
+diagnostic_pre_transaction_delta=0
+diagnostic_pre_final_transaction=3
+diagnostic_pre_registration_observation="not-performed"
+case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
+    query-imsa-registration-60x1s)
+        diagnostic_pre_registration_requests=60
+        diagnostic_pre_response_successes=60
+        diagnostic_pre_registration_present=60
+        diagnostic_pre_transaction_delta=60
+        diagnostic_pre_final_transaction=63
+        diagnostic_pre_registration_observation="required-zero"
         ;;
-    quiet-wds-rx-16x3s)
-        diagnostic_final_imsa_status=4
-        diagnostic_final_readiness="not-observed"
+    quiet-imsa-rx-60x1s)
         ;;
 esac
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
@@ -214,7 +222,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the paired IMS diagnostic requires a pinned module-signing state"
+        die "the v17 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -231,7 +239,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             "$MODULE_SIGNING_CERTS_STATE_DIR/$certs_state_file"
         )
     done
-    # @ref LLP 0157#17b-phone-call — paired diagnostic images must embed one
+    # @ref LLP 0157#17b-phone-call — matched diagnostic images must embed one
     # admitted trust state, not independently generated build entropy.
     module_signing_state_before="$(sha256sum "${module_signing_cert_files[@]}")"
 fi
@@ -491,9 +499,8 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     qmi_cellular_cppflags+=(
         '-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"'
         -DEXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1
-        -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS=60
-        -DEXPOSE_RUNG17B_IMSA_PRE_SOCKET_INTERVAL_US=1000000
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -518,12 +525,18 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
         )
     fi
-    if [ "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" = \
-            "quiet-wds-rx-16x3s" ]; then
-        qmi_cellular_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
-        )
-    fi
+    case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
+        query-imsa-registration-60x1s)
+            qmi_cellular_cppflags+=(
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY=1
+            )
+            ;;
+        quiet-imsa-rx-60x1s)
+            qmi_cellular_cppflags+=(
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
+            )
+            ;;
+    esac
 fi
 "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
     "${qmi_cellular_cppflags[@]}" \
@@ -535,7 +548,7 @@ install -m 0755 "$EXACT_HOST" "$NEW_ROOT/expose-exact-native-host-gate"
 git -C "$PD_MAPPER_SOURCE" archive "$PD_MAPPER_SOURCE_COMMIT" |
     tar -x -C "$tmp_pd_mapper_source"
 patch --fuzz=0 --batch --forward -d "$tmp_pd_mapper_source" -p1 <"$PD_MAPPER_PATCH"
-# @ref LLP 0157#17b-phone-call — paired diagnostics must not acquire
+# @ref LLP 0157#17b-phone-call — matched diagnostics must not acquire
 # experiment-irrelevant bytes from the builder's random extraction path.
 "$AARCH64_CC" -static -Os -s -Wall -Wextra \
     "-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper" \
@@ -624,29 +637,72 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
+        echo "pre_strategy=$RUNG17B_DIAGNOSTIC_PRE_STRATEGY"
         echo "call_action=compile-time-disabled"
         echo "cellular_ui_publication=disabled-diagnostic"
         echo "dial_literal=invalid-diagnostic-sentinel"
+        echo "target=diagnostic-none"
         echo "target_credit=none"
-        echo "imsa_pre_reverse_filter_attempts=60"
-        echo "imsa_pre_reverse_filter_interval_us=1000000"
-        echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
-        echo "imsa_pre_window_contract=60-valid-present-max0-v1"
+        echo "imsa_pre_window_strategy=$RUNG17B_DIAGNOSTIC_PRE_STRATEGY"
+        echo "imsa_pre_window_causal_target=sixty-empty-imsa-registration-query-package-v1"
+        echo "imsa_pre_window_causal_projection=whole-request-response-pump-package-v1"
+        echo "imsa_pre_window_schedule=absolute-monotonic-v1"
+        echo "imsa_pre_window_slots=60"
+        echo "imsa_pre_window_slot_ms=1000"
+        echo "imsa_pre_window_window_ms=60000"
+        echo "imsa_pre_window_request_deadline_ms=900"
+        echo "imsa_pre_window_max_lateness_ms=100"
+        echo "imsa_pre_window_imsa_entry_drain_count=1"
+        echo "imsa_pre_window_imsa_cutoff_drain_count=60"
+        echo "imsa_pre_window_imsa_drain_checkpoints=61"
+        echo "imsa_pre_window_imsa_indication_message_type=4"
+        echo "imsa_pre_window_imsa_entry_drain_indication_cap=64"
+        echo "imsa_pre_window_imsa_indication_cap_per_slot=64"
+        echo "imsa_pre_window_imsa_type4_cap_exhaustion=invalid"
+        echo "ims_wds_pre_window_entry_drain_count=1"
+        echo "ims_wds_pre_window_entry_required_clean=1"
+        echo "ims_wds_pre_window_cutoff_drain_count=1"
+        echo "ims_wds_pre_window_drain_count=2"
+        echo "ims_wds_pre_window_drain_iteration_cap=64"
+        echo "ims_wds_pre_window_drain_cap_exhaustion=invalid"
+        echo "ims_wds_pre_window_request_delta=0"
+        echo "ims_wds_pre_window_transaction_delta=0"
+        echo "ims_wds_pre_window_cutoff_offset_ms=60000"
+        echo "ims_wds_pre_window_max_lateness_ms=100"
+        echo "ims_wds_pre_window_event_time=host-boundary-only"
+        echo "ims_wds_pre_window_observation=clean-entry-and-cutoff-rx-only-v1"
+        echo "imsa_pre_window_endpoint_pump=continues-after-response-v1"
+        echo "imsa_pre_window_status_contract=complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1"
+        echo "imsa_pre_window_failure_reachability=upstream-no-pre-status3-attempted-invalid-terminal-v1"
+        echo "imsa_pre_window_registration_requests=$diagnostic_pre_registration_requests"
+        echo "imsa_pre_window_response_successes=$diagnostic_pre_response_successes"
+        echo "imsa_pre_window_registration_present=$diagnostic_pre_registration_present"
+        echo "imsa_pre_window_registration_nonzero=0"
+        echo "imsa_pre_window_initial_transaction=3"
+        echo "imsa_pre_window_transaction_delta=$diagnostic_pre_transaction_delta"
+        echo "imsa_pre_window_final_transaction=$diagnostic_pre_final_transaction"
+        echo "imsa_pre_window_registration_observation=$diagnostic_pre_registration_observation"
+        echo "imsa_pre_reverse_filter_prepare=skipped"
+        echo "imsa_pre_reverse_filter_query=skipped"
+        echo "imsa_pre_reverse_filter_owner=forbidden"
+        echo "post_pre_delay_schedule=absolute-monotonic-v1"
+        echo "post_pre_delay_ms=8000"
+        echo "post_pre_delay_deadline_offset_ms=68000"
         echo "ims_final_observation_continue_after_ready=1"
-        echo "ims_final_observation_expected_imsa_status=$diagnostic_final_imsa_status"
+        echo "ims_final_observation_expected_imsa_status=4"
         echo "ims_final_observation_expected_status=0"
-        echo "ims_final_observation_imsa_registration_request_count=$diagnostic_final_registration_requests"
-        echo "ims_final_observation_imsa_voice_request_count=$diagnostic_final_voice_requests"
+        echo "ims_final_observation_imsa_registration_request_count=0"
+        echo "ims_final_observation_imsa_voice_request_count=0"
         echo "ims_final_observation_ims_wds_request_delta=0"
         echo "ims_final_observation_max_lateness_ms=100"
         echo "ims_final_observation_prerequisite_classifier=first-failing-v1"
-        echo "ims_final_observation_readiness=$diagnostic_final_readiness"
+        echo "ims_final_observation_readiness=not-observed"
         echo "ims_final_observation_registration_deadline_offset_ms=1000"
         echo "ims_final_observation_request_timeout_ms=900"
         echo "ims_final_observation_schedule=absolute-monotonic-v1"
         echo "ims_final_observation_slot_ms=3000"
         echo "ims_final_observation_slots=16"
-        echo "ims_final_observation_strategy=$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY"
+        echo "ims_final_observation_strategy=quiet-wds-rx-16x3s"
         echo "ims_final_observation_subslot_ms=1000"
         echo "ims_final_observation_voice_deadline_offset_ms=2000"
         echo "ims_final_observation_wds_cutoff_offset_ms=48000"
@@ -660,9 +716,10 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "ims_wds_bearer_age_bucket_cap=24plus"
         echo "ims_wds_final_age_bucket_ms=3000"
         echo "ims_wds_final_age_bucket_cap=16plus"
-        # @ref LLP 0157#17b-phone-call — the v16 image identity binds the
+        # @ref LLP 0157#17b-phone-call — the v17 image identity binds the
         # legacy-NAS health/registration split without changing its QMI wire.
         echo "legacy_nas_health_contract=terminal-serving-qmi-success-single-known-state-v1"
+        echo "legacy_nas_attempts_output_contract=terminal-attempt-count-1-through-7-v1"
         echo "legacy_nas_registration_role=informational-closed-boolean-v1"
         echo "legacy_nas_terminal_contract=closed-v1"
         echo "legacy_nas_max_attempts=7"
@@ -842,14 +899,17 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     diagnostic_post_dfs_settings_transaction=7
     diagnostic_total_settings_count=1
     diagnostic_link_configuration_phase="post-dfs"
-    # @ref LLP 0157#17b-phone-call — noncredit image metadata repeats the
-    # exact admitted v16 legacy-NAS split; it is not a host-only side record.
+    # @ref LLP 0157#v17-pre-window-imsa-package-discriminator — noncredit image
+    # metadata repeats the complete v17 causal and safety schedule; it is not a
+    # host-only side record.
     jq --arg experiment "$diagnostic_experiment" \
-        --arg strategy "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" \
-        --arg readiness "$diagnostic_final_readiness" \
-        --argjson final_registration_requests "$diagnostic_final_registration_requests" \
-        --argjson final_voice_requests "$diagnostic_final_voice_requests" \
-        --argjson final_imsa_status "$diagnostic_final_imsa_status" \
+        --arg pre_strategy "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" \
+        --arg registration_observation "$diagnostic_pre_registration_observation" \
+        --argjson pre_registration_requests "$diagnostic_pre_registration_requests" \
+        --argjson pre_response_successes "$diagnostic_pre_response_successes" \
+        --argjson pre_registration_present "$diagnostic_pre_registration_present" \
+        --argjson pre_transaction_delta "$diagnostic_pre_transaction_delta" \
+        --argjson pre_final_transaction "$diagnostic_pre_final_transaction" \
         --argjson policy_settings_count "$diagnostic_policy_settings_count" \
         --argjson post_dfs_settings_count "$diagnostic_post_dfs_settings_count" \
         --argjson status_request_count "$diagnostic_status_request_count" \
@@ -863,25 +923,68 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         diagnostic_experiment: $experiment,
         diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
         dial_literal: "invalid-diagnostic-sentinel",
-        imsa_pre_reverse_filter_attempts: 60,
-        imsa_pre_reverse_filter_interval_us: 1000000,
-        imsa_pre_reverse_filter_owner: "forbidden-until-state-1-or-2",
-        imsa_pre_window_contract: "60-valid-present-max0-v1",
+        target: "diagnostic-none",
+        pre_strategy: $pre_strategy,
+        imsa_pre_window_strategy: $pre_strategy,
+        imsa_pre_window_causal_target: "sixty-empty-imsa-registration-query-package-v1",
+        imsa_pre_window_causal_projection: "whole-request-response-pump-package-v1",
+        imsa_pre_window_schedule: "absolute-monotonic-v1",
+        imsa_pre_window_slots: 60,
+        imsa_pre_window_slot_ms: 1000,
+        imsa_pre_window_window_ms: 60000,
+        imsa_pre_window_request_deadline_ms: 900,
+        imsa_pre_window_max_lateness_ms: 100,
+        imsa_pre_window_imsa_entry_drain_count: 1,
+        imsa_pre_window_imsa_cutoff_drain_count: 60,
+        imsa_pre_window_imsa_drain_checkpoints: 61,
+        imsa_pre_window_imsa_indication_message_type: 4,
+        imsa_pre_window_imsa_entry_drain_indication_cap: 64,
+        imsa_pre_window_imsa_indication_cap_per_slot: 64,
+        imsa_pre_window_imsa_type4_cap_exhaustion: "invalid",
+        ims_wds_pre_window_entry_drain_count: 1,
+        ims_wds_pre_window_entry_required_clean: 1,
+        ims_wds_pre_window_cutoff_drain_count: 1,
+        ims_wds_pre_window_drain_count: 2,
+        ims_wds_pre_window_drain_iteration_cap: 64,
+        ims_wds_pre_window_drain_cap_exhaustion: "invalid",
+        ims_wds_pre_window_request_delta: 0,
+        ims_wds_pre_window_transaction_delta: 0,
+        ims_wds_pre_window_cutoff_offset_ms: 60000,
+        ims_wds_pre_window_max_lateness_ms: 100,
+        ims_wds_pre_window_event_time: "host-boundary-only",
+        ims_wds_pre_window_observation: "clean-entry-and-cutoff-rx-only-v1",
+        imsa_pre_window_endpoint_pump: "continues-after-response-v1",
+        imsa_pre_window_status_contract: "complete0-infrastructure-invalid1-semantic-continuity-invalid2-not-attempted3-v1",
+        imsa_pre_window_failure_reachability: "upstream-no-pre-status3-attempted-invalid-terminal-v1",
+        imsa_pre_window_registration_requests: $pre_registration_requests,
+        imsa_pre_window_response_successes: $pre_response_successes,
+        imsa_pre_window_registration_present: $pre_registration_present,
+        imsa_pre_window_registration_nonzero: 0,
+        imsa_pre_window_initial_transaction: 3,
+        imsa_pre_window_transaction_delta: $pre_transaction_delta,
+        imsa_pre_window_final_transaction: $pre_final_transaction,
+        imsa_pre_window_registration_observation: $registration_observation,
+        imsa_pre_reverse_filter_prepare: "skipped",
+        imsa_pre_reverse_filter_query: "skipped",
+        imsa_pre_reverse_filter_owner: "forbidden",
+        post_pre_delay_schedule: "absolute-monotonic-v1",
+        post_pre_delay_ms: 8000,
+        post_pre_delay_deadline_offset_ms: 68000,
         ims_final_observation_continue_after_ready: 1,
-        ims_final_observation_expected_imsa_status: $final_imsa_status,
+        ims_final_observation_expected_imsa_status: 4,
         ims_final_observation_expected_status: 0,
-        ims_final_observation_imsa_registration_request_count: $final_registration_requests,
-        ims_final_observation_imsa_voice_request_count: $final_voice_requests,
+        ims_final_observation_imsa_registration_request_count: 0,
+        ims_final_observation_imsa_voice_request_count: 0,
         ims_final_observation_ims_wds_request_delta: 0,
         ims_final_observation_max_lateness_ms: 100,
         ims_final_observation_prerequisite_classifier: "first-failing-v1",
-        ims_final_observation_readiness: $readiness,
+        ims_final_observation_readiness: "not-observed",
         ims_final_observation_registration_deadline_offset_ms: 1000,
         ims_final_observation_request_timeout_ms: 900,
         ims_final_observation_schedule: "absolute-monotonic-v1",
         ims_final_observation_slot_ms: 3000,
         ims_final_observation_slots: 16,
-        ims_final_observation_strategy: $strategy,
+        ims_final_observation_strategy: "quiet-wds-rx-16x3s",
         ims_final_observation_subslot_ms: 1000,
         ims_final_observation_voice_deadline_offset_ms: 2000,
         ims_final_observation_wds_cutoff_offset_ms: 48000,
@@ -905,6 +1008,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         legacy_nas_auto_register_max_requests: 1,
         legacy_nas_aux_queries_per_attempt: 3,
         legacy_nas_health_contract: "terminal-serving-qmi-success-single-known-state-v1",
+        legacy_nas_attempts_output_contract: "terminal-attempt-count-1-through-7-v1",
         legacy_nas_interval_ms: 8000,
         legacy_nas_max_attempts: 7,
         legacy_nas_registration_role: "informational-closed-boolean-v1",

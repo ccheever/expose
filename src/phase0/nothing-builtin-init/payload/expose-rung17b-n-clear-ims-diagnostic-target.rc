@@ -3,13 +3,13 @@
 # This is deliberately not a call recipe: its QMI executable is compiled with
 # EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY, an invalid dial literal, and an
 # early structural return before the sole Voice Dial request. It exists only
-# to test the full retained DSD/rebind bootstrap with up to sixty one-second-
-# spaced IMSA observations before the mux-1 reverse-filter owner. A separately
-# identified variant adds the
-# stock-observed WDS-policy Current Settings request; the baseline does not.
+# to test the full retained DSD/rebind bootstrap, the sole post-DFS IMS-owner
+# Settings read/link, and one exact sixty-slot absolute pre-window arm before
+# the common quiet final window. Both arms forbid the reverse-filter owner;
+# only the pre-window IMSA registration-query package differs.
 #
-# @ref LLP 0157#17b-phone-call — registration discovery may be unattended, but
-# no diagnostic image or completed bootstrap authorizes an outgoing call.
+# @ref LLP 0157#v17-pre-window-imsa-package-discriminator — the matched
+# unattended arms isolate the pre-window package and never authorize a call.
 
 optional:log begin rung17b n-clear ims bootstrap diagnostic no-dial
 optional:mount-debugfs debugfs /sys/kernel/debug
