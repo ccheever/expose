@@ -10,11 +10,37 @@ import unittest
 
 from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
+from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
+
+BEGIN_MODE = (
+    b"qmi_cellular_begin transport=qrtr android_stack=false\n"
+    b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none\n"
+)
+ACTIVE_THROUGH_DFS = BEGIN_MODE + b"\n".join(
+    (
+        b"ims_wds phase=status attempt=0 status=2",
+        b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
+        b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
+        b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
+        b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
+        b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
+        b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
+        b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
+    )
+) + b"\n"
+ACTIVE_THROUGH_POST_DFS = ACTIVE_THROUGH_DFS + (
+    b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 "
+    b"transaction=9 status=0 qmi_error=0\n"
+)
+PRE_ZERO = (
+    b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+    b"registration=0 technology=1\n"
+)
 
 
 def reduced(text: bytes) -> dict[str, int]:
@@ -248,6 +274,43 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(result["ims_owner_connected_indication_success"], 0)
         self.assertEqual(result["ims_owner_immediate_settings_transaction"], 0)
 
+    def test_expected_experiment_closes_wds_settings_schedule(self) -> None:
+        active_immediate = BEGIN_MODE + (
+            b"ims_wds phase=status attempt=0 status=2\n"
+            b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 "
+            b"transaction=8 status=0 qmi_error=0\n"
+        )
+        settings = (
+            b"wds_policy phase=settings-diagnostic status=0 qmi_error=0 "
+            b"bytes=76\n"
+        )
+        ready = (
+            b"wds_policy result=ready mux=2 family=ipv6 "
+            b"dormancy_bytes=18 fd=33\n"
+        )
+        reduce_stream(
+            BytesIO(active_immediate + settings + ready),
+            "all-settings-read-only",
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(active_immediate + ready),
+                "all-settings-read-only",
+            )
+        self.assertEqual(raised.exception.code, ErrorCode.WDS_READY_CONTRACT)
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(active_immediate + settings),
+                "disabled-baseline",
+            )
+        self.assertEqual(raised.exception.code, ErrorCode.WDS_SETTINGS_CONTRACT)
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(BEGIN_MODE + settings + active_immediate[len(BEGIN_MODE) :]),
+                "all-settings-read-only",
+            )
+        self.assertEqual(raised.exception.code, ErrorCode.WDS_SETTINGS_CONTRACT)
+
     def test_partial_or_reordered_completion_records_earn_no_chain_credit(self) -> None:
         source = (
             b"qmi_call_done imss_primary=0 imss_secondary=0\n"
@@ -420,42 +483,57 @@ class NativeImsReducerTest(unittest.TestCase):
                 self.assertEqual(raised.exception.code, expected)
 
     def test_continuity_and_payload_failures_have_closed_distinct_codes(self) -> None:
-        zero_progress = (
-            " dfs_policy_success_steps=0 imsa_pre_samples=0 "
-            "imsa_pre_registration_max=0 imsa_registration_samples=0 "
-            "imsa_registration_max=0 imsa_voice_samples=0 "
-            "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
-            "dfs_socket_query_batches=0"
-        )
         continuity_cases = (
             (
-                b"ims_wds result=connection-continuity-invalid "
-                b"phase=pre-socket attempt=-1 boundary=after-pre-loop "
-                b"status=disconnected reconfiguration=0 wrong_family=0 "
-                b"recovered=0 current_connected=0 malformed=0 drain=0\n",
+                ACTIVE_THROUGH_POST_DFS
+                + PRE_ZERO
+                + b"ims_wds result=connection-continuity-invalid "
+                  b"phase=pre-socket attempt=-1 boundary=after-pre-loop "
+                  b"status=disconnected reconfiguration=0 wrong_family=0 "
+                  b"recovered=0 current_connected=0 malformed=0 drain=0\n",
                 "phase=pre-socket attempt=-1 boundary=after-pre-loop "
                 "status=disconnected reconfiguration=0 wrong_family=0 "
-                "recovered=0 current_connected=0 malformed=0 drain=0",
+                "recovered=0 current_connected=0 malformed=0 drain=0 "
+                "dfs_policy_success_steps=5 imsa_pre_samples=1 "
+                "imsa_pre_registration_max=0 imsa_registration_samples=0 "
+                "imsa_registration_max=0 imsa_voice_samples=0 "
+                "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+                "dfs_socket_query_batches=0",
             ),
             (
-                b"ims_wds result=connection-continuity-invalid "
-                b"phase=final attempt=15 boundary=after-voice status=none "
-                b"reconfiguration=0 wrong_family=0 recovered=0 "
-                b"current_connected=1 malformed=1 drain=0\n",
-                "phase=final attempt=15 boundary=after-voice status=none "
+                ACTIVE_THROUGH_POST_DFS
+                + PRE_ZERO
+                + b"imsa_registration attempt=0 status=0 qmi_error=0 registration=0 technology=1\n"
+                  b"imsa_voice attempt=0 status=0 qmi_error=0 service=0 technology=1\n"
+                  b"ims_wds result=connection-continuity-invalid "
+                  b"phase=final attempt=0 boundary=after-voice status=connected "
+                  b"reconfiguration=0 wrong_family=0 recovered=0 "
+                  b"current_connected=1 malformed=1 drain=0\n",
+                "phase=final attempt=0 boundary=after-voice status=connected "
                 "reconfiguration=0 wrong_family=0 recovered=0 "
-                "current_connected=1 malformed=1 drain=0",
+                "current_connected=1 malformed=1 drain=0 "
+                "dfs_policy_success_steps=5 imsa_pre_samples=1 "
+                "imsa_pre_registration_max=0 imsa_registration_samples=1 "
+                "imsa_registration_max=0 imsa_voice_samples=1 "
+                "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+                "dfs_socket_query_batches=0",
             ),
             (
-                b"ims_wds result=connection-continuity-invalid "
-                b"phase=settings-post-dfs attempt=-1 "
-                b"boundary=response-observer status=suspended "
-                b"reconfiguration=0 wrong_family=0 recovered=0 "
-                b"current_connected=0 malformed=0 drain=0\n",
+                ACTIVE_THROUGH_DFS
+                + b"ims_wds result=connection-continuity-invalid "
+                  b"phase=settings-post-dfs attempt=-1 "
+                  b"boundary=response-observer status=suspended "
+                  b"reconfiguration=0 wrong_family=0 recovered=0 "
+                  b"current_connected=0 malformed=0 drain=0\n",
                 "phase=settings-post-dfs attempt=-1 "
                 "boundary=response-observer status=suspended "
                 "reconfiguration=0 wrong_family=0 recovered=0 "
-                "current_connected=0 malformed=0 drain=0",
+                "current_connected=0 malformed=0 drain=0 "
+                "dfs_policy_success_steps=5 imsa_pre_samples=0 "
+                "imsa_pre_registration_max=0 imsa_registration_samples=0 "
+                "imsa_registration_max=0 imsa_voice_samples=0 "
+                "imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
+                "dfs_socket_query_batches=0",
             ),
         )
         for source, detail in continuity_cases:
@@ -466,7 +544,7 @@ class NativeImsReducerTest(unittest.TestCase):
                     raised.exception.code,
                     ErrorCode.IMS_WDS_CONTINUITY_INVALID,
                 )
-                self.assertEqual(raised.exception.detail, detail + zero_progress)
+                self.assertEqual(raised.exception.detail, detail)
 
         generic_cases = (
             (
@@ -538,10 +616,313 @@ class NativeImsReducerTest(unittest.TestCase):
             "dfs_socket_query_batches=1",
         )
 
+    def test_passive_connect_failures_are_closed_and_terminal(self) -> None:
+        cases = (
+            ("before-start", "owner-setup", 0, "none", 0, 0, 0, 0, 0, 0),
+            ("start-response", "start-transport", 0, "none", 0, 0, 0, 0, 0, 0),
+            ("start-response", "start-result", 0, "none", 0, 0, 0, 0, 0, 0),
+            ("post-start-wait", "timeout", 1, "none", 0, 0, 0, 0, 0, 0),
+            ("post-start-wait", "wire", 1, "none", 0, 0, 0, 0, 0, 0),
+            ("post-start-wait", "transport", 1, "none", 0, 0, 0, 0, 0, 0),
+            ("post-observation", "malformed", 1, "none", 0, 0, 0, 0, 0, 1),
+            ("post-observation", "not-connected", 1, "disconnected", 0, 0, 0, 0, 0, 0),
+            ("post-observation", "not-connected", 1, "disconnected", 0, 1, 1, 0, 0, 0),
+            ("post-observation", "reconfiguration", 1, "connected", 1, 1, 0, 0, 1, 0),
+            ("post-observation", "reconfiguration", 1, "connected", 1, 1, 1, 0, 1, 0),
+            ("post-observation", "wrong-family", 1, "connected", 1, 0, 1, 0, 1, 0),
+            ("start-response-observer", "transaction-invariant", 0, "connected", 1, 0, 0, 0, 1, 0),
+        )
+        for (
+            boundary,
+            reason,
+            wait_started,
+            status,
+            seen,
+            reconfiguration,
+            wrong_family,
+            recovered,
+            current_connected,
+            malformed,
+        ) in cases:
+            marker = (
+                "ims_wds result=passive-connect-invalid "
+                "experiment=passive-connected phase=passive-connect "
+                f"boundary={boundary} reason={reason} "
+                f"wait_started={wait_started} status={status} seen={seen} "
+                f"reconfiguration={reconfiguration} wrong_family={wrong_family} "
+                f"recovered={recovered} current_connected={current_connected} "
+                f"malformed={malformed}\n"
+            ).encode("ascii")
+            with self.subTest(reason=reason):
+                with self.assertRaises(PassiveConnectError) as raised:
+                    reduce_stream(
+                        BytesIO(BEGIN_MODE + marker),
+                        "ims-owner-passive-connected-post-dfs-settings-read-only",
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID,
+                )
+                self.assertIn(f"reason={reason}", raised.exception.detail)
+
+        impossible_observer = (
+            b"ims_wds result=passive-connect-invalid "
+            b"experiment=passive-connected phase=passive-connect "
+            b"boundary=post-observation reason=observer-invariant "
+            b"wait_started=1 status=none seen=0 reconfiguration=0 "
+            b"wrong_family=0 recovered=0 current_connected=0 malformed=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(BEGIN_MODE + impossible_observer))
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
+        )
+
+        globally_impossible = (
+            b"ims_wds result=passive-connect-invalid "
+            b"experiment=passive-connected phase=passive-connect "
+            b"boundary=start-response reason=start-result wait_started=0 "
+            b"status=none seen=1 reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(BEGIN_MODE + globally_impossible))
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
+        )
+
+        accumulated = (
+            (
+                "reconfiguration",
+                "disconnected",
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+            ),
+            (
+                "wrong-family",
+                "connected",
+                1,
+                0,
+                1,
+                0,
+                1,
+                1,
+            ),
+            (
+                "reconfiguration",
+                "disconnected",
+                1,
+                1,
+                0,
+                1,
+                1,
+                0,
+            ),
+        )
+        for (
+            reason,
+            status,
+            seen,
+            reconfiguration,
+            wrong_family,
+            recovered,
+            current_connected,
+            malformed,
+        ) in accumulated:
+            marker = (
+                "ims_wds result=passive-connect-invalid "
+                "experiment=passive-connected phase=passive-connect "
+                "boundary=start-response-observer "
+                f"reason={reason} wait_started=0 status={status} seen={seen} "
+                f"reconfiguration={reconfiguration} "
+                f"wrong_family={wrong_family} recovered={recovered} "
+                f"current_connected={current_connected} malformed={malformed}\n"
+            ).encode("ascii")
+            with self.subTest(accumulated=marker):
+                with self.assertRaises(PassiveConnectError):
+                    reduce_stream(
+                        BytesIO(BEGIN_MODE + marker),
+                        "ims-owner-passive-connected-post-dfs-settings-read-only",
+                    )
+
+        impossible_single_indication = (
+            b"ims_wds result=passive-connect-invalid "
+            b"experiment=passive-connected phase=passive-connect "
+            b"boundary=post-observation reason=not-connected wait_started=1 "
+            b"status=disconnected seen=1 reconfiguration=0 wrong_family=0 "
+            b"recovered=1 current_connected=1 malformed=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(BEGIN_MODE + impossible_single_indication))
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
+        )
+
+        valid = (
+            b"ims_wds result=passive-connect-invalid "
+            b"experiment=passive-connected phase=passive-connect "
+            b"boundary=post-start-wait reason=timeout wait_started=1 "
+            b"status=none seen=0 reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(valid),
+                "ims-owner-passive-connected-post-dfs-settings-read-only",
+            )
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER,
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(
+                    BEGIN_MODE
+                    + b"ims_wds phase=status attempt=0 status=2\n"
+                    + valid
+                ),
+                "ims-owner-post-dfs-settings-read-only",
+            )
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER,
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(BEGIN_MODE + valid.rstrip(b"\n") + b" extra=1\n"))
+        self.assertEqual(
+            raised.exception.code,
+            ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE,
+        )
+        cli = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                "ims-owner-passive-connected-post-dfs-settings-read-only",
+            ],
+            input=b"private-imsi=2025550123\n" + BEGIN_MODE + valid,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(cli.stdout, b"")
+        self.assertEqual(
+            cli.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_owner_passive_connect_invalid "
+            b"boundary=post-start-wait reason=timeout wait_started=1 "
+            b"status=none seen=0 reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0\n",
+        )
+        self.assertNotIn(b"2025550123", cli.stderr)
+
+    def test_continuity_rejects_image133_closed_fd_artifact_and_bad_progress(self) -> None:
+        image133 = (
+            b"ims_wds result=connection-continuity-invalid phase=final "
+            b"attempt=0 boundary=before-registration status=none "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=1\n"
+        )
+        for source in (image133, BEGIN_MODE + image133):
+            with self.subTest(source=source):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(BytesIO(source))
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMS_WDS_CONTINUITY_ORDER
+                )
+
+        incomplete = ACTIVE_THROUGH_POST_DFS + PRE_ZERO + (
+            b"ims_wds result=connection-continuity-invalid phase=final "
+            b"attempt=1 boundary=before-registration status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(incomplete))
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMS_WDS_CONTINUITY_ORDER
+        )
+
+    def test_continuity_cannot_bypass_imsa_presence_checks(self) -> None:
+        pre_without_registration = ACTIVE_THROUGH_POST_DFS + (
+            b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            b"registration=4294967295 technology=1\n"
+            b"ims_wds result=connection-continuity-invalid phase=pre-socket "
+            b"attempt=-1 boundary=after-pre-loop status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(pre_without_registration))
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_PRE_NO_REGISTRATION
+        )
+
+        final_without_registration = ACTIVE_THROUGH_POST_DFS + PRE_ZERO + (
+            b"imsa_registration attempt=0 status=0 qmi_error=0 "
+            b"registration=4294967295 technology=1\n"
+            b"imsa_voice attempt=0 status=0 qmi_error=0 "
+            b"service=0 technology=1\n"
+            b"ims_wds result=connection-continuity-invalid phase=final "
+            b"attempt=0 boundary=after-voice status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=0\n"
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(BytesIO(final_without_registration))
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_REGISTRATION_NO_STATUS
+        )
+
+    def test_continuity_accounts_for_failed_imsa_records(self) -> None:
+        failed_pre = ACTIVE_THROUGH_POST_DFS + (
+            b"imsa_pre_sockets attempt=0 status=-1 qmi_error=65535 "
+            b"registration=4294967295 technology=4294967295\n"
+            b"ims_wds result=connection-continuity-invalid phase=pre-socket "
+            b"attempt=-1 boundary=after-pre-loop status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=0\n"
+        )
+        with self.assertRaises(ContinuityError) as raised:
+            reduce_stream(BytesIO(failed_pre))
+        self.assertIn("imsa_pre_samples=0", raised.exception.detail)
+        self.assertIn("imsa_query_failures=1", raised.exception.detail)
+
+        failed_pair = ACTIVE_THROUGH_POST_DFS + PRE_ZERO + (
+            b"imsa_registration attempt=0 status=1 qmi_error=42 "
+            b"registration=4294967295 technology=4294967295\n"
+            b"imsa_voice attempt=0 status=1 qmi_error=42 "
+            b"service=4294967295 technology=4294967295\n"
+            b"ims_wds result=connection-continuity-invalid phase=final "
+            b"attempt=0 boundary=after-voice status=disconnected "
+            b"reconfiguration=0 wrong_family=0 recovered=0 "
+            b"current_connected=0 malformed=0 drain=0\n"
+        )
+        with self.assertRaises(ContinuityError) as raised:
+            reduce_stream(BytesIO(failed_pair))
+        self.assertIn("imsa_registration_samples=0", raised.exception.detail)
+        self.assertIn("imsa_voice_samples=0", raised.exception.detail)
+        self.assertIn("imsa_query_failures=2", raised.exception.detail)
+
     def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
         secret = b"2025550123"
         result = subprocess.run(
-            [sys.executable, "-I", "-S", str(REDUCER)],
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                "ims-owner-post-dfs-settings-read-only",
+            ],
             input=(
                 b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
                 b"registration=" + secret + b" technology=1\n"
@@ -559,11 +940,19 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertNotIn(secret, result.stderr)
 
         continuity = subprocess.run(
-            [sys.executable, "-I", "-S", str(REDUCER)],
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                "ims-owner-post-dfs-settings-read-only",
+            ],
             input=(
                 b"untrusted imsi=" + secret + b"\n"
-                b"ims_wds result=connection-continuity-invalid "
-                b"phase=final attempt=4 boundary=before-registration "
+                + ACTIVE_THROUGH_POST_DFS
+                + PRE_ZERO
+                + b"ims_wds result=connection-continuity-invalid "
+                b"phase=final attempt=0 boundary=before-registration "
                 b"status=authenticating reconfiguration=1 wrong_family=0 "
                 b"recovered=0 current_connected=0 malformed=0 drain=0\n"
             ),
@@ -576,17 +965,35 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(
             continuity.stderr,
             b"native IMS diagnostic reduction failed "
-            b"code=ims_wds_continuity_invalid phase=final attempt=4 "
+            b"code=ims_wds_continuity_invalid phase=final attempt=0 "
             b"boundary=before-registration status=authenticating "
             b"reconfiguration=1 wrong_family=0 recovered=0 "
             b"current_connected=0 malformed=0 drain=0 "
-            b"dfs_policy_success_steps=0 imsa_pre_samples=0 "
+            b"dfs_policy_success_steps=5 imsa_pre_samples=1 "
             b"imsa_pre_registration_max=0 imsa_registration_samples=0 "
             b"imsa_registration_max=0 imsa_voice_samples=0 "
             b"imsa_voice_available_wwan_samples=0 imsa_query_failures=0 "
             b"dfs_socket_query_batches=0\n",
         )
         self.assertNotIn(secret, continuity.stderr)
+
+        for arguments in ((), ("private-secret-experiment",)):
+            with self.subTest(arguments=arguments):
+                invalid_experiment = subprocess.run(
+                    [sys.executable, "-I", "-S", str(REDUCER), *arguments],
+                    input=b"private-secret-input\n",
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+                self.assertEqual(invalid_experiment.returncode, 1)
+                self.assertEqual(invalid_experiment.stdout, b"")
+                self.assertEqual(
+                    invalid_experiment.stderr,
+                    b"native IMS diagnostic reduction failed "
+                    b"code=experiment_contract\n",
+                )
+                self.assertNotIn(b"private-secret", invalid_experiment.stderr)
 
     def test_marker_suffix_and_phase_reorder_fail_closed(self) -> None:
         with self.assertRaises(ReduceError):

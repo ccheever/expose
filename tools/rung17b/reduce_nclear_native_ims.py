@@ -95,7 +95,27 @@ IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
     rb"current_connected=([01]) malformed=([01]) drain=([01])"
 )
+IMS_WDS_PASSIVE_CONNECT_INVALID_RE = re.compile(
+    rb"ims_wds result=passive-connect-invalid experiment=passive-connected "
+    rb"phase=passive-connect "
+    rb"boundary=(before-start|start-response|start-response-observer|post-start-wait|post-observation) "
+    rb"reason=(owner-setup|start-transport|start-result|timeout|wire|transport|malformed|not-connected|reconfiguration|wrong-family|transaction-invariant|observer-invariant) "
+    rb"wait_started=([01]) "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"seen=([01]) reconfiguration=([01]) wrong_family=([01]) "
+    rb"recovered=([01]) current_connected=([01]) malformed=([01])"
+)
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
+EXPERIMENT_SCHEDULES = {
+    "disabled-baseline": (False, False, False),
+    "all-settings-read-only": (False, True, False),
+    "ims-owner-post-dfs-settings-read-only": (False, False, True),
+    "ims-owner-passive-connected-post-dfs-settings-read-only": (
+        True,
+        False,
+        True,
+    ),
+}
 
 OUTPUT_ORDER = (
     "qmi_begin",
@@ -209,8 +229,13 @@ class ErrorCode(str, Enum):
     INPUT_LINE_BOUND = "input_line_bound"
     BEGIN_CONTRACT = "begin_contract"
     MODE_CONTRACT = "mode_contract"
+    EXPERIMENT_CONTRACT = "experiment_contract"
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
+    IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE = "ims_owner_passive_connect_invalid_shape"
+    IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER = "ims_owner_passive_connect_invalid_order"
+    IMS_OWNER_PASSIVE_CONNECT_INVALID = "ims_owner_passive_connect_invalid"
     IMS_WDS_CONTINUITY_INVALID_SHAPE = "ims_wds_continuity_invalid_shape"
+    IMS_WDS_CONTINUITY_ORDER = "ims_wds_continuity_order"
     IMS_WDS_CONTINUITY_INVALID = "ims_wds_continuity_invalid"
     IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT = "ims_owner_immediate_settings_contract"
     WDS_SETTINGS_CONTRACT = "wds_settings_contract"
@@ -311,6 +336,34 @@ class ContinuityError(ReduceError):
         super().__init__(ErrorCode.IMS_WDS_CONTINUITY_INVALID)
 
 
+class PassiveConnectError(ReduceError):
+    """One privacy-safe, closed failure before passive CONNECTED credit."""
+
+    # @ref LLP 0157#17b-phone-call — an early passive failure may retain only
+    # its fixed stage/category and bounded WDS observer state, never errno or
+    # packet, bearer, endpoint, or subscriber data.
+    def __init__(
+        self,
+        boundary: str,
+        reason: str,
+        wait_started: int,
+        status: str,
+        seen: int,
+        reconfiguration: int,
+        wrong_family: int,
+        recovered: int,
+        current_connected: int,
+        malformed: int,
+    ) -> None:
+        self.detail = (
+            f"boundary={boundary} reason={reason} wait_started={wait_started} "
+            f"status={status} seen={seen} reconfiguration={reconfiguration} "
+            f"wrong_family={wrong_family} recovered={recovered} "
+            f"current_connected={current_connected} malformed={malformed}"
+        )
+        super().__init__(ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID)
+
+
 def _marker_tail(line: bytes, marker: bytes) -> bytes | None:
     if not line.startswith(marker):
         return None
@@ -385,9 +438,173 @@ def _parse_fixed_int_record(
     return values
 
 
-def reduce_stream(source: BinaryIO) -> bytes:
+def _validate_partial_imsa_presence(
+    counts: dict[str, int],
+    pre_registration_present: bool,
+    final_registration_present: bool,
+) -> None:
+    if counts["imsa_pre_samples"] and not pre_registration_present:
+        raise ReduceError(ErrorCode.IMSA_PRE_NO_REGISTRATION)
+    if counts["imsa_registration_samples"] and not final_registration_present:
+        raise ReduceError(ErrorCode.IMSA_REGISTRATION_NO_STATUS)
+
+
+def _imsa_records_accounted(counts: dict[str, int]) -> int:
+    return (
+        counts["imsa_pre_samples"]
+        + counts["imsa_registration_samples"]
+        + counts["imsa_voice_samples"]
+        + counts["imsa_query_failures"]
+    )
+
+
+def _passive_observation_state_reachable(
+    status: str,
+    seen: int,
+    reconfiguration: int,
+    wrong_family: int,
+    recovered: int,
+    current_connected: int,
+    malformed: int,
+) -> bool:
+    bits = (
+        seen,
+        reconfiguration,
+        wrong_family,
+        recovered,
+        current_connected,
+        malformed,
+    )
+    if any(value not in {0, 1} for value in bits):
+        return False
+    if status == "none":
+        return (
+            seen == 0
+            and reconfiguration == 0
+            and wrong_family == 0
+            and recovered == 0
+            and current_connected == 0
+        )
+    if status == "connected":
+        return seen == 1 and recovered == 0 and current_connected == 1
+    if status in {
+        "unknown",
+        "disconnected",
+        "suspended",
+        "authenticating",
+        "reserved",
+        "mixed",
+    }:
+        return (
+            (current_connected == 0 or recovered == 1)
+            and (recovered == 0 or seen == 1)
+        )
+    return False
+
+
+def _passive_connect_reason_shape(
+    boundary: str,
+    reason: str,
+    wait_started: int,
+    status: str,
+    seen: int,
+    reconfiguration: int,
+    wrong_family: int,
+    recovered: int,
+    current_connected: int,
+    malformed: int,
+) -> bool:
+    state = (
+        status,
+        seen,
+        reconfiguration,
+        wrong_family,
+        recovered,
+        current_connected,
+        malformed,
+    )
+    zero = ("none", 0, 0, 0, 0, 0, 0)
+    clean_connected = ("connected", 1, 0, 0, 0, 1, 0)
+    if not _passive_observation_state_reachable(*state):
+        return False
+    if reason == "owner-setup":
+        return boundary == "before-start" and wait_started == 0 and state == zero
+    if reason in {"start-transport", "start-result"}:
+        return boundary == "start-response" and wait_started == 0
+    if reason in {"timeout", "wire", "transport"}:
+        return (
+            boundary == "post-start-wait"
+            and wait_started == 1
+            and state == zero
+        )
+    if boundary == "start-response-observer" and wait_started == 0:
+        if reason == "malformed":
+            return malformed == 1
+        if reason == "not-connected":
+            return status in {
+                "unknown",
+                "disconnected",
+                "suspended",
+                "authenticating",
+                "reserved",
+                "mixed",
+            }
+        if reason == "reconfiguration":
+            return seen == 1 and reconfiguration == 1 and status != "none"
+        if reason == "wrong-family":
+            return seen == 1 and wrong_family == 1 and status != "none"
+        if reason == "transaction-invariant":
+            return state == clean_connected
+        return False
+    if boundary == "post-observation" and wait_started == 1:
+        if reason == "malformed":
+            return state == ("none", 0, 0, 0, 0, 0, 1)
+        if reason == "not-connected":
+            return (
+                status
+                in {
+                    "unknown",
+                    "disconnected",
+                    "suspended",
+                    "authenticating",
+                    "reserved",
+                }
+                and seen == 0
+                and recovered == 0
+                and current_connected == 0
+                and malformed == 0
+            )
+        if reason == "reconfiguration":
+            return (
+                status == "connected"
+                and seen == 1
+                and reconfiguration == 1
+                and recovered == 0
+                and current_connected == 1
+                and malformed == 0
+            )
+        if reason == "wrong-family":
+            return state == ("connected", 1, 0, 1, 0, 1, 0)
+        if reason == "transaction-invariant":
+            return state == clean_connected
+    return False
+
+
+def reduce_stream(
+    source: BinaryIO, expected_experiment: str | None = None
+) -> bytes:
     # @ref LLP 0157#17b-phone-call — an unattended native diagnostic may
     # retain only bounded registration/control facts and never raw QMI bodies.
+    if (
+        expected_experiment is not None
+        and expected_experiment not in EXPERIMENT_SCHEDULES
+    ):
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    expected_passive, expected_wds_settings, expected_post_dfs = (
+        EXPERIMENT_SCHEDULES[expected_experiment]
+        if expected_experiment is not None
+        else (None, None, None)
+    )
     counts = {name: 0 for name in OUTPUT_ORDER}
     counts["imsa_pre_registration_max"] = 0
     counts["imsa_registration_max"] = 0
@@ -437,6 +654,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
         if line.startswith(b"ims_wds phase=status "):
             if (
                 IMS_OWNER_STATUS_REQUEST_RE.fullmatch(stripped) is None
+                or expected_passive is True
                 or not diagnostic_mode_seen
                 or ims_owner_connection_seen
                 or ims_owner_immediate_settings_seen
@@ -448,6 +666,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
         if line.startswith(b"ims_wds phase=status-indication "):
             if (
                 stripped != IMS_OWNER_CONNECTED_INDICATION
+                or expected_passive is False
                 or not diagnostic_mode_seen
                 or ims_owner_connection_seen
                 or ims_owner_immediate_settings_seen
@@ -456,6 +675,75 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 raise ReduceError(ErrorCode.IMS_OWNER_CONNECTION_CONTRACT)
             ims_owner_connection_seen = True
             counts["ims_owner_connected_indication_success"] = 1
+        if line.startswith(b"ims_wds result=passive-connect-invalid"):
+            match = IMS_WDS_PASSIVE_CONNECT_INVALID_RE.fullmatch(stripped)
+            if match is None:
+                raise ReduceError(
+                    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE
+                )
+            boundary = match.group(1).decode("ascii")
+            reason = match.group(2).decode("ascii")
+            wait_started = int(match.group(3))
+            status = match.group(4).decode("ascii")
+            (
+                seen,
+                reconfiguration,
+                wrong_family,
+                recovered,
+                current_connected,
+                malformed,
+            ) = (int(value) for value in match.groups()[4:])
+            reason_shape_ok = _passive_connect_reason_shape(
+                boundary,
+                reason,
+                wait_started,
+                status,
+                seen,
+                reconfiguration,
+                wrong_family,
+                recovered,
+                current_connected,
+                malformed,
+            )
+            if not reason_shape_ok:
+                raise ReduceError(
+                    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE
+                )
+            if (
+                not qmi_started
+                or not diagnostic_mode_seen
+                or expected_passive is False
+                or ims_owner_connection_seen
+                or ims_owner_immediate_settings_seen
+                or settings_seen
+                or wds_ready_seen
+                or dfs_phase_index != 0
+                or ims_owner_post_dfs_settings_seen
+                or next_pre_attempt != 0
+                or next_registration_attempt != 0
+                or next_voice_attempt != 0
+                or pending_voice_attempt is not None
+                or next_dfs_query != 0
+                or final_started
+                or final_terminal_seen
+                or cellular_done_seen
+                or call_done_seen
+            ):
+                raise ReduceError(
+                    ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER
+                )
+            raise PassiveConnectError(
+                boundary,
+                reason,
+                wait_started,
+                status,
+                seen,
+                reconfiguration,
+                wrong_family,
+                recovered,
+                current_connected,
+                malformed,
+            )
         if line.startswith(b"ims_wds result=connection-continuity-invalid"):
             match = IMS_WDS_CONTINUITY_INVALID_RE.fullmatch(stripped)
             if match is None:
@@ -479,12 +767,131 @@ def reduce_stream(source: BinaryIO) -> bytes:
                     and (attempt < 0 or boundary not in {"before-registration", "after-voice"})
                 )
                 or (
-                    status in {"none", "connected"}
+                    status == "connected"
                     and not any(flags[0:2] + flags[4:6])
                 )
                 or (flags[2] and status in {"none", "connected"})
             ):
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
+            pre_attempts = next_pre_attempt
+            registration_attempts = next_registration_attempt
+            voice_attempts = next_voice_attempt
+            accounted_records = _imsa_records_accounted(counts)
+            post_dfs_prefix_ok = (
+                expected_post_dfs is None
+                or ims_owner_post_dfs_settings_seen == expected_post_dfs
+            )
+            wds_settings_prefix_ok = (
+                expected_wds_settings is None
+                or settings_seen == expected_wds_settings
+            )
+            full_prefix = (
+                qmi_started
+                and diagnostic_mode_seen
+                and ims_owner_connection_seen
+                and ims_owner_immediate_settings_seen
+                and wds_settings_prefix_ok
+                and wds_ready_seen
+                and dfs_phase_index == len(DFS_PHASE_ORDER)
+                and post_dfs_prefix_ok
+                and not final_terminal_seen
+                and not cellular_done_seen
+                and not call_done_seen
+            )
+            if phase == "settings-immediate":
+                order_ok = (
+                    qmi_started
+                    and diagnostic_mode_seen
+                    and ims_owner_connection_seen
+                    and not ims_owner_immediate_settings_seen
+                    and not settings_seen
+                    and not wds_ready_seen
+                    and dfs_phase_index == 0
+                    and not ims_owner_post_dfs_settings_seen
+                    and pre_attempts == 0
+                    and registration_attempts == 0
+                    and voice_attempts == 0
+                    and pending_voice_attempt is None
+                    and next_dfs_query == 0
+                    and not final_started
+                    and not final_terminal_seen
+                    and not cellular_done_seen
+                    and not call_done_seen
+                )
+            elif phase == "settings-post-dfs":
+                order_ok = (
+                    qmi_started
+                    and diagnostic_mode_seen
+                    and ims_owner_connection_seen
+                    and ims_owner_immediate_settings_seen
+                    and wds_settings_prefix_ok
+                    and wds_ready_seen
+                    and dfs_phase_index == len(DFS_PHASE_ORDER)
+                    and expected_post_dfs is not False
+                    and not ims_owner_post_dfs_settings_seen
+                    and pre_attempts == 0
+                    and registration_attempts == 0
+                    and voice_attempts == 0
+                    and pending_voice_attempt is None
+                    and next_dfs_query == 0
+                    and not final_started
+                    and not final_terminal_seen
+                    and not cellular_done_seen
+                    and not call_done_seen
+                )
+            elif phase == "pre-socket":
+                order_ok = (
+                    full_prefix
+                    and 1 <= pre_attempts <= 60
+                    and registration_attempts == 0
+                    and voice_attempts == 0
+                    and pending_voice_attempt is None
+                    and next_dfs_query == 0
+                    and not final_started
+                    and accounted_records == pre_attempts
+                )
+            elif boundary == "before-registration":
+                order_ok = (
+                    full_prefix
+                    and pre_attempts > 0
+                    and registration_attempts == attempt
+                    and voice_attempts == attempt
+                    and pending_voice_attempt is None
+                    and accounted_records == pre_attempts + 2 * attempt
+                )
+            else:
+                order_ok = (
+                    full_prefix
+                    and pre_attempts > 0
+                    and final_started
+                    and registration_attempts == attempt + 1
+                    and voice_attempts == attempt + 1
+                    and pending_voice_attempt is None
+                    and accounted_records == pre_attempts + 2 * (attempt + 1)
+                )
+            if not order_ok:
+                raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_ORDER)
+            if (
+                status == "none"
+                or (status == "connected" and flags[3] != 1)
+                or (
+                    status
+                    in {
+                        "unknown",
+                        "disconnected",
+                        "suspended",
+                        "authenticating",
+                        "reserved",
+                        "mixed",
+                    }
+                    and flags[3] == 1
+                    and flags[2] != 1
+                )
+            ):
+                raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
+            _validate_partial_imsa_presence(
+                counts, pre_registration_present, final_registration_present
+            )
             progress = (
                 dfs_phase_index,
                 counts["imsa_pre_samples"],
@@ -522,7 +929,9 @@ def reduce_stream(source: BinaryIO) -> bytes:
         if line.startswith(b"wds_policy phase=settings-diagnostic"):
             if (
                 WDS_POLICY_SETTINGS_RE.fullmatch(stripped) is None
+                or expected_wds_settings is False
                 or not diagnostic_mode_seen
+                or not ims_owner_immediate_settings_seen
                 or settings_seen
                 or wds_ready_seen
             ):
@@ -534,6 +943,10 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 WDS_POLICY_READY_RE.fullmatch(stripped) is None
                 or not diagnostic_mode_seen
                 or not ims_owner_immediate_settings_seen
+                or (
+                    expected_wds_settings is not None
+                    and settings_seen != expected_wds_settings
+                )
                 or wds_ready_seen
             ):
                 raise ReduceError(ErrorCode.WDS_READY_CONTRACT)
@@ -556,6 +969,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
             match = IMS_OWNER_POST_DFS_SETTINGS_RE.fullmatch(stripped)
             if (
                 match is None
+                or expected_post_dfs is False
                 or not ims_owner_immediate_settings_seen
                 or dfs_phase_index != len(DFS_PHASE_ORDER)
                 or ims_owner_post_dfs_settings_seen
@@ -793,10 +1207,19 @@ def reduce_stream(source: BinaryIO) -> bytes:
 
     if pending_voice_attempt is not None:
         raise ReduceError(ErrorCode.IMSA_PAIR_EOF)
-    if counts["imsa_pre_samples"] and not pre_registration_present:
-        raise ReduceError(ErrorCode.IMSA_PRE_NO_REGISTRATION)
-    if counts["imsa_registration_samples"] and not final_registration_present:
-        raise ReduceError(ErrorCode.IMSA_REGISTRATION_NO_STATUS)
+    if expected_experiment is not None and (
+        ims_owner_connection_seen is not True
+        or (
+            counts["ims_owner_connected_indication_success"] == 1
+        )
+        != expected_passive
+        or settings_seen != expected_wds_settings
+        or ims_owner_post_dfs_settings_seen != expected_post_dfs
+    ):
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    _validate_partial_imsa_presence(
+        counts, pre_registration_present, final_registration_present
+    )
     counts["dfs_policy_success_steps"] = dfs_phase_index
     return "".join(
         f"{name}={counts[name]}\n" for name in OUTPUT_ORDER
@@ -805,11 +1228,17 @@ def reduce_stream(source: BinaryIO) -> bytes:
 
 def main() -> int:
     try:
-        sys.stdout.buffer.write(reduce_stream(sys.stdin.buffer))
+        if len(sys.argv) != 2 or sys.argv[1] not in EXPERIMENT_SCHEDULES:
+            raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+        sys.stdout.buffer.write(reduce_stream(sys.stdin.buffer, sys.argv[1]))
         sys.stdout.buffer.flush()
         return 0
     except ReduceError as error:
-        detail = f" {error.detail}" if isinstance(error, ContinuityError) else ""
+        detail = (
+            f" {error.detail}"
+            if isinstance(error, (ContinuityError, PassiveConnectError))
+            else ""
+        )
         print(
             f"native IMS diagnostic reduction failed code={error.code.value}{detail}",
             file=sys.stderr,

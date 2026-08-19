@@ -1,6 +1,7 @@
 #ifndef EXPOSE_QMI_WDS_WIRE_H
 #define EXPOSE_QMI_WDS_WIRE_H
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -66,6 +67,30 @@ enum expose_qmi_wds_status_class {
     EXPOSE_QMI_WDS_STATUS_CLASS_AUTHENTICATING = 4,
     EXPOSE_QMI_WDS_STATUS_CLASS_RESERVED = 5,
     EXPOSE_QMI_WDS_STATUS_CLASS_MIXED = 6,
+};
+
+enum expose_qmi_wds_passive_connect_result {
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK = 0,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_OWNER_SETUP,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_TRANSPORT,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_RESULT,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_TIMEOUT,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_WIRE,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSPORT,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_MALFORMED,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_NOT_CONNECTED,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_RECONFIGURATION,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_WRONG_FAMILY,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSACTION_INVARIANT,
+    EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT,
+};
+
+enum expose_qmi_wds_passive_connect_boundary {
+    EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_BEFORE_START = 0,
+    EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE,
+    EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE_OBSERVER,
+    EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_START_WAIT,
+    EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION,
 };
 
 struct expose_qmi_wds_connected_observation {
@@ -303,6 +328,116 @@ static inline int expose_qmi_wds_connected_observe(
             state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY;
     }
     return 0;
+}
+
+/*
+ * Collapse only public observer state and local wait failures to a closed
+ * passive-boundary category. The caller retains the boundary separately and
+ * never emits errno, packet contents, endpoint identity, or bearer identity.
+ *
+ * @ref LLP 0157#17b-phone-call — a missing passive CONNECTED indication is
+ * infrastructure evidence, not a fabricated later bearer transition.
+ */
+static inline enum expose_qmi_wds_passive_connect_result
+expose_qmi_wds_passive_observation_result(
+        const struct expose_qmi_wds_connected_observation *observation) {
+    if (observation == NULL)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    switch (observation->failure) {
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED:
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_MALFORMED;
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED:
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_NOT_CONNECTED;
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION:
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_RECONFIGURATION;
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY:
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_WRONG_FAMILY;
+    case EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE:
+    default:
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    }
+}
+
+static inline enum expose_qmi_wds_passive_connect_result
+expose_qmi_wds_passive_wait_result(int wait_error) {
+    if (wait_error == ETIMEDOUT)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_TIMEOUT;
+    if (wait_error == EPROTO || wait_error == EMSGSIZE)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_WIRE;
+    return EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSPORT;
+}
+
+static inline enum expose_qmi_wds_passive_connect_result
+expose_qmi_wds_passive_state_result(
+        const struct expose_qmi_wds_connected_observation *observation,
+        uint16_t next_transaction) {
+    if (observation == NULL)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    if (observation->failed)
+        return expose_qmi_wds_passive_observation_result(observation);
+    if (observation->seen != 1u || observation->current_connected != 1u)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    if (next_transaction != 7u)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSACTION_INVARIANT;
+    return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK;
+}
+
+static inline const char *expose_qmi_wds_passive_connect_result_name(
+        enum expose_qmi_wds_passive_connect_result result) {
+    switch (result) {
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK:
+        return "ok";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_OWNER_SETUP:
+        return "owner-setup";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_TRANSPORT:
+        return "start-transport";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_RESULT:
+        return "start-result";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_TIMEOUT:
+        return "timeout";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_WIRE:
+        return "wire";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSPORT:
+        return "transport";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_MALFORMED:
+        return "malformed";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_NOT_CONNECTED:
+        return "not-connected";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_RECONFIGURATION:
+        return "reconfiguration";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_WRONG_FAMILY:
+        return "wrong-family";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSACTION_INVARIANT:
+        return "transaction-invariant";
+    case EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT:
+        return "observer-invariant";
+    default:
+        return NULL;
+    }
+}
+
+static inline const char *expose_qmi_wds_passive_connect_boundary_name(
+        enum expose_qmi_wds_passive_connect_boundary boundary) {
+    switch (boundary) {
+    case EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_BEFORE_START:
+        return "before-start";
+    case EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE:
+        return "start-response";
+    case EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE_OBSERVER:
+        return "start-response-observer";
+    case EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_START_WAIT:
+        return "post-start-wait";
+    case EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION:
+        return "post-observation";
+    default:
+        return NULL;
+    }
+}
+
+static inline unsigned int expose_qmi_wds_passive_connect_wait_started(
+        enum expose_qmi_wds_passive_connect_boundary boundary) {
+    return boundary == EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_START_WAIT ||
+        boundary == EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION;
 }
 
 /*

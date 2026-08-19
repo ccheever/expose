@@ -1564,7 +1564,108 @@ digest, and same-fd hashes of the closed output files. It retires private
 snapshots, FIFOs, any partial result, and any success pointer to the failed run
 before atomically publishing the failure receipt. A fresh active image and
 rooted admission are required; no passive diagnostic may run until that active
-control completes without a continuity failure.
+control completes without a continuity failure. That was the pre-Image-132
+admission rule; the repeated exact active failure below narrows it only for a
+failure-mode comparison, not for registration or call credit.
+
+Image 132 is that fresh active recovery diagnostic from clean commit
+`b87e896b92c9c68fc3171d51b095e728c303930e`. Its 100,663,296-byte boot image
+has SHA-256
+`66031c0ba422be539f1a0635bc7d3cf1030ff468f065b6a1259301375b591faf`;
+its canonical admission-v7 digest is
+`9d8cffbc62740b4898bc51d28663e48ccfbb3a8fe20b70cd36f8087015e9cdde`.
+Three independent pre-run audits joined the clean source, deterministic root,
+actual newc archive, embedded kernel, fixed signing state, all twelve admitted
+roles, the compile-time no-dial barrier, and the same active transaction chain
+before the temporary boot. The unattended attempt at `20260819T040633Z`
+placed no call and failed closed at the same
+`phase=final attempt=6 boundary=before-registration status=disconnected`
+boundary as Image 131. The three-second recovery window observed no later
+CONNECTED transition: `recovered=0`, `current_connected=0`, with all
+reconfiguration, wrong-family, malformed, and drain-error bits zero.
+
+The closed progress projection removes the remaining ambiguity. The producer
+completed all five DFS policy steps, sixty successful pre-socket IMSA samples,
+and six paired final registration/voice samples with zero query failures;
+every observed registration maximum remained zero, no available-WWAN voice
+sample appeared, and no reverse-filter socket batch ran. Registration attempt
+6 was not sent. The empty success summary is therefore expected and cannot be
+treated as a registration result. The runner durably published a closed
+failure receipt that binds those output hashes, `restore_required=true`, and
+`stock_state=restored-and-proved`; an independent post-run check again matched
+N-CLEAR's exact USB port, identity, build, slot, fingerprint, boot-complete
+state, and stock-kernel digest. This repeat establishes a recurring explicit
+retained-owner DISCONNECTED transition that does not recover within the fixed
+three-second window. It does not identify the modem cause or prove that the
+early active status request caused the later transition. A blind identical
+retry can measure recurrence only. After the same exact active failure in
+Images 131 and 132, a fresh same-commit passive-connected arm is now admissible
+solely as a causal failure discriminator: it omits the one active status
+request while preserving both Settings reads, AP-link timing, DFS, observation
+loops, continuity drains, recovery window, and no-dial barrier. If it repeats
+the same persistent disconnect, the active status request is not necessary
+for the loss; if it survives, that request contributes to the active failure
+schedule. A missing or malformed initial passive indication is inconclusive.
+The passive arm earns no registration or call credit unless its own complete
+clean contract passes, and no call-capable image is authorized.
+
+Image 133 is the fresh same-commit passive arm from
+`b87e896b92c9c68fc3171d51b095e728c303930e`. Its 100,663,296-byte boot image
+has SHA-256
+`4381203c1a8bb3fa63690793828dfe178f84bf700c2fe4a586cd92a9af4b518a`;
+its canonical admission-v7 digest is
+`4ea108ce76a64ed0f06e416f48ca89062e612a81c726b1ee44f19be4a0dd78b8`.
+Independent pair audits proved the intended one-wire-action delta from Image
+132: the active status transaction is absent, a strict passive CONNECTED
+indication is required, and the otherwise unchanged immediate and post-DFS
+Settings requests become transactions 7 and 8. Root topology, metadata,
+helpers, source, kernel patch/config semantics, signing state, recovery window,
+and no-dial barriers are equal apart from the QMI arm, the derived init label,
+and the derived noncredit identity.
+
+The unattended attempt at `20260819T043345Z` placed no call and failed before
+the passive comparison reached DFS or IMSA observation. Its zero-byte success
+summary and closed reducer projection are
+`phase=final attempt=0 boundary=before-registration status=none drain=1`,
+with zero DFS steps, pre-socket samples, final registration/voice pairs, query
+failures, and reverse-filter batches. This is not a passive experimental
+negative and cannot be compared with Image 132's attempt-6 DISCONNECTED
+transition. Exact source review established that the tuple is a secondary
+local artifact: passive CONNECTED credit was never earned, `run_wds_ims`
+closed or never retained the owner descriptor, and the main diagnostic still
+entered the final IMSA query because that gate checked only IMSA initialization.
+The first continuity drain then rejected `fd=-1` with a local error and
+projected it as `status=none drain=1`. The three-second recovery window did not
+run; `recovered=0` is only the zero-initialized observer state. The retained
+facts cannot distinguish owner setup, Start transport/result failure, a
+missing indication, or a strict indication rejection. Raw bytes were not
+retained and must not be reconstructed. The runner durably recorded exact
+stock restoration, which an independent post-run identity/kernel check
+confirmed.
+
+The replacement passive diagnostic keeps every QMI transmit byte, transaction,
+and timeout unchanged but classifies the failure at its original pre-credit
+boundary. It emits exactly one fixed `passive-connect-invalid` record with a
+closed boundary (`before-start`, `start-response`,
+`start-response-observer`, `post-start-wait`, or `post-observation`) and reason
+(`owner-setup`, `start-transport`, `start-result`, `timeout`, `wire`,
+`transport`, `malformed`, `not-connected`, `reconfiguration`, `wrong-family`,
+`transaction-invariant`, or `observer-invariant`). It retains only the same
+bounded public-status and observer bits; errno, descriptor, endpoint, packet,
+bearer, subscriber, and raw response data remain absent. Enum-to-token,
+wait-error, observer-state, transaction, boundary, and wait-started mappings
+are shared with and executed by the native WDS harness. The reducer receives
+the admitted experiment explicitly, fullmatches the marker, admits only
+producer-realizable state/boundary tuples, requires it before any connection,
+Settings, DFS, or IMSA credit, and then terminates without a summary. It also
+binds required and forbidden policy-Settings and post-DFS-Settings records for
+every admitted experiment, including structured failure paths. Final IMSA
+observation is now allowed only while the retained owner is live and has
+strict CONNECTED credit; otherwise `imsa_status=2` makes producer completion
+fail without attempting the bogus drain. Another clean passive build and
+rooted admission are required before the discriminator is retried. This
+diagnostic change does not authorize registration or call credit, and the
+compile-time Voice Dial barrier remains mandatory.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

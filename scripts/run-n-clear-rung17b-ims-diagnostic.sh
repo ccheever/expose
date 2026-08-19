@@ -1151,7 +1151,7 @@ FIFO_PATH="$EVIDENCE_ROOT/.acm.pipe"
 mkfifo -m 0600 "$FIFO_PATH"
 : >"$EVIDENCE_ROOT/reducer-status.txt"
 chmod 0600 "$EVIDENCE_ROOT/reducer-status.txt"
-"${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" \
+"${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!

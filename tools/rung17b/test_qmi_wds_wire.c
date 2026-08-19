@@ -261,6 +261,131 @@ static int test_connected_observation(void) {
     return 0;
 }
 
+static int test_passive_connect_classification(void) {
+    struct expose_qmi_wds_connected_observation observation = { 0 };
+    static const struct {
+        enum expose_qmi_wds_connected_failure failure;
+        enum expose_qmi_wds_passive_connect_result expected;
+    } semantic_cases[] = {
+        { EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED,
+          EXPOSE_QMI_WDS_PASSIVE_CONNECT_MALFORMED },
+        { EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED,
+          EXPOSE_QMI_WDS_PASSIVE_CONNECT_NOT_CONNECTED },
+        { EXPOSE_QMI_WDS_CONNECTED_FAILURE_RECONFIGURATION,
+          EXPOSE_QMI_WDS_PASSIVE_CONNECT_RECONFIGURATION },
+        { EXPOSE_QMI_WDS_CONNECTED_FAILURE_WRONG_FAMILY,
+          EXPOSE_QMI_WDS_PASSIVE_CONNECT_WRONG_FAMILY },
+    };
+    static const struct {
+        enum expose_qmi_wds_passive_connect_result result;
+        const char *name;
+    } result_names[] = {
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK, "ok" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_OWNER_SETUP, "owner-setup" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_TRANSPORT,
+          "start-transport" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_RESULT, "start-result" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_TIMEOUT, "timeout" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_WIRE, "wire" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSPORT, "transport" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_MALFORMED, "malformed" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_NOT_CONNECTED, "not-connected" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_RECONFIGURATION,
+          "reconfiguration" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_WRONG_FAMILY, "wrong-family" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSACTION_INVARIANT,
+          "transaction-invariant" },
+        { EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT,
+          "observer-invariant" },
+    };
+    static const struct {
+        enum expose_qmi_wds_passive_connect_boundary boundary;
+        const char *name;
+        unsigned int wait_started;
+    } boundaries[] = {
+        { EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_BEFORE_START, "before-start", 0u },
+        { EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE,
+          "start-response", 0u },
+        { EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE_OBSERVER,
+          "start-response-observer", 0u },
+        { EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_START_WAIT,
+          "post-start-wait", 1u },
+        { EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION,
+          "post-observation", 1u },
+    };
+    size_t index;
+
+    for (index = 0; index < sizeof(result_names) / sizeof(result_names[0]);
+            index++) {
+        const char *name = expose_qmi_wds_passive_connect_result_name(
+            result_names[index].result);
+
+        CHECK(name != NULL && strcmp(name, result_names[index].name) == 0);
+    }
+    CHECK(expose_qmi_wds_passive_connect_result_name(
+        (enum expose_qmi_wds_passive_connect_result)999) == NULL);
+    for (index = 0; index < sizeof(boundaries) / sizeof(boundaries[0]);
+            index++) {
+        const char *name = expose_qmi_wds_passive_connect_boundary_name(
+            boundaries[index].boundary);
+
+        CHECK(name != NULL && strcmp(name, boundaries[index].name) == 0);
+        CHECK(expose_qmi_wds_passive_connect_wait_started(
+            boundaries[index].boundary) == boundaries[index].wait_started);
+    }
+    CHECK(expose_qmi_wds_passive_connect_boundary_name(
+        (enum expose_qmi_wds_passive_connect_boundary)999) == NULL);
+    CHECK(expose_qmi_wds_passive_connect_wait_started(
+        (enum expose_qmi_wds_passive_connect_boundary)999) == 0u);
+
+    CHECK(expose_qmi_wds_passive_wait_result(ETIMEDOUT) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_TIMEOUT);
+    CHECK(expose_qmi_wds_passive_wait_result(EPROTO) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_WIRE);
+    CHECK(expose_qmi_wds_passive_wait_result(EMSGSIZE) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_WIRE);
+    CHECK(expose_qmi_wds_passive_wait_result(EIO) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSPORT);
+    CHECK(expose_qmi_wds_passive_wait_result(EINVAL) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSPORT);
+
+    CHECK(expose_qmi_wds_passive_observation_result(NULL) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT);
+    CHECK(expose_qmi_wds_passive_observation_result(&observation) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT);
+    for (index = 0; index < sizeof(semantic_cases) / sizeof(semantic_cases[0]);
+            index++) {
+        memset(&observation, 0, sizeof(observation));
+        observation.failed = 1;
+        observation.failure = semantic_cases[index].failure;
+        /* Ancillary overlap never changes the first sticky semantic reason. */
+        observation.malformed_seen = 1u;
+        observation.reconfiguration_seen = 1u;
+        observation.wrong_family_seen = 1u;
+        CHECK(expose_qmi_wds_passive_observation_result(&observation) ==
+            semantic_cases[index].expected);
+        CHECK(expose_qmi_wds_passive_state_result(&observation, 7u) ==
+            semantic_cases[index].expected);
+    }
+
+    memset(&observation, 0, sizeof(observation));
+    CHECK(expose_qmi_wds_passive_state_result(&observation, 7u) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT);
+    observation.seen = 1u;
+    CHECK(expose_qmi_wds_passive_state_result(&observation, 7u) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT);
+    observation.current_connected = 1u;
+    CHECK(expose_qmi_wds_passive_state_result(&observation, 6u) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSACTION_INVARIANT);
+    CHECK(expose_qmi_wds_passive_state_result(&observation, 8u) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_TRANSACTION_INVARIANT);
+    CHECK(expose_qmi_wds_passive_state_result(&observation, 7u) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK);
+    CHECK(expose_qmi_wds_passive_state_result(NULL, 7u) ==
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT);
+    return 0;
+}
+
 static int test_statistics(void) {
     static const uint8_t packet[] = {
         0x02, 0x02, 0x00, 0x24, 0x00, 0x2b, 0x00,
@@ -358,6 +483,7 @@ int main(void) {
     CHECK(test_status() == 0);
     CHECK(test_status_indication() == 0);
     CHECK(test_connected_observation() == 0);
+    CHECK(test_passive_connect_classification() == 0);
     CHECK(test_statistics() == 0);
     CHECK(test_ipv4_settings() == 0);
     puts("qmi_wds_wire_tests=PASS");

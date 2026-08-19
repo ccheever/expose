@@ -7631,24 +7631,67 @@ static int validate_ims_wds_continuity_nowait(struct qmi_client *client,
 #endif
 
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
-static int wait_ims_wds_connected_indication(struct qmi_client *client,
-        struct expose_qmi_wds_connected_observation *observation) {
+static int report_ims_wds_passive_connect_invalid(
+        enum expose_qmi_wds_passive_connect_result result,
+        enum expose_qmi_wds_passive_connect_boundary boundary,
+        const struct expose_qmi_wds_connected_observation *observation) {
+    const char *boundary_name =
+        expose_qmi_wds_passive_connect_boundary_name(boundary);
+    const char *result_name =
+        expose_qmi_wds_passive_connect_result_name(result);
+
+    if (result == EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK ||
+            boundary_name == NULL || result_name == NULL ||
+            observation == NULL)
+        return 1;
+    printf("ims_wds result=passive-connect-invalid experiment=passive-connected phase=passive-connect boundary=%s reason=%s wait_started=%u status=%s seen=%u reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u\n",
+        boundary_name, result_name,
+        expose_qmi_wds_passive_connect_wait_started(boundary),
+        ims_wds_continuity_status(observation), observation->seen,
+        observation->reconfiguration_seen, observation->wrong_family_seen,
+        observation->recovered_after_transition,
+        observation->current_connected, observation->malformed_seen);
+    return 1;
+}
+
+static enum expose_qmi_wds_passive_connect_result
+wait_ims_wds_connected_indication(struct qmi_client *client,
+        struct expose_qmi_wds_connected_observation *observation,
+        enum expose_qmi_wds_passive_connect_boundary *boundary) {
     uint8_t indication[4096];
     size_t indication_length = 0;
+    int wait_error;
 
-    if (client == NULL || observation == NULL || observation->failed)
-        return 1;
-    if (observation->seen == 0u &&
-            (qmi_wait_indication(client,
+    if (boundary == NULL)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    *boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE_OBSERVER;
+    if (client == NULL || observation == NULL)
+        return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    if (observation->failed)
+        return expose_qmi_wds_passive_state_result(observation,
+            client->transaction);
+    if (observation->seen == 0u) {
+        *boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_START_WAIT;
+        if (qmi_wait_indication(client,
                 EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS, indication,
-                sizeof(indication), &indication_length) != 0 ||
-             observe_ims_wds_connected_indication(
+                sizeof(indication), &indication_length) != 0) {
+            wait_error = errno;
+            return expose_qmi_wds_passive_wait_result(wait_error);
+        }
+        *boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION;
+        if (observe_ims_wds_connected_indication(
                 EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS, indication,
-                indication_length, observation) != 0))
-        return 1;
-    if (observation->failed || observation->seen != 1u ||
-            client->transaction != 7u)
-        return 1;
+                indication_length, observation) != 0)
+            return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OBSERVER_INVARIANT;
+    }
+    {
+        enum expose_qmi_wds_passive_connect_result state_result =
+            expose_qmi_wds_passive_state_result(observation,
+                client->transaction);
+
+        if (state_result != EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK)
+            return state_result;
+    }
     // The retained stock trace places a type-4 message on the same
     // task/transaction lineage between Start transaction 6 and Settings
     // transaction 7; it does not retain the body or prove local-socket
@@ -7657,7 +7700,7 @@ static int wait_ims_wds_connected_indication(struct qmi_client *client,
     // @ref LLP 0157#17b-phone-call — isolate the active-status-query delta
     // without retaining addresses, bearer IDs, or raw modem bytes.
     puts("ims_wds phase=status-indication owner=ims-ipv6 status=2 reconfiguration=0 family=ipv6-or-unspecified next_transaction=7");
-    return 0;
+    return EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK;
 }
 #endif
 
@@ -7677,6 +7720,13 @@ static int run_wds_ims(struct qmi_client *client,
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     uint16_t settings_transaction;
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+    enum expose_qmi_wds_passive_connect_result passive_connect_result =
+        EXPOSE_QMI_WDS_PASSIVE_CONNECT_OWNER_SETUP;
+    enum expose_qmi_wds_passive_connect_boundary passive_connect_boundary =
+        EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_BEFORE_START;
+    int passive_connect_credited = 0;
+#endif
     int result = -1;
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     if (connected_observation == NULL) return 1;
@@ -7694,7 +7744,7 @@ static int run_wds_ims(struct qmi_client *client,
     // companion with an IPv4 IMS bearer.
     if (open_bind_wds_context_client(&ipv4, 2, 2,
             "ims_wds_ipv4") != 0)
-        return 1;
+        goto failed;
     if (open_bind_wds_context_client(client, 2, 2, "ims_wds_ipv6") != 0)
         goto failed;
     *qos_result = prepare_ims_qos(qos_client);
@@ -7738,6 +7788,10 @@ static int run_wds_ims(struct qmi_client *client,
         sizeof(response), &response_length);
 #endif
     if (result != 0) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+        passive_connect_result = EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_TRANSPORT;
+        passive_connect_boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE;
+#endif
         printf("ims_wds phase=start transport_failed errno=%d\n", errno);
         goto failed;
     }
@@ -7745,14 +7799,20 @@ static int run_wds_ims(struct qmi_client *client,
     printf("ims_wds phase=start status=%d qmi_error=%u bytes=%zu\n", result,
         error, response_length);
     print_hex("ims_wds_start_response", response, response_length);
-    if (result != 0) goto failed;
-
+    if (result != 0) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
-    if (wait_ims_wds_connected_indication(client,
-            connected_observation) != 0) {
-        puts("ims_wds result=connected-indication-invalid");
+        passive_connect_result = EXPOSE_QMI_WDS_PASSIVE_CONNECT_START_RESULT;
+        passive_connect_boundary = EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE;
+#endif
         goto failed;
     }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+    passive_connect_result = wait_ims_wds_connected_indication(client,
+        connected_observation, &passive_connect_boundary);
+    if (passive_connect_result != EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK)
+        goto failed;
+    passive_connect_credited = 1;
 #else
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     for (attempt = 0; attempt < 1; attempt++) {
@@ -7850,6 +7910,11 @@ static int run_wds_ims(struct qmi_client *client,
     return 0;
 
 failed:
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+    if (!passive_connect_credited)
+        (void)report_ims_wds_passive_connect_invalid(passive_connect_result,
+            passive_connect_boundary, connected_observation);
+#endif
     if (client->fd >= 0) {
         close(client->fd);
         client->fd = -1;
@@ -8187,7 +8252,7 @@ int main(void) {
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary) : 1;
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    if (ims_wds == 0) {
+    if (ims_wds == 0 && dfs_policy == 0) {
         if (validate_ims_wds_continuity_nowait(&ims_wds_client,
                 &ims_wds_connected, "pre-socket", -1,
                 "after-pre-loop") != 0) {
@@ -8268,14 +8333,17 @@ int main(void) {
     printf("voice_dial_gate prerequisites_ok=%d\n",
         voice_prerequisites_ok);
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    /* Query the read-only IMS state even when another target-credit
-     * prerequisite is intentionally unresolved.  This lane asks only whether
-     * the candidate WDS/DFS sequence advances IMSA and cannot reach Dial.
+    /* Query the read-only IMS state only while the credited IMS owner and
+     * completed WDS/DFS prefix remain live. Other target-credit prerequisites
+     * may remain intentionally unresolved; this lane still cannot reach Dial.
      * @ref LLP 0157#17b-phone-call — isolate the registration discriminator
      * from the later call-ready manifest and attended-call acceptance gate. */
-    imsa_status = imsa_init == 0 ?
+    imsa_status = imsa_init == 0 && ims_wds == 0 && dfs_policy == 0 &&
+            ims_wds_client.fd >= 0 && ims_wds_connected.seen == 1u &&
+            ims_wds_connected.current_connected == 1u &&
+            !ims_wds_connected.failed ?
         query_imsa_voice_ready(&imsa_secondary, &ims_wds_client,
-            &ims_wds_connected) : 1;
+            &ims_wds_connected) : 2;
 #else
     imsa_status = voice_prerequisites_ok ?
         query_imsa_voice_ready(&imsa_secondary, NULL, NULL) : 1;

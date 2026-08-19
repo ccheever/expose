@@ -18,6 +18,9 @@ from tools.rung17b import nclear_ims_admission as admission
 
 REPO = Path(__file__).resolve().parents[2]
 QMI = REPO / "src/phase0/nothing-builtin-init/payload/expose-qmi-cellular.c"
+QMI_WDS_WIRE = (
+    REPO / "src/phase0/nothing-builtin-init/payload/expose-qmi-wds-wire.h"
+)
 RC = REPO / "src/phase0/nothing-builtin-init/payload/expose-rung17b-n-clear-ims-diagnostic-target.rc"
 BUILDER = REPO / "scripts/build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh"
 KERNEL_BUILDER = REPO / "scripts/build-nothing-phone-source-kernel-boot-probe.sh"
@@ -125,6 +128,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
 
     def test_passive_connection_variant_observes_both_indication_timings(self) -> None:
         source = QMI.read_text(encoding="utf-8")
+        wire = QMI_WDS_WIRE.read_text(encoding="utf-8")
         function_start = source.index("static int run_wds_ims(")
         function_end = source.index("\nfailed:", function_start)
         function = source[function_start:function_end]
@@ -135,7 +139,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn("observe_ims_wds_connected_indication", function)
         self.assertIn(
             "wait_ims_wds_connected_indication(client,\n"
-            "            connected_observation)",
+            "        connected_observation, &passive_connect_boundary)",
             function,
         )
         self.assertGreaterEqual(
@@ -148,9 +152,20 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "query_imsa_voice_ready(&imsa_secondary, &ims_wds_client,"
         )
         self.assertLess(first_drain, final_query)
-        first_drain_guard = main.rfind("if (ims_wds == 0)", 0, first_drain)
+        first_drain_guard = main.rfind(
+            "if (ims_wds == 0 && dfs_policy == 0)", 0, first_drain
+        )
         self.assertGreaterEqual(first_drain_guard, 0)
-        self.assertNotIn("if (dfs_policy == 0)", main[first_drain_guard:first_drain])
+        self.assertIn("if (ims_wds == 0 && dfs_policy == 0)", main)
+        self.assertIn(
+            "imsa_status = imsa_init == 0 && ims_wds == 0 && dfs_policy == 0 &&",
+            main,
+        )
+        self.assertIn("ims_wds_client.fd >= 0", main)
+        self.assertIn("ims_wds_connected.seen == 1u", main)
+        self.assertIn("ims_wds_connected.current_connected == 1u", main)
+        self.assertIn("!ims_wds_connected.failed ?", main)
+        self.assertIn("&ims_wds_connected) : 2;", main)
         query_start = source.index("static int query_imsa_voice_ready(")
         query_end = source.index(
             "\n#ifndef EXPOSE_RUNG17B_IMSA_PRE_SOCKET_ATTEMPTS", query_start
@@ -205,6 +220,26 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn("malformed=%u drain=%u", reporter)
         self.assertIn("if (settings_transaction != 7u) goto failed;", function)
         self.assertIn('"settings-immediate", -1, "response-observer"', function)
+        self.assertIn("report_ims_wds_passive_connect_invalid", source)
+        self.assertNotIn("connected-indication-invalid", function)
+        for reason in (
+            "ok",
+            "owner-setup",
+            "start-transport",
+            "start-result",
+            "timeout",
+            "wire",
+            "transport",
+            "malformed",
+            "not-connected",
+            "reconfiguration",
+            "wrong-family",
+            "transaction-invariant",
+            "observer-invariant",
+        ):
+            self.assertIn(f'return "{reason}";', wire)
+        self.assertIn("wait_error == ETIMEDOUT", wire)
+        self.assertIn("wait_error == EPROTO || wait_error == EMSGSIZE", wire)
         late_start = source.index("static int read_ims_owner_settings_post_dfs(")
         late_end = source.index("\n}\n#endif", late_start)
         late_helper = source[late_start:late_end]
@@ -214,12 +249,48 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "static int observe_ims_wds_connected_indication("
         )
         observer_end = source.index(
-            "\nstatic int wait_ims_wds_connected_indication(", observer_start
+            "\nstatic const char *ims_wds_continuity_status", observer_start
         )
         observer = source[observer_start:observer_end]
         self.assertIn("expose_qmi_wds_connected_observe", observer)
         self.assertIn("packet_length, 6u", observer)
         self.assertNotIn("print_hex", observer)
+
+        wait_start = source.index(
+            "wait_ims_wds_connected_indication(struct qmi_client *client,"
+        )
+        wait_end = source.index("\n}\n#endif", wait_start)
+        wait = source[wait_start:wait_end]
+        boundary_tokens = (
+            "EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_START_RESPONSE_OBSERVER",
+            "EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_START_WAIT",
+            "EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION",
+        )
+        for token in boundary_tokens:
+            self.assertEqual(wait.count(token), 1)
+        ordered = tuple(wait.index(token) for token in boundary_tokens)
+        self.assertEqual(ordered, tuple(sorted(ordered)))
+        self.assertEqual(wait.count("qmi_wait_indication("), 1)
+        self.assertLess(
+            wait.index("qmi_wait_indication("),
+            wait.index("expose_qmi_wds_passive_wait_result(wait_error)"),
+        )
+        self.assertLess(
+            wait.index("EXPOSE_QMI_WDS_PASSIVE_BOUNDARY_POST_OBSERVATION"),
+            wait.index("observe_ims_wds_connected_indication("),
+        )
+        self.assertLess(
+            wait.index("observe_ims_wds_connected_indication("),
+            wait.rindex("expose_qmi_wds_passive_state_result(observation"),
+        )
+        self.assertEqual(wait.count("client->transaction"), 2)
+        self.assertNotIn("client->transaction =", wait)
+        self.assertNotIn("client->transaction++", wait)
+        self.assertNotIn("qmi_request", wait)
+        self.assertNotIn("sendto", wait)
+        self.assertIn(
+            "expose_qmi_wds_passive_connect_wait_started(boundary)", source
+        )
 
     def test_passive_connection_observer_c_contract_executes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -394,6 +465,10 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             text,
         )
         self.assertIn('REDUCER="$RUN_ROOT/reduce_nclear_native_ims.py"', text)
+        self.assertIn(
+            '"${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT"',
+            text,
+        )
         self.assertNotIn("N_CLEAR_IMS_REDUCER", text)
         self.assertNotIn("N_CLEAR_LOCK_PATH", text)
         self.assertIn('LOCK_PATH="/home/ccheever/n-clear-phone.lock"', text)
