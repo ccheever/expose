@@ -56,9 +56,20 @@ WDS_POLICY_READY_RE = re.compile(
 WDS_POLICY_SETTINGS_RE = re.compile(
     rb"wds_policy phase=settings-diagnostic status=0 qmi_error=0 bytes=[0-9]{1,5}"
 )
-IMS_OWNER_POST_DFS_SETTINGS = (
-    b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 "
-    b"status=0 qmi_error=0"
+IMS_OWNER_STATUS_REQUEST_RE = re.compile(
+    rb"ims_wds phase=status attempt=0 status=2"
+)
+IMS_OWNER_CONNECTED_INDICATION = (
+    b"ims_wds phase=status-indication owner=ims-ipv6 status=2 "
+    b"reconfiguration=0 family=ipv6-or-unspecified next_transaction=7"
+)
+IMS_OWNER_IMMEDIATE_SETTINGS_RE = re.compile(
+    rb"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 "
+    rb"transaction=([78]) status=0 qmi_error=0"
+)
+IMS_OWNER_POST_DFS_SETTINGS_RE = re.compile(
+    rb"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 "
+    rb"transaction=([89]) status=0 qmi_error=0"
 )
 IMSA_READY = b"imsa_ready registration=registered service=available technology=wwan"
 IMSA_TIMEOUT = (
@@ -78,8 +89,12 @@ OUTPUT_ORDER = (
     "diagnostic_mode",
     "wds_policy_ready",
     "wds_policy_settings_success",
+    "ims_owner_connection_status_request_success",
+    "ims_owner_connected_indication_success",
+    "ims_owner_immediate_settings_transaction",
     "dfs_policy_success_steps",
     "ims_owner_post_dfs_settings_success",
+    "ims_owner_post_dfs_settings_transaction",
     "imsa_pre_samples",
     "imsa_pre_registration_max",
     "imsa_registration_samples",
@@ -181,6 +196,8 @@ class ErrorCode(str, Enum):
     INPUT_LINE_BOUND = "input_line_bound"
     BEGIN_CONTRACT = "begin_contract"
     MODE_CONTRACT = "mode_contract"
+    IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
+    IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT = "ims_owner_immediate_settings_contract"
     WDS_SETTINGS_CONTRACT = "wds_settings_contract"
     WDS_READY_CONTRACT = "wds_ready_contract"
     DFS_POLICY_CONTRACT = "dfs_policy_contract"
@@ -315,6 +332,8 @@ def reduce_stream(source: BinaryIO) -> bytes:
     pending_voice_attempt: int | None = None
     qmi_started = False
     diagnostic_mode_seen = False
+    ims_owner_connection_seen = False
+    ims_owner_immediate_settings_seen = False
     settings_seen = False
     ims_owner_post_dfs_settings_seen = False
     wds_ready_seen = False
@@ -347,6 +366,49 @@ def reduce_stream(source: BinaryIO) -> bytes:
                 raise ReduceError(ErrorCode.MODE_CONTRACT)
             diagnostic_mode_seen = True
             counts["diagnostic_mode"] = 1
+        if line.startswith(b"ims_wds phase=status "):
+            if (
+                IMS_OWNER_STATUS_REQUEST_RE.fullmatch(stripped) is None
+                or not diagnostic_mode_seen
+                or ims_owner_connection_seen
+                or ims_owner_immediate_settings_seen
+                or wds_ready_seen
+            ):
+                raise ReduceError(ErrorCode.IMS_OWNER_CONNECTION_CONTRACT)
+            ims_owner_connection_seen = True
+            counts["ims_owner_connection_status_request_success"] = 1
+        if line.startswith(b"ims_wds phase=status-indication "):
+            if (
+                stripped != IMS_OWNER_CONNECTED_INDICATION
+                or not diagnostic_mode_seen
+                or ims_owner_connection_seen
+                or ims_owner_immediate_settings_seen
+                or wds_ready_seen
+            ):
+                raise ReduceError(ErrorCode.IMS_OWNER_CONNECTION_CONTRACT)
+            ims_owner_connection_seen = True
+            counts["ims_owner_connected_indication_success"] = 1
+        if line.startswith(b"ims_wds phase=settings-immediate-diagnostic "):
+            match = IMS_OWNER_IMMEDIATE_SETTINGS_RE.fullmatch(stripped)
+            expected_transaction = (
+                8
+                if counts["ims_owner_connection_status_request_success"] == 1
+                else 7
+            )
+            if (
+                match is None
+                or not ims_owner_connection_seen
+                or ims_owner_immediate_settings_seen
+                or wds_ready_seen
+                or int(match.group(1)) != expected_transaction
+            ):
+                raise ReduceError(
+                    ErrorCode.IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT
+                )
+            ims_owner_immediate_settings_seen = True
+            counts["ims_owner_immediate_settings_transaction"] = int(
+                match.group(1)
+            )
         if line.startswith(b"wds_policy phase=settings-diagnostic"):
             if (
                 WDS_POLICY_SETTINGS_RE.fullmatch(stripped) is None
@@ -361,6 +423,7 @@ def reduce_stream(source: BinaryIO) -> bytes:
             if (
                 WDS_POLICY_READY_RE.fullmatch(stripped) is None
                 or not diagnostic_mode_seen
+                or not ims_owner_immediate_settings_seen
                 or wds_ready_seen
             ):
                 raise ReduceError(ErrorCode.WDS_READY_CONTRACT)
@@ -380,18 +443,25 @@ def reduce_stream(source: BinaryIO) -> bytes:
             dfs_phase_index += 1
 
         if line.startswith(b"ims_wds phase=settings-post-dfs-diagnostic"):
+            match = IMS_OWNER_POST_DFS_SETTINGS_RE.fullmatch(stripped)
             if (
-                stripped != IMS_OWNER_POST_DFS_SETTINGS
+                match is None
+                or not ims_owner_immediate_settings_seen
                 or dfs_phase_index != len(DFS_PHASE_ORDER)
                 or ims_owner_post_dfs_settings_seen
                 or next_pre_attempt != 0
                 or final_started
+                or int(match.group(1))
+                != counts["ims_owner_immediate_settings_transaction"] + 1
             ):
                 raise ReduceError(
                     ErrorCode.IMS_OWNER_POST_DFS_SETTINGS_CONTRACT
                 )
             ims_owner_post_dfs_settings_seen = True
             counts["ims_owner_post_dfs_settings_success"] = 1
+            counts["ims_owner_post_dfs_settings_transaction"] = int(
+                match.group(1)
+            )
 
         tail = _marker_tail(line, b"imsa_pre_sockets attempt=")
         if tail is not None:

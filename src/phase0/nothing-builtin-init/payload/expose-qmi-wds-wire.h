@@ -46,6 +46,11 @@ struct expose_qmi_wds_continuity {
     int failed;
 };
 
+struct expose_qmi_wds_connected_observation {
+    unsigned int seen;
+    int failed;
+};
+
 static inline uint32_t expose_qmi_wds_le32(const uint8_t *value) {
     return (uint32_t)value[0] | ((uint32_t)value[1] << 8) |
         ((uint32_t)value[2] << 16) | ((uint32_t)value[3] << 24);
@@ -188,6 +193,39 @@ static inline int expose_qmi_wds_parse_status_indication(
     if (status_seen != 1u || family_seen > 1u || bearer_seen > 1u)
         return -1;
     *status = parsed;
+    return 0;
+}
+
+/*
+ * Admit one or more strict CONNECTED indications for a selected WDS family.
+ * Family omission is allowed by the wire grammar, but an explicit family
+ * must match.  Every malformed, disconnected, reconfiguration, or
+ * wrong-family indication poisons the observation permanently; repeated
+ * valid CONNECTED indications are continuity rather than a second credit.
+ *
+ * The helper retains only bounded semantic state; bearer IDs and packet bytes
+ * never cross this interface.
+ *
+ * @ref LLP 0157#17b-phone-call — the N-CLEAR IMS discriminator compares an
+ * active status request with a fail-closed passive indication observation.
+ */
+static inline int expose_qmi_wds_connected_observe(
+        struct expose_qmi_wds_connected_observation *state,
+        const uint8_t *packet, size_t packet_length,
+        uint8_t required_family) {
+    struct expose_qmi_wds_status_indication status;
+
+    if (state == NULL) return -1;
+    if (state->failed) return 0;
+    if (expose_qmi_wds_parse_status_indication(packet, packet_length,
+                &status) != 0 ||
+            status.status != EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED ||
+            status.reconfiguration_required != 0u ||
+            (status.family_present && status.family != required_family)) {
+        state->failed = 1;
+        return 0;
+    }
+    state->seen = 1u;
     return 0;
 }
 

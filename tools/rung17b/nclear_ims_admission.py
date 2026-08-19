@@ -18,17 +18,37 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v4"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v5"
 EXPERIMENTS = {
     "disabled-baseline": {
+        "ims_owner_connected_indication_required": 0,
+        "ims_owner_connection_status_request_count": 1,
+        "ims_owner_immediate_settings_transaction": 8,
+        "ims_owner_post_dfs_settings_transaction": 0,
         "ims_owner_post_dfs_settings_request_count": 0,
         "wds_policy_settings_request_count": 0,
     },
     "all-settings-read-only": {
+        "ims_owner_connected_indication_required": 0,
+        "ims_owner_connection_status_request_count": 1,
+        "ims_owner_immediate_settings_transaction": 8,
+        "ims_owner_post_dfs_settings_transaction": 0,
         "ims_owner_post_dfs_settings_request_count": 0,
         "wds_policy_settings_request_count": 1,
     },
     "ims-owner-post-dfs-settings-read-only": {
+        "ims_owner_connected_indication_required": 0,
+        "ims_owner_connection_status_request_count": 1,
+        "ims_owner_immediate_settings_transaction": 8,
+        "ims_owner_post_dfs_settings_transaction": 9,
+        "ims_owner_post_dfs_settings_request_count": 1,
+        "wds_policy_settings_request_count": 0,
+    },
+    "ims-owner-passive-connected-post-dfs-settings-read-only": {
+        "ims_owner_connected_indication_required": 1,
+        "ims_owner_connection_status_request_count": 0,
+        "ims_owner_immediate_settings_transaction": 7,
+        "ims_owner_post_dfs_settings_transaction": 8,
         "ims_owner_post_dfs_settings_request_count": 1,
         "wds_policy_settings_request_count": 0,
     },
@@ -64,6 +84,10 @@ IDENTITY_KEYS = frozenset(
         "diagnostic_experiment",
         "wds_policy_settings_request_count",
         "ims_owner_post_dfs_settings_request_count",
+        "ims_owner_connection_status_request_count",
+        "ims_owner_connected_indication_required",
+        "ims_owner_immediate_settings_transaction",
+        "ims_owner_post_dfs_settings_transaction",
         "repo_commit",
         "builder_sha256",
         "qmi_cellular_source_sha256",
@@ -223,6 +247,18 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         ),
         "ims_owner_post_dfs_settings_request_count": str(
             EXPERIMENTS[experiment]["ims_owner_post_dfs_settings_request_count"]
+        ),
+        "ims_owner_connection_status_request_count": str(
+            EXPERIMENTS[experiment]["ims_owner_connection_status_request_count"]
+        ),
+        "ims_owner_connected_indication_required": str(
+            EXPERIMENTS[experiment]["ims_owner_connected_indication_required"]
+        ),
+        "ims_owner_immediate_settings_transaction": str(
+            EXPERIMENTS[experiment]["ims_owner_immediate_settings_transaction"]
+        ),
+        "ims_owner_post_dfs_settings_transaction": str(
+            EXPERIMENTS[experiment]["ims_owner_post_dfs_settings_transaction"]
         ),
         "qmi_cellular_binary_sha256": qmi_sha256,
         "rung17b_public_test_dial": "compile-time-disabled",

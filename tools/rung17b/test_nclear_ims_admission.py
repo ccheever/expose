@@ -45,6 +45,14 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     f"{experiment_counts['wds_policy_settings_request_count']}",
                     "ims_owner_post_dfs_settings_request_count="
                     f"{experiment_counts['ims_owner_post_dfs_settings_request_count']}",
+                    "ims_owner_connection_status_request_count="
+                    f"{experiment_counts['ims_owner_connection_status_request_count']}",
+                    "ims_owner_connected_indication_required="
+                    f"{experiment_counts['ims_owner_connected_indication_required']}",
+                    "ims_owner_immediate_settings_transaction="
+                    f"{experiment_counts['ims_owner_immediate_settings_transaction']}",
+                    "ims_owner_post_dfs_settings_transaction="
+                    f"{experiment_counts['ims_owner_post_dfs_settings_transaction']}",
                     f"repo_commit={generic_commit}",
                     f"builder_sha256={builder_sha}",
                     f"qmi_cellular_source_sha256={source_sha}",
@@ -218,6 +226,31 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 1,
             )
             document["safety"]["wds_policy_settings_request_count"] = 1
+            path.write_bytes(admission._canonical(document))
+            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
+
+    def test_passive_connection_experiment_binds_exact_owner_schedule(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(
+                Path(temporary),
+                "ims-owner-passive-connected-post-dfs-settings-read-only",
+            )
+            admission.create(arguments)
+            path = Path(arguments.output)
+            document = json.loads(path.read_bytes())
+            expected = {
+                "ims_owner_connected_indication_required": 1,
+                "ims_owner_connection_status_request_count": 0,
+                "ims_owner_immediate_settings_transaction": 7,
+                "ims_owner_post_dfs_settings_request_count": 1,
+                "ims_owner_post_dfs_settings_transaction": 8,
+                "wds_policy_settings_request_count": 0,
+            }
+            for key, value in expected.items():
+                self.assertEqual(document["safety"][key], value)
+            document["safety"]["ims_owner_connection_status_request_count"] = 1
             path.write_bytes(admission._canonical(document))
             arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             with self.assertRaises(admission.AdmissionError):

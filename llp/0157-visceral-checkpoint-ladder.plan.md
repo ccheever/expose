@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-18 (risk-retirement rungs added; rung 10 isolated retained-route wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and WDS-settings discriminator completed)
+**Revised:** 2026-08-18 (risk-retirement rungs added; rung 10 isolated retained-route wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and two WDS-settings discriminators completed)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -1233,10 +1233,14 @@ compile-time-only branch returns before target validation and the sole Voice
 Dial request. The baseline reproduces the retained dual-DSD initialization,
 post-DMS rebinds, IMS WDS/link policy, and DFS policy, then makes up to sixty
 one-second-spaced IMSA observations before permitting the mux-1 reverse-filter
-owner. A separately identified variant adds exactly one read-only WDS Current
-Settings request after dormancy;
-the baseline does not. Results distinguish registration at that policy
-boundary from a later, confounded observation rather than collapsing both to
+owner. One separately identified variant adds exactly one read-only WDS
+Current Settings request on the distinct WDS-policy owner after dormancy and
+before filter/DFS bootstrap. A second variant preserves the early IMS bearer
+setup, retains that original IMS IPv6 QMI client, and adds exactly one
+all-settings request on the same owner after all five DFS bootstrap requests
+and before the first pre-socket IMSA observation. The baseline makes neither
+extra request. Results distinguish registration at those exact policy
+boundaries from a later, confounded observation rather than collapsing both to
 "registered."
 
 This discriminator may run unattended only from a reviewed admission whose
@@ -1335,10 +1339,92 @@ pre-boundary IMSA observations, sixteen successful final registration/voice
 pairs, registration zero throughout, no voice-available-WWAN tuple, no query
 failure, no dial, and exact stock restoration. Its closed summary has SHA-256
 `0b26479abe890dbdef95c3ea5290958efe13e0714287e1389cca15b7e9120151`.
-This paired result rules out that read-only Current Settings request as the
-missing cause of N-CLEAR IMS registration. It earns no rung-17b credit and
-does not justify a call-capable image; any successor must isolate a different
-upstream stock/native-ordering hypothesis under the same no-dial boundary.
+This paired result rules out only that separate-policy-owner request at that
+exact pre-DFS placement as sufficient to advance N-CLEAR IMS registration. It
+does not show that Current Settings is irrelevant at every owner or ordering.
+
+The later same-owner experiment required a fresh, strictly comparable image
+pair. Images 118 and 119 were quarantined because a random temporary output
+path changed the embedded `pd-mapper` bytes; Images 120 and 121 were
+quarantined because independently generated module-signing state changed the
+kernel trust material. Image 122 was rejected after a malformed multiline
+shell condition let a signing-state recheck continue despite errors. The
+fixed builder now snapshots and rechecks one shared signing state, admits the
+stock trusted key as a separate input, and has a behavioral regression for
+unchanged, mutated, and missing signing files. Images 124 and 125 were then
+built from the same clean commit
+`63c37d94b6c41d621bbe775ffcbe3cce0b73eabf` with the same builder and all six
+trust inputs. Their normalized build identities differ only in the experiment
+name, the admitted post-DFS request count, and the resulting QMI binary; their
+normalized initramfs and kernel-manifest differences are limited to that QMI
+binary, the image label, and derived output metadata.
+
+Image 124 is the fresh baseline. Its 100,663,296-byte boot image has SHA-256
+`1062c7b998ef076d370d12bb79178d2a5412a88304d9afda5365d58fe11b6765`.
+Image 125 changes only the admitted same-owner post-DFS request; its
+100,663,296-byte boot image has SHA-256
+`07f8a692c99c4817ebab3324db012095e10f83b10f9ccc9fcf877079f18ea50c`.
+The first Image 125 attempt at `20260818T234229Z` failed closed with an empty
+summary and the then-coarse reducer code `imsa_registration_order`; it is
+infrastructure failure, not experimental evidence. Exact stock was restored.
+Because raw ACM was never retained, that attempt was not reinterpreted. The
+host-only reducer was instead changed to distinguish registration before DFS,
+without any pre-socket sample, after the terminal record, with a bad attempt
+sequence, or before the preceding voice sample. Only the reducer and admission
+roles changed; both immutable boot images stayed byte-identical.
+
+The resulting no-dial A/B/A sequence completed under independently checked
+admissions. Image 124 at `20260818T233715Z` used admission
+`d5d8304d331acece876353b0360bccf9cdc5e910d94fe3643318c63cfaacfda6`;
+Image 125 at `20260818T235715Z` used refined admission
+`aa510ff08e15234fca2af06319efcfcf02ffca2787f1a23530bc3de0ee8aa0ed`;
+and the Image 124 repeat at `20260819T000208Z` used refined admission
+`d6c6576d14b97e57ecf0460bb728f8f7c1901e33e15d9a4bf55505965b0ce8df`.
+Both baseline summaries are byte-identical, SHA-256
+`948d86ce870d519d56e4389bfd666dcdc889958e13db034220e5f8431fa8373b`.
+The variant summary has SHA-256
+`514c67428444c615829f4fa53a6f366c2865e026ef046890b80a22149b8a553d`
+and differs from the baseline only by
+`ims_owner_post_dfs_settings_success=1`. Every accepted run completed five DFS
+steps, sixty successful pre-socket IMSA observations, and sixteen successful
+final registration/voice pairs with zero query failures; every registration
+value remained zero, no voice-available-WWAN tuple appeared, no call path ran,
+and exact stock was restored.
+
+This A/B/A result proves that one successful all-settings `0x002d` request on
+the retained IMS IPv6 owner, issued after the complete five-request DFS
+bootstrap and immediately before IMSA observation, is not sufficient to
+advance N-CLEAR IMS registration. It does not rule out a different request
+mask, indication subscription, concurrent ordering, or another upstream stock
+interaction. It earns no rung-17b credit and does not justify a call-capable
+image; the next experiment must isolate a different stock/native causal
+difference under the same no-dial boundary.
+
+The next frozen no-dial pair isolates one wire action before attempting the
+larger stock-schedule relocation. Both arms retain the immediate all-settings
+read, AP link configuration, the later post-DFS all-settings read, the same
+IMS WDS owner lifetime, and every other diagnostic step. The control sends
+one active packet-status `0x0022` request as transaction 7, then uses
+transactions 8 and 9 for the immediate and post-DFS Settings reads. The
+variant sends no packet-status request: it requires a strict type-4/message-
+`0x0022` CONNECTED indication, then uses transactions 7 and 8 for those same
+two Settings reads. One shared sticky semantic state observes the retained
+owner during Start and every status/Settings response wait, tolerates repeated
+valid CONNECTED indications as continuity rather than additional credit, and
+rejects any malformed, disconnected, reconfiguration, or wrong-family
+transition. Bounded nonblocking drains at the pre-socket IMSA boundary and
+again after the final registration/voice queries close queued transitions
+before either a boundary or terminal negative result can be accepted.
+
+The retained stock header traces justify the indication envelope and its
+placement on the observed task/transaction lineage, but they retain neither
+the `0x0022` body nor an explicit local-socket identity. CONNECTED and IPv6
+body validation therefore remain a fail-closed public-wire guard, not a claim
+that the stock body was previously observed. Stock indications in those
+traces carry transaction values 1 and 7, so the indication transaction is not
+treated as a request counter and is deliberately not forced to zero. A fresh
+same-commit, same-signing-state image pair and independently rooted admissions
+are required; this planned comparison is not yet experimental evidence.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

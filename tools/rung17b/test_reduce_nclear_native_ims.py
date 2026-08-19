@@ -33,6 +33,8 @@ class NativeImsReducerTest(unittest.TestCase):
                 b"untrusted imsi=15555550123",
                 b"qmi_cellular_begin transport=qrtr android_stack=false",
                 b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
                 b"wds_policy phase=settings-diagnostic status=0 qmi_error=0 bytes=76",
                 b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
                 b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
@@ -40,7 +42,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
-                b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 status=0 qmi_error=0",
+                b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 transaction=9 status=0 qmi_error=0",
                 b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1",
                 b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
                 b"imsa_registration attempt=0 status=0 qmi_error=0 registration=2 technology=1",
@@ -55,9 +57,13 @@ class NativeImsReducerTest(unittest.TestCase):
         result = reduced(source)
         self.assertEqual(result["qmi_begin"], 1)
         self.assertEqual(result["diagnostic_mode"], 1)
+        self.assertEqual(result["ims_owner_connection_status_request_success"], 1)
+        self.assertEqual(result["ims_owner_connected_indication_success"], 0)
+        self.assertEqual(result["ims_owner_immediate_settings_transaction"], 8)
         self.assertEqual(result["wds_policy_settings_success"], 1)
         self.assertEqual(result["dfs_policy_success_steps"], 5)
         self.assertEqual(result["ims_owner_post_dfs_settings_success"], 1)
+        self.assertEqual(result["ims_owner_post_dfs_settings_transaction"], 9)
         self.assertEqual(result["imsa_pre_registration_max"], 1)
         self.assertEqual(result["imsa_registration_max"], 2)
         self.assertEqual(result["imsa_voice_samples"], 1)
@@ -111,6 +117,8 @@ class NativeImsReducerTest(unittest.TestCase):
             (
                 b"qmi_cellular_begin transport=qrtr android_stack=false",
                 b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
                 b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
                 b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
@@ -135,6 +143,8 @@ class NativeImsReducerTest(unittest.TestCase):
         source = (
             b"qmi_cellular_begin transport=qrtr android_stack=false\n"
             b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none\n"
+            b"ims_wds phase=status attempt=0 status=2\n"
+            b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0\n"
             b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33\n"
             b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14\n"
             b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14\n"
@@ -147,6 +157,8 @@ class NativeImsReducerTest(unittest.TestCase):
             (
                 b"qmi_cellular_begin transport=qrtr android_stack=false",
                 b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
                 b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
                 b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
@@ -157,7 +169,7 @@ class NativeImsReducerTest(unittest.TestCase):
         ) + b"\n"
         marker = (
             b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 "
-            b"status=0 qmi_error=0\n"
+            b"transaction=9 status=0 qmi_error=0\n"
         )
         self.assertEqual(
             reduced(prefix + marker)["ims_owner_post_dfs_settings_success"], 1
@@ -165,6 +177,7 @@ class NativeImsReducerTest(unittest.TestCase):
         for invalid in (
             marker + marker,
             marker.replace(b"qmi_error=0", b"qmi_error=1"),
+            marker.replace(b"transaction=9", b"transaction=8"),
         ):
             with self.assertRaises(ReduceError) as raised:
                 reduce_stream(BytesIO(prefix + invalid))
@@ -179,6 +192,61 @@ class NativeImsReducerTest(unittest.TestCase):
             reduced(replayed)["ims_owner_post_dfs_settings_success"], 0
         )
 
+    def test_active_query_and_passive_indication_schedules_are_exclusive(self) -> None:
+        prefix = (
+            b"qmi_cellular_begin transport=qrtr android_stack=false\n"
+            b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none\n"
+        )
+        active = (
+            b"ims_wds phase=status attempt=0 status=2\n"
+            b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0\n"
+        )
+        passive = (
+            b"ims_wds phase=status-indication owner=ims-ipv6 status=2 "
+            b"reconfiguration=0 family=ipv6-or-unspecified next_transaction=7\n"
+            b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=7 status=0 qmi_error=0\n"
+        )
+        active_result = reduced(prefix + active)
+        self.assertEqual(
+            active_result["ims_owner_connection_status_request_success"], 1
+        )
+        self.assertEqual(
+            active_result["ims_owner_connected_indication_success"], 0
+        )
+        self.assertEqual(
+            active_result["ims_owner_immediate_settings_transaction"], 8
+        )
+        passive_result = reduced(prefix + passive)
+        self.assertEqual(
+            passive_result["ims_owner_connection_status_request_success"], 0
+        )
+        self.assertEqual(
+            passive_result["ims_owner_connected_indication_success"], 1
+        )
+        self.assertEqual(
+            passive_result["ims_owner_immediate_settings_transaction"], 7
+        )
+
+        invalid = (
+            active + passive,
+            passive.replace(b"next_transaction=7", b"next_transaction=8"),
+            passive.replace(b"transaction=7", b"transaction=8"),
+            active.replace(b"attempt=0", b"attempt=1"),
+        )
+        for records in invalid:
+            with self.subTest(records=records):
+                with self.assertRaises(ReduceError):
+                    reduce_stream(BytesIO(prefix + records))
+
+        replayed = prefix + (
+            b"EXPOSE payload ims_wds phase=status-indication owner=ims-ipv6 "
+            b"status=2 reconfiguration=0 family=ipv6-or-unspecified "
+            b"next_transaction=7\n"
+        )
+        result = reduced(replayed)
+        self.assertEqual(result["ims_owner_connected_indication_success"], 0)
+        self.assertEqual(result["ims_owner_immediate_settings_transaction"], 0)
+
     def test_partial_or_reordered_completion_records_earn_no_chain_credit(self) -> None:
         source = (
             b"qmi_call_done imss_primary=0 imss_secondary=0\n"
@@ -191,6 +259,8 @@ class NativeImsReducerTest(unittest.TestCase):
         lines = [
             b"qmi_cellular_begin transport=qrtr android_stack=false",
             b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+            b"ims_wds phase=status attempt=0 status=2",
+            b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
             b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
             b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
             b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
@@ -232,6 +302,8 @@ class NativeImsReducerTest(unittest.TestCase):
             (
                 b"qmi_cellular_begin transport=qrtr android_stack=false",
                 b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
                 b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
                 b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
@@ -259,6 +331,8 @@ class NativeImsReducerTest(unittest.TestCase):
             (
                 b"qmi_cellular_begin transport=qrtr android_stack=false",
                 b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
                 b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
                 b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",
@@ -289,6 +363,8 @@ class NativeImsReducerTest(unittest.TestCase):
             (
                 b"qmi_cellular_begin transport=qrtr android_stack=false",
                 b"qmi_cellular_mode ims_bootstrap_diagnostic=1 call_action=compile-time-disabled target_credit=none",
+                b"ims_wds phase=status attempt=0 status=2",
+                b"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=8 status=0 qmi_error=0",
                 b"wds_policy result=ready mux=2 family=ipv6 dormancy_bytes=18 fd=33",
                 b"bootstrap domain=dfs-policy-endpoint message=0x0021 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-ipv6 message=0x0021 status=0 qmi_error=0 bytes=14",

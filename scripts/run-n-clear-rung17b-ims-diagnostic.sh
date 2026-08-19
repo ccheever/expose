@@ -341,23 +341,30 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v4":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v5":
         fail()
     if document["experiment"] != experiment:
         fail()
-    request_counts = {
-        "disabled-baseline": (0, 0),
-        "all-settings-read-only": (1, 0),
-        "ims-owner-post-dfs-settings-read-only": (0, 1),
+    schedule = {
+        "disabled-baseline": (0, 0, 1, 0, 8, 0),
+        "all-settings-read-only": (1, 0, 1, 0, 8, 0),
+        "ims-owner-post-dfs-settings-read-only": (0, 1, 1, 0, 8, 9),
+        "ims-owner-passive-connected-post-dfs-settings-read-only": (
+            0, 1, 0, 1, 7, 8
+        ),
     }.get(experiment)
-    if request_counts is None or document["safety"] != {
+    if schedule is None or document["safety"] != {
         "call_action": "compile-time-disabled",
         "dial_literal": "invalid-diagnostic-sentinel",
-        "ims_owner_post_dfs_settings_request_count": request_counts[1],
+        "ims_owner_connected_indication_required": schedule[3],
+        "ims_owner_connection_status_request_count": schedule[2],
+        "ims_owner_immediate_settings_transaction": schedule[4],
+        "ims_owner_post_dfs_settings_request_count": schedule[1],
+        "ims_owner_post_dfs_settings_transaction": schedule[5],
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
         "target_credit": "none",
-        "wds_policy_settings_request_count": request_counts[0],
+        "wds_policy_settings_request_count": schedule[0],
     }:
         fail()
     if not isinstance(document["files"], dict) or set(document["files"]) != EXPECTED_ROLES:
@@ -484,8 +491,12 @@ import sys
 
 expected = (
     "qmi_begin", "diagnostic_mode", "wds_policy_ready",
-    "wds_policy_settings_success", "dfs_policy_success_steps",
+    "wds_policy_settings_success",
+    "ims_owner_connection_status_request_success",
+    "ims_owner_connected_indication_success",
+    "ims_owner_immediate_settings_transaction", "dfs_policy_success_steps",
     "ims_owner_post_dfs_settings_success",
+    "ims_owner_post_dfs_settings_transaction",
     "imsa_pre_samples", "imsa_pre_registration_max",
     "imsa_registration_samples", "imsa_registration_max",
     "imsa_voice_samples", "imsa_voice_available_wwan_samples",
@@ -536,7 +547,7 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 case "$EXPECTED_EXPERIMENT" in
-    disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only) ;;
+    disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only|ims-owner-passive-connected-post-dfs-settings-read-only) ;;
     *) die "EXPECTED_EXPERIMENT is invalid" ;;
 esac
 [[ "$CAPTURE_SECONDS" =~ ^[0-9]+$ ]] &&
@@ -744,9 +755,13 @@ validate_summary || die "privacy-filtered summary schema changed"
 
 settings_count="$(summary_value wds_policy_settings_success)"
 post_dfs_settings_count="$(summary_value ims_owner_post_dfs_settings_success)"
-case "$EXPECTED_EXPERIMENT:$settings_count:$post_dfs_settings_count" in
-    disabled-baseline:0:0|all-settings-read-only:1:0|ims-owner-post-dfs-settings-read-only:0:1) ;;
-    *) die "observed Current Settings count does not match the admitted experiment" ;;
+status_request_count="$(summary_value ims_owner_connection_status_request_success)"
+connected_indication_count="$(summary_value ims_owner_connected_indication_success)"
+immediate_settings_transaction="$(summary_value ims_owner_immediate_settings_transaction)"
+post_dfs_settings_transaction="$(summary_value ims_owner_post_dfs_settings_transaction)"
+case "$EXPECTED_EXPERIMENT:$settings_count:$post_dfs_settings_count:$status_request_count:$connected_indication_count:$immediate_settings_transaction:$post_dfs_settings_transaction" in
+    disabled-baseline:0:0:1:0:8:0|all-settings-read-only:1:0:1:0:8:0|ims-owner-post-dfs-settings-read-only:0:1:1:0:8:9|ims-owner-passive-connected-post-dfs-settings-read-only:0:1:0:1:7:8) ;;
+    *) die "observed IMS-owner transaction schedule does not match the admitted experiment" ;;
 esac
 pre_samples="$(summary_value imsa_pre_samples)"
 registration_samples="$(summary_value imsa_registration_samples)"
@@ -798,7 +813,7 @@ case "$pre_registration_max:$registration_max" in
 esac
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v4"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v5"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "call_placed=false"
@@ -809,7 +824,11 @@ esac
     echo "runner_sha256=$runner_sha"
     echo "reducer_sha256=$reducer_sha"
     echo "wds_policy_settings_success=$settings_count"
+    echo "ims_owner_connection_status_request_success=$status_request_count"
+    echo "ims_owner_connected_indication_success=$connected_indication_count"
+    echo "ims_owner_immediate_settings_transaction=$immediate_settings_transaction"
     echo "ims_owner_post_dfs_settings_success=$post_dfs_settings_count"
+    echo "ims_owner_post_dfs_settings_transaction=$post_dfs_settings_transaction"
     echo "imsa_pre_samples=$pre_samples"
     echo "imsa_registration_samples=$registration_samples"
     echo "imsa_voice_samples=$voice_query_samples"

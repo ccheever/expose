@@ -22,6 +22,7 @@ BUILDER = REPO / "scripts/build-nothing-phone-nclear-rung17-cellular-probe-from-
 KERNEL_BUILDER = REPO / "scripts/build-nothing-phone-source-kernel-boot-probe.sh"
 RUNNER = REPO / "scripts/run-n-clear-rung17b-ims-diagnostic.sh"
 REDUCER = REPO / "tools/rung17b/reduce_nclear_native_ims.py"
+QMI_WDS_WIRE_TEST = REPO / "tools/rung17b/test_qmi_wds_wire.c"
 
 
 class NclearImsDiagnosticTest(unittest.TestCase):
@@ -96,11 +97,11 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         source = QMI.read_text(encoding="utf-8")
         main = source[source.index("int main(void)") :]
         start = main.index(
-            "run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos)"
+            "run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos,"
         )
         dfs = main.index("bootstrap_dfs_policy(&dfs_policy_client)", start)
         late = main.index(
-            "read_ims_owner_settings_post_dfs(&ims_wds_client)", dfs
+            "read_ims_owner_settings_post_dfs(&ims_wds_client,", dfs
         )
         sample = main.index("wait_imsa_registration_started(&imsa_secondary)", late)
         self.assertLess(start, dfs)
@@ -111,13 +112,91 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         )
         helper_end = source.index("\n}\n#endif", helper_start)
         helper = source[helper_start:helper_end]
-        self.assertIn("qmi_request(client, 0x002d", helper)
+        self.assertIn("qmi_request_observed(client, 0x002d", helper)
+        self.assertIn("observe_ims_wds_connected_indication", helper)
+        self.assertIn("connected_observation->failed", helper)
         self.assertIn(
-            'puts("ims_wds phase=settings-post-dfs-diagnostic '
-            'owner=ims-ipv6 status=0 qmi_error=0")',
+            'printf("ims_wds phase=settings-post-dfs-diagnostic '
+            'owner=ims-ipv6 transaction=%u status=0 qmi_error=0\\n"',
             helper,
         )
         self.assertNotIn("print_hex", helper)
+
+    def test_passive_connection_variant_observes_both_indication_timings(self) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        function_start = source.index("static int run_wds_ims(")
+        function_end = source.index("\nfailed:", function_start)
+        function = source[function_start:function_end]
+        self.assertIn(
+            "qmi_request_observed(client, 0x0020, request, request_length",
+            function,
+        )
+        self.assertIn("observe_ims_wds_connected_indication", function)
+        self.assertIn(
+            "wait_ims_wds_connected_indication(client,\n"
+            "            connected_observation)",
+            function,
+        )
+        self.assertGreaterEqual(
+            function.count("observe_ims_wds_connected_indication"), 2
+        )
+        self.assertEqual(
+            source.count(
+                "qmi_drain_observed_indications_nowait(&ims_wds_client,"
+            ),
+            2,
+        )
+        self.assertIn("ims_wds_connected.failed", source)
+        main = source[source.index("int main(void)") :]
+        first_drain = main.index("qmi_drain_observed_indications_nowait(")
+        final_query = main.index("query_imsa_voice_ready(&imsa_secondary)")
+        second_drain = main.index(
+            "qmi_drain_observed_indications_nowait(", first_drain + 1
+        )
+        self.assertLess(first_drain, final_query)
+        self.assertLess(final_query, second_drain)
+        self.assertIn("if (settings_transaction != 7u) goto failed;", function)
+        observer_start = source.index(
+            "static int observe_ims_wds_connected_indication("
+        )
+        observer_end = source.index(
+            "\nstatic int wait_ims_wds_connected_indication(", observer_start
+        )
+        observer = source[observer_start:observer_end]
+        self.assertIn("expose_qmi_wds_connected_observe", observer)
+        self.assertIn("packet_length, 6u", observer)
+        self.assertNotIn("print_hex", observer)
+
+    def test_passive_connection_observer_c_contract_executes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / "test-qmi-wds-wire"
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-O2",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-o",
+                    str(binary),
+                    str(QMI_WDS_WIRE_TEST),
+                ],
+                check=True,
+                cwd=REPO,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            result = subprocess.run(
+                [str(binary)],
+                check=True,
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(result.stdout, "qmi_wds_wire_tests=PASS\n")
+            self.assertEqual(result.stderr, "")
 
     def test_recipe_is_valid_and_preserves_remoteproc_order(self) -> None:
         sys.path.insert(0, str(REPO / "tools/stage0-check"))
@@ -190,6 +269,11 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             'test_stage0_child_lifecycle.c"',
             text,
         )
+        self.assertIn(
+            'QMI_WDS_WIRE_TEST="$REPO_ROOT/tools/rung17b/'
+            'test_qmi_wds_wire.c"',
+            text,
+        )
         compile_gate = text.index(
             '"$HOST_CC" -O2 -Wall -Wextra -Werror'
         )
@@ -200,6 +284,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn(
             "grep -Fqx 'stage0_child_lifecycle_tests=PASS'", text
         )
+        self.assertIn("grep -Fqx 'qmi_wds_wire_tests=PASS'", text)
         lines = text.splitlines()
         self.assertGreaterEqual(
             sum(
@@ -263,7 +348,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v4", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v5", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
@@ -543,6 +628,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1",
             'EXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"',
             "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
             "call_action=compile-time-disabled",
@@ -554,6 +640,10 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "diagnostic_experiment=",
             "wds_policy_settings_request_count=",
             "ims_owner_post_dfs_settings_request_count=",
+            "ims_owner_connection_status_request_count=",
+            "ims_owner_connected_indication_required=",
+            "ims_owner_immediate_settings_transaction=",
+            "ims_owner_post_dfs_settings_transaction=",
             '"-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper"',
             "the paired IMS diagnostic requires a pinned module-signing state",
             'MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR"',

@@ -1,0 +1,304 @@
+#include <stdio.h>
+#include <string.h>
+
+#include "../../src/phase0/nothing-builtin-init/payload/expose-qmi-wds-wire.h"
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "CHECK failed at %s:%d: %s\n", __FILE__, __LINE__, \
+            #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static int test_start_network(void) {
+    static const uint8_t response[] = {
+        0x02, 0x01, 0x00, 0x20, 0x00, 0x0e, 0x00,
+        0x02, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x01, 0x04, 0x00, 0x78, 0x56, 0x34, 0x12,
+    };
+    uint8_t malformed[sizeof(response) + 7u];
+    uint32_t handle = 0;
+
+    CHECK(expose_qmi_wds_parse_start_network_response(response,
+        sizeof(response), &handle) == 0);
+    CHECK(handle == 0x12345678u);
+    memcpy(malformed, response, sizeof(response));
+    memset(malformed + 17u, 0, 4u);
+    CHECK(expose_qmi_wds_parse_start_network_response(malformed,
+        sizeof(response), &handle) != 0);
+    memcpy(malformed, response, sizeof(response));
+    malformed[15] = 0x03;
+    CHECK(expose_qmi_wds_parse_start_network_response(malformed,
+        sizeof(response), &handle) != 0);
+    memcpy(malformed, response, sizeof(response));
+    malformed[5] = 0x15;
+    memcpy(malformed + sizeof(response), response + 14u, 7u);
+    CHECK(expose_qmi_wds_parse_start_network_response(malformed,
+        sizeof(malformed), &handle) != 0);
+    CHECK(expose_qmi_wds_parse_start_network_response(response,
+        sizeof(response) - 1u, &handle) != 0);
+    return 0;
+}
+
+static int test_status(void) {
+    static const uint8_t connected[] = {
+        0x02, 0x01, 0x00, 0x22, 0x00, 0x0b, 0x00,
+        0x02, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x01, 0x01, 0x00, 0x02,
+    };
+    uint8_t malformed[sizeof(connected) + 4u];
+    uint8_t status = 0;
+
+    CHECK(expose_qmi_wds_parse_connection_status(connected,
+        sizeof(connected), &status) == 0);
+    CHECK(status == EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[15] = 0x02;
+    malformed[5] = 0x0c;
+    malformed[sizeof(connected)] = 0xff;
+    CHECK(expose_qmi_wds_parse_connection_status(malformed,
+        sizeof(connected) + 1u, &status) != 0);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[5] = 0x0f;
+    memcpy(malformed + sizeof(connected), connected + 14u, 4u);
+    CHECK(expose_qmi_wds_parse_connection_status(malformed,
+        sizeof(malformed), &status) != 0);
+    CHECK(expose_qmi_wds_parse_connection_status(connected,
+        sizeof(connected) - 1u, &status) != 0);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[12] = 0x01; /* Success result with nonzero error is invalid. */
+    CHECK(expose_qmi_wds_parse_connection_status(malformed,
+        sizeof(connected), &status) != 0);
+    return 0;
+}
+
+static int test_status_indication(void) {
+    static const uint8_t connected[] = {
+        0x04, 0x00, 0x00, 0x22, 0x00, 0x0d, 0x00,
+        0x01, 0x02, 0x00, 0x02, 0x00,
+        0x12, 0x01, 0x00, 0x04,
+        0x14, 0x01, 0x00, 0x07,
+    };
+    uint8_t malformed[sizeof(connected) + 5u];
+    struct expose_qmi_wds_status_indication status;
+    struct expose_qmi_wds_continuity continuity = { 0 };
+
+    CHECK(expose_qmi_wds_parse_status_indication(connected,
+        sizeof(connected), &status) == 0);
+    CHECK(status.status == EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED &&
+        status.reconfiguration_required == 0u && status.family_present &&
+        status.family == 4u && status.bearer_id_present &&
+        status.bearer_id == 7u);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[0] = 0x02;
+    CHECK(expose_qmi_wds_parse_status_indication(malformed,
+        sizeof(connected), &status) != 0);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[8] = 0x01;
+    CHECK(expose_qmi_wds_parse_status_indication(malformed,
+        sizeof(connected), &status) != 0);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[5] = 0x12;
+    memcpy(malformed + sizeof(connected), connected + 7u, 5u);
+    CHECK(expose_qmi_wds_parse_status_indication(malformed,
+        sizeof(connected) + 5u, &status) != 0);
+    CHECK(expose_qmi_wds_parse_status_indication(connected,
+        sizeof(connected) - 1u, &status) != 0);
+
+    CHECK(expose_qmi_wds_continuity_observe(&continuity, connected,
+        sizeof(connected)) == 0);
+    CHECK(!continuity.failed && continuity.indications_seen == 1u &&
+        continuity.bearer_id_present && continuity.bearer_id == 7u);
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[10] = 0x01; /* DISCONNECTED is a sticky continuity failure. */
+    CHECK(expose_qmi_wds_continuity_observe(&continuity, malformed,
+        sizeof(connected)) == 0);
+    CHECK(continuity.failed && continuity.indications_seen == 1u);
+    CHECK(expose_qmi_wds_continuity_observe(&continuity, connected,
+        sizeof(connected)) == 0);
+    CHECK(continuity.failed && continuity.indications_seen == 1u);
+
+    memset(&continuity, 0, sizeof(continuity));
+    memcpy(malformed, connected, sizeof(connected));
+    malformed[5] = 0x12;
+    memcpy(malformed + sizeof(connected), connected + 7u, 5u);
+    CHECK(expose_qmi_wire_validate(malformed,
+        sizeof(connected) + 5u) == 0);
+    CHECK(expose_qmi_wds_continuity_observe(&continuity, malformed,
+        sizeof(connected) + 5u) == 0);
+    CHECK(continuity.failed);
+    CHECK(expose_qmi_wds_continuity_observe(&continuity, connected,
+        sizeof(connected)) == 0);
+    CHECK(continuity.failed && continuity.indications_seen == 0u);
+    return 0;
+}
+
+static int test_connected_observation(void) {
+    static const uint8_t connected_ipv6[] = {
+        /* Stock header-only traces carry nonzero indication transactions. */
+        0x04, 0x07, 0x00, 0x22, 0x00, 0x0d, 0x00,
+        0x01, 0x02, 0x00, 0x02, 0x00,
+        0x12, 0x01, 0x00, 0x06,
+        0x14, 0x01, 0x00, 0x07,
+    };
+    static const uint8_t connected_unspecified_family[] = {
+        0x04, 0x01, 0x00, 0x22, 0x00, 0x09, 0x00,
+        0x01, 0x02, 0x00, 0x02, 0x00,
+        0x14, 0x01, 0x00, 0x07,
+    };
+    uint8_t packet[sizeof(connected_ipv6)];
+    struct expose_qmi_wds_connected_observation observation = { 0 };
+
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
+        sizeof(connected_ipv6), 6u) == 0);
+    CHECK(!observation.failed && observation.seen == 1u);
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
+        sizeof(connected_ipv6), 6u) == 0);
+    CHECK(!observation.failed && observation.seen == 1u);
+
+    memcpy(packet, connected_ipv6, sizeof(packet));
+    packet[10] = 0x01; /* A later DISCONNECTED poisons prior credit. */
+    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+        sizeof(packet), 6u) == 0);
+    CHECK(observation.failed && observation.seen == 1u);
+
+    memset(&observation, 0, sizeof(observation));
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
+        sizeof(connected_ipv6) - 1u, 6u) == 0);
+    CHECK(observation.failed && observation.seen == 0u);
+
+    memcpy(packet, connected_ipv6, sizeof(packet));
+    memset(&observation, 0, sizeof(observation));
+    packet[10] = 0x01; /* DISCONNECTED. */
+    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+        sizeof(packet), 6u) == 0);
+    CHECK(observation.failed && observation.seen == 0u);
+
+    memcpy(packet, connected_ipv6, sizeof(packet));
+    memset(&observation, 0, sizeof(observation));
+    packet[11] = 0x01; /* Reconfiguration required. */
+    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+        sizeof(packet), 6u) == 0);
+    CHECK(observation.failed && observation.seen == 0u);
+
+    memcpy(packet, connected_ipv6, sizeof(packet));
+    memset(&observation, 0, sizeof(observation));
+    packet[15] = 0x04; /* Explicit IPv4 on the retained IPv6 owner. */
+    CHECK(expose_qmi_wds_connected_observe(&observation, packet,
+        sizeof(packet), 6u) == 0);
+    CHECK(observation.failed && observation.seen == 0u);
+
+    memset(&observation, 0, sizeof(observation));
+    CHECK(expose_qmi_wds_connected_observe(&observation,
+        connected_unspecified_family, sizeof(connected_unspecified_family),
+        6u) == 0);
+    CHECK(!observation.failed && observation.seen == 1u);
+
+    CHECK(expose_qmi_wds_connected_observe(NULL, connected_ipv6,
+        sizeof(connected_ipv6), 6u) != 0);
+    return 0;
+}
+
+static int test_statistics(void) {
+    static const uint8_t packet[] = {
+        0x02, 0x02, 0x00, 0x24, 0x00, 0x2b, 0x00,
+        0x02, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x10, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x11, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x19, 0x08, 0x00, 0x03, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+        0x1a, 0x08, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+    };
+    uint8_t malformed[sizeof(packet)];
+    struct expose_qmi_wds_statistics before;
+    struct expose_qmi_wds_statistics after;
+
+    CHECK(expose_qmi_wds_parse_statistics(packet, sizeof(packet),
+        &before) == 0);
+    CHECK(before.tx_packets == 1u && before.rx_packets == 2u &&
+        before.tx_bytes == 3u && before.rx_bytes == 4u);
+    after = before;
+    after.tx_packets++;
+    after.rx_packets++;
+    after.tx_bytes++;
+    after.rx_bytes++;
+    CHECK(expose_qmi_wds_statistics_increased(&before, &after));
+    after.rx_bytes = before.rx_bytes;
+    CHECK(!expose_qmi_wds_statistics_increased(&before, &after));
+    after = before;
+    after.tx_packets = 0; /* Reset/wrap is not phase credit. */
+    CHECK(!expose_qmi_wds_statistics_increased(&before, &after));
+
+    memcpy(malformed, packet, sizeof(packet));
+    malformed[14] = 0x12; /* Required TX packet TLV absent. */
+    CHECK(expose_qmi_wds_parse_statistics(malformed, sizeof(malformed),
+        &before) != 0);
+    memcpy(malformed, packet, sizeof(packet));
+    malformed[15] = 0x08; /* Wrong width. */
+    CHECK(expose_qmi_wds_parse_statistics(malformed, sizeof(malformed),
+        &before) != 0);
+    CHECK(expose_qmi_wds_parse_statistics(packet, sizeof(packet) - 1u,
+        &before) != 0);
+    return 0;
+}
+
+static int test_ipv4_settings(void) {
+    static const uint8_t packet[] = {
+        0x02, 0x03, 0x00, 0x2d, 0x00, 0x35, 0x00,
+        0x02, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x15, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x16, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00,
+        0x1e, 0x04, 0x00, 0x03, 0x00, 0x00, 0x00,
+        0x20, 0x04, 0x00, 0x04, 0x00, 0x00, 0x00,
+        0x21, 0x04, 0x00, 0x05, 0x00, 0x00, 0x00,
+        0x29, 0x04, 0x00, 0x06, 0x00, 0x00, 0x00,
+        0x2b, 0x01, 0x00, 0x04,
+    };
+    static const uint8_t expected_request[] = {
+        0x10, 0x04, 0x00, 0x10, 0xa3, 0x00, 0x00,
+    };
+    uint8_t request[16];
+    uint8_t malformed[sizeof(packet)];
+    size_t request_length = 0;
+    struct expose_qmi_wds_ipv4_settings settings;
+
+    CHECK(expose_qmi_wds_build_current_settings_request(request,
+        sizeof(expected_request) - 1u, &request_length) != 0);
+    CHECK(expose_qmi_wds_build_current_settings_request(request,
+        sizeof(request), &request_length) == 0);
+    CHECK(request_length == sizeof(expected_request) &&
+        memcmp(request, expected_request, sizeof(expected_request)) == 0);
+    CHECK(expose_qmi_wds_parse_ipv4_settings(packet, sizeof(packet),
+        &settings) == 0);
+    CHECK(settings.dns_primary == 1u && settings.dns_secondary == 2u &&
+        settings.dns_secondary_present && settings.address == 3u &&
+        settings.gateway == 4u && settings.netmask == 5u &&
+        settings.mtu == 6u);
+
+    memcpy(malformed, packet, sizeof(packet));
+    malformed[21] = 0x15; /* Duplicate primary DNS. */
+    CHECK(expose_qmi_wds_parse_ipv4_settings(malformed, sizeof(malformed),
+        &settings) != 0);
+    memcpy(malformed, packet, sizeof(packet));
+    malformed[28] = 0x40; /* Required address absent. */
+    CHECK(expose_qmi_wds_parse_ipv4_settings(malformed, sizeof(malformed),
+        &settings) != 0);
+    memcpy(malformed, packet, sizeof(packet));
+    malformed[59] = 0x06; /* IPv6 is not the general IPv4 lease. */
+    CHECK(expose_qmi_wds_parse_ipv4_settings(malformed, sizeof(malformed),
+        &settings) != 0);
+    return 0;
+}
+
+int main(void) {
+    CHECK(test_start_network() == 0);
+    CHECK(test_status() == 0);
+    CHECK(test_status_indication() == 0);
+    CHECK(test_connected_observation() == 0);
+    CHECK(test_statistics() == 0);
+    CHECK(test_ipv4_settings() == 0);
+    puts("qmi_wds_wire_tests=PASS");
+    return 0;
+}

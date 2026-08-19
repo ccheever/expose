@@ -71,6 +71,11 @@
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS)
 #error "diagnostic Current Settings experiments are mutually exclusive"
 #endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED) && \
+        (!defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS))
+#error "the passive IMS-owner connection experiment requires the no-dial post-DFS control"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -1001,6 +1006,56 @@ static int qmi_wait_indication(struct qmi_client *client, uint16_t message_id,
     errno = ETIMEDOUT;
     return -1;
 }
+
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+static int qmi_drain_observed_indications_nowait(struct qmi_client *client,
+        qmi_indication_fn indication_fn, void *indication_opaque) {
+    uint8_t packet[8192];
+    unsigned int drained;
+
+    if (client == NULL || client->fd < 0 || indication_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    drained = 0;
+    while (drained < 64u) {
+        struct sockaddr_qrtr sender;
+        socklen_t sender_length = sizeof(sender);
+        struct qmi_header *header;
+        ssize_t length;
+
+        memset(&sender, 0, sizeof(sender));
+        length = recvfrom(client->fd, packet, sizeof(packet),
+            MSG_DONTWAIT | MSG_TRUNC, (struct sockaddr *)&sender,
+            &sender_length);
+        if (length < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) return 0;
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        drained++;
+        if (sender_length < sizeof(sender) ||
+                sender.sq_family != AF_QIPCRTR ||
+                sender.sq_node != client->node ||
+                sender.sq_port != client->port)
+            continue;
+        if ((size_t)length > sizeof(packet) ||
+                expose_qmi_wire_validate(packet, (size_t)length) != 0) {
+            errno = EPROTO;
+            return -1;
+        }
+        header = (struct qmi_header *)packet;
+        if (header->type != 4 || indication_fn(
+                get_le16(&header->message), packet, (size_t)length,
+                indication_opaque) != 0) {
+            errno = EPROTO;
+            return -1;
+        }
+    }
+    errno = EOVERFLOW;
+    return -1;
+}
+#endif
 
 static int response_result(const uint8_t *response, size_t length,
         uint16_t *error) {
@@ -7459,17 +7514,70 @@ failed:
     return 1;
 }
 
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+static int observe_ims_wds_connected_indication(uint16_t message_id,
+        const uint8_t *packet, size_t packet_length, void *opaque) {
+    struct expose_qmi_wds_connected_observation *observation = opaque;
+
+    if (message_id != EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS) return 0;
+    return expose_qmi_wds_connected_observe(observation, packet,
+        packet_length, 6u);
+}
+#endif
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+static int wait_ims_wds_connected_indication(struct qmi_client *client,
+        struct expose_qmi_wds_connected_observation *observation) {
+    uint8_t indication[4096];
+    size_t indication_length = 0;
+
+    if (client == NULL || observation == NULL || observation->failed)
+        return 1;
+    if (observation->seen == 0u &&
+            (qmi_wait_indication(client,
+                EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS, indication,
+                sizeof(indication), &indication_length) != 0 ||
+             observe_ims_wds_connected_indication(
+                EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS, indication,
+                indication_length, observation) != 0))
+        return 1;
+    if (observation->failed || observation->seen != 1u ||
+            client->transaction != 7u)
+        return 1;
+    // The retained stock trace places a type-4 message on the same
+    // task/transaction lineage between Start transaction 6 and Settings
+    // transaction 7; it does not retain the body or prove local-socket
+    // identity. The diagnostic therefore applies the closed public WDS status
+    // grammar on its retained client and keeps only this fixed semantic result.
+    // @ref LLP 0157#17b-phone-call — isolate the active-status-query delta
+    // without retaining addresses, bearer IDs, or raw modem bytes.
+    puts("ims_wds phase=status-indication owner=ims-ipv6 status=2 reconfiguration=0 family=ipv6-or-unspecified next_transaction=7");
+    return 0;
+}
+#endif
+
 static int run_wds_ims(struct qmi_client *client,
-        struct qmi_client *qos_client, int *qos_result) {
+        struct qmi_client *qos_client, int *qos_result,
+        struct expose_qmi_wds_connected_observation *connected_observation) {
     struct qmi_client ipv4 = { .fd = -1 };
     uint8_t request[64];
     uint8_t response[4096];
     size_t request_length = 0;
     size_t response_length = 0;
     uint16_t error = 0xffff;
+#ifndef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
     unsigned int status = 0;
     int attempt;
+#endif
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    uint16_t settings_transaction;
+#endif
     int result = -1;
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    if (connected_observation == NULL) return 1;
+#else
+    (void)connected_observation;
+#endif
 
     *qos_result = 1;
     // Stock retains paired mux-2 WDS owners. It opens and binds both clients,
@@ -7516,8 +7624,14 @@ static int run_wds_ims(struct qmi_client *client,
     // the carrier's VZWIMS bearer.
     // @ref LLP 0157#17b-phone-call — reproduce the dedicated native IMS PDN
     // that causally precedes IMSA registration, separate from Internet data.
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    result = qmi_request_observed(client, 0x0020, request, request_length,
+        response, sizeof(response), &response_length, 30000,
+        observe_ims_wds_connected_indication, connected_observation);
+#else
     result = qmi_request(client, 0x0020, request, request_length, response,
         sizeof(response), &response_length);
+#endif
     if (result != 0) {
         printf("ims_wds phase=start transport_failed errno=%d\n", errno);
         goto failed;
@@ -7528,13 +7642,34 @@ static int run_wds_ims(struct qmi_client *client,
     print_hex("ims_wds_start_response", response, response_length);
     if (result != 0) goto failed;
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+    if (wait_ims_wds_connected_indication(client,
+            connected_observation) != 0) {
+        puts("ims_wds result=connected-indication-invalid");
+        goto failed;
+    }
+#else
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    for (attempt = 0; attempt < 1; attempt++) {
+#else
     for (attempt = 0; attempt < 20; attempt++) {
+#endif
         response_length = 0;
         error = 0xffff;
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+        if (qmi_request_observed(client, 0x0022, NULL, 0, response,
+                sizeof(response), &response_length, 30000,
+                observe_ims_wds_connected_indication,
+                connected_observation) == 0 &&
+                !connected_observation->failed &&
+                response_result(response, response_length, &error) == 0 &&
+                parse_wds_status(response, response_length, &status) == 0) {
+#else
         if (qmi_request(client, 0x0022, NULL, 0, response,
                 sizeof(response), &response_length) == 0 &&
                 response_result(response, response_length, &error) == 0 &&
                 parse_wds_status(response, response_length, &status) == 0) {
+#endif
             printf("ims_wds phase=status attempt=%d status=%u\n", attempt,
                 status);
             if (status == 2) break;
@@ -7546,6 +7681,10 @@ static int run_wds_ims(struct qmi_client *client,
         puts("ims_wds result=timeout required_status=2");
         goto failed;
     }
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    connected_observation->seen = 1u;
+#endif
+#endif
 
     request_length = 0;
     {
@@ -7554,9 +7693,26 @@ static int run_wds_ims(struct qmi_client *client,
         append_tlv(request, sizeof(request), &request_length, 0x10,
             &settings, sizeof(settings));
     }
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    settings_transaction = client->transaction;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+    if (settings_transaction != 7u) goto failed;
+#else
+    if (settings_transaction != 8u) goto failed;
+#endif
+#endif
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    if (qmi_request_observed(client, 0x002d, request, request_length,
+            response, sizeof(response), &response_length, 30000,
+            observe_ims_wds_connected_indication,
+            connected_observation) != 0 ||
+            connected_observation->failed ||
+            (result = response_result(response, response_length, &error)) != 0) {
+#else
     if (qmi_request(client, 0x002d, request, request_length, response,
             sizeof(response), &response_length) != 0 ||
             (result = response_result(response, response_length, &error)) != 0) {
+#endif
         printf("ims_wds phase=settings status=%d qmi_error=%u errno=%d\n",
             result, error, errno);
         goto failed;
@@ -7566,6 +7722,10 @@ static int run_wds_ims(struct qmi_client *client,
     print_hex("ims_wds_settings_response", response, response_length);
     parse_wds_ipv6_settings(response, response_length);
     if (configure_ims_link() != 0) goto failed;
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    printf("ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 transaction=%u status=0 qmi_error=0\n",
+        settings_transaction);
+#endif
     print_netdev_statistics("after-ims-link");
     retained_ims_wds_ipv4_fd = ipv4.fd;
     retained_ims_wds_fd = client->fd;
@@ -7584,21 +7744,32 @@ failed:
 }
 
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS
-static int read_ims_owner_settings_post_dfs(struct qmi_client *client) {
+static int read_ims_owner_settings_post_dfs(struct qmi_client *client,
+        struct expose_qmi_wds_connected_observation *connected_observation) {
     uint8_t request[16];
     uint8_t response[4096];
     size_t request_length = 0;
     size_t response_length = 0;
     uint16_t error = 0xffff;
+    uint16_t settings_transaction;
     uint32_t settings = 0xffffffffu;
     int result = -1;
 
-    if (client == NULL || client->fd < 0 ||
+    if (client == NULL || client->fd < 0 || connected_observation == NULL ||
             append_tlv(request, sizeof(request), &request_length, 0x10,
                 &settings, sizeof(settings)) != 0)
         return 1;
-    if (qmi_request(client, 0x002d, request, request_length, response,
-            sizeof(response), &response_length) != 0 ||
+    settings_transaction = client->transaction;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+    if (settings_transaction != 8u) return 1;
+#else
+    if (settings_transaction != 9u) return 1;
+#endif
+    if (qmi_request_observed(client, 0x002d, request, request_length,
+            response, sizeof(response), &response_length, 30000,
+            observe_ims_wds_connected_indication,
+            connected_observation) != 0 ||
+            connected_observation->failed ||
             (result = response_result(response, response_length, &error)) != 0)
         return 1;
     // The diagnostic retains only the fixed success relation. Response
@@ -7606,7 +7777,8 @@ static int read_ims_owner_settings_post_dfs(struct qmi_client *client) {
     // privacy reducer for this causal experiment.
     // @ref LLP 0157#17b-phone-call — test the retained stock ordering on the
     // same IMS bearer owner without retaining addresses or subscriber data.
-    puts("ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 status=0 qmi_error=0");
+    printf("ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 transaction=%u status=0 qmi_error=0\n",
+        settings_transaction);
     return 0;
 }
 #endif
@@ -7630,6 +7802,7 @@ int main(void) {
     struct qmi_client ims_control_client = { .fd = -1 };
     struct qmi_client ims_qos_client = { .fd = -1 };
     struct qmi_client ims_wds_client = { .fd = -1 };
+    struct expose_qmi_wds_connected_observation ims_wds_connected = { 0 };
     struct qmi_client ims_link_observer_client = { .fd = -1 };
     struct qmi_client wds_policy_client = { .fd = -1 };
 #endif
@@ -7861,7 +8034,8 @@ int main(void) {
         prepare_ims_control(&ims_control_client) : 1;
     ims_qos = 1;
     ims_wds = ims_control == 0 ?
-        run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos) : 1;
+        run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos,
+            &ims_wds_connected) : 1;
     ims_link_observer = ims_wds == 0 ?
         prepare_ims_link_observer(&ims_link_observer_client) : 1;
     wds_policy = ims_link_observer == 0 ?
@@ -7876,11 +8050,23 @@ int main(void) {
         bootstrap_dfs_policy(&dfs_policy_client) : 1;
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS
     if (dfs_policy == 0 &&
-            read_ims_owner_settings_post_dfs(&ims_wds_client) != 0)
+            read_ims_owner_settings_post_dfs(&ims_wds_client,
+                &ims_wds_connected) != 0)
         dfs_policy = 1;
 #endif
     imsa_pre_sockets = dfs_policy == 0 ?
         wait_imsa_registration_started(&imsa_secondary) : 1;
+#ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
+    if (dfs_policy == 0 &&
+            (qmi_drain_observed_indications_nowait(&ims_wds_client,
+                observe_ims_wds_connected_indication,
+                &ims_wds_connected) != 0 || ims_wds_connected.failed)) {
+        puts("ims_wds result=connection-continuity-invalid");
+        ims_wds = 1;
+        dfs_policy = 1;
+        imsa_pre_sockets = 1;
+    }
+#endif
     // Stock does not create this mux-1 reverse-filter client until after IMSA
     // reports registering. Opening it before the policy suppresses the first
     // single-filter query and leaves IMSA at state 0.
@@ -7959,6 +8145,16 @@ int main(void) {
      * from the later call-ready manifest and attended-call acceptance gate. */
     imsa_status = imsa_init == 0 ?
         query_imsa_voice_ready(&imsa_secondary) : 1;
+    if (ims_wds == 0 &&
+            (qmi_drain_observed_indications_nowait(&ims_wds_client,
+                observe_ims_wds_connected_indication,
+                &ims_wds_connected) != 0 || ims_wds_connected.failed)) {
+        puts("ims_wds result=connection-continuity-invalid");
+        ims_wds = 1;
+        dfs_policy = 1;
+        imsa_status = 1;
+        voice_prerequisites_ok = 0;
+    }
 #else
     imsa_status = voice_prerequisites_ok ?
         query_imsa_voice_ready(&imsa_secondary) : 1;
