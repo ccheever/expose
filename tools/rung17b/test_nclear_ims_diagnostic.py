@@ -1011,7 +1011,16 @@ int main(void) {
         )
         self.assertIn('REDUCER="$RUN_ROOT/reduce_nclear_native_ims.py"', text)
         self.assertIn(
-            '"${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT"',
+            '"${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" '
+            '\\\n    "$EXPECTED_STRATEGY" '
+            '"$ADMITTED_HOST_REDUCTION_CONTRACT" \\',
+            text,
+        )
+        self.assertIn(
+            'HOST_REDUCTION_CONTRACT="first-required-substep-closed-v1"', text
+        )
+        self.assertIn(
+            'ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"',
             text,
         )
         self.assertNotIn("N_CLEAR_IMS_REDUCER", text)
@@ -1031,7 +1040,16 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v11", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v12", text)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v11", text)
+        self.assertIn('"producer_wire_delta": 0', text)
+        self.assertIn('"raw_retention": "forbidden"', text)
+        self.assertIn(
+            '"bootstrap_nas_primary_projection": '
+            '"first-required-substep-closed-v1"',
+            text,
+        )
+        self.assertIn('[ "${#admission_lines[@]}" -eq 5 ]', text)
         for contract in (
             '"cellular_ui_publication": "disabled-diagnostic"',
             '"imsa_pre_window_contract": "60-valid-present-max0-v1"',
@@ -1376,9 +1394,17 @@ int main(void) {
             b"native IMS diagnostic reduction failed "
             b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
             b"slot=-1 boundary=entry reason=prerequisite "
+            b"failed_check=bootstrap-init-nas-primary "
             b"final_window_status=1 slots_completed=0 wds_drains=0 "
             b"imsa_registration_requests=0 imsa_voice_requests=0 "
-            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent\n"
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent "
+            b"nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed\n"
+        )
+        legacy_nas_primary_status = closed_status.replace(
+            b" nas_primary_failure_phase=bind-open"
+            b" nas_primary_failure_outcome=lookup-failed",
+            b"",
         )
         for acm_status, outcome in (
             ("0", "reducer-closed"),
@@ -1477,6 +1503,10 @@ int main(void) {
             (
                 "141", "1", "closed",
                 "reducer-closed-acm-auxiliary-failure", b"raw/path\n", b"",
+            ),
+            (
+                "0", "1", "closed", "reducer-closed",
+                legacy_nas_primary_status, b"",
             ),
             ("1", "1", "invalid", "dual-failed", closed_status, b""),
             ("1", "1", "empty", "dual-failed", closed_status, b""),
@@ -2324,9 +2354,17 @@ cleanup
             b"native IMS diagnostic reduction failed "
             b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
             b"slot=-1 boundary=entry reason=prerequisite "
+            b"failed_check=bootstrap-init-nas-primary "
             b"final_window_status=1 slots_completed=0 wds_drains=0 "
             b"imsa_registration_requests=0 imsa_voice_requests=0 "
-            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent\n"
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent "
+            b"nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed\n"
+        )
+        legacy_nas_primary = closed.replace(
+            b" nas_primary_failure_phase=bind-open"
+            b" nas_primary_failure_outcome=lookup-failed",
+            b"",
         )
 
         def classify(
@@ -2389,6 +2427,7 @@ cleanup
                 "closed\n",
             ),
             (closed, b"partial-summary\n", "invalid\n"),
+            (legacy_nas_primary, b"", "invalid\n"),
             (closed.rstrip(b"\n"), b"", "invalid\n"),
             (closed + b"second-line\n", b"", "invalid\n"),
             (
@@ -2409,6 +2448,118 @@ cleanup
                 result = classify(closed, kind=kind)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, "invalid\n")
+
+    def test_runner_status_classifiers_share_exact_nas_primary_suffix(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+
+        def embedded_classifier(anchor: str, closed_name: str):
+            anchor_start = text.index(anchor)
+            constants_start = text.index(
+                f"{closed_name} = re.compile(", anchor_start
+            )
+            helper_start = text.index(
+                "def closed_reducer_status(value):", constants_start
+            )
+            helper_end = text.index("\ndef ", helper_start + 4)
+            namespace = {"re": __import__("re")}
+            exec(
+                text[constants_start:helper_start]
+                + text[helper_start:helper_end],
+                namespace,
+            )
+            return namespace["closed_reducer_status"]
+
+        publisher = embedded_classifier(
+            "persist_failure_receipt() {", "CLOSED_REDUCER_STATUS"
+        )
+        runtime = embedded_classifier("classify_reducer_status() {", "CLOSED")
+        base = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
+            b"slot=-1 boundary=entry reason=prerequisite "
+            b"failed_check=bootstrap-init-nas-primary "
+            b"final_window_status=1 slots_completed=0 wds_drains=0 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent"
+        )
+        phases = (
+            "bind-open", "bind", "serving", "signal", "event",
+            "system-info", "indications", "dual-standby", "query-cc",
+            "query-4d", "query-150", "query-7e", "query-7c",
+        )
+        outcomes = (
+            "lookup-failed", "transport-failed", "response-status-1",
+            "response-status-minus-1",
+        )
+
+        for phase in phases:
+            for outcome in outcomes:
+                with self.subTest(phase=phase, outcome=outcome):
+                    payload = (
+                        base
+                        + f" nas_primary_failure_phase={phase} ".encode("ascii")
+                        + f"nas_primary_failure_outcome={outcome}\n".encode(
+                            "ascii"
+                        )
+                    )
+                    self.assertTrue(runtime(payload))
+                    self.assertTrue(publisher(payload))
+
+        valid = (
+            base
+            + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed\n"
+        )
+        invalid = (
+            base + b"\n",
+            base + b" nas_primary_failure_phase=bind-open\n",
+            base + b" nas_primary_failure_outcome=lookup-failed\n",
+            base + b" nas_primary_failure_outcome=lookup-failed "
+            b"nas_primary_failure_phase=bind-open\n",
+            base + b" nas_primary_failure_phase=lookup "
+            b"nas_primary_failure_outcome=lookup-failed\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=response-status-0\n",
+            valid.rstrip(b"\n") + b" extra=1\n",
+            valid + b"native IMS diagnostic reduction failed code=io\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_phase=bind "
+            b"nas_primary_failure_outcome=lookup-failed\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed "
+            b"nas_primary_failure_outcome=transport-failed\n",
+            base.replace(
+                b" final_window_status=",
+                b" failed_check=bootstrap-init-nas-primary "
+                b"final_window_status=",
+            ) + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed\n",
+            b"native IMS diagnostic reduction failed code=io "
+            b"failed_check=other nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed\n",
+            b"native IMS diagnostic reduction failed code=io "
+            b"nas_primary_failure_phase=bind-open\n",
+            base + b" nas_primary_failure_phasex=bind-open "
+            b"nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed\n",
+            base + b" nas_primary_failure_phase=bind-open "
+            b"nas_primary_failure_outcome=lookup-failed "
+            b"nas_primary_failure_detail=other\n",
+        )
+        for payload in invalid:
+            with self.subTest(invalid=payload[-100:]):
+                self.assertFalse(runtime(payload))
+                self.assertFalse(publisher(payload))
+
+        unchanged_other_records = (
+            b"native IMS diagnostic reduction failed code=io\n",
+            b"native IMS diagnostic reduction failed code=io "
+            b"failed_check=bootstrap-init-nas-primary-extra\n",
+        )
+        for payload in unchanged_other_records:
+            with self.subTest(other=payload):
+                self.assertTrue(runtime(payload))
+                self.assertTrue(publisher(payload))
 
     def test_runner_does_not_reboot_stock_while_booting(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
@@ -2862,6 +3013,53 @@ cleanup
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
             self.assertFalse(sentinel.exists())
 
+            original_admission = admission_path.read_bytes()
+            admission_mutations = (
+                (
+                    "v11",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v11",
+                    ),
+                ),
+                (
+                    "v10",
+                    lambda document: document.__setitem__(
+                        "schema",
+                        "nclear-rung17b-ims-diagnostic-admission-v10",
+                    ),
+                ),
+                (
+                    "boolean-wire-delta",
+                    lambda document: document["host_reduction"].__setitem__(
+                        "producer_wire_delta", False
+                    ),
+                ),
+            )
+            staged_admission = stage / "diagnostic-admission.json"
+            for label, mutate in admission_mutations:
+                with self.subTest(rooted_admission=label):
+                    changed = json.loads(original_admission)
+                    mutate(changed)
+                    staged_admission.write_bytes(admission._canonical(changed))
+                    environment["EXPECTED_ADMISSION_SHA256"] = hashlib.sha256(
+                        staged_admission.read_bytes()
+                    ).hexdigest()
+                    rejected = subprocess.run(
+                        command,
+                        cwd=REPO,
+                        env=environment,
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertIn(
+                        "diagnostic artifact admission failed", rejected.stderr
+                    )
+            staged_admission.write_bytes(original_admission)
+            environment["EXPECTED_ADMISSION_SHA256"] = admission_digest
+
             (stage / "boot.img").write_bytes(b"self-approved replacement\n")
             rejected = subprocess.run(
                 command,
@@ -2884,7 +3082,11 @@ cleanup
         semantic = inline.index(
             'admitted_verifier["_validate_document"](', rooted_bytes
         )
+        host_reduction = inline.index(
+            'document["host_reduction"] != {'
+        )
         output = inline.index('for role in ("boot_image",', semantic)
+        self.assertLess(host_reduction, rooted_bytes)
         self.assertLess(rooted_bytes, semantic)
         self.assertLess(semantic, output)
 

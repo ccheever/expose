@@ -259,6 +259,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
             self.assertEqual(os.stat(arguments.output).st_mode & 0o777, 0o600)
             document = json.loads(raw)
             self.assertEqual(document["schema"], admission.SCHEMA)
+            self.assertEqual(
+                document["host_reduction"],
+                {
+                    "bootstrap_nas_primary_projection":
+                        "first-required-substep-closed-v1",
+                    "producer_wire_delta": 0,
+                    "raw_retention": "forbidden",
+                },
+            )
+            self.assertIs(
+                type(document["host_reduction"]["producer_wire_delta"]), int
+            )
             self.assertEqual(set(document["files"]), set(admission.ROLES))
             arguments.expected_sha256 = hashlib.sha256(raw).hexdigest()
             admission.verify(arguments)
@@ -400,17 +412,68 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_v10_admission_is_rejected_by_v11_tool(self) -> None:
+    def test_host_reduction_is_exact_and_v12_rejects_old_schemas(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             arguments = self.fixture(Path(temporary))
             admission.create(arguments)
             path = Path(arguments.output)
-            document = json.loads(path.read_bytes())
-            document["schema"] = "nclear-rung17b-ims-diagnostic-admission-v10"
-            path.write_bytes(admission._canonical(document))
-            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-            with self.assertRaises(admission.AdmissionError):
-                admission.verify(arguments)
+            original = path.read_bytes()
+
+            def remove_host_reduction(document: dict[str, object]) -> None:
+                del document["host_reduction"]
+
+            def add_host_field(document: dict[str, object]) -> None:
+                document["host_reduction"]["unexpected"] = 0  # type: ignore[index]
+
+            mutations = (
+                ("missing-host-reduction", remove_host_reduction),
+                ("non-object", lambda document: document.__setitem__(
+                    "host_reduction", None
+                )),
+                ("extra-field", add_host_field),
+                ("missing-projection", lambda document: document[
+                    "host_reduction"
+                ].pop("bootstrap_nas_primary_projection")),
+                ("wrong-projection", lambda document: document[
+                    "host_reduction"
+                ].__setitem__(
+                    "bootstrap_nas_primary_projection", "first-failure-open"
+                )),
+                ("missing-wire-delta", lambda document: document[
+                    "host_reduction"
+                ].pop("producer_wire_delta")),
+                ("nonzero-wire-delta", lambda document: document[
+                    "host_reduction"
+                ].__setitem__("producer_wire_delta", 1)),
+                ("string-wire-delta", lambda document: document[
+                    "host_reduction"
+                ].__setitem__("producer_wire_delta", "0")),
+                ("boolean-wire-delta", lambda document: document[
+                    "host_reduction"
+                ].__setitem__("producer_wire_delta", False)),
+                ("missing-raw-retention", lambda document: document[
+                    "host_reduction"
+                ].pop("raw_retention")),
+                ("raw-retention-enabled", lambda document: document[
+                    "host_reduction"
+                ].__setitem__("raw_retention", "allowed")),
+                ("v11", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v11"
+                )),
+                ("v10", lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v10"
+                )),
+            )
+            for label, mutate in mutations:
+                with self.subTest(label=label):
+                    document = json.loads(original)
+                    mutate(document)
+                    path.write_bytes(admission._canonical(document))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
 
     def test_noncanonical_or_extra_admission_field_fails(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

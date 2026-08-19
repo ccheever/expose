@@ -39,10 +39,11 @@ ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
 EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
-# @ref LLP 0157#17b-phone-call — v11 binds the one final-window wire delta and
-# its prerequisite/child-status evidence contracts in every admission,
-# launch/failure receipt, reducer invocation, and result.
+# @ref LLP 0157#17b-phone-call — the admission binds the one final-window wire
+# delta and its prerequisite/child-status evidence contracts in every launch,
+# failure receipt, reducer invocation, and result.
 EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
+HOST_REDUCTION_CONTRACT="first-required-substep-closed-v1"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -376,6 +377,34 @@ CLOSED_REDUCER_STATUS = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
 )
+NAS_PRIMARY_FAILED_CHECK = re.compile(
+    rb" failed_check=bootstrap-init-nas-primary(?= |\n)"
+)
+NAS_PRIMARY_FAILURE_FIELD = re.compile(
+    rb" nas_primary_failure_[a-z0-9_]+="
+)
+NAS_PRIMARY_FAILURE_SUFFIX = re.compile(
+    rb" nas_primary_failure_phase=(?:bind-open|bind|serving|signal|event|"
+    rb"system-info|indications|dual-standby|query-cc|query-4d|query-150|"
+    rb"query-7e|query-7c) nas_primary_failure_outcome=(?:lookup-failed|"
+    rb"transport-failed|response-status-1|response-status-minus-1)\n\Z"
+)
+
+def closed_reducer_status(value):
+    if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
+        return False
+    primary_checks = NAS_PRIMARY_FAILED_CHECK.findall(value)
+    projection_fields = NAS_PRIMARY_FAILURE_FIELD.findall(value)
+    if not primary_checks:
+        return not projection_fields
+    return (
+        len(primary_checks) == 1
+        and projection_fields == [
+            b" nas_primary_failure_phase=",
+            b" nas_primary_failure_outcome=",
+        ]
+        and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
+    )
 
 def fail():
     raise RuntimeError
@@ -654,8 +683,7 @@ try:
                     observed_validation = "empty"
                 elif (
                     len(observed_reducer_status) <= 4096
-                    and CLOSED_REDUCER_STATUS.fullmatch(observed_reducer_status)
-                    is not None
+                    and closed_reducer_status(observed_reducer_status)
                     and observed_summary == b""
                 ):
                     observed_validation = "closed"
@@ -957,9 +985,10 @@ try:
     canonical = (json.dumps(document, sort_keys=True, separators=(",", ":"),
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {
-            "experiment", "files", "safety", "schema", "strategy"}:
+            "experiment", "files", "host_reduction", "safety", "schema",
+            "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v11":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v12":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
@@ -970,7 +999,18 @@ try:
         "paired-imsa-16x3s": (16, 16, 3, "performed"),
         "quiet-wds-rx-16x3s": (0, 0, 4, "not-observed"),
     }.get(strategy)
-    if arm is None or document["safety"] != {
+    if arm is None:
+        fail()
+    if (
+        document["host_reduction"] != {
+            "bootstrap_nas_primary_projection": "first-required-substep-closed-v1",
+            "producer_wire_delta": 0,
+            "raw_retention": "forbidden",
+        }
+        or type(document["host_reduction"].get("producer_wire_delta")) is not int
+    ):
+        fail()
+    if document["safety"] != {
         "call_action": "compile-time-disabled",
         "cellular_ui_publication": "disabled-diagnostic",
         "dial_literal": "invalid-diagnostic-sentinel",
@@ -1051,6 +1091,10 @@ try:
         fail()
     for role in ("boot_image", "build_identity", "reducer", "runner"):
         print(role + "=" + document["files"][role]["sha256"])
+    print(
+        "bootstrap_nas_primary_projection="
+        + document["host_reduction"]["bootstrap_nas_primary_projection"]
+    )
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):
     fail()
 PY
@@ -1139,6 +1183,34 @@ CLOSED = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
 )
+NAS_PRIMARY_FAILED_CHECK = re.compile(
+    rb" failed_check=bootstrap-init-nas-primary(?= |\n)"
+)
+NAS_PRIMARY_FAILURE_FIELD = re.compile(
+    rb" nas_primary_failure_[a-z0-9_]+="
+)
+NAS_PRIMARY_FAILURE_SUFFIX = re.compile(
+    rb" nas_primary_failure_phase=(?:bind-open|bind|serving|signal|event|"
+    rb"system-info|indications|dual-standby|query-cc|query-4d|query-150|"
+    rb"query-7e|query-7c) nas_primary_failure_outcome=(?:lookup-failed|"
+    rb"transport-failed|response-status-1|response-status-minus-1)\n\Z"
+)
+
+def closed_reducer_status(value):
+    if CLOSED.fullmatch(value) is None:
+        return False
+    primary_checks = NAS_PRIMARY_FAILED_CHECK.findall(value)
+    projection_fields = NAS_PRIMARY_FAILURE_FIELD.findall(value)
+    if not primary_checks:
+        return not projection_fields
+    return (
+        len(primary_checks) == 1
+        and projection_fields == [
+            b" nas_primary_failure_phase=",
+            b" nas_primary_failure_outcome=",
+        ]
+        and NAS_PRIMARY_FAILURE_SUFFIX.search(value) is not None
+    )
 
 def fields(value):
     return (
@@ -1191,7 +1263,7 @@ try:
         status = read_regular(directory_fd, "reducer-status.txt", 4096)
         if not status:
             result = "empty"
-        elif CLOSED.fullmatch(status) is not None:
+        elif closed_reducer_status(status):
             summary = read_regular(directory_fd, "ims-summary.txt", 128 * 1024)
             result = "closed" if not summary else "invalid"
         else:
@@ -1381,7 +1453,7 @@ for artifact in "$BOOT_IMAGE" "$BUILD_IDENTITY" "$INTEGRATION_INPUTS" \
 done
 admission_values="$(verify_admission)" || die "diagnostic artifact admission failed"
 mapfile -t admission_lines <<<"$admission_values"
-[ "${#admission_lines[@]}" -eq 4 ] || die "diagnostic admission output changed"
+[ "${#admission_lines[@]}" -eq 5 ] || die "diagnostic admission output changed"
 [[ "${admission_lines[0]}" =~ ^boot_image=([0-9a-f]{64})$ ]] ||
     die "diagnostic boot admission is malformed"
 ADMITTED_BOOT_SHA256="${BASH_REMATCH[1]}"
@@ -1394,6 +1466,10 @@ ADMITTED_REDUCER_SHA256="${BASH_REMATCH[1]}"
 [[ "${admission_lines[3]}" =~ ^runner=([0-9a-f]{64})$ ]] ||
     die "diagnostic runner admission is malformed"
 ADMITTED_RUNNER_SHA256="${BASH_REMATCH[1]}"
+[ "${admission_lines[4]}" = \
+        "bootstrap_nas_primary_projection=$HOST_REDUCTION_CONTRACT" ] ||
+    die "diagnostic host-reduction admission is malformed"
+ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 grep -Fqx "ims_final_observation_strategy=$EXPECTED_STRATEGY" \
@@ -1528,7 +1604,7 @@ DEFERRED_CHILD_SIGNAL=0
 trap 'defer_child_signal 130' INT
 trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
-    "$EXPECTED_STRATEGY" \
+    "$EXPECTED_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!

@@ -2069,6 +2069,92 @@ result before the corresponding quiet image can be authorized. This repair
 does not itself establish IMS registration, bearer continuity, PDC identity,
 or any phone-call credit.
 
+Images 141 and 142 are that fresh schema-v11 pair. Builder2 produced both from
+clean isolated commit `cca8dec45dd98478e7a1907afa50423c772efe60`, tree
+`73d8728977f478d16cdfa087ec67874c3b84fddb`. Image 141 is the paired
+control, with boot SHA-256
+`4c12ed2c2c1fa230744de906683b178a7e4ad404e1db5c25ac837fccba9d82f4`,
+build-identity SHA-256
+`33f8da92caf56dd68a802299ae5a9705f7d7483b8aa50ee4cc07d3e7f2c2a42e`,
+and canonical admission digest
+`b1b0b034947987c511363cfca9aa36b6b1a53f18b589c42116507fede8008e99`.
+Image 142 is the byte-matched quiet arm, with boot SHA-256
+`d751f2891a698b2af23b18a55ab85febad02d88a3d410101a1fc386151e34e4c`,
+build-identity SHA-256
+`ccda4a642dd3c5f10546e9bb67a5142836100317b40a2dc8e3f1949c63dd5007`,
+and canonical admission digest
+`4905328276595fcc5706d8e1b3343b202aec178f4c4eb696ab1db6d3d62ab86c`.
+Independent audits closed both roots, actual newc archives, embedded kernels,
+boot containers, trust inputs, twelve admitted roles, v11 contracts, and
+compile-time no-dial path. Their controlled delta is exactly the paired versus
+quiet strategy and its derived QMI, init-label, manifest, kernel, boot, and
+admission bytes. Image 142 remains sealed and unrun.
+
+Image 141 then produced two independently durable but zero-entry control runs.
+The first run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-141-paired-imsa-16x3s/runs/20260819T115156Z.nclear-ims.uu66AY`.
+Its launch receipt, closed reducer status, failure receipt, and durable
+`LATEST_FAILURE` pointer have SHA-256 values
+`36d4f55838419e96d8a0592b14eb5bb9924203f4cab151a3888fa0726d78a239`,
+`4a5f7d022a5f0431d66c4544dfef4cb804093cf1b20bd4179bf795d5ef66ab5c`,
+`5cd1d696430031112f8aea79d43d4d43209de8869745771b2c63f653948c13f9`,
+and `ff7689acae6b4765233e8e11dd38d961a2339558904bdb8b3de094172588d07e`.
+One explicitly predeclared byte-identical retry is retained at
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-141-paired-imsa-16x3s/runs/20260819T120201Z.nclear-ims.QCoy7l`.
+Its launch receipt, byte-identical reducer status, failure receipt, and current
+`LATEST_FAILURE` pointer have SHA-256 values
+`527d440effb581b6056b1caabc996c48e88433c5ab8325ce111d75b0873813c0`,
+`4a5f7d022a5f0431d66c4544dfef4cb804093cf1b20bd4179bf795d5ef66ab5c`,
+`bd6ca36c49314dd5c41bd5873bc05236b2285ff64ab95fec7f2bccdd8f17f491`,
+and `bcc88ec2ac835632ce9a29c56fa03836c290f4c19ab32d66010cbcc5a6a6b605`.
+Both receipts record reducer-primary closed failure, ACM status 13 only as
+auxiliary evidence, no summary or result, compile-time-disabled call action,
+and `stock_state=restored-and-proved`; an immediate serial-pinned readback also
+matched the admitted stock-kernel SHA-256
+`145da45aeccd8cddb2d5b5f2cd15b24bddddcf3d98e66a810ac6e822c55579ab`.
+
+Both runs produced the exact closed tuple
+`code=imsa_final_observation_invalid strategy=paired-imsa-16x3s slot=-1
+boundary=entry reason=prerequisite failed_check=bootstrap-init-nas-primary
+final_window_status=1 slots_completed=0 wds_drains=0
+imsa_registration_requests=0 imsa_voice_requests=0
+ims_wds_next_transaction=8 final_age_3s_bucket=absent`. The ordered
+classifier proves the repaired PDC/QMS bootstrap and every earlier predicate
+through DFS watch, then proves only that the retained primary NAS bootstrap
+aggregate was nonzero. It does not identify NAS lookup, bind, or one of the
+required full-sequence requests, distinguish transport/malformed/QMI failure,
+or prove anything about a carrier registration outcome. It ran before the
+fixed-window origin, first WDS drain, slot, or IMSA request. The two runs are
+therefore neither paired-arm observations nor authority to run Image 142. No
+third unchanged retry is permitted.
+
+The producer already emits the required bounded NAS phase and response records
+into the volatile ACM stream. Admission v12 therefore separates the exact
+top-level object
+`host_reduction={bootstrap_nas_primary_projection:
+first-required-substep-closed-v1,producer_wire_delta:0,
+raw_retention:forbidden}` from the unchanged 45-field image `safety` object and
+81-field embedded identity. The frozen host-role SHA-256 values are
+`d298855d9107a090642c07ab009c1e92073bc99338ebcdae55d2485657214814`
+for the runner,
+`a28495e146ff238e1cdba628b15fe893ae5613ea4531fe4cacc7cce22edf96b8`
+for the reducer, and
+`ac6206a0dfc3297c79a04e55ebc35773cb04611440c12847cd5eb23f5c7eb997`
+for the admission tool. The v12 reducer classifies only the first required
+primary-NAS failing substep and one closed outcome class while retaining no
+errno, QMI error, byte count, QRTR identity, packet, timing, carrier, or
+subscriber value. Its exact phase vocabulary is `bind-open`, `bind`,
+`serving`, `signal`, `event`, `system-info`, `indications`, `dual-standby`,
+`query-cc`, `query-4d`, `query-150`, `query-7e`, and `query-7c`; its exact
+outcomes are `lookup-failed`, `transport-failed`, `response-status-1`, and
+`response-status-minus-1`. The runner, reducer, and admission-tool roles
+change; the existing Image-141/Image-142 boot, QMI, identity, integration,
+payload, builder, kernel-manifest, and built-in-manifest bytes do not. New
+immutable v12 capsules must prove that exact host/image split and cross-reject
+v11. Run only the v12-wrapped Image 141 first; withhold the v12 Image-142
+admission hash and transfer until a complete, interpretable paired control
+authorizes it.
+
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM
 verbose reasons: PDP inactivity to `pdn-inactivity-timer`; ESM/PDP establish

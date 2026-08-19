@@ -166,6 +166,7 @@ IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE = re.compile(
 FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
 )
+HOST_REDUCTION_CONTRACT = "first-required-substep-closed-v1"
 FINAL_OBSERVATION_STRATEGIES = {
     "paired-imsa-16x3s": {
         "paired": 1,
@@ -293,6 +294,56 @@ IMSA_FINAL_INVALID_RE = re.compile(
     rb"imsa_voice_requests=(0|[1-9]|1[0-6]) "
     rb"ims_wds_next_transaction=([0-9]{1,5}) "
     rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus)"
+)
+NAS_BEGIN_RE = re.compile(
+    rb"bootstrap_nas subscription=([01]) full=([01])"
+)
+NAS_LOOKUP_FAILED_RE = re.compile(
+    rb"bootstrap domain=nas lookup_failed errno=([^ ]+)"
+)
+NAS_TRANSPORT_FAILED_RE = re.compile(
+    rb"bootstrap domain=([^ ]+) message=0x([^ ]+) "
+    rb"transport_failed errno=([^ ]+)"
+)
+NAS_RESPONSE_RE = re.compile(
+    rb"bootstrap domain=([^ ]+) message=0x([^ ]+) "
+    rb"status=([^ ]+) qmi_error=([^ ]+) bytes=([^ ]+)"
+)
+NAS_FULL_SEQUENCE = (
+    (b"nas-serving", b"0034", "serving", True),
+    (b"nas-signal", b"006c", "signal", True),
+    (b"nas-event", b"0002", "event", True),
+    (b"nas-system-info", b"0070", "system-info", True),
+    (b"nas-indications", b"0003", "indications", True),
+    (b"nas-dual-standby", b"0075", "dual-standby", True),
+    (b"nas-query-cc", b"00cc", "query-cc", True),
+    (b"nas-query-4d", b"004d", "query-4d", True),
+    (b"nas-query-ac", b"00ac", None, False),
+    (b"nas-query-31", b"0031", None, False),
+    (b"nas-query-43a", b"0043", None, False),
+    (b"nas-query-43b", b"0043", None, False),
+    (b"nas-query-150", b"0150", "query-150", True),
+    (b"nas-query-7e", b"007e", "query-7e", True),
+    (b"nas-query-7c", b"007c", "query-7c", True),
+)
+NAS_PRIMARY_FAILURE_PHASES = frozenset(
+    {
+        "bind-open",
+        "bind",
+        *(
+            phase
+            for _domain, _message, phase, required in NAS_FULL_SEQUENCE
+            if required and phase is not None
+        ),
+    }
+)
+NAS_PRIMARY_FAILURE_OUTCOMES = frozenset(
+    {
+        "lookup-failed",
+        "transport-failed",
+        "response-status-1",
+        "response-status-minus-1",
+    }
 )
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 EXPERIMENT_SCHEDULES = {
@@ -449,6 +500,7 @@ class ErrorCode(str, Enum):
     IMSA_FINAL_INVALID_SHAPE = "imsa_final_invalid_shape"
     IMSA_FINAL_INVALID_ORDER = "imsa_final_invalid_order"
     IMSA_FINAL_OBSERVATION_INVALID = "imsa_final_observation_invalid"
+    NAS_PRIMARY_PROJECTION_INVALID = "nas_primary_projection_invalid"
     IMS_OWNER_CONNECTION_CONTRACT = "ims_owner_connection_contract"
     IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE = "ims_owner_passive_connect_invalid_shape"
     IMS_OWNER_PASSIVE_CONNECT_INVALID_ORDER = "ims_owner_passive_connect_invalid_order"
@@ -621,6 +673,8 @@ class FinalObservationError(ReduceError):
         voice_requests: int,
         ims_wds_next_transaction: int,
         final_age_3s_bucket: str,
+        nas_primary_failure_phase: str | None = None,
+        nas_primary_failure_outcome: str | None = None,
     ) -> None:
         if strategy not in FINAL_OBSERVATION_STRATEGIES:
             raise TypeError("FinalObservationError strategy is not closed")
@@ -636,6 +690,22 @@ class FinalObservationError(ReduceError):
             raise TypeError("FinalObservationError reason is not closed")
         if failed_check not in FINAL_OBSERVATION_FAILED_CHECKS:
             raise TypeError("FinalObservationError failed check is not closed")
+        if failed_check == "bootstrap-init-nas-primary":
+            if (
+                nas_primary_failure_phase not in NAS_PRIMARY_FAILURE_PHASES
+                or nas_primary_failure_outcome
+                not in NAS_PRIMARY_FAILURE_OUTCOMES
+            ):
+                raise TypeError(
+                    "FinalObservationError NAS projection is not closed"
+                )
+        elif (
+            nas_primary_failure_phase is not None
+            or nas_primary_failure_outcome is not None
+        ):
+            raise TypeError(
+                "FinalObservationError NAS projection has no matching check"
+            )
         if final_window_status not in {1, 2} or any(
             value < 0 or value > 65535
             for value in (
@@ -663,6 +733,11 @@ class FinalObservationError(ReduceError):
             f"ims_wds_next_transaction={ims_wds_next_transaction} "
             f"final_age_3s_bucket={final_age_3s_bucket}"
         )
+        if failed_check == "bootstrap-init-nas-primary":
+            self.detail += (
+                f" nas_primary_failure_phase={nas_primary_failure_phase} "
+                f"nas_primary_failure_outcome={nas_primary_failure_outcome}"
+            )
         super().__init__(ErrorCode.IMSA_FINAL_OBSERVATION_INVALID)
 
 
@@ -1079,16 +1154,265 @@ def _final_wds_failure_progress(
 
 
 def _canonical_decimal(raw: bytes, maximum: int) -> int | None:
-    if re.fullmatch(rb"0|[1-9][0-9]*", raw) is None:
+    if (
+        len(raw) > len(str(maximum))
+        or re.fullmatch(rb"0|[1-9][0-9]*", raw) is None
+    ):
         return None
     value = int(raw)
     return value if value <= maximum else None
+
+
+def _canonical_signed_decimal(
+    raw: bytes, minimum: int, maximum: int
+) -> int | None:
+    if (
+        len(raw) > max(len(str(minimum)), len(str(maximum)))
+        or re.fullmatch(rb"0|[1-9][0-9]*|-[1-9][0-9]*", raw) is None
+    ):
+        return None
+    value = int(raw)
+    return value if minimum <= value <= maximum else None
+
+
+def _nas_line_body(line: bytes) -> bytes | None:
+    """Remove exactly one producer line ending, never a permissive rstrip."""
+    if line.endswith(b"\r\n"):
+        body = line[:-2]
+    elif line.endswith(b"\n"):
+        body = line[:-1]
+    else:
+        return None
+    if b"\r" in body or b"\n" in body:
+        return None
+    return body
+
+
+class NasPrimaryProjection:
+    """Validate the fixed NAS bootstrap and retain one closed primary cause."""
+
+    # @ref LLP 0157#17b-phone-call — derive one coarse first-required NAS
+    # failure from existing producer lines without retaining raw/QMI identity.
+    def __init__(self) -> None:
+        self.state = "before-primary-bind"
+        self.started = False
+        self.primary_bind_success: bool | None = None
+        self.secondary_bind_success: bool | None = None
+        self.secondary_failure = False
+        self.full_index = 0
+        self.primary_failure: tuple[str, str] | None = None
+
+    @staticmethod
+    def _invalid() -> None:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+
+    @staticmethod
+    def _request_result(
+        body: bytes,
+    ) -> tuple[bytes, bytes, str | None] | None:
+        transport = NAS_TRANSPORT_FAILED_RE.fullmatch(body)
+        if transport is not None:
+            errno_value = _canonical_signed_decimal(
+                transport.group(3), INT32_MIN, INT32_MAX
+            )
+            if errno_value is None:
+                NasPrimaryProjection._invalid()
+            return (
+                transport.group(1),
+                transport.group(2),
+                "transport-failed",
+            )
+
+        response = NAS_RESPONSE_RE.fullmatch(body)
+        if response is None:
+            return None
+        status = response.group(3)
+        qmi_error = _canonical_decimal(response.group(4), 65535)
+        response_bytes = _canonical_decimal(response.group(5), 1024)
+        if (
+            status not in {b"-1", b"0", b"1"}
+            or qmi_error is None
+            or response_bytes is None
+            or (status == b"0" and qmi_error != 0)
+        ):
+            NasPrimaryProjection._invalid()
+        outcome = {
+            b"-1": "response-status-minus-1",
+            b"0": None,
+            b"1": "response-status-1",
+        }[status]
+        return response.group(1), response.group(2), outcome
+
+    def _latch_primary(self, phase: str, outcome: str | None) -> None:
+        if outcome is not None and self.primary_failure is None:
+            self.primary_failure = (phase, outcome)
+
+    def _latch_secondary(self, outcome: str | None) -> None:
+        if outcome is not None:
+            self.secondary_failure = True
+
+    def _after_secondary_bind(self) -> None:
+        if self.primary_bind_success:
+            self.state = "before-primary-full"
+        elif self.secondary_bind_success:
+            self.state = "before-secondary-full"
+        else:
+            self.state = "settled"
+
+    def _consume_bind_open(
+        self,
+        body: bytes,
+        subscription: int,
+        next_result_state: str,
+    ) -> None:
+        lookup = NAS_LOOKUP_FAILED_RE.fullmatch(body)
+        if lookup is not None:
+            if _canonical_signed_decimal(
+                lookup.group(1), INT32_MIN, INT32_MAX
+            ) is None:
+                self._invalid()
+            if subscription == 0:
+                self.primary_bind_success = False
+                self._latch_primary("bind-open", "lookup-failed")
+                self.state = "before-secondary-bind"
+            else:
+                self.secondary_bind_success = False
+                self._latch_secondary("lookup-failed")
+                self._after_secondary_bind()
+            return
+
+        begin = NAS_BEGIN_RE.fullmatch(body)
+        if (
+            begin is None
+            or int(begin.group(1)) != subscription
+            or begin.group(2) != b"0"
+        ):
+            self._invalid()
+        self.state = next_result_state
+
+    def _consume_bind_result(self, body: bytes, subscription: int) -> None:
+        result = self._request_result(body)
+        if (
+            result is None
+            or result[0] != b"nas-bind"
+            or result[1] != b"0045"
+        ):
+            self._invalid()
+        success = result[2] is None
+        if subscription == 0:
+            self.primary_bind_success = success
+            self._latch_primary("bind", result[2])
+            self.state = "before-secondary-bind"
+        else:
+            self.secondary_bind_success = success
+            self._latch_secondary(result[2])
+            self._after_secondary_bind()
+
+    def _consume_full_begin(self, body: bytes, subscription: int) -> None:
+        begin = NAS_BEGIN_RE.fullmatch(body)
+        if (
+            begin is None
+            or int(begin.group(1)) != subscription
+            or begin.group(2) != b"1"
+        ):
+            self._invalid()
+        self.full_index = 0
+        self.state = (
+            "primary-full-result"
+            if subscription == 0
+            else "secondary-full-result"
+        )
+
+    def _consume_full_result(self, body: bytes, subscription: int) -> None:
+        if self.full_index >= len(NAS_FULL_SEQUENCE):
+            self._invalid()
+        domain, message, phase, required = NAS_FULL_SEQUENCE[self.full_index]
+        result = self._request_result(body)
+        if result is None or result[0] != domain or result[1] != message:
+            self._invalid()
+        if subscription == 0 and required and phase is not None:
+            self._latch_primary(phase, result[2])
+        elif subscription == 1 and required:
+            self._latch_secondary(result[2])
+        self.full_index += 1
+        if self.full_index != len(NAS_FULL_SEQUENCE):
+            return
+        if subscription == 0 and self.secondary_bind_success:
+            self.state = "before-secondary-full"
+        else:
+            self.state = "settled"
+
+    def consume(self, line: bytes) -> None:
+        if not line.startswith((b"bootstrap_nas", b"bootstrap domain=nas")):
+            return
+        self.started = True
+        body = _nas_line_body(line)
+        if body is None:
+            self._invalid()
+        if self.state == "before-primary-bind":
+            self._consume_bind_open(body, 0, "primary-bind-result")
+        elif self.state == "primary-bind-result":
+            self._consume_bind_result(body, 0)
+        elif self.state == "before-secondary-bind":
+            self._consume_bind_open(body, 1, "secondary-bind-result")
+        elif self.state == "secondary-bind-result":
+            self._consume_bind_result(body, 1)
+        elif self.state == "before-primary-full":
+            self._consume_full_begin(body, 0)
+        elif self.state == "primary-full-result":
+            self._consume_full_result(body, 0)
+        elif self.state == "before-secondary-full":
+            self._consume_full_begin(body, 1)
+        elif self.state == "secondary-full-result":
+            self._consume_full_result(body, 1)
+        else:
+            self._invalid()
+
+    def _require_settled(self, require_started: bool) -> None:
+        if (require_started and not self.started) or (
+            self.started and self.state != "settled"
+        ):
+            self._invalid()
+
+    def require_success(self, require_started: bool) -> None:
+        self._require_settled(require_started)
+        if self.primary_failure is not None or self.secondary_failure:
+            self._invalid()
+
+    def final_projection(
+        self,
+        failed_check: str,
+        reason: str,
+        require_started: bool,
+    ) -> tuple[str, str] | None:
+        self._require_settled(require_started)
+        primary_index = FINAL_OBSERVATION_FAILED_CHECKS.index(
+            "bootstrap-init-nas-primary"
+        )
+        secondary_index = FINAL_OBSERVATION_FAILED_CHECKS.index(
+            "bootstrap-init-nas-secondary"
+        )
+        failed_index = FINAL_OBSERVATION_FAILED_CHECKS.index(failed_check)
+        if failed_index < primary_index and reason == "prerequisite":
+            return None
+        if failed_index == primary_index:
+            if self.primary_failure is None:
+                self._invalid()
+            return self.primary_failure
+        if failed_index == secondary_index:
+            if self.primary_failure is not None or not self.secondary_failure:
+                self._invalid()
+            return None
+        if self.primary_failure is not None or self.secondary_failure:
+            self._invalid()
+        return None
 
 
 def reduce_stream(
     source: BinaryIO,
     expected_experiment: str | None = None,
     expected_strategy: str | None = None,
+    expected_host_contract: str | None = None,
 ) -> bytes:
     # @ref LLP 0157#17b-phone-call — an unattended native diagnostic may
     # retain only bounded registration/control facts and never raw QMI bodies.
@@ -1099,6 +1423,12 @@ def reduce_stream(
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
     if fixed_window and expected_strategy not in FINAL_OBSERVATION_STRATEGIES:
         raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if (
+        expected_host_contract is not None
+        and expected_host_contract != HOST_REDUCTION_CONTRACT
+    ):
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    require_nas_projection = expected_host_contract == HOST_REDUCTION_CONTRACT
     strategy_contract = (
         FINAL_OBSERVATION_STRATEGIES[expected_strategy]
         if expected_strategy is not None
@@ -1155,6 +1485,7 @@ def reduce_stream(
     pending_registration_ready = False
     pending_final_query_deadline_possible = False
     pending_final_continuity: dict[str, object] | None = None
+    nas_projection = NasPrimaryProjection()
 
     def owner_pre_dfs_schedule_complete() -> bool:
         if expected_immediate_transaction == 0:
@@ -1600,6 +1931,8 @@ def reduce_stream(
         if len(line) > MAX_LINE_BYTES:
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
 
+        if fixed_window:
+            nas_projection.consume(line)
         stripped = line.rstrip(b"\r\n")
         if pending_final_continuity is not None and not stripped.startswith(
             b"ims_final_observation phase=invalid "
@@ -1651,6 +1984,7 @@ def reduce_stream(
             ims_owner_connection_seen = True
             counts["ims_owner_connected_indication_success"] = 1
         if line.startswith(b"ims_wds result=passive-connect-invalid"):
+            nas_projection.require_success(require_nas_projection)
             match = (
                 IMS_WDS_FINAL_PASSIVE_CONNECT_INVALID_RE.fullmatch(stripped)
                 if fixed_window
@@ -1745,6 +2079,7 @@ def reduce_stream(
                 bearer_age_5s_bucket,
             )
         if line.startswith(b"ims_final_observation phase=entry "):
+            nas_projection.require_success(require_nas_projection)
             match = IMSA_FINAL_ENTRY_RE.fullmatch(stripped)
             strategy = (
                 match.group(1).decode("ascii") if match is not None else None
@@ -1828,6 +2163,7 @@ def reduce_stream(
                 )
 
         if line.startswith(b"ims_final_observation phase=terminal "):
+            nas_projection.require_success(require_nas_projection)
             match = IMSA_FINAL_TERMINAL_RE.fullmatch(stripped)
             if match is None or not fixed_window:
                 raise ReduceError(ErrorCode.IMSA_FINAL_TERMINAL_CONTRACT)
@@ -1894,6 +2230,9 @@ def reduce_stream(
                 or (reason != "wds-continuity" and final_age_3s_bucket != "absent")
             ):
                 raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_SHAPE)
+            nas_primary_projection = nas_projection.final_projection(
+                failed_check, reason, require_nas_projection
+            )
             if pending_final_continuity is not None:
                 expected_progress = _final_wds_failure_progress(
                     strategy, slot, boundary
@@ -1963,8 +2302,14 @@ def reduce_stream(
                 voice_requests,
                 ims_wds_next_transaction,
                 final_age_3s_bucket,
+                *(
+                    nas_primary_projection
+                    if nas_primary_projection is not None
+                    else (None, None)
+                ),
             )
         if line.startswith(b"ims_wds result=connection-continuity-invalid"):
+            nas_projection.require_success(require_nas_projection)
             match = (
                 IMS_WDS_FINAL_CONTINUITY_INVALID_RE.fullmatch(stripped)
                 if fixed_window
@@ -2755,6 +3100,8 @@ def reduce_stream(
         if line.startswith(b"EXPOSE payload event=payload_fail_fast_stop"):
             counts["payload_fail_fast"] += 1
 
+    if fixed_window:
+        nas_projection.require_success(require_nas_projection)
     if pending_final_continuity is not None:
         raise ReduceError(ErrorCode.IMSA_FINAL_INVALID_ORDER)
     if pending_voice_attempt is not None:
@@ -2827,12 +3174,16 @@ def reduce_stream(
 
 def main() -> int:
     try:
-        if len(sys.argv) != 3 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
+        if len(sys.argv) != 4 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
         if sys.argv[2] not in FINAL_OBSERVATION_STRATEGIES:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+        if sys.argv[3] != HOST_REDUCTION_CONTRACT:
+            raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
         sys.stdout.buffer.write(
-            reduce_stream(sys.stdin.buffer, sys.argv[1], sys.argv[2])
+            reduce_stream(
+                sys.stdin.buffer, sys.argv[1], sys.argv[2], sys.argv[3]
+            )
         )
         sys.stdout.buffer.flush()
         return 0

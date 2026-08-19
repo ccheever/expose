@@ -12,6 +12,7 @@ from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
+from tools.rung17b.reduce_nclear_native_ims import HOST_REDUCTION_CONTRACT
 from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
 from tools.rung17b.reduce_nclear_native_ims import reduce_stream
@@ -106,6 +107,23 @@ FINAL_EXPERIMENT = (
 )
 PAIRED_STRATEGY = "paired-imsa-16x3s"
 QUIET_STRATEGY = "quiet-wds-rx-16x3s"
+NAS_FULL_REQUESTS = (
+    ("nas-serving", "0034", "serving", True),
+    ("nas-signal", "006c", "signal", True),
+    ("nas-event", "0002", "event", True),
+    ("nas-system-info", "0070", "system-info", True),
+    ("nas-indications", "0003", "indications", True),
+    ("nas-dual-standby", "0075", "dual-standby", True),
+    ("nas-query-cc", "00cc", "query-cc", True),
+    ("nas-query-4d", "004d", "query-4d", True),
+    ("nas-query-ac", "00ac", None, False),
+    ("nas-query-31", "0031", None, False),
+    ("nas-query-43a", "0043", None, False),
+    ("nas-query-43b", "0043", None, False),
+    ("nas-query-150", "0150", "query-150", True),
+    ("nas-query-7e", "007e", "query-7e", True),
+    ("nas-query-7c", "007c", "query-7c", True),
+)
 EXPECTED_FAILED_CHECKS = (
     "none",
     "internal-contract",
@@ -176,6 +194,79 @@ QMI_CELLULAR_DONE = (
     b"dpm=0 wda=0 ipa=0 ipa_filter=0 syshealth=0 dms=0 nas=0 wds=0 "
     b"ui_config=0 ui_proof=0"
 )
+
+
+def nas_result(domain: str, message: str, outcome: str = "success") -> bytes:
+    if outcome == "transport":
+        return (
+            f"bootstrap domain={domain} message=0x{message} "
+            "transport_failed errno=-22"
+        ).encode("ascii")
+    if outcome == "success":
+        status, qmi_error = 0, 0
+    elif outcome == "status-1":
+        status, qmi_error = 1, 42
+    elif outcome == "status-minus-1":
+        status, qmi_error = -1, 65535
+    else:
+        raise AssertionError("test NAS outcome is not closed")
+    return (
+        f"bootstrap domain={domain} message=0x{message} status={status} "
+        f"qmi_error={qmi_error} bytes=14"
+    ).encode("ascii")
+
+
+def nas_bootstrap_lines(
+    *,
+    primary_bind: str = "success",
+    secondary_bind: str = "success",
+    primary_failures: dict[str, str] | None = None,
+    secondary_failures: dict[str, str] | None = None,
+) -> list[bytes]:
+    primary_failures = primary_failures or {}
+    secondary_failures = secondary_failures or {}
+    lines: list[bytes] = []
+    if primary_bind == "lookup":
+        lines.append(b"bootstrap domain=nas lookup_failed errno=-19")
+    else:
+        lines.append(b"bootstrap_nas subscription=0 full=0")
+        lines.append(nas_result("nas-bind", "0045", primary_bind))
+    if secondary_bind == "lookup":
+        lines.append(b"bootstrap domain=nas lookup_failed errno=-19")
+    else:
+        lines.append(b"bootstrap_nas subscription=1 full=0")
+        lines.append(nas_result("nas-bind", "0045", secondary_bind))
+    if primary_bind == "success":
+        lines.append(b"bootstrap_nas subscription=0 full=1")
+        lines.extend(
+            nas_result(domain, message, primary_failures.get(domain, "success"))
+            for domain, message, _phase, _required in NAS_FULL_REQUESTS
+        )
+    if secondary_bind == "success":
+        lines.append(b"bootstrap_nas subscription=1 full=1")
+        lines.extend(
+            nas_result(
+                domain, message, secondary_failures.get(domain, "success")
+            )
+            for domain, message, _phase, _required in NAS_FULL_REQUESTS
+        )
+    return lines
+
+
+def inject_nas_trace(
+    lines: list[bytes], nas_lines: list[bytes] | None = None
+) -> list[bytes]:
+    nas_lines = nas_lines if nas_lines is not None else nas_bootstrap_lines()
+    return [*lines[:2], *nas_lines, *lines[2:]]
+
+
+def nas_projection_prefix(
+    nas_lines: list[bytes], strategy: str = PAIRED_STRATEGY
+) -> list[bytes]:
+    settled_lines = fixed_window_prefix_before(
+        strategy, b"ims_final_observation phase=entry "
+    )
+    return inject_nas_trace(settled_lines, nas_lines)
 
 
 def fixed_window_lines(
@@ -316,6 +407,24 @@ def fixed_invalid_marker(
         f"ims_wds_next_transaction={ims_wds_next_transaction} "
         f"final_age_3s_bucket={final_age_3s_bucket}"
     ).encode("ascii")
+
+
+def nas_prerequisite_marker(
+    strategy: str,
+    failed_check: str = "bootstrap-init-nas-primary",
+) -> bytes:
+    return fixed_invalid_marker(
+        strategy,
+        -1,
+        "entry",
+        "prerequisite",
+        0,
+        0,
+        0,
+        0,
+        failed_check=failed_check,
+        ims_wds_next_transaction=8,
+    )
 
 
 def fixed_continuity_marker(
@@ -1477,8 +1586,18 @@ class NativeImsReducerTest(unittest.TestCase):
                 str(REDUCER),
                 FINAL_EXPERIMENT,
                 PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ],
-            input=b"private-imsi=2025550123\n" + BEGIN_MODE + valid,
+            input=(
+                b"private-imsi=2025550123\n"
+                + b"\n".join(
+                    (
+                        *inject_nas_trace(BEGIN_MODE.splitlines()),
+                        valid.rstrip(b"\n"),
+                    )
+                )
+                + b"\n"
+            ),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
@@ -2108,6 +2227,24 @@ class NativeImsReducerTest(unittest.TestCase):
         for check in EXPECTED_FAILED_CHECKS[2:34]:
             if check in owner_blockers:
                 accepted[check] = (BEGIN_MODE.splitlines(), 0)
+            elif check == "bootstrap-init-nas-primary":
+                accepted[check] = (
+                    nas_projection_prefix(
+                        nas_bootstrap_lines(
+                            primary_failures={"nas-serving": "status-1"}
+                        )
+                    ),
+                    8,
+                )
+            elif check == "bootstrap-init-nas-secondary":
+                accepted[check] = (
+                    nas_projection_prefix(
+                        nas_bootstrap_lines(
+                            secondary_failures={"nas-serving": "status-1"}
+                        )
+                    ),
+                    8,
+                )
             elif check == "ims-owner-dfs-wds":
                 accepted[check] = (BEGIN_MODE.splitlines(), 7)
             else:
@@ -2403,6 +2540,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 str(REDUCER),
                 FINAL_EXPERIMENT,
                 PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ],
             input=BEGIN_MODE + old_image137 + b"\n",
             stdout=subprocess.PIPE,
@@ -2437,8 +2575,17 @@ class NativeImsReducerTest(unittest.TestCase):
                 str(REDUCER),
                 FINAL_EXPERIMENT,
                 PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ],
-            input=BEGIN_MODE + classified_marker + b"\n",
+            input=(
+                b"\n".join(
+                    (
+                        *inject_nas_trace(BEGIN_MODE.splitlines()),
+                        classified_marker,
+                    )
+                )
+                + b"\n"
+            ),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
@@ -2826,6 +2973,716 @@ class NativeImsReducerTest(unittest.TestCase):
         with self.assertRaises(ContinuityError):
             reduce_stream(BytesIO(legacy_clean_drain))
 
+    def test_v12_nas_primary_required_failure_projection_matrix(self) -> None:
+        outcomes = {
+            "transport": "transport-failed",
+            "status-1": "response-status-1",
+            "status-minus-1": "response-status-minus-1",
+        }
+
+        def assert_projection(
+            strategy: str,
+            nas_lines: list[bytes],
+            phase: str,
+            outcome: str,
+        ) -> None:
+            source = b"\n".join(
+                (
+                    *nas_projection_prefix(nas_lines, strategy),
+                    nas_prerequisite_marker(strategy),
+                )
+            ) + b"\n"
+            with self.assertRaises(FinalObservationError) as raised:
+                reduce_stream(
+                    BytesIO(source),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                    HOST_REDUCTION_CONTRACT,
+                )
+            self.assertEqual(
+                raised.exception.code,
+                ErrorCode.IMSA_FINAL_OBSERVATION_INVALID,
+            )
+            self.assertTrue(
+                raised.exception.detail.endswith(
+                    f"nas_primary_failure_phase={phase} "
+                    f"nas_primary_failure_outcome={outcome}"
+                )
+            )
+            for forbidden in (
+                "errno",
+                "qmi_error",
+                "bytes",
+                "node=",
+                "port=",
+            ):
+                self.assertNotIn(forbidden, raised.exception.detail)
+
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            with self.subTest(strategy=strategy, phase="bind-open"):
+                assert_projection(
+                    strategy,
+                    nas_bootstrap_lines(primary_bind="lookup"),
+                    "bind-open",
+                    "lookup-failed",
+                )
+            for producer_outcome, projected_outcome in outcomes.items():
+                with self.subTest(
+                    strategy=strategy,
+                    phase="bind",
+                    outcome=producer_outcome,
+                ):
+                    assert_projection(
+                        strategy,
+                        nas_bootstrap_lines(primary_bind=producer_outcome),
+                        "bind",
+                        projected_outcome,
+                    )
+            for domain, _message, phase, required in NAS_FULL_REQUESTS:
+                if not required or phase is None:
+                    continue
+                for producer_outcome, projected_outcome in outcomes.items():
+                    with self.subTest(
+                        strategy=strategy,
+                        phase=phase,
+                        outcome=producer_outcome,
+                    ):
+                        assert_projection(
+                            strategy,
+                            nas_bootstrap_lines(
+                                primary_failures={domain: producer_outcome}
+                            ),
+                            phase,
+                            projected_outcome,
+                        )
+
+    def test_v12_nas_primary_first_required_failure_ignores_optionals(self) -> None:
+        marker = nas_prerequisite_marker(PAIRED_STRATEGY)
+        multiple = nas_bootstrap_lines(
+            primary_failures={
+                "nas-signal": "status-1",
+                "nas-event": "transport",
+                "nas-query-7c": "status-minus-1",
+            }
+        )
+        with self.assertRaises(FinalObservationError) as raised:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join(
+                        (*nas_projection_prefix(multiple), marker)
+                    )
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            )
+        self.assertTrue(
+            raised.exception.detail.endswith(
+                "nas_primary_failure_phase=signal "
+                "nas_primary_failure_outcome=response-status-1"
+            )
+        )
+
+        optional_domains = tuple(
+            domain
+            for domain, _message, _phase, required in NAS_FULL_REQUESTS
+            if not required
+        )
+        for domain in optional_domains:
+            for outcome in ("transport", "status-1", "status-minus-1"):
+                optional_only = nas_bootstrap_lines(
+                    primary_failures={domain: outcome}
+                )
+                with self.subTest(
+                    domain=domain, outcome=outcome, later_required=False
+                ):
+                    with self.assertRaises(ReduceError) as invalid:
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join(
+                                    (
+                                        *nas_projection_prefix(optional_only),
+                                        marker,
+                                    )
+                                )
+                                + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            PAIRED_STRATEGY,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertEqual(
+                        invalid.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
+
+                optional_then_required = nas_bootstrap_lines(
+                    primary_failures={
+                        domain: outcome,
+                        "nas-query-150": "transport",
+                    }
+                )
+                with self.subTest(
+                    domain=domain, outcome=outcome, later_required=True
+                ):
+                    with self.assertRaises(FinalObservationError) as selected:
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join(
+                                    (
+                                        *nas_projection_prefix(
+                                            optional_then_required
+                                        ),
+                                        marker,
+                                    )
+                                )
+                                + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            PAIRED_STRATEGY,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertTrue(
+                        selected.exception.detail.endswith(
+                            "nas_primary_failure_phase=query-150 "
+                            "nas_primary_failure_outcome=transport-failed"
+                        )
+                    )
+
+    def test_v12_nas_primary_order_and_join_fail_closed(self) -> None:
+        marker = nas_prerequisite_marker(PAIRED_STRATEGY)
+        valid_failure = nas_bootstrap_lines(
+            primary_failures={"nas-serving": "status-1"}
+        )
+        primary_full_start = valid_failure.index(
+            b"bootstrap_nas subscription=0 full=1"
+        )
+        secondary_full_start = valid_failure.index(
+            b"bootstrap_nas subscription=1 full=1"
+        )
+        serving_index = primary_full_start + 1
+        query_43a_index = next(
+            index
+            for index, line in enumerate(valid_failure)
+            if b"domain=nas-query-43a " in line
+        )
+        malformed_sequences = {
+            "swapped-bind-begin": [
+                b"bootstrap_nas subscription=1 full=0",
+                *valid_failure[1:],
+            ],
+            "duplicate-bind-begin": [
+                valid_failure[0],
+                valid_failure[0],
+                *valid_failure[1:],
+            ],
+            "missing-bind-begin": valid_failure[1:],
+            "lookup-after-begin": [
+                valid_failure[0],
+                b"bootstrap domain=nas lookup_failed errno=-19",
+                *valid_failure[2:],
+            ],
+            "lookup-in-full": [
+                *valid_failure[:serving_index],
+                b"bootstrap domain=nas lookup_failed errno=-19",
+                *valid_failure[serving_index + 1 :],
+            ],
+            "domain-mismatch": [
+                *valid_failure[:serving_index],
+                nas_result("nas-signal", "0034", "status-1"),
+                *valid_failure[serving_index + 1 :],
+            ],
+            "message-mismatch": [
+                *valid_failure[:serving_index],
+                nas_result("nas-serving", "006c", "status-1"),
+                *valid_failure[serving_index + 1 :],
+            ],
+            "omitted-request": [
+                *valid_failure[:serving_index],
+                *valid_failure[serving_index + 1 :],
+            ],
+            "reordered-request": [
+                *valid_failure[:serving_index],
+                valid_failure[serving_index + 1],
+                valid_failure[serving_index],
+                *valid_failure[serving_index + 2 :],
+            ],
+            "duplicate-43a": [
+                *valid_failure[:query_43a_index],
+                valid_failure[query_43a_index],
+                *valid_failure[query_43a_index:],
+            ],
+            "43b-replaced-by-43a": [
+                *valid_failure[: query_43a_index + 1],
+                valid_failure[query_43a_index],
+                *valid_failure[query_43a_index + 2 :],
+            ],
+            "premature-final": valid_failure[:serving_index + 1],
+            "missing-primary-full": [
+                *valid_failure[:primary_full_start],
+                *valid_failure[secondary_full_start:],
+            ],
+            "secondary-full-first": [
+                *valid_failure[:primary_full_start],
+                *valid_failure[secondary_full_start:],
+                *valid_failure[primary_full_start:secondary_full_start],
+            ],
+            "extra-bind-in-full": [
+                *valid_failure[:serving_index],
+                nas_result("nas-bind", "0045"),
+                *valid_failure[serving_index + 1 :],
+            ],
+            "extra-after-settled": [
+                *valid_failure,
+                b"bootstrap_nas subscription=0 full=0",
+            ],
+        }
+        failed_bind = nas_bootstrap_lines(primary_bind="status-1")
+        failed_bind_secondary_full = failed_bind.index(
+            b"bootstrap_nas subscription=1 full=1"
+        )
+        malformed_sequences["primary-full-after-failed-bind"] = [
+            *failed_bind[:failed_bind_secondary_full],
+            b"bootstrap_nas subscription=0 full=1",
+            *(
+                nas_result(domain, message)
+                for domain, message, _phase, _required in NAS_FULL_REQUESTS
+            ),
+            *failed_bind[failed_bind_secondary_full:],
+        ]
+
+        for name, nas_lines in malformed_sequences.items():
+            with self.subTest(name=name):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(
+                            b"\n".join(
+                                (*nas_projection_prefix(nas_lines), marker)
+                            )
+                            + b"\n"
+                        ),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                        HOST_REDUCTION_CONTRACT,
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                )
+
+        join_cases = {
+            "absent": [],
+            "incomplete": [
+                b"bootstrap_nas subscription=0 full=0",
+                nas_result("nas-bind", "0045"),
+            ],
+            "primary-success": nas_bootstrap_lines(),
+            "secondary-only": nas_bootstrap_lines(
+                secondary_failures={"nas-serving": "transport"}
+            ),
+        }
+        for name, nas_lines in join_cases.items():
+            with self.subTest(join=name):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(
+                            b"\n".join(
+                                (*nas_projection_prefix(nas_lines), marker)
+                            )
+                            + b"\n"
+                        ),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                        HOST_REDUCTION_CONTRACT,
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                )
+
+        later_marker = nas_prerequisite_marker(
+            PAIRED_STRATEGY, "bootstrap-init-nas-secondary"
+        )
+        with self.assertRaises(ReduceError) as later:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join(
+                        (
+                            *nas_projection_prefix(valid_failure),
+                            later_marker,
+                        )
+                    )
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            )
+        self.assertEqual(
+            later.exception.code, ErrorCode.NAS_PRIMARY_PROJECTION_INVALID
+        )
+
+        earlier_marker = nas_prerequisite_marker(
+            PAIRED_STRATEGY, "bootstrap-init-syshealth"
+        )
+        with self.assertRaises(FinalObservationError) as earlier:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join(
+                        (
+                            *nas_projection_prefix(valid_failure),
+                            earlier_marker,
+                        )
+                    )
+                    + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            )
+        self.assertNotIn("nas_primary_failure_", earlier.exception.detail)
+
+    def test_v12_nas_primary_numeric_and_shape_inputs_fail_closed(self) -> None:
+        invalid_bind_results = (
+            b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=+1",
+            b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=-0",
+            b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=01",
+            b"bootstrap domain=nas-bind message=0x0045 transport_failed errno=2147483648",
+            b"bootstrap domain=nas-bind message=0x0045 status=expected-failure qmi_error=0 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=2 qmi_error=0 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=0 qmi_error=1 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=1 qmi_error=01 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=1 qmi_error=65536 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=-1 qmi_error=+1 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=0 qmi_error=0 bytes=01",
+            b"bootstrap domain=nas-bind message=0x0045 status=0 qmi_error=0 bytes=1025",
+            b"bootstrap domain=nas-bind message=0x045 status=0 qmi_error=0 bytes=14",
+            b"bootstrap domain=nas-bind message=0X0045 status=0 qmi_error=0 bytes=14",
+            b"bootstrap domain=nas-bind message=0x0045 status=0 qmi_error=0 bytes=14 secret=2025550123",
+            b"bootstrap domain=nas-private message=0x0045 status=0 qmi_error=0 bytes=14",
+            b"bootstrap_nas subscription=2 full=0",
+            b"bootstrap_nas subscription=0 full=00",
+            b"bootstrap_nas_private subscription=0 full=0",
+        )
+        for invalid_result in invalid_bind_results:
+            with self.subTest(invalid_result=invalid_result):
+                source = (
+                    BEGIN_MODE
+                    + b"bootstrap_nas subscription=0 full=0\n"
+                    + invalid_result
+                    + b"\n"
+                )
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(source),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                        HOST_REDUCTION_CONTRACT,
+                    )
+                self.assertEqual(
+                    raised.exception.code,
+                    ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                )
+                self.assertNotIn(
+                    b"2025550123", str(raised.exception).encode("ascii")
+                )
+
+        malformed_terminator = (
+            BEGIN_MODE
+            + b"bootstrap_nas subscription=0 full=0\r\r\n"
+        )
+        with self.assertRaises(ReduceError) as terminated:
+            reduce_stream(
+                BytesIO(malformed_terminator),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            )
+        self.assertEqual(
+            terminated.exception.code,
+            ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+        )
+
+    def test_v12_host_contract_requires_nas_on_every_terminal_path(self) -> None:
+        partial = [
+            b"bootstrap_nas subscription=0 full=0",
+            nas_result("nas-bind", "0045"),
+        ]
+        primary_failure = nas_bootstrap_lines(
+            primary_failures={"nas-serving": "status-1"}
+        )
+        secondary_failure = nas_bootstrap_lines(
+            secondary_failures={"nas-serving": "status-1"}
+        )
+
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            for name, lines in (("absent", []), ("partial", partial)):
+                with self.subTest(strategy=strategy, path="eof", case=name):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_stream(
+                            BytesIO(b"\n".join(lines) + (b"\n" if lines else b"")),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
+
+            complete = fixed_window_lines(strategy)
+            terminal_cases = {
+                "absent": complete,
+                "partial": inject_nas_trace(complete, partial),
+                "primary-failure": inject_nas_trace(
+                    complete, primary_failure
+                ),
+                "secondary-failure": inject_nas_trace(
+                    complete, secondary_failure
+                ),
+            }
+            for name, lines in terminal_cases.items():
+                with self.subTest(
+                    strategy=strategy, path="success", case=name
+                ):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_stream(
+                            BytesIO(b"\n".join(lines) + b"\n"),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
+
+            projected = reduce_stream(
+                BytesIO(
+                    b"\n".join(inject_nas_trace(complete)) + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                strategy,
+                HOST_REDUCTION_CONTRACT,
+            )
+            self.assertEqual(
+                projected,
+                reduce_stream(
+                    BytesIO(b"\n".join(complete) + b"\n"),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                ),
+            )
+
+            continuity_prefix = fixed_window_prefix_before(
+                strategy, b"slot=5 boundary=slot-start"
+            )
+            continuity = fixed_continuity_marker(
+                5, "slot-start", "5"
+            )
+            requests = 5 if strategy == PAIRED_STRATEGY else 0
+            continuity_invalid = fixed_invalid_marker(
+                strategy,
+                5,
+                "slot-start",
+                "wds-continuity",
+                5,
+                10,
+                requests,
+                requests,
+                final_age_3s_bucket="5",
+            )
+            for name, nas_lines in (("absent", []), ("partial", partial)):
+                lines = (
+                    continuity_prefix
+                    if name == "absent"
+                    else inject_nas_trace(continuity_prefix, nas_lines)
+                )
+                with self.subTest(
+                    strategy=strategy, path="continuity", case=name
+                ):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join(
+                                    (*lines, continuity, continuity_invalid)
+                                )
+                                + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
+            with self.assertRaises(ContinuityError):
+                reduce_stream(
+                    BytesIO(
+                        b"\n".join(
+                            (
+                                *inject_nas_trace(continuity_prefix),
+                                continuity,
+                                continuity_invalid,
+                            )
+                        )
+                        + b"\n"
+                    ),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                    HOST_REDUCTION_CONTRACT,
+                )
+
+            early_marker = fixed_invalid_marker(
+                strategy,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="bootstrap-init-syshealth",
+                ims_wds_next_transaction=0,
+            )
+            for name, lines in (
+                ("absent", BEGIN_MODE.splitlines()),
+                (
+                    "partial",
+                    inject_nas_trace(BEGIN_MODE.splitlines(), partial),
+                ),
+            ):
+                with self.subTest(
+                    strategy=strategy, path="fixed-invalid", case=name
+                ):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_stream(
+                            BytesIO(
+                                b"\n".join((*lines, early_marker)) + b"\n"
+                            ),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
+            with self.assertRaises(FinalObservationError):
+                reduce_stream(
+                    BytesIO(
+                        b"\n".join(
+                            (
+                                *inject_nas_trace(BEGIN_MODE.splitlines()),
+                                early_marker,
+                            )
+                        )
+                        + b"\n"
+                    ),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                    HOST_REDUCTION_CONTRACT,
+                )
+
+        passive = (
+            b"ims_wds result=passive-connect-invalid "
+            b"experiment=passive-connected phase=passive-connect "
+            b"boundary=before-start reason=owner-setup wait_started=0 "
+            b"status=none seen=0 reconfiguration=0 wrong_family=0 "
+            b"recovered=0 current_connected=0 malformed=0 "
+            b"cause_shape=none basic_end=absent verbose_type=absent "
+            b"verbose_end=absent bearer_age_5s_bucket=absent"
+        )
+        for strategy in (PAIRED_STRATEGY, QUIET_STRATEGY):
+            for name, lines in (
+                ("absent", BEGIN_MODE.splitlines()),
+                (
+                    "partial",
+                    inject_nas_trace(BEGIN_MODE.splitlines(), partial),
+                ),
+            ):
+                with self.subTest(
+                    strategy=strategy, path="passive", case=name
+                ):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_stream(
+                            BytesIO(b"\n".join((*lines, passive)) + b"\n"),
+                            FINAL_EXPERIMENT,
+                            strategy,
+                            HOST_REDUCTION_CONTRACT,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
+            with self.assertRaises(PassiveConnectError):
+                reduce_stream(
+                    BytesIO(
+                        b"\n".join(
+                            (
+                                *inject_nas_trace(BEGIN_MODE.splitlines()),
+                                passive,
+                            )
+                        )
+                        + b"\n"
+                    ),
+                    FINAL_EXPERIMENT,
+                    strategy,
+                    HOST_REDUCTION_CONTRACT,
+                )
+
+    def test_v12_nas_projection_cli_is_closed_and_private(self) -> None:
+        secret = b"2025550123"
+        endpoint = b"qmi_service service=3 node=4294967295 port=65535"
+        nas_lines = nas_bootstrap_lines(
+            primary_failures={"nas-system-info": "status-minus-1"}
+        )
+        interleaved: list[bytes] = []
+        for line in nas_lines:
+            interleaved.extend((line, endpoint, b"private secret=" + secret))
+        source = b"\n".join(
+            (
+                *nas_projection_prefix(interleaved),
+                nas_prerequisite_marker(PAIRED_STRATEGY),
+            )
+        ) + b"\n"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
+            ],
+            input=source,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertTrue(
+            result.stderr.endswith(
+                b"final_age_3s_bucket=absent "
+                b"nas_primary_failure_phase=system-info "
+                b"nas_primary_failure_outcome=response-status-minus-1\n"
+            )
+        )
+        for forbidden in (
+            secret,
+            endpoint,
+            b"errno=",
+            b"qmi_error=",
+            b"bytes=",
+            b"node=",
+            b"port=",
+        ):
+            self.assertNotIn(forbidden, result.stderr)
+
     def test_cli_failure_code_is_closed_and_does_not_echo_input(self) -> None:
         secret = b"2025550123"
         result = subprocess.run(
@@ -2836,6 +3693,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 str(REDUCER),
                 FINAL_EXPERIMENT,
                 PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ],
             input=(
                 b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
@@ -2877,11 +3735,16 @@ class NativeImsReducerTest(unittest.TestCase):
                 str(REDUCER),
                 FINAL_EXPERIMENT,
                 PAIRED_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ],
             input=(
                 b"untrusted imsi=" + secret + b"\n"
                 + b"\n".join(
-                    (*continuity_prefix, continuity_marker, continuity_invalid)
+                    (
+                        *inject_nas_trace(continuity_prefix),
+                        continuity_marker,
+                        continuity_invalid,
+                    )
                 )
                 + b"\n"
             ),
@@ -2930,22 +3793,40 @@ class NativeImsReducerTest(unittest.TestCase):
                 )
                 self.assertNotIn(b"private-secret", invalid_experiment.stderr)
 
-    def test_v9_cli_requires_the_common_experiment_and_strategy(self) -> None:
+    def test_v12_cli_requires_experiment_strategy_and_host_contract(self) -> None:
         failures = (
             ((FINAL_EXPERIMENT,), ErrorCode.EXPERIMENT_CONTRACT),
             (
-                (FINAL_EXPERIMENT, "private-secret-strategy"),
+                (FINAL_EXPERIMENT, PAIRED_STRATEGY),
+                ErrorCode.EXPERIMENT_CONTRACT,
+            ),
+            (
+                (
+                    FINAL_EXPERIMENT,
+                    "private-secret-strategy",
+                    HOST_REDUCTION_CONTRACT,
+                ),
                 ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT,
             ),
             (
                 (
                     "ims-owner-post-dfs-settings-read-only",
                     PAIRED_STRATEGY,
+                    HOST_REDUCTION_CONTRACT,
                 ),
                 ErrorCode.EXPERIMENT_CONTRACT,
             ),
             (
                 (FINAL_EXPERIMENT, PAIRED_STRATEGY, "extra-secret"),
+                ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+            ),
+            (
+                (
+                    FINAL_EXPERIMENT,
+                    PAIRED_STRATEGY,
+                    HOST_REDUCTION_CONTRACT,
+                    "extra-secret",
+                ),
                 ErrorCode.EXPERIMENT_CONTRACT,
             ),
         )
@@ -2977,8 +3858,14 @@ class NativeImsReducerTest(unittest.TestCase):
                 str(REDUCER),
                 FINAL_EXPERIMENT,
                 QUIET_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ],
-            input=fixed_window_stream(QUIET_STRATEGY),
+            input=(
+                b"\n".join(
+                    inject_nas_trace(fixed_window_lines(QUIET_STRATEGY))
+                )
+                + b"\n"
+            ),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,
@@ -2988,9 +3875,17 @@ class NativeImsReducerTest(unittest.TestCase):
         self.assertEqual(
             quiet.stdout,
             reduce_stream(
-                BytesIO(fixed_window_stream(QUIET_STRATEGY)),
+                BytesIO(
+                    b"\n".join(
+                        inject_nas_trace(
+                            fixed_window_lines(QUIET_STRATEGY)
+                        )
+                    )
+                    + b"\n"
+                ),
                 FINAL_EXPERIMENT,
                 QUIET_STRATEGY,
+                HOST_REDUCTION_CONTRACT,
             ),
         )
 

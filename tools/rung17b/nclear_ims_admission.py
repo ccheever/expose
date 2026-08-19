@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v11"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v12"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -38,10 +38,9 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#17b-phone-call — schema v11 admits one common transaction
-# schedule, makes the final paired-vs-quiet wire delta explicit, and binds the
-# closed prerequisite, PDC/QMS, and host-child evidence contracts needed to
-# interpret it.
+# @ref LLP 0157#17b-phone-call — schema v12 preserves the common image-safety
+# schedule while separately binding the host-only NAS failure projection used
+# to interpret the paired-vs-quiet observation.
 STRATEGIES = {
     "paired-imsa-16x3s": {
         "ims_final_observation_imsa_registration_request_count": 16,
@@ -55,6 +54,11 @@ STRATEGIES = {
         "ims_final_observation_expected_imsa_status": 4,
         "ims_final_observation_readiness": "not-observed",
     },
+}
+HOST_REDUCTION = {
+    "bootstrap_nas_primary_projection": "first-required-substep-closed-v1",
+    "producer_wire_delta": 0,
+    "raw_retention": "forbidden",
 }
 COMMON_SAFETY = {
     "call_action": "compile-time-disabled",
@@ -640,7 +644,14 @@ def _validate_document(
     strategy: str,
     snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
-    if set(document) != {"experiment", "files", "safety", "schema", "strategy"}:
+    if set(document) != {
+        "experiment",
+        "files",
+        "host_reduction",
+        "safety",
+        "schema",
+        "strategy",
+    }:
         raise AdmissionError("admission has an unexpected top-level schema")
     if (
         document.get("schema") != SCHEMA
@@ -651,6 +662,13 @@ def _validate_document(
     expected_safety = _safety_values(strategy)
     if document.get("safety") != expected_safety:
         raise AdmissionError("admission safety contract changed")
+    host_reduction = document.get("host_reduction")
+    if (
+        host_reduction != HOST_REDUCTION
+        or not isinstance(host_reduction, dict)
+        or type(host_reduction.get("producer_wire_delta")) is not int
+    ):
+        raise AdmissionError("admission host-reduction contract changed")
     files = document.get("files")
     if not isinstance(files, dict) or tuple(sorted(files)) != tuple(sorted(ROLES)):
         raise AdmissionError("admission file roles changed")
@@ -677,6 +695,7 @@ def create(arguments: argparse.Namespace) -> None:
     document: dict[str, object] = {
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
+        "host_reduction": HOST_REDUCTION,
         "safety": _safety_values(arguments.strategy),
         "schema": SCHEMA,
         "strategy": arguments.strategy,
