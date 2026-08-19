@@ -163,7 +163,7 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#17b-phone-call — admission v9 compares only the paired-IMSA
+# @ref LLP 0157#17b-phone-call — admission v10 compares only the paired-IMSA
 # window with its cadence-matched RX-only arm on one common sole-postDFS base.
 case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
     ""|paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
@@ -171,15 +171,15 @@ case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
 esac
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v9 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v10 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v9 IMS diagnostic rejects historical schedule selectors"
+        die "the v10 IMS diagnostic rejects historical schedule selectors"
     [ -n "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-        die "the v9 IMS diagnostic requires a final-observation strategy"
+        die "the v10 IMS diagnostic requires a final-observation strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v9 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v10 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
         die "the final-observation strategy is valid only in IMS diagnostic mode"
@@ -610,11 +610,13 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
         echo "call_action=compile-time-disabled"
+        echo "cellular_ui_publication=disabled-diagnostic"
         echo "dial_literal=invalid-diagnostic-sentinel"
         echo "target_credit=none"
         echo "imsa_pre_reverse_filter_attempts=60"
         echo "imsa_pre_reverse_filter_interval_us=1000000"
         echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
+        echo "imsa_pre_window_contract=60-valid-present-max0-v1"
         echo "ims_final_observation_continue_after_ready=1"
         echo "ims_final_observation_expected_imsa_status=$diagnostic_final_imsa_status"
         echo "ims_final_observation_expected_status=0"
@@ -622,6 +624,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "ims_final_observation_imsa_voice_request_count=$diagnostic_final_voice_requests"
         echo "ims_final_observation_ims_wds_request_delta=0"
         echo "ims_final_observation_max_lateness_ms=100"
+        echo "ims_final_observation_prerequisite_classifier=first-failing-v1"
         echo "ims_final_observation_readiness=$diagnostic_final_readiness"
         echo "ims_final_observation_registration_deadline_offset_ms=1000"
         echo "ims_final_observation_request_timeout_ms=900"
@@ -642,6 +645,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "ims_wds_bearer_age_bucket_cap=24plus"
         echo "ims_wds_final_age_bucket_ms=3000"
         echo "ims_wds_final_age_bucket_cap=16plus"
+        echo "runner_child_status_contract=dual-status-v1"
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -826,12 +830,14 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         --argjson post_dfs_settings_transaction "$diagnostic_post_dfs_settings_transaction" \
         --argjson total_settings_count "$diagnostic_total_settings_count" '. + {
         call_action: "compile-time-disabled",
+        cellular_ui_publication: "disabled-diagnostic",
         diagnostic_experiment: $experiment,
         diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
         dial_literal: "invalid-diagnostic-sentinel",
         imsa_pre_reverse_filter_attempts: 60,
         imsa_pre_reverse_filter_interval_us: 1000000,
         imsa_pre_reverse_filter_owner: "forbidden-until-state-1-or-2",
+        imsa_pre_window_contract: "60-valid-present-max0-v1",
         ims_final_observation_continue_after_ready: 1,
         ims_final_observation_expected_imsa_status: $final_imsa_status,
         ims_final_observation_expected_status: 0,
@@ -839,6 +845,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_final_observation_imsa_voice_request_count: $final_voice_requests,
         ims_final_observation_ims_wds_request_delta: 0,
         ims_final_observation_max_lateness_ms: 100,
+        ims_final_observation_prerequisite_classifier: "first-failing-v1",
         ims_final_observation_readiness: $readiness,
         ims_final_observation_registration_deadline_offset_ms: 1000,
         ims_final_observation_request_timeout_ms: 900,
@@ -866,6 +873,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_wds_failure_recovery_window_ms: 3000,
         ims_wds_final_age_bucket_cap: "16plus",
         ims_wds_final_age_bucket_ms: 3000,
+        runner_child_status_contract: "dual-status-v1",
         target_credit: "none",
         wds_policy_settings_request_count: $policy_settings_count
     }' "$NEW_ROOT/expose-noncredit-image.json" \

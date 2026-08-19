@@ -10,6 +10,7 @@ import unittest
 
 from tools.rung17b.reduce_nclear_native_ims import ContinuityError
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
+from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
 from tools.rung17b.reduce_nclear_native_ims import PassiveConnectError
 from tools.rung17b.reduce_nclear_native_ims import ReduceError
@@ -98,13 +99,75 @@ SOLE_THROUGH_POST_DFS = (
 )
 PRE_ZERO = (
     b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
-    b"registration=0 technology=1\n"
+    b"registration=0 technology=1 registration_present=1\n"
 )
 FINAL_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
 )
 PAIRED_STRATEGY = "paired-imsa-16x3s"
 QUIET_STRATEGY = "quiet-wds-rx-16x3s"
+EXPECTED_FAILED_CHECKS = (
+    "none",
+    "internal-contract",
+    "bootstrap-init-syshealth",
+    "bootstrap-init-time-sync",
+    "bootstrap-init-pdc-primary",
+    "bootstrap-init-pdc-secondary",
+    "bootstrap-init-pdc-qms",
+    "bootstrap-init-voice-global",
+    "bootstrap-init-voice-secondary",
+    "bootstrap-init-voice-primary",
+    "bootstrap-init-imss-primary",
+    "bootstrap-init-imss-secondary",
+    "bootstrap-init-imsa",
+    "bootstrap-init-dfs-watch",
+    "bootstrap-init-nas-primary",
+    "bootstrap-init-nas-secondary",
+    "bootstrap-init-wds-primary",
+    "bootstrap-init-wds-secondary",
+    "bootstrap-init-dsd-secondary",
+    "bootstrap-init-dsd-primary",
+    "uim-data-plane-dpm",
+    "uim-data-plane-wda",
+    "uim-data-plane-ipa",
+    "uim-data-plane-uim-primary",
+    "uim-data-plane-uim-query",
+    "uim-data-plane-provisioning",
+    "uim-data-plane-dms",
+    "ims-owner-dfs-imss-rebind",
+    "ims-owner-dfs-dsd-secondary-rebind",
+    "ims-owner-dfs-admin-wds",
+    "ims-owner-dfs-dsd-primary-rebind",
+    "ims-owner-dfs-dsd-ims",
+    "ims-owner-dfs-control",
+    "ims-owner-dfs-wds",
+    "ims-owner-dfs-qos-invariant",
+    "ims-owner-dfs-link-observer",
+    "ims-owner-dfs-wds-policy",
+    "ims-owner-dfs-ipa-filter",
+    "ims-owner-dfs-policy",
+    "post-dfs-settings-link",
+    "pre-window-registration-observed",
+    "pre-window-query-failure",
+    "pre-window-registration-missing",
+    "pre-window-registration-nonzero",
+    "pre-window-wds-continuity",
+    "pre-window-dfs-socket-prepare",
+    "pre-window-dfs-socket-query",
+    "post-general-wds",
+    "post-nas-observation",
+    "entry-imsa-fd",
+    "entry-ims-wds-fd",
+    "entry-imsa-transaction-not-63",
+    "entry-ims-wds-transaction-not-8",
+    "entry-observer-unseen",
+    "entry-observer-transition",
+    "entry-observer-malformed",
+    "entry-observer-reconfiguration",
+    "entry-observer-wrong-family",
+    "entry-observer-failed",
+    "entry-observer-not-current",
+)
 QMI_CELLULAR_DONE = (
     b"qmi_cellular_done pdc_primary=0 pdc_secondary=0 pdc_qms=0 "
     b"time_sync=0 voice_global=0 voice_primary=0 voice_secondary=0 "
@@ -123,7 +186,7 @@ def fixed_window_lines(
     paired = strategy == PAIRED_STRATEGY
     lines = (SOLE_THROUGH_POST_DFS.rstrip(b"\n")).splitlines()
     lines.extend(
-        f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1".encode()
+        f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1 registration_present=1".encode()
         for attempt in range(60)
     )
     lines.append(
@@ -237,6 +300,7 @@ def fixed_invalid_marker(
     registration_requests: int,
     voice_requests: int,
     *,
+    failed_check: str = "none",
     ims_wds_next_transaction: int = 8,
     final_age_3s_bucket: str = "absent",
 ) -> bytes:
@@ -244,6 +308,7 @@ def fixed_invalid_marker(
     return (
         "ims_final_observation phase=invalid "
         f"strategy={strategy} slot={slot} boundary={boundary} reason={reason} "
+        f"failed_check={failed_check} "
         f"final_window_status={status} slots_completed={slots_completed} "
         f"wds_drains={wds_drains} "
         f"imsa_registration_requests={registration_requests} "
@@ -331,7 +396,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
                 b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 transaction=9 status=0 qmi_error=0",
-                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1",
+                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1 registration_present=1",
                 b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
                 b"imsa_registration attempt=0 status=0 qmi_error=0 registration=2 technology=1",
                 b"imsa_voice attempt=0 status=0 qmi_error=0 service=2 technology=1",
@@ -398,7 +463,7 @@ class NativeImsReducerTest(unittest.TestCase):
     def test_prefixed_and_failed_imsa_records_cannot_earn_samples(self) -> None:
         prefixed = (
             b"noise imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
-            b"registration=2 technology=1\n"
+            b"registration=2 technology=1 registration_present=1\n"
         )
         self.assertEqual(reduced(prefixed)["imsa_pre_samples"], 0)
         prefix = b"\n".join(
@@ -417,7 +482,8 @@ class NativeImsReducerTest(unittest.TestCase):
         ) + b"\n"
         failed = prefix + (
             b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 "
-            b"registration=4294967295 technology=4294967295\n"
+            b"registration=4294967295 technology=4294967295 "
+            b"registration_present=0\n"
         )
         result = reduced(failed)
         self.assertEqual(result["imsa_pre_samples"], 0)
@@ -684,7 +750,7 @@ class NativeImsReducerTest(unittest.TestCase):
             b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
         ]
         lines.extend(
-            f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1".encode()
+            f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 registration=0 technology=1 registration_present=1".encode()
             for attempt in range(60)
         )
         for attempt in range(16):
@@ -725,7 +791,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 b"bootstrap domain=dfs-policy-enable message=0x002b status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
-                f"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology={missing}".encode(),
+                f"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology={missing} registration_present=1".encode(),
                 b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
                 f"imsa_registration attempt=0 status=0 qmi_error=0 registration=2 technology={missing}".encode(),
                 f"imsa_voice attempt=0 status=0 qmi_error=0 service=2 technology={missing}".encode(),
@@ -757,21 +823,84 @@ class NativeImsReducerTest(unittest.TestCase):
             )
         ) + b"\n"
         transport_failure = prefix + (
-            f"imsa_pre_sockets attempt=0 status=-1 qmi_error=65535 registration={missing} technology={missing}\n".encode()
+            f"imsa_pre_sockets attempt=0 status=-1 qmi_error=65535 registration={missing} technology={missing} registration_present=0\n".encode()
         )
         self.assertEqual(reduced(transport_failure)["imsa_query_failures"], 1)
         modem_failure = prefix + (
-            f"imsa_pre_sockets attempt=0 status=1 qmi_error=42 registration={missing} technology={missing}\n".encode()
+            f"imsa_pre_sockets attempt=0 status=1 qmi_error=42 registration={missing} technology={missing} registration_present=0\n".encode()
         )
         self.assertEqual(reduced(modem_failure)["imsa_query_failures"], 1)
         with self.assertRaises(ReduceError) as raised:
             reduce_stream(
                 BytesIO(
                     prefix
-                    + b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 registration=0 technology=1\n"
+                    + b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 registration=0 technology=1 registration_present=0\n"
                 )
             )
         self.assertEqual(raised.exception.code, ErrorCode.IMSA_PRE_TUPLE)
+
+    def test_pre_registration_presence_bit_closes_sentinel_collision(self) -> None:
+        missing = 2**32 - 1
+        prefix = ACTIVE_THROUGH_POST_DFS
+
+        present_sentinel = prefix + (
+            f"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            f"registration={missing} technology=1 registration_present=1\n"
+        ).encode("ascii")
+        result = reduced(present_sentinel)
+        self.assertEqual(result["imsa_pre_samples"], 1)
+        self.assertEqual(result["imsa_pre_registration_max"], missing)
+
+        tuple_violations = (
+            (
+                f"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                "registration=0 technology=1 registration_present=0\n"
+            ),
+            (
+                f"imsa_pre_sockets attempt=0 status=-1 qmi_error=65535 "
+                f"registration={missing} technology={missing} "
+                "registration_present=1\n"
+            ),
+            (
+                f"imsa_pre_sockets attempt=0 status=1 qmi_error=42 "
+                f"registration={missing} technology={missing} "
+                "registration_present=1\n"
+            ),
+        )
+        for record in tuple_violations:
+            with self.subTest(tuple_violation=record):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(BytesIO(prefix + record.encode("ascii")))
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_PRE_TUPLE
+                )
+
+        shape_violations = (
+            (
+                "imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                "registration=0 technology=1\n"
+            ),
+            (
+                "imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                "registration_present=1 registration=0 technology=1\n"
+            ),
+            (
+                "imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                "registration=0 technology=1 registration_present=2\n"
+            ),
+            (
+                "imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                "registration=0 technology=1 registration_present=1 "
+                "registration_present=1\n"
+            ),
+        )
+        for record in shape_violations:
+            with self.subTest(shape_violation=record):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(BytesIO(prefix + record.encode("ascii")))
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_PRE_SHAPE
+                )
 
     def test_registration_order_failures_have_closed_distinct_codes(self) -> None:
         dfs = b"\n".join(
@@ -790,7 +919,7 @@ class NativeImsReducerTest(unittest.TestCase):
         ) + b"\n"
         pre = (
             b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
-            b"registration=0 technology=1\n"
+            b"registration=0 technology=1 registration_present=1\n"
         )
         registration_0 = (
             b"imsa_registration attempt=0 status=0 qmi_error=0 "
@@ -961,7 +1090,7 @@ class NativeImsReducerTest(unittest.TestCase):
                 b"bootstrap domain=dfs-policy-indications message=0x0003 status=0 qmi_error=0 bytes=14",
                 b"bootstrap domain=dfs-policy-query message=0x002a status=0 qmi_error=0 bytes=18",
                 b"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 transaction=9 status=0 qmi_error=0",
-                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1",
+                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 registration=1 technology=1 registration_present=1",
                 b"dfs_socket_query index=0 modem_items=32 native_matches=0 result=replied",
                 b"imsa_registration attempt=0 status=0 qmi_error=0 registration=1 technology=1",
                 b"imsa_voice attempt=0 status=0 qmi_error=0 service=0 technology=1",
@@ -1399,7 +1528,7 @@ class NativeImsReducerTest(unittest.TestCase):
     def test_continuity_cannot_bypass_imsa_presence_checks(self) -> None:
         pre_without_registration = ACTIVE_THROUGH_POST_DFS + (
             b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
-            b"registration=4294967295 technology=1\n"
+            b"registration=4294967295 technology=1 registration_present=0\n"
         ) + cause_marker(
             b"ims_wds result=connection-continuity-invalid phase=pre-socket "
             b"attempt=-1 boundary=after-pre-loop status=disconnected "
@@ -1434,7 +1563,8 @@ class NativeImsReducerTest(unittest.TestCase):
     def test_continuity_accounts_for_failed_imsa_records(self) -> None:
         failed_pre = ACTIVE_THROUGH_POST_DFS + (
             b"imsa_pre_sockets attempt=0 status=-1 qmi_error=65535 "
-            b"registration=4294967295 technology=4294967295\n"
+            b"registration=4294967295 technology=4294967295 "
+            b"registration_present=0\n"
         ) + cause_marker(
             b"ims_wds result=connection-continuity-invalid phase=pre-socket "
             b"attempt=-1 boundary=after-pre-loop status=disconnected "
@@ -1686,7 +1816,8 @@ class NativeImsReducerTest(unittest.TestCase):
                 BEGIN_MODE.splitlines(),
                 fixed_invalid_marker(
                     PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0,
-                    ims_wds_next_transaction=7,
+                    failed_check="bootstrap-init-syshealth",
+                    ims_wds_next_transaction=0,
                 ),
             ),
             (
@@ -1835,7 +1966,8 @@ class NativeImsReducerTest(unittest.TestCase):
             (
                 [],
                 fixed_invalid_marker(
-                    PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0
+                    PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0,
+                    failed_check="bootstrap-init-syshealth",
                 ),
             ),
             (
@@ -1881,6 +2013,508 @@ class NativeImsReducerTest(unittest.TestCase):
         )
         for prefix, marker in impossible:
             with self.subTest(impossible=marker):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
+                )
+
+    def test_v9_prerequisite_failed_check_set_and_prefix_matrix(self) -> None:
+        self.assertEqual(FINAL_OBSERVATION_FAILED_CHECKS, EXPECTED_FAILED_CHECKS)
+
+        entry_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"ims_final_observation phase=entry "
+        )
+        owner_ready_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"wds_policy result=ready "
+        )
+        wds_ready_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"bootstrap domain=dfs-policy-endpoint "
+        )
+        dfs_partial_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"bootstrap domain=dfs-policy-enable "
+        )
+        owner_failed_prefix = (
+            BEGIN_MODE + PASSIVE_CONNECTION + SOLE_SETTINGS_DEFERRED
+        ).splitlines()
+        post_dfs_prefix = SOLE_THROUGH_POST_DFS.splitlines()
+
+        def successful_pre(registrations: list[int]) -> list[bytes]:
+            return [
+                (
+                    f"imsa_pre_sockets attempt={attempt} status=0 "
+                    f"qmi_error=0 registration={registration} technology=1 "
+                    "registration_present=1"
+                ).encode("ascii")
+                for attempt, registration in enumerate(registrations)
+            ]
+
+        early_registration = [
+            *post_dfs_prefix,
+            *successful_pre([1]),
+        ]
+        query_failure = [
+            *post_dfs_prefix,
+            b"imsa_pre_sockets attempt=0 status=1 qmi_error=42 "
+            b"registration=4294967295 technology=4294967295 "
+            b"registration_present=0",
+        ] + [
+            (
+                f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 "
+                "registration=0 technology=1 registration_present=1"
+            ).encode("ascii")
+            for attempt in range(1, 60)
+        ]
+        missing_registration = [
+            *post_dfs_prefix,
+            b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+            b"registration=4294967295 technology=1 registration_present=0",
+            *[
+                (
+                    f"imsa_pre_sockets attempt={attempt} status=0 qmi_error=0 "
+                    "registration=0 technology=1 registration_present=1"
+                ).encode("ascii")
+                for attempt in range(1, 60)
+            ],
+        ]
+        nonzero_registration = [
+            *post_dfs_prefix,
+            (
+                b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
+                b"registration=4294967295 technology=1 "
+                b"registration_present=1"
+            ),
+            *successful_pre([0] * 60)[1:],
+        ]
+
+        owner_blockers = {
+            "bootstrap-init-dsd-secondary",
+            "bootstrap-init-dsd-primary",
+            "uim-data-plane-dpm",
+            "uim-data-plane-wda",
+            "uim-data-plane-ipa",
+            "uim-data-plane-dms",
+            "ims-owner-dfs-dsd-secondary-rebind",
+            "ims-owner-dfs-admin-wds",
+            "ims-owner-dfs-dsd-primary-rebind",
+            "ims-owner-dfs-dsd-ims",
+            "ims-owner-dfs-control",
+        }
+        accepted: dict[str, tuple[list[bytes], int]] = {}
+        for check in EXPECTED_FAILED_CHECKS[2:34]:
+            if check in owner_blockers:
+                accepted[check] = (BEGIN_MODE.splitlines(), 0)
+            elif check == "ims-owner-dfs-wds":
+                accepted[check] = (BEGIN_MODE.splitlines(), 7)
+            else:
+                accepted[check] = (entry_prefix, 8)
+        accepted.update(
+            {
+                "ims-owner-dfs-link-observer": (owner_ready_prefix, 7),
+                "ims-owner-dfs-wds-policy": (owner_ready_prefix, 7),
+                "ims-owner-dfs-ipa-filter": (wds_ready_prefix, 7),
+                "ims-owner-dfs-policy": (dfs_partial_prefix, 7),
+                "post-dfs-settings-link": (
+                    SOLE_THROUGH_DFS.splitlines(),
+                    7,
+                ),
+                "pre-window-registration-observed": (early_registration, 8),
+                "pre-window-query-failure": (query_failure, 8),
+                "pre-window-registration-missing": (missing_registration, 8),
+                "pre-window-registration-nonzero": (nonzero_registration, 8),
+            }
+        )
+        for check in EXPECTED_FAILED_CHECKS[47:]:
+            accepted[check] = (
+                entry_prefix,
+                9 if check == "entry-ims-wds-transaction-not-8" else 8,
+            )
+
+        self.assertEqual(len(accepted), 54)
+        self.assertEqual(
+            set(accepted),
+            set(EXPECTED_FAILED_CHECKS)
+            - {
+                "none",
+                "internal-contract",
+                "ims-owner-dfs-qos-invariant",
+                "pre-window-wds-continuity",
+                "pre-window-dfs-socket-prepare",
+                "pre-window-dfs-socket-query",
+            },
+        )
+        for check, (prefix, transaction) in accepted.items():
+            marker = fixed_invalid_marker(
+                PAIRED_STRATEGY,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check=check,
+                ims_wds_next_transaction=transaction,
+            )
+            with self.subTest(check=check):
+                with self.assertRaises(FinalObservationError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertIn(
+                    f"reason=prerequisite failed_check={check}",
+                    raised.exception.detail,
+                )
+
+        unreachable = {
+            "internal-contract": (BEGIN_MODE.splitlines(), 0),
+            "ims-owner-dfs-qos-invariant": (owner_ready_prefix, 7),
+            "pre-window-wds-continuity": (entry_prefix, 8),
+            "pre-window-dfs-socket-prepare": (early_registration, 8),
+            "pre-window-dfs-socket-query": (early_registration, 8),
+        }
+        for check, (prefix, transaction) in unreachable.items():
+            marker = fixed_invalid_marker(
+                PAIRED_STRATEGY,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check=check,
+                ims_wds_next_transaction=transaction,
+            )
+            with self.subTest(unreachable=check):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
+                )
+
+        pre_states = {
+            "pre-window-registration-observed": early_registration,
+            "pre-window-query-failure": query_failure,
+            "pre-window-registration-missing": missing_registration,
+            "pre-window-registration-nonzero": nonzero_registration,
+        }
+        for state, prefix in pre_states.items():
+            for check in pre_states:
+                marker = fixed_invalid_marker(
+                    PAIRED_STRATEGY,
+                    -1,
+                    "entry",
+                    "prerequisite",
+                    0,
+                    0,
+                    0,
+                    0,
+                    failed_check=check,
+                )
+                with self.subTest(pre_state=state, claimed_check=check):
+                    expected_error = (
+                        FinalObservationError if state == check else ReduceError
+                    )
+                    with self.assertRaises(expected_error) as raised:
+                        reduce_stream(
+                            BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                            FINAL_EXPERIMENT,
+                            PAIRED_STRATEGY,
+                        )
+                    expected_code = (
+                        ErrorCode.IMSA_FINAL_OBSERVATION_INVALID
+                        if state == check
+                        else ErrorCode.IMSA_FINAL_INVALID_ORDER
+                    )
+                    self.assertEqual(raised.exception.code, expected_code)
+
+        settled_common_prefixes = (
+            (BEGIN_MODE.splitlines(), 0),
+            (owner_ready_prefix, 7),
+            (wds_ready_prefix, 7),
+            (dfs_partial_prefix, 7),
+            (SOLE_THROUGH_DFS.splitlines(), 7),
+            (entry_prefix, 8),
+        )
+        for prefix, transaction in settled_common_prefixes:
+            marker = fixed_invalid_marker(
+                PAIRED_STRATEGY,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="bootstrap-init-syshealth",
+                ims_wds_next_transaction=transaction,
+            )
+            with self.subTest(settled_common=prefix[-1]):
+                with self.assertRaises(FinalObservationError):
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+
+        impossible_common_prefixes = (
+            owner_failed_prefix,
+            SOLE_THROUGH_POST_DFS.splitlines(),
+            [*SOLE_THROUGH_POST_DFS.splitlines(), *successful_pre([0] * 5)],
+            [
+                *SOLE_THROUGH_DFS.splitlines(),
+                SOLE_POST_DFS_SETTINGS.rstrip(b"\n"),
+            ],
+        )
+        for prefix in impossible_common_prefixes:
+            marker = fixed_invalid_marker(
+                PAIRED_STRATEGY,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check="bootstrap-init-syshealth",
+            )
+            with self.subTest(interrupted_common=prefix[-1]):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
+                )
+
+        blocker_spoof = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            -1,
+            "entry",
+            "prerequisite",
+            0,
+            0,
+            0,
+            0,
+            failed_check="uim-data-plane-dpm",
+            ims_wds_next_transaction=7,
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join((*owner_ready_prefix, blocker_spoof)) + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
+        )
+
+        missing_local = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            -1,
+            "entry",
+            "prerequisite",
+            0,
+            0,
+            0,
+            0,
+            failed_check="entry-imsa-fd",
+        )
+        with self.assertRaises(ReduceError) as raised:
+            reduce_stream(
+                BytesIO(
+                    b"\n".join((*missing_registration, missing_local)) + b"\n"
+                ),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            )
+        self.assertEqual(
+            raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_ORDER
+        )
+
+    def test_v9_prerequisite_failed_check_spoofing_fails_closed(self) -> None:
+        entry_prefix = fixed_window_prefix_before(
+            PAIRED_STRATEGY, b"ims_final_observation phase=entry "
+        )
+        old_image137 = (
+            b"ims_final_observation phase=invalid "
+            b"strategy=paired-imsa-16x3s slot=-1 boundary=entry "
+            b"reason=prerequisite final_window_status=1 slots_completed=0 "
+            b"wds_drains=0 imsa_registration_requests=0 "
+            b"imsa_voice_requests=0 ims_wds_next_transaction=8 "
+            b"final_age_3s_bucket=absent"
+        )
+        malformed = (
+            old_image137,
+            fixed_invalid_marker(
+                PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0
+            ),
+            fixed_invalid_marker(
+                PAIRED_STRATEGY, -1, "entry", "clock", 0, 1, 0, 0,
+                failed_check="bootstrap-init-syshealth",
+            ),
+            fixed_invalid_marker(
+                PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0,
+                failed_check="bootstrap-init-syshealth",
+            ).replace(
+                b"failed_check=bootstrap-init-syshealth",
+                b"failed_check=private-secret",
+            ),
+            fixed_invalid_marker(
+                PAIRED_STRATEGY, -1, "entry", "prerequisite", 0, 0, 0, 0,
+                failed_check="bootstrap-init-syshealth",
+            ).replace(
+                b"failed_check=bootstrap-init-syshealth ",
+                b"failed_check=bootstrap-init-syshealth duplicate=1 ",
+            ),
+        )
+        for marker in malformed:
+            with self.subTest(marker=marker):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*entry_prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_SHAPE
+                )
+
+        old_cli = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            ],
+            input=BEGIN_MODE + old_image137 + b"\n",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(old_cli.returncode, 1)
+        self.assertEqual(old_cli.stdout, b"")
+        self.assertEqual(
+            old_cli.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_invalid_shape\n",
+        )
+
+        classified_marker = fixed_invalid_marker(
+            PAIRED_STRATEGY,
+            -1,
+            "entry",
+            "prerequisite",
+            0,
+            0,
+            0,
+            0,
+            failed_check="bootstrap-init-syshealth",
+            ims_wds_next_transaction=0,
+        )
+        classified_cli = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                str(REDUCER),
+                FINAL_EXPERIMENT,
+                PAIRED_STRATEGY,
+            ],
+            input=BEGIN_MODE + classified_marker + b"\n",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(classified_cli.returncode, 1)
+        self.assertEqual(classified_cli.stdout, b"")
+        self.assertEqual(
+            classified_cli.stderr,
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid "
+            b"strategy=paired-imsa-16x3s slot=-1 boundary=entry "
+            b"reason=prerequisite failed_check=bootstrap-init-syshealth "
+            b"final_window_status=1 slots_completed=0 wds_drains=0 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=0 final_age_3s_bucket=absent\n",
+        )
+
+        for check in EXPECTED_FAILED_CHECKS[1:]:
+            marker = fixed_invalid_marker(
+                PAIRED_STRATEGY,
+                -1,
+                "entry",
+                "clock",
+                0,
+                1,
+                0,
+                0,
+                failed_check=check,
+            )
+            with self.subTest(non_prerequisite_check=check):
+                with self.assertRaises(ReduceError) as raised:
+                    reduce_stream(
+                        BytesIO(b"\n".join((*entry_prefix, marker)) + b"\n"),
+                        FINAL_EXPERIMENT,
+                        PAIRED_STRATEGY,
+                    )
+                self.assertEqual(
+                    raised.exception.code, ErrorCode.IMSA_FINAL_INVALID_SHAPE
+                )
+
+        adversarial = (
+            (
+                BEGIN_MODE.splitlines(),
+                "bootstrap-init-syshealth",
+                8,
+            ),
+            (
+                BEGIN_MODE.splitlines(),
+                "post-dfs-settings-link",
+                7,
+            ),
+            (
+                SOLE_THROUGH_POST_DFS.splitlines(),
+                "post-dfs-settings-link",
+                8,
+            ),
+            (entry_prefix, "pre-window-query-failure", 8),
+            (entry_prefix, "pre-window-registration-missing", 8),
+            (entry_prefix, "pre-window-registration-nonzero", 8),
+            (entry_prefix, "entry-imsa-fd", 9),
+            (entry_prefix, "entry-ims-wds-transaction-not-8", 8),
+        )
+        for prefix, check, transaction in adversarial:
+            marker = fixed_invalid_marker(
+                PAIRED_STRATEGY,
+                -1,
+                "entry",
+                "prerequisite",
+                0,
+                0,
+                0,
+                0,
+                failed_check=check,
+                ims_wds_next_transaction=transaction,
+            )
+            with self.subTest(prefix_spoof=check):
                 with self.assertRaises(ReduceError) as raised:
                     reduce_stream(
                         BytesIO(b"\n".join((*prefix, marker)) + b"\n"),
@@ -2205,7 +2839,8 @@ class NativeImsReducerTest(unittest.TestCase):
             ],
             input=(
                 b"imsa_pre_sockets attempt=0 status=0 qmi_error=0 "
-                b"registration=" + secret + b" technology=1\n"
+                b"registration=" + secret
+                + b" technology=1 registration_present=1\n"
             ),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

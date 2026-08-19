@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v9"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v10"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -38,8 +38,9 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#17b-phone-call — schema v9 admits one common transaction
-# schedule and makes the final paired-vs-quiet wire delta explicit.
+# @ref LLP 0157#17b-phone-call — schema v10 admits one common transaction
+# schedule, makes the final paired-vs-quiet wire delta explicit, and binds the
+# closed prerequisite/host-child evidence contracts needed to interpret it.
 STRATEGIES = {
     "paired-imsa-16x3s": {
         "ims_final_observation_imsa_registration_request_count": 16,
@@ -56,13 +57,16 @@ STRATEGIES = {
 }
 COMMON_SAFETY = {
     "call_action": "compile-time-disabled",
+    "cellular_ui_publication": "disabled-diagnostic",
     "dial_literal": "invalid-diagnostic-sentinel",
     "imsa_pre_reverse_filter_attempts": 60,
     "imsa_pre_reverse_filter_interval_us": 1000000,
+    "imsa_pre_window_contract": "60-valid-present-max0-v1",
     "ims_final_observation_continue_after_ready": 1,
     "ims_final_observation_expected_status": 0,
     "ims_final_observation_ims_wds_request_delta": 0,
     "ims_final_observation_max_lateness_ms": 100,
+    "ims_final_observation_prerequisite_classifier": "first-failing-v1",
     "ims_final_observation_registration_deadline_offset_ms": 1000,
     "ims_final_observation_request_timeout_ms": 900,
     "ims_final_observation_schedule": "absolute-monotonic-v1",
@@ -81,6 +85,7 @@ COMMON_SAFETY = {
     "ims_wds_failure_recovery_window_ms": 3000,
     "ims_wds_final_age_bucket_cap": "16plus",
     "ims_wds_final_age_bucket_ms": 3000,
+    "runner_child_status_contract": "dual-status-v1",
     "target_credit": "none",
     **EXPERIMENTS[EXPERIMENT],
 }
@@ -107,11 +112,13 @@ IDENTITY_KEYS = frozenset(
     {
         "variant",
         "call_action",
+        "cellular_ui_publication",
         "dial_literal",
         "target_credit",
         "imsa_pre_reverse_filter_attempts",
         "imsa_pre_reverse_filter_interval_us",
         "imsa_pre_reverse_filter_owner",
+        "imsa_pre_window_contract",
         "ims_final_observation_continue_after_ready",
         "ims_final_observation_expected_imsa_status",
         "ims_final_observation_expected_status",
@@ -119,6 +126,7 @@ IDENTITY_KEYS = frozenset(
         "ims_final_observation_imsa_voice_request_count",
         "ims_final_observation_ims_wds_request_delta",
         "ims_final_observation_max_lateness_ms",
+        "ims_final_observation_prerequisite_classifier",
         "ims_final_observation_readiness",
         "ims_final_observation_registration_deadline_offset_ms",
         "ims_final_observation_request_timeout_ms",
@@ -139,6 +147,7 @@ IDENTITY_KEYS = frozenset(
         "ims_wds_bearer_age_bucket_cap",
         "ims_wds_final_age_bucket_ms",
         "ims_wds_final_age_bucket_cap",
+        "runner_child_status_contract",
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",

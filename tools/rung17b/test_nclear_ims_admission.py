@@ -309,6 +309,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             path = Path(arguments.output)
             document = json.loads(path.read_bytes())
             expected = {
+                "cellular_ui_publication": "disabled-diagnostic",
+                "imsa_pre_window_contract": "60-valid-present-max0-v1",
                 "ims_owner_connected_indication_required": 1,
                 "ims_owner_connection_status_request_count": 0,
                 "ims_owner_immediate_settings_transaction": 0,
@@ -326,14 +328,19 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 "ims_final_observation_imsa_voice_request_count": 16,
                 "ims_final_observation_expected_imsa_status": 3,
                 "ims_final_observation_readiness": "performed",
+                "ims_final_observation_prerequisite_classifier":
+                    "first-failing-v1",
                 "ims_final_observation_window_ms": 48000,
                 "ims_final_observation_wds_drain_count": 33,
+                "runner_child_status_contract": "dual-status-v1",
                 "wds_policy_settings_request_count": 0,
             }
             for key, value in expected.items():
                 self.assertEqual(document["safety"][key], value)
 
             for key, invalid in (
+                ("cellular_ui_publication", "enabled"),
+                ("imsa_pre_window_contract", "legacy-scalar"),
                 ("ims_owner_total_settings_request_count", 2),
                 ("ims_owner_link_configuration_phase", "immediate"),
                 ("ims_wds_disconnect_cause_projection", "open"),
@@ -341,6 +348,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("ims_wds_bearer_age_bucket_cap", "unbounded"),
                 ("ims_wds_final_age_bucket_ms", 1000),
                 ("ims_final_observation_wds_drain_count", 32),
+                ("ims_final_observation_prerequisite_classifier", "generic"),
+                ("runner_child_status_contract", "acm-first"),
                 ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
             ):
                 with self.subTest(key=key):
@@ -356,6 +365,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     admission.create(arguments)
 
         for key, wrong in (
+            ("cellular_ui_publication", "enabled"),
+            ("imsa_pre_window_contract", "legacy-scalar"),
             ("ims_owner_total_settings_request_count", "2"),
             ("ims_owner_link_configuration_phase", "immediate"),
             ("ims_wds_disconnect_cause_projection", "open"),
@@ -363,6 +374,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             ("ims_wds_bearer_age_bucket_cap", "unbounded"),
             ("ims_wds_final_age_bucket_ms", "1000"),
             ("ims_final_observation_wds_drain_count", "32"),
+            ("ims_final_observation_prerequisite_classifier", "generic"),
+            ("runner_child_status_contract", "acm-first"),
             ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
         ):
             with self.subTest(identity_key=key):

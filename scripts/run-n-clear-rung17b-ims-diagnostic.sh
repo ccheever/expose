@@ -39,8 +39,9 @@ ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
 EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
-# @ref LLP 0157#17b-phone-call — v9 binds the one final-window wire delta in
-# every admission, launch/failure receipt, reducer invocation, and result.
+# @ref LLP 0157#17b-phone-call — v10 binds the one final-window wire delta and
+# its prerequisite/child-status evidence contracts in every admission,
+# launch/failure receipt, reducer invocation, and result.
 EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
@@ -59,6 +60,11 @@ EVIDENCE_ROOT_ID=""
 FIFO_PATH=""
 ACM_PID=""
 REDUCER_PID=""
+ACM_EXIT_STATUS=absent
+REDUCER_EXIT_STATUS=absent
+REDUCER_STATUS_VALIDATION=not-checked
+CHILD_OUTCOME=not-started
+DEFERRED_CHILD_SIGNAL=0
 TEMP_BOOT=0
 TEMP_BOOT_WAS_ARMED=0
 BOOT_SNAPSHOT=""
@@ -236,6 +242,93 @@ terminate_pid() {
     wait "$pid" 2>/dev/null || true
 }
 
+child_job_is_registered() {
+    local expected="$1" job
+
+    for job in $(jobs -p); do
+        [ "$job" != "$expected" ] || return 0
+    done
+    return 1
+}
+
+child_job_is_running() {
+    local expected="$1" job
+
+    for job in $(jobs -pr); do
+        [ "$job" != "$expected" ] || return 0
+    done
+    return 1
+}
+
+wait_child_status() {
+    local pid_name="$1" status_name="$2" pid status
+
+    pid="${!pid_name}"
+    [ -n "$pid" ] || return 0
+    while child_job_is_running "$pid"; do
+        [ "$DEFERRED_CHILD_SIGNAL" -eq 0 ] || return 1
+        sleep 1 || true
+    done
+    if wait "$pid"; then
+        status=0
+    else
+        status=$?
+    fi
+    # A deferred signal may interrupt wait before it consumes the child.  Keep
+    # the registered job intact for cleanup; if wait did consume it, finish the
+    # status/PID bookkeeping while signals remain deferred.
+    if [ "$DEFERRED_CHILD_SIGNAL" -ne 0 ] &&
+            child_job_is_registered "$pid"; then
+        return 1
+    fi
+    printf -v "$status_name" '%s' "$status"
+    printf -v "$pid_name" '%s' ''
+}
+
+terminate_child_status() {
+    local pid_name="$1" status_name="$2" pid status
+
+    pid="${!pid_name}"
+    [ -n "$pid" ] || return 0
+    if [ "${!status_name}" != absent ]; then
+        printf -v "$pid_name" '%s' ''
+        return 0
+    fi
+    # If a deferred join left the job registered and it completed before
+    # cleanup's first probe, recover Bash's cached status without signalling a
+    # now-unregistered numeric PID.
+    if ! child_job_is_registered "$pid"; then
+        if wait "$pid" 2>/dev/null; then
+            status=0
+        else
+            status=$?
+        fi
+        printf -v "$status_name" '%s' "$status"
+        printf -v "$pid_name" '%s' ''
+        return 0
+    fi
+    if child_job_is_running "$pid"; then
+        kill -TERM -- "$pid" 2>/dev/null || true
+        if ! timeout 5 tail --pid="$pid" -f /dev/null >/dev/null 2>&1 &&
+                child_job_is_running "$pid"; then
+            kill -KILL -- "$pid" 2>/dev/null || true
+        fi
+    fi
+    if wait "$pid" 2>/dev/null; then
+        status=0
+    else
+        status=$?
+    fi
+    printf -v "$status_name" '%s' "$status"
+    printf -v "$pid_name" '%s' ''
+}
+
+defer_child_signal() {
+    local status="$1"
+
+    [ "$DEFERRED_CHILD_SIGNAL" -ne 0 ] || DEFERRED_CHILD_SIGNAL="$status"
+}
+
 persist_failure_receipt() {
     local primary_status="$1" final_status="$2" restore_required="$3"
     local stock_state="$4"
@@ -246,7 +339,8 @@ persist_failure_receipt() {
     "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$RUN_ROOT" "$STAMP" \
         "$RUN_ROOT_ID" "$RUNS_ROOT_ID" "$EVIDENCE_ROOT_ID" \
         "$primary_status" "$final_status" "$restore_required" \
-        "$stock_state" \
+        "$stock_state" "$ACM_EXIT_STATUS" "$REDUCER_EXIT_STATUS" \
+        "$REDUCER_STATUS_VALIDATION" "$CHILD_OUTCOME" \
         "$EXPECTED_EXPERIMENT" "$EXPECTED_STRATEGY" \
         "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_STOCK_KERNEL_SHA256" \
@@ -269,11 +363,38 @@ OUTPUTS = {
 }
 HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
+EXIT_STATUS = re.compile(r"(?:absent|0|[1-9][0-9]{0,2})")
 EXPERIMENT = "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
 STRATEGIES = {"paired-imsa-16x3s", "quiet-wds-rx-16x3s"}
+REDUCER_STATUS_VALIDATIONS = {"not-checked", "empty", "closed", "invalid"}
+CHILD_OUTCOMES = {
+    "not-started", "cleanup-terminated", "joined-clean", "acm-failed",
+    "reducer-closed", "reducer-closed-acm-sigpipe", "reducer-unclosed",
+    "dual-failed",
+}
+CLOSED_REDUCER_STATUS = re.compile(
+    rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
+    rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
+)
 
 def fail():
     raise RuntimeError
+
+def child_status_value(value):
+    return None if value == "absent" else int(value)
+
+def classify_child_outcome(acm_status, reducer_status, validation):
+    if acm_status == 0 and reducer_status == 0 and validation == "empty":
+        return "joined-clean"
+    if acm_status == 0 and reducer_status == 1 and validation == "closed":
+        return "reducer-closed"
+    if acm_status == 141 and reducer_status == 1 and validation == "closed":
+        return "reducer-closed-acm-sigpipe"
+    if acm_status == 0:
+        return "reducer-unclosed"
+    if reducer_status == 0 and validation == "empty":
+        return "acm-failed"
+    return "dual-failed"
 
 def fields(value):
     return (
@@ -301,7 +422,7 @@ def snapshot_output(directory_fd, name, limit):
     try:
         fd = os.open(name, flags, dir_fd=directory_fd)
     except FileNotFoundError:
-        return "absent", "absent"
+        return "absent", "absent", None
     try:
         before = os.fstat(fd)
         if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.geteuid()
@@ -310,6 +431,7 @@ def snapshot_output(directory_fd, name, limit):
                 or before.st_size > limit):
             fail()
         digest = hashlib.sha256()
+        chunks = []
         consumed = 0
         while True:
             block = os.read(fd, min(64 * 1024, limit - consumed + 1))
@@ -319,11 +441,12 @@ def snapshot_output(directory_fd, name, limit):
             if consumed > limit:
                 fail()
             digest.update(block)
+            chunks.append(block)
         os.fsync(fd)
         after = os.fstat(fd)
         if fields(before) != fields(after) or consumed != before.st_size:
             fail()
-        return str(consumed), digest.hexdigest()
+        return str(consumed), digest.hexdigest(), b"".join(chunks)
     finally:
         os.close(fd)
 
@@ -440,8 +563,9 @@ def retire_regular(directory_fd, name, limit, expected=None):
 try:
     (evidence_root, run_root, stamp, run_root_id, runs_root_id,
      evidence_root_id, primary_status, final_status,
-     restore_required, stock_state, experiment, strategy, admission_sha,
-     stock_kernel_sha, image_sha, identity_sha, runner_sha,
+     restore_required, stock_state, acm_exit_status, reducer_exit_status,
+     reducer_status_validation, child_outcome, experiment, strategy,
+     admission_sha, stock_kernel_sha, image_sha, identity_sha, runner_sha,
      reducer_sha) = sys.argv[1:]
     if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
             or os.path.dirname(evidence_root) != os.path.join(run_root, "runs")
@@ -457,12 +581,41 @@ try:
             or stock_state not in {
                 "restored-and-proved", "unchanged-and-proved", "unverified"
             }
+            or EXIT_STATUS.fullmatch(acm_exit_status) is None
+            or EXIT_STATUS.fullmatch(reducer_exit_status) is None
+            or any(
+                value != "absent" and not 0 <= int(value) <= 255
+                for value in (acm_exit_status, reducer_exit_status)
+            )
+            or reducer_status_validation not in REDUCER_STATUS_VALIDATIONS
+            or child_outcome not in CHILD_OUTCOMES
             or experiment != EXPERIMENT
             or strategy not in STRATEGIES
             or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
             or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
             or any(HASH.fullmatch(value) is None for value in (
                 image_sha, identity_sha, runner_sha, reducer_sha))):
+        fail()
+    acm_status_value = child_status_value(acm_exit_status)
+    reducer_status_value = child_status_value(reducer_exit_status)
+    if child_outcome == "not-started":
+        if (acm_status_value is not None or reducer_status_value is not None
+                or reducer_status_validation != "not-checked"):
+            fail()
+    elif child_outcome == "cleanup-terminated":
+        if (acm_status_value is None and reducer_status_value is None
+                or (reducer_status_value is None
+                    and reducer_status_validation != "not-checked")
+                or (reducer_status_value is not None
+                    and reducer_status_validation == "not-checked")):
+            fail()
+    elif (acm_status_value is None or reducer_status_value is None
+            or reducer_status_validation == "not-checked"
+            or child_outcome != classify_child_outcome(
+                acm_status_value,
+                reducer_status_value,
+                reducer_status_validation,
+            )):
         fail()
 
     run_fd = open_directory(run_root)
@@ -492,11 +645,56 @@ try:
                     name: snapshot_output(evidence_fd, name, limit)
                     for name, limit in OUTPUTS.items()
                 }
+                observed_reducer_status = identities["reducer-status.txt"][2]
+                observed_summary = identities["ims-summary.txt"][2]
+                if observed_reducer_status is None:
+                    observed_validation = "absent"
+                elif not observed_reducer_status:
+                    observed_validation = "empty"
+                elif (
+                    len(observed_reducer_status) <= 4096
+                    and CLOSED_REDUCER_STATUS.fullmatch(observed_reducer_status)
+                    is not None
+                    and observed_summary == b""
+                ):
+                    observed_validation = "closed"
+                else:
+                    observed_validation = "invalid"
+                if (
+                    reducer_status_validation == "closed"
+                    and observed_validation != "closed"
+                ) or (
+                    reducer_status_validation == "invalid"
+                    and observed_validation not in {"absent", "invalid"}
+                ) or (
+                    reducer_status_validation == "empty"
+                    and observed_validation not in {"empty", "absent"}
+                ) or (
+                    reducer_status_validation == "not-checked"
+                    and observed_validation not in {"empty", "absent"}
+                ):
+                    fail()
+                if child_outcome in {
+                    "reducer-closed", "reducer-closed-acm-sigpipe"
+                }:
+                    expected_acm = (
+                        "141"
+                        if child_outcome == "reducer-closed-acm-sigpipe"
+                        else "0"
+                    )
+                    if (acm_exit_status != expected_acm
+                            or reducer_exit_status != "1"
+                            or reducer_status_validation != "closed"):
+                        fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v2",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v3",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
+                    f"acm_exit_status={acm_exit_status}",
+                    f"reducer_exit_status={reducer_exit_status}",
+                    f"reducer_status_validation={reducer_status_validation}",
+                    f"child_outcome={child_outcome}",
                     f"experiment={experiment}",
                     f"strategy={strategy}",
                     f"admission_sha256={admission_sha}",
@@ -570,7 +768,7 @@ PY
 
 cleanup() {
     local status=$? primary_status restore_required=false
-    local ephemerals_removed=true
+    local child_cleanup=false ephemerals_removed=true
     local stock_state=unverified
 
     primary_status="$status"
@@ -578,10 +776,25 @@ cleanup() {
     trap - EXIT
     trap '' INT TERM HUP
     if [ -n "$ACM_PID" ]; then
-        terminate_pid "$ACM_PID"
+        child_cleanup=true
+        terminate_child_status ACM_PID ACM_EXIT_STATUS || status=1
     fi
     if [ -n "$REDUCER_PID" ]; then
-        terminate_pid "$REDUCER_PID"
+        child_cleanup=true
+        terminate_child_status REDUCER_PID REDUCER_EXIT_STATUS || status=1
+    fi
+    if [ "$REDUCER_EXIT_STATUS" != absent ] &&
+            [ "$REDUCER_STATUS_VALIDATION" = not-checked ]; then
+        if ! REDUCER_STATUS_VALIDATION="$(classify_reducer_status)"; then
+            REDUCER_STATUS_VALIDATION=invalid
+        fi
+    fi
+    if [ "$child_cleanup" = true ] || {
+            [ "$CHILD_OUTCOME" = not-started ] &&
+            { [ "$ACM_EXIT_STATUS" != absent ] ||
+              [ "$REDUCER_EXIT_STATUS" != absent ]; }
+        }; then
+        CHILD_OUTCOME=cleanup-terminated
     fi
     if [ -n "$EVIDENCE_CANDIDATE" ]; then
         if [ "$EVIDENCE_CANDIDATE" = "$EVIDENCE_ROOT" ] &&
@@ -745,7 +958,7 @@ try:
     if canonical != raw or set(document) != {
             "experiment", "files", "safety", "schema", "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v9":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v10":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
@@ -758,6 +971,7 @@ try:
     }.get(strategy)
     if arm is None or document["safety"] != {
         "call_action": "compile-time-disabled",
+        "cellular_ui_publication": "disabled-diagnostic",
         "dial_literal": "invalid-diagnostic-sentinel",
         "ims_owner_connected_indication_required": 1,
         "ims_owner_connection_status_request_count": 0,
@@ -768,6 +982,7 @@ try:
         "ims_owner_total_settings_request_count": 1,
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
+        "imsa_pre_window_contract": "60-valid-present-max0-v1",
         "ims_final_observation_continue_after_ready": 1,
         "ims_final_observation_expected_imsa_status": arm[2],
         "ims_final_observation_expected_status": 0,
@@ -775,6 +990,7 @@ try:
         "ims_final_observation_imsa_voice_request_count": arm[1],
         "ims_final_observation_ims_wds_request_delta": 0,
         "ims_final_observation_max_lateness_ms": 100,
+        "ims_final_observation_prerequisite_classifier": "first-failing-v1",
         "ims_final_observation_readiness": arm[3],
         "ims_final_observation_registration_deadline_offset_ms": 1000,
         "ims_final_observation_request_timeout_ms": 900,
@@ -795,6 +1011,7 @@ try:
         "ims_wds_bearer_age_bucket_cap": "24plus",
         "ims_wds_final_age_bucket_ms": 3000,
         "ims_wds_final_age_bucket_cap": "16plus",
+        "runner_child_status_contract": "dual-status-v1",
         "target_credit": "none",
         "wds_policy_settings_request_count": 0,
     }:
@@ -896,7 +1113,8 @@ capture_acm() {
                 reader_status=$?
             fi
             reader_pid=""
-            reader_action="$(capture_reader_action "$reader_status")" || return 1
+            reader_action="$(capture_reader_action "$reader_status")" ||
+                return "$reader_status"
             case "$reader_action" in
                 retry) sleep 1; continue ;;
                 done) return 0 ;;
@@ -906,6 +1124,102 @@ capture_acm() {
         sleep 1
     done
     return 1
+}
+
+classify_reducer_status() {
+    "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$EVIDENCE_ROOT_ID" <<'PY'
+import os
+import re
+import stat
+import sys
+
+CLOSED = re.compile(
+    rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
+    rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
+)
+
+def fields(value):
+    return (
+        value.st_dev, value.st_ino, value.st_mode, value.st_nlink,
+        value.st_uid, value.st_gid, value.st_size, value.st_mtime_ns,
+        value.st_ctime_ns,
+    )
+
+def read_regular(directory_fd, name, limit):
+    flags = (os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0))
+    fd = os.open(name, flags, dir_fd=directory_fd)
+    try:
+        before = os.fstat(fd)
+        if (not stat.S_ISREG(before.st_mode)
+                or before.st_uid != os.geteuid()
+                or before.st_nlink != 1
+                or stat.S_IMODE(before.st_mode) != 0o600
+                or before.st_size > limit):
+            raise RuntimeError
+        chunks = []
+        consumed = 0
+        while True:
+            block = os.read(fd, min(4096, limit - consumed + 1))
+            if not block:
+                break
+            consumed += len(block)
+            if consumed > limit:
+                raise RuntimeError
+            chunks.append(block)
+        if fields(before) != fields(os.fstat(fd)) or consumed != before.st_size:
+            raise RuntimeError
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+try:
+    evidence_root, evidence_root_id = sys.argv[1:]
+    flags = (os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
+             | getattr(os, "O_NOFOLLOW", 0))
+    directory_fd = os.open(evidence_root, flags)
+    try:
+        value = os.fstat(directory_fd)
+        if (not stat.S_ISDIR(value.st_mode)
+                or value.st_uid != os.geteuid()
+                or stat.S_IMODE(value.st_mode) != 0o700
+                or f"{value.st_dev}:{value.st_ino}" != evidence_root_id):
+            raise RuntimeError
+        status = read_regular(directory_fd, "reducer-status.txt", 4096)
+        if not status:
+            result = "empty"
+        elif CLOSED.fullmatch(status) is not None:
+            summary = read_regular(directory_fd, "ims-summary.txt", 128 * 1024)
+            result = "closed" if not summary else "invalid"
+        else:
+            result = "invalid"
+    finally:
+        os.close(directory_fd)
+except (OSError, RuntimeError, ValueError):
+    result = "invalid"
+print(result)
+PY
+}
+
+# @ref LLP 0157#17b-phone-call — a closed reducer failure may explain only
+# the FIFO writer's exact SIGPIPE; every other capture failure stays fatal.
+arbitrate_child_statuses() {
+    local acm_status="$1" reducer_status="$2" validation="$3"
+
+    [[ "$acm_status" =~ ^(0|[1-9][0-9]{0,2})$ ]] &&
+        [ "$acm_status" -le 255 ] || return 1
+    [[ "$reducer_status" =~ ^(0|[1-9][0-9]{0,2})$ ]] &&
+        [ "$reducer_status" -le 255 ] || return 1
+    case "$validation" in empty|closed|invalid) ;; *) return 1 ;; esac
+    case "$acm_status:$reducer_status:$validation" in
+        0:0:empty) printf 'joined-clean\n' ;;
+        0:1:closed) printf 'reducer-closed\n' ;;
+        141:1:closed) printf 'reducer-closed-acm-sigpipe\n' ;;
+        0:*) printf 'reducer-unclosed\n' ;;
+        *:0:empty) printf 'acm-failed\n' ;;
+        *) printf 'dual-failed\n' ;;
+    esac
 }
 
 summary_value() {
@@ -1082,6 +1396,14 @@ grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
 grep -Fqx "ims_final_observation_strategy=$EXPECTED_STRATEGY" \
         "$BUILD_IDENTITY" ||
     die "build identity does not match the selected strategy"
+for identity_contract in \
+        "ims_final_observation_prerequisite_classifier=first-failing-v1" \
+        "imsa_pre_window_contract=60-valid-present-max0-v1" \
+        "cellular_ui_publication=disabled-diagnostic" \
+        "runner_child_status_contract=dual-status-v1"; do
+    grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
+        die "build identity does not match the closed diagnostic contract"
+done
 if [ "$MODE" = "--verify-artifacts-only" ]; then
     echo "N-CLEAR diagnostic artifact admission verified"
     exit 0
@@ -1196,6 +1518,11 @@ FIFO_PATH="$EVIDENCE_ROOT/.acm.pipe"
 mkfifo -m 0600 "$FIFO_PATH"
 : >"$EVIDENCE_ROOT/reducer-status.txt"
 chmod 0600 "$EVIDENCE_ROOT/reducer-status.txt"
+# Defer signals across the two background-launch/PID-assignment pairs so
+# cleanup can always terminate and reap every process that has been started.
+DEFERRED_CHILD_SIGNAL=0
+trap 'defer_child_signal 130' INT
+trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
     "$EXPECTED_STRATEGY" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
@@ -1203,6 +1530,9 @@ chmod 0600 "$EVIDENCE_ROOT/reducer-status.txt"
 REDUCER_PID=$!
 capture_acm >"$FIFO_PATH" &
 ACM_PID=$!
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+[ "$DEFERRED_CHILD_SIGNAL" -eq 0 ] || exit "$DEFERRED_CHILD_SIGNAL"
 
 timeout 180 fastboot -s "$SERIAL" boot "$BOOT_SNAPSHOT" \
     >"$EVIDENCE_ROOT/fastboot-boot.txt" 2>&1
@@ -1218,18 +1548,32 @@ while [ "$SECONDS" -lt "$transport_deadline" ]; do
 done
 [ "$transport_returned" = 1 ] || die "temporary image did not return on a pinned transport"
 
-if ! wait "$ACM_PID"; then
-    ACM_PID=""
-    die "pinned ACM producer failed"
+DEFERRED_CHILD_SIGNAL=0
+trap 'defer_child_signal 130' INT
+trap 'defer_child_signal 143' TERM HUP
+if ! wait_child_status ACM_PID ACM_EXIT_STATUS; then
+    exit "$DEFERRED_CHILD_SIGNAL"
 fi
-ACM_PID=""
-if ! wait "$REDUCER_PID"; then
-    REDUCER_PID=""
-    die "privacy-filtered ACM reduction failed"
+if ! wait_child_status REDUCER_PID REDUCER_EXIT_STATUS; then
+    exit "$DEFERRED_CHILD_SIGNAL"
 fi
-REDUCER_PID=""
-[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ] ||
-    die "privacy-filtered reducer reported a closed failure code"
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+[ "$DEFERRED_CHILD_SIGNAL" -eq 0 ] || exit "$DEFERRED_CHILD_SIGNAL"
+REDUCER_STATUS_VALIDATION="$(classify_reducer_status)"
+CHILD_OUTCOME="$(arbitrate_child_statuses "$ACM_EXIT_STATUS" \
+    "$REDUCER_EXIT_STATUS" "$REDUCER_STATUS_VALIDATION")" ||
+    die "child status arbitration failed"
+case "$CHILD_OUTCOME" in
+    joined-clean) ;;
+    reducer-closed|reducer-closed-acm-sigpipe)
+        die "privacy-filtered reducer reported a closed failure code"
+        ;;
+    acm-failed) die "pinned ACM producer failed" ;;
+    reducer-unclosed) die "privacy-filtered ACM reduction failed" ;;
+    dual-failed) die "ACM producer and privacy-filtered reducer both failed" ;;
+    *) die "child status arbitration returned an invalid outcome" ;;
+esac
 rm -f -- "$EVIDENCE_ROOT/reducer-status.txt"
 rm -f -- "$FIFO_PATH"
 FIFO_PATH=""

@@ -20,10 +20,11 @@ UINT32_MAX = (1 << 32) - 1
 INT32_MIN = -(1 << 31)
 INT32_MAX = (1 << 31) - 1
 
+# @ref LLP 0157#17b-phone-call — TLV presence is independent of every u32 value.
 IMSA_PRE_RE = re.compile(
     rb"imsa_pre_sockets attempt=([0-9]{1,2}) status=(-?[0-9]{1,3}) "
     rb"qmi_error=([0-9]{1,5}) registration=([0-9]{1,10}) "
-    rb"technology=([0-9]{1,10})"
+    rb"technology=([0-9]{1,10}) registration_present=([01])"
 )
 IMSA_REG_RE = re.compile(
     rb"imsa_registration attempt=([0-9]{1,2}) status=(-?[0-9]{1,3}) "
@@ -212,12 +213,79 @@ IMSA_FINAL_TERMINAL_RE = re.compile(
     rb"imsa_transaction_delta=(0|[1-9]|[12][0-9]|3[0-2]) "
     rb"final_age_3s_bucket=absent"
 )
+FINAL_OBSERVATION_FAILED_CHECKS = (
+    "none",
+    "internal-contract",
+    "bootstrap-init-syshealth",
+    "bootstrap-init-time-sync",
+    "bootstrap-init-pdc-primary",
+    "bootstrap-init-pdc-secondary",
+    "bootstrap-init-pdc-qms",
+    "bootstrap-init-voice-global",
+    "bootstrap-init-voice-secondary",
+    "bootstrap-init-voice-primary",
+    "bootstrap-init-imss-primary",
+    "bootstrap-init-imss-secondary",
+    "bootstrap-init-imsa",
+    "bootstrap-init-dfs-watch",
+    "bootstrap-init-nas-primary",
+    "bootstrap-init-nas-secondary",
+    "bootstrap-init-wds-primary",
+    "bootstrap-init-wds-secondary",
+    "bootstrap-init-dsd-secondary",
+    "bootstrap-init-dsd-primary",
+    "uim-data-plane-dpm",
+    "uim-data-plane-wda",
+    "uim-data-plane-ipa",
+    "uim-data-plane-uim-primary",
+    "uim-data-plane-uim-query",
+    "uim-data-plane-provisioning",
+    "uim-data-plane-dms",
+    "ims-owner-dfs-imss-rebind",
+    "ims-owner-dfs-dsd-secondary-rebind",
+    "ims-owner-dfs-admin-wds",
+    "ims-owner-dfs-dsd-primary-rebind",
+    "ims-owner-dfs-dsd-ims",
+    "ims-owner-dfs-control",
+    "ims-owner-dfs-wds",
+    "ims-owner-dfs-qos-invariant",
+    "ims-owner-dfs-link-observer",
+    "ims-owner-dfs-wds-policy",
+    "ims-owner-dfs-ipa-filter",
+    "ims-owner-dfs-policy",
+    "post-dfs-settings-link",
+    "pre-window-registration-observed",
+    "pre-window-query-failure",
+    "pre-window-registration-missing",
+    "pre-window-registration-nonzero",
+    "pre-window-wds-continuity",
+    "pre-window-dfs-socket-prepare",
+    "pre-window-dfs-socket-query",
+    "post-general-wds",
+    "post-nas-observation",
+    "entry-imsa-fd",
+    "entry-ims-wds-fd",
+    "entry-imsa-transaction-not-63",
+    "entry-ims-wds-transaction-not-8",
+    "entry-observer-unseen",
+    "entry-observer-transition",
+    "entry-observer-malformed",
+    "entry-observer-reconfiguration",
+    "entry-observer-wrong-family",
+    "entry-observer-failed",
+    "entry-observer-not-current",
+)
+_FINAL_OBSERVATION_FAILED_CHECK_RE = b"|".join(
+    re.escape(check.encode("ascii"))
+    for check in FINAL_OBSERVATION_FAILED_CHECKS
+)
 IMSA_FINAL_INVALID_RE = re.compile(
     rb"ims_final_observation phase=invalid "
     rb"strategy=(paired-imsa-16x3s|quiet-wds-rx-16x3s) "
     rb"slot=(-1|0|[1-9]|1[0-6]) "
     rb"boundary=(entry|slot-start|slot-post-subslots|window-end) "
     rb"reason=(prerequisite|clock|deadline|wds-drain|wds-continuity|imsa-drain|registration-query|voice-query|transaction|observer) "
+    rb"failed_check=(" + _FINAL_OBSERVATION_FAILED_CHECK_RE + rb") "
     rb"final_window_status=([12]) "
     rb"slots_completed=(0|[1-9]|1[0-6]) "
     rb"wds_drains=(0|[1-9]|[12][0-9]|3[0-3]) "
@@ -545,6 +613,7 @@ class FinalObservationError(ReduceError):
         slot: int,
         boundary: str,
         reason: str,
+        failed_check: str,
         final_window_status: int,
         slots_completed: int,
         wds_drains: int,
@@ -565,6 +634,8 @@ class FinalObservationError(ReduceError):
             "voice-query", "transaction", "observer",
         }:
             raise TypeError("FinalObservationError reason is not closed")
+        if failed_check not in FINAL_OBSERVATION_FAILED_CHECKS:
+            raise TypeError("FinalObservationError failed check is not closed")
         if final_window_status not in {1, 2} or any(
             value < 0 or value > 65535
             for value in (
@@ -584,7 +655,8 @@ class FinalObservationError(ReduceError):
             raise TypeError("FinalObservationError final age is not closed")
         self.detail = (
             f"strategy={strategy} slot={slot} boundary={boundary} "
-            f"reason={reason} final_window_status={final_window_status} "
+            f"reason={reason} failed_check={failed_check} "
+            f"final_window_status={final_window_status} "
             f"slots_completed={slots_completed} wds_drains={wds_drains} "
             f"imsa_registration_requests={registration_requests} "
             f"imsa_voice_requests={voice_requests} "
@@ -1071,6 +1143,8 @@ def reduce_stream(
     cellular_done_seen = False
     call_done_seen = False
     pre_registration_present = False
+    pre_registration_present_count = 0
+    pre_registration_observed = False
     final_registration_present = False
     final_window_state = "before-entry"
     final_window_slot = 0
@@ -1138,7 +1212,8 @@ def reduce_stream(
             and counts["imsa_pre_samples"] == 60
             and counts["imsa_pre_registration_max"] == 0
             and counts["imsa_query_failures"] == 0
-            and pre_registration_present
+            and pre_registration_present_count == 60
+            and not pre_registration_observed
             and next_dfs_query == 0
             and not final_started
             and not final_terminal_seen
@@ -1146,10 +1221,231 @@ def reduce_stream(
             and not call_done_seen
         )
 
+    def owner_ready_prefix_complete() -> bool:
+        return (
+            fixed_window
+            and qmi_started
+            and diagnostic_mode_seen
+            and ims_owner_connection_seen
+            and owner_pre_dfs_schedule_complete()
+            and ims_owner_ready_seen
+            and settings_seen == bool(expected_wds_settings)
+        )
+
+    def pre_records_accounted() -> bool:
+        return (
+            counts["imsa_pre_samples"] + counts["imsa_query_failures"]
+            == next_pre_attempt
+        )
+
+    def fixed_window_settled_prefix() -> bool:
+        """Recognize a producer terminal before the fixed-window entry gate."""
+        if (
+            not fixed_window
+            or not qmi_started
+            or not diagnostic_mode_seen
+            or final_started
+            or final_terminal_seen
+            or cellular_done_seen
+            or call_done_seen
+            or not pre_records_accounted()
+        ):
+            return False
+        if next_pre_attempt != 0:
+            if not owner_full_prefix_complete():
+                return False
+            if pre_registration_observed:
+                return pre_closed and 1 <= next_pre_attempt <= 60
+            return next_pre_attempt == 60 and next_dfs_query == 0
+        if next_dfs_query != 0:
+            return False
+        if (
+            ims_owner_post_dfs_settings_seen
+            or ims_owner_post_dfs_link_configured_seen
+        ):
+            # The sole-owner producer prints the two success records
+            # back-to-back and then necessarily enters the pre loop.
+            return False
+        if dfs_phase_index != 0:
+            return (
+                owner_ready_prefix_complete()
+                and wds_ready_seen
+                and dfs_phase_index <= len(DFS_PHASE_ORDER)
+            )
+        if wds_ready_seen:
+            return owner_ready_prefix_complete()
+        if ims_owner_ready_seen:
+            return owner_ready_prefix_complete()
+        if (
+            ims_owner_connection_seen
+            or ims_owner_immediate_settings_seen
+            or ims_owner_settings_deferred_seen
+        ):
+            return False
+        return True
+
+    def fixed_window_prerequisite_order_ok(
+        failed_check: str, ims_wds_next_transaction: int
+    ) -> bool:
+        common_checks = frozenset(FINAL_OBSERVATION_FAILED_CHECKS[2:34])
+        owner_blockers = {
+            "bootstrap-init-dsd-secondary",
+            "bootstrap-init-dsd-primary",
+            "uim-data-plane-dpm",
+            "uim-data-plane-wda",
+            "uim-data-plane-ipa",
+            "uim-data-plane-dms",
+            "ims-owner-dfs-dsd-secondary-rebind",
+            "ims-owner-dfs-admin-wds",
+            "ims-owner-dfs-dsd-primary-rebind",
+            "ims-owner-dfs-dsd-ims",
+            "ims-owner-dfs-control",
+        }
+        full_prefix_checks = {
+            "post-general-wds",
+            "post-nas-observation",
+            "entry-imsa-fd",
+            "entry-ims-wds-fd",
+            "entry-imsa-transaction-not-63",
+            "entry-ims-wds-transaction-not-8",
+            "entry-observer-unseen",
+            "entry-observer-transition",
+            "entry-observer-malformed",
+            "entry-observer-reconfiguration",
+            "entry-observer-wrong-family",
+            "entry-observer-failed",
+            "entry-observer-not-current",
+        }
+        no_post_or_pre = (
+            not ims_owner_post_dfs_settings_seen
+            and not ims_owner_post_dfs_link_configured_seen
+            and next_pre_attempt == 0
+            and next_dfs_query == 0
+        )
+        if failed_check in common_checks:
+            if not fixed_window_settled_prefix():
+                return False
+            if failed_check in owner_blockers:
+                return (
+                    not ims_owner_connection_seen
+                    and ims_wds_next_transaction == 0
+                )
+            if failed_check == "ims-owner-dfs-wds":
+                if ims_owner_ready_seen:
+                    return False
+            if next_pre_attempt != 0:
+                return ims_wds_next_transaction == 8
+            if dfs_phase_index == len(DFS_PHASE_ORDER):
+                return ims_wds_next_transaction in {7, 8}
+            if ims_owner_connection_seen:
+                return ims_wds_next_transaction == 7
+            return 0 <= ims_wds_next_transaction <= 7
+        if failed_check == "ims-owner-dfs-qos-invariant":
+            # run_wds_ims cannot return success while its QoS out-parameter
+            # remains failed, so this header token has no live producer path.
+            return False
+        if failed_check in {
+            "ims-owner-dfs-link-observer",
+            "ims-owner-dfs-wds-policy",
+        }:
+            return (
+                owner_ready_prefix_complete()
+                and not wds_ready_seen
+                and dfs_phase_index == 0
+                and no_post_or_pre
+                and ims_wds_next_transaction == 7
+            )
+        if failed_check == "ims-owner-dfs-ipa-filter":
+            return (
+                owner_ready_prefix_complete()
+                and wds_ready_seen
+                and dfs_phase_index == 0
+                and no_post_or_pre
+                and ims_wds_next_transaction == 7
+            )
+        if failed_check == "ims-owner-dfs-policy":
+            return (
+                owner_ready_prefix_complete()
+                and wds_ready_seen
+                and 0 <= dfs_phase_index < len(DFS_PHASE_ORDER)
+                and no_post_or_pre
+                and ims_wds_next_transaction == 7
+            )
+        if failed_check == "post-dfs-settings-link":
+            return (
+                owner_ready_prefix_complete()
+                and wds_ready_seen
+                and dfs_phase_index == len(DFS_PHASE_ORDER)
+                and no_post_or_pre
+                and ims_wds_next_transaction in {7, 8}
+            )
+        pre_prefix = (
+            owner_full_prefix_complete()
+            and pre_records_accounted()
+            and not final_started
+            and not final_terminal_seen
+            and not cellular_done_seen
+            and not call_done_seen
+            and ims_wds_next_transaction == 8
+        )
+        if failed_check == "pre-window-registration-observed":
+            return (
+                pre_prefix
+                and pre_registration_observed
+                and pre_closed
+                and 1 <= next_pre_attempt <= 60
+            )
+        if failed_check == "pre-window-query-failure":
+            return (
+                pre_prefix
+                and next_pre_attempt == 60
+                and counts["imsa_query_failures"] > 0
+                and not pre_registration_observed
+                and next_dfs_query == 0
+            )
+        if failed_check == "pre-window-registration-missing":
+            return (
+                pre_prefix
+                and next_pre_attempt == 60
+                and counts["imsa_pre_samples"] == 60
+                and counts["imsa_query_failures"] == 0
+                and pre_registration_present_count < 60
+                and not pre_registration_observed
+                and next_dfs_query == 0
+            )
+        if failed_check == "pre-window-registration-nonzero":
+            return (
+                pre_prefix
+                and next_pre_attempt == 60
+                and counts["imsa_pre_samples"] == 60
+                and counts["imsa_query_failures"] == 0
+                and pre_registration_present_count == 60
+                and counts["imsa_pre_registration_max"] > 0
+                and not pre_registration_observed
+                and next_dfs_query == 0
+            )
+        if failed_check in {
+            "pre-window-wds-continuity",
+            "pre-window-dfs-socket-prepare",
+            "pre-window-dfs-socket-query",
+        }:
+            # Pre continuity has already produced a terminal ContinuityError.
+            # The DFS socket checks can only fail after registration 1/2,
+            # which is the earlier registration-observed prerequisite.
+            return False
+        if failed_check in full_prefix_checks:
+            if not fixed_window_prefix_complete():
+                return False
+            if failed_check == "entry-ims-wds-transaction-not-8":
+                return ims_wds_next_transaction != 8
+            return ims_wds_next_transaction == 8
+        return False
+
     def fixed_window_invalid_order_ok(
         slot: int,
         boundary: str,
         reason: str,
+        failed_check: str,
         slots_completed: int,
         wds_drains: int,
         registration_requests: int,
@@ -1171,7 +1467,13 @@ def reduce_stream(
                 and registration_requests == 0
                 and voice_requests == 0
                 and (
-                    (reason == "prerequisite" and wds_drains == 0)
+                    (
+                        reason == "prerequisite"
+                        and wds_drains == 0
+                        and fixed_window_prerequisite_order_ok(
+                            failed_check, ims_wds_next_transaction
+                        )
+                    )
                     or (
                         reason == "wds-drain"
                         and fixed_window_prefix_complete()
@@ -1573,18 +1875,20 @@ def reduce_stream(
             slot = int(match.group(2))
             boundary = match.group(3).decode("ascii")
             reason = match.group(4).decode("ascii")
-            final_window_status = int(match.group(5))
-            slots_completed = int(match.group(6))
-            wds_drains = int(match.group(7))
-            registration_requests = int(match.group(8))
-            voice_requests = int(match.group(9))
+            failed_check = match.group(5).decode("ascii")
+            final_window_status = int(match.group(6))
+            slots_completed = int(match.group(7))
+            wds_drains = int(match.group(8))
+            registration_requests = int(match.group(9))
+            voice_requests = int(match.group(10))
             ims_wds_next_transaction = _canonical_decimal(
-                match.group(10), 65535
+                match.group(11), 65535
             )
-            final_age_3s_bucket = match.group(11).decode("ascii")
+            final_age_3s_bucket = match.group(12).decode("ascii")
             if (
                 strategy != expected_strategy
                 or ims_wds_next_transaction is None
+                or (reason == "prerequisite") != (failed_check != "none")
                 or (reason == "wds-continuity")
                 != (final_window_status == 2)
                 or (reason != "wds-continuity" and final_age_3s_bucket != "absent")
@@ -1638,6 +1942,7 @@ def reduce_stream(
                 slot,
                 boundary,
                 reason,
+                failed_check,
                 slots_completed,
                 wds_drains,
                 registration_requests,
@@ -1650,6 +1955,7 @@ def reduce_stream(
                 slot,
                 boundary,
                 reason,
+                failed_check,
                 final_window_status,
                 slots_completed,
                 wds_drains,
@@ -2167,6 +2473,7 @@ def reduce_stream(
             qmi_error = int(match.group(3))
             registration = int(match.group(4))
             technology = int(match.group(5))
+            registration_present = int(match.group(6))
             if (
                 not owner_full_prefix_complete()
                 or pre_closed
@@ -2181,19 +2488,30 @@ def reduce_stream(
                 qmi_error,
                 registration,
                 technology,
-                2,
+                UINT32_MAX if fixed_window else 2,
                 ErrorCode.IMSA_PRE_DOMAIN,
                 ErrorCode.IMSA_PRE_TUPLE,
             )
             if not success:
+                if registration_present != 0:
+                    raise ReduceError(ErrorCode.IMSA_PRE_TUPLE)
                 counts["imsa_query_failures"] += 1
             else:
+                if (
+                    registration_present == 0
+                    and registration != UINT32_MAX
+                ):
+                    raise ReduceError(ErrorCode.IMSA_PRE_TUPLE)
                 counts["imsa_pre_samples"] += 1
-                if registration != UINT32_MAX:
+                if registration_present == 1:
                     pre_registration_present = True
+                    pre_registration_present_count += 1
                     counts["imsa_pre_registration_max"] = max(
                         counts["imsa_pre_registration_max"], registration
                     )
+                    if registration in {1, 2}:
+                        pre_registration_observed = True
+                        pre_closed = True
 
         tail = _marker_tail(line, b"imsa_registration attempt=")
         if tail is not None:

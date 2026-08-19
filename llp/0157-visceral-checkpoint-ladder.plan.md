@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 sacrificial-DPMS-owner wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B specified)
+**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 sacrificial-DPMS-owner wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced to classified-prerequisite v10)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -1894,12 +1894,14 @@ terminal IMS-registration contract. They establish registration zero only for
 their completed observations, earn no call or rung-17b credit, and do not rule
 the composite schedule in or out as sufficient for eventual registration.
 
-The next admitted discriminator isolates only the recurring failure window's
+The fixed-window discriminator isolates only the recurring failure window's
 final post-NAS IMSA traffic. Fresh matched arms retain Image 136's passive
 CONNECTED, sole post-DFS Settings transaction 7, deferred link configuration,
 five-step DFS prefix, sixty one-second pre-socket IMSA observations, eight-
-second wait, general WDS, UI-network publication, and NAS observation. After
-those common prerequisites, both arms require one clean retained-owner WDS
+second wait, general WDS, and NAS observation. The diagnostic build
+deliberately keeps cellular UI publication disabled; it neither calls the
+publication helper nor treats that absent local mutation as prerequisite
+proof. After the common prerequisites, both arms require one clean retained-owner WDS
 drain and establish one private monotonic origin for an exact 48-second final
 window. They then share sixteen three-second slots, WDS drains at each slot
 start and at each slot's two-second boundary, and one final cutoff drain. Slot
@@ -1918,8 +1920,8 @@ the same scheduled boundaries to avoid an avoidable receive-backpressure
 difference. Neither arm sends a request on the retained IMS WDS owner, whose
 next transaction remains 8. A common terminal drain at 48 seconds closes the
 window. Completion uses diagnostic-only `imsa_status=3` for paired and `4` for
-quiet; invalid evidence remains `2`, and no v9 diagnostic can satisfy the
-existing call-dispatch predicate `imsa_status == 0`.
+quiet; invalid evidence remains `2`, and neither fixed-window strategy can
+satisfy the existing call-dispatch predicate `imsa_status == 0`.
 
 Admission v9 intentionally admits only the common experiment
 `ims-owner-passive-connected-sole-post-dfs-settings-read-only` plus one
@@ -1931,6 +1933,61 @@ all bind the strategy; completed evidence must prove the 16 slots, 33 WDS
 drains, arm-exact request and transaction counts, and a terminal
 `final_window_status=0`. The control must run first and reproduce a valid
 within-window disconnect or complete cleanly before the quiet arm is useful.
+
+Images 137 and 138 instantiated that schema-v9 pair from clean commit
+`c6036cec696763d72aebfd86fbf9f93866bf6ead`. Image 137 is the paired control,
+with boot SHA-256
+`69206ee08d1ce6ae257457b75bb19786ad9e12c79574eb7f2487b181378970ef`
+and canonical admission digest
+`a6bbb8fea8d3379f99394207d156dec804a3d433311f116f5132793c47cb7e8c`.
+Image 138 is the quiet arm, with boot SHA-256
+`6765f1d1936d67964fd76bc2cc7bc125a5bef1aaee45fe544f7cd81fa17731b8`
+and canonical admission digest
+`645ad2fc046cfa3828b9407cadb43765f52cfe20041d549a120fcb0b1b41e36f`.
+Their deterministic root/archive/kernel/trust closure and normalized
+paired-versus-quiet isolation passed independent review.
+
+The paired Image 137 was run twice, at `20260819T090113Z` and
+`20260819T090812Z`. Both attempts stopped before the first fixed-window drain
+with the same closed record: `phase=invalid`, `slot=-1`, `boundary=entry`,
+`reason=prerequisite`, transaction 8, and zero slots, drains, registration
+requests, and voice requests. Both runs placed no call and durably restored
+and proved the exact stock kernel. The runner's top-level ACM-failure message
+was secondary: the reducer rejected the admitted line, closed its FIFO, and
+the upstream copy could then terminate with SIGPIPE. The retained generic
+prerequisite category did not bind the completed prefix and could not identify
+which producer predicate failed. These are infrastructure/observability
+failures, not paired-arm results. Image 138 remains quarantined and unrun.
+
+Admission v10 keeps the same experiment and two strategy tokens but admits
+only the repaired evidence contract. The producer snapshots each prerequisite
+in causal order and emits one privacy-safe `failed_check` token for the first
+failed predicate before any fixed-window request, drain, sleep, or clock
+origin. The closed vocabulary covers bootstrap, UIM/data-plane, IMS-owner/DFS,
+the sole post-DFS Settings/link operation, the exact pre-window accounting,
+general WDS/NAS, retained descriptors/transactions, and observer state. The
+pre-window contract is no longer the ambiguous scalar timeout result: entry
+requires exactly sixty attempts, sixty successful QMI responses, sixty
+present registration TLVs, registration maximum zero, and no query failure.
+Each pre-window record carries a closed registration-presence bit, so an
+actually present `0xffffffff` value cannot collide with the missing-TLV
+sentinel used by the privacy projection. Such a value is nonzero and therefore
+fails under the nonzero prerequisite rather than being mislabeled as missing.
+The reducer joins every prerequisite token to the strongest producer-observable
+prefix and rejects the old unclassified Image-137 shape.
+
+Schema v10 binds those semantics as
+`ims_final_observation_prerequisite_classifier=first-failing-v1`,
+`imsa_pre_window_contract=60-valid-present-max0-v1`, and
+`cellular_ui_publication=disabled-diagnostic`. It also binds
+`runner_child_status_contract=dual-status-v1`: the runner reaps and records
+both ACM and reducer children before attribution, recognizes only the narrow
+closed-reducer-plus-downstream-SIGPIPE case, and retains both statuses and the
+closed arbitration outcome in its durable failure receipt. The repair changes
+no QMI request, receive checkpoint, transaction, sleep, or fixed-window arm;
+therefore a fresh matched build is required, but the causal paired-versus-quiet
+question remains unchanged. Only a newly admitted paired control with an
+interpretable prefix may authorize the corresponding quiet arm.
 
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM

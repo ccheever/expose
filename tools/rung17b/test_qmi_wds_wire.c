@@ -771,6 +771,228 @@ static int test_connected_age_and_cause_latch(void) {
     return 0;
 }
 
+static int test_final_observation_prerequisite_contract(void) {
+    static const struct {
+        size_t offset;
+        enum expose_qmi_wds_final_observation_failed_check failure;
+        const char *name;
+    } cases[] = {
+#define FINAL_CASE(member, failure, name) \
+        { offsetof(struct expose_qmi_wds_final_observation_contract, member), \
+          failure, name }
+        FINAL_CASE(bootstrap_syshealth_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_SYSHEALTH,
+            "bootstrap-init-syshealth"),
+        FINAL_CASE(bootstrap_time_sync_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_TIME_SYNC,
+            "bootstrap-init-time-sync"),
+        FINAL_CASE(bootstrap_pdc_primary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_PDC_PRIMARY,
+            "bootstrap-init-pdc-primary"),
+        FINAL_CASE(bootstrap_pdc_secondary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_PDC_SECONDARY,
+            "bootstrap-init-pdc-secondary"),
+        FINAL_CASE(bootstrap_pdc_qms_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_PDC_QMS,
+            "bootstrap-init-pdc-qms"),
+        FINAL_CASE(bootstrap_voice_global_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_VOICE_GLOBAL,
+            "bootstrap-init-voice-global"),
+        FINAL_CASE(bootstrap_voice_secondary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_VOICE_SECONDARY,
+            "bootstrap-init-voice-secondary"),
+        FINAL_CASE(bootstrap_voice_primary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_VOICE_PRIMARY,
+            "bootstrap-init-voice-primary"),
+        FINAL_CASE(bootstrap_imss_primary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_IMSS_PRIMARY,
+            "bootstrap-init-imss-primary"),
+        FINAL_CASE(bootstrap_imss_secondary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_IMSS_SECONDARY,
+            "bootstrap-init-imss-secondary"),
+        FINAL_CASE(bootstrap_imsa_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_IMSA,
+            "bootstrap-init-imsa"),
+        FINAL_CASE(bootstrap_dfs_watch_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_DFS_WATCH,
+            "bootstrap-init-dfs-watch"),
+        FINAL_CASE(bootstrap_nas_primary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_NAS_PRIMARY,
+            "bootstrap-init-nas-primary"),
+        FINAL_CASE(bootstrap_nas_secondary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_NAS_SECONDARY,
+            "bootstrap-init-nas-secondary"),
+        FINAL_CASE(bootstrap_wds_primary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_WDS_PRIMARY,
+            "bootstrap-init-wds-primary"),
+        FINAL_CASE(bootstrap_wds_secondary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_WDS_SECONDARY,
+            "bootstrap-init-wds-secondary"),
+        FINAL_CASE(bootstrap_dsd_secondary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_DSD_SECONDARY,
+            "bootstrap-init-dsd-secondary"),
+        FINAL_CASE(bootstrap_dsd_primary_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_DSD_PRIMARY,
+            "bootstrap-init-dsd-primary"),
+        FINAL_CASE(data_dpm_ok, EXPOSE_QMI_WDS_FINAL_CHECK_DATA_DPM,
+            "uim-data-plane-dpm"),
+        FINAL_CASE(data_wda_ok, EXPOSE_QMI_WDS_FINAL_CHECK_DATA_WDA,
+            "uim-data-plane-wda"),
+        FINAL_CASE(data_ipa_ok, EXPOSE_QMI_WDS_FINAL_CHECK_DATA_IPA,
+            "uim-data-plane-ipa"),
+        FINAL_CASE(uim_primary_ok, EXPOSE_QMI_WDS_FINAL_CHECK_UIM_PRIMARY,
+            "uim-data-plane-uim-primary"),
+        FINAL_CASE(uim_query_ok, EXPOSE_QMI_WDS_FINAL_CHECK_UIM_QUERY,
+            "uim-data-plane-uim-query"),
+        FINAL_CASE(uim_provisioning_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_UIM_PROVISIONING,
+            "uim-data-plane-provisioning"),
+        FINAL_CASE(data_dms_ok, EXPOSE_QMI_WDS_FINAL_CHECK_DATA_DMS,
+            "uim-data-plane-dms"),
+        FINAL_CASE(ims_imss_rebind_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_IMSS_REBIND,
+            "ims-owner-dfs-imss-rebind"),
+        FINAL_CASE(ims_dsd_secondary_rebind_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_DSD_SECONDARY_REBIND,
+            "ims-owner-dfs-dsd-secondary-rebind"),
+        FINAL_CASE(ims_admin_wds_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_ADMIN_WDS,
+            "ims-owner-dfs-admin-wds"),
+        FINAL_CASE(ims_dsd_primary_rebind_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_DSD_PRIMARY_REBIND,
+            "ims-owner-dfs-dsd-primary-rebind"),
+        FINAL_CASE(ims_dsd_ok, EXPOSE_QMI_WDS_FINAL_CHECK_IMS_DSD,
+            "ims-owner-dfs-dsd-ims"),
+        FINAL_CASE(ims_control_ok, EXPOSE_QMI_WDS_FINAL_CHECK_IMS_CONTROL,
+            "ims-owner-dfs-control"),
+        FINAL_CASE(ims_wds_ok, EXPOSE_QMI_WDS_FINAL_CHECK_IMS_WDS,
+            "ims-owner-dfs-wds"),
+        FINAL_CASE(ims_qos_invariant_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_QOS_INVARIANT,
+            "ims-owner-dfs-qos-invariant"),
+        FINAL_CASE(ims_link_observer_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_LINK_OBSERVER,
+            "ims-owner-dfs-link-observer"),
+        FINAL_CASE(ims_wds_policy_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_WDS_POLICY,
+            "ims-owner-dfs-wds-policy"),
+        FINAL_CASE(ims_ipa_filter_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_IPA_FILTER,
+            "ims-owner-dfs-ipa-filter"),
+        FINAL_CASE(ims_dfs_policy_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_IMS_DFS_POLICY,
+            "ims-owner-dfs-policy"),
+        FINAL_CASE(post_dfs_settings_link_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_POST_DFS_SETTINGS_LINK,
+            "post-dfs-settings-link"),
+        FINAL_CASE(pre_no_registration_observed,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_OBSERVED,
+            "pre-window-registration-observed"),
+        FINAL_CASE(pre_query_success,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_QUERY_FAILURE,
+            "pre-window-query-failure"),
+        FINAL_CASE(pre_registration_present,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_MISSING,
+            "pre-window-registration-missing"),
+        FINAL_CASE(pre_registration_zero,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_REGISTRATION_NONZERO,
+            "pre-window-registration-nonzero"),
+        FINAL_CASE(pre_wds_continuity_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_WDS_CONTINUITY,
+            "pre-window-wds-continuity"),
+        FINAL_CASE(pre_dfs_socket_prepare_skipped,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_PREPARE,
+            "pre-window-dfs-socket-prepare"),
+        FINAL_CASE(pre_dfs_socket_query_skipped,
+            EXPOSE_QMI_WDS_FINAL_CHECK_PRE_DFS_SOCKET_QUERY,
+            "pre-window-dfs-socket-query"),
+        FINAL_CASE(post_general_wds_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_POST_GENERAL_WDS,
+            "post-general-wds"),
+        FINAL_CASE(post_nas_observation_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_POST_NAS_OBSERVATION,
+            "post-nas-observation"),
+        FINAL_CASE(entry_imsa_fd_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_FD,
+            "entry-imsa-fd"),
+        FINAL_CASE(entry_ims_wds_fd_ok,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_FD,
+            "entry-ims-wds-fd"),
+        FINAL_CASE(entry_imsa_transaction_63,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMSA_TRANSACTION_63,
+            "entry-imsa-transaction-not-63"),
+        FINAL_CASE(entry_ims_wds_transaction_8,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_IMS_WDS_TRANSACTION_8,
+            "entry-ims-wds-transaction-not-8"),
+        FINAL_CASE(entry_observer_seen,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_SEEN,
+            "entry-observer-unseen"),
+        FINAL_CASE(entry_observer_no_transition,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_TRANSITION,
+            "entry-observer-transition"),
+        FINAL_CASE(entry_observer_not_malformed,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_MALFORMED,
+            "entry-observer-malformed"),
+        FINAL_CASE(entry_observer_no_reconfiguration,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_RECONFIGURATION,
+            "entry-observer-reconfiguration"),
+        FINAL_CASE(entry_observer_right_family,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_WRONG_FAMILY,
+            "entry-observer-wrong-family"),
+        FINAL_CASE(entry_observer_not_failed,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_FAILED,
+            "entry-observer-failed"),
+        FINAL_CASE(entry_observer_current,
+            EXPOSE_QMI_WDS_FINAL_CHECK_ENTRY_OBSERVER_CURRENT,
+            "entry-observer-not-current"),
+#undef FINAL_CASE
+    };
+    struct expose_qmi_wds_final_observation_contract contract = { 0 };
+    size_t index;
+
+    CHECK(expose_qmi_wds_final_observation_first_failed_check(NULL) ==
+        EXPOSE_QMI_WDS_FINAL_CHECK_INTERNAL_CONTRACT);
+    CHECK(strcmp(expose_qmi_wds_final_observation_failed_check_name(
+        EXPOSE_QMI_WDS_FINAL_CHECK_NONE), "none") == 0);
+    CHECK(strcmp(expose_qmi_wds_final_observation_failed_check_name(
+        EXPOSE_QMI_WDS_FINAL_CHECK_INTERNAL_CONTRACT),
+        "internal-contract") == 0);
+    CHECK(expose_qmi_wds_final_observation_failed_check_name(
+        (enum expose_qmi_wds_final_observation_failed_check)999) == NULL);
+
+    for (index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+        *(unsigned int *)((unsigned char *)&contract + cases[index].offset) =
+            1u;
+    CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
+        EXPOSE_QMI_WDS_FINAL_CHECK_NONE);
+    for (index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
+        unsigned int *field = (unsigned int *)
+            ((unsigned char *)&contract + cases[index].offset);
+
+        *field = 0u;
+        CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
+            cases[index].failure);
+        CHECK(strcmp(expose_qmi_wds_final_observation_failed_check_name(
+            cases[index].failure), cases[index].name) == 0);
+        *field = 2u;
+        CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
+            cases[index].failure);
+        *field = 1u;
+        if (index + 1u < sizeof(cases) / sizeof(cases[0])) {
+            unsigned int *next = (unsigned int *)((unsigned char *)&contract +
+                cases[index + 1u].offset);
+
+            *field = 0u;
+            *next = 0u;
+            CHECK(expose_qmi_wds_final_observation_first_failed_check(
+                &contract) == cases[index].failure);
+            *field = 1u;
+            *next = 1u;
+        }
+    }
+    return 0;
+}
+
 static int test_final_observation_contract(void) {
     static const struct {
         enum expose_qmi_wds_final_observation_strategy value;
@@ -1148,6 +1370,7 @@ int main(void) {
     CHECK(test_disconnect_cause_projection() == 0);
     CHECK(test_connected_observation() == 0);
     CHECK(test_connected_age_and_cause_latch() == 0);
+    CHECK(test_final_observation_prerequisite_contract() == 0);
     CHECK(test_final_observation_contract() == 0);
     CHECK(test_passive_connect_classification() == 0);
     CHECK(test_statistics() == 0);

@@ -104,10 +104,20 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             "run_wds_ims(&ims_wds_client, &ims_qos_client, &ims_qos,"
         )
         dfs = main.index("bootstrap_dfs_policy(&dfs_policy_client)", start)
-        late = main.index(
-            "read_ims_owner_settings_post_dfs(&ims_wds_client,", dfs
+        late = main.index("read_ims_owner_settings_post_dfs(", dfs)
+        late_call = main[late : main.index(");", late) + 2]
+        self.assertRegex(
+            late_call,
+            r"\Aread_ims_owner_settings_post_dfs\(\s*"
+            r"&ims_wds_client,\s*&ims_wds_connected\);\Z",
         )
-        sample = main.index("wait_imsa_registration_started(&imsa_secondary)", late)
+        sample = main.index("wait_imsa_registration_started(", late)
+        sample_call = main[sample : main.index(": 1;", sample) + 4]
+        self.assertRegex(
+            sample_call,
+            r"\Await_imsa_registration_started\(\s*"
+            r"&imsa_secondary,\s*&imsa_pre_stats\)\s*:\s*1;\Z",
+        )
         self.assertLess(start, dfs)
         self.assertLess(dfs, late)
         self.assertLess(late, sample)
@@ -125,6 +135,126 @@ class NclearImsDiagnosticTest(unittest.TestCase):
             helper,
         )
         self.assertNotIn("print_hex", helper)
+
+    def test_pre_window_registration_presence_does_not_alias_uint32_max(
+        self,
+    ) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        wait_start = source.index("static int wait_imsa_registration_started(")
+        wait_end = source.index("\n}\n", wait_start) + 3
+        wait = source[wait_start:wait_end]
+        self.assertIn(
+            "registration_present = parse_imsa_u32_tlv(response,\n"
+            "                response_length, 0x12, &registration) == 0;",
+            wait,
+        )
+        self.assertIn(
+            "record_imsa_pre_window_registration(stats,\n"
+            "                registration_present, registration);",
+            wait,
+        )
+        self.assertIn(
+            'printf("imsa_pre_sockets attempt=%d status=%d qmi_error=%u '
+            'registration=%u technology=%u registration_present=%d\\n",\n'
+            "            attempt, result, error, registration, technology,\n"
+            "            registration_present);",
+            wait,
+        )
+        self.assertIn(
+            "if (result == 0 && registration_present &&\n"
+            "                (registration == 1 || registration == 2)) {",
+            wait,
+        )
+
+        def c_function(signature: str) -> str:
+            start = source.index(signature)
+            end = source.index("\n}\n", start) + 2
+            return source[start:end]
+
+        header_start = source.index("struct qmi_header {")
+        header_end = source.index("\n};", header_start) + 3
+        stats_start = source.index("struct imsa_pre_window_stats {")
+        helper_end = source.index(
+            "\n}\n", source.index(
+                "static void record_imsa_pre_window_registration(", stats_start
+            )
+        ) + 2
+        harness = "\n\n".join(
+            (
+                "#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>",
+                source[header_start:header_end],
+                c_function("static uint16_t get_le16("),
+                c_function("static uint32_t get_le32("),
+                c_function("static int parse_imsa_u32_tlv("),
+                source[stats_start:helper_end],
+                r"""
+int main(void) {
+    static const uint8_t missing_registration[] = {
+        0x02, 0x01, 0x00, 0x20, 0x00, 0x07, 0x00,
+        0x14, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00,
+    };
+    static const uint8_t present_uint32_max[] = {
+        0x02, 0x01, 0x00, 0x20, 0x00, 0x07, 0x00,
+        0x12, 0x04, 0x00, 0xff, 0xff, 0xff, 0xff,
+    };
+    struct imsa_pre_window_stats stats = { 0 };
+    uint32_t missing_value = UINT32_MAX;
+    uint32_t present_value = UINT32_MAX;
+    int missing_present = parse_imsa_u32_tlv(missing_registration,
+        sizeof(missing_registration), 0x12, &missing_value) == 0;
+    int max_present = parse_imsa_u32_tlv(present_uint32_max,
+        sizeof(present_uint32_max), 0x12, &present_value) == 0;
+
+    if (missing_present != 0 || missing_value != UINT32_MAX) return 1;
+    record_imsa_pre_window_registration(&stats, missing_present,
+        missing_value);
+    if (stats.registration_present != 0u ||
+            stats.registration_nonzero != 0u) return 2;
+    if (max_present != 1 || present_value != UINT32_MAX) return 3;
+    record_imsa_pre_window_registration(&stats, max_present, present_value);
+    if (stats.registration_present != 1u ||
+            stats.registration_nonzero != 1u) return 4;
+    puts("presence-sentinel-ok");
+    return 0;
+}
+""".strip(),
+            )
+        )
+        compiler = shutil.which("cc")
+        self.assertIsNotNone(compiler)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            harness_path = root / "test-imsa-pre-window-presence.c"
+            executable = root / "test-imsa-pre-window-presence"
+            harness_path.write_text(harness + "\n", encoding="utf-8")
+            compile_result = subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-O2",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-pedantic",
+                    str(harness_path),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
+            run_result = subprocess.run(
+                [str(executable)],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stderr)
+            self.assertEqual(run_result.stdout, "presence-sentinel-ok\n")
 
     def test_sole_post_dfs_settings_defers_the_only_read_and_link(self) -> None:
         source = QMI.read_text(encoding="utf-8")
@@ -672,16 +802,32 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v9", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v10", text)
+        for contract in (
+            '"cellular_ui_publication": "disabled-diagnostic"',
+            '"imsa_pre_window_contract": "60-valid-present-max0-v1"',
+            '"ims_final_observation_prerequisite_classifier": "first-failing-v1"',
+            '"runner_child_status_contract": "dual-status-v1"',
+            '"cellular_ui_publication=disabled-diagnostic"',
+            '"imsa_pre_window_contract=60-valid-present-max0-v1"',
+            '"ims_final_observation_prerequisite_classifier=first-failing-v1"',
+            '"runner_child_status_contract=dual-status-v1"',
+        ):
+            self.assertIn(contract, text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
-        self.assertIn('[ ! -s "$EVIDENCE_ROOT/reducer-status.txt" ]', text)
         self.assertIn(
-            "schema=nclear-rung17b-ims-diagnostic-failure-v2", text
+            "schema=nclear-rung17b-ims-diagnostic-failure-v3", text
         )
         self.assertIn('f"primary_exit_status={primary_status}"', text)
         self.assertIn('f"final_exit_status={final_status}"', text)
+        self.assertIn('f"acm_exit_status={acm_exit_status}"', text)
+        self.assertIn('f"reducer_exit_status={reducer_exit_status}"', text)
+        self.assertIn(
+            'f"reducer_status_validation={reducer_status_validation}"', text
+        )
+        self.assertIn('f"child_outcome={child_outcome}"', text)
         self.assertIn(
             'f"expected_stock_kernel_sha256={stock_kernel_sha}"', text
         )
@@ -690,6 +836,11 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn("stock_state=restored-and-proved", text)
         self.assertIn("stock_state=unchanged-and-proved", text)
         self.assertIn('TEMP_BOOT_WAS_ARMED=0', text)
+        self.assertIn('ACM_EXIT_STATUS=absent', text)
+        self.assertIn('REDUCER_EXIT_STATUS=absent', text)
+        self.assertIn('REDUCER_STATUS_VALIDATION=not-checked', text)
+        self.assertIn('CHILD_OUTCOME=not-started', text)
+        self.assertIn('DEFERRED_CHILD_SIGNAL=0', text)
         self.assertIn('[ "$TEMP_BOOT_WAS_ARMED" -eq 1 ]', text)
         self.assertIn(
             '[ "$EVIDENCE_CANDIDATE" = "$EVIDENCE_ROOT" ]', text
@@ -836,6 +987,12 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         def invoke(
             kind: str, *, present: bool = True, partial_success: bool = False,
             prior_success: bool = False,
+            acm_exit_status: str = "absent",
+            reducer_exit_status: str = "absent",
+            reducer_status_validation: str = "not-checked",
+            child_outcome: str = "not-started",
+            reducer_status_payload: bytes | None = None,
+            summary_payload: bytes | None = None,
         ) -> tuple[subprocess.CompletedProcess[bytes], Path]:
             temporary = tempfile.TemporaryDirectory()
             self.addCleanup(temporary.cleanup)
@@ -868,7 +1025,15 @@ class NclearImsDiagnosticTest(unittest.TestCase):
                     "reducer-status.txt",
                 ):
                     path = evidence / name
-                    path.write_bytes(("PRIVATE-SENTINEL-" + name).encode("ascii"))
+                    if name == "reducer-status.txt" and reducer_status_payload is not None:
+                        payload = reducer_status_payload
+                    elif name == "reducer-status.txt":
+                        payload = b""
+                    elif name == "ims-summary.txt" and summary_payload is not None:
+                        payload = summary_payload
+                    else:
+                        payload = ("PRIVATE-SENTINEL-" + name).encode("ascii")
+                    path.write_bytes(payload)
                     os.chmod(path, 0o600)
             if kind == "replaced-directory":
                 original = evidence.with_name(evidence.name + ".original")
@@ -911,6 +1076,10 @@ class NclearImsDiagnosticTest(unittest.TestCase):
                 'STAMP="20260819T120000Z"\n'
                 'EXPECTED_EXPERIMENT="ims-owner-passive-connected-sole-post-dfs-settings-read-only"\n'
                 'EXPECTED_STRATEGY="paired-imsa-16x3s"\n'
+                f'ACM_EXIT_STATUS="{acm_exit_status}"\n'
+                f'REDUCER_EXIT_STATUS="{reducer_exit_status}"\n'
+                f'REDUCER_STATUS_VALIDATION="{reducer_status_validation}"\n'
+                f'CHILD_OUTCOME="{child_outcome}"\n'
                 f"{assignments}\n"
                 f"{function}\n"
                 "persist_failure_receipt 7 7 true restored-and-proved\n"
@@ -936,8 +1105,16 @@ class NclearImsDiagnosticTest(unittest.TestCase):
                 receipt = (evidence / "failure-result.txt").read_text(
                     encoding="ascii"
                 )
+                self.assertIn(
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v3\n",
+                    receipt,
+                )
                 self.assertIn("primary_exit_status=7\n", receipt)
                 self.assertIn("final_exit_status=7\n", receipt)
+                self.assertIn("acm_exit_status=absent\n", receipt)
+                self.assertIn("reducer_exit_status=absent\n", receipt)
+                self.assertIn("reducer_status_validation=not-checked\n", receipt)
+                self.assertIn("child_outcome=not-started\n", receipt)
                 self.assertIn("restore_required=true\n", receipt)
                 self.assertIn("stock_state=restored-and-proved\n", receipt)
                 self.assertIn("strategy=paired-imsa-16x3s\n", receipt)
@@ -963,6 +1140,136 @@ class NclearImsDiagnosticTest(unittest.TestCase):
                 self.assertEqual(
                     list(evidence.parents[1].glob(".LATEST_FAILURE.*")), []
                 )
+
+        closed_status = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
+            b"slot=-1 boundary=entry reason=prerequisite "
+            b"final_window_status=1 slots_completed=0 wds_drains=0 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent\n"
+        )
+        for acm_status, outcome in (
+            ("0", "reducer-closed"),
+            ("141", "reducer-closed-acm-sigpipe"),
+        ):
+            with self.subTest(outcome=outcome):
+                result, evidence = invoke(
+                    "regular",
+                    acm_exit_status=acm_status,
+                    reducer_exit_status="1",
+                    reducer_status_validation="closed",
+                    child_outcome=outcome,
+                    reducer_status_payload=closed_status,
+                    summary_payload=b"",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                receipt = (evidence / "failure-result.txt").read_text(
+                    encoding="ascii"
+                )
+                self.assertIn(f"acm_exit_status={acm_status}\n", receipt)
+                self.assertIn("reducer_exit_status=1\n", receipt)
+                self.assertIn("reducer_status_validation=closed\n", receipt)
+                self.assertIn(f"child_outcome={outcome}\n", receipt)
+                self.assertNotIn("reason=prerequisite", receipt)
+
+        overlong_closed_status = (
+            b"native IMS diagnostic reduction failed code=io"
+            + b" field=other" * 400
+            + b"\n"
+        )
+        self.assertGreater(len(overlong_closed_status), 4096)
+        valid_child_states = (
+            ("0", "0", "empty", "joined-clean", b"", b"summary\n"),
+            ("1", "0", "empty", "acm-failed", b"", b""),
+            ("0", "1", "invalid", "reducer-unclosed", b"unexpected\n", b""),
+            (
+                "0", "1", "invalid", "reducer-unclosed",
+                overlong_closed_status, b"",
+            ),
+            ("1", "1", "closed", "dual-failed", closed_status, b""),
+            ("143", "1", "closed", "cleanup-terminated", closed_status, b""),
+        )
+        for (
+            acm_status,
+            reducer_status,
+            validation,
+            outcome,
+            status_payload,
+            summary_payload,
+        ) in valid_child_states:
+            with self.subTest(valid_outcome=outcome):
+                result, evidence = invoke(
+                    "regular",
+                    acm_exit_status=acm_status,
+                    reducer_exit_status=reducer_status,
+                    reducer_status_validation=validation,
+                    child_outcome=outcome,
+                    reducer_status_payload=status_payload,
+                    summary_payload=summary_payload,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                receipt = (evidence / "failure-result.txt").read_text(
+                    encoding="ascii"
+                )
+                self.assertIn(f"child_outcome={outcome}\n", receipt)
+
+        result, evidence = invoke(
+            "regular",
+            present=False,
+            acm_exit_status="0",
+            reducer_exit_status="1",
+            reducer_status_validation="invalid",
+            child_outcome="reducer-unclosed",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        missing_receipt = (evidence / "failure-result.txt").read_text(
+            encoding="ascii"
+        )
+        self.assertIn("reducer_status_bytes=absent\n", missing_receipt)
+        self.assertIn("reducer_status_sha256=absent\n", missing_receipt)
+
+        invalid_child_states = (
+            ("141", "1", "closed", "reducer-closed", closed_status, b""),
+            ("1", "1", "closed", "reducer-closed-acm-sigpipe", closed_status, b""),
+            ("141", "1", "closed", "reducer-closed-acm-sigpipe", closed_status, b"partial"),
+            ("141", "1", "closed", "reducer-closed-acm-sigpipe", b"raw/path\n", b""),
+            ("1", "1", "invalid", "dual-failed", closed_status, b""),
+            ("1", "1", "empty", "dual-failed", closed_status, b""),
+            ("256", "1", "closed", "dual-failed", closed_status, b""),
+            ("-1", "1", "closed", "dual-failed", closed_status, b""),
+            ("1\n2", "1", "closed", "dual-failed", closed_status, b""),
+            ("1", "1", "raw", "dual-failed", closed_status, b""),
+            ("1", "1", "closed", "raw", closed_status, b""),
+            ("1", "1", "not-checked", "dual-failed", b"", b""),
+            ("143", "absent", "closed", "cleanup-terminated", closed_status, b""),
+            ("143", "1", "not-checked", "cleanup-terminated", closed_status, b""),
+        )
+        for (
+            acm_status,
+            reducer_status,
+            validation,
+            outcome,
+            status_payload,
+            summary_payload,
+        ) in invalid_child_states:
+            with self.subTest(
+                acm_status=acm_status,
+                reducer_status=reducer_status,
+                validation=validation,
+                outcome=outcome,
+            ):
+                result, evidence = invoke(
+                    "regular",
+                    acm_exit_status=acm_status,
+                    reducer_exit_status=reducer_status,
+                    reducer_status_validation=validation,
+                    child_outcome=outcome,
+                    reducer_status_payload=status_payload,
+                    summary_payload=summary_payload,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((evidence / "failure-result.txt").exists())
 
         result, evidence = invoke("regular", partial_success=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1022,10 +1329,16 @@ TEMP_BOOT_WAS_ARMED={armed}
 EVIDENCE_ROOT={'/evidence' if evidence else ''}
 ACM_PID=
 REDUCER_PID=
+ACM_EXIT_STATUS=absent
+REDUCER_EXIT_STATUS=absent
+REDUCER_STATUS_VALIDATION=not-checked
+CHILD_OUTCOME=not-started
 FIFO_PATH=
 BOOT_SNAPSHOT=
 REDUCER_SNAPSHOT=
 terminate_pid() {{ :; }}
+terminate_child_status() {{ :; }}
+classify_reducer_status() {{ printf 'invalid\n'; }}
 stock_identity_matches() {{ echo stock >>"$TEST_LOG"; [ {stock_ok} -eq 1 ]; }}
 restore_stock() {{
     echo restore >>"$TEST_LOG"
@@ -1116,11 +1429,17 @@ EVIDENCE_CANDIDATE="$TEST_EVIDENCE"
 EVIDENCE_ROOT_ID="1:2"
 ACM_PID=
 REDUCER_PID=
+ACM_EXIT_STATUS=absent
+REDUCER_EXIT_STATUS=absent
+REDUCER_STATUS_VALIDATION=not-checked
+CHILD_OUTCOME=not-started
 FIFO_PATH=
 BOOT_SNAPSHOT=
 REDUCER_SNAPSHOT=
 SUCCESS_LATEST_TEMP=
 terminate_pid() {{ :; }}
+terminate_child_status() {{ :; }}
+classify_reducer_status() {{ printf 'invalid\n'; }}
 stock_identity_matches() {{ return 0; }}
 restore_stock() {{ return 1; }}
 persist_failure_receipt() {{ echo persist >>"$TEST_LOG"; return 0; }}
@@ -1142,6 +1461,100 @@ cleanup
             self.assertEqual(result.returncode, 7)
             self.assertTrue(evidence.is_dir())
             self.assertEqual(log.read_text(encoding="ascii"), "persist\n")
+
+    def test_cleanup_collects_both_children_before_restore_and_publication(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("cleanup() {")
+        end = text.index("\n}\ntrap cleanup EXIT", start) + 2
+        function = text[start:end]
+        with tempfile.TemporaryDirectory() as temporary:
+            log = Path(temporary) / "events"
+            script = f"""
+set +e
+TEMP_BOOT=1
+TEMP_BOOT_WAS_ARMED=1
+EVIDENCE_ROOT=/evidence
+EVIDENCE_CANDIDATE=
+ACM_PID=101
+REDUCER_PID=102
+ACM_EXIT_STATUS=absent
+REDUCER_EXIT_STATUS=absent
+REDUCER_STATUS_VALIDATION=not-checked
+CHILD_OUTCOME=not-started
+FIFO_PATH=
+BOOT_SNAPSHOT=
+REDUCER_SNAPSHOT=
+SUCCESS_LATEST_TEMP=
+terminate_child_status() {{
+    echo "join $1" >>"$TEST_LOG"
+    if [ "$1" = ACM_PID ]; then
+        printf -v "$2" '%s' 141
+    else
+        printf -v "$2" '%s' 1
+    fi
+    printf -v "$1" '%s' ''
+}}
+classify_reducer_status() {{
+    echo classify >>"$TEST_LOG"
+    [ "${{TEST_CLASSIFY_FAIL:-0}}" != 1 ] || return 1
+    printf 'closed\n'
+}}
+stock_identity_matches() {{ return 1; }}
+restore_stock() {{ echo restore >>"$TEST_LOG"; TEMP_BOOT=0; return 0; }}
+persist_failure_receipt() {{
+    printf 'persist %s:%s:%s:%s %s\n' "$ACM_EXIT_STATUS" \
+        "$REDUCER_EXIT_STATUS" "$REDUCER_STATUS_VALIDATION" \
+        "$CHILD_OUTCOME" "$*" >>"$TEST_LOG"
+}}
+{function}
+(exit 143)
+cleanup
+"""
+            result = subprocess.run(
+                ["bash", "-c", script],
+                cwd=REPO,
+                env={**os.environ, "TEST_LOG": str(log)},
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(result.returncode, 143, result.stderr)
+            self.assertEqual(
+                log.read_text(encoding="ascii").splitlines(),
+                [
+                    "join ACM_PID",
+                    "join REDUCER_PID",
+                    "classify",
+                    "restore",
+                    "persist 141:1:closed:cleanup-terminated "
+                    "143 143 true restored-and-proved",
+                ],
+            )
+            log.unlink()
+            failed_classifier = subprocess.run(
+                ["bash", "-c", script],
+                cwd=REPO,
+                env={
+                    **os.environ,
+                    "TEST_LOG": str(log),
+                    "TEST_CLASSIFY_FAIL": "1",
+                },
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(failed_classifier.returncode, 143)
+            self.assertEqual(
+                log.read_text(encoding="ascii").splitlines(),
+                [
+                    "join ACM_PID",
+                    "join REDUCER_PID",
+                    "classify",
+                    "restore",
+                    "persist 141:1:invalid:cleanup-terminated "
+                    "143 143 true restored-and-proved",
+                ],
+            )
 
     def test_runner_accepts_only_exact_fastboot_serial_and_usb_layout(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
@@ -1325,6 +1738,7 @@ cleanup
             (1, 0, "retry\n"),
             (124, 0, "done\n"),
             (2, 1, ""),
+            (141, 1, ""),
             (143, 1, ""),
         ):
             result = subprocess.run(
@@ -1341,6 +1755,28 @@ cleanup
             self.assertEqual(result.returncode, expected_status)
             self.assertEqual(result.stdout, expected_output)
 
+        for reader_status in (2, 127, 141, 143):
+            with self.subTest(propagated_status=reader_status):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        f"{function}\n"
+                        "propagate_reader_status() {\n"
+                        "    local reader_action reader_status=\"$1\"\n"
+                        "    reader_action=\"$(capture_reader_action "
+                        "\"$reader_status\")\" || return \"$reader_status\"\n"
+                        "}\n"
+                        f"propagate_reader_status {reader_status}\n",
+                    ],
+                    cwd=REPO,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                self.assertEqual(result.returncode, reader_status)
+                self.assertEqual(result.stdout, "")
+
         capture_start = text.index("capture_acm() {")
         capture_end = text.index("\n}\n\nsummary_value()", capture_start)
         capture = text[capture_start:capture_end]
@@ -1348,14 +1784,330 @@ cleanup
         self.assertIn('[ "$saw_acm" = 1 ] && fastboot_usb_matches', capture)
         self.assertIn('retry) sleep 1; continue', capture)
         self.assertIn('done) return 0', capture)
+        self.assertIn('return "$reader_status"', capture)
         self.assertLess(
             text.index('transport_returned=0'),
-            text.index('if ! wait "$ACM_PID"'),
+            text.index('wait_child_status ACM_PID ACM_EXIT_STATUS'),
         )
         self.assertLess(
-            text.index('if ! wait "$ACM_PID"'),
-            text.index('if ! wait "$REDUCER_PID"'),
+            text.index('wait_child_status ACM_PID ACM_EXIT_STATUS'),
+            text.index('wait_child_status REDUCER_PID REDUCER_EXIT_STATUS'),
         )
+        self.assertLess(
+            text.index('wait_child_status REDUCER_PID REDUCER_EXIT_STATUS'),
+            text.index('CHILD_OUTCOME="$(arbitrate_child_statuses'),
+        )
+        deferred = text.index("trap 'defer_child_signal 130' INT")
+        reducer_launch = text.index('REDUCER_PID=$!', deferred)
+        acm_launch = text.index('ACM_PID=$!', reducer_launch)
+        restored_trap = text.index("trap 'exit 130' INT", acm_launch)
+        deferred_exit = text.index(
+            '[ "$DEFERRED_CHILD_SIGNAL" -eq 0 ] || exit', restored_trap
+        )
+        self.assertLess(deferred, reducer_launch)
+        self.assertLess(reducer_launch, acm_launch)
+        self.assertLess(acm_launch, restored_trap)
+        self.assertLess(restored_trap, deferred_exit)
+        join_start = text.index(
+            "DEFERRED_CHILD_SIGNAL=0", text.index("transport_returned=0")
+        )
+        join_deferred = text.index("trap 'defer_child_signal 130' INT", join_start)
+        join_acm = text.index(
+            "wait_child_status ACM_PID ACM_EXIT_STATUS", join_deferred
+        )
+        join_reducer = text.index(
+            "wait_child_status REDUCER_PID REDUCER_EXIT_STATUS", join_acm
+        )
+        join_restored = text.index("trap 'exit 130' INT", join_reducer)
+        self.assertLess(join_deferred, join_acm)
+        self.assertLess(join_acm, join_reducer)
+        self.assertLess(join_reducer, join_restored)
+
+    def test_runner_collects_exact_child_statuses(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("child_job_is_registered() {")
+        end = text.index("\n}\n\nterminate_child_status()", start) + 2
+        function = text[start:end]
+
+        for expected in (0, 1, 2, 124, 127, 141, 143, 255):
+            with self.subTest(expected=expected):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        "set -euo pipefail\n"
+                        "ACM_PID=\nACM_EXIT_STATUS=absent\n"
+                        "DEFERRED_CHILD_SIGNAL=0\n"
+                        f"(exit {expected}) &\n"
+                        "ACM_PID=$!\n"
+                        f"{function}\n"
+                        "wait_child_status ACM_PID ACM_EXIT_STATUS\n"
+                        "printf '%s:%s\\n' \"$ACM_EXIT_STATUS\" \"$ACM_PID\"\n",
+                    ],
+                    cwd=REPO,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, f"{expected}:\n")
+
+    def test_runner_cleanup_collects_exact_terminated_child_status(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("child_job_is_registered() {")
+        end = text.index("\n}\n\ndefer_child_signal()", start) + 2
+        function = text[start:end]
+
+        result = subprocess.run(
+            [
+                "bash",
+                "-c",
+                "set -euo pipefail\n"
+                "ACM_PID=\nACM_EXIT_STATUS=absent\n"
+                "timeout() { sleep 0.05; return 0; }\n"
+                "sleep 30 &\nACM_PID=$!\n"
+                f"{function}\n"
+                "terminate_child_status ACM_PID ACM_EXIT_STATUS\n"
+                "printf '%s:%s\\n' \"$ACM_EXIT_STATUS\" \"$ACM_PID\"\n",
+            ],
+            cwd=REPO,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "143:\n")
+
+    def test_runner_join_signal_race_never_uses_a_stale_pid(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("child_job_is_registered() {")
+        end = text.index("\n}\n\npersist_failure_receipt()", start) + 2
+        functions = text[start:end]
+        script = (
+            "set -euo pipefail\n"
+            "sleep() { /bin/sleep 0.005; }\n"
+            "timeout() { /bin/sleep 0.01; return 0; }\n"
+            f"{functions}\n"
+            "for target_delay in 0.001 30; do\n"
+            "  for ((iteration = 0; iteration < 50; iteration++)); do\n"
+            "    ACM_PID=\n"
+            "    ACM_EXIT_STATUS=absent\n"
+            "    DEFERRED_CHILD_SIGNAL=0\n"
+            "    trap 'defer_child_signal 143' TERM\n"
+            "    if [ \"$target_delay\" = 30 ]; then\n"
+            "      /bin/sleep 30 &\n"
+            "    else\n"
+            "      (/bin/sleep \"$target_delay\"; exit 7) &\n"
+            "    fi\n"
+            "    ACM_PID=$!\n"
+            "    (/bin/sleep 0.001; kill -TERM $$) &\n"
+            "    signal_pid=$!\n"
+            "    if ! wait_child_status ACM_PID ACM_EXIT_STATUS; then\n"
+            "      trap '' TERM\n"
+            "      terminate_child_status ACM_PID ACM_EXIT_STATUS\n"
+            "    else\n"
+            "      trap '' TERM\n"
+            "    fi\n"
+            "    wait \"$signal_pid\" || true\n"
+            "    case \"$ACM_EXIT_STATUS:$ACM_PID\" in\n"
+            "      7:|143:) ;;\n"
+            "      *) printf 'bad=%s:%s\\n' \"$ACM_EXIT_STATUS\" "
+            "\"$ACM_PID\"; exit 1 ;;\n"
+            "    esac\n"
+            "    trap - TERM\n"
+            "  done\n"
+            "done\n"
+            "printf 'ok\\n'\n"
+        )
+        result = subprocess.run(
+            ["bash", "-c", script],
+            cwd=REPO,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "ok\n")
+
+    def test_runner_defers_the_first_signal_across_child_launch(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("defer_child_signal() {")
+        end = text.index("\n}\n\npersist_failure_receipt()", start) + 2
+        function = text[start:end]
+        result = subprocess.run(
+            [
+                "bash",
+                "-c",
+                "set -euo pipefail\nDEFERRED_CHILD_SIGNAL=0\n"
+                f"{function}\n"
+                "defer_child_signal 143\n"
+                "defer_child_signal 130\n"
+                "printf '%s\\n' \"$DEFERRED_CHILD_SIGNAL\"\n",
+            ],
+            cwd=REPO,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "143\n")
+
+    def test_runner_child_status_arbitration_is_closed(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("arbitrate_child_statuses() {")
+        end = text.index("\n}\n\nsummary_value()", start) + 2
+        function = text[start:end]
+
+        matrix = (
+            (0, 0, "empty", "joined-clean"),
+            (0, 1, "closed", "reducer-closed"),
+            (141, 1, "closed", "reducer-closed-acm-sigpipe"),
+            (0, 1, "empty", "reducer-unclosed"),
+            (0, 2, "closed", "reducer-unclosed"),
+            (1, 0, "empty", "acm-failed"),
+            (141, 0, "empty", "acm-failed"),
+            (1, 1, "closed", "dual-failed"),
+            (141, 1, "invalid", "dual-failed"),
+            (141, 2, "closed", "dual-failed"),
+            (1, 0, "closed", "dual-failed"),
+            (0, 0, "closed", "reducer-unclosed"),
+        )
+        for acm, reducer, validation, expected in matrix:
+            with self.subTest(
+                acm=acm, reducer=reducer, validation=validation
+            ):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        f"{function}\n"
+                        f"arbitrate_child_statuses {acm} {reducer} {validation}\n",
+                    ],
+                    cwd=REPO,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected + "\n")
+
+        for arguments in (
+            (-1, 1, "closed"),
+            (256, 1, "closed"),
+            ("00", 1, "closed"),
+            (0, "01", "closed"),
+            (0, 1, "raw"),
+        ):
+            with self.subTest(arguments=arguments):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        f"{function}\n"
+                        "arbitrate_child_statuses "
+                        + " ".join(str(value) for value in arguments)
+                        + "\n",
+                    ],
+                    cwd=REPO,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                self.assertNotEqual(result.returncode, 0)
+
+    def test_runner_validates_only_stable_closed_reducer_status(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        start = text.index("classify_reducer_status() {")
+        end = text.index("\n}\n\n# @ref LLP 0157", start) + 2
+        function = text[start:end]
+        closed = (
+            b"native IMS diagnostic reduction failed "
+            b"code=imsa_final_observation_invalid strategy=paired-imsa-16x3s "
+            b"slot=-1 boundary=entry reason=prerequisite "
+            b"final_window_status=1 slots_completed=0 wds_drains=0 "
+            b"imsa_registration_requests=0 imsa_voice_requests=0 "
+            b"ims_wds_next_transaction=8 final_age_3s_bucket=absent\n"
+        )
+
+        def classify(
+            status_bytes: bytes | None,
+            *,
+            summary: bytes = b"",
+            kind: str = "regular",
+        ) -> subprocess.CompletedProcess[str]:
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            evidence = Path(temporary.name) / "evidence"
+            evidence.mkdir(mode=0o700)
+            os.chmod(evidence, 0o700)
+            summary_path = evidence / "ims-summary.txt"
+            summary_path.write_bytes(summary)
+            os.chmod(summary_path, 0o600)
+            status_path = evidence / "reducer-status.txt"
+            if kind == "regular" and status_bytes is not None:
+                status_path.write_bytes(status_bytes)
+                os.chmod(status_path, 0o600)
+            elif kind == "wrong-mode":
+                status_path.write_bytes(status_bytes or b"")
+                os.chmod(status_path, 0o644)
+            elif kind == "symlink":
+                status_path.symlink_to(summary_path)
+            elif kind == "fifo":
+                os.mkfifo(status_path, 0o600)
+            elif kind == "hardlink":
+                source = evidence / "source"
+                source.write_bytes(status_bytes or b"")
+                os.chmod(source, 0o600)
+                os.link(source, status_path)
+            elif kind == "directory":
+                status_path.mkdir(mode=0o700)
+            elif kind != "missing":
+                self.fail(f"unknown kind: {kind}")
+            value = evidence.stat()
+            script = (
+                "set -euo pipefail\n"
+                f'PYTHON_LAUNCH=("{sys.executable}" -I -S)\n'
+                f'EVIDENCE_ROOT="{evidence}"\n'
+                f'EVIDENCE_ROOT_ID="{value.st_dev}:{value.st_ino}"\n'
+                f"{function}\n"
+                "classify_reducer_status\n"
+            )
+            return subprocess.run(
+                ["bash", "-c", script],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        for payload, summary, expected in (
+            (b"", b"summary-is-allowed-on-success\n", "empty\n"),
+            (closed, b"", "closed\n"),
+            (
+                b"native IMS diagnostic reduction failed code=io\n",
+                b"",
+                "closed\n",
+            ),
+            (closed, b"partial-summary\n", "invalid\n"),
+            (closed.rstrip(b"\n"), b"", "invalid\n"),
+            (closed + b"second-line\n", b"", "invalid\n"),
+            (
+                b"native IMS diagnostic reduction failed code=io path=/private\n",
+                b"",
+                "invalid\n",
+            ),
+            (b"x" * 4097, b"", "invalid\n"),
+            (b"native IMS diagnostic reduction failed code=io\xff\n", b"", "invalid\n"),
+        ):
+            with self.subTest(payload=payload[:40], summary=summary):
+                result = classify(payload, summary=summary)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)
+
+        for kind in ("missing", "wrong-mode", "symlink", "fifo", "hardlink", "directory"):
+            with self.subTest(kind=kind):
+                result = classify(closed, kind=kind)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "invalid\n")
 
     def test_runner_does_not_reboot_stock_while_booting(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
@@ -1426,7 +2178,7 @@ cleanup
             "ims_final_observation_max_lateness_ms=100",
             "paired-imsa-16x3s",
             "quiet-wds-rx-16x3s",
-            "the v9 IMS diagnostic forbids an unadmitted QMI trace patch",
+            "the v10 IMS diagnostic forbids an unadmitted QMI trace patch",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
