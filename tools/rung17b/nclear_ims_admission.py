@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v10"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v11"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -38,9 +38,10 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#17b-phone-call — schema v10 admits one common transaction
+# @ref LLP 0157#17b-phone-call — schema v11 admits one common transaction
 # schedule, makes the final paired-vs-quiet wire delta explicit, and binds the
-# closed prerequisite/host-child evidence contracts needed to interpret it.
+# closed prerequisite, PDC/QMS, and host-child evidence contracts needed to
+# interpret it.
 STRATEGIES = {
     "paired-imsa-16x3s": {
         "ims_final_observation_imsa_registration_request_count": 16,
@@ -85,7 +86,8 @@ COMMON_SAFETY = {
     "ims_wds_failure_recovery_window_ms": 3000,
     "ims_wds_final_age_bucket_cap": "16plus",
     "ims_wds_final_age_bucket_ms": 3000,
-    "runner_child_status_contract": "dual-status-v1",
+    "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
+    "runner_child_status_contract": "closed-reducer-primary-v2",
     "target_credit": "none",
     **EXPERIMENTS[EXPERIMENT],
 }
@@ -147,6 +149,7 @@ IDENTITY_KEYS = frozenset(
         "ims_wds_bearer_age_bucket_cap",
         "ims_wds_final_age_bucket_ms",
         "ims_wds_final_age_bucket_cap",
+        "pdc_qms_contract",
         "runner_child_status_contract",
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",

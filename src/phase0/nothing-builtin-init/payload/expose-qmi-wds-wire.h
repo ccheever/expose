@@ -100,6 +100,42 @@ enum expose_qmi_wds_final_observation_invalid_reason {
     EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_OBSERVER,
 };
 
+/* Keep read-only PDC/QMS bootstrap integrity separate from the attested
+ * selector required to admit an actual call.  A targetless diagnostic may
+ * inspect the bootstrap result, but the call gate still fails closed because
+ * no selector was admitted.
+ *
+ * @ref LLP 0157#17b-phone-call — diagnostic bootstrap evidence cannot grant
+ * call-target credit, and missing call-target credit cannot falsify bootstrap. */
+struct expose_qmi_wds_pdc_qms_contract {
+    int bootstrap_result;
+    int call_target_admission_result;
+};
+
+static inline struct expose_qmi_wds_pdc_qms_contract
+expose_qmi_wds_pdc_qms_contract_result(int bootstrap_result,
+        int target_selector, int target_selector_result) {
+    struct expose_qmi_wds_pdc_qms_contract contract = {
+        .bootstrap_result = bootstrap_result,
+        .call_target_admission_result =
+            target_selector >= 0 && target_selector <= 2 &&
+            target_selector_result == 0 ? 0 : 1,
+    };
+
+    return contract;
+}
+
+static inline int expose_qmi_wds_pdc_qms_bootstrap_ok(
+        const struct expose_qmi_wds_pdc_qms_contract *contract) {
+    return contract != NULL && contract->bootstrap_result == 0;
+}
+
+static inline int expose_qmi_wds_pdc_qms_call_admitted(
+        const struct expose_qmi_wds_pdc_qms_contract *contract) {
+    return expose_qmi_wds_pdc_qms_bootstrap_ok(contract) &&
+        contract->call_target_admission_result == 0;
+}
+
 /*
  * Classify the first failed fixed-window entry gate without retaining the
  * underlying result, descriptor, packet, timestamp, or modem value.  The

@@ -26,10 +26,74 @@ BUILDER = REPO / "scripts/build-nothing-phone-nclear-rung17-cellular-probe-from-
 KERNEL_BUILDER = REPO / "scripts/build-nothing-phone-source-kernel-boot-probe.sh"
 RUNNER = REPO / "scripts/run-n-clear-rung17b-ims-diagnostic.sh"
 REDUCER = REPO / "tools/rung17b/reduce_nclear_native_ims.py"
+QMI_PDC_WIRE_TEST = REPO / "tools/rung17b/test_qmi_pdc_wire.c"
 QMI_WDS_WIRE_TEST = REPO / "tools/rung17b/test_qmi_wds_wire.c"
 
 
 class NclearImsDiagnosticTest(unittest.TestCase):
+    def test_builder_gates_and_hashes_pdc_wire_harness(self) -> None:
+        builder = BUILDER.read_text(encoding="utf-8")
+        self.assertIn(
+            'QMI_PDC_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_pdc_wire.c"',
+            builder,
+        )
+        self.assertIn('require_file "$QMI_PDC_WIRE_TEST"', builder)
+        gate_start = builder.index(
+            '"$HOST_CC" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \\\n'
+            '    -o "$tmp_lifecycle_dir/test-qmi-pdc-wire"'
+        )
+        gate_end = builder.index(
+            '\n\n[ ! -e "$NEW_ROOT" ]', gate_start
+        )
+        gate = builder[gate_start:gate_end]
+        self.assertIn('"$QMI_PDC_WIRE_TEST"', gate)
+        self.assertIn(
+            'grep -Fqx \'qmi_pdc_wire_tests=PASS\'', gate
+        )
+        manifest_start = builder.index(
+            'sha256sum \\\n', builder.index('rung17-build-identity.txt')
+        )
+        manifest_end = builder.index(
+            '\nif [ -n "$RUNG17B_PUBLIC_TEST_DIAL" ]', manifest_start
+        )
+        self.assertIn(
+            '    "$QMI_PDC_WIRE_TEST" \\\n',
+            builder[manifest_start:manifest_end],
+        )
+
+        compiler = shutil.which("cc")
+        self.assertIsNotNone(compiler)
+        with tempfile.TemporaryDirectory() as directory:
+            executable = Path(directory) / "test-qmi-pdc-wire"
+            compile_result = subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-O2",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-pedantic",
+                    str(QMI_PDC_WIRE_TEST),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
+            run_result = subprocess.run(
+                [str(executable)],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stderr)
+            self.assertEqual(run_result.stdout, "qmi_pdc_wire_tests=PASS\n")
+
     def test_source_has_structural_no_dial_barriers(self) -> None:
         source = QMI.read_text(encoding="utf-8")
         start = source.index("static int run_public_test_call(")
@@ -65,6 +129,171 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertLess(diagnostic_result, generic_result)
         self.assertIn("dial_authorization_status != 1", source[diagnostic_result:generic_result])
         self.assertIn("voice_call != 1", source[diagnostic_result:generic_result])
+
+    def test_targetless_pdc_qms_diagnostic_split_blocks_only_call_credit(
+        self,
+    ) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        wire = QMI_WDS_WIRE.read_text(encoding="utf-8")
+        builder = BUILDER.read_text(encoding="utf-8")
+
+        self.assertIn(
+            "struct expose_qmi_wds_pdc_qms_contract {\n"
+            "    int bootstrap_result;\n"
+            "    int call_target_admission_result;\n"
+            "};",
+            wire,
+        )
+        self.assertIn(
+            "expose_qmi_wds_pdc_qms_contract_result(int bootstrap_result,",
+            wire,
+        )
+        self.assertIn("expose_qmi_wds_pdc_qms_bootstrap_ok(", wire)
+        self.assertIn("expose_qmi_wds_pdc_qms_call_admitted(", wire)
+
+        bootstrap_start = source.index(
+            "static struct expose_qmi_wds_pdc_qms_contract "
+            "bootstrap_pdc_qms("
+        )
+        bootstrap_end = source.index(
+            "\n}\n\n#ifndef EXPOSE_RUNG17B_CALL_ENABLED", bootstrap_start
+        )
+        bootstrap = source[bootstrap_start:bootstrap_end]
+        targetless_start = bootstrap.index(
+            "#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL"
+        )
+        targetless_end = bootstrap.index("#endif", targetless_start)
+        targetless = bootstrap[targetless_start:targetless_end]
+        self.assertIn(
+            'puts("pdc_qms result=target_selector_unset '
+            'call_admission=blocked");',
+            targetless,
+        )
+        self.assertNotIn("bootstrap_result =", targetless)
+        self.assertNotIn("target_selector_result =", targetless)
+        self.assertIn(
+            "return expose_qmi_wds_pdc_qms_contract_result(bootstrap_result,",
+            bootstrap,
+        )
+
+        main = source[source.index("int main(void)") :]
+        assignment = main.index(
+            "pdc_qms_contract = bootstrap_pdc_qms(&pdc_qms_control);"
+        )
+        bootstrap_projection = main.index(
+            "pdc_qms_init = pdc_qms_contract.bootstrap_result;", assignment
+        )
+        call_projection = main.index(
+            "pdc_qms_call_admission =\n"
+            "        expose_qmi_wds_pdc_qms_call_admitted(&pdc_qms_contract) "
+            "? 0 : 1;",
+            bootstrap_projection,
+        )
+        self.assertLess(assignment, bootstrap_projection)
+        self.assertLess(bootstrap_projection, call_projection)
+        gate_start = main.index("voice_prerequisites_ok =", call_projection)
+        gate_end = main.index('printf("voice_dial_gate ', gate_start)
+        gate = main[gate_start:gate_end]
+        self.assertIn(
+            "pdc_qms_init == 0 && pdc_qms_call_admission == 0", gate
+        )
+        fixed_start = main.index("final_observation_contract =", gate_end)
+        fixed_end = main.index(
+            "imsa_status = run_imsa_fixed_final_observation", fixed_start
+        )
+        fixed = main[fixed_start:fixed_end]
+        self.assertIn(
+            ".bootstrap_pdc_qms_ok =\n"
+            "            expose_qmi_wds_pdc_qms_bootstrap_ok("
+            "&pdc_qms_contract)",
+            fixed,
+        )
+        self.assertNotIn("pdc_qms_call_admission", fixed)
+
+        diagnostic_start = builder.index(
+            'elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then'
+        )
+        diagnostic_end = builder.index(
+            '\nfi\n"$AARCH64_CC"', diagnostic_start
+        )
+        diagnostic_flags = builder[diagnostic_start:diagnostic_end]
+        self.assertIn(
+            '-DEXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"',
+            diagnostic_flags,
+        )
+        self.assertIn(
+            "-DEXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY=1",
+            diagnostic_flags,
+        )
+        self.assertNotIn("EXPOSE_RUNG17B_CALL_ENABLED", diagnostic_flags)
+        self.assertNotIn("EXPOSE_RUNG17B_PDC_TARGET_SELECTOR", diagnostic_flags)
+        self.assertIn(
+            "#define EXPOSE_RUNG17B_PDC_TARGET_SELECTOR (-1)", source
+        )
+
+        compiler = shutil.which("cc")
+        self.assertIsNotNone(compiler)
+        harness = r"""
+#include <stdio.h>
+#include "expose-qmi-wds-wire.h"
+
+int main(void) {
+    struct expose_qmi_wds_pdc_qms_contract targetless =
+        expose_qmi_wds_pdc_qms_contract_result(0, -1, 0);
+    struct expose_qmi_wds_pdc_qms_contract admitted =
+        expose_qmi_wds_pdc_qms_contract_result(0, 2, 0);
+    struct expose_qmi_wds_pdc_qms_contract target_failed =
+        expose_qmi_wds_pdc_qms_contract_result(0, 2, 1);
+    struct expose_qmi_wds_pdc_qms_contract bootstrap_failed =
+        expose_qmi_wds_pdc_qms_contract_result(1, 2, 0);
+
+    if (!expose_qmi_wds_pdc_qms_bootstrap_ok(&targetless)) return 1;
+    if (expose_qmi_wds_pdc_qms_call_admitted(&targetless)) return 2;
+    if (!expose_qmi_wds_pdc_qms_bootstrap_ok(&admitted)) return 3;
+    if (!expose_qmi_wds_pdc_qms_call_admitted(&admitted)) return 4;
+    if (!expose_qmi_wds_pdc_qms_bootstrap_ok(&target_failed)) return 5;
+    if (expose_qmi_wds_pdc_qms_call_admitted(&target_failed)) return 6;
+    if (expose_qmi_wds_pdc_qms_bootstrap_ok(&bootstrap_failed)) return 7;
+    if (expose_qmi_wds_pdc_qms_call_admitted(&bootstrap_failed)) return 8;
+    puts("pdc-qms-split-ok");
+    return 0;
+}
+""".strip()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            harness_path = root / "test-pdc-qms-split.c"
+            executable = root / "test-pdc-qms-split"
+            harness_path.write_text(harness + "\n", encoding="utf-8")
+            compile_result = subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-O2",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-pedantic",
+                    "-I",
+                    str(QMI.parent),
+                    str(harness_path),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
+            run_result = subprocess.run(
+                [str(executable)],
+                cwd=REPO,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stderr)
+            self.assertEqual(run_result.stdout, "pdc-qms-split-ok\n")
 
     def test_qmi_joins_syshealth_writer_before_terminal_record(self) -> None:
         source = QMI.read_text(encoding="utf-8")
@@ -802,23 +1031,25 @@ int main(void) {
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v10", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v11", text)
         for contract in (
             '"cellular_ui_publication": "disabled-diagnostic"',
             '"imsa_pre_window_contract": "60-valid-present-max0-v1"',
             '"ims_final_observation_prerequisite_classifier": "first-failing-v1"',
-            '"runner_child_status_contract": "dual-status-v1"',
+            '"pdc_qms_contract": "bootstrap-vs-call-admission-v1"',
+            '"runner_child_status_contract": "closed-reducer-primary-v2"',
             '"cellular_ui_publication=disabled-diagnostic"',
             '"imsa_pre_window_contract=60-valid-present-max0-v1"',
             '"ims_final_observation_prerequisite_classifier=first-failing-v1"',
-            '"runner_child_status_contract=dual-status-v1"',
+            '"pdc_qms_contract=bootstrap-vs-call-admission-v1"',
+            '"runner_child_status_contract=closed-reducer-primary-v2"',
         ):
             self.assertIn(contract, text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
         self.assertIn(
-            "schema=nclear-rung17b-ims-diagnostic-failure-v3", text
+            "schema=nclear-rung17b-ims-diagnostic-failure-v4", text
         )
         self.assertIn('f"primary_exit_status={primary_status}"', text)
         self.assertIn('f"final_exit_status={final_status}"', text)
@@ -1106,7 +1337,7 @@ int main(void) {
                     encoding="ascii"
                 )
                 self.assertIn(
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v3\n",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v4\n",
                     receipt,
                 )
                 self.assertIn("primary_exit_status=7\n", receipt)
@@ -1151,7 +1382,9 @@ int main(void) {
         )
         for acm_status, outcome in (
             ("0", "reducer-closed"),
-            ("141", "reducer-closed-acm-sigpipe"),
+            ("13", "reducer-closed-acm-auxiliary-failure"),
+            ("141", "reducer-closed-acm-auxiliary-failure"),
+            ("255", "reducer-closed-acm-auxiliary-failure"),
         ):
             with self.subTest(outcome=outcome):
                 result, evidence = invoke(
@@ -1187,7 +1420,7 @@ int main(void) {
                 "0", "1", "invalid", "reducer-unclosed",
                 overlong_closed_status, b"",
             ),
-            ("1", "1", "closed", "dual-failed", closed_status, b""),
+            ("1", "2", "closed", "dual-failed", closed_status, b""),
             ("143", "1", "closed", "cleanup-terminated", closed_status, b""),
         )
         for (
@@ -1231,9 +1464,20 @@ int main(void) {
 
         invalid_child_states = (
             ("141", "1", "closed", "reducer-closed", closed_status, b""),
-            ("1", "1", "closed", "reducer-closed-acm-sigpipe", closed_status, b""),
-            ("141", "1", "closed", "reducer-closed-acm-sigpipe", closed_status, b"partial"),
-            ("141", "1", "closed", "reducer-closed-acm-sigpipe", b"raw/path\n", b""),
+            (
+                "0", "1", "closed",
+                "reducer-closed-acm-auxiliary-failure", closed_status, b"",
+            ),
+            ("13", "1", "closed", "dual-failed", closed_status, b""),
+            (
+                "141", "1", "closed",
+                "reducer-closed-acm-auxiliary-failure",
+                closed_status, b"partial",
+            ),
+            (
+                "141", "1", "closed",
+                "reducer-closed-acm-auxiliary-failure", b"raw/path\n", b"",
+            ),
             ("1", "1", "invalid", "dual-failed", closed_status, b""),
             ("1", "1", "empty", "dual-failed", closed_status, b""),
             ("256", "1", "closed", "dual-failed", closed_status, b""),
@@ -1961,12 +2205,16 @@ cleanup
         matrix = (
             (0, 0, "empty", "joined-clean"),
             (0, 1, "closed", "reducer-closed"),
-            (141, 1, "closed", "reducer-closed-acm-sigpipe"),
+            (13, 1, "closed", "reducer-closed-acm-auxiliary-failure"),
+            (141, 1, "closed", "reducer-closed-acm-auxiliary-failure"),
+            (255, 1, "closed", "reducer-closed-acm-auxiliary-failure"),
             (0, 1, "empty", "reducer-unclosed"),
             (0, 2, "closed", "reducer-unclosed"),
+            (13, 0, "empty", "acm-failed"),
             (1, 0, "empty", "acm-failed"),
             (141, 0, "empty", "acm-failed"),
-            (1, 1, "closed", "dual-failed"),
+            (255, 0, "empty", "acm-failed"),
+            (1, 2, "closed", "dual-failed"),
             (141, 1, "invalid", "dual-failed"),
             (141, 2, "closed", "dual-failed"),
             (1, 0, "closed", "dual-failed"),
@@ -1991,6 +2239,8 @@ cleanup
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, expected + "\n")
 
+        self.assertNotIn("sigpipe", text.lower())
+
         for arguments in (
             (-1, 1, "closed"),
             (256, 1, "closed"),
@@ -2013,6 +2263,57 @@ cleanup
                     stderr=subprocess.PIPE,
                 )
                 self.assertNotEqual(result.returncode, 0)
+
+    def test_runner_and_failure_receipt_child_classifiers_match(self) -> None:
+        text = RUNNER.read_text(encoding="utf-8")
+        shell_start = text.index("arbitrate_child_statuses() {")
+        shell_end = text.index("\n}\n\nsummary_value()", shell_start) + 2
+        shell_classifier = text[shell_start:shell_end]
+        publisher_start = text.index("persist_failure_receipt() {")
+        python_start = text.index(
+            "def classify_child_outcome(", publisher_start
+        )
+        python_end = text.index("\ndef fields(", python_start)
+        namespace: dict[str, object] = {}
+        exec(text[python_start:python_end], namespace)
+        publisher_classifier = namespace["classify_child_outcome"]
+        self.assertTrue(callable(publisher_classifier))
+
+        result = subprocess.run(
+            [
+                "bash",
+                "-c",
+                f"{shell_classifier}\n"
+                "for acm_status in {0..255}; do\n"
+                "  for reducer_status in 0 1 2; do\n"
+                "    for validation in empty closed invalid; do\n"
+                "      printf '%s:%s:%s=' \"$acm_status\" "
+                "\"$reducer_status\" \"$validation\"\n"
+                "      arbitrate_child_statuses \"$acm_status\" "
+                "\"$reducer_status\" \"$validation\"\n"
+                "    done\n"
+                "  done\n"
+                "done\n",
+            ],
+            cwd=REPO,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        joined_clean = []
+        for line in result.stdout.splitlines():
+            inputs, shell_outcome = line.split("=", 1)
+            acm_text, reducer_text, validation = inputs.split(":")
+            acm_status = int(acm_text)
+            reducer_status = int(reducer_text)
+            expected = publisher_classifier(
+                acm_status, reducer_status, validation
+            )
+            self.assertEqual(shell_outcome, expected, inputs)
+            if shell_outcome == "joined-clean":
+                joined_clean.append((acm_status, reducer_status, validation))
+        self.assertEqual(joined_clean, [(0, 0, "empty")])
 
     def test_runner_validates_only_stable_closed_reducer_status(self) -> None:
         text = RUNNER.read_text(encoding="utf-8")
@@ -2178,7 +2479,7 @@ cleanup
             "ims_final_observation_max_lateness_ms=100",
             "paired-imsa-16x3s",
             "quiet-wds-rx-16x3s",
-            "the v10 IMS diagnostic forbids an unadmitted QMI trace patch",
+            "the v11 IMS diagnostic forbids an unadmitted QMI trace patch",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",

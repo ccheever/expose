@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 sacrificial-DPMS-owner wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced to classified-prerequisite v10)
+**Revised:** 2026-08-19 (risk-retirement rungs added; rung 10 sacrificial-DPMS-owner wake candidate staged; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminator completed; fixed final-window IMSA A/B advanced to split PDC/bootstrap admission v11)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -1988,6 +1988,86 @@ no QMI request, receive checkpoint, transaction, sleep, or fixed-window arm;
 therefore a fresh matched build is required, but the causal paired-versus-quiet
 question remains unchanged. Only a newly admitted paired control with an
 interpretable prefix may authorize the corresponding quiet arm.
+
+Images 139 and 140 instantiated that schema-v10 pair from clean isolated
+commit `3c9e76379931173f8401c14caec014be34a34e7b`. Image 139 is the paired
+control, with boot SHA-256
+`6d16b9a06b3256b0c5736c8221764df243e726b2646672139f1961be917eee79`,
+build-identity SHA-256
+`36d35b32a06cecb74a3a4b3e0028cceae87d2c580318e29ee3868810978399ac`,
+and canonical admission digest
+`d0b71364d311b2c0b0e5b6836c128a75bd0d9f11a8fca5afd18b32d9e3964e1a`.
+Image 140 is the quiet arm, with boot SHA-256
+`d53226b62b7adfd32a476cbee89ca38df587f92f3b8259c185bf1fa7a3ea6988`,
+build-identity SHA-256
+`0c9e87735e93b2f73941917074e88f8cb6618aa873b43541bd2569b022a326bd`,
+and canonical admission digest
+`ad92c6cad5bde31630639000c44b039324683f6b17d7cedd2fca583a3fc753e7`.
+
+The Image-139 run capsule is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-139-paired-imsa-16x3s/runs/20260819T104750Z.nclear-ims.bzfWqc`.
+Its `launch-receipt.txt` SHA-256 is
+`9f15fbc86958ac10d292d3dcd06dc44bcd8af1a5e390b0c04ea0539845f46c64`,
+its closed `reducer-status.txt` SHA-256 is
+`52f94baf9287c6f12dbb4347bfd89b42c966ea166436cc66b19e357ec52db633`,
+its `failure-result.txt` SHA-256 is
+`ac9d62386860240fe0971ec8f08e106c87ca3c48fd6285a5b89579115822d981`,
+and the durable `LATEST_FAILURE` pointer SHA-256 is
+`9f36bbee29eca71cc3e12182daf97d74dd32b2b85e07447bb893618390581b53`.
+The receipt records `primary_exit_status=1`, `final_exit_status=1`,
+`acm_exit_status=13`, `reducer_exit_status=1`,
+`reducer_status_validation=closed`, and `child_outcome=dual-failed`, then
+requires restoration and proves `stock_state=restored-and-proved`.
+
+The closed reducer result is
+`code=imsa_final_observation_invalid strategy=paired-imsa-16x3s slot=-1
+boundary=entry reason=prerequisite failed_check=bootstrap-init-pdc-qms
+final_window_status=1 slots_completed=0 wds_drains=0
+imsa_registration_requests=0 imsa_voice_requests=0
+ims_wds_next_transaction=8 final_age_3s_bucket=absent`. This is zero arm
+entry: no paired-arm final request or fixed-window WDS drain occurred, so it
+is neither a paired result nor evidence about the polling-vs-quiet question.
+The targetless diagnostic defined the public-test compilation path in order
+to include the read-only IMS bootstrap, but deliberately supplied no
+call-admission PDC target selector. The PDC/QMS helper then deterministically
+forced its combined return value to failure for the absent target, and that
+same value was reused as the common bootstrap prerequisite. The classifier
+therefore exposed a bootstrap/call-admission conflation common to both arms;
+it did not prove that read-only PDC discovery itself failed or succeeded,
+identify an active configuration, or authorize a call.
+
+Admission v11 continues to admit only
+`ims-owner-passive-connected-sole-post-dfs-settings-read-only` and the paired
+and quiet strategies, while separating the two meanings under
+`pdc_qms_contract=bootstrap-vs-call-admission-v1`. After the same unchanged
+read-only PDC request schedule, the producer retains two orthogonal statuses.
+The bootstrap result covers opening the control, registering for events, and
+producer-internal selector-request construction integrity; it alone feeds the
+fixed-window `bootstrap_pdc_qms_ok` prerequisite. Call-target admission
+succeeds only when the compiled selector is 0 through 2 and that required
+selector's selected-config and config-info validation succeeds. Dial
+admission requires both statuses, so selector `-1` in the targetless no-dial
+diagnostic no longer masquerades as a bootstrap failure but still forces
+`voice_prerequisites_ok=0`. Informational results for non-target selectors do
+not establish target identity, and no PDC request byte, order, or client
+lifetime changes. Admission v11 also binds
+`runner_child_status_contract=closed-reducer-primary-v2`: when reducer-status
+validation is closed and the reducer has its exact failure exit 1, that
+decision is the primary child failure. ACM exit 0 remains a reducer-closed
+failure; any simultaneous nonzero ACM status is retained as auxiliary failure
+evidence, not a competing primary diagnosis or success. The old v10 capsules
+remain self-verifiable only with their embedded v10 admission tools; the v11
+CLI rejects v10 and cannot cross-admit one into a new run.
+
+Image 140 remains quarantined and unrun because its common source contains the
+same deterministic pre-arm gate. Running it could add no arm comparison.
+Separating the PDC/QMS outcomes and changing the host attribution contract
+changes embedded and admitted artifacts, so neither Image 139 nor Image 140
+may be reused in the experiment. A fresh schema-v11 matched pair is required,
+and its newly admitted paired control must first produce an interpretable arm
+result before the corresponding quiet image can be authorized. This repair
+does not itself establish IMS registration, bearer continuity, PDC identity,
+or any phone-call credit.
 
 Common cause instrumentation advances to `closed-v2-cm`. It preserves the v1
 presence and coarse type classes, and conservatively classifies public CM

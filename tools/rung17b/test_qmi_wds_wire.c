@@ -948,6 +948,7 @@ static int test_final_observation_prerequisite_contract(void) {
 #undef FINAL_CASE
     };
     struct expose_qmi_wds_final_observation_contract contract = { 0 };
+    struct expose_qmi_wds_pdc_qms_contract pdc_qms_contract;
     size_t index;
 
     CHECK(expose_qmi_wds_final_observation_first_failed_check(NULL) ==
@@ -965,6 +966,39 @@ static int test_final_observation_prerequisite_contract(void) {
             1u;
     CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
         EXPOSE_QMI_WDS_FINAL_CHECK_NONE);
+
+    /* A targetless diagnostic consumes only successful read-only bootstrap
+     * evidence, so it does not synthesize bootstrap-init-pdc-qms.  The same
+     * absent selector remains fail-closed at a call-enabled admission gate. */
+    pdc_qms_contract = expose_qmi_wds_pdc_qms_contract_result(0, -1, 1);
+    contract.bootstrap_pdc_qms_ok =
+        expose_qmi_wds_pdc_qms_bootstrap_ok(&pdc_qms_contract);
+    CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
+        EXPOSE_QMI_WDS_FINAL_CHECK_NONE);
+    CHECK(!expose_qmi_wds_pdc_qms_call_admitted(&pdc_qms_contract));
+
+    /* A real bootstrap failure still names the existing PDC/QMS prerequisite
+     * even if its configured call-target selector was otherwise admitted. */
+    pdc_qms_contract = expose_qmi_wds_pdc_qms_contract_result(1, 1, 0);
+    contract.bootstrap_pdc_qms_ok =
+        expose_qmi_wds_pdc_qms_bootstrap_ok(&pdc_qms_contract);
+    CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
+        EXPOSE_QMI_WDS_FINAL_CHECK_BOOTSTRAP_PDC_QMS);
+    CHECK(!expose_qmi_wds_pdc_qms_call_admitted(&pdc_qms_contract));
+
+    /* Conversely, a failed required selector blocks the call but does not
+     * rewrite a successful read-only bootstrap as a bootstrap failure. */
+    pdc_qms_contract = expose_qmi_wds_pdc_qms_contract_result(0, 1, 1);
+    contract.bootstrap_pdc_qms_ok =
+        expose_qmi_wds_pdc_qms_bootstrap_ok(&pdc_qms_contract);
+    CHECK(expose_qmi_wds_final_observation_first_failed_check(&contract) ==
+        EXPOSE_QMI_WDS_FINAL_CHECK_NONE);
+    CHECK(!expose_qmi_wds_pdc_qms_call_admitted(&pdc_qms_contract));
+    pdc_qms_contract = expose_qmi_wds_pdc_qms_contract_result(0, 1, 0);
+    CHECK(expose_qmi_wds_pdc_qms_call_admitted(&pdc_qms_contract));
+    CHECK(!expose_qmi_wds_pdc_qms_bootstrap_ok(NULL));
+    CHECK(!expose_qmi_wds_pdc_qms_call_admitted(NULL));
+
     for (index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
         unsigned int *field = (unsigned int *)
             ((unsigned char *)&contract + cases[index].offset);

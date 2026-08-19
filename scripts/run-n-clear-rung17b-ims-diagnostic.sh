@@ -39,7 +39,7 @@ ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
 EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-passive-connected-sole-post-dfs-settings-read-only}"
-# @ref LLP 0157#17b-phone-call — v10 binds the one final-window wire delta and
+# @ref LLP 0157#17b-phone-call — v11 binds the one final-window wire delta and
 # its prerequisite/child-status evidence contracts in every admission,
 # launch/failure receipt, reducer invocation, and result.
 EXPECTED_STRATEGY="${EXPECTED_STRATEGY:-}"
@@ -369,8 +369,8 @@ STRATEGIES = {"paired-imsa-16x3s", "quiet-wds-rx-16x3s"}
 REDUCER_STATUS_VALIDATIONS = {"not-checked", "empty", "closed", "invalid"}
 CHILD_OUTCOMES = {
     "not-started", "cleanup-terminated", "joined-clean", "acm-failed",
-    "reducer-closed", "reducer-closed-acm-sigpipe", "reducer-unclosed",
-    "dual-failed",
+    "reducer-closed", "reducer-closed-acm-auxiliary-failure",
+    "reducer-unclosed", "dual-failed",
 }
 CLOSED_REDUCER_STATUS = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
@@ -384,12 +384,13 @@ def child_status_value(value):
     return None if value == "absent" else int(value)
 
 def classify_child_outcome(acm_status, reducer_status, validation):
+    if reducer_status == 1 and validation == "closed":
+        return (
+            "reducer-closed" if acm_status == 0
+            else "reducer-closed-acm-auxiliary-failure"
+        )
     if acm_status == 0 and reducer_status == 0 and validation == "empty":
         return "joined-clean"
-    if acm_status == 0 and reducer_status == 1 and validation == "closed":
-        return "reducer-closed"
-    if acm_status == 141 and reducer_status == 1 and validation == "closed":
-        return "reducer-closed-acm-sigpipe"
     if acm_status == 0:
         return "reducer-unclosed"
     if reducer_status == 0 and validation == "empty":
@@ -675,19 +676,19 @@ try:
                 ):
                     fail()
                 if child_outcome in {
-                    "reducer-closed", "reducer-closed-acm-sigpipe"
+                    "reducer-closed",
+                    "reducer-closed-acm-auxiliary-failure",
                 }:
-                    expected_acm = (
-                        "141"
-                        if child_outcome == "reducer-closed-acm-sigpipe"
-                        else "0"
-                    )
-                    if (acm_exit_status != expected_acm
+                    if ((child_outcome == "reducer-closed"
+                         and acm_exit_status != "0")
+                            or (child_outcome ==
+                                "reducer-closed-acm-auxiliary-failure"
+                                and acm_exit_status == "0")
                             or reducer_exit_status != "1"
                             or reducer_status_validation != "closed"):
                         fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v3",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v4",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
@@ -958,7 +959,7 @@ try:
     if canonical != raw or set(document) != {
             "experiment", "files", "safety", "schema", "strategy"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v10":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v11":
         fail()
     if (experiment !=
             "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
@@ -1011,7 +1012,8 @@ try:
         "ims_wds_bearer_age_bucket_cap": "24plus",
         "ims_wds_final_age_bucket_ms": 3000,
         "ims_wds_final_age_bucket_cap": "16plus",
-        "runner_child_status_contract": "dual-status-v1",
+        "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
+        "runner_child_status_contract": "closed-reducer-primary-v2",
         "target_credit": "none",
         "wds_policy_settings_request_count": 0,
     }:
@@ -1202,8 +1204,9 @@ print(result)
 PY
 }
 
-# @ref LLP 0157#17b-phone-call — a closed reducer failure may explain only
-# the FIFO writer's exact SIGPIPE; every other capture failure stays fatal.
+# @ref LLP 0157#17b-phone-call — a validated closed reducer record is the
+# primary failure for every auxiliary ACM status.  A numeric shell status alone
+# cannot prove whether ACM received a signal or deliberately returned that code.
 arbitrate_child_statuses() {
     local acm_status="$1" reducer_status="$2" validation="$3"
 
@@ -1213,9 +1216,9 @@ arbitrate_child_statuses() {
         [ "$reducer_status" -le 255 ] || return 1
     case "$validation" in empty|closed|invalid) ;; *) return 1 ;; esac
     case "$acm_status:$reducer_status:$validation" in
-        0:0:empty) printf 'joined-clean\n' ;;
         0:1:closed) printf 'reducer-closed\n' ;;
-        141:1:closed) printf 'reducer-closed-acm-sigpipe\n' ;;
+        *:1:closed) printf 'reducer-closed-acm-auxiliary-failure\n' ;;
+        0:0:empty) printf 'joined-clean\n' ;;
         0:*) printf 'reducer-unclosed\n' ;;
         *:0:empty) printf 'acm-failed\n' ;;
         *) printf 'dual-failed\n' ;;
@@ -1400,7 +1403,8 @@ for identity_contract in \
         "ims_final_observation_prerequisite_classifier=first-failing-v1" \
         "imsa_pre_window_contract=60-valid-present-max0-v1" \
         "cellular_ui_publication=disabled-diagnostic" \
-        "runner_child_status_contract=dual-status-v1"; do
+        "pdc_qms_contract=bootstrap-vs-call-admission-v1" \
+        "runner_child_status_contract=closed-reducer-primary-v2"; do
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
         die "build identity does not match the closed diagnostic contract"
 done
@@ -1566,7 +1570,7 @@ CHILD_OUTCOME="$(arbitrate_child_statuses "$ACM_EXIT_STATUS" \
     die "child status arbitration failed"
 case "$CHILD_OUTCOME" in
     joined-clean) ;;
-    reducer-closed|reducer-closed-acm-sigpipe)
+    reducer-closed|reducer-closed-acm-auxiliary-failure)
         die "privacy-filtered reducer reported a closed failure code"
         ;;
     acm-failed) die "pinned ACM producer failed" ;;

@@ -1954,17 +1954,20 @@ finish:
     return result;
 }
 
-static int bootstrap_pdc_qms(struct qmi_client *control) {
+static struct expose_qmi_wds_pdc_qms_contract bootstrap_pdc_qms(
+        struct qmi_client *control) {
     static const uint8_t register_events[] = {
         0x10, 0x01, 0x00, 0x01,
         0x11, 0x01, 0x00, 0x01,
     };
     uint32_t selector;
-    int result = 0;
+    int bootstrap_result = 0;
+    int target_selector_result = 1;
 
     if (client_open(control, 36) != 0) {
         printf("pdc_qms lookup_failed errno=%d\n", errno);
-        return -1;
+        return expose_qmi_wds_pdc_qms_contract_result(-1,
+            EXPOSE_RUNG17B_PDC_TARGET_SELECTOR, target_selector_result);
     }
     // The expanded serial-pinned stock trace places this complete, read-only
     // QMS selected-config discovery before Voice, NAS, and the first DMS
@@ -1975,22 +1978,24 @@ static int bootstrap_pdc_qms(struct qmi_client *control) {
     // contract exactly while keeping installed modem configuration read-only.
     if (pdc_qms_exchange(control, "register-events", 0x0020,
             register_events, sizeof(register_events), 0, NULL, 0, NULL) != 0)
-        result = 1;
+        bootstrap_result = 1;
     for (selector = 0; selector <= 2; selector++) {
         int target_required =
             EXPOSE_RUNG17B_PDC_TARGET_SELECTOR == (int)selector;
+        int selector_result;
 
-        if (bootstrap_pdc_qms_selector(selector,
-                target_required) != 0)
-            result = 1;
+        selector_result = bootstrap_pdc_qms_selector(selector,
+            target_required);
+        if (selector_result < 0) bootstrap_result = 1;
+        if (target_required) target_selector_result = selector_result;
     }
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
     if (EXPOSE_RUNG17B_PDC_TARGET_SELECTOR < 0) {
         puts("pdc_qms result=target_selector_unset call_admission=blocked");
-        result = 1;
     }
 #endif
-    return result;
+    return expose_qmi_wds_pdc_qms_contract_result(bootstrap_result,
+        EXPOSE_RUNG17B_PDC_TARGET_SELECTOR, target_selector_result);
 }
 
 #ifndef EXPOSE_RUNG17B_CALL_ENABLED
@@ -8721,6 +8726,7 @@ int main(void) {
     struct qmi_client uim_primary = { .fd = -1 };
     int pdc_primary_init;
     int pdc_secondary_init;
+    struct expose_qmi_wds_pdc_qms_contract pdc_qms_contract;
     int pdc_qms_init;
     int time_sync;
     int voice_global_init;
@@ -8745,6 +8751,7 @@ int main(void) {
     int imsa_pre_sockets;
     int dfs_socket_prepare;
     int dfs_sockets;
+    int pdc_qms_call_admission;
     struct imsa_pre_window_stats imsa_pre_stats = { 0 };
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
     int pre_socket_continuity_result = 1;
@@ -8840,7 +8847,12 @@ int main(void) {
     time_sync = bootstrap_time(&time_client);
     pdc_primary_init = bootstrap_pdc(&pdc_primary, "pdc-primary");
     pdc_secondary_init = bootstrap_pdc(&pdc_secondary, "pdc-secondary");
-    pdc_qms_init = bootstrap_pdc_qms(&pdc_qms_control);
+    pdc_qms_contract = bootstrap_pdc_qms(&pdc_qms_control);
+    pdc_qms_init = pdc_qms_contract.bootstrap_result;
+#ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
+    pdc_qms_call_admission =
+        expose_qmi_wds_pdc_qms_call_admitted(&pdc_qms_contract) ? 0 : 1;
+#endif
     // Stock binds subscription 1 before subscription 0 on two retained Voice
     // clients, then initializes both before its secondary NAS bind is accepted.
     // Native 066 proved that reversing those otherwise identical Voice binds
@@ -9058,7 +9070,8 @@ int main(void) {
     voice_prerequisites_ok =
         syshealth == 0 && time_sync == 0 &&
         pdc_primary_init == 0 && pdc_secondary_init == 0 &&
-        pdc_qms_init == 0 && voice_global_init == 0 &&
+        pdc_qms_init == 0 && pdc_qms_call_admission == 0 &&
+        voice_global_init == 0 &&
         voice_primary_init == 0 && voice_secondary_init == 0 &&
         imss_primary_init == 0 && imss_secondary_init == 0 &&
         imss_rebind == 0 && imsa_init == 0 && dfs_watch == 0 &&
@@ -9092,7 +9105,8 @@ int main(void) {
         .bootstrap_time_sync_ok = time_sync == 0,
         .bootstrap_pdc_primary_ok = pdc_primary_init == 0,
         .bootstrap_pdc_secondary_ok = pdc_secondary_init == 0,
-        .bootstrap_pdc_qms_ok = pdc_qms_init == 0,
+        .bootstrap_pdc_qms_ok =
+            expose_qmi_wds_pdc_qms_bootstrap_ok(&pdc_qms_contract),
         .bootstrap_voice_global_ok = voice_global_init == 0,
         .bootstrap_voice_secondary_ok = voice_secondary_init == 0,
         .bootstrap_voice_primary_ok = voice_primary_init == 0,

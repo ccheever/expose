@@ -332,7 +332,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "first-failing-v1",
                 "ims_final_observation_window_ms": 48000,
                 "ims_final_observation_wds_drain_count": 33,
-                "runner_child_status_contract": "dual-status-v1",
+                "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
+                "runner_child_status_contract": "closed-reducer-primary-v2",
                 "wds_policy_settings_request_count": 0,
             }
             for key, value in expected.items():
@@ -349,6 +350,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 ("ims_wds_final_age_bucket_ms", 1000),
                 ("ims_final_observation_wds_drain_count", 32),
                 ("ims_final_observation_prerequisite_classifier", "generic"),
+                ("pdc_qms_contract", "call-admission-required-for-bootstrap"),
                 ("runner_child_status_contract", "acm-first"),
                 ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
             ):
@@ -375,6 +377,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             ("ims_wds_final_age_bucket_ms", "1000"),
             ("ims_final_observation_wds_drain_count", "32"),
             ("ims_final_observation_prerequisite_classifier", "generic"),
+            ("pdc_qms_contract", "call-admission-required-for-bootstrap"),
             ("runner_child_status_contract", "acm-first"),
             ("ims_final_observation_strategy", "quiet-wds-rx-16x3s"),
         ):
@@ -396,6 +399,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     )
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
+
+    def test_v10_admission_is_rejected_by_v11_tool(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary))
+            admission.create(arguments)
+            path = Path(arguments.output)
+            document = json.loads(path.read_bytes())
+            document["schema"] = "nclear-rung17b-ims-diagnostic-admission-v10"
+            path.write_bytes(admission._canonical(document))
+            arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.assertRaises(admission.AdmissionError):
+                admission.verify(arguments)
 
     def test_noncanonical_or_extra_admission_field_fails(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

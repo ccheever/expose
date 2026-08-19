@@ -103,6 +103,7 @@ STAGE0_VALIDATE="$REPO_ROOT/tools/stage0-check/validate.py"
 STAGE0_CDISPATCH="$REPO_ROOT/tools/stage0-check/cdispatch.py"
 STAGE0_GEN_REGISTRY="$REPO_ROOT/tools/stage0-check/gen_registry.py"
 STAGE0_LIFECYCLE_TEST="$REPO_ROOT/tools/rung17b/test_stage0_child_lifecycle.c"
+QMI_PDC_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_pdc_wire.c"
 QMI_WDS_WIRE_TEST="$REPO_ROOT/tools/rung17b/test_qmi_wds_wire.c"
 FETCH_SOURCE="$REPO_ROOT/src/phase0/nothing-builtin-init/payload/expose-rung13-fetch-input.c"
 EXACT_MODULE_MANIFEST="$REPO_ROOT/docs/d6-fleet/manifests/20260806-n-silver-2601281407-vendor_dlkm-modules-sha256.txt"
@@ -163,7 +164,7 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#17b-phone-call — admission v10 compares only the paired-IMSA
+# @ref LLP 0157#17b-phone-call — admission v11 compares only the paired-IMSA
 # window with its cadence-matched RX-only arm on one common sole-postDFS base.
 case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
     ""|paired-imsa-16x3s|quiet-wds-rx-16x3s) ;;
@@ -171,15 +172,15 @@ case "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" in
 esac
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v10 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v11 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v10 IMS diagnostic rejects historical schedule selectors"
+        die "the v11 IMS diagnostic rejects historical schedule selectors"
     [ -n "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-        die "the v10 IMS diagnostic requires a final-observation strategy"
+        die "the v11 IMS diagnostic requires a final-observation strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v10 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v11 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
         die "the final-observation strategy is valid only in IMS diagnostic mode"
@@ -281,6 +282,7 @@ require_file "$STAGE0_VALIDATE"
 require_file "$STAGE0_CDISPATCH"
 require_file "$STAGE0_GEN_REGISTRY"
 require_file "$STAGE0_LIFECYCLE_TEST"
+require_file "$QMI_PDC_WIRE_TEST"
 require_file "$QMI_WDS_WIRE_TEST"
 require_file "$FETCH_SOURCE"
 require_sha256 "$EXACT_HOST" "$EXACT_HOST_SHA256"
@@ -378,6 +380,19 @@ grep -Fqx 'stage0_child_lifecycle_tests=PASS' \
 grep -Fqx 'qmi_wds_wire_tests=PASS' \
     "$tmp_lifecycle_dir/qmi-wds-wire-result.txt" ||
     die "native QMI WDS wire gate did not pass exactly"
+
+# Exercise the exact read-only PDC/QMS request and completion grammar used by
+# the bootstrap-vs-call-admission split before creating an image.
+# @ref LLP 0157#17b-phone-call — targetless diagnostic bootstrap must not
+# weaken the selected-config and config-info wire validation it depends on.
+"$HOST_CC" -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+    -o "$tmp_lifecycle_dir/test-qmi-pdc-wire" \
+    "$QMI_PDC_WIRE_TEST"
+"$tmp_lifecycle_dir/test-qmi-pdc-wire" \
+    >"$tmp_lifecycle_dir/qmi-pdc-wire-result.txt"
+grep -Fqx 'qmi_pdc_wire_tests=PASS' \
+    "$tmp_lifecycle_dir/qmi-pdc-wire-result.txt" ||
+    die "native QMI PDC wire gate did not pass exactly"
 
 [ ! -e "$NEW_ROOT" ] || die "refusing to reuse integration root: $NEW_ROOT"
 [ ! -e "$OUTPUT_DIR" ] || die "refusing to reuse output directory: $OUTPUT_DIR"
@@ -645,7 +660,8 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "ims_wds_bearer_age_bucket_cap=24plus"
         echo "ims_wds_final_age_bucket_ms=3000"
         echo "ims_wds_final_age_bucket_cap=16plus"
-        echo "runner_child_status_contract=dual-status-v1"
+        echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
+        echo "runner_child_status_contract=closed-reducer-primary-v2"
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -752,6 +768,7 @@ sha256sum \
     "$STAGE0_CDISPATCH" \
     "$STAGE0_GEN_REGISTRY" \
     "$STAGE0_LIFECYCLE_TEST" \
+    "$QMI_PDC_WIRE_TEST" \
     "$QMI_WDS_WIRE_TEST" \
     "$TOOL_SOURCE" \
     "$SND_SPEAKER_CONTROLS" \
@@ -873,7 +890,8 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_wds_failure_recovery_window_ms: 3000,
         ims_wds_final_age_bucket_cap: "16plus",
         ims_wds_final_age_bucket_ms: 3000,
-        runner_child_status_contract: "dual-status-v1",
+        pdc_qms_contract: "bootstrap-vs-call-admission-v1",
+        runner_child_status_contract: "closed-reducer-primary-v2",
         target_credit: "none",
         wds_policy_settings_request_count: $policy_settings_count
     }' "$NEW_ROOT/expose-noncredit-image.json" \
