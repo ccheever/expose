@@ -866,10 +866,41 @@ inherited an unusable libc runtime state before it could acknowledge. Its
 `boot.img` SHA-256 is
 `03dcb053b3ab67d238a00fb2665a3d13e97c251f93e2a83b6a5acbb8dc410fcc`;
 native integration passes 24/24 and the local DRM adapter suite passes 17/17.
-It is staged at
-`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-309` on the
-Minisforum and waits for exact serial-pinned stock recovery before its first
-software-only run.
+Its software-only run at
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-309/runs/20260819T014939Z`
+again stopped after `helper-prepared` and the pre-DPMS marker, without readiness
+or a wake result before the watchdog. Its reboot did not return automatically;
+the owner restored exact stock and five follow-up probes passed.
+
+Candidate 310 replaces raw clone with a fresh `posix_spawn` plus exec image.
+Four explicitly inherited descriptors carry trigger, two-phase readiness,
+result, and the existing DRM file description; the helper reconstructs all
+pointer-bearing atomic storage after exec. The real-phone run at
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-310/runs/20260819T051234Z`
+proved startup acknowledgment, then stopped before retaining a parent-side
+trigger marker or later result. This rejects helper creation/initialization as
+the boundary and leaves the trigger-adjacent marker plus DPMS submit unproven.
+The runner and twenty additional rapid/delayed probes found no ADB, fastboot,
+or low-level `usb:3-2` after its reboot.
+
+Candidate 311 removed the marker write between trigger acknowledgment and
+DPMS-off. Every later marker bypasses both ACM and Rust's stdout mutex by
+writing directly to stage0's O_APPEND evidence file. Native integration passes
+24/24, the local DRM adapter suite passes 17/17, a native helper self-check
+proved both readiness phases and bounded result propagation, and static
+AArch64 construction passes. Its `boot.img` SHA-256 is
+`eca71f5e1c6915c4bd82b33c2f264d080b73c7f16865f8dd6b9dd12767f9b425`.
+Its software-only run at
+`/home/ccheever/n-silver-rung10-display-crtc-reactivate-isolated-311/runs/20260819T053943Z`
+proved exact stock preflight, Count: 0, exec-helper startup, and entry into
+DPMS-off, but retained no trigger, DPMS completion, or wake result before the
+600-second watchdog. The acknowledged reboot did not return stock ADB through
+the runner's complete window. This rejects the marker-placement and Rust stdout
+lock hypothesis; the next candidate must distinguish or replace the overlapping
+DPMS-off and retained-route wake submissions. Rung 10 still requires a clean
+software cycle plus exact stock postflight, followed
+by the owner's direct observation of the five-second off/on interval, unchanged
+Count: 0, and first post-wake Count: 1 with one short physical haptic click.
 
 #### 10b. Event wake from idle
 
@@ -1666,6 +1697,82 @@ fail without attempting the bogus drain. Another clean passive build and
 rooted admission are required before the discriminator is retried. This
 diagnostic change does not authorize registration or call credit, and the
 compile-time Voice Dial barrier remains mandatory.
+
+Image 134 is that replacement passive diagnostic from clean commit
+`945c91fc3765e02dae2468636581a1335a746835`. Its 100,663,296-byte boot image
+has SHA-256
+`b4faeabbd66f6b6c7d46b94de099ce0821dd35a91811bc42c83d37a973bebef0`;
+its canonical admission-v7 digest is
+`8251d7555769784c60c7a0ebf8a9508b18d76823cd1bb98300372ed32eeacb08`.
+Independent pre-run audits joined the clean source, deterministic root and
+actual newc archive, embedded kernel, fixed signing state, all admitted roles,
+the passive transaction schedule, and the compile-time no-dial barrier. The
+unattended attempt at `20260819T053029Z` crossed the new passive boundary
+successfully: it accepted strict CONNECTED credit on the retained IMS WDS
+owner, completed immediate Settings transaction 7, all five DFS policy steps,
+and post-DFS Settings transaction 8.
+
+The run then made sixty successful pre-socket IMSA observations and six
+complete final registration/voice pairs with zero query failures. Every
+registration maximum remained zero and no available-WWAN voice sample
+appeared. The clean after-voice drain for final attempt 5 was followed by a
+well-framed retained-owner DISCONNECTED indication at the before-registration
+boundary for attempt 6, so registration query 6 was not sent. The fixed
+three-second RX-only recovery window observed no later CONNECTED transition:
+`recovered=0`, `current_connected=0`, with all reconfiguration, wrong-family,
+malformed, and drain-error bits zero. The runner emitted no success summary,
+placed no call, and durably recorded `restore_required=true` and
+`stock_state=restored-and-proved` under the exact admitted stock-kernel digest.
+
+Image 134 supersedes Image 133 for the active/passive comparison. Images 132
+and 134 reach the same explicit attempt-6 DISCONNECTED boundary with the same
+closed progress despite Image 134 omitting the active packet-status request.
+That request is therefore not necessary for this recurring bearer loss. This
+does not prove the request irrelevant in general, identify the disconnect
+cause, establish a lease or inactivity timeout, or explain why IMSA had
+already remained zero for sixty seconds before the transition. Image 134 is a
+valid causal failure discriminator, not a registration result, and earns no
+call or rung-17b credit.
+
+The next stock-shaped no-dial schedule test moves the existing IMS-owner
+Settings/link operation instead of adding another copy. Both fresh arms use
+the strict passive CONNECTED boundary and identical RX-only continuity
+instrumentation. The control retains Image 134's immediate Settings
+transaction 7, AP-link configuration, and post-DFS Settings transaction 8.
+The variant performs no same-owner request between Start transaction 6 and
+the five-step DFS prefix, then issues the sole same-owner Current Settings
+request as transaction 7, configures the IMS link from that response, and
+begins IMSA observation. This is the smallest implementation of the retained
+stock transaction order. Moving AP-link configuration is an inseparable
+confound of that combined schedule: a positive result attributes causality
+only to the whole schedule/early-interrogation/link-timing change, while a
+complete negative rules out that observed schedule as sufficient.
+
+The repeated disconnect also makes the standardized optional WDS
+Packet-Service-Status cause fields worth retaining as common instrumentation,
+not as another arm difference. The observer may classify the public Call End
+Reason and Verbose Call End Reason into a closed vocabulary and retain only a
+bounded monotonic bearer-age class; it must reject malformed or duplicate
+fields and must never expose raw TLVs, numeric reason codes, addresses, bearer
+IDs, or subscriber data. Those RX-only fields can distinguish an inactivity
+expiry from network, policy, radio, or local termination without changing any
+QMI transaction. They remain explanatory failure evidence and cannot turn a
+continuity loss into registration credit.
+
+The admitted projection is `closed-v1`. It records `cause_shape` as
+`none|basic|verbose|both`; maps the basic reason only to
+`client-end|network-end|regular-deactivation|filter-tft|other`; maps the
+verbose type only to `mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other`; and maps the
+verbose reason only to
+`pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|other`.
+Missing fields are `absent`, and every unlisted public value is `other` rather
+than an inferred cause. The bearer-age field is the elapsed monotonic time
+between the first strict CONNECTED credit and consumption of the first
+non-CONNECTED indication, rounded down into five-second buckets `0` through
+`23` and capped at `24plus`. It is host-observation age, not a modem emission
+timestamp or proof of a lease duration. The TLV shapes and public enum values
+come from libqmi's WDS service schema and WDS enum definitions; those sources
+remain semantic references rather than runtime dependencies.
 
 While the exact native call remains in conversation, the device emits a
 fresh per-leg audio challenge and accepts the matching controller response

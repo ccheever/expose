@@ -18,6 +18,50 @@
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED 0x03u
 #define EXPOSE_QMI_WDS_CONNECTION_STATUS_AUTHENTICATING 0x04u
 
+enum expose_qmi_wds_cause_shape {
+    EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE = 0,
+    EXPOSE_QMI_WDS_CAUSE_SHAPE_BASIC,
+    EXPOSE_QMI_WDS_CAUSE_SHAPE_VERBOSE,
+    EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH,
+};
+
+enum expose_qmi_wds_basic_end {
+    EXPOSE_QMI_WDS_BASIC_END_ABSENT = 0,
+    EXPOSE_QMI_WDS_BASIC_END_CLIENT_END,
+    EXPOSE_QMI_WDS_BASIC_END_NETWORK_END,
+    EXPOSE_QMI_WDS_BASIC_END_REGULAR_DEACTIVATION,
+    EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT,
+    EXPOSE_QMI_WDS_BASIC_END_OTHER,
+};
+
+enum expose_qmi_wds_verbose_type {
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT = 0,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_MIP,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_CM,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_3GPP,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_PPP,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_EHRPD,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_IPV6,
+    EXPOSE_QMI_WDS_VERBOSE_TYPE_OTHER,
+};
+
+enum expose_qmi_wds_verbose_end {
+    EXPOSE_QMI_WDS_VERBOSE_END_ABSENT = 0,
+    EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER,
+    EXPOSE_QMI_WDS_VERBOSE_END_MPIT_EXPIRED,
+    EXPOSE_QMI_WDS_VERBOSE_END_NETWORK_INITIATED,
+    EXPOSE_QMI_WDS_VERBOSE_END_APP_PREEMPTED,
+    EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION,
+    EXPOSE_QMI_WDS_VERBOSE_END_DATA_POLICY,
+    EXPOSE_QMI_WDS_VERBOSE_END_RADIO_MOBILITY,
+    EXPOSE_QMI_WDS_VERBOSE_END_RESOURCE_INTERFACE,
+    EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT,
+    EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE,
+    EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL,
+    EXPOSE_QMI_WDS_VERBOSE_END_OTHER,
+};
+
 struct expose_qmi_wds_statistics {
     uint32_t tx_packets;
     uint32_t rx_packets;
@@ -42,6 +86,10 @@ struct expose_qmi_wds_status_indication {
     uint8_t bearer_id;
     int family_present;
     int bearer_id_present;
+    enum expose_qmi_wds_cause_shape cause_shape;
+    enum expose_qmi_wds_basic_end basic_end;
+    enum expose_qmi_wds_verbose_type verbose_type;
+    enum expose_qmi_wds_verbose_end verbose_end;
 };
 
 struct expose_qmi_wds_continuity {
@@ -104,6 +152,16 @@ struct expose_qmi_wds_connected_observation {
     unsigned int recovered_after_transition;
     unsigned int current_connected;
     unsigned int malformed_seen;
+    int64_t first_connected_ms;
+    int64_t last_monotonic_ms;
+    uint64_t first_nonconnected_age_ms;
+    unsigned int first_connected_ms_present;
+    unsigned int last_monotonic_ms_present;
+    unsigned int first_nonconnected_age_present;
+    enum expose_qmi_wds_cause_shape first_nonconnected_cause_shape;
+    enum expose_qmi_wds_basic_end first_nonconnected_basic_end;
+    enum expose_qmi_wds_verbose_type first_nonconnected_verbose_type;
+    enum expose_qmi_wds_verbose_end first_nonconnected_verbose_end;
 };
 
 static inline uint32_t expose_qmi_wds_le32(const uint8_t *value) {
@@ -118,6 +176,155 @@ static inline uint64_t expose_qmi_wds_le64(const uint8_t *value) {
     for (byte = 0; byte < 8u; byte++)
         result |= (uint64_t)value[byte] << (byte * 8u);
     return result;
+}
+
+/*
+ * Project public WDS disconnect causes into a deliberately small vocabulary.
+ * The wire values are used only while parsing; callers retain neither raw
+ * reason numbers nor packet bytes. Unlisted values always collapse to other.
+ *
+ * @ref LLP 0157#17b-phone-call — RX-only disconnect evidence is bounded,
+ * privacy-preserving context rather than a new modem operation.
+ */
+static inline enum expose_qmi_wds_basic_end
+expose_qmi_wds_basic_end_project(uint16_t reason) {
+    switch (reason) {
+    case 2u: /* GENERIC_CLIENT_END */
+        return EXPOSE_QMI_WDS_BASIC_END_CLIENT_END;
+    case 1003u: /* GSM_WCDMA_NETWORK_END */
+        return EXPOSE_QMI_WDS_BASIC_END_NETWORK_END;
+    case 1008u: /* GSM_WCDMA_REGULAR_DEACTIVATION */
+        return EXPOSE_QMI_WDS_BASIC_END_REGULAR_DEACTIVATION;
+    case 1020u: /* GSM_WCDMA_TFT_SEMANTIC_ERROR */
+    case 1021u: /* GSM_WCDMA_TFT_SYNTAX_ERROR */
+    case 1023u: /* GSM_WCDMA_FILTER_SEMANTIC_ERROR */
+    case 1024u: /* GSM_WCDMA_FILTER_SYNTAX_ERROR */
+    case 1025u: /* GSM_WCDMA_PDP_WITHOUT_ACTIVE_TFT */
+        return EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT;
+    default:
+        return EXPOSE_QMI_WDS_BASIC_END_OTHER;
+    }
+}
+
+static inline enum expose_qmi_wds_verbose_type
+expose_qmi_wds_verbose_type_project(uint16_t type) {
+    switch (type) {
+    case 1u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_MIP;
+    case 2u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL;
+    case 3u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_CM;
+    case 6u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_3GPP;
+    case 7u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_PPP;
+    case 8u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_EHRPD;
+    case 9u: return EXPOSE_QMI_WDS_VERBOSE_TYPE_IPV6;
+    default: return EXPOSE_QMI_WDS_VERBOSE_TYPE_OTHER;
+    }
+}
+
+static inline enum expose_qmi_wds_verbose_end
+expose_qmi_wds_verbose_end_project(uint16_t type, int16_t reason) {
+    if (type == 2u) {
+        switch (reason) {
+        case 206: /* INTERNAL_NETWORK_INITIATED_TERMINATION */
+            return EXPOSE_QMI_WDS_VERBOSE_END_NETWORK_INITIATED;
+        case 207: /* INTERNAL_APP_PREEMPTED */
+            return EXPOSE_QMI_WDS_VERBOSE_END_APP_PREEMPTED;
+        case 214: /* INTERNAL_UNPREFERRED_RAT */
+            return EXPOSE_QMI_WDS_VERBOSE_END_RADIO_MOBILITY;
+        case 221: /* INTERNAL_MPIT_EXPIRED */
+            return EXPOSE_QMI_WDS_VERBOSE_END_MPIT_EXPIRED;
+        case 227: /* INTERNAL_PDN_INACTIVITY_TIMER_EXPIRED */
+            return EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER;
+        case 237: /* INTERNAL_INTERFACE_IN_USE */
+            return EXPOSE_QMI_WDS_VERBOSE_END_RESOURCE_INTERFACE;
+        case 245: /* INTERNAL_DATA_SETTINGS_DISABLED */
+            return EXPOSE_QMI_WDS_VERBOSE_END_DATA_POLICY;
+        default: return EXPOSE_QMI_WDS_VERBOSE_END_OTHER;
+        }
+    }
+    if (type == 6u) {
+        switch (reason) {
+        case 29: /* 3GPP_AUTHENTICATION_FAILED */
+            return EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE;
+        case 36: /* 3GPP_REGULAR_DEACTIVATION */
+            return EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION;
+        case 41: /* 3GPP_TFT_SEMANTIC_ERROR */
+        case 42: /* 3GPP_TFT_SYNTAX_ERROR */
+        case 44: /* 3GPP_FILTER_SEMANTIC_ERROR */
+        case 45: /* 3GPP_FILTER_SYNTAX_ERROR */
+        case 46: /* 3GPP_PDP_WITHOUT_ACTIVE_TFT */
+            return EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT;
+        case 111: /* 3GPP_PROTOCOL_ERROR */
+            return EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL;
+        default: return EXPOSE_QMI_WDS_VERBOSE_END_OTHER;
+        }
+    }
+    return EXPOSE_QMI_WDS_VERBOSE_END_OTHER;
+}
+
+static inline const char *expose_qmi_wds_cause_shape_name(
+        enum expose_qmi_wds_cause_shape shape) {
+    switch (shape) {
+    case EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE: return "none";
+    case EXPOSE_QMI_WDS_CAUSE_SHAPE_BASIC: return "basic";
+    case EXPOSE_QMI_WDS_CAUSE_SHAPE_VERBOSE: return "verbose";
+    case EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH: return "both";
+    default: return NULL;
+    }
+}
+
+static inline const char *expose_qmi_wds_basic_end_name(
+        enum expose_qmi_wds_basic_end end) {
+    switch (end) {
+    case EXPOSE_QMI_WDS_BASIC_END_ABSENT: return "absent";
+    case EXPOSE_QMI_WDS_BASIC_END_CLIENT_END: return "client-end";
+    case EXPOSE_QMI_WDS_BASIC_END_NETWORK_END: return "network-end";
+    case EXPOSE_QMI_WDS_BASIC_END_REGULAR_DEACTIVATION:
+        return "regular-deactivation";
+    case EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT: return "filter-tft";
+    case EXPOSE_QMI_WDS_BASIC_END_OTHER: return "other";
+    default: return NULL;
+    }
+}
+
+static inline const char *expose_qmi_wds_verbose_type_name(
+        enum expose_qmi_wds_verbose_type type) {
+    switch (type) {
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT: return "absent";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_MIP: return "mip";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL: return "internal";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_CM: return "cm";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_3GPP: return "3gpp";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_PPP: return "ppp";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_EHRPD: return "ehrpd";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_IPV6: return "ipv6";
+    case EXPOSE_QMI_WDS_VERBOSE_TYPE_OTHER: return "other";
+    default: return NULL;
+    }
+}
+
+static inline const char *expose_qmi_wds_verbose_end_name(
+        enum expose_qmi_wds_verbose_end end) {
+    switch (end) {
+    case EXPOSE_QMI_WDS_VERBOSE_END_ABSENT: return "absent";
+    case EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER:
+        return "pdn-inactivity-timer";
+    case EXPOSE_QMI_WDS_VERBOSE_END_MPIT_EXPIRED: return "mpit-expired";
+    case EXPOSE_QMI_WDS_VERBOSE_END_NETWORK_INITIATED:
+        return "network-initiated";
+    case EXPOSE_QMI_WDS_VERBOSE_END_APP_PREEMPTED: return "app-preempted";
+    case EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION:
+        return "regular-deactivation";
+    case EXPOSE_QMI_WDS_VERBOSE_END_DATA_POLICY: return "data-policy";
+    case EXPOSE_QMI_WDS_VERBOSE_END_RADIO_MOBILITY:
+        return "radio-mobility";
+    case EXPOSE_QMI_WDS_VERBOSE_END_RESOURCE_INTERFACE:
+        return "resource-interface";
+    case EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT: return "filter-tft";
+    case EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE: return "auth-profile";
+    case EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL: return "protocol";
+    case EXPOSE_QMI_WDS_VERBOSE_END_OTHER: return "other";
+    default: return NULL;
+    }
 }
 
 static inline int expose_qmi_wds_response_header_is(const uint8_t *packet,
@@ -216,8 +423,13 @@ static inline int expose_qmi_wds_parse_status_indication(
     struct expose_qmi_wds_status_indication parsed = { 0 };
     size_t offset;
     unsigned int status_seen = 0;
+    unsigned int basic_seen = 0;
+    unsigned int verbose_seen = 0;
     unsigned int family_seen = 0;
     unsigned int bearer_seen = 0;
+    uint16_t basic_reason = 0;
+    uint16_t verbose_type = 0;
+    int16_t verbose_reason = 0;
 
     if (status == NULL || !expose_qmi_wire_has_envelope(packet,
             packet_length, 0x04u,
@@ -234,6 +446,18 @@ static inline int expose_qmi_wds_parse_status_indication(
             if (status_seen++ != 0u || value_length != 2u) return -1;
             parsed.status = value[0];
             parsed.reconfiguration_required = value[1];
+        } else if (type == 0x10u) {
+            if (basic_seen++ != 0u || value_length != 2u) return -1;
+            basic_reason = expose_qmi_wire_le16(value);
+        } else if (type == 0x11u) {
+            uint16_t encoded_reason;
+
+            if (verbose_seen++ != 0u || value_length != 4u) return -1;
+            verbose_type = expose_qmi_wire_le16(value);
+            encoded_reason = expose_qmi_wire_le16(value + 2u);
+            verbose_reason = encoded_reason <= 0x7fffu ?
+                (int16_t)encoded_reason :
+                (int16_t)((int32_t)encoded_reason - 0x10000);
         } else if (type == 0x12u) {
             if (family_seen++ != 0u || value_length != 1u) return -1;
             parsed.family = value[0];
@@ -245,8 +469,26 @@ static inline int expose_qmi_wds_parse_status_indication(
         }
         offset += value_length;
     }
-    if (status_seen != 1u || family_seen > 1u || bearer_seen > 1u)
+    if (status_seen != 1u || basic_seen > 1u || verbose_seen > 1u ||
+            family_seen > 1u || bearer_seen > 1u)
         return -1;
+    if (basic_seen != 0u && verbose_seen != 0u)
+        parsed.cause_shape = EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH;
+    else if (basic_seen != 0u)
+        parsed.cause_shape = EXPOSE_QMI_WDS_CAUSE_SHAPE_BASIC;
+    else if (verbose_seen != 0u)
+        parsed.cause_shape = EXPOSE_QMI_WDS_CAUSE_SHAPE_VERBOSE;
+    else
+        parsed.cause_shape = EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE;
+    parsed.basic_end = basic_seen != 0u ?
+        expose_qmi_wds_basic_end_project(basic_reason) :
+        EXPOSE_QMI_WDS_BASIC_END_ABSENT;
+    parsed.verbose_type = verbose_seen != 0u ?
+        expose_qmi_wds_verbose_type_project(verbose_type) :
+        EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT;
+    parsed.verbose_end = verbose_seen != 0u ?
+        expose_qmi_wds_verbose_end_project(verbose_type, verbose_reason) :
+        EXPOSE_QMI_WDS_VERBOSE_END_ABSENT;
     *status = parsed;
     return 0;
 }
@@ -282,14 +524,84 @@ expose_qmi_wds_status_classify(uint8_t status) {
     }
 }
 
+static inline int expose_qmi_wds_monotonic_accept(
+        struct expose_qmi_wds_connected_observation *state,
+        int64_t monotonic_ms) {
+    if (state == NULL || monotonic_ms < 0 ||
+            (state->first_connected_ms_present != 0u &&
+             (state->first_connected_ms < 0 ||
+              monotonic_ms < state->first_connected_ms)) ||
+            (state->last_monotonic_ms_present != 0u &&
+             (state->last_monotonic_ms < 0 ||
+              monotonic_ms < state->last_monotonic_ms)))
+        return -1;
+    state->last_monotonic_ms = monotonic_ms;
+    state->last_monotonic_ms_present = 1u;
+    return 0;
+}
+
+/*
+ * Give active status responses and passive indications the same CONNECTED-age
+ * origin. The first valid monotonic timestamp is immutable, and later credit
+ * cannot erase a sticky transition or failure.
+ *
+ * @ref LLP 0157#17b-phone-call — matched arms use one bounded bearer-age
+ * definition even though their CONNECTED evidence arrives on different paths.
+ */
+static inline int expose_qmi_wds_connected_credit(
+        struct expose_qmi_wds_connected_observation *state,
+        int64_t monotonic_ms) {
+    if (expose_qmi_wds_monotonic_accept(state, monotonic_ms) != 0)
+        return -1;
+    if (state->first_connected_ms_present == 0u) {
+        state->first_connected_ms = monotonic_ms;
+        state->first_connected_ms_present = 1u;
+    }
+    state->seen = 1u;
+    state->current_connected = 1u;
+    if (state->transition_seen != 0u)
+        state->recovered_after_transition = 1u;
+    return 0;
+}
+
+static inline int expose_qmi_wds_first_nonconnected_age(
+        const struct expose_qmi_wds_connected_observation *state,
+        uint64_t *age_ms) {
+    if (state == NULL || age_ms == NULL) return -1;
+    *age_ms = 0u;
+    if (state->first_nonconnected_age_present == 0u) return 0;
+    if (state->first_connected_ms_present == 0u ||
+            state->transition_seen == 0u)
+        return -1;
+    *age_ms = state->first_nonconnected_age_ms;
+    return 1;
+}
+
+static inline const char *expose_qmi_wds_first_nonconnected_age_bucket_name(
+        const struct expose_qmi_wds_connected_observation *state) {
+    static const char *const names[] = {
+        "0", "1", "2", "3", "4", "5", "6", "7",
+        "8", "9", "10", "11", "12", "13", "14", "15",
+        "16", "17", "18", "19", "20", "21", "22", "23",
+    };
+    uint64_t age_ms;
+    int present = expose_qmi_wds_first_nonconnected_age(state, &age_ms);
+
+    if (present < 0) return NULL;
+    if (present == 0) return "absent";
+    age_ms /= 5000u;
+    return age_ms < 24u ? names[age_ms] : "24plus";
+}
+
 static inline int expose_qmi_wds_connected_observe(
         struct expose_qmi_wds_connected_observation *state,
         const uint8_t *packet, size_t packet_length,
-        uint8_t required_family) {
+        uint8_t required_family, int64_t monotonic_ms) {
     struct expose_qmi_wds_status_indication status;
     enum expose_qmi_wds_status_class status_class;
 
-    if (state == NULL) return -1;
+    if (expose_qmi_wds_monotonic_accept(state, monotonic_ms) != 0)
+        return -1;
     if (expose_qmi_wds_parse_status_indication(packet, packet_length,
             &status) != 0) {
         state->failed = 1;
@@ -300,20 +612,27 @@ static inline int expose_qmi_wds_connected_observe(
     }
     if (status.status != EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED) {
         status_class = expose_qmi_wds_status_classify(status.status);
-        if (state->transition_seen == 0u)
+        if (state->transition_seen == 0u) {
             state->transition_class = status_class;
-        else if (state->transition_class != status_class)
+            state->first_nonconnected_cause_shape = status.cause_shape;
+            state->first_nonconnected_basic_end = status.basic_end;
+            state->first_nonconnected_verbose_type = status.verbose_type;
+            state->first_nonconnected_verbose_end = status.verbose_end;
+            if (state->first_connected_ms_present != 0u) {
+                state->first_nonconnected_age_ms = (uint64_t)
+                    (monotonic_ms - state->first_connected_ms);
+                state->first_nonconnected_age_present = 1u;
+            }
+        } else if (state->transition_class != status_class) {
             state->transition_class = EXPOSE_QMI_WDS_STATUS_CLASS_MIXED;
+        }
         state->transition_seen = 1u;
         state->current_connected = 0u;
         state->failed = 1;
         if (state->failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_NONE)
             state->failure = EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED;
-    } else {
-        state->seen = 1u;
-        state->current_connected = 1u;
-        if (state->transition_seen != 0u)
-            state->recovered_after_transition = 1u;
+    } else if (expose_qmi_wds_connected_credit(state, monotonic_ms) != 0) {
+        return -1;
     }
     if (status.reconfiguration_required != 0u) {
         state->reconfiguration_seen = 1u;

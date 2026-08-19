@@ -270,6 +270,7 @@ EXPERIMENTS = {
     "all-settings-read-only",
     "ims-owner-post-dfs-settings-read-only",
     "ims-owner-passive-connected-post-dfs-settings-read-only",
+    "ims-owner-passive-connected-sole-post-dfs-settings-read-only",
 }
 
 def fail():
@@ -741,16 +742,21 @@ try:
                             ensure_ascii=True) + "\n").encode("ascii")
     if canonical != raw or set(document) != {"experiment", "files", "safety", "schema"}:
         fail()
-    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v7":
+    if document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v8":
         fail()
     if document["experiment"] != experiment:
         fail()
     schedule = {
-        "disabled-baseline": (0, 0, 1, 0, 8, 0),
-        "all-settings-read-only": (1, 0, 1, 0, 8, 0),
-        "ims-owner-post-dfs-settings-read-only": (0, 1, 1, 0, 8, 9),
+        "disabled-baseline": (0, 0, 1, 0, 8, 0, 1, "immediate"),
+        "all-settings-read-only": (1, 0, 1, 0, 8, 0, 1, "immediate"),
+        "ims-owner-post-dfs-settings-read-only": (
+            0, 1, 1, 0, 8, 9, 2, "immediate"
+        ),
         "ims-owner-passive-connected-post-dfs-settings-read-only": (
-            0, 1, 0, 1, 7, 8
+            0, 1, 0, 1, 7, 8, 2, "immediate"
+        ),
+        "ims-owner-passive-connected-sole-post-dfs-settings-read-only": (
+            0, 1, 0, 1, 0, 7, 1, "post-dfs"
         ),
     }.get(experiment)
     if schedule is None or document["safety"] != {
@@ -759,11 +765,16 @@ try:
         "ims_owner_connected_indication_required": schedule[3],
         "ims_owner_connection_status_request_count": schedule[2],
         "ims_owner_immediate_settings_transaction": schedule[4],
+        "ims_owner_link_configuration_phase": schedule[7],
         "ims_owner_post_dfs_settings_request_count": schedule[1],
         "ims_owner_post_dfs_settings_transaction": schedule[5],
+        "ims_owner_total_settings_request_count": schedule[6],
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
         "ims_wds_failure_recovery_window_ms": 3000,
+        "ims_wds_disconnect_cause_projection": "closed-v1",
+        "ims_wds_bearer_age_bucket_ms": 5000,
+        "ims_wds_bearer_age_bucket_cap": "24plus",
         "target_credit": "none",
         "wds_policy_settings_request_count": schedule[0],
     }:
@@ -992,7 +1003,7 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 case "$EXPECTED_EXPERIMENT" in
-    disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only|ims-owner-passive-connected-post-dfs-settings-read-only) ;;
+    disabled-baseline|all-settings-read-only|ims-owner-post-dfs-settings-read-only|ims-owner-passive-connected-post-dfs-settings-read-only|ims-owner-passive-connected-sole-post-dfs-settings-read-only) ;;
     *) die "EXPECTED_EXPERIMENT is invalid" ;;
 esac
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
@@ -1222,7 +1233,7 @@ connected_indication_count="$(summary_value ims_owner_connected_indication_succe
 immediate_settings_transaction="$(summary_value ims_owner_immediate_settings_transaction)"
 post_dfs_settings_transaction="$(summary_value ims_owner_post_dfs_settings_transaction)"
 case "$EXPECTED_EXPERIMENT:$settings_count:$post_dfs_settings_count:$status_request_count:$connected_indication_count:$immediate_settings_transaction:$post_dfs_settings_transaction" in
-    disabled-baseline:0:0:1:0:8:0|all-settings-read-only:1:0:1:0:8:0|ims-owner-post-dfs-settings-read-only:0:1:1:0:8:9|ims-owner-passive-connected-post-dfs-settings-read-only:0:1:0:1:7:8) ;;
+    disabled-baseline:0:0:1:0:8:0|all-settings-read-only:1:0:1:0:8:0|ims-owner-post-dfs-settings-read-only:0:1:1:0:8:9|ims-owner-passive-connected-post-dfs-settings-read-only:0:1:0:1:7:8|ims-owner-passive-connected-sole-post-dfs-settings-read-only:0:1:0:1:0:7) ;;
     *) die "observed IMS-owner transaction schedule does not match the admitted experiment" ;;
 esac
 pre_samples="$(summary_value imsa_pre_samples)"

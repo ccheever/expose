@@ -67,9 +67,26 @@ IMS_OWNER_IMMEDIATE_SETTINGS_RE = re.compile(
     rb"ims_wds phase=settings-immediate-diagnostic owner=ims-ipv6 "
     rb"transaction=([78]) status=0 qmi_error=0"
 )
+IMS_OWNER_SETTINGS_DEFERRED = (
+    b"ims_wds phase=settings-deferred-diagnostic owner=ims-ipv6 "
+    b"next_transaction=7 status=deferred-until-post-dfs"
+)
+IMS_OWNER_CONNECTED_RE = re.compile(
+    rb"ims_wds result=connected ipv4_fd=[0-9]{1,5} ipv6_fd=[0-9]{1,5} "
+    rb"mux=2 family=ipv6 subscription=secondary interface=rmnet_data1"
+)
+IMS_OWNER_DEFERRED_READY_RE = re.compile(
+    rb"ims_wds result=owner-connected ipv4_fd=[0-9]{1,5} "
+    rb"ipv6_fd=[0-9]{1,5} mux=2 family=ipv6 "
+    rb"subscription=secondary interface=rmnet_data1 link=deferred"
+)
 IMS_OWNER_POST_DFS_SETTINGS_RE = re.compile(
     rb"ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 "
-    rb"transaction=([89]) status=0 qmi_error=0"
+    rb"transaction=([789]) status=0 qmi_error=0"
+)
+IMS_OWNER_POST_DFS_LINK_CONFIGURED = (
+    b"ims_wds phase=link-configured-post-dfs-diagnostic owner=ims-ipv6 "
+    b"transaction=7 status=0"
 )
 IMSA_READY = b"imsa_ready registration=registered service=available technology=wwan"
 IMSA_TIMEOUT = (
@@ -93,7 +110,12 @@ IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"boundary=(response-observer|after-pre-loop|before-registration|after-voice) "
     rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
     rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
-    rb"current_connected=([01]) malformed=([01]) drain=([01])"
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus)"
 )
 IMS_WDS_PASSIVE_CONNECT_INVALID_RE = re.compile(
     rb"ims_wds result=passive-connect-invalid experiment=passive-connected "
@@ -103,17 +125,21 @@ IMS_WDS_PASSIVE_CONNECT_INVALID_RE = re.compile(
     rb"wait_started=([01]) "
     rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
     rb"seen=([01]) reconfiguration=([01]) wrong_family=([01]) "
-    rb"recovered=([01]) current_connected=([01]) malformed=([01])"
+    rb"recovered=([01]) current_connected=([01]) malformed=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus)"
 )
 DFS_PHASE_ORDER = (b"endpoint", b"ipv6", b"enable", b"indications", b"query")
 EXPERIMENT_SCHEDULES = {
-    "disabled-baseline": (False, False, False),
-    "all-settings-read-only": (False, True, False),
-    "ims-owner-post-dfs-settings-read-only": (False, False, True),
-    "ims-owner-passive-connected-post-dfs-settings-read-only": (
-        True,
-        False,
-        True,
+    "disabled-baseline": (0, 0, 1, 0, 8, 0),
+    "all-settings-read-only": (1, 0, 1, 0, 8, 0),
+    "ims-owner-post-dfs-settings-read-only": (0, 1, 1, 0, 8, 9),
+    "ims-owner-passive-connected-post-dfs-settings-read-only": (0, 1, 0, 1, 7, 8),
+    "ims-owner-passive-connected-sole-post-dfs-settings-read-only": (
+        0, 1, 0, 1, 0, 7,
     ),
 }
 
@@ -238,10 +264,13 @@ class ErrorCode(str, Enum):
     IMS_WDS_CONTINUITY_ORDER = "ims_wds_continuity_order"
     IMS_WDS_CONTINUITY_INVALID = "ims_wds_continuity_invalid"
     IMS_OWNER_IMMEDIATE_SETTINGS_CONTRACT = "ims_owner_immediate_settings_contract"
+    IMS_OWNER_SETTINGS_DEFERRED_CONTRACT = "ims_owner_settings_deferred_contract"
+    IMS_OWNER_READY_CONTRACT = "ims_owner_ready_contract"
     WDS_SETTINGS_CONTRACT = "wds_settings_contract"
     WDS_READY_CONTRACT = "wds_ready_contract"
     DFS_POLICY_CONTRACT = "dfs_policy_contract"
     IMS_OWNER_POST_DFS_SETTINGS_CONTRACT = "ims_owner_post_dfs_settings_contract"
+    IMS_OWNER_POST_DFS_LINK_CONTRACT = "ims_owner_post_dfs_link_contract"
     IMSA_PRE_SHAPE = "imsa_pre_shape"
     IMSA_PRE_ORDER = "imsa_pre_order"
     IMSA_PRE_DOMAIN = "imsa_pre_domain"
@@ -303,6 +332,11 @@ class ContinuityError(ReduceError):
         current_connected: int,
         malformed: int,
         drain: int,
+        cause_shape: str,
+        basic_end: str,
+        verbose_type: str,
+        verbose_end: str,
+        bearer_age_5s_bucket: str,
         progress: tuple[int, int, int, int, int, int, int, int, int],
     ) -> None:
         (
@@ -323,7 +357,11 @@ class ContinuityError(ReduceError):
             f"status={status} reconfiguration={reconfiguration} "
             f"wrong_family={wrong_family} recovered={recovered} "
             f"current_connected={current_connected} malformed={malformed} "
-            f"drain={drain} dfs_policy_success_steps={dfs_steps} "
+            f"drain={drain} cause_shape={cause_shape} "
+            f"basic_end={basic_end} verbose_type={verbose_type} "
+            f"verbose_end={verbose_end} "
+            f"bearer_age_5s_bucket={bearer_age_5s_bucket} "
+            f"dfs_policy_success_steps={dfs_steps} "
             f"imsa_pre_samples={pre_samples} "
             f"imsa_pre_registration_max={pre_registration_max} "
             f"imsa_registration_samples={registration_samples} "
@@ -354,12 +392,20 @@ class PassiveConnectError(ReduceError):
         recovered: int,
         current_connected: int,
         malformed: int,
+        cause_shape: str,
+        basic_end: str,
+        verbose_type: str,
+        verbose_end: str,
+        bearer_age_5s_bucket: str,
     ) -> None:
         self.detail = (
             f"boundary={boundary} reason={reason} wait_started={wait_started} "
             f"status={status} seen={seen} reconfiguration={reconfiguration} "
             f"wrong_family={wrong_family} recovered={recovered} "
-            f"current_connected={current_connected} malformed={malformed}"
+            f"current_connected={current_connected} malformed={malformed} "
+            f"cause_shape={cause_shape} basic_end={basic_end} "
+            f"verbose_type={verbose_type} verbose_end={verbose_end} "
+            f"bearer_age_5s_bucket={bearer_age_5s_bucket}"
         )
         super().__init__(ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID)
 
@@ -502,6 +548,98 @@ def _passive_observation_state_reachable(
     return False
 
 
+NONCONNECTED_STATUS_CLASSES = frozenset(
+    {
+        "unknown",
+        "disconnected",
+        "suspended",
+        "authenticating",
+        "reserved",
+        "mixed",
+    }
+)
+
+
+def _cause_shape_reachable(
+    cause_shape: str,
+    basic_end: str,
+    verbose_type: str,
+    verbose_end: str,
+) -> bool:
+    verbose_end_by_type = {
+        "absent": frozenset({"absent"}),
+        "internal": frozenset(
+            {
+                "pdn-inactivity-timer",
+                "mpit-expired",
+                "network-initiated",
+                "app-preempted",
+                "data-policy",
+                "radio-mobility",
+                "resource-interface",
+                "other",
+            }
+        ),
+        "3gpp": frozenset(
+            {
+                "regular-deactivation",
+                "filter-tft",
+                "auth-profile",
+                "protocol",
+                "other",
+            }
+        ),
+        "mip": frozenset({"other"}),
+        "cm": frozenset({"other"}),
+        "ppp": frozenset({"other"}),
+        "ehrpd": frozenset({"other"}),
+        "ipv6": frozenset({"other"}),
+        "other": frozenset({"other"}),
+    }
+    if verbose_end not in verbose_end_by_type.get(verbose_type, frozenset()):
+        return False
+    basic_present = basic_end != "absent"
+    verbose_present = verbose_type != "absent"
+    return {
+        "none": (False, False),
+        "basic": (True, False),
+        "verbose": (False, True),
+        "both": (True, True),
+    }.get(cause_shape) == (basic_present, verbose_present)
+
+
+def _continuity_cause_state_reachable(
+    status: str,
+    cause_shape: str,
+    basic_end: str,
+    verbose_type: str,
+    verbose_end: str,
+    bearer_age_5s_bucket: str,
+) -> bool:
+    if not _cause_shape_reachable(
+        cause_shape, basic_end, verbose_type, verbose_end
+    ):
+        return False
+    if status in NONCONNECTED_STATUS_CLASSES:
+        return bearer_age_5s_bucket != "absent"
+    return cause_shape == "none" and bearer_age_5s_bucket == "absent"
+
+
+def _passive_cause_state_reachable(
+    status: str,
+    cause_shape: str,
+    basic_end: str,
+    verbose_type: str,
+    verbose_end: str,
+    bearer_age_5s_bucket: str,
+) -> bool:
+    if bearer_age_5s_bucket != "absent" or not _cause_shape_reachable(
+        cause_shape, basic_end, verbose_type, verbose_end
+    ):
+        return False
+    return status in NONCONNECTED_STATUS_CLASSES or cause_shape == "none"
+
+
 def _passive_connect_reason_shape(
     boundary: str,
     reason: str,
@@ -600,10 +738,17 @@ def reduce_stream(
         and expected_experiment not in EXPERIMENT_SCHEDULES
     ):
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
-    expected_passive, expected_wds_settings, expected_post_dfs = (
+    (
+        expected_wds_settings,
+        expected_post_dfs,
+        expected_status_request,
+        expected_passive,
+        expected_immediate_transaction,
+        expected_post_dfs_transaction,
+    ) = (
         EXPERIMENT_SCHEDULES[expected_experiment]
         if expected_experiment is not None
-        else (None, None, None)
+        else (None, None, None, None, None, None)
     )
     counts = {name: 0 for name in OUTPUT_ORDER}
     counts["imsa_pre_registration_max"] = 0
@@ -619,8 +764,11 @@ def reduce_stream(
     diagnostic_mode_seen = False
     ims_owner_connection_seen = False
     ims_owner_immediate_settings_seen = False
+    ims_owner_settings_deferred_seen = False
+    ims_owner_ready_seen = False
     settings_seen = False
     ims_owner_post_dfs_settings_seen = False
+    ims_owner_post_dfs_link_configured_seen = False
     wds_ready_seen = False
     pre_closed = False
     final_started = False
@@ -629,6 +777,51 @@ def reduce_stream(
     call_done_seen = False
     pre_registration_present = False
     final_registration_present = False
+
+    def owner_pre_dfs_schedule_complete() -> bool:
+        if expected_immediate_transaction == 0:
+            return (
+                ims_owner_settings_deferred_seen
+                and not ims_owner_immediate_settings_seen
+            )
+        if expected_immediate_transaction is not None:
+            return (
+                ims_owner_immediate_settings_seen
+                and not ims_owner_settings_deferred_seen
+                and counts["ims_owner_immediate_settings_transaction"]
+                == expected_immediate_transaction
+            )
+        return ims_owner_immediate_settings_seen != ims_owner_settings_deferred_seen
+
+    def owner_post_dfs_schedule_complete() -> bool:
+        if expected_post_dfs is not None and (
+            ims_owner_post_dfs_settings_seen != bool(expected_post_dfs)
+        ):
+            return False
+        if expected_post_dfs_transaction is not None and (
+            counts["ims_owner_post_dfs_settings_transaction"]
+            != expected_post_dfs_transaction
+        ):
+            return False
+        if ims_owner_settings_deferred_seen:
+            return (
+                ims_owner_post_dfs_settings_seen
+                and ims_owner_post_dfs_link_configured_seen
+            )
+        return not ims_owner_post_dfs_link_configured_seen
+
+    def owner_full_prefix_complete() -> bool:
+        return (
+            owner_pre_dfs_schedule_complete()
+            and (expected_experiment is None or ims_owner_ready_seen)
+            and (
+                expected_wds_settings is None
+                or settings_seen == bool(expected_wds_settings)
+            )
+            and wds_ready_seen
+            and dfs_phase_index == len(DFS_PHASE_ORDER)
+            and owner_post_dfs_schedule_complete()
+        )
 
     while True:
         line = source.readline(MAX_LINE_BYTES + 1)
@@ -654,10 +847,11 @@ def reduce_stream(
         if line.startswith(b"ims_wds phase=status "):
             if (
                 IMS_OWNER_STATUS_REQUEST_RE.fullmatch(stripped) is None
-                or expected_passive is True
+                or expected_status_request == 0
                 or not diagnostic_mode_seen
                 or ims_owner_connection_seen
                 or ims_owner_immediate_settings_seen
+                or ims_owner_settings_deferred_seen
                 or wds_ready_seen
             ):
                 raise ReduceError(ErrorCode.IMS_OWNER_CONNECTION_CONTRACT)
@@ -666,10 +860,11 @@ def reduce_stream(
         if line.startswith(b"ims_wds phase=status-indication "):
             if (
                 stripped != IMS_OWNER_CONNECTED_INDICATION
-                or expected_passive is False
+                or expected_passive == 0
                 or not diagnostic_mode_seen
                 or ims_owner_connection_seen
                 or ims_owner_immediate_settings_seen
+                or ims_owner_settings_deferred_seen
                 or wds_ready_seen
             ):
                 raise ReduceError(ErrorCode.IMS_OWNER_CONNECTION_CONTRACT)
@@ -692,7 +887,14 @@ def reduce_stream(
                 recovered,
                 current_connected,
                 malformed,
-            ) = (int(value) for value in match.groups()[4:])
+            ) = (int(value) for value in match.groups()[4:10])
+            (
+                cause_shape,
+                basic_end,
+                verbose_type,
+                verbose_end,
+                bearer_age_5s_bucket,
+            ) = (value.decode("ascii") for value in match.groups()[10:])
             reason_shape_ok = _passive_connect_reason_shape(
                 boundary,
                 reason,
@@ -705,20 +907,29 @@ def reduce_stream(
                 current_connected,
                 malformed,
             )
-            if not reason_shape_ok:
+            if not reason_shape_ok or not _passive_cause_state_reachable(
+                status,
+                cause_shape,
+                basic_end,
+                verbose_type,
+                verbose_end,
+                bearer_age_5s_bucket,
+            ):
                 raise ReduceError(
                     ErrorCode.IMS_OWNER_PASSIVE_CONNECT_INVALID_SHAPE
                 )
             if (
                 not qmi_started
                 or not diagnostic_mode_seen
-                or expected_passive is False
+                or expected_passive == 0
                 or ims_owner_connection_seen
                 or ims_owner_immediate_settings_seen
+                or ims_owner_settings_deferred_seen
                 or settings_seen
                 or wds_ready_seen
                 or dfs_phase_index != 0
                 or ims_owner_post_dfs_settings_seen
+                or ims_owner_post_dfs_link_configured_seen
                 or next_pre_attempt != 0
                 or next_registration_attempt != 0
                 or next_voice_attempt != 0
@@ -743,6 +954,11 @@ def reduce_stream(
                 recovered,
                 current_connected,
                 malformed,
+                cause_shape,
+                basic_end,
+                verbose_type,
+                verbose_end,
+                bearer_age_5s_bucket,
             )
         if line.startswith(b"ims_wds result=connection-continuity-invalid"):
             match = IMS_WDS_CONTINUITY_INVALID_RE.fullmatch(stripped)
@@ -752,7 +968,14 @@ def reduce_stream(
             attempt = int(match.group(2))
             boundary = match.group(3).decode("ascii")
             status = match.group(4).decode("ascii")
-            flags = tuple(int(value) for value in match.groups()[4:])
+            flags = tuple(int(value) for value in match.groups()[4:10])
+            (
+                cause_shape,
+                basic_end,
+                verbose_type,
+                verbose_end,
+                bearer_age_5s_bucket,
+            ) = (value.decode("ascii") for value in match.groups()[10:])
             if (
                 (
                     phase in {"settings-immediate", "settings-post-dfs"}
@@ -771,29 +994,25 @@ def reduce_stream(
                     and not any(flags[0:2] + flags[4:6])
                 )
                 or (flags[2] and status in {"none", "connected"})
+                or not _continuity_cause_state_reachable(
+                    status,
+                    cause_shape,
+                    basic_end,
+                    verbose_type,
+                    verbose_end,
+                    bearer_age_5s_bucket,
+                )
             ):
                 raise ReduceError(ErrorCode.IMS_WDS_CONTINUITY_INVALID_SHAPE)
             pre_attempts = next_pre_attempt
             registration_attempts = next_registration_attempt
             voice_attempts = next_voice_attempt
             accounted_records = _imsa_records_accounted(counts)
-            post_dfs_prefix_ok = (
-                expected_post_dfs is None
-                or ims_owner_post_dfs_settings_seen == expected_post_dfs
-            )
-            wds_settings_prefix_ok = (
-                expected_wds_settings is None
-                or settings_seen == expected_wds_settings
-            )
             full_prefix = (
                 qmi_started
                 and diagnostic_mode_seen
                 and ims_owner_connection_seen
-                and ims_owner_immediate_settings_seen
-                and wds_settings_prefix_ok
-                and wds_ready_seen
-                and dfs_phase_index == len(DFS_PHASE_ORDER)
-                and post_dfs_prefix_ok
+                and owner_full_prefix_complete()
                 and not final_terminal_seen
                 and not cellular_done_seen
                 and not call_done_seen
@@ -803,11 +1022,15 @@ def reduce_stream(
                     qmi_started
                     and diagnostic_mode_seen
                     and ims_owner_connection_seen
+                    and expected_immediate_transaction != 0
                     and not ims_owner_immediate_settings_seen
+                    and not ims_owner_settings_deferred_seen
+                    and not ims_owner_ready_seen
                     and not settings_seen
                     and not wds_ready_seen
                     and dfs_phase_index == 0
                     and not ims_owner_post_dfs_settings_seen
+                    and not ims_owner_post_dfs_link_configured_seen
                     and pre_attempts == 0
                     and registration_attempts == 0
                     and voice_attempts == 0
@@ -823,12 +1046,17 @@ def reduce_stream(
                     qmi_started
                     and diagnostic_mode_seen
                     and ims_owner_connection_seen
-                    and ims_owner_immediate_settings_seen
-                    and wds_settings_prefix_ok
+                    and owner_pre_dfs_schedule_complete()
+                    and (expected_experiment is None or ims_owner_ready_seen)
+                    and (
+                        expected_wds_settings is None
+                        or settings_seen == bool(expected_wds_settings)
+                    )
                     and wds_ready_seen
                     and dfs_phase_index == len(DFS_PHASE_ORDER)
-                    and expected_post_dfs is not False
+                    and expected_post_dfs != 0
                     and not ims_owner_post_dfs_settings_seen
+                    and not ims_owner_post_dfs_link_configured_seen
                     and pre_attempts == 0
                     and registration_attempts == 0
                     and voice_attempts == 0
@@ -903,20 +1131,42 @@ def reduce_stream(
                 counts["imsa_query_failures"],
                 counts["dfs_socket_query_batches"],
             )
-            raise ContinuityError(phase, attempt, boundary, status, *flags,
-                progress)
+            raise ContinuityError(
+                phase,
+                attempt,
+                boundary,
+                status,
+                *flags,
+                cause_shape,
+                basic_end,
+                verbose_type,
+                verbose_end,
+                bearer_age_5s_bucket,
+                progress,
+            )
         if line.startswith(b"ims_wds phase=settings-immediate-diagnostic "):
             match = IMS_OWNER_IMMEDIATE_SETTINGS_RE.fullmatch(stripped)
             expected_transaction = (
-                8
-                if counts["ims_owner_connection_status_request_success"] == 1
-                else 7
+                expected_immediate_transaction
+                if expected_immediate_transaction is not None
+                else (
+                    8
+                    if counts["ims_owner_connection_status_request_success"] == 1
+                    else 7
+                )
             )
             if (
                 match is None
                 or not ims_owner_connection_seen
+                or expected_transaction == 0
                 or ims_owner_immediate_settings_seen
+                or ims_owner_settings_deferred_seen
+                or ims_owner_ready_seen
+                or settings_seen
                 or wds_ready_seen
+                or dfs_phase_index != 0
+                or ims_owner_post_dfs_settings_seen
+                or ims_owner_post_dfs_link_configured_seen
                 or int(match.group(1)) != expected_transaction
             ):
                 raise ReduceError(
@@ -926,12 +1176,70 @@ def reduce_stream(
             counts["ims_owner_immediate_settings_transaction"] = int(
                 match.group(1)
             )
+        if line.startswith(b"ims_wds phase=settings-deferred-diagnostic "):
+            if (
+                stripped != IMS_OWNER_SETTINGS_DEFERRED
+                or expected_experiment
+                != "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+                or not ims_owner_connection_seen
+                or counts["ims_owner_connected_indication_success"] != 1
+                or ims_owner_immediate_settings_seen
+                or ims_owner_settings_deferred_seen
+                or ims_owner_ready_seen
+                or settings_seen
+                or wds_ready_seen
+                or dfs_phase_index != 0
+                or ims_owner_post_dfs_settings_seen
+                or ims_owner_post_dfs_link_configured_seen
+                or next_pre_attempt != 0
+                or final_started
+            ):
+                raise ReduceError(ErrorCode.IMS_OWNER_SETTINGS_DEFERRED_CONTRACT)
+            ims_owner_settings_deferred_seen = True
+        if line.startswith(b"ims_wds result=connected "):
+            if (
+                IMS_OWNER_CONNECTED_RE.fullmatch(stripped) is None
+                or expected_immediate_transaction == 0
+                or not ims_owner_connection_seen
+                or not ims_owner_immediate_settings_seen
+                or ims_owner_settings_deferred_seen
+                or ims_owner_ready_seen
+                or settings_seen
+                or wds_ready_seen
+                or dfs_phase_index != 0
+                or ims_owner_post_dfs_settings_seen
+                or ims_owner_post_dfs_link_configured_seen
+                or next_pre_attempt != 0
+                or final_started
+            ):
+                raise ReduceError(ErrorCode.IMS_OWNER_READY_CONTRACT)
+            ims_owner_ready_seen = True
+        if line.startswith(b"ims_wds result=owner-connected "):
+            if (
+                IMS_OWNER_DEFERRED_READY_RE.fullmatch(stripped) is None
+                or expected_experiment
+                != "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+                or not ims_owner_connection_seen
+                or ims_owner_immediate_settings_seen
+                or not ims_owner_settings_deferred_seen
+                or ims_owner_ready_seen
+                or settings_seen
+                or wds_ready_seen
+                or dfs_phase_index != 0
+                or ims_owner_post_dfs_settings_seen
+                or ims_owner_post_dfs_link_configured_seen
+                or next_pre_attempt != 0
+                or final_started
+            ):
+                raise ReduceError(ErrorCode.IMS_OWNER_READY_CONTRACT)
+            ims_owner_ready_seen = True
         if line.startswith(b"wds_policy phase=settings-diagnostic"):
             if (
                 WDS_POLICY_SETTINGS_RE.fullmatch(stripped) is None
-                or expected_wds_settings is False
+                or expected_wds_settings == 0
                 or not diagnostic_mode_seen
-                or not ims_owner_immediate_settings_seen
+                or not owner_pre_dfs_schedule_complete()
+                or (expected_experiment is not None and not ims_owner_ready_seen)
                 or settings_seen
                 or wds_ready_seen
             ):
@@ -942,7 +1250,8 @@ def reduce_stream(
             if (
                 WDS_POLICY_READY_RE.fullmatch(stripped) is None
                 or not diagnostic_mode_seen
-                or not ims_owner_immediate_settings_seen
+                or not owner_pre_dfs_schedule_complete()
+                or (expected_experiment is not None and not ims_owner_ready_seen)
                 or (
                     expected_wds_settings is not None
                     and settings_seen != expected_wds_settings
@@ -967,16 +1276,32 @@ def reduce_stream(
 
         if line.startswith(b"ims_wds phase=settings-post-dfs-diagnostic"):
             match = IMS_OWNER_POST_DFS_SETTINGS_RE.fullmatch(stripped)
+            post_dfs_transaction = int(match.group(1)) if match else -1
+            required_post_dfs_transaction = (
+                expected_post_dfs_transaction
+                if expected_post_dfs_transaction is not None
+                else (
+                    7
+                    if ims_owner_settings_deferred_seen
+                    else counts["ims_owner_immediate_settings_transaction"] + 1
+                )
+            )
             if (
                 match is None
-                or expected_post_dfs is False
-                or not ims_owner_immediate_settings_seen
+                or expected_post_dfs == 0
+                or not owner_pre_dfs_schedule_complete()
+                or (expected_experiment is not None and not ims_owner_ready_seen)
+                or (
+                    expected_wds_settings is not None
+                    and settings_seen != bool(expected_wds_settings)
+                )
+                or not wds_ready_seen
                 or dfs_phase_index != len(DFS_PHASE_ORDER)
                 or ims_owner_post_dfs_settings_seen
+                or ims_owner_post_dfs_link_configured_seen
                 or next_pre_attempt != 0
                 or final_started
-                or int(match.group(1))
-                != counts["ims_owner_immediate_settings_transaction"] + 1
+                or post_dfs_transaction != required_post_dfs_transaction
             ):
                 raise ReduceError(
                     ErrorCode.IMS_OWNER_POST_DFS_SETTINGS_CONTRACT
@@ -986,6 +1311,27 @@ def reduce_stream(
             counts["ims_owner_post_dfs_settings_transaction"] = int(
                 match.group(1)
             )
+        if line.startswith(
+            b"ims_wds phase=link-configured-post-dfs-diagnostic "
+        ):
+            if (
+                stripped != IMS_OWNER_POST_DFS_LINK_CONFIGURED
+                or expected_experiment
+                != "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+                or not ims_owner_connection_seen
+                or not ims_owner_settings_deferred_seen
+                or not ims_owner_ready_seen
+                or ims_owner_immediate_settings_seen
+                or not wds_ready_seen
+                or dfs_phase_index != len(DFS_PHASE_ORDER)
+                or not ims_owner_post_dfs_settings_seen
+                or counts["ims_owner_post_dfs_settings_transaction"] != 7
+                or ims_owner_post_dfs_link_configured_seen
+                or next_pre_attempt != 0
+                or final_started
+            ):
+                raise ReduceError(ErrorCode.IMS_OWNER_POST_DFS_LINK_CONTRACT)
+            ims_owner_post_dfs_link_configured_seen = True
 
         tail = _marker_tail(line, b"imsa_pre_sockets attempt=")
         if tail is not None:
@@ -998,7 +1344,7 @@ def reduce_stream(
             registration = int(match.group(4))
             technology = int(match.group(5))
             if (
-                dfs_phase_index != len(DFS_PHASE_ORDER)
+                not owner_full_prefix_complete()
                 or pre_closed
                 or final_started
                 or attempt != next_pre_attempt
@@ -1209,12 +1555,22 @@ def reduce_stream(
         raise ReduceError(ErrorCode.IMSA_PAIR_EOF)
     if expected_experiment is not None and (
         ims_owner_connection_seen is not True
-        or (
-            counts["ims_owner_connected_indication_success"] == 1
-        )
-        != expected_passive
-        or settings_seen != expected_wds_settings
-        or ims_owner_post_dfs_settings_seen != expected_post_dfs
+        or not ims_owner_ready_seen
+        or counts["ims_owner_connection_status_request_success"]
+        != expected_status_request
+        or counts["ims_owner_connected_indication_success"] != expected_passive
+        or settings_seen != bool(expected_wds_settings)
+        or ims_owner_immediate_settings_seen
+        != (expected_immediate_transaction != 0)
+        or ims_owner_settings_deferred_seen
+        != (expected_immediate_transaction == 0)
+        or counts["ims_owner_immediate_settings_transaction"]
+        != expected_immediate_transaction
+        or ims_owner_post_dfs_settings_seen != bool(expected_post_dfs)
+        or counts["ims_owner_post_dfs_settings_transaction"]
+        != expected_post_dfs_transaction
+        or ims_owner_post_dfs_link_configured_seen
+        != (expected_immediate_transaction == 0)
     ):
         raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
     _validate_partial_imsa_presence(

@@ -76,6 +76,12 @@
          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS))
 #error "the passive IMS-owner connection experiment requires the no-dial post-DFS control"
 #endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS) && \
+        (!defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED))
+#error "the sole post-DFS settings experiment requires the passive no-dial control"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -7547,10 +7553,13 @@ failed:
 static int observe_ims_wds_connected_indication(uint16_t message_id,
         const uint8_t *packet, size_t packet_length, void *opaque) {
     struct expose_qmi_wds_connected_observation *observation = opaque;
+    int64_t observed_ms;
 
     if (message_id != EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS) return 0;
+    observed_ms = monotonic_milliseconds();
+    if (observed_ms < 0) return -1;
     return expose_qmi_wds_connected_observe(observation, packet,
-        packet_length, 6u);
+        packet_length, 6u, observed_ms);
 }
 
 static const char *ims_wds_continuity_status(
@@ -7579,13 +7588,33 @@ static int report_ims_wds_continuity_invalid(
         const struct expose_qmi_wds_connected_observation *observation,
         const char *phase, int attempt, const char *boundary,
         int drain_result) {
+    const char *cause_shape;
+    const char *basic_end;
+    const char *verbose_type;
+    const char *verbose_end;
+    const char *age_bucket;
+
     if (observation == NULL || phase == NULL || boundary == NULL) return 1;
-    printf("ims_wds result=connection-continuity-invalid phase=%s attempt=%d boundary=%s status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u\n",
+    cause_shape = expose_qmi_wds_cause_shape_name(
+        observation->first_nonconnected_cause_shape);
+    basic_end = expose_qmi_wds_basic_end_name(
+        observation->first_nonconnected_basic_end);
+    verbose_type = expose_qmi_wds_verbose_type_name(
+        observation->first_nonconnected_verbose_type);
+    verbose_end = expose_qmi_wds_verbose_end_name(
+        observation->first_nonconnected_verbose_end);
+    age_bucket = expose_qmi_wds_first_nonconnected_age_bucket_name(
+        observation);
+    if (cause_shape == NULL || basic_end == NULL || verbose_type == NULL ||
+            verbose_end == NULL || age_bucket == NULL)
+        return 1;
+    printf("ims_wds result=connection-continuity-invalid phase=%s attempt=%d boundary=%s status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s\n",
         phase, attempt, boundary, ims_wds_continuity_status(observation),
         observation->reconfiguration_seen, observation->wrong_family_seen,
         observation->recovered_after_transition,
         observation->current_connected, observation->malformed_seen,
-        drain_result != 0 ? 1u : 0u);
+        drain_result != 0 ? 1u : 0u, cause_shape, basic_end, verbose_type,
+        verbose_end, age_bucket);
     return 1;
 }
 
@@ -7639,18 +7668,37 @@ static int report_ims_wds_passive_connect_invalid(
         expose_qmi_wds_passive_connect_boundary_name(boundary);
     const char *result_name =
         expose_qmi_wds_passive_connect_result_name(result);
+    const char *cause_shape;
+    const char *basic_end;
+    const char *verbose_type;
+    const char *verbose_end;
+    const char *age_bucket;
 
     if (result == EXPOSE_QMI_WDS_PASSIVE_CONNECT_OK ||
             boundary_name == NULL || result_name == NULL ||
             observation == NULL)
         return 1;
-    printf("ims_wds result=passive-connect-invalid experiment=passive-connected phase=passive-connect boundary=%s reason=%s wait_started=%u status=%s seen=%u reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u\n",
+    cause_shape = expose_qmi_wds_cause_shape_name(
+        observation->first_nonconnected_cause_shape);
+    basic_end = expose_qmi_wds_basic_end_name(
+        observation->first_nonconnected_basic_end);
+    verbose_type = expose_qmi_wds_verbose_type_name(
+        observation->first_nonconnected_verbose_type);
+    verbose_end = expose_qmi_wds_verbose_end_name(
+        observation->first_nonconnected_verbose_end);
+    age_bucket = expose_qmi_wds_first_nonconnected_age_bucket_name(
+        observation);
+    if (cause_shape == NULL || basic_end == NULL || verbose_type == NULL ||
+            verbose_end == NULL || age_bucket == NULL)
+        return 1;
+    printf("ims_wds result=passive-connect-invalid experiment=passive-connected phase=passive-connect boundary=%s reason=%s wait_started=%u status=%s seen=%u reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s\n",
         boundary_name, result_name,
         expose_qmi_wds_passive_connect_wait_started(boundary),
         ims_wds_continuity_status(observation), observation->seen,
         observation->reconfiguration_seen, observation->wrong_family_seen,
         observation->recovered_after_transition,
-        observation->current_connected, observation->malformed_seen);
+        observation->current_connected, observation->malformed_seen,
+        cause_shape, basic_end, verbose_type, verbose_end, age_bucket);
     return 1;
 }
 
@@ -7847,11 +7895,28 @@ static int run_wds_ims(struct qmi_client *client,
         goto failed;
     }
 #ifdef EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY
-    connected_observation->seen = 1u;
-    connected_observation->current_connected = 1u;
+    {
+        int64_t connected_ms = monotonic_milliseconds();
+
+        if (connected_ms < 0 || expose_qmi_wds_connected_credit(
+                connected_observation, connected_ms) != 0)
+            goto failed;
+    }
 #endif
 #endif
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS
+    /* Stock's retained owner sends no request between its Start transaction 6
+     * and the Current Settings transaction that follows the complete DFS
+     * prefix. Keep the owner and CONNECTED credit live, but deliberately
+     * defer both the read and AP-side link configuration as one admitted
+     * transaction-schedule hypothesis.
+     * @ref LLP 0157#17b-phone-call — test the sole same-owner transaction-7
+     * settings/link boundary without inserting a replacement wire action. */
+    settings_transaction = client->transaction;
+    if (settings_transaction != 7u) goto failed;
+    puts("ims_wds phase=settings-deferred-diagnostic owner=ims-ipv6 next_transaction=7 status=deferred-until-post-dfs");
+#else
     request_length = 0;
     {
         uint32_t settings = 0xffffffffu;
@@ -7902,11 +7967,18 @@ static int run_wds_ims(struct qmi_client *client,
         settings_transaction);
 #endif
     print_netdev_statistics("after-ims-link");
+#endif
     retained_ims_wds_ipv4_fd = ipv4.fd;
     retained_ims_wds_fd = client->fd;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS
+    printf("ims_wds result=owner-connected ipv4_fd=%d ipv6_fd=%d mux=2 family=ipv6 subscription=secondary interface=%s link=deferred\n",
+        retained_ims_wds_ipv4_fd, retained_ims_wds_fd,
+        CELLULAR_IMS_INTERFACE);
+#else
     printf("ims_wds result=connected ipv4_fd=%d ipv6_fd=%d mux=2 family=ipv6 subscription=secondary interface=%s\n",
         retained_ims_wds_ipv4_fd, retained_ims_wds_fd,
         CELLULAR_IMS_INTERFACE);
+#endif
     return 0;
 
 failed:
@@ -7940,7 +8012,9 @@ static int read_ims_owner_settings_post_dfs(struct qmi_client *client,
                 &settings, sizeof(settings)) != 0)
         return 1;
     settings_transaction = client->transaction;
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS
+    if (settings_transaction != 7u) return 1;
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED)
     if (settings_transaction != 8u) return 1;
 #else
     if (settings_transaction != 9u) return 1;
@@ -7961,6 +8035,10 @@ static int read_ims_owner_settings_post_dfs(struct qmi_client *client,
     }
     if ((result = response_result(response, response_length, &error)) != 0)
         return 1;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS
+    parse_wds_ipv6_settings(response, response_length);
+    if (configure_ims_link() != 0) return 1;
+#endif
     // The diagnostic retains only the fixed success relation. Response
     // bodies can contain live network configuration and never cross the
     // privacy reducer for this causal experiment.
@@ -7968,6 +8046,11 @@ static int read_ims_owner_settings_post_dfs(struct qmi_client *client,
     // same IMS bearer owner without retaining addresses or subscriber data.
     printf("ims_wds phase=settings-post-dfs-diagnostic owner=ims-ipv6 transaction=%u status=0 qmi_error=0\n",
         settings_transaction);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS
+    printf("ims_wds phase=link-configured-post-dfs-diagnostic owner=ims-ipv6 transaction=%u status=0\n",
+        settings_transaction);
+    print_netdev_statistics("after-ims-link-post-dfs");
+#endif
     return 0;
 }
 #endif
@@ -8245,7 +8328,11 @@ int main(void) {
 
         if (post_dfs_settings_result != 0) {
             dfs_policy = 1;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS
+            ims_wds = 1;
+#else
             if (post_dfs_settings_result == 2) ims_wds = 1;
+#endif
         }
     }
 #endif

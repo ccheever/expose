@@ -126,6 +126,64 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         )
         self.assertNotIn("print_hex", helper)
 
+    def test_sole_post_dfs_settings_defers_the_only_read_and_link(self) -> None:
+        source = QMI.read_text(encoding="utf-8")
+        function_start = source.index("static int run_wds_ims(")
+        function_end = source.index("\nfailed:", function_start)
+        function = source[function_start:function_end]
+        deferred = function.index(
+            'ims_wds phase=settings-deferred-diagnostic owner=ims-ipv6 '
+            'next_transaction=7 status=deferred-until-post-dfs'
+        )
+        immediate_request = function.index(
+            "qmi_request_observed(client, 0x002d", deferred
+        )
+        self.assertIn(
+            "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS",
+            function,
+        )
+        self.assertIn(
+            'ims_wds result=owner-connected ipv4_fd=%d ipv6_fd=%d '
+            'mux=2 family=ipv6 subscription=secondary interface=%s '
+            'link=deferred',
+            function,
+        )
+        self.assertLess(deferred, immediate_request)
+        self.assertIn("if (settings_transaction != 7u) goto failed;", function)
+
+        helper_start = source.index(
+            "static int read_ims_owner_settings_post_dfs("
+        )
+        helper_end = source.index("\n}\n#endif", helper_start)
+        helper = source[helper_start:helper_end]
+        txn7 = helper.index("if (settings_transaction != 7u) return 1;")
+        request = helper.index("qmi_request_observed(client, 0x002d")
+        parse = helper.index("parse_wds_ipv6_settings(response, response_length)")
+        configure = helper.index("configure_ims_link()")
+        settings_marker = helper.index("settings-post-dfs-diagnostic")
+        link_marker = helper.index("link-configured-post-dfs-diagnostic")
+        self.assertLess(txn7, request)
+        self.assertLess(request, parse)
+        self.assertLess(parse, configure)
+        self.assertLess(configure, settings_marker)
+        self.assertLess(settings_marker, link_marker)
+
+        main = source[source.index("int main(void)") :]
+        late_call = main.index("read_ims_owner_settings_post_dfs(")
+        late_failure = main.index("if (post_dfs_settings_result != 0)", late_call)
+        late_end = main.index("\n        }", late_failure)
+        self.assertIn("ims_wds = 1;", main[late_failure:late_end])
+
+        top = source[: source.index("#ifndef AF_QIPCRTR")]
+        self.assertIn(
+            "defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS)",
+            top,
+        )
+        self.assertIn(
+            '!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED)',
+            top,
+        )
+
     def test_passive_connection_variant_observes_both_indication_timings(self) -> None:
         source = QMI.read_text(encoding="utf-8")
         wire = QMI_WDS_WIRE.read_text(encoding="utf-8")
@@ -217,7 +275,19 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         reporter_end = source.index("\n}\n", reporter_start)
         reporter = source[reporter_start:reporter_end]
         self.assertIn("reconfiguration=%u wrong_family=%u recovered=%u", reporter)
-        self.assertIn("malformed=%u drain=%u", reporter)
+        self.assertIn(
+            "malformed=%u drain=%u cause_shape=%s basic_end=%s "
+            "verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s",
+            reporter,
+        )
+        for helper in (
+            "expose_qmi_wds_cause_shape_name",
+            "expose_qmi_wds_basic_end_name",
+            "expose_qmi_wds_verbose_type_name",
+            "expose_qmi_wds_verbose_end_name",
+            "expose_qmi_wds_first_nonconnected_age_bucket_name",
+        ):
+            self.assertIn(helper, reporter)
         self.assertIn("if (settings_transaction != 7u) goto failed;", function)
         self.assertIn('"settings-immediate", -1, "response-observer"', function)
         self.assertIn("report_ims_wds_passive_connect_invalid", source)
@@ -254,7 +324,10 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         observer = source[observer_start:observer_end]
         self.assertIn("expose_qmi_wds_connected_observe", observer)
         self.assertIn("packet_length, 6u", observer)
+        self.assertIn("observed_ms = monotonic_milliseconds()", observer)
         self.assertNotIn("print_hex", observer)
+
+        self.assertIn("expose_qmi_wds_connected_credit(", function)
 
         wait_start = source.index(
             "wait_ims_wds_connected_indication(struct qmi_client *client,"
@@ -486,7 +559,7 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         self.assertIn('deadline=$((SECONDS + RESTORE_SECONDS))', text)
         self.assertIn('transport_deadline=$((SECONDS + 600))', text)
         self.assertIn("awk sed tr cmp rmdir; do", text)
-        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v7", text)
+        self.assertIn("nclear-rung17b-ims-diagnostic-admission-v8", text)
         self.assertNotIn('python3 "$ADMISSION_TOOL" verify', text)
         self.assertIn("validate_summary", text)
         self.assertIn('2>"$EVIDENCE_ROOT/reducer-status.txt"', text)
@@ -1213,6 +1286,7 @@ cleanup
             "EXPOSE_RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1",
             'EXPOSE_RUNG17B_PUBLIC_TEST_DIAL="DIAGNOSTIC-NO-DIAL"',
             "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
             "call_action=compile-time-disabled",
@@ -1222,6 +1296,9 @@ cleanup
             "imsa_pre_reverse_filter_attempts=60",
             "imsa_pre_reverse_filter_interval_us=1000000",
             "ims_wds_failure_recovery_window_ms=3000",
+            "ims_wds_disconnect_cause_projection=closed-v1",
+            "ims_wds_bearer_age_bucket_ms=5000",
+            "ims_wds_bearer_age_bucket_cap=24plus",
             'INITRAMFS_MTIME_EPOCH="1755302689"',
             'INITRAMFS_TOPOLOGY_SHA256="9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"',
             "builtin_initramfs_mtime_epoch=",
@@ -1233,6 +1310,9 @@ cleanup
             "ims_owner_connected_indication_required=",
             "ims_owner_immediate_settings_transaction=",
             "ims_owner_post_dfs_settings_transaction=",
+            "ims_owner_total_settings_request_count=",
+            "ims_owner_link_configuration_phase=",
+            "ims-owner-passive-connected-sole-post-dfs-settings-read-only",
             '"-ffile-prefix-map=$tmp_pd_mapper_source=/expose-build/pd-mapper"',
             "the paired IMS diagnostic requires a pinned module-signing state",
             'MODULE_SIGNING_CERTS_STATE_DIR="$MODULE_SIGNING_CERTS_STATE_DIR"',

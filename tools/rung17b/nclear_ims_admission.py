@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v7"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v8"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -30,32 +30,50 @@ EXPERIMENTS = {
         "ims_owner_connected_indication_required": 0,
         "ims_owner_connection_status_request_count": 1,
         "ims_owner_immediate_settings_transaction": 8,
+        "ims_owner_link_configuration_phase": "immediate",
         "ims_owner_post_dfs_settings_transaction": 0,
         "ims_owner_post_dfs_settings_request_count": 0,
+        "ims_owner_total_settings_request_count": 1,
         "wds_policy_settings_request_count": 0,
     },
     "all-settings-read-only": {
         "ims_owner_connected_indication_required": 0,
         "ims_owner_connection_status_request_count": 1,
         "ims_owner_immediate_settings_transaction": 8,
+        "ims_owner_link_configuration_phase": "immediate",
         "ims_owner_post_dfs_settings_transaction": 0,
         "ims_owner_post_dfs_settings_request_count": 0,
+        "ims_owner_total_settings_request_count": 1,
         "wds_policy_settings_request_count": 1,
     },
     "ims-owner-post-dfs-settings-read-only": {
         "ims_owner_connected_indication_required": 0,
         "ims_owner_connection_status_request_count": 1,
         "ims_owner_immediate_settings_transaction": 8,
+        "ims_owner_link_configuration_phase": "immediate",
         "ims_owner_post_dfs_settings_transaction": 9,
         "ims_owner_post_dfs_settings_request_count": 1,
+        "ims_owner_total_settings_request_count": 2,
         "wds_policy_settings_request_count": 0,
     },
     "ims-owner-passive-connected-post-dfs-settings-read-only": {
         "ims_owner_connected_indication_required": 1,
         "ims_owner_connection_status_request_count": 0,
         "ims_owner_immediate_settings_transaction": 7,
+        "ims_owner_link_configuration_phase": "immediate",
         "ims_owner_post_dfs_settings_transaction": 8,
         "ims_owner_post_dfs_settings_request_count": 1,
+        "ims_owner_total_settings_request_count": 2,
+        "wds_policy_settings_request_count": 0,
+    },
+    "ims-owner-passive-connected-sole-post-dfs-settings-read-only": {
+        "ims_owner_connected_indication_required": 1,
+        "ims_owner_connection_status_request_count": 0,
+        "ims_owner_immediate_settings_transaction": 0,
+        "ims_owner_link_configuration_phase": "post-dfs",
+        "ims_owner_post_dfs_settings_transaction": 7,
+        "ims_owner_post_dfs_settings_request_count": 1,
+        "ims_owner_total_settings_request_count": 1,
         "wds_policy_settings_request_count": 0,
     },
 }
@@ -88,6 +106,9 @@ IDENTITY_KEYS = frozenset(
         "imsa_pre_reverse_filter_interval_us",
         "imsa_pre_reverse_filter_owner",
         "ims_wds_failure_recovery_window_ms",
+        "ims_wds_disconnect_cause_projection",
+        "ims_wds_bearer_age_bucket_ms",
+        "ims_wds_bearer_age_bucket_cap",
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -98,7 +119,9 @@ IDENTITY_KEYS = frozenset(
         "ims_owner_connection_status_request_count",
         "ims_owner_connected_indication_required",
         "ims_owner_immediate_settings_transaction",
+        "ims_owner_link_configuration_phase",
         "ims_owner_post_dfs_settings_transaction",
+        "ims_owner_total_settings_request_count",
         "repo_commit",
         "builder_sha256",
         "qmi_cellular_source_sha256",
@@ -253,6 +276,9 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         "imsa_pre_reverse_filter_interval_us": "1000000",
         "imsa_pre_reverse_filter_owner": "forbidden-until-state-1-or-2",
         "ims_wds_failure_recovery_window_ms": "3000",
+        "ims_wds_disconnect_cause_projection": "closed-v1",
+        "ims_wds_bearer_age_bucket_ms": "5000",
+        "ims_wds_bearer_age_bucket_cap": "24plus",
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
         "builtin_initramfs_regular_file_count": str(
@@ -275,8 +301,14 @@ def _identity_values(raw: bytes, experiment: str, qmi_sha256: str) -> None:
         "ims_owner_immediate_settings_transaction": str(
             EXPERIMENTS[experiment]["ims_owner_immediate_settings_transaction"]
         ),
+        "ims_owner_link_configuration_phase": str(
+            EXPERIMENTS[experiment]["ims_owner_link_configuration_phase"]
+        ),
         "ims_owner_post_dfs_settings_transaction": str(
             EXPERIMENTS[experiment]["ims_owner_post_dfs_settings_transaction"]
+        ),
+        "ims_owner_total_settings_request_count": str(
+            EXPERIMENTS[experiment]["ims_owner_total_settings_request_count"]
         ),
         "qmi_cellular_binary_sha256": qmi_sha256,
         "rung17b_public_test_dial": "compile-time-disabled",
@@ -593,6 +625,9 @@ def _validate_document(
         "imsa_pre_reverse_filter_attempts": 60,
         "imsa_pre_reverse_filter_interval_us": 1000000,
         "ims_wds_failure_recovery_window_ms": 3000,
+        "ims_wds_disconnect_cause_projection": "closed-v1",
+        "ims_wds_bearer_age_bucket_ms": 5000,
+        "ims_wds_bearer_age_bucket_cap": "24plus",
         "target_credit": "none",
         **EXPERIMENTS[experiment],
     }
@@ -628,6 +663,9 @@ def create(arguments: argparse.Namespace) -> None:
             "imsa_pre_reverse_filter_attempts": 60,
             "imsa_pre_reverse_filter_interval_us": 1000000,
             "ims_wds_failure_recovery_window_ms": 3000,
+            "ims_wds_disconnect_cause_projection": "closed-v1",
+            "ims_wds_bearer_age_bucket_ms": 5000,
+            "ims_wds_bearer_age_bucket_cap": "24plus",
             "target_credit": "none",
             **EXPERIMENTS[arguments.experiment],
         },

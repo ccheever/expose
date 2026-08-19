@@ -74,6 +74,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     "imsa_pre_reverse_filter_interval_us=1000000",
                     "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2",
                     "ims_wds_failure_recovery_window_ms=3000",
+                    "ims_wds_disconnect_cause_projection=closed-v1",
+                    "ims_wds_bearer_age_bucket_ms=5000",
+                    "ims_wds_bearer_age_bucket_cap=24plus",
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
@@ -90,8 +93,12 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     f"{experiment_counts['ims_owner_connected_indication_required']}",
                     "ims_owner_immediate_settings_transaction="
                     f"{experiment_counts['ims_owner_immediate_settings_transaction']}",
+                    "ims_owner_link_configuration_phase="
+                    f"{experiment_counts['ims_owner_link_configuration_phase']}",
                     "ims_owner_post_dfs_settings_transaction="
                     f"{experiment_counts['ims_owner_post_dfs_settings_transaction']}",
+                    "ims_owner_total_settings_request_count="
+                    f"{experiment_counts['ims_owner_total_settings_request_count']}",
                     f"repo_commit={generic_commit}",
                     f"builder_sha256={builder_sha}",
                     f"qmi_cellular_source_sha256={source_sha}",
@@ -325,8 +332,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 "ims_owner_connected_indication_required": 1,
                 "ims_owner_connection_status_request_count": 0,
                 "ims_owner_immediate_settings_transaction": 7,
+                "ims_owner_link_configuration_phase": "immediate",
                 "ims_owner_post_dfs_settings_request_count": 1,
                 "ims_owner_post_dfs_settings_transaction": 8,
+                "ims_owner_total_settings_request_count": 2,
                 "wds_policy_settings_request_count": 0,
             }
             for key, value in expected.items():
@@ -336,6 +345,76 @@ class NclearImsAdmissionTest(unittest.TestCase):
             arguments.expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
+
+    def test_sole_post_dfs_experiment_and_common_projection_are_closed(self) -> None:
+        experiment = (
+            "ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = self.fixture(Path(temporary), experiment)
+            admission.create(arguments)
+            path = Path(arguments.output)
+            document = json.loads(path.read_bytes())
+            expected = {
+                "ims_owner_connected_indication_required": 1,
+                "ims_owner_connection_status_request_count": 0,
+                "ims_owner_immediate_settings_transaction": 0,
+                "ims_owner_link_configuration_phase": "post-dfs",
+                "ims_owner_post_dfs_settings_request_count": 1,
+                "ims_owner_post_dfs_settings_transaction": 7,
+                "ims_owner_total_settings_request_count": 1,
+                "ims_wds_bearer_age_bucket_cap": "24plus",
+                "ims_wds_bearer_age_bucket_ms": 5000,
+                "ims_wds_disconnect_cause_projection": "closed-v1",
+                "wds_policy_settings_request_count": 0,
+            }
+            for key, value in expected.items():
+                self.assertEqual(document["safety"][key], value)
+
+            for key, invalid in (
+                ("ims_owner_total_settings_request_count", 2),
+                ("ims_owner_link_configuration_phase", "immediate"),
+                ("ims_wds_disconnect_cause_projection", "open"),
+                ("ims_wds_bearer_age_bucket_ms", 1000),
+                ("ims_wds_bearer_age_bucket_cap", "unbounded"),
+            ):
+                with self.subTest(key=key):
+                    changed = json.loads(path.read_bytes())
+                    changed["safety"][key] = invalid
+                    path.write_bytes(admission._canonical(changed))
+                    arguments.expected_sha256 = hashlib.sha256(
+                        path.read_bytes()
+                    ).hexdigest()
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.verify(arguments)
+                    path.unlink()
+                    admission.create(arguments)
+
+        for key, wrong in (
+            ("ims_owner_total_settings_request_count", "2"),
+            ("ims_owner_link_configuration_phase", "immediate"),
+            ("ims_wds_disconnect_cause_projection", "open"),
+            ("ims_wds_bearer_age_bucket_ms", "1000"),
+            ("ims_wds_bearer_age_bucket_cap", "unbounded"),
+        ):
+            with self.subTest(identity_key=key):
+                with tempfile.TemporaryDirectory() as temporary:
+                    arguments = self.fixture(Path(temporary), experiment)
+                    identity = Path(arguments.build_identity)
+                    original = identity.read_text(encoding="ascii")
+                    current = next(
+                        line.split("=", 1)[1]
+                        for line in original.splitlines()
+                        if line.startswith(key + "=")
+                    )
+                    identity.write_text(
+                        original.replace(
+                            f"{key}={current}\n", f"{key}={wrong}\n", 1
+                        ),
+                        encoding="ascii",
+                    )
+                    with self.assertRaises(admission.AdmissionError):
+                        admission.create(arguments)
 
     def test_noncanonical_or_extra_admission_field_fails(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

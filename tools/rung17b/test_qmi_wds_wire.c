@@ -11,6 +11,63 @@
     } \
 } while (0)
 
+static void put_le16(uint8_t *value, uint16_t number) {
+    value[0] = (uint8_t)(number & 0xffu);
+    value[1] = (uint8_t)(number >> 8);
+}
+
+static int append_tlv(uint8_t *packet, size_t capacity, size_t *length,
+        uint8_t type, const uint8_t *value, uint16_t value_length) {
+    size_t next_length;
+
+    if (packet == NULL || length == NULL ||
+            (value == NULL && value_length != 0u) || *length < 7u)
+        return -1;
+    next_length = *length + 3u + (size_t)value_length;
+    if (next_length > capacity || next_length - 7u > UINT16_MAX)
+        return -1;
+    packet[*length] = type;
+    put_le16(packet + *length + 1u, value_length);
+    if (value_length != 0u)
+        memcpy(packet + *length + 3u, value, value_length);
+    *length = next_length;
+    put_le16(packet + 5u, (uint16_t)(next_length - 7u));
+    return 0;
+}
+
+static int begin_status_indication(uint8_t *packet, size_t capacity,
+        size_t *length, uint8_t status, uint8_t reconfiguration_required) {
+    const uint8_t value[] = { status, reconfiguration_required };
+
+    if (packet == NULL || length == NULL || capacity < 12u) return -1;
+    memset(packet, 0, capacity);
+    packet[0] = 0x04u;
+    packet[1] = 0x01u;
+    put_le16(packet + 3u, EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS);
+    *length = 7u;
+    return append_tlv(packet, capacity, length, 0x01u, value,
+        (uint16_t)sizeof(value));
+}
+
+static int append_basic_cause(uint8_t *packet, size_t capacity,
+        size_t *length, uint16_t reason) {
+    uint8_t value[2];
+
+    put_le16(value, reason);
+    return append_tlv(packet, capacity, length, 0x10u, value,
+        (uint16_t)sizeof(value));
+}
+
+static int append_verbose_cause(uint8_t *packet, size_t capacity,
+        size_t *length, uint16_t type, int16_t reason) {
+    uint8_t value[4];
+
+    put_le16(value, type);
+    put_le16(value + 2u, (uint16_t)reason);
+    return append_tlv(packet, capacity, length, 0x11u, value,
+        (uint16_t)sizeof(value));
+}
+
 static int test_start_network(void) {
     static const uint8_t response[] = {
         0x02, 0x01, 0x00, 0x20, 0x00, 0x0e, 0x00,
@@ -89,7 +146,11 @@ static int test_status_indication(void) {
     CHECK(status.status == EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED &&
         status.reconfiguration_required == 0u && status.family_present &&
         status.family == 4u && status.bearer_id_present &&
-        status.bearer_id == 7u);
+        status.bearer_id == 7u &&
+        status.cause_shape == EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE &&
+        status.basic_end == EXPOSE_QMI_WDS_BASIC_END_ABSENT &&
+        status.verbose_type == EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT &&
+        status.verbose_end == EXPOSE_QMI_WDS_VERBOSE_END_ABSENT);
     memcpy(malformed, connected, sizeof(connected));
     malformed[0] = 0x02;
     CHECK(expose_qmi_wds_parse_status_indication(malformed,
@@ -134,6 +195,258 @@ static int test_status_indication(void) {
     return 0;
 }
 
+static int test_disconnect_cause_projection(void) {
+    static const struct {
+        uint16_t reason;
+        enum expose_qmi_wds_basic_end expected;
+    } basic_cases[] = {
+        { 2u, EXPOSE_QMI_WDS_BASIC_END_CLIENT_END },
+        { 1003u, EXPOSE_QMI_WDS_BASIC_END_NETWORK_END },
+        { 1008u, EXPOSE_QMI_WDS_BASIC_END_REGULAR_DEACTIVATION },
+        { 1020u, EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT },
+        { 1021u, EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT },
+        { 1023u, EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT },
+        { 1024u, EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT },
+        { 1025u, EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT },
+        { 0xffffu, EXPOSE_QMI_WDS_BASIC_END_OTHER },
+    };
+    static const struct {
+        uint16_t type;
+        enum expose_qmi_wds_verbose_type expected;
+    } type_cases[] = {
+        { 1u, EXPOSE_QMI_WDS_VERBOSE_TYPE_MIP },
+        { 2u, EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL },
+        { 3u, EXPOSE_QMI_WDS_VERBOSE_TYPE_CM },
+        { 6u, EXPOSE_QMI_WDS_VERBOSE_TYPE_3GPP },
+        { 7u, EXPOSE_QMI_WDS_VERBOSE_TYPE_PPP },
+        { 8u, EXPOSE_QMI_WDS_VERBOSE_TYPE_EHRPD },
+        { 9u, EXPOSE_QMI_WDS_VERBOSE_TYPE_IPV6 },
+        { 0xffffu, EXPOSE_QMI_WDS_VERBOSE_TYPE_OTHER },
+    };
+    static const struct {
+        uint16_t type;
+        int16_t reason;
+        enum expose_qmi_wds_verbose_end expected;
+    } verbose_cases[] = {
+        { 2u, 227, EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER },
+        { 2u, 221, EXPOSE_QMI_WDS_VERBOSE_END_MPIT_EXPIRED },
+        { 2u, 206, EXPOSE_QMI_WDS_VERBOSE_END_NETWORK_INITIATED },
+        { 2u, 207, EXPOSE_QMI_WDS_VERBOSE_END_APP_PREEMPTED },
+        { 6u, 36, EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION },
+        { 2u, 245, EXPOSE_QMI_WDS_VERBOSE_END_DATA_POLICY },
+        { 2u, 214, EXPOSE_QMI_WDS_VERBOSE_END_RADIO_MOBILITY },
+        { 2u, 237, EXPOSE_QMI_WDS_VERBOSE_END_RESOURCE_INTERFACE },
+        { 6u, 41, EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT },
+        { 6u, 42, EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT },
+        { 6u, 44, EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT },
+        { 6u, 45, EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT },
+        { 6u, 46, EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT },
+        { 6u, 29, EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE },
+        { 6u, 111, EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL },
+        { 2u, -1, EXPOSE_QMI_WDS_VERBOSE_END_OTHER },
+        { 6u, 206, EXPOSE_QMI_WDS_VERBOSE_END_OTHER },
+        { 99u, 227, EXPOSE_QMI_WDS_VERBOSE_END_OTHER },
+    };
+    static const struct {
+        enum expose_qmi_wds_cause_shape value;
+        const char *name;
+    } shape_names[] = {
+        { EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE, "none" },
+        { EXPOSE_QMI_WDS_CAUSE_SHAPE_BASIC, "basic" },
+        { EXPOSE_QMI_WDS_CAUSE_SHAPE_VERBOSE, "verbose" },
+        { EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH, "both" },
+    };
+    static const struct {
+        enum expose_qmi_wds_basic_end value;
+        const char *name;
+    } basic_names[] = {
+        { EXPOSE_QMI_WDS_BASIC_END_ABSENT, "absent" },
+        { EXPOSE_QMI_WDS_BASIC_END_CLIENT_END, "client-end" },
+        { EXPOSE_QMI_WDS_BASIC_END_NETWORK_END, "network-end" },
+        { EXPOSE_QMI_WDS_BASIC_END_REGULAR_DEACTIVATION,
+          "regular-deactivation" },
+        { EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT, "filter-tft" },
+        { EXPOSE_QMI_WDS_BASIC_END_OTHER, "other" },
+    };
+    static const struct {
+        enum expose_qmi_wds_verbose_type value;
+        const char *name;
+    } type_names[] = {
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT, "absent" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_MIP, "mip" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL, "internal" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_CM, "cm" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_3GPP, "3gpp" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_PPP, "ppp" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_EHRPD, "ehrpd" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_IPV6, "ipv6" },
+        { EXPOSE_QMI_WDS_VERBOSE_TYPE_OTHER, "other" },
+    };
+    static const struct {
+        enum expose_qmi_wds_verbose_end value;
+        const char *name;
+    } verbose_names[] = {
+        { EXPOSE_QMI_WDS_VERBOSE_END_ABSENT, "absent" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER,
+          "pdn-inactivity-timer" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_MPIT_EXPIRED, "mpit-expired" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_NETWORK_INITIATED,
+          "network-initiated" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_APP_PREEMPTED, "app-preempted" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION,
+          "regular-deactivation" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_DATA_POLICY, "data-policy" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_RADIO_MOBILITY, "radio-mobility" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_RESOURCE_INTERFACE,
+          "resource-interface" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_FILTER_TFT, "filter-tft" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_AUTH_PROFILE, "auth-profile" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_PROTOCOL, "protocol" },
+        { EXPOSE_QMI_WDS_VERBOSE_END_OTHER, "other" },
+    };
+    uint8_t packet[64];
+    uint8_t malformed_value[5] = { 0 };
+    size_t packet_length;
+    size_t index;
+    struct expose_qmi_wds_status_indication status;
+
+    for (index = 0; index < sizeof(basic_cases) / sizeof(basic_cases[0]);
+            index++)
+        CHECK(expose_qmi_wds_basic_end_project(basic_cases[index].reason) ==
+            basic_cases[index].expected);
+    for (index = 0; index < sizeof(type_cases) / sizeof(type_cases[0]);
+            index++)
+        CHECK(expose_qmi_wds_verbose_type_project(type_cases[index].type) ==
+            type_cases[index].expected);
+    for (index = 0; index < sizeof(verbose_cases) / sizeof(verbose_cases[0]);
+            index++)
+        CHECK(expose_qmi_wds_verbose_end_project(verbose_cases[index].type,
+            verbose_cases[index].reason) == verbose_cases[index].expected);
+    for (index = 0; index < sizeof(shape_names) / sizeof(shape_names[0]);
+            index++)
+        CHECK(strcmp(expose_qmi_wds_cause_shape_name(shape_names[index].value),
+            shape_names[index].name) == 0);
+    for (index = 0; index < sizeof(basic_names) / sizeof(basic_names[0]);
+            index++)
+        CHECK(strcmp(expose_qmi_wds_basic_end_name(basic_names[index].value),
+            basic_names[index].name) == 0);
+    for (index = 0; index < sizeof(type_names) / sizeof(type_names[0]);
+            index++)
+        CHECK(strcmp(expose_qmi_wds_verbose_type_name(type_names[index].value),
+            type_names[index].name) == 0);
+    for (index = 0; index < sizeof(verbose_names) / sizeof(verbose_names[0]);
+            index++)
+        CHECK(strcmp(expose_qmi_wds_verbose_end_name(
+            verbose_names[index].value), verbose_names[index].name) == 0);
+    CHECK(expose_qmi_wds_cause_shape_name(
+        (enum expose_qmi_wds_cause_shape)99) == NULL);
+    CHECK(expose_qmi_wds_basic_end_name(
+        (enum expose_qmi_wds_basic_end)99) == NULL);
+    CHECK(expose_qmi_wds_verbose_type_name(
+        (enum expose_qmi_wds_verbose_type)99) == NULL);
+    CHECK(expose_qmi_wds_verbose_end_name(
+        (enum expose_qmi_wds_verbose_end)99) == NULL);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) == 0);
+    CHECK(status.cause_shape == EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE &&
+        status.basic_end == EXPOSE_QMI_WDS_BASIC_END_ABSENT &&
+        status.verbose_type == EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT &&
+        status.verbose_end == EXPOSE_QMI_WDS_VERBOSE_END_ABSENT);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_basic_cause(packet, sizeof(packet), &packet_length, 1003u) ==
+        0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) == 0);
+    CHECK(status.cause_shape == EXPOSE_QMI_WDS_CAUSE_SHAPE_BASIC &&
+        status.basic_end == EXPOSE_QMI_WDS_BASIC_END_NETWORK_END &&
+        status.verbose_type == EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT &&
+        status.verbose_end == EXPOSE_QMI_WDS_VERBOSE_END_ABSENT);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED, 1u) == 0);
+    CHECK(append_verbose_cause(packet, sizeof(packet), &packet_length, 2u,
+        227) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) == 0);
+    CHECK(status.status == EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED &&
+        status.reconfiguration_required == 1u &&
+        status.cause_shape == EXPOSE_QMI_WDS_CAUSE_SHAPE_VERBOSE &&
+        status.basic_end == EXPOSE_QMI_WDS_BASIC_END_ABSENT &&
+        status.verbose_type == EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL &&
+        status.verbose_end ==
+            EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_basic_cause(packet, sizeof(packet), &packet_length, 1020u) ==
+        0);
+    CHECK(append_verbose_cause(packet, sizeof(packet), &packet_length, 6u,
+        36) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) == 0);
+    CHECK(status.cause_shape == EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH &&
+        status.basic_end == EXPOSE_QMI_WDS_BASIC_END_FILTER_TFT &&
+        status.verbose_type == EXPOSE_QMI_WDS_VERBOSE_TYPE_3GPP &&
+        status.verbose_end ==
+            EXPOSE_QMI_WDS_VERBOSE_END_REGULAR_DEACTIVATION);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_verbose_cause(packet, sizeof(packet), &packet_length, 2u,
+        -1) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) == 0);
+    CHECK(status.verbose_type == EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL &&
+        status.verbose_end == EXPOSE_QMI_WDS_VERBOSE_END_OTHER);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_basic_cause(packet, sizeof(packet), &packet_length, 2u) == 0);
+    CHECK(append_basic_cause(packet, sizeof(packet), &packet_length, 1003u) ==
+        0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) != 0);
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_verbose_cause(packet, sizeof(packet), &packet_length, 2u,
+        206) == 0);
+    CHECK(append_verbose_cause(packet, sizeof(packet), &packet_length, 6u,
+        36) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) != 0);
+
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x10u,
+        malformed_value, 1u) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) != 0);
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x10u,
+        malformed_value, 3u) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) != 0);
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x11u,
+        malformed_value, 3u) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) != 0);
+    CHECK(begin_status_indication(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x11u,
+        malformed_value, 5u) == 0);
+    CHECK(expose_qmi_wds_parse_status_indication(packet, packet_length,
+        &status) != 0);
+    return 0;
+}
+
 static int test_connected_observation(void) {
     static const uint8_t connected_ipv6[] = {
         /* Stock header-only traces carry nonzero indication transactions. */
@@ -151,17 +464,17 @@ static int test_connected_observation(void) {
     struct expose_qmi_wds_connected_observation observation = { 0 };
 
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
-        sizeof(connected_ipv6), 6u) == 0);
+        sizeof(connected_ipv6), 6u, 1000) == 0);
     CHECK(!observation.failed && observation.seen == 1u &&
         observation.current_connected == 1u);
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
-        sizeof(connected_ipv6), 6u) == 0);
+        sizeof(connected_ipv6), 6u, 1001) == 0);
     CHECK(!observation.failed && observation.seen == 1u);
 
     memcpy(packet, connected_ipv6, sizeof(packet));
     packet[10] = 0x01; /* A later DISCONNECTED poisons prior credit. */
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-        sizeof(packet), 6u) == 0);
+        sizeof(packet), 6u, 6000) == 0);
     CHECK(observation.failed && observation.seen == 1u);
     CHECK(observation.failure ==
         EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED);
@@ -170,13 +483,13 @@ static int test_connected_observation(void) {
             EXPOSE_QMI_WDS_STATUS_CLASS_DISCONNECTED &&
         observation.current_connected == 0u);
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
-        sizeof(connected_ipv6), 6u) == 0);
+        sizeof(connected_ipv6), 6u, 6001) == 0);
     CHECK(observation.failed && observation.recovered_after_transition == 1u &&
         observation.current_connected == 1u);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation, connected_ipv6,
-        sizeof(connected_ipv6) - 1u, 6u) == 0);
+        sizeof(connected_ipv6) - 1u, 6u, 1000) == 0);
     CHECK(observation.failed && observation.seen == 0u);
     CHECK(observation.failure == EXPOSE_QMI_WDS_CONNECTED_FAILURE_MALFORMED);
     CHECK(observation.malformed_seen == 1u);
@@ -203,7 +516,7 @@ static int test_connected_observation(void) {
             memset(&observation, 0, sizeof(observation));
             packet[10] = not_connected_statuses[index];
             CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-                sizeof(packet), 6u) == 0);
+                sizeof(packet), 6u, 1000) == 0);
             CHECK(observation.failed && observation.seen == 0u);
             CHECK(observation.failure ==
                 EXPOSE_QMI_WDS_CONNECTED_FAILURE_NOT_CONNECTED);
@@ -217,7 +530,7 @@ static int test_connected_observation(void) {
     memset(&observation, 0, sizeof(observation));
     packet[11] = 0x01; /* Reconfiguration required. */
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-        sizeof(packet), 6u) == 0);
+        sizeof(packet), 6u, 1000) == 0);
     CHECK(observation.failed && observation.seen == 1u &&
         observation.reconfiguration_seen == 1u);
     CHECK(observation.failure ==
@@ -227,7 +540,7 @@ static int test_connected_observation(void) {
     memset(&observation, 0, sizeof(observation));
     packet[15] = 0x04; /* Explicit IPv4 on the retained IPv6 owner. */
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-        sizeof(packet), 6u) == 0);
+        sizeof(packet), 6u, 1000) == 0);
     CHECK(observation.failed && observation.seen == 1u &&
         observation.wrong_family_seen == 1u);
     CHECK(observation.failure ==
@@ -239,7 +552,7 @@ static int test_connected_observation(void) {
     packet[11] = 0x01; /* Preserve simultaneous ancillary semantics. */
     packet[15] = 0x04;
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-        sizeof(packet), 6u) == 0);
+        sizeof(packet), 6u, 1000) == 0);
     CHECK(observation.failed && observation.transition_seen == 1u &&
         observation.reconfiguration_seen == 1u &&
         observation.wrong_family_seen == 1u);
@@ -247,17 +560,197 @@ static int test_connected_observation(void) {
     packet[11] = 0x00;
     packet[15] = 0x06;
     CHECK(expose_qmi_wds_connected_observe(&observation, packet,
-        sizeof(packet), 6u) == 0);
+        sizeof(packet), 6u, 1001) == 0);
     CHECK(observation.transition_class == EXPOSE_QMI_WDS_STATUS_CLASS_MIXED);
 
     memset(&observation, 0, sizeof(observation));
     CHECK(expose_qmi_wds_connected_observe(&observation,
         connected_unspecified_family, sizeof(connected_unspecified_family),
-        6u) == 0);
+        6u, 1000) == 0);
     CHECK(!observation.failed && observation.seen == 1u);
 
     CHECK(expose_qmi_wds_connected_observe(NULL, connected_ipv6,
-        sizeof(connected_ipv6), 6u) != 0);
+        sizeof(connected_ipv6), 6u, 1000) != 0);
+    return 0;
+}
+
+static int test_connected_age_and_cause_latch(void) {
+    uint8_t connected[64];
+    uint8_t first_disconnect[64];
+    uint8_t later_transition[64];
+    uint8_t cause_free_transition[64];
+    size_t connected_length;
+    size_t first_disconnect_length;
+    size_t later_transition_length;
+    size_t cause_free_transition_length;
+    struct expose_qmi_wds_connected_observation observation = { 0 };
+    struct expose_qmi_wds_connected_observation before;
+    uint64_t age_ms = UINT64_MAX;
+    unsigned int bucket;
+
+    CHECK(begin_status_indication(connected, sizeof(connected),
+        &connected_length, EXPOSE_QMI_WDS_CONNECTION_STATUS_CONNECTED,
+        0u) == 0);
+    CHECK(begin_status_indication(first_disconnect, sizeof(first_disconnect),
+        &first_disconnect_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+    CHECK(append_basic_cause(first_disconnect, sizeof(first_disconnect),
+        &first_disconnect_length, 1003u) == 0);
+    CHECK(append_verbose_cause(first_disconnect, sizeof(first_disconnect),
+        &first_disconnect_length, 2u, 227) == 0);
+    CHECK(begin_status_indication(later_transition, sizeof(later_transition),
+        &later_transition_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_SUSPENDED, 0u) == 0);
+    CHECK(append_basic_cause(later_transition, sizeof(later_transition),
+        &later_transition_length, 2u) == 0);
+    CHECK(append_verbose_cause(later_transition, sizeof(later_transition),
+        &later_transition_length, 6u, 111) == 0);
+    CHECK(begin_status_indication(cause_free_transition,
+        sizeof(cause_free_transition), &cause_free_transition_length,
+        EXPOSE_QMI_WDS_CONNECTION_STATUS_DISCONNECTED, 0u) == 0);
+
+    CHECK(expose_qmi_wds_first_nonconnected_age(&observation, &age_ms) == 0);
+    CHECK(age_ms == 0u && strcmp(
+        expose_qmi_wds_first_nonconnected_age_bucket_name(&observation),
+        "absent") == 0);
+    CHECK(expose_qmi_wds_first_nonconnected_age(NULL, &age_ms) != 0);
+    CHECK(expose_qmi_wds_first_nonconnected_age(&observation, NULL) != 0);
+    CHECK(expose_qmi_wds_first_nonconnected_age_bucket_name(NULL) == NULL);
+
+    before = observation;
+    CHECK(expose_qmi_wds_connected_credit(&observation, -1) != 0);
+    CHECK(memcmp(&observation, &before, sizeof(observation)) == 0);
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected,
+        connected_length, 6u, -1) != 0);
+    CHECK(memcmp(&observation, &before, sizeof(observation)) == 0);
+
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected,
+        connected_length, 6u, 10000) == 0);
+    CHECK(observation.seen == 1u && observation.current_connected == 1u &&
+        observation.first_connected_ms_present == 1u &&
+        observation.first_connected_ms == 10000 &&
+        observation.last_monotonic_ms_present == 1u &&
+        observation.last_monotonic_ms == 10000);
+    CHECK(expose_qmi_wds_connected_credit(&observation, 12000) == 0);
+    CHECK(observation.first_connected_ms == 10000 &&
+        observation.last_monotonic_ms == 12000);
+    CHECK(expose_qmi_wds_connected_observe(&observation, first_disconnect,
+        first_disconnect_length, 6u, 14999) == 0);
+    CHECK(observation.failed && observation.transition_seen == 1u &&
+        observation.current_connected == 0u &&
+        observation.first_nonconnected_cause_shape ==
+            EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH &&
+        observation.first_nonconnected_basic_end ==
+            EXPOSE_QMI_WDS_BASIC_END_NETWORK_END &&
+        observation.first_nonconnected_verbose_type ==
+            EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL &&
+        observation.first_nonconnected_verbose_end ==
+            EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER);
+    CHECK(expose_qmi_wds_first_nonconnected_age(&observation, &age_ms) == 1);
+    CHECK(age_ms == 4999u && strcmp(
+        expose_qmi_wds_first_nonconnected_age_bucket_name(&observation),
+        "0") == 0);
+
+    CHECK(expose_qmi_wds_connected_observe(&observation, later_transition,
+        later_transition_length, 6u, 15000) == 0);
+    CHECK(observation.transition_class == EXPOSE_QMI_WDS_STATUS_CLASS_MIXED &&
+        observation.first_nonconnected_cause_shape ==
+            EXPOSE_QMI_WDS_CAUSE_SHAPE_BOTH &&
+        observation.first_nonconnected_basic_end ==
+            EXPOSE_QMI_WDS_BASIC_END_NETWORK_END &&
+        observation.first_nonconnected_verbose_type ==
+            EXPOSE_QMI_WDS_VERBOSE_TYPE_INTERNAL &&
+        observation.first_nonconnected_verbose_end ==
+            EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER &&
+        observation.first_nonconnected_age_ms == 4999u);
+    CHECK(expose_qmi_wds_connected_credit(&observation, 16000) == 0);
+    CHECK(observation.failed && observation.recovered_after_transition == 1u &&
+        observation.current_connected == 1u &&
+        observation.first_connected_ms == 10000 &&
+        observation.first_nonconnected_age_ms == 4999u);
+    CHECK(expose_qmi_wds_connected_observe(&observation, later_transition,
+        later_transition_length, 6u, 17000) == 0);
+    CHECK(observation.current_connected == 0u &&
+        observation.first_nonconnected_basic_end ==
+            EXPOSE_QMI_WDS_BASIC_END_NETWORK_END &&
+        observation.first_nonconnected_verbose_end ==
+            EXPOSE_QMI_WDS_VERBOSE_END_PDN_INACTIVITY_TIMER &&
+        observation.first_nonconnected_age_ms == 4999u);
+
+    before = observation;
+    CHECK(expose_qmi_wds_connected_credit(&observation, 16999) != 0);
+    CHECK(memcmp(&observation, &before, sizeof(observation)) == 0);
+    CHECK(expose_qmi_wds_connected_observe(&observation, connected,
+        connected_length, 6u, 16999) != 0);
+    CHECK(memcmp(&observation, &before, sizeof(observation)) == 0);
+
+    memset(&observation, 0, sizeof(observation));
+    CHECK(expose_qmi_wds_connected_observe(&observation,
+        cause_free_transition, cause_free_transition_length, 6u, 1000) == 0);
+    CHECK(observation.first_nonconnected_cause_shape ==
+        EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE);
+    CHECK(strcmp(expose_qmi_wds_first_nonconnected_age_bucket_name(
+        &observation), "absent") == 0);
+    CHECK(expose_qmi_wds_connected_credit(&observation, 2000) == 0);
+    CHECK(expose_qmi_wds_connected_observe(&observation, first_disconnect,
+        first_disconnect_length, 6u, 3000) == 0);
+    CHECK(observation.first_nonconnected_cause_shape ==
+        EXPOSE_QMI_WDS_CAUSE_SHAPE_NONE &&
+        observation.first_nonconnected_basic_end ==
+            EXPOSE_QMI_WDS_BASIC_END_ABSENT &&
+        observation.first_nonconnected_verbose_type ==
+            EXPOSE_QMI_WDS_VERBOSE_TYPE_ABSENT &&
+        observation.first_nonconnected_verbose_end ==
+            EXPOSE_QMI_WDS_VERBOSE_END_ABSENT &&
+        observation.first_nonconnected_age_present == 0u);
+    CHECK(strcmp(expose_qmi_wds_first_nonconnected_age_bucket_name(
+        &observation), "absent") == 0);
+
+    for (bucket = 0u; bucket < 24u; bucket++) {
+        char expected[3];
+        int expected_length;
+        int64_t first_ms = 100000;
+        int64_t lower_ms = first_ms + (int64_t)bucket * 5000;
+        int64_t upper_ms = lower_ms + 4999;
+
+        expected_length = snprintf(expected, sizeof(expected), "%u", bucket);
+        CHECK(expected_length > 0 && (size_t)expected_length < sizeof(expected));
+        memset(&observation, 0, sizeof(observation));
+        CHECK(expose_qmi_wds_connected_credit(&observation, first_ms) == 0);
+        CHECK(expose_qmi_wds_connected_observe(&observation,
+            cause_free_transition, cause_free_transition_length, 6u,
+            lower_ms) == 0);
+        CHECK(strcmp(expose_qmi_wds_first_nonconnected_age_bucket_name(
+            &observation), expected) == 0);
+        memset(&observation, 0, sizeof(observation));
+        CHECK(expose_qmi_wds_connected_credit(&observation, first_ms) == 0);
+        CHECK(expose_qmi_wds_connected_observe(&observation,
+            cause_free_transition, cause_free_transition_length, 6u,
+            upper_ms) == 0);
+        CHECK(strcmp(expose_qmi_wds_first_nonconnected_age_bucket_name(
+            &observation), expected) == 0);
+    }
+    memset(&observation, 0, sizeof(observation));
+    CHECK(expose_qmi_wds_connected_credit(&observation, 100000) == 0);
+    CHECK(expose_qmi_wds_connected_observe(&observation,
+        cause_free_transition, cause_free_transition_length, 6u,
+        220000) == 0);
+    CHECK(strcmp(expose_qmi_wds_first_nonconnected_age_bucket_name(
+        &observation), "24plus") == 0);
+    memset(&observation, 0, sizeof(observation));
+    CHECK(expose_qmi_wds_connected_credit(&observation, 0) == 0);
+    CHECK(expose_qmi_wds_connected_observe(&observation,
+        cause_free_transition, cause_free_transition_length, 6u,
+        INT64_MAX) == 0);
+    CHECK(strcmp(expose_qmi_wds_first_nonconnected_age_bucket_name(
+        &observation), "24plus") == 0);
+
+    memset(&observation, 0, sizeof(observation));
+    observation.first_nonconnected_age_present = 1u;
+    CHECK(expose_qmi_wds_first_nonconnected_age(&observation, &age_ms) != 0);
+    CHECK(expose_qmi_wds_first_nonconnected_age_bucket_name(&observation) ==
+        NULL);
+    CHECK(expose_qmi_wds_connected_credit(NULL, 0) != 0);
     return 0;
 }
 
@@ -482,7 +975,9 @@ int main(void) {
     CHECK(test_start_network() == 0);
     CHECK(test_status() == 0);
     CHECK(test_status_indication() == 0);
+    CHECK(test_disconnect_cause_projection() == 0);
     CHECK(test_connected_observation() == 0);
+    CHECK(test_connected_age_and_cause_latch() == 0);
     CHECK(test_passive_connect_classification() == 0);
     CHECK(test_statistics() == 0);
     CHECK(test_ipv4_settings() == 0);

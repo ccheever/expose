@@ -60,6 +60,7 @@ RUNG17B_IMS_DIAGNOSTIC="${RUNG17B_IMS_DIAGNOSTIC:-}"
 RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
+RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
 MODULE_SIGNING_CERTS_STATE_DIR="${MODULE_SIGNING_CERTS_STATE_DIR:-}"
 N_CLEAR_SERIAL="00339362A001843"
 N_CLEAR_PRODUCT="FroggerPro"
@@ -142,12 +143,21 @@ if [ -n "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] &&
         [ "$RUNG17B_IMS_DIAGNOSTIC" != "1" ]; then
     die "the passive IMS-owner connection hypothesis is valid only in IMS diagnostic mode"
 fi
+[ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" ] ||
+    [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
+    die "RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS must be empty or 1"
+if [ -n "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" ] &&
+        [ "$RUNG17B_IMS_DIAGNOSTIC" != "1" ]; then
+    die "the sole post-DFS IMS-owner settings hypothesis is valid only in IMS diagnostic mode"
+fi
 diagnostic_hypothesis_count=0
 [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] ||
     diagnostic_hypothesis_count=$((diagnostic_hypothesis_count + 1))
 [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] ||
     diagnostic_hypothesis_count=$((diagnostic_hypothesis_count + 1))
 [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
+    diagnostic_hypothesis_count=$((diagnostic_hypothesis_count + 1))
+[ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" ] ||
     diagnostic_hypothesis_count=$((diagnostic_hypothesis_count + 1))
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
@@ -446,6 +456,13 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
         )
     fi
+    if [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ]; then
+        qmi_cellular_cppflags+=(
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
+        )
+    fi
 fi
 "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
     "${qmi_cellular_cppflags[@]}" \
@@ -553,6 +570,9 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "imsa_pre_reverse_filter_interval_us=1000000"
         echo "imsa_pre_reverse_filter_owner=forbidden-until-state-1-or-2"
         echo "ims_wds_failure_recovery_window_ms=3000"
+        echo "ims_wds_disconnect_cause_projection=closed-v1"
+        echo "ims_wds_bearer_age_bucket_ms=5000"
+        echo "ims_wds_bearer_age_bucket_cap=24plus"
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -564,6 +584,8 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         diagnostic_connected_indication_count=0
         diagnostic_immediate_settings_transaction=8
         diagnostic_post_dfs_settings_transaction=0
+        diagnostic_total_settings_count=1
+        diagnostic_link_configuration_phase="immediate"
         if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
             diagnostic_experiment="all-settings-read-only"
             diagnostic_policy_settings_count=1
@@ -571,6 +593,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
             diagnostic_experiment="ims-owner-post-dfs-settings-read-only"
             diagnostic_post_dfs_settings_count=1
             diagnostic_post_dfs_settings_transaction=9
+            diagnostic_total_settings_count=2
         elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" = "1" ]; then
             diagnostic_experiment="ims-owner-passive-connected-post-dfs-settings-read-only"
             diagnostic_post_dfs_settings_count=1
@@ -578,6 +601,15 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
             diagnostic_connected_indication_count=1
             diagnostic_immediate_settings_transaction=7
             diagnostic_post_dfs_settings_transaction=8
+            diagnostic_total_settings_count=2
+        elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ]; then
+            diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+            diagnostic_post_dfs_settings_count=1
+            diagnostic_status_request_count=0
+            diagnostic_connected_indication_count=1
+            diagnostic_immediate_settings_transaction=0
+            diagnostic_post_dfs_settings_transaction=7
+            diagnostic_link_configuration_phase="post-dfs"
         fi
         echo "diagnostic_experiment=$diagnostic_experiment"
         echo "wds_policy_settings_request_count=$diagnostic_policy_settings_count"
@@ -586,6 +618,8 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
         echo "ims_owner_connected_indication_required=$diagnostic_connected_indication_count"
         echo "ims_owner_immediate_settings_transaction=$diagnostic_immediate_settings_transaction"
         echo "ims_owner_post_dfs_settings_transaction=$diagnostic_post_dfs_settings_transaction"
+        echo "ims_owner_total_settings_request_count=$diagnostic_total_settings_count"
+        echo "ims_owner_link_configuration_phase=$diagnostic_link_configuration_phase"
     else
         echo "variant=nclear-rung17-cellular-visible-data"
     fi
@@ -733,6 +767,8 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     diagnostic_connected_indication_count=0
     diagnostic_immediate_settings_transaction=8
     diagnostic_post_dfs_settings_transaction=0
+    diagnostic_total_settings_count=1
+    diagnostic_link_configuration_phase="immediate"
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         diagnostic_experiment="all-settings-read-only"
         diagnostic_policy_settings_count=1
@@ -740,6 +776,7 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         diagnostic_experiment="ims-owner-post-dfs-settings-read-only"
         diagnostic_post_dfs_settings_count=1
         diagnostic_post_dfs_settings_transaction=9
+        diagnostic_total_settings_count=2
     elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" = "1" ]; then
         diagnostic_experiment="ims-owner-passive-connected-post-dfs-settings-read-only"
         diagnostic_post_dfs_settings_count=1
@@ -747,6 +784,15 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         diagnostic_connected_indication_count=1
         diagnostic_immediate_settings_transaction=7
         diagnostic_post_dfs_settings_transaction=8
+        diagnostic_total_settings_count=2
+    elif [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ]; then
+        diagnostic_experiment="ims-owner-passive-connected-sole-post-dfs-settings-read-only"
+        diagnostic_post_dfs_settings_count=1
+        diagnostic_status_request_count=0
+        diagnostic_connected_indication_count=1
+        diagnostic_immediate_settings_transaction=0
+        diagnostic_post_dfs_settings_transaction=7
+        diagnostic_link_configuration_phase="post-dfs"
     fi
     jq --arg experiment "$diagnostic_experiment" \
         --argjson policy_settings_count "$diagnostic_policy_settings_count" \
@@ -754,7 +800,9 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         --argjson status_request_count "$diagnostic_status_request_count" \
         --argjson connected_indication_count "$diagnostic_connected_indication_count" \
         --argjson immediate_settings_transaction "$diagnostic_immediate_settings_transaction" \
-        --argjson post_dfs_settings_transaction "$diagnostic_post_dfs_settings_transaction" '. + {
+        --arg link_configuration_phase "$diagnostic_link_configuration_phase" \
+        --argjson post_dfs_settings_transaction "$diagnostic_post_dfs_settings_transaction" \
+        --argjson total_settings_count "$diagnostic_total_settings_count" '. + {
         call_action: "compile-time-disabled",
         diagnostic_experiment: $experiment,
         diagnostic_purpose: "ims-bootstrap-runtime-mutation-no-dial",
@@ -762,8 +810,13 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         ims_owner_connected_indication_required: $connected_indication_count,
         ims_owner_connection_status_request_count: $status_request_count,
         ims_owner_immediate_settings_transaction: $immediate_settings_transaction,
+        ims_owner_link_configuration_phase: $link_configuration_phase,
         ims_owner_post_dfs_settings_request_count: $post_dfs_settings_count,
         ims_owner_post_dfs_settings_transaction: $post_dfs_settings_transaction,
+        ims_owner_total_settings_request_count: $total_settings_count,
+        ims_wds_bearer_age_bucket_cap: "24plus",
+        ims_wds_bearer_age_bucket_ms: 5000,
+        ims_wds_disconnect_cause_projection: "closed-v1",
         ims_wds_failure_recovery_window_ms: 3000,
         target_credit: "none",
         wds_policy_settings_request_count: $policy_settings_count
