@@ -13,6 +13,9 @@
 set -euo pipefail
 export LC_ALL=C
 export PYTHONDONTWRITEBYTECODE=1
+# @ref LLP 0157#17b-phone-call — file modes are part of the built-in cpio and
+# therefore part of the causal A/B. Do not inherit the invoking shell's umask.
+umask 0002
 
 BASE_LABEL="bootimg-exactphone-n-silver-rust-drm-sgm-force-45s-acm-163"
 BASE_BOOT_SHA256="0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee"

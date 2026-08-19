@@ -728,10 +728,12 @@ class NclearImsDiagnosticTest(unittest.TestCase):
         final_payload = builder.index(
             'chmod 0644 "$NEW_ROOT/expose-noncredit-image.json"'
         )
+        pinned_umask = builder.index("umask 0002")
         normalize = builder.index(
             'touch -h -d "@$INITRAMFS_MTIME_EPOCH" -- "$initramfs_path"'
         )
         kernel_launch = builder.index('BUILTIN_INITRAMFS_DIR="$NEW_ROOT"')
+        self.assertLess(pinned_umask, final_payload)
         self.assertLess(final_payload, normalize)
         self.assertLess(normalize, kernel_launch)
         self.assertIn('find "$NEW_ROOT" -depth -print0 |', builder)

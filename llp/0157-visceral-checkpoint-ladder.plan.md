@@ -1489,7 +1489,8 @@ and 129 therefore remain quarantined as experimental evidence.
 
 The successor producer removes both ambiguities before another physical run.
 It canonicalizes every built-in-initramfs entry to Unix epoch `1755302689`
-after the final payload mutation, fails the build if any entry differs, records
+after the final payload mutation, pins the builder umask to `0002` before any
+staged output is created, fails the build if any entry differs, records
 every entry mtime, mode, size, and link target in built-in manifest v3, and
 makes admission v6 verify every metadata row at that exact epoch. The closed
 root has exactly 207 entries and 197 regular files; admission requires an
