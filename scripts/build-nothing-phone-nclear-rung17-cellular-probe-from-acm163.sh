@@ -21,6 +21,9 @@ BASE_LABEL="bootimg-exactphone-n-silver-rust-drm-sgm-force-45s-acm-163"
 BASE_BOOT_SHA256="0331cc6c5fd7f63917131ab1ea5e77405152ecbb569cd15295b2b947f88477ee"
 BASE_KERNEL_COMMIT="3637f4904cf55eb3e7eccb9d747d754a4e199740"
 BASE_KERNEL_IMAGE_SHA256="f0e0a8bd1dd8ded9ce5ebe532054730ad71f333fbbcc3a95efb4f703e3b32cdd"
+IMS_LINK_LIVENESS_KERNEL_RAW_ICMPV6_SOURCE_SHA256="f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce"
+IMS_LINK_LIVENESS_KERNEL_ADDRCONF_SOURCE_SHA256="07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16"
+IMS_LINK_LIVENESS_KERNEL_IPV6_HEADER_SOURCE_SHA256="669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737"
 BASE_INIT_SOURCE_COMMIT="c2b5bcecdefbbb0b215599554605aefeca97a93d"
 BASE_INIT_SOURCE_SHA256="12edc66f693204c854ae46133544c3a83a6553c8808eed4aa6cfae234b3be871"
 BASE_INIT_BINARY_SHA256="f8311a6e9005f18534cbf2f76a5eb6de2cae8f4ffb49834890bc90c4172d762a"
@@ -43,6 +46,7 @@ EXPOSE_INIT_TAG="nclear-rung17-cellular-mss-qrtr-probe-from-acm163-${IMAGE_NUMBE
 OUTPUT_LABEL="${OUTPUT_LABEL:-bootimg-nclear-rung17-cellular-mss-qrtr-probe-from-acm163-${IMAGE_NUMBER}}"
 BUILD_ROOT="${EXPOSE_BUILD_ROOT:-/home/ccheever/expose-build}"
 AARCH64_CC="${AARCH64_CC:-aarch64-linux-gnu-gcc}"
+AARCH64_NM="${AARCH64_NM:-aarch64-linux-gnu-nm}"
 HOST_CC="${HOST_CC:-cc}"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 EXACT_HOST="${EXACT_HOST:-$BUILD_ROOT/initramfs/nothing-bootimg-exactphone-n-pink-rung13-wifi-data-from-acm163-021/root/expose-exact-native-host-gate}"
@@ -61,12 +65,14 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
-# V23 fixes the repaired quiet PRE internally. A historical PRE or v22 NAS
-# selector is rejected instead of creating a mixed-contract artifact.
+# V26 fixes the repaired quiet PRE and reserve-only NAS tail internally. A
+# historical PRE or NAS selector is rejected instead of creating a mixed image.
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_STRATEGY:-}"
-RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY:-}"
-RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV"
+RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="reserve-nas-tail-24"
+RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY="$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV"
 # A nonempty inherited final selector is itself invalid; it must never
 # silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
@@ -125,24 +131,33 @@ require_sha256() {
     [ "$actual" = "$expected" ] ||
         die "SHA-256 mismatch for $path: expected $expected, got $actual"
 }
+require_git_blob_sha256() {
+    local repo="$1" commit="$2" path="$3" expected="$4" actual
+    actual="$(git -C "$repo" show "$commit:$path" | sha256sum | awk '{ print $1 }')"
+    [ "$actual" = "$expected" ] ||
+        die "SHA-256 mismatch for $commit:$path: expected $expected, got $actual"
+}
 
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — the tail axis has one externally reviewed selector. Require the admitted
-# build invocation to spell it exactly once on argv; an inherited value may
-# confirm, never replace or contradict, that argument.
-diagnostic_nas_tail_strategy_argument=""
-diagnostic_nas_tail_strategy_argument_count=0
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# the late RS axis has one externally reviewed selector. Require the admitted
+# invocation to spell it exactly once; an inherited value may only confirm it.
+diagnostic_ims_link_liveness_strategy_argument=""
+diagnostic_ims_link_liveness_strategy_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --nas-tail-strategy)
-            [ "$#" -ge 2 ] || die "--nas-tail-strategy requires a value"
-            diagnostic_nas_tail_strategy_argument_count=$((
-                diagnostic_nas_tail_strategy_argument_count + 1
+        --ims-link-liveness-strategy)
+            [ "$#" -ge 2 ] ||
+                die "--ims-link-liveness-strategy requires a value"
+            diagnostic_ims_link_liveness_strategy_argument_count=$((
+                diagnostic_ims_link_liveness_strategy_argument_count + 1
             ))
-            [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ] ||
-                die "--nas-tail-strategy must be passed exactly once"
-            diagnostic_nas_tail_strategy_argument="$2"
+            [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 1 ] ||
+                die "--ims-link-liveness-strategy must be passed exactly once"
+            diagnostic_ims_link_liveness_strategy_argument="$2"
             shift 2
+            ;;
+        --nas-tail-strategy)
+            die "--nas-tail-strategy is a rejected v23-v25 selector"
             ;;
         *) die "unknown builder argument: $1" ;;
     esac
@@ -150,26 +165,29 @@ done
 if [ -n "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_NAS_STRATEGY is a rejected v22 selector"
 fi
-if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV" ] &&
-        [ "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV" != "$diagnostic_nas_tail_strategy_argument" ]; then
-    die "--nas-tail-strategy conflicts with the inherited selector"
+if [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY" ]; then
+    die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is a rejected v23-v25 selector"
 fi
-if [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ]; then
-    case "$diagnostic_nas_tail_strategy_argument" in
-        poll-nas-tail-24|reserve-nas-tail-24) ;;
-        *) die "--nas-tail-strategy is invalid" ;;
+if [ -n "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV" ] &&
+        [ "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV" != "$diagnostic_ims_link_liveness_strategy_argument" ]; then
+    die "--ims-link-liveness-strategy conflicts with the inherited selector"
+fi
+if [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 1 ]; then
+    case "$diagnostic_ims_link_liveness_strategy_argument" in
+        reserve-late-ims-rs-once|send-late-ims-rs-once) ;;
+        *) die "--ims-link-liveness-strategy is invalid" ;;
     esac
-    RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="$diagnostic_nas_tail_strategy_argument"
+    RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY="$diagnostic_ims_link_liveness_strategy_argument"
 fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
-        [ "$diagnostic_nas_tail_strategy_argument_count" -eq 1 ] ||
-            die "the v25 IMS diagnostic requires --nas-tail-strategy exactly once"
+        [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 1 ] ||
+            die "the v26 IMS diagnostic requires --ims-link-liveness-strategy exactly once"
         ;;
     "")
-        [ "$diagnostic_nas_tail_strategy_argument_count" -eq 0 ] &&
-            [ -z "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_ENV" ] ||
-            die "--nas-tail-strategy is valid only in IMS diagnostic mode"
+        [ "$diagnostic_ims_link_liveness_strategy_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_ENV" ] ||
+            die "--ims-link-liveness-strategy is valid only in IMS diagnostic mode"
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
@@ -178,6 +196,9 @@ command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v patch >/dev/null 2>&1 || die "patch is required"
 command -v "$AARCH64_CC" >/dev/null 2>&1 || die "$AARCH64_CC is required"
 command -v "$HOST_CC" >/dev/null 2>&1 || die "$HOST_CC is required"
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    command -v "$AARCH64_NM" >/dev/null 2>&1 || die "$AARCH64_NM is required"
+fi
 [ -z "$RUNG17B_IMS_DIAGNOSTIC" ] || [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] ||
     die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1"
 [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] ||
@@ -220,72 +241,68 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — the repaired quiet PRE, reserved transaction 6, and final observation are
-# fixed; only transactions 7 through 30 are polled or reserved locally.
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# quiet PRE, the full reserve-only NAS tail, and final observation are fixed;
+# only the late RS package is selected.
 case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
     "") ;;
     *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
 esac
-case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
-    ""|poll-nas-tail-24|reserve-nas-tail-24) ;;
-    *) die "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY is invalid" ;;
+case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
+    ""|reserve-late-ims-rs-once|send-late-ims-rs-once) ;;
+    *) die "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v25 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v26 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v25 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v26 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v25 IMS diagnostic rejects historical schedule selectors"
+        die "the v26 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v25 IMS diagnostic fixes the quiet PRE internally"
-    [ -n "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" ] ||
-        die "the v25 IMS diagnostic requires a NAS tail strategy"
+        die "the v26 IMS diagnostic fixes the quiet PRE internally"
+    [ -n "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" ] ||
+        die "the v26 IMS diagnostic requires an IMS link liveness strategy"
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v25 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v26 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
-        [ -z "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" ] ||
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" ] ||
         die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
-diagnostic_experiment="ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
-diagnostic_nas_tail_transactions_reserved=1
-diagnostic_nas_tail_requests=24
-diagnostic_nas_tail_responses=24
-diagnostic_nas_total_requests_sent=29
-diagnostic_nas_total_responses=29
-case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
-    poll-nas-tail-24)
-        ;;
-    reserve-nas-tail-24)
-        diagnostic_nas_tail_transactions_reserved=25
-        diagnostic_nas_tail_requests=0
-        diagnostic_nas_tail_responses=0
-        diagnostic_nas_total_requests_sent=5
-        diagnostic_nas_total_responses=5
+diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
+diagnostic_ims_link_liveness_packets_reserved=1
+diagnostic_ims_link_liveness_packets_sent=0
+diagnostic_ims_link_liveness_send_successes=0
+case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
+    reserve-late-ims-rs-once) ;;
+    send-late-ims-rs-once)
+        diagnostic_ims_link_liveness_packets_reserved=0
+        diagnostic_ims_link_liveness_packets_sent=1
+        diagnostic_ims_link_liveness_send_successes=1
         ;;
 esac
 
-# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — retain the v23 tail
-# axis and publish the new source-local PRE blocker on one typed contract.
-emit_v25_diagnostic_contract() {
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# publish the reserve-only NAS schedule and late RS axis on one typed contract.
+emit_v26_diagnostic_contract() {
     echo "nas_tail_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
+    echo "ims_link_liveness_strategy=$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY"
     echo "call_action=compile-time-disabled"
     echo "cellular_ui_publication=disabled-diagnostic"
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
     echo "dial_literal=invalid-diagnostic-sentinel"
     echo "target=diagnostic-none"
-    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-no-raw-v2"
+    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3"
     echo "nas_action_terminal_failure_causal_behavior_delta=0"
     echo "nas_action_terminal_failure_report_line_delta=1"
     echo "nas_action_terminal_failure_success_report_line_delta=0"
     echo "nas_action_terminal_failure_qmi_wire_delta=0"
     echo "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1"
-    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-18-field-order-v2"
-    echo "nas_action_terminal_failure_field_count=18"
+    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-19-field-order-v3"
+    echo "nas_action_terminal_failure_field_count=19"
     echo "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero"
     echo "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1"
     echo "pre_window_entry_blocker_field=pre_window_entry_blocker"
@@ -349,11 +366,13 @@ emit_v25_diagnostic_contract() {
     echo "post_pre_delay_schedule=absolute-monotonic-v1"
     echo "post_pre_delay_ms=8000"
     echo "post_pre_delay_deadline_offset_ms=68000"
-    echo "nas_tail_causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1"
-    echo "nas_tail_projection=whole-24-query-request-response-pump-package-v1"
+    echo "nas_tail_common_role=fixed-reserve-no-send-supporting-schedule-v1"
+    echo "nas_tail_projection=fixed-reserve-transaction-6-through-30-no-send-v1"
     echo "nas_tail_fixed_transaction_6_reserved=1"
-    echo "nas_tail_pair_request_wire_delta=24"
-    echo "nas_tail_pair_response_wire_delta=24"
+    echo "nas_tail_fixed_transactions_7_30_reserved=24"
+    echo "nas_tail_reserved_transaction_count=25"
+    echo "nas_tail_pair_request_wire_delta=0"
+    echo "nas_tail_pair_response_wire_delta=0"
     echo "nas_tail_cursor_delta=0"
     echo "nas_tail_schedule_delta=0"
     echo "nas_tail_receive_pump_delta=0"
@@ -382,15 +401,11 @@ emit_v25_diagnostic_contract() {
     echo "nas_tail_initial_transaction=7"
     echo "nas_tail_final_transaction=30"
     echo "nas_action_final_transaction=31"
-    echo "nas_tail_serving_requests=6"
-    echo "nas_tail_aux_requests=18"
-    echo "nas_tail_query_count=24"
-    echo "nas_tail_groups=6"
-    echo "nas_tail_message_order=0x0024-0x004d-0x004f-0x0031-v1"
+    echo "nas_tail_reserved_tuple_count=24"
+    echo "nas_tail_reserved_groups=6"
+    echo "nas_tail_reserved_tuple_order=0x0024-0x004d-0x004f-0x0031-v1"
     echo "nas_tail_reserve_response_policy=type2-invalid-v1"
     echo "nas_tail_reserve_legacy_registration_one=0"
-    echo "nas_tail_poll_legacy_registration_one=informational-closed-boolean-v1"
-    echo "nas_action_continue_after_registration_one=1"
     echo "nas_action_response_contract=matching-qmi-success-v1"
     echo "nas_action_receive_iteration_cap=64"
     echo "nas_action_entry_ims_wds_drain_count=1"
@@ -398,6 +413,37 @@ emit_v25_diagnostic_contract() {
     echo "nas_action_entry_drains_required_clean=1"
     echo "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1"
     echo "nas_action_owner_close_offset_ms=63000"
+    echo "ims_link_liveness_causal_target=strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-fixed-final-cutoff-v1"
+    echo "ims_link_liveness_treatment=one-additional-late-kernel-accepted-icmpv6-router-solicitation-package-v1"
+    echo "ims_link_liveness_packet_contract=icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1"
+    echo "ims_link_liveness_transport_contract=raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1"
+    echo "ims_link_liveness_prior_rs_contract=ordinary-kernel-link-up-rs-common-not-first-traffic-v1"
+    echo "ims_link_liveness_source_contract=one-usable-nontentative-link-local-transient-no-retention-v1"
+    echo "ims_link_liveness_socket_contract=common-raw-icmpv6-preparation-no-send-v1"
+    echo "ims_link_liveness_checksum_contract=built-kernel-icmpv6-pseudoheader-offset2-v1"
+    echo "ims_link_liveness_kernel_raw_icmpv6_source_sha256=f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce"
+    echo "ims_link_liveness_kernel_addrconf_source_sha256=07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16"
+    echo "ims_link_liveness_kernel_ipv6_header_source_sha256=669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737"
+    echo "ims_link_liveness_route_contract=scoped-ff02-no-route-mutation-v1"
+    echo "ims_link_liveness_response_contract=no-application-receive-no-ra-credit-v1"
+    echo "ims_link_liveness_first_connected_age_ms=110000"
+    echo "ims_link_liveness_action_origin_offset_min_ms=37000"
+    echo "ims_link_liveness_action_origin_offset_max_ms=44900"
+    echo "ims_link_liveness_action_deadline_ms=100"
+    echo "ims_link_liveness_nas_slot=4"
+    echo "ims_link_liveness_terminal=1"
+    echo "ims_link_liveness_deadline_met=1"
+    echo "ims_link_liveness_entry_wds_drains=1"
+    echo "ims_link_liveness_packet_submission_delta=1"
+    echo "ims_link_liveness_qmi_wire_delta=0"
+    echo "ims_link_liveness_nas_wire_delta=0"
+    echo "ims_link_liveness_schedule_delta=0"
+    echo "ims_link_liveness_nas_receive_pump_delta=0"
+    echo "ims_link_liveness_owner_lifetime_delta=0"
+    echo "ims_link_liveness_final_observer_delta=0"
+    echo "ims_link_liveness_entry_wds_drain_delta=0"
+    echo "ims_link_liveness_application_receive_delta=0"
+    echo "ims_link_liveness_raw_retention=none"
     echo "continuity_primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1"
     echo "continuity_primary_endpoint_boundary_match_required=0"
     echo "continuity_event_time=host-consumption-secondary"
@@ -461,11 +507,14 @@ emit_v25_diagnostic_contract() {
     echo "ims_owner_total_settings_request_count=1"
     echo "wds_policy_settings_request_count=0"
     echo "nas_action_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
-    echo "nas_tail_transactions_reserved=$diagnostic_nas_tail_transactions_reserved"
-    echo "nas_tail_requests=$diagnostic_nas_tail_requests"
-    echo "nas_tail_responses=$diagnostic_nas_tail_responses"
-    echo "nas_total_requests_sent=$diagnostic_nas_total_requests_sent"
-    echo "nas_total_responses=$diagnostic_nas_total_responses"
+    echo "nas_tail_transactions_reserved=25"
+    echo "nas_tail_requests=0"
+    echo "nas_tail_responses=0"
+    echo "nas_total_requests_sent=5"
+    echo "nas_total_responses=5"
+    echo "ims_link_liveness_packets_reserved=$diagnostic_ims_link_liveness_packets_reserved"
+    echo "ims_link_liveness_packets_sent=$diagnostic_ims_link_liveness_packets_sent"
+    echo "ims_link_liveness_send_successes=$diagnostic_ims_link_liveness_send_successes"
     echo "diagnostic_experiment=$diagnostic_experiment"
 }
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
@@ -480,7 +529,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v25 IMS diagnostic requires a pinned module-signing state"
+        die "the v26 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -504,6 +553,15 @@ fi
 command -v timeout >/dev/null 2>&1 || die "timeout is required"
 [ "$(git -C "$KERNEL_BASE" rev-parse "$BASE_KERNEL_COMMIT^{commit}")" = "$BASE_KERNEL_COMMIT" ] ||
     die "known-good kernel commit is unavailable"
+require_git_blob_sha256 "$KERNEL_BASE" "$BASE_KERNEL_COMMIT" \
+    "net/ipv6/raw.c" \
+    "$IMS_LINK_LIVENESS_KERNEL_RAW_ICMPV6_SOURCE_SHA256"
+require_git_blob_sha256 "$KERNEL_BASE" "$BASE_KERNEL_COMMIT" \
+    "net/ipv6/addrconf.c" \
+    "$IMS_LINK_LIVENESS_KERNEL_ADDRCONF_SOURCE_SHA256"
+require_git_blob_sha256 "$KERNEL_BASE" "$BASE_KERNEL_COMMIT" \
+    "include/net/ipv6.h" \
+    "$IMS_LINK_LIVENESS_KERNEL_IPV6_HEADER_SOURCE_SHA256"
 [ "$(git -C "$REPO_ROOT" rev-parse "$BASE_INIT_SOURCE_COMMIT^{commit}")" = "$BASE_INIT_SOURCE_COMMIT" ] ||
     die "known-good acm-163 init source commit is unavailable"
 [ "$(git -C "$REPO_ROOT" show "$BASE_INIT_SOURCE_COMMIT:src/phase0/nothing-builtin-init/expose-init.c" |
@@ -638,8 +696,26 @@ grep -Fqx 'stage0_child_lifecycle_tests=PASS' \
 # IPv6 CONNECTED state used by the passive-owner experiment.
 # @ref LLP 0157#17b-phone-call — malformed, disconnected, reconfiguration,
 # wrong-family, and duplicate indications are non-credit before image build.
+qmi_wds_wire_cppflags=(
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
+)
+case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
+    reserve-late-ims-rs-once)
+        qmi_wds_wire_cppflags+=(
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
+        )
+        ;;
+    send-late-ims-rs-once)
+        qmi_wds_wire_cppflags+=(
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1
+        )
+        ;;
+esac
 "$HOST_CC" -std=c11 -O2 -Wall -Wextra -Werror \
-    -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1 \
+    "${qmi_wds_wire_cppflags[@]}" \
     -o "$tmp_lifecycle_dir/test-qmi-wds-wire" \
     "$QMI_WDS_WIRE_TEST"
 "$tmp_lifecycle_dir/test-qmi-wds-wire" \
@@ -762,7 +838,9 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW_QUIET=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -787,22 +865,71 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
         )
     fi
-    case "$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY" in
-        poll-nas-tail-24)
+    case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
+        reserve-late-ims-rs-once)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
             )
             ;;
-        reserve-nas-tail-24)
+        send-late-ims-rs-once)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1
             )
             ;;
     esac
 fi
-"$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
-    "${qmi_cellular_cppflags[@]}" \
-    -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
+if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
+    # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+    # — prove the compile-time no-send arm on the exact production TU before
+    # retaining the established final compile/link command.
+    qmi_cellular_preprocessed="$tmp_lifecycle_dir/expose-qmi-cellular.i"
+    qmi_cellular_object="$tmp_lifecycle_dir/expose-qmi-cellular.o"
+    "$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror \
+        "${qmi_cellular_cppflags[@]}" \
+        -o "$qmi_cellular_preprocessed" "$QMI_CELLULAR_SOURCE"
+    python3 -B -I -S - "$qmi_cellular_preprocessed" \
+        "$QMI_CELLULAR_SOURCE" \
+        "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" <<'PYEOF' || \
+        die "production QMI liveness branch preprocessing changed"
+import sys
+
+preprocessed_path, source_path, strategy = sys.argv[1:]
+with open(preprocessed_path, "rb") as handle:
+    source = handle.read()
+with open(source_path, "rb") as handle:
+    source_input = handle.read()
+counts = (
+    source.count(b"send_ims_link_liveness_router_solicitation"),
+    source.count(b"expose_qmi_ims_link_liveness_send_exact_packet_once"),
+    source.count(b"return (int)sendmsg("),
+)
+expected = {
+    "reserve-late-ims-rs-once": (0, 0, 0),
+    "send-late-ims-rs-once": (2, 2, 1),
+}
+if source_input.count(b"return (int)sendmsg(") != 1 or \
+        counts != expected.get(strategy):
+    raise SystemExit(1)
+PYEOF
+    "$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror \
+        "${qmi_cellular_cppflags[@]}" \
+        -o "$qmi_cellular_object" "$QMI_CELLULAR_SOURCE"
+    qmi_cellular_sendmsg_undefined_count="$(
+        "$AARCH64_NM" -u "$qmi_cellular_object" |
+            awk '$NF == "sendmsg" { count++ } END { print count + 0 }'
+    )"
+    case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY:$qmi_cellular_sendmsg_undefined_count" in
+        reserve-late-ims-rs-once:0|send-late-ims-rs-once:1) ;;
+        *) die "production QMI liveness sendmsg object contract changed" ;;
+    esac
+    "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
+        "${qmi_cellular_cppflags[@]}" \
+        -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
+else
+    "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
+        "${qmi_cellular_cppflags[@]}" \
+        -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
+fi
 "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
     -DEXPOSE_RUNG17_CELLULAR=1 \
     -o "$NEW_ROOT/expose-rung17-cellular-fetch-input" "$FETCH_SOURCE"
@@ -899,7 +1026,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v25_diagnostic_contract
+        emit_v26_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1044,10 +1171,10 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#v25-closed-pre-entry-blocker-projection — derive embedded
-    # typed metadata from the exact v25 identity contract.
+    # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+    # derive embedded typed metadata from the exact v26 identity contract.
     diagnostic_contract_json="$(
-        emit_v25_diagnostic_contract |
+        emit_v26_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

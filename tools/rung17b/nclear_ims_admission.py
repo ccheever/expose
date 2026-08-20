@@ -18,15 +18,16 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v25"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v26"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
 BUILTIN_INITRAMFS_TOPOLOGY_SHA256 = (
     "9aa09b3b707e71de8bc997c4a09bbf7b32f8f142c8e8c9f20164b5d9496c6127"
 )
+BASE_KERNEL_COMMIT = "3637f4904cf55eb3e7eccb9d747d754a4e199740"
 EXPERIMENT = (
-    "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
+    "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
 )
 EXPERIMENTS = {
     EXPERIMENT: {
@@ -40,28 +41,32 @@ EXPERIMENTS = {
         "wds_policy_settings_request_count": 0,
     },
 }
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — transaction 6 is reserved in both arms; only the 24-query tail changes.
-NAS_TAIL_STRATEGIES = {
-    "poll-nas-tail-24": {
-        "nas_action_strategy": "poll-nas-tail-24",
-        "nas_tail_transactions_reserved": 1,
-        "nas_tail_requests": 24,
-        "nas_tail_responses": 24,
-        "nas_total_requests_sent": 29,
-        "nas_total_responses": 29,
+NAS_TAIL_STRATEGY = "reserve-nas-tail-24"
+NAS_TAIL_SAFETY = {
+    "nas_action_strategy": NAS_TAIL_STRATEGY,
+    "nas_tail_transactions_reserved": 25,
+    "nas_tail_requests": 0,
+    "nas_tail_responses": 0,
+    "nas_total_requests_sent": 5,
+    "nas_total_responses": 5,
+}
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+# — both arms reserve the full NAS tail; one compile-time branch alone submits
+# the additional late Router Solicitation.
+IMS_LINK_LIVENESS_STRATEGIES = {
+    "reserve-late-ims-rs-once": {
+        "ims_link_liveness_packets_reserved": 1,
+        "ims_link_liveness_packets_sent": 0,
+        "ims_link_liveness_send_successes": 0,
     },
-    "reserve-nas-tail-24": {
-        "nas_action_strategy": "reserve-nas-tail-24",
-        "nas_tail_transactions_reserved": 25,
-        "nas_tail_requests": 0,
-        "nas_tail_responses": 0,
-        "nas_total_requests_sent": 5,
-        "nas_total_responses": 5,
+    "send-late-ims-rs-once": {
+        "ims_link_liveness_packets_reserved": 0,
+        "ims_link_liveness_packets_sent": 1,
+        "ims_link_liveness_send_successes": 1,
     },
 }
-# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — v25 keeps the v23
-# treatment axis and v24 ACM repair while closing the source-local PRE blocker.
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator — v26
+# preserves the v24 host repair and v25 PRE projection around the late RS axis.
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
         "first-required-substep-qmi-error-class-detail-closed-v8"
@@ -87,7 +92,11 @@ HOST_REDUCTION = {
     "acm_capture_completion_treatment_schedule_delta": 0,
     "acm_capture_completion_raw_retention": "none",
     "cellular_done_invalid_projection": (
-        "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
+        "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
+        "ims-link-liveness-no-raw-v3"
+    ),
+    "ims_link_liveness_projection": (
+        "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
     ),
     "producer_wire_delta": 1,
     "raw_retention": "forbidden",
@@ -98,7 +107,7 @@ COMMON_SAFETY = {
     "dial_literal": "invalid-diagnostic-sentinel",
     "target": "diagnostic-none",
     "nas_action_terminal_failure_projection": (
-        "closed-first-gate-pre-entry-blocker-no-raw-v2"
+        "closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3"
     ),
     "nas_action_terminal_failure_causal_behavior_delta": 0,
     "nas_action_terminal_failure_report_line_delta": 1,
@@ -108,9 +117,9 @@ COMMON_SAFETY = {
         "nas-auto-register-cellular-done-invalid-v1"
     ),
     "nas_action_terminal_failure_field_order": (
-        "cellular-done-invalid-18-field-order-v2"
+        "cellular-done-invalid-19-field-order-v3"
     ),
-    "nas_action_terminal_failure_field_count": 18,
+    "nas_action_terminal_failure_field_count": 19,
     "nas_action_terminal_failure_emission_cardinality": (
         "exactly-one-on-projected-failure-otherwise-zero"
     ),
@@ -191,15 +200,13 @@ COMMON_SAFETY = {
     "post_pre_delay_schedule": "absolute-monotonic-v1",
     "post_pre_delay_ms": 8000,
     "post_pre_delay_deadline_offset_ms": 68000,
-    "nas_tail_causal_target": (
-        "strict-persistent-ims-wds-disconnect-within-111s-v1"
-    ),
-    "nas_tail_projection": (
-        "whole-24-query-request-response-pump-package-v1"
-    ),
+    "nas_tail_common_role": "fixed-reserve-no-send-supporting-schedule-v1",
+    "nas_tail_projection": "fixed-reserve-transaction-6-through-30-no-send-v1",
     "nas_tail_fixed_transaction_6_reserved": 1,
-    "nas_tail_pair_request_wire_delta": 24,
-    "nas_tail_pair_response_wire_delta": 24,
+    "nas_tail_fixed_transactions_7_30_reserved": 24,
+    "nas_tail_reserved_transaction_count": 25,
+    "nas_tail_pair_request_wire_delta": 0,
+    "nas_tail_pair_response_wire_delta": 0,
     "nas_tail_cursor_delta": 0,
     "nas_tail_schedule_delta": 0,
     "nas_tail_receive_pump_delta": 0,
@@ -228,15 +235,11 @@ COMMON_SAFETY = {
     "nas_tail_initial_transaction": 7,
     "nas_tail_final_transaction": 30,
     "nas_action_final_transaction": 31,
-    "nas_tail_serving_requests": 6,
-    "nas_tail_aux_requests": 18,
-    "nas_tail_query_count": 24,
-    "nas_tail_groups": 6,
-    "nas_tail_message_order": "0x0024-0x004d-0x004f-0x0031-v1",
+    "nas_tail_reserved_tuple_count": 24,
+    "nas_tail_reserved_groups": 6,
+    "nas_tail_reserved_tuple_order": "0x0024-0x004d-0x004f-0x0031-v1",
     "nas_tail_reserve_response_policy": "type2-invalid-v1",
     "nas_tail_reserve_legacy_registration_one": 0,
-    "nas_tail_poll_legacy_registration_one": "informational-closed-boolean-v1",
-    "nas_action_continue_after_registration_one": 1,
     "nas_action_response_contract": "matching-qmi-success-v1",
     "nas_action_receive_iteration_cap": 64,
     "nas_action_entry_ims_wds_drain_count": 1,
@@ -246,6 +249,63 @@ COMMON_SAFETY = {
         "clean-entry-unread-through-tail-cutoff-v1"
     ),
     "nas_action_owner_close_offset_ms": 63000,
+    "ims_link_liveness_causal_target": (
+        "strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-"
+        "fixed-final-cutoff-v1"
+    ),
+    "ims_link_liveness_treatment": (
+        "one-additional-late-kernel-accepted-icmpv6-router-solicitation-"
+        "package-v1"
+    ),
+    "ims_link_liveness_packet_contract": (
+        "icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1"
+    ),
+    "ims_link_liveness_transport_contract": (
+        "raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1"
+    ),
+    "ims_link_liveness_prior_rs_contract": (
+        "ordinary-kernel-link-up-rs-common-not-first-traffic-v1"
+    ),
+    "ims_link_liveness_source_contract": (
+        "one-usable-nontentative-link-local-transient-no-retention-v1"
+    ),
+    "ims_link_liveness_socket_contract": (
+        "common-raw-icmpv6-preparation-no-send-v1"
+    ),
+    "ims_link_liveness_checksum_contract": (
+        "built-kernel-icmpv6-pseudoheader-offset2-v1"
+    ),
+    "ims_link_liveness_kernel_raw_icmpv6_source_sha256": (
+        "f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce"
+    ),
+    "ims_link_liveness_kernel_addrconf_source_sha256": (
+        "07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16"
+    ),
+    "ims_link_liveness_kernel_ipv6_header_source_sha256": (
+        "669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737"
+    ),
+    "ims_link_liveness_route_contract": "scoped-ff02-no-route-mutation-v1",
+    "ims_link_liveness_response_contract": (
+        "no-application-receive-no-ra-credit-v1"
+    ),
+    "ims_link_liveness_first_connected_age_ms": 110000,
+    "ims_link_liveness_action_origin_offset_min_ms": 37000,
+    "ims_link_liveness_action_origin_offset_max_ms": 44900,
+    "ims_link_liveness_action_deadline_ms": 100,
+    "ims_link_liveness_nas_slot": 4,
+    "ims_link_liveness_terminal": 1,
+    "ims_link_liveness_deadline_met": 1,
+    "ims_link_liveness_entry_wds_drains": 1,
+    "ims_link_liveness_packet_submission_delta": 1,
+    "ims_link_liveness_qmi_wire_delta": 0,
+    "ims_link_liveness_nas_wire_delta": 0,
+    "ims_link_liveness_schedule_delta": 0,
+    "ims_link_liveness_nas_receive_pump_delta": 0,
+    "ims_link_liveness_owner_lifetime_delta": 0,
+    "ims_link_liveness_final_observer_delta": 0,
+    "ims_link_liveness_entry_wds_drain_delta": 0,
+    "ims_link_liveness_application_receive_delta": 0,
+    "ims_link_liveness_raw_retention": "none",
     "continuity_primary_endpoint": (
         "persistent-strict-disconnected-anywhere-through-final-v1"
     ),
@@ -332,19 +392,23 @@ MAX_JSON_BYTES = 128 * 1024
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
-NAS_TAIL_STRATEGY_KEYS = frozenset(next(iter(NAS_TAIL_STRATEGIES.values())))
+IMS_LINK_LIVENESS_STRATEGY_KEYS = frozenset(
+    next(iter(IMS_LINK_LIVENESS_STRATEGIES.values()))
+)
 if any(
-    frozenset(values) != NAS_TAIL_STRATEGY_KEYS
-    for values in NAS_TAIL_STRATEGIES.values()
+    frozenset(values) != IMS_LINK_LIVENESS_STRATEGY_KEYS
+    for values in IMS_LINK_LIVENESS_STRATEGIES.values()
 ):
-    raise RuntimeError("NAS-tail-strategy safety fields differ")
+    raise RuntimeError("IMS-link-liveness-strategy safety fields differ")
 
 IDENTITY_KEYS = frozenset(
     {
         "variant",
         "nas_tail_strategy",
+        "ims_link_liveness_strategy",
         *COMMON_SAFETY,
-        *NAS_TAIL_STRATEGY_KEYS,
+        *NAS_TAIL_SAFETY,
+        *IMS_LINK_LIVENESS_STRATEGY_KEYS,
         "builtin_initramfs_mtime_epoch",
         "builtin_initramfs_entry_count",
         "builtin_initramfs_regular_file_count",
@@ -488,17 +552,23 @@ def _parse_document(raw: bytes) -> dict[str, object]:
     return document
 
 
-def _safety_values(nas_tail_strategy: str) -> dict[str, int | str]:
-    if nas_tail_strategy not in NAS_TAIL_STRATEGIES:
-        raise AdmissionError("diagnostic NAS tail strategy is invalid")
+def _safety_values(
+    ims_link_liveness_strategy: str,
+) -> dict[str, int | str]:
+    if ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
+        raise AdmissionError("diagnostic IMS link liveness strategy is invalid")
     return {
         **COMMON_SAFETY,
-        **NAS_TAIL_STRATEGIES[nas_tail_strategy],
+        **NAS_TAIL_SAFETY,
+        **IMS_LINK_LIVENESS_STRATEGIES[ims_link_liveness_strategy],
     }
 
 
 def _identity_values(
-    raw: bytes, experiment: str, nas_tail_strategy: str, qmi_sha256: str
+    raw: bytes,
+    experiment: str,
+    ims_link_liveness_strategy: str,
+    qmi_sha256: str,
 ) -> None:
     try:
         lines = raw.decode("ascii").splitlines()
@@ -516,10 +586,11 @@ def _identity_values(
         raise AdmissionError("build identity field set changed")
     expected = {
         "variant": "nclear-rung17b-ims-bootstrap-no-dial-diagnostic",
-        "nas_tail_strategy": nas_tail_strategy,
+        "nas_tail_strategy": NAS_TAIL_STRATEGY,
+        "ims_link_liveness_strategy": ims_link_liveness_strategy,
         **{
             key: str(value)
-            for key, value in _safety_values(nas_tail_strategy).items()
+            for key, value in _safety_values(ims_link_liveness_strategy).items()
         },
         "builtin_initramfs_mtime_epoch": BUILTIN_INITRAMFS_MTIME_EPOCH,
         "builtin_initramfs_entry_count": str(BUILTIN_INITRAMFS_ENTRY_COUNT),
@@ -537,6 +608,7 @@ def _identity_values(
         "runtime_vendor_dlkm_offset": "7610564608",
         "runtime_vendor_dlkm_size": "57991168",
         "module_delta_provenance": "byte-identical-to-2601281407-manifest",
+        "base_kernel_commit": BASE_KERNEL_COMMIT,
     }
     if any(values.get(key) != value for key, value in expected.items()):
         raise AdmissionError("build identity does not match the no-dial experiment")
@@ -793,6 +865,7 @@ def _validate_build_relation(
     expected_kernel_values = {
         "repo_commit": identity["repo_commit"],
         "repo_dirty": "no",
+        "kernel_source_commit": identity["base_kernel_commit"],
         "builtin_initramfs_manifest_sha256": str(
             snapshots["builtin_initramfs_manifest"][1]["sha256"]
         ),
@@ -828,18 +901,27 @@ def _validate_build_relation(
     )
     if SHA256_RE.fullmatch(archive_sha256) is None or archive_sha256 == "0" * 64:
         raise AdmissionError("built-in initramfs archive digest is invalid")
+    source_archive_sha256 = _manifest_value(
+        kernel_manifest, "kernel_source_archive_sha256"
+    )
+    if (
+        SHA256_RE.fullmatch(source_archive_sha256) is None
+        or source_archive_sha256 == "0" * 64
+    ):
+        raise AdmissionError("kernel source archive digest is invalid")
 
 
 def _validate_document(
     document: dict[str, object],
     experiment: str,
-    nas_tail_strategy: str,
+    ims_link_liveness_strategy: str,
     snapshots: dict[str, tuple[bytes, dict[str, int | str]]],
 ) -> None:
     if set(document) != {
         "experiment",
         "files",
         "host_reduction",
+        "ims_link_liveness_strategy",
         "nas_tail_strategy",
         "safety",
         "schema",
@@ -848,12 +930,14 @@ def _validate_document(
     if (
         document.get("schema") != SCHEMA
         or document.get("experiment") != experiment
-        or document.get("nas_tail_strategy") != nas_tail_strategy
+        or document.get("nas_tail_strategy") != NAS_TAIL_STRATEGY
+        or document.get("ims_link_liveness_strategy")
+        != ims_link_liveness_strategy
     ):
         raise AdmissionError(
-            "admission schema, experiment, or NAS tail strategy changed"
+            "admission schema, experiment, or liveness strategy changed"
         )
-    expected_safety = _safety_values(nas_tail_strategy)
+    expected_safety = _safety_values(ims_link_liveness_strategy)
     safety = document.get("safety")
     if (
         not isinstance(safety, dict)
@@ -883,7 +967,10 @@ def _validate_document(
             raise AdmissionError("an admitted diagnostic artifact changed")
     qmi_sha = str(snapshots["qmi_binary"][1]["sha256"])
     _identity_values(
-        snapshots["build_identity"][0], experiment, nas_tail_strategy, qmi_sha
+        snapshots["build_identity"][0],
+        experiment,
+        ims_link_liveness_strategy,
+        qmi_sha,
     )
     _validate_build_relation(snapshots)
 
@@ -902,12 +989,16 @@ def create(arguments: argparse.Namespace) -> None:
         "experiment": arguments.experiment,
         "files": {role: snapshots[role][1] for role in ROLES},
         "host_reduction": HOST_REDUCTION,
-        "nas_tail_strategy": arguments.nas_tail_strategy,
-        "safety": _safety_values(arguments.nas_tail_strategy),
+        "ims_link_liveness_strategy": arguments.ims_link_liveness_strategy,
+        "nas_tail_strategy": NAS_TAIL_STRATEGY,
+        "safety": _safety_values(arguments.ims_link_liveness_strategy),
         "schema": SCHEMA,
     }
     _validate_document(
-        document, arguments.experiment, arguments.nas_tail_strategy, snapshots
+        document,
+        arguments.experiment,
+        arguments.ims_link_liveness_strategy,
+        snapshots,
     )
     payload = _canonical(document)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0)
@@ -933,7 +1024,10 @@ def verify(arguments: argparse.Namespace) -> None:
     document = _parse_document(raw)
     snapshots = _snapshots(_role_paths(arguments))
     _validate_document(
-        document, arguments.experiment, arguments.nas_tail_strategy, snapshots
+        document,
+        arguments.experiment,
+        arguments.ims_link_liveness_strategy,
+        snapshots,
     )
 
 
@@ -949,7 +1043,9 @@ def parser() -> argparse.ArgumentParser:
     create_parser.add_argument("--output", required=True)
     create_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     create_parser.add_argument(
-        "--nas-tail-strategy", choices=tuple(NAS_TAIL_STRATEGIES), required=True
+        "--ims-link-liveness-strategy",
+        choices=tuple(IMS_LINK_LIVENESS_STRATEGIES),
+        required=True,
     )
     _add_roles(create_parser)
     verify_parser = commands.add_parser("verify")
@@ -957,7 +1053,9 @@ def parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--expected-sha256", required=True)
     verify_parser.add_argument("--experiment", choices=tuple(EXPERIMENTS), required=True)
     verify_parser.add_argument(
-        "--nas-tail-strategy", choices=tuple(NAS_TAIL_STRATEGIES), required=True
+        "--ims-link-liveness-strategy",
+        choices=tuple(IMS_LINK_LIVENESS_STRATEGIES),
+        required=True,
     )
     _add_roles(verify_parser)
     return result

@@ -14,13 +14,17 @@ from tools.rung17b.reduce_nclear_native_ims import (
 )
 from tools.rung17b.reduce_nclear_native_ims import ErrorCode, MAX_INPUT_BYTES
 from tools.rung17b.reduce_nclear_native_ims import (
-    FINAL_OBSERVATION_EXPERIMENT as V19_EXPERIMENT,
+    FINAL_OBSERVATION_EXPERIMENT as V26_EXPERIMENT,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    _V25_FINAL_OBSERVATION_EXPERIMENT as V19_EXPERIMENT,
 )
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
 from tools.rung17b.reduce_nclear_native_ims import (
     CELLULAR_DONE_INVALID_PROJECTION,
     HOST_REDUCTION_CONTRACT as V19_HOST_REDUCTION_CONTRACT,
+    IMS_LINK_LIVENESS_PROJECTION,
 )
 from tools.rung17b.reduce_nclear_native_ims import NAS_STRATEGIES
 from tools.rung17b.reduce_nclear_native_ims import (
@@ -35,6 +39,8 @@ from tools.rung17b.reduce_nclear_native_ims import (
     PUBLIC_V23_STRUCTURED_ERROR_CODES,
     PUBLIC_V25_CODE_ONLY_ERROR_CODES,
     PUBLIC_V25_STRUCTURED_ERROR_CODES,
+    PUBLIC_V26_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V26_STRUCTURED_ERROR_CODES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
@@ -55,6 +61,8 @@ from tools.rung17b.reduce_nclear_native_ims import V23_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V23_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V25_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V25_PAYLOAD_DONE
+from tools.rung17b.reduce_nclear_native_ims import V26_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V26_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import (
     V19_CELLULAR_DONE_INVALID_ACTION_STATES,
@@ -86,6 +94,31 @@ from tools.rung17b.reduce_nclear_native_ims import (
     V25_CELLULAR_DONE_INVALID_MARKER_PREFIX,
     V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
     V25_CELLULAR_DONE_INVALID_PROJECTION,
+    V26_CELLULAR_DONE_INVALID_CARDINALITY,
+    V26_CELLULAR_DONE_INVALID_FAILED_GATES,
+    V26_CELLULAR_DONE_INVALID_FIELD_COUNT,
+    V26_CELLULAR_DONE_INVALID_FIELD_NAMES,
+    V26_CELLULAR_DONE_INVALID_FIELD_ORDER,
+    V26_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+    V26_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+    V26_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
+    V26_CELLULAR_DONE_INVALID_PROJECTION,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    IMS_LINK_LIVENESS_INVALID_BOUNDARIES,
+    IMS_LINK_LIVENESS_INVALID_FAILED_CHECKS,
+    IMS_LINK_LIVENESS_INVALID_REASONS,
+    IMS_LINK_LIVENESS_FIELD_NAMES,
+    IMS_LINK_LIVENESS_STRATEGIES,
+    IMS_LINK_LIVENESS_TERMINAL_FIELD_NAMES,
+    QMI_CELLULAR_DONE_V26_KEYS,
+    RESERVE_LATE_IMS_RS_STRATEGY,
+    SEND_LATE_IMS_RS_STRATEGY,
+    V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS,
+    V26_INVALID_BUFFERED_RESULT,
+    V26_INVALID_VOICE_DIAL_GATE,
+    V26_INVALID_WLAN0_ABSENT,
+    V26_NAS_TAIL_STRATEGIES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
@@ -97,10 +130,15 @@ from tools.rung17b.reduce_nclear_native_ims import _reduce_v18_stream as reduce_
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_class
 from tools.rung17b.reduce_nclear_native_ims import _nas_qmi_error_detail
 from tools.rung17b.reduce_nclear_native_ims import _translate_v17_final_record
-from tools.rung17b.reduce_nclear_native_ims import reduce_stream as _reduce_v25_stream
+from tools.rung17b.reduce_nclear_native_ims import _reduce_v25_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_stream as _reduce_v26_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
+LLP_0157 = (
+    Path(__file__).resolve().parents[2]
+    / "llp/0157-visceral-checkpoint-ladder.plan.md"
+)
 V19_PAYLOAD = (
     Path(__file__).resolve().parents[2]
     / "src/phase0/nothing-builtin-init/payload"
@@ -114,7 +152,7 @@ def reduce_v19_stream(
     expected_strategy: str | None = None,
     expected_host_contract: str | None = None,
     expected_cellular_done_invalid_projection: str | None = (
-        CELLULAR_DONE_INVALID_PROJECTION
+        V25_CELLULAR_DONE_INVALID_PROJECTION
     ),
 ) -> bytes:
     """Keep historical fixture names while exercising the public v25 API."""
@@ -7658,6 +7696,356 @@ def v19_stream(
     return b"\n".join(inject_nas_trace(non_nas_lines, nas_lines)) + b"\n"
 
 
+def v26_ims_link_liveness_terminal(
+    strategy: str, *, action_origin_offset_ms: int = 40000
+) -> bytes:
+    contract = IMS_LINK_LIVENESS_STRATEGIES[strategy]
+    return (
+        "ims_link_liveness phase=terminal "
+        f"strategy={strategy} slot=4 boundary=slot-idle result=complete "
+        "liveness_status=0 nas_requests_sent=5 nas_responses=5 "
+        "nas_transactions_reserved=17 nas_slots_completed=4 "
+        "nas_drain_checkpoints=10 nas_next_transaction=23 "
+        "ims_wds_next_transaction=8 imsa_next_transaction=3 "
+        "first_connected_age_ms=110000 "
+        f"action_origin_offset_ms={action_origin_offset_ms} "
+        "action_deadline_ms=100 deadline_met=1 interface_ready=1 "
+        "source_ready=1 socket_ready=1 packet_ready=1 "
+        f"entry_wds_drains=1 packet_reserved={contract['reserve']} "
+        f"packet_sent={contract['send']} "
+        f"send_successes={contract['send_successes']}"
+    ).encode("ascii")
+
+
+def v26_stream(
+    ims_link_liveness_strategy: str,
+    *,
+    result: str = "survived",
+    boundary: str = "final-cutoff",
+    slot: int = 16,
+    action_origin_offset_ms: int = 40000,
+) -> bytes:
+    source = v19_stream(
+        RESERVE_NAS_TAIL_STRATEGY,
+        result=result,
+        boundary=boundary,
+        slot=slot,
+    )
+    slot4 = next(
+        line
+        for line in source.splitlines()
+        if line.startswith(
+            b"nas_auto_register phase=slot "
+            b"strategy=reserve-nas-tail-24 slot=4 "
+        )
+    )
+    source = source.replace(
+        slot4 + b"\n",
+        v26_ims_link_liveness_terminal(
+            ims_link_liveness_strategy,
+            action_origin_offset_ms=action_origin_offset_ms,
+        )
+        + b"\n"
+        + slot4
+        + b"\n",
+        1,
+    )
+    return source.replace(
+        b"nas_action_status=0 nas_continuity_status=",
+        b"nas_action_status=0 ims_link_liveness_status=0 "
+        b"nas_continuity_status=",
+        1,
+    )
+
+
+def reduced_v26(source: bytes, strategy: str) -> dict[str, int]:
+    output = _reduce_v26_stream(
+        BytesIO(source),
+        V26_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+def v26_ims_link_liveness_invalid(
+    strategy: str,
+    failed_check: str,
+    *,
+    action_origin_offset_ms: int = 40000,
+    boundary: str | None = None,
+    stage: str = "default",
+) -> bytes:
+    reason = {
+        "internal-contract": "internal-contract",
+        "action-origin": "clock-invalid",
+        "interface-ready": "interface-not-ready",
+        "source-ready": "source-not-ready",
+        "socket-ready": "socket-not-ready",
+        "packet-ready": "packet-not-ready",
+        "action-deadline": "deadline-missed",
+        "interface-revalidate": "interface-not-ready",
+        "source-revalidate": "source-not-ready",
+        "entry-wds-drain": "wds-drain-invalid",
+        "entry-wds-continuity": "wds-continuity-loss",
+        "packet-reserve": "internal-contract",
+        "packet-send": "send-failed",
+        "socket-close": "socket-close-failed",
+        "terminal-progress": "internal-contract",
+    }[failed_check]
+    prepare = (boundary == "prepare") if boundary is not None else failed_check in {
+        "internal-contract", "action-origin", "interface-ready",
+        "source-ready", "socket-ready", "packet-ready",
+    }
+    progress = (
+        (5, 5, 0, 0, 0, 6, 8, 3)
+        if prepare else (5, 5, 17, 4, 10, 23, 8, 3)
+    )
+    if failed_check == "action-origin":
+        action_origin_offset_ms = 0
+        ready = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+    elif failed_check == "internal-contract" and prepare:
+        ready = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+    elif failed_check == "interface-ready":
+        ready = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+    elif failed_check == "source-ready":
+        ready = (0, 1, 0, 0, 0, 0, 0, 0, 0)
+    elif failed_check == "socket-ready":
+        ready = (0, 1, 1, 0, 0, 0, 0, 0, 0)
+    elif failed_check == "packet-ready":
+        ready = (0, 1, 1, 1, 0, 0, 0, 0, 0)
+    elif failed_check in {
+        "interface-revalidate", "source-revalidate",
+        "entry-wds-drain", "entry-wds-continuity",
+    }:
+        ready = (0, 1, 1, 1, 1, 0, 0, 0, 0)
+    elif failed_check == "action-deadline":
+        if stage == "post-action":
+            contract = IMS_LINK_LIVENESS_STRATEGIES[strategy]
+            ready = (
+                0, 1, 1, 1, 1, 1, contract["reserve"], contract["send"],
+                contract["send_successes"],
+            )
+        elif stage == "post-drain":
+            ready = (0, 1, 1, 1, 1, 1, 0, 0, 0)
+        else:
+            ready = (0, 1, 1, 1, 1, 0, 0, 0, 0)
+    elif failed_check in {"packet-reserve", "packet-send"}:
+        ready = (0, 1, 1, 1, 1, 1, 0, 0, 0)
+    elif failed_check == "terminal-progress":
+        contract = IMS_LINK_LIVENESS_STRATEGIES[strategy]
+        ready = {
+            "default": (0, 1, 1, 1, 1, 0, 0, 0, 0),
+            "post-drain": (0, 1, 1, 1, 1, 1, 0, 0, 0),
+            "closed": (
+                1, 1, 1, 1, 1, 1, contract["reserve"], contract["send"],
+                contract["send_successes"],
+            ),
+        }[stage]
+    else:
+        contract = IMS_LINK_LIVENESS_STRATEGIES[strategy]
+        ready = (
+            1, 1, 1, 1, 1, 1, contract["reserve"], contract["send"],
+            contract["send_successes"],
+        )
+    status = 2 if failed_check == "entry-wds-continuity" else 1
+    return (
+        "ims_link_liveness phase=invalid "
+        f"strategy={strategy} slot={-1 if prepare else 4} "
+        f"boundary={'prepare' if prepare else 'slot-idle'} "
+        f"reason={reason} failed_check={failed_check} "
+        f"liveness_status={status} nas_requests_sent={progress[0]} "
+        f"nas_responses={progress[1]} nas_transactions_reserved={progress[2]} "
+        f"nas_slots_completed={progress[3]} nas_drain_checkpoints={progress[4]} "
+        f"nas_next_transaction={progress[5]} "
+        f"ims_wds_next_transaction={progress[6]} "
+        f"imsa_next_transaction={progress[7]} "
+        "first_connected_age_ms=110000 "
+        f"action_origin_offset_ms={action_origin_offset_ms} "
+        "action_deadline_ms=100 "
+        f"deadline_met={ready[0]} interface_ready={ready[1]} "
+        f"source_ready={ready[2]} socket_ready={ready[3]} "
+        f"packet_ready={ready[4]} entry_wds_drains={ready[5]} "
+        f"packet_reserved={ready[6]} packet_sent={ready[7]} "
+        f"send_successes={ready[8]}"
+    ).encode("ascii")
+
+
+def v26_ims_link_liveness_wds_invalid(*, semantic: bool) -> bytes:
+    if semantic:
+        state = (
+            "status=disconnected reconfiguration=0 wrong_family=0 "
+            "recovered=0 current_connected=0 malformed=0 drain=0 "
+            "cause_shape=both basic_end=other verbose_type=cm "
+            "verbose_end=other bearer_age_5s_bucket=22"
+        )
+    else:
+        state = (
+            "status=connected reconfiguration=0 wrong_family=0 "
+            "recovered=0 current_connected=1 malformed=0 drain=1 "
+            "cause_shape=none basic_end=absent verbose_type=absent "
+            "verbose_end=absent bearer_age_5s_bucket=absent"
+        )
+    return (
+        "ims_wds result=connection-continuity-invalid "
+        "phase=nas-auto-register-liveness attempt=4 boundary=slot-idle "
+        f"{state} final_age_3s_bucket=absent"
+    ).encode("ascii")
+
+
+def v26_cellular_done_invalid_marker(
+    liveness_status: int, *, boundary: str
+) -> bytes:
+    action_state, slots = {
+        "prepare": ("liveness-prepare", 0),
+        "slot-idle": ("liveness-slot4", 4),
+    }[boundary]
+    return (
+        V26_CELLULAR_DONE_INVALID_MARKER_PREFIX
+        + (
+            "strategy=reserve-nas-tail-24 failed_gate=ims-link-liveness "
+            f"pre_window_entry_blocker=none action_state={action_state} "
+            f"action_slots_completed={slots} continuity_state=before-entry "
+            "continuity_result=absent readiness_slots_completed=0 "
+            "dms_success=1 imsa_pre_window_status=0 "
+            "post_general_wds_success=1 "
+            f"nas_action_status={liveness_status} "
+            f"ims_link_liveness_status={liveness_status} "
+            "nas_continuity_status=4 nas_readiness_status=2 "
+            "nas_serving_observation=0 nas_legacy_registration_one=0 "
+            "expected_nas_legacy_registration_one=0 "
+            "cellular_fixed_failure=none"
+        ).encode("ascii")
+    )
+
+
+def v26_invalid_stream(
+    strategy: str,
+    failed_check: str,
+    *,
+    boundary: str | None = None,
+    stage: str = "default",
+    action_origin_offset_ms: int = 40000,
+) -> bytes:
+    clean = v19_stream(RESERVE_NAS_TAIL_STRATEGY).splitlines()
+    invalid = v26_ims_link_liveness_invalid(
+        strategy, failed_check,
+        boundary=boundary,
+        stage=stage,
+        action_origin_offset_ms=action_origin_offset_ms,
+    )
+    invalid_fields = {
+        piece.split(b"=", 1)[0]: piece.split(b"=", 1)[1]
+        for piece in invalid.split(b" ")
+        if b"=" in piece
+    }
+    boundary = invalid_fields[b"boundary"].decode("ascii")
+    status = int(invalid_fields[b"liveness_status"])
+    slot4 = next(
+        index for index, line in enumerate(clean)
+        if line.startswith(
+            b"nas_auto_register phase=slot "
+            b"strategy=reserve-nas-tail-24 slot=4 "
+        )
+    )
+    entry = next(
+        index for index, line in enumerate(clean)
+        if line.startswith(b"nas_auto_register phase=entry ")
+    )
+    prefix = clean[: entry + 1] if boundary == "prepare" else clean[:slot4]
+    cellular = next(
+        line for line in clean if line.startswith(b"qmi_cellular_done ")
+    )
+    cellular = cellular.replace(
+        b"nas_action_status=0 nas_continuity_status=0 nas_readiness_status=0",
+        (
+            f"nas_action_status={status} ims_link_liveness_status={status} "
+            "nas_continuity_status=4 nas_readiness_status=2"
+        ).encode("ascii"),
+        1,
+    )
+    call = next(line for line in clean if line.startswith(b"qmi_call_done "))
+    call = call.replace(
+        b"nas_action_status=0 nas_continuity_status=0 nas_readiness_status=0",
+        (
+            f"nas_action_status={status} nas_continuity_status=4 "
+            "nas_readiness_status=2"
+        ).encode("ascii"),
+        1,
+    ).replace(b"imsa_status=4", b"imsa_status=2", 1)
+    wds = (
+        (v26_ims_link_liveness_wds_invalid(
+            semantic=failed_check == "entry-wds-continuity"
+        ),)
+        if failed_check in {"entry-wds-drain", "entry-wds-continuity"}
+        else ()
+    )
+    return b"\n".join(
+        (
+            *prefix,
+            *wds,
+            invalid,
+            V26_INVALID_VOICE_DIAL_GATE,
+            v26_cellular_done_invalid_marker(status, boundary=boundary),
+            cellular,
+            call,
+            V26_INVALID_BUFFERED_RESULT,
+            V26_INVALID_WLAN0_ABSENT,
+            V26_PAYLOAD_DONE,
+        )
+    ) + b"\n"
+
+
+def v26_pre_failure_stream(*, dms: int, pre_status: int, wds: int) -> bytes:
+    source = v19_no_action_stream(
+        RESERVE_NAS_TAIL_STRATEGY,
+        dms=dms,
+        pre_status=pre_status,
+        wds=wds,
+    )
+    return source.replace(
+        b"nas_action_status=3 nas_continuity_status=4",
+        b"nas_action_status=3 ims_link_liveness_status=3 "
+        b"nas_continuity_status=4",
+        2,
+    )
+
+
+def v26_cellular_fixed_stream(strategy: str) -> bytes:
+    source = v22_terminal_cellular_fixed_stream(
+        RESERVE_NAS_TAIL_STRATEGY,
+        result="survived",
+        boundary="final-cutoff",
+        slot=16,
+    )
+    slot4 = next(
+        line for line in source.splitlines()
+        if line.startswith(
+            b"nas_auto_register phase=slot "
+            b"strategy=reserve-nas-tail-24 slot=4 "
+        )
+    )
+    source = source.replace(
+        slot4 + b"\n",
+        v26_ims_link_liveness_terminal(strategy) + b"\n" + slot4 + b"\n",
+        1,
+    )
+    return source.replace(
+        b"nas_action_status=0 nas_continuity_status=",
+        b"nas_action_status=0 ims_link_liveness_status=0 "
+        b"nas_continuity_status=",
+        2,
+    )
+
+
 def reduced_v19(source: bytes, strategy: str) -> dict[str, int]:
     output = reduce_v19_stream(
         BytesIO(source), V19_EXPERIMENT, strategy, V19_HOST_REDUCTION_CONTRACT
@@ -7853,6 +8241,30 @@ def v22_replace_marker_field(source: bytes, name: str, value: str) -> bytes:
         lines.append(line)
     if replaced != 1:
         raise AssertionError("test stream must contain one producer marker")
+    return b"\n".join(lines) + b"\n"
+
+
+def replace_single_record_field(
+    source: bytes, record_prefix: bytes, name: str, value: str
+) -> bytes:
+    prefix = name.encode("ascii") + b"="
+    lines: list[bytes] = []
+    replaced = 0
+    for line in source.splitlines():
+        if line.startswith(record_prefix):
+            pieces = line.split(b" ")
+            matches = [
+                index for index, piece in enumerate(pieces)
+                if piece.startswith(prefix)
+            ]
+            if len(matches) != 1:
+                raise AssertionError("record test field is not unique")
+            pieces[matches[0]] = prefix + value.encode("ascii")
+            line = b" ".join(pieces)
+            replaced += 1
+        lines.append(line)
+    if replaced != 1:
+        raise AssertionError("test stream must contain one selected record")
     return b"\n".join(lines) + b"\n"
 
 
@@ -8198,6 +8610,43 @@ class NativeImsReducerV19Test(unittest.TestCase):
             )
         self.assertEqual(raised.exception.code, code)
         return raised.exception
+
+    def assert_v26_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            _reduce_v26_stream(
+                BytesIO(source),
+                V26_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v26_liveness_invalid(
+        self, source: bytes, strategy: str
+    ) -> dict[str, str]:
+        error = self.assert_v26_error(
+            source, strategy, ErrorCode.IMS_LINK_LIVENESS_INVALID
+        )
+        self.assertIsInstance(error, V19ProjectionError)
+        tokens = error.detail.split()
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in tokens),
+            IMS_LINK_LIVENESS_FIELD_NAMES,
+        )
+        fields = dict(token.split("=", 1) for token in tokens)
+        self.assertEqual(fields["strategy"], strategy)
+        for private in (
+            "errno", "address", "packet_bytes", "source=", "ifindex",
+            "qmi_error",
+        ):
+            self.assertNotIn(private, error.detail)
+        return fields
 
     def assert_v19_cellular_invalid(
         self,
@@ -10497,7 +10946,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
             self.assertEqual(
                 wrong_cli.stderr,
                 b"native IMS diagnostic reduction failed "
-                b"code=cellular_done_shape\n",
+                b"code=experiment_contract\n",
             )
 
     def test_v23_terminal_marker_covers_strategy_expected_latches_and_all_outcomes(self) -> None:
@@ -10869,15 +11318,10 @@ class NativeImsReducerV19Test(unittest.TestCase):
             )
             self.assertEqual(cli_error.returncode, 1)
             self.assertEqual(cli_error.stdout, b"")
-            self.assertTrue(
-                cli_error.stderr.startswith(
-                    b"native IMS diagnostic reduction failed "
-                    b"code=cellular_done_invalid "
-                    b"strategy=" + strategy.encode("ascii") + b" "
-                    b"failed_gate=post-general-wds "
-                    b"pre_window_entry_blocker=none "
-                ),
+            self.assertEqual(
                 cli_error.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=experiment_contract\n",
             )
             self.assertNotIn(cellular, cli_error.stderr)
 
@@ -10900,7 +11344,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
             self.assertEqual(
                 parse_error.stderr,
                 b"native IMS diagnostic reduction failed "
-                b"code=cellular_done_shape\n",
+                b"code=experiment_contract\n",
             )
 
     def test_closed_v5_and_v6_public_contracts_are_rejected_before_parsing(self) -> None:
@@ -10998,7 +11442,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
             self.assertEqual(
                 malformed_result.stderr,
                 b"native IMS diagnostic reduction failed "
-                b"code=imsa_pre_window_shape\n",
+                b"code=experiment_contract\n",
             )
 
             historical = (
@@ -11032,14 +11476,12 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 check=False,
             )
-            self.assertEqual(success.returncode, 0, success.stderr)
-            self.assertEqual(success.stderr, b"")
+            self.assertEqual(success.returncode, 1)
+            self.assertEqual(success.stdout, b"")
             self.assertEqual(
-                success.stdout,
-                reduce_v19_stream(
-                    BytesIO(source), V19_EXPERIMENT, strategy,
-                    V19_HOST_REDUCTION_CONTRACT,
-                ),
+                success.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=experiment_contract\n",
             )
         private = b"private subscriber=2025550123 qmi_error=secret\n"
         old = subprocess.run(
@@ -11061,6 +11503,812 @@ class NativeImsReducerV19Test(unittest.TestCase):
         )
         self.assertNotIn(b"2025550123", old.stderr)
         self.assertNotIn(b"secret", old.stderr)
+
+    def test_v26_contract_constants_orders_and_public_partition(self) -> None:
+        self.assertEqual(
+            V26_EXPERIMENT,
+            "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only",
+        )
+        self.assertEqual(V26_NAS_TAIL_STRATEGIES, (RESERVE_NAS_TAIL_STRATEGY,))
+        self.assertEqual(
+            tuple(IMS_LINK_LIVENESS_STRATEGIES),
+            (RESERVE_LATE_IMS_RS_STRATEGY, SEND_LATE_IMS_RS_STRATEGY),
+        )
+        self.assertEqual(
+            CELLULAR_DONE_INVALID_PROJECTION,
+            "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
+            "ims-link-liveness-no-raw-v3",
+        )
+        self.assertEqual(
+            IMS_LINK_LIVENESS_PROJECTION,
+            "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1",
+        )
+        self.assertEqual(
+            V19_HOST_REDUCTION_CONTRACT,
+            "first-required-substep-qmi-error-class-detail-closed-v8",
+        )
+        self.assertEqual(len(V25_OUTPUT_ORDER), 105)
+        self.assertEqual(len(V26_OUTPUT_ORDER), 114)
+        insertion = V26_OUTPUT_ORDER.index("nas_legacy_registration_one") + 1
+        self.assertEqual(
+            V26_OUTPUT_ORDER[insertion : insertion + 9],
+            V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS,
+        )
+        self.assertEqual(
+            tuple(
+                name for name in V26_OUTPUT_ORDER
+                if name not in V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS
+            ),
+            V25_OUTPUT_ORDER,
+        )
+        self.assertEqual(len(set(V26_OUTPUT_ORDER)), 114)
+        self.assertEqual(
+            QMI_CELLULAR_DONE_V26_KEYS.index("ims_link_liveness_status"),
+            QMI_CELLULAR_DONE_V26_KEYS.index("nas_action_status") + 1,
+        )
+        self.assertEqual(V26_CELLULAR_DONE_INVALID_FIELD_COUNT, 19)
+        self.assertEqual(
+            V26_CELLULAR_DONE_INVALID_FIELD_NAMES.index(
+                "ims_link_liveness_status"
+            ),
+            V26_CELLULAR_DONE_INVALID_FIELD_NAMES.index("nas_action_status") + 1,
+        )
+        self.assertEqual(
+            V26_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            "cellular-done-invalid-19-field-order-v3",
+        )
+        self.assertIn("ims-link-liveness", V26_CELLULAR_DONE_INVALID_FAILED_GATES)
+        self.assertEqual(
+            V26_CELLULAR_DONE_INVALID_CARDINALITY,
+            "exactly-one-on-projected-failure-otherwise-zero",
+        )
+        self.assertEqual(
+            IMS_LINK_LIVENESS_INVALID_BOUNDARIES, ("prepare", "slot-idle")
+        )
+        self.assertEqual(len(IMS_LINK_LIVENESS_INVALID_REASONS), 11)
+        self.assertEqual(len(IMS_LINK_LIVENESS_INVALID_FAILED_CHECKS), 15)
+        self.assertEqual(len(IMS_LINK_LIVENESS_FIELD_NAMES), 26)
+        self.assertEqual(len(IMS_LINK_LIVENESS_TERMINAL_FIELD_NAMES), 25)
+        self.assertEqual(
+            {code.value for code in PUBLIC_V26_CODE_ONLY_ERROR_CODES},
+            {
+                *(code.value for code in PUBLIC_V25_CODE_ONLY_ERROR_CODES),
+                "ims_link_liveness_shape",
+                "ims_link_liveness_order",
+            },
+        )
+        self.assertEqual(
+            {code.value for code in PUBLIC_V26_STRUCTURED_ERROR_CODES},
+            {
+                *(code.value for code in PUBLIC_V25_STRUCTURED_ERROR_CODES),
+                "ims_link_liveness_invalid",
+            },
+        )
+        self.assertTrue(
+            PUBLIC_V26_CODE_ONLY_ERROR_CODES.isdisjoint(
+                PUBLIC_V26_STRUCTURED_ERROR_CODES
+            )
+        )
+        reducer_text = REDUCER.read_text()
+        self.assertIn(
+            "@ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator",
+            reducer_text,
+        )
+        heading = next(
+            line for line in LLP_0157.read_text().splitlines()
+            if line == "##### v26 C0 plus110 late IMS Router Solicitation discriminator"
+        )
+        self.assertEqual(
+            "-".join(heading.lstrip("#").strip().lower().split()),
+            "v26-c0-plus110-late-ims-router-solicitation-discriminator",
+        )
+
+    def test_v26_both_arms_all_results_preserve_105_and_project_nine(self) -> None:
+        outcomes = (
+            ("survived", "final-cutoff", 16),
+            ("target-disconnected", "slot-start", 3),
+            ("non-target", "slot-post-subslots", 2),
+        )
+        for strategy, arm in IMS_LINK_LIVENESS_STRATEGIES.items():
+            for result, boundary, slot in outcomes:
+                with self.subTest(strategy=strategy, result=result):
+                    source = v26_stream(
+                        strategy, result=result, boundary=boundary, slot=slot
+                    )
+                    output = _reduce_v26_stream(
+                        BytesIO(source), V26_EXPERIMENT,
+                        RESERVE_NAS_TAIL_STRATEGY, strategy,
+                        V19_HOST_REDUCTION_CONTRACT,
+                        CELLULAR_DONE_INVALID_PROJECTION,
+                        IMS_LINK_LIVENESS_PROJECTION,
+                    )
+                    self.assertEqual(
+                        tuple(
+                            line.split(b"=", 1)[0].decode("ascii")
+                            for line in output.splitlines()
+                        ),
+                        V26_OUTPUT_ORDER,
+                    )
+                    values = reduced_v26(source, strategy)
+                    old = reduced_v19(
+                        v19_stream(
+                            RESERVE_NAS_TAIL_STRATEGY,
+                            result=result,
+                            boundary=boundary,
+                            slot=slot,
+                        ),
+                        RESERVE_NAS_TAIL_STRATEGY,
+                    )
+                    self.assertEqual(
+                        {name: values[name] for name in V25_OUTPUT_ORDER}, old
+                    )
+                    self.assertEqual(
+                        tuple(values[name] for name in V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS),
+                        (
+                            arm["reserve"], arm["send"], 1, 4, 1, 1,
+                            arm["reserve"], arm["send"], arm["send_successes"],
+                        ),
+                    )
+                    self.assertEqual(values["nas_tail_poll24_strategy"], 0)
+                    self.assertEqual(values["nas_tail_reserve24_strategy"], 1)
+                    self.assertEqual(values["nas_auto_register_total_requests"], 5)
+                    self.assertEqual(values["nas_auto_register_total_responses"], 5)
+                    self.assertEqual(values["nas_tail_transactions_reserved"], 25)
+                    self.assertEqual(values["nas_tail_requests"], 0)
+                    self.assertEqual(values["nas_tail_responses"], 0)
+                    self.assertNotIn(b"110000", output)
+                    self.assertNotIn(b"40000", output)
+            for offset in (37000, 44900):
+                reduced_v26(
+                    v26_stream(strategy, action_origin_offset_ms=offset), strategy
+                )
+
+    def test_v26_terminal_every_field_and_position_fail_closed(self) -> None:
+        prefix = b"ims_link_liveness phase=terminal "
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            source = v26_stream(strategy)
+            record = next(
+                line for line in source.splitlines() if line.startswith(prefix)
+            )
+            fields = {
+                piece.split(b"=", 1)[0].decode("ascii"):
+                    piece.split(b"=", 1)[1].decode("ascii")
+                for piece in record.split(b" ")
+                if b"=" in piece and not piece.startswith(b"phase=")
+            }
+            replacements = {
+                "strategy": (
+                    SEND_LATE_IMS_RS_STRATEGY
+                    if strategy == RESERVE_LATE_IMS_RS_STRATEGY
+                    else RESERVE_LATE_IMS_RS_STRATEGY
+                ),
+                "slot": "3", "boundary": "prepare", "result": "invalid",
+                "liveness_status": "1", "nas_requests_sent": "6",
+                "nas_responses": "4", "nas_transactions_reserved": "18",
+                "nas_slots_completed": "3", "nas_drain_checkpoints": "9",
+                "nas_next_transaction": "22", "ims_wds_next_transaction": "9",
+                "imsa_next_transaction": "4", "first_connected_age_ms": "109999",
+                "action_origin_offset_ms": "36999", "action_deadline_ms": "99",
+                "deadline_met": "0", "interface_ready": "0",
+                "source_ready": "0", "socket_ready": "0", "packet_ready": "0",
+                "entry_wds_drains": "0",
+                "packet_reserved": "0" if fields["packet_reserved"] == "1" else "1",
+                "packet_sent": "0" if fields["packet_sent"] == "1" else "1",
+                "send_successes": "0" if fields["send_successes"] == "1" else "1",
+            }
+            self.assertEqual(tuple(fields), IMS_LINK_LIVENESS_TERMINAL_FIELD_NAMES)
+            for name, alternate in replacements.items():
+                with self.subTest(strategy=strategy, field=name):
+                    damaged = replace_single_record_field(
+                        source, prefix, name, alternate
+                    )
+                    error = self.assert_v26_error(
+                        damaged, strategy,
+                        ErrorCode.IMS_LINK_LIVENESS_SHAPE
+                        if name in {"boundary", "result"}
+                        else ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                    )
+                    self.assertNotIsInstance(error, V19ProjectionError)
+            for raw in ("04500", "+40000", "-1", "44901"):
+                damaged = replace_single_record_field(
+                    source, prefix, "action_origin_offset_ms", raw
+                )
+                self.assert_v26_error(
+                    damaged, strategy,
+                    ErrorCode.IMS_LINK_LIVENESS_SHAPE
+                    if raw.startswith(("0", "+", "-"))
+                    else ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                )
+            missing = b"\n".join(
+                line for line in source.splitlines() if not line.startswith(prefix)
+            ) + b"\n"
+            self.assert_v26_error(
+                missing, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            duplicate = source.replace(record + b"\n", (record + b"\n") * 2, 1)
+            self.assert_v26_error(
+                duplicate, strategy, ErrorCode.IMS_LINK_LIVENESS_ORDER
+            )
+            slot4 = next(
+                line for line in source.splitlines()
+                if line.startswith(
+                    b"nas_auto_register phase=slot strategy=reserve-nas-tail-24 slot=4 "
+                )
+            )
+            moved = source.replace(record + b"\n", b"", 1).replace(
+                slot4 + b"\n", slot4 + b"\n" + record + b"\n", 1
+            )
+            self.assert_v26_error(
+                moved, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+
+    def test_v26_every_source_reachable_invalid_row_both_arms(self) -> None:
+        prepare = (
+            ("internal-contract", {}),
+            ("action-origin", {}),
+            ("interface-ready", {}),
+            ("source-ready", {}),
+            ("socket-ready", {}),
+            ("packet-ready", {}),
+        )
+        common_p = (
+            ("action-deadline", {}),
+            ("action-deadline", {"stage": "post-drain"}),
+            ("action-deadline", {"stage": "post-action"}),
+            ("interface-revalidate", {}),
+            ("source-revalidate", {}),
+            ("entry-wds-drain", {}),
+            ("entry-wds-continuity", {}),
+            ("socket-close", {}),
+            ("terminal-progress", {"boundary": "slot-idle"}),
+            ("terminal-progress", {"boundary": "slot-idle", "stage": "post-drain"}),
+            ("terminal-progress", {"boundary": "slot-idle", "stage": "closed"}),
+        )
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            arm_check = (
+                "packet-reserve"
+                if strategy == RESERVE_LATE_IMS_RS_STRATEGY
+                else "packet-send"
+            )
+            for failed_check, kwargs in (*prepare, *common_p, (arm_check, {})):
+                with self.subTest(
+                    strategy=strategy, failed_check=failed_check, kwargs=kwargs
+                ):
+                    fields = self.assert_v26_liveness_invalid(
+                        v26_invalid_stream(strategy, failed_check, **kwargs),
+                        strategy,
+                    )
+                    boundary = fields["boundary"]
+                    self.assertEqual(
+                        fields["slot"], "-1" if boundary == "prepare" else "4"
+                    )
+                    self.assertEqual(
+                        fields["liveness_status"],
+                        "2" if failed_check == "entry-wds-continuity" else "1",
+                    )
+                    self.assertEqual(fields["first_connected_age_ms"], "110000")
+                    self.assertEqual(fields["action_deadline_ms"], "100")
+                    if failed_check == "action-origin":
+                        for offset in (1, 37000):
+                            self.assert_v26_error(
+                                replace_single_record_field(
+                                    v26_invalid_stream(
+                                        strategy, failed_check, **kwargs
+                                    ),
+                                    b"ims_link_liveness phase=invalid ",
+                                    "action_origin_offset_ms",
+                                    str(offset),
+                                ),
+                                strategy,
+                                ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                            )
+                    else:
+                        for offset in (37000, 44900):
+                            self.assert_v26_liveness_invalid(
+                                v26_invalid_stream(
+                                    strategy, failed_check,
+                                    action_origin_offset_ms=offset,
+                                    **kwargs,
+                                ),
+                                strategy,
+                            )
+                        for offset in (36999, 44901):
+                            self.assert_v26_error(
+                                v26_invalid_stream(
+                                    strategy, failed_check,
+                                    action_origin_offset_ms=offset,
+                                    **kwargs,
+                                ),
+                                strategy,
+                                ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                            )
+
+    def test_v26_invalid_tuple_wds_marker_and_teardown_mismatches_close(self) -> None:
+        prefix = b"ims_link_liveness phase=invalid "
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            post = v26_invalid_stream(
+                strategy, "action-deadline", stage="post-action"
+            )
+            for name, value in (
+                ("entry_wds_drains", "2"),
+                ("packet_reserved", "2"),
+                ("packet_sent", "2"),
+                ("send_successes", "2"),
+                ("slot", "-1"),
+                ("boundary", "prepare"),
+                ("nas_transactions_reserved", "16"),
+            ):
+                self.assert_v26_error(
+                    replace_single_record_field(post, prefix, name, value),
+                    strategy,
+                    ErrorCode.IMS_LINK_LIVENESS_SHAPE
+                    if name in {"packet_reserved", "packet_sent"}
+                    else ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                )
+            internal = v26_invalid_stream(strategy, "internal-contract")
+            for name, value in (
+                ("action_origin_offset_ms", "0"),
+                ("interface_ready", "1"),
+                ("slot", "4"),
+            ):
+                self.assert_v26_error(
+                    replace_single_record_field(internal, prefix, name, value),
+                    strategy,
+                    ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                )
+            wrong_arm = (
+                "packet-send"
+                if strategy == RESERVE_LATE_IMS_RS_STRATEGY
+                else "packet-reserve"
+            )
+            self.assert_v26_error(
+                v26_invalid_stream(strategy, wrong_arm),
+                strategy,
+                ErrorCode.IMS_LINK_LIVENESS_ORDER,
+            )
+            for check in ("entry-wds-drain", "entry-wds-continuity"):
+                source = v26_invalid_stream(strategy, check)
+                wds = next(
+                    line for line in source.splitlines()
+                    if line.startswith(
+                        b"ims_wds result=connection-continuity-invalid "
+                        b"phase=nas-auto-register-liveness "
+                    )
+                )
+                missing = source.replace(wds + b"\n", b"", 1)
+                self.assert_v26_error(
+                    missing, strategy, ErrorCode.IMS_LINK_LIVENESS_ORDER
+                )
+                opposite = v26_ims_link_liveness_wds_invalid(
+                    semantic=check == "entry-wds-drain"
+                )
+                self.assert_v26_error(
+                    source.replace(wds, opposite, 1),
+                    strategy,
+                    ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                )
+                reordered = source.replace(wds + b"\n", b"", 1).replace(
+                    V26_PAYLOAD_DONE + b"\n",
+                    V26_PAYLOAD_DONE + b"\n" + wds + b"\n",
+                    1,
+                )
+                self.assert_v26_error(
+                    reordered, strategy, ErrorCode.IMS_LINK_LIVENESS_ORDER
+                )
+            source = v26_invalid_stream(strategy, "source-ready")
+            marker = next(
+                line for line in source.splitlines()
+                if line.startswith(V26_CELLULAR_DONE_INVALID_MARKER_PREFIX)
+            )
+            for name, value in (
+                ("failed_gate", "pre-window"),
+                ("pre_window_entry_blocker", "ims-wds-prefix"),
+                ("action_state", "liveness-slot4"),
+                ("action_slots_completed", "4"),
+                ("ims_link_liveness_status", "2"),
+                ("nas_action_status", "2"),
+            ):
+                self.assert_v26_error(
+                    v22_replace_marker_field(source, name, value),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                )
+            old_marker = marker.replace(b" ims_link_liveness_status=1", b"", 1)
+            self.assert_v26_error(
+                source.replace(marker, old_marker, 1),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+            )
+            cellular = next(
+                line for line in source.splitlines()
+                if line.startswith(b"qmi_cellular_done ")
+            )
+            self.assert_v26_error(
+                replace_single_record_field(
+                    source, b"qmi_cellular_done ",
+                    "ims_link_liveness_status", "2",
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+            missing_marker = source.replace(marker + b"\n", b"", 1)
+            self.assert_v26_error(
+                missing_marker, strategy, ErrorCode.IMS_LINK_LIVENESS_ORDER
+            )
+            duplicate_marker = source.replace(
+                marker + b"\n", (marker + b"\n") * 2, 1
+            )
+            self.assert_v26_error(
+                duplicate_marker, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            self.assert_v26_error(
+                b"\n".join(source.splitlines()[:-1]) + b"\n",
+                strategy,
+                ErrorCode.IMS_LINK_LIVENESS_ORDER,
+            )
+            extra = source + b"private raw=secret\n"
+            error = self.assert_v26_error(
+                extra, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            self.assertNotIn("secret", str(error))
+            self.assertNotIn(cellular, str(error).encode())
+
+    def test_v26_invalid_every_detail_field_and_decimal_mutation_rejects(self) -> None:
+        prefix = b"ims_link_liveness phase=invalid "
+        numeric = {
+            "slot", "liveness_status", "nas_requests_sent", "nas_responses",
+            "nas_transactions_reserved", "nas_slots_completed",
+            "nas_drain_checkpoints", "nas_next_transaction",
+            "ims_wds_next_transaction", "imsa_next_transaction",
+            "first_connected_age_ms", "action_origin_offset_ms",
+            "action_deadline_ms", "deadline_met", "interface_ready",
+            "source_ready", "socket_ready", "packet_ready",
+            "entry_wds_drains", "packet_reserved", "packet_sent",
+            "send_successes",
+        }
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            source = v26_invalid_stream(strategy, "action-deadline")
+            record = next(
+                line for line in source.splitlines() if line.startswith(prefix)
+            )
+            fields = {
+                piece.split(b"=", 1)[0].decode("ascii"):
+                    piece.split(b"=", 1)[1].decode("ascii")
+                for piece in record.split(b" ")
+                if b"=" in piece and not piece.startswith(b"phase=")
+            }
+            self.assertEqual(tuple(fields), IMS_LINK_LIVENESS_FIELD_NAMES)
+            alternates = {
+                "strategy": (
+                    SEND_LATE_IMS_RS_STRATEGY
+                    if strategy == RESERVE_LATE_IMS_RS_STRATEGY
+                    else RESERVE_LATE_IMS_RS_STRATEGY
+                ),
+                "slot": "-1", "boundary": "prepare",
+                "reason": "internal-contract", "failed_check": "action-origin",
+                "liveness_status": "2", "nas_requests_sent": "4",
+                "nas_responses": "4", "nas_transactions_reserved": "16",
+                "nas_slots_completed": "3", "nas_drain_checkpoints": "9",
+                "nas_next_transaction": "22", "ims_wds_next_transaction": "7",
+                "imsa_next_transaction": "2", "first_connected_age_ms": "109999",
+                "action_origin_offset_ms": "36999", "action_deadline_ms": "99",
+                "deadline_met": "1", "interface_ready": "0",
+                "source_ready": "0", "socket_ready": "0", "packet_ready": "0",
+                "entry_wds_drains": "2", "packet_reserved": "1",
+                "packet_sent": "1", "send_successes": "1",
+            }
+            for name, value in alternates.items():
+                if fields[name] == value:
+                    value = "0" if value != "0" else "1"
+                with self.subTest(strategy=strategy, detail=name):
+                    self.assert_v26_error(
+                        replace_single_record_field(source, prefix, name, value),
+                        strategy,
+                        ErrorCode.IMS_LINK_LIVENESS_ORDER,
+                    )
+            for name in numeric:
+                value = fields[name]
+                malformed = (
+                    "-01" if value == "-1" else "00" if value == "0"
+                    else "0" + value
+                )
+                with self.subTest(strategy=strategy, canonical=name):
+                    self.assert_v26_error(
+                        replace_single_record_field(
+                            source, prefix, name, malformed
+                        ),
+                        strategy,
+                        ErrorCode.IMS_LINK_LIVENESS_SHAPE,
+                    )
+
+    def test_v26_pre_liveness_status_three_and_old_schema_streams(self) -> None:
+        cases = (
+            (1, 3, 1, "dms"),
+            (0, 3, 1, "pre-window"),
+            (0, 0, 1, "post-general-wds"),
+        )
+        for dms, pre_status, wds, gate in cases:
+            source = v26_pre_failure_stream(
+                dms=dms, pre_status=pre_status, wds=wds
+            )
+            error = self.assert_v26_error(
+                source,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                ErrorCode.CELLULAR_DONE_INVALID,
+            )
+            self.assertIsInstance(error, V19ProjectionError)
+            fields = dict(
+                token.split("=", 1) for token in error.detail.split()
+            )
+            self.assertEqual(tuple(fields), V26_CELLULAR_DONE_INVALID_FIELD_NAMES)
+            self.assertEqual(fields["failed_gate"], gate)
+            self.assertEqual(fields["ims_link_liveness_status"], "3")
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            fixed = self.assert_v26_error(
+                v26_cellular_fixed_stream(strategy),
+                strategy,
+                ErrorCode.CELLULAR_DONE_INVALID,
+            )
+            self.assertIsInstance(fixed, V19ProjectionError)
+            fixed_fields = dict(
+                token.split("=", 1) for token in fixed.detail.split()
+            )
+            self.assertEqual(tuple(fixed_fields), V26_CELLULAR_DONE_INVALID_FIELD_NAMES)
+            self.assertEqual(fixed_fields["failed_gate"], "cellular-fixed")
+            self.assertEqual(fixed_fields["ims_link_liveness_status"], "0")
+            self.assert_v26_error(
+                v19_stream(RESERVE_NAS_TAIL_STRATEGY),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+            poll = v26_stream(strategy).replace(
+                b"strategy=reserve-nas-tail-24",
+                b"strategy=poll-nas-tail-24",
+            )
+            self.assert_v26_error(
+                poll, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            for args, code in (
+                ((V19_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY, strategy,
+                  V19_HOST_REDUCTION_CONTRACT,
+                  CELLULAR_DONE_INVALID_PROJECTION,
+                  IMS_LINK_LIVENESS_PROJECTION), ErrorCode.EXPERIMENT_CONTRACT),
+                ((V26_EXPERIMENT, POLL_NAS_TAIL_STRATEGY, strategy,
+                  V19_HOST_REDUCTION_CONTRACT,
+                  CELLULAR_DONE_INVALID_PROJECTION,
+                  IMS_LINK_LIVENESS_PROJECTION),
+                 ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT),
+                ((V26_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY, "old-arm",
+                  V19_HOST_REDUCTION_CONTRACT,
+                  CELLULAR_DONE_INVALID_PROJECTION,
+                  IMS_LINK_LIVENESS_PROJECTION),
+                 ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT),
+                ((V26_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY, strategy,
+                  "closed-v7", CELLULAR_DONE_INVALID_PROJECTION,
+                  IMS_LINK_LIVENESS_PROJECTION),
+                 ErrorCode.NAS_PRIMARY_PROJECTION_INVALID),
+                ((V26_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY, strategy,
+                  V19_HOST_REDUCTION_CONTRACT,
+                  V25_CELLULAR_DONE_INVALID_PROJECTION,
+                  IMS_LINK_LIVENESS_PROJECTION), ErrorCode.CELLULAR_DONE_SHAPE),
+                ((V26_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY, strategy,
+                  V19_HOST_REDUCTION_CONTRACT,
+                  CELLULAR_DONE_INVALID_PROJECTION,
+                  "old-liveness"), ErrorCode.IMS_LINK_LIVENESS_SHAPE),
+            ):
+                with self.subTest(strategy=strategy, args=args):
+                    with self.assertRaises(ReduceError) as raised:
+                        _reduce_v26_stream(BytesIO(b"private raw=secret\n"), *args)
+                    self.assertEqual(raised.exception.code, code)
+
+    def test_v26_cli_success_structured_failure_and_old_arity_reject(self) -> None:
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            argv = [
+                sys.executable, "-B", "-I", "-S", str(REDUCER),
+                V26_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY, strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+            ]
+            success_source = v26_stream(strategy)
+            success = subprocess.run(
+                argv, input=success_source, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(success.returncode, 0, success.stderr)
+            self.assertEqual(success.stderr, b"")
+            self.assertEqual(len(success.stdout.splitlines()), 114)
+            failure = subprocess.run(
+                argv,
+                input=v26_invalid_stream(
+                    strategy, "action-deadline", stage="post-action"
+                ),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(failure.returncode, 1)
+            self.assertEqual(failure.stdout, b"")
+            self.assertTrue(
+                failure.stderr.startswith(
+                    b"native IMS diagnostic reduction failed "
+                    b"code=ims_link_liveness_invalid strategy="
+                    + strategy.encode("ascii")
+                ),
+                failure.stderr,
+            )
+            self.assertNotIn(b"qmi", failure.stderr)
+            self.assertNotIn(b"errno", failure.stderr)
+            old = subprocess.run(
+                argv[:-3] + [V25_CELLULAR_DONE_INVALID_PROJECTION],
+                input=b"private raw=secret\n", stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(old.returncode, 1)
+            self.assertEqual(old.stdout, b"")
+            self.assertEqual(
+                old.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=experiment_contract\n",
+            )
+            self.assertNotIn(b"secret", old.stderr)
+
+    def test_v26_invalid_held_chain_every_gap_closes(self) -> None:
+        """No ignored line may splice the source-local failure receipt."""
+        cases = (
+            ("source-ready", {}),
+            ("action-deadline", {"stage": "post-drain"}),
+            ("entry-wds-drain", {}),
+            ("entry-wds-continuity", {}),
+        )
+        closed_codes = {
+            ErrorCode.IMS_LINK_LIVENESS_ORDER,
+            ErrorCode.NAS_AUTO_REGISTER_ORDER,
+        }
+
+        def assert_closed(source: bytes, strategy: str) -> None:
+            with self.assertRaises(ReduceError) as raised:
+                _reduce_v26_stream(
+                    BytesIO(source), V26_EXPERIMENT,
+                    RESERVE_NAS_TAIL_STRATEGY, strategy,
+                    V19_HOST_REDUCTION_CONTRACT,
+                    CELLULAR_DONE_INVALID_PROJECTION,
+                    IMS_LINK_LIVENESS_PROJECTION,
+                )
+            self.assertNotIsInstance(raised.exception, V19ProjectionError)
+            self.assertIn(raised.exception.code, closed_codes)
+            self.assertNotIn("secret", str(raised.exception))
+
+        for strategy in IMS_LINK_LIVENESS_STRATEGIES:
+            for failed_check, kwargs in cases:
+                source = v26_invalid_stream(strategy, failed_check, **kwargs)
+                lines = source.splitlines()
+                invalid = next(
+                    line for line in lines
+                    if line.startswith(b"ims_link_liveness phase=invalid ")
+                )
+                boundary = next(
+                    token.split(b"=", 1)[1]
+                    for token in invalid.split(b" ")
+                    if token.startswith(b"boundary=")
+                )
+                precursor = next(
+                    line for line in lines
+                    if line.startswith(
+                        b"nas_auto_register phase=entry "
+                        if boundary == b"prepare"
+                        else b"nas_auto_register phase=slot "
+                             b"strategy=reserve-nas-tail-24 slot=3 "
+                    )
+                )
+                chain = [precursor]
+                if failed_check in {
+                    "entry-wds-drain", "entry-wds-continuity"
+                }:
+                    chain.append(next(
+                        line for line in lines
+                        if line.startswith(
+                            b"ims_wds result=connection-continuity-invalid "
+                            b"phase=nas-auto-register-liveness "
+                        )
+                    ))
+                chain.extend(
+                    (
+                        invalid,
+                        V26_INVALID_VOICE_DIAL_GATE,
+                        next(
+                            line for line in lines
+                            if line.startswith(
+                                V26_CELLULAR_DONE_INVALID_MARKER_PREFIX
+                            )
+                        ),
+                        next(
+                            line for line in lines
+                            if line.startswith(b"qmi_cellular_done ")
+                        ),
+                        next(
+                            line for line in lines
+                            if line.startswith(b"qmi_call_done ")
+                        ),
+                        V26_INVALID_BUFFERED_RESULT,
+                        V26_INVALID_WLAN0_ABSENT,
+                        V26_PAYLOAD_DONE,
+                    )
+                )
+                for index, record in enumerate(chain):
+                    with self.subTest(
+                        strategy=strategy, failed_check=failed_check,
+                        mutation="missing", gap=index,
+                    ):
+                        assert_closed(
+                            source.replace(record + b"\n", b"", 1), strategy
+                        )
+                unrelated = v26_ims_link_liveness_terminal(strategy)
+                for index, left in enumerate(chain):
+                    for mutation, inserted in (
+                        ("unknown", b"private raw=secret"),
+                        ("unrelated", unrelated),
+                        ("blank", b""),
+                        ("duplicate", left),
+                    ):
+                        with self.subTest(
+                            strategy=strategy, failed_check=failed_check,
+                            mutation=mutation, gap=index,
+                        ):
+                            damaged = source.replace(
+                                left + b"\n",
+                                left + b"\n" + inserted + b"\n",
+                                1,
+                            )
+                            assert_closed(damaged, strategy)
+                for index, (left, right) in enumerate(zip(chain, chain[1:])):
+                    with self.subTest(
+                        strategy=strategy, failed_check=failed_check,
+                        mutation="reordered", gap=index,
+                    ):
+                        assert_closed(
+                            source.replace(
+                                left + b"\n" + right + b"\n",
+                                right + b"\n" + left + b"\n",
+                                1,
+                            ),
+                            strategy,
+                        )
+
+            wrapper_source = v26_invalid_stream(strategy, "source-ready")
+            for old, new in (
+                (b"status=1", b"status=0"),
+                (b"signal=0", b"signal=1"),
+                (b"timed_out=0", b"timed_out=1"),
+                (b"group_quiescent=yes", b"group_quiescent=no"),
+                (b"replay=exact", b"replay=failed"),
+                (b"retired_at_start=yes", b"retired_at_start=no"),
+            ):
+                with self.subTest(strategy=strategy, wrapper_field=old):
+                    assert_closed(
+                        wrapper_source.replace(
+                            V26_INVALID_BUFFERED_RESULT,
+                            V26_INVALID_BUFFERED_RESULT.replace(old, new, 1),
+                            1,
+                        ),
+                        strategy,
+                    )
+            for replacement in (
+                V26_INVALID_WLAN0_ABSENT.replace(
+                    b"wlan0_absent_after_qmi", b"wlan0_present_after_qmi", 1
+                ),
+                V26_INVALID_WLAN0_ABSENT.replace(
+                    b"/sys/class/net/wlan0", b"/sys/class/net/rmnet_data1", 1
+                ),
+                b"EXPOSE payload event=payload_stat "
+                b"label=wlan0_absent_after_qmi mode=40755 dir=1 reg=0 blk=0 "
+                b"size=0 path=/sys/class/net/wlan0",
+            ):
+                with self.subTest(strategy=strategy, wlan0=replacement):
+                    assert_closed(
+                        wrapper_source.replace(
+                            V26_INVALID_WLAN0_ABSENT, replacement, 1
+                        ),
+                        strategy,
+                    )
 
 
 if __name__ == "__main__":

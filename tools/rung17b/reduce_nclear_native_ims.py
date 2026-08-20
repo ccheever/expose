@@ -113,6 +113,17 @@ V19_PAYLOAD_DONE = (
 )
 V23_PAYLOAD_DONE = V19_PAYLOAD_DONE
 V25_PAYLOAD_DONE = V23_PAYLOAD_DONE
+V26_PAYLOAD_DONE = V25_PAYLOAD_DONE
+V26_INVALID_VOICE_DIAL_GATE = b"voice_dial_gate prerequisites_ok=0"
+V26_INVALID_BUFFERED_RESULT = (
+    b"EXPOSE payload event=payload_qmi_cellular_buffered_result status=1 "
+    b"signal=0 timed_out=0 group_quiescent=yes replay=exact "
+    b"retired_at_start=yes"
+)
+V26_INVALID_WLAN0_ABSENT = (
+    b"EXPOSE payload event=payload_stat_optional_missing "
+    b"label=wlan0_absent_after_qmi path=/sys/class/net/wlan0"
+)
 IMS_WDS_CONTINUITY_INVALID_RE = re.compile(
     rb"ims_wds result=connection-continuity-invalid "
     rb"phase=(settings-immediate|settings-post-dfs|pre-socket|final) "
@@ -141,6 +152,19 @@ IMS_WDS_FINAL_CONTINUITY_INVALID_RE = re.compile(
     rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
     rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
     rb"final_age_3s_bucket=(absent|[0-9]|1[0-5]|16plus)"
+)
+IMS_WDS_LIVENESS_CONTINUITY_INVALID_RE = re.compile(
+    rb"ims_wds result=connection-continuity-invalid "
+    rb"phase=nas-auto-register-liveness attempt=4 boundary=slot-idle "
+    rb"status=(none|connected|unknown|disconnected|suspended|authenticating|reserved|mixed) "
+    rb"reconfiguration=([01]) wrong_family=([01]) recovered=([01]) "
+    rb"current_connected=([01]) malformed=([01]) drain=([01]) "
+    rb"cause_shape=(none|basic|verbose|both) "
+    rb"basic_end=(absent|client-end|network-end|regular-deactivation|filter-tft|other) "
+    rb"verbose_type=(absent|mip|internal|cm|3gpp|ppp|ehrpd|ipv6|other) "
+    rb"verbose_end=(absent|pdn-inactivity-timer|mpit-expired|network-initiated|app-preempted|regular-deactivation|data-policy|radio-mobility|resource-interface|filter-tft|auth-profile|protocol|protocol-timeout|client-end|explicit-deactivation|other) "
+    rb"bearer_age_5s_bucket=(absent|[0-9]|1[0-9]|2[0-3]|24plus) "
+    rb"final_age_3s_bucket=absent"
 )
 IMS_WDS_PASSIVE_CONNECT_INVALID_RE = re.compile(
     rb"ims_wds result=passive-connect-invalid experiment=passive-connected "
@@ -178,8 +202,11 @@ _V16_FINAL_OBSERVATION_EXPERIMENT = (
 _V18_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-passive-connected-sole-post-dfs-pre-imsa-60x1s-read-only"
 )
-FINAL_OBSERVATION_EXPERIMENT = (
+_V25_FINAL_OBSERVATION_EXPERIMENT = (
     "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
+)
+FINAL_OBSERVATION_EXPERIMENT = (
+    "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
 )
 _V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
@@ -187,8 +214,15 @@ _V18_HOST_REDUCTION_CONTRACT = (
 HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v8"
 )
-CELLULAR_DONE_INVALID_PROJECTION = (
+V25_CELLULAR_DONE_INVALID_PROJECTION = (
     "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
+)
+CELLULAR_DONE_INVALID_PROJECTION = (
+    "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
+    "ims-link-liveness-no-raw-v3"
+)
+IMS_LINK_LIVENESS_PROJECTION = (
+    "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
 )
 POLL_NAS_TAIL_STRATEGY = "poll-nas-tail-24"
 RESERVE_NAS_TAIL_STRATEGY = "reserve-nas-tail-24"
@@ -221,6 +255,154 @@ NAS_STRATEGIES = {
     },
 }
 NAS_TAIL_STRATEGIES = NAS_STRATEGIES
+V26_NAS_TAIL_STRATEGIES = (RESERVE_NAS_TAIL_STRATEGY,)
+RESERVE_LATE_IMS_RS_STRATEGY = "reserve-late-ims-rs-once"
+SEND_LATE_IMS_RS_STRATEGY = "send-late-ims-rs-once"
+IMS_LINK_LIVENESS_STRATEGIES = {
+    RESERVE_LATE_IMS_RS_STRATEGY: {
+        "reserve": 1,
+        "send": 0,
+        "send_successes": 0,
+    },
+    SEND_LATE_IMS_RS_STRATEGY: {
+        "reserve": 0,
+        "send": 1,
+        "send_successes": 1,
+    },
+}
+
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator — the producer
+# reports only a closed, source-local C0+110 s action projection.  No address,
+# packet bytes, errno, response, or absolute/raw timestamp reaches public
+# output; invalid detail retains only the canonical bounded origin offset and
+# fixed contract ages/deadline.
+IMS_LINK_LIVENESS_TERMINAL_RE = re.compile(
+    rb"ims_link_liveness phase=terminal "
+    rb"strategy=(reserve-late-ims-rs-once|send-late-ims-rs-once) "
+    rb"slot=(0|[1-9][0-9]{0,5}) boundary=(slot-idle) result=(complete) "
+    rb"liveness_status=(0|[1-9][0-9]{0,5}) "
+    rb"nas_requests_sent=(0|[1-9][0-9]{0,5}) "
+    rb"nas_responses=(0|[1-9][0-9]{0,5}) "
+    rb"nas_transactions_reserved=(0|[1-9][0-9]{0,5}) "
+    rb"nas_slots_completed=(0|[1-9][0-9]{0,5}) "
+    rb"nas_drain_checkpoints=(0|[1-9][0-9]{0,5}) "
+    rb"nas_next_transaction=(0|[1-9][0-9]{0,5}) "
+    rb"ims_wds_next_transaction=(0|[1-9][0-9]{0,5}) "
+    rb"imsa_next_transaction=(0|[1-9][0-9]{0,5}) "
+    rb"first_connected_age_ms=(0|[1-9][0-9]{0,5}) "
+    rb"action_origin_offset_ms=(0|[1-9][0-9]{0,5}) "
+    rb"action_deadline_ms=(0|[1-9][0-9]{0,5}) "
+    rb"deadline_met=([01]) interface_ready=([01]) source_ready=([01]) "
+    rb"socket_ready=([01]) packet_ready=([01]) "
+    rb"entry_wds_drains=(0|[1-9][0-9]{0,5}) packet_reserved=([01]) "
+    rb"packet_sent=([01]) send_successes=(0|[1-9][0-9]{0,5})"
+)
+IMS_LINK_LIVENESS_INVALID_RE = re.compile(
+    rb"ims_link_liveness phase=invalid "
+    rb"strategy=(reserve-late-ims-rs-once|send-late-ims-rs-once) "
+    rb"slot=(-1|4) boundary=(prepare|slot-idle) "
+    rb"reason=(internal-contract|interface-not-ready|source-not-ready|socket-not-ready|packet-not-ready|clock-invalid|deadline-missed|wds-drain-invalid|wds-continuity-loss|send-failed|socket-close-failed) "
+    rb"failed_check=(internal-contract|action-origin|interface-ready|source-ready|socket-ready|packet-ready|action-deadline|interface-revalidate|source-revalidate|entry-wds-drain|entry-wds-continuity|packet-reserve|packet-send|socket-close|terminal-progress) "
+    rb"liveness_status=([12]) "
+    rb"nas_requests_sent=(0|[1-9][0-9]{0,5}) "
+    rb"nas_responses=(0|[1-9][0-9]{0,5}) "
+    rb"nas_transactions_reserved=(0|[1-9][0-9]{0,5}) "
+    rb"nas_slots_completed=(0|[1-9][0-9]{0,5}) "
+    rb"nas_drain_checkpoints=(0|[1-9][0-9]{0,5}) "
+    rb"nas_next_transaction=(0|[1-9][0-9]{0,5}) "
+    rb"ims_wds_next_transaction=(0|[1-9][0-9]{0,5}) "
+    rb"imsa_next_transaction=(0|[1-9][0-9]{0,5}) "
+    rb"first_connected_age_ms=(0|[1-9][0-9]{0,5}) "
+    rb"action_origin_offset_ms=(0|[1-9][0-9]{0,5}) "
+    rb"action_deadline_ms=(0|[1-9][0-9]{0,5}) "
+    rb"deadline_met=([01]) interface_ready=([01]) source_ready=([01]) "
+    rb"socket_ready=([01]) packet_ready=([01]) "
+    rb"entry_wds_drains=(0|[1-9][0-9]{0,5}) packet_reserved=([01]) "
+    rb"packet_sent=([01]) send_successes=(0|[1-9][0-9]{0,5})"
+)
+IMS_LINK_LIVENESS_FIELD_NAMES = (
+    "strategy",
+    "slot",
+    "boundary",
+    "reason",
+    "failed_check",
+    "liveness_status",
+    "nas_requests_sent",
+    "nas_responses",
+    "nas_transactions_reserved",
+    "nas_slots_completed",
+    "nas_drain_checkpoints",
+    "nas_next_transaction",
+    "ims_wds_next_transaction",
+    "imsa_next_transaction",
+    "first_connected_age_ms",
+    "action_origin_offset_ms",
+    "action_deadline_ms",
+    "deadline_met",
+    "interface_ready",
+    "source_ready",
+    "socket_ready",
+    "packet_ready",
+    "entry_wds_drains",
+    "packet_reserved",
+    "packet_sent",
+    "send_successes",
+)
+IMS_LINK_LIVENESS_TERMINAL_FIELD_NAMES = (
+    "strategy",
+    "slot",
+    "boundary",
+    "result",
+    *IMS_LINK_LIVENESS_FIELD_NAMES[5:],
+)
+IMS_LINK_LIVENESS_INVALID_BOUNDARIES = ("prepare", "slot-idle")
+IMS_LINK_LIVENESS_INVALID_REASONS = (
+    "internal-contract",
+    "interface-not-ready",
+    "source-not-ready",
+    "socket-not-ready",
+    "packet-not-ready",
+    "clock-invalid",
+    "deadline-missed",
+    "wds-drain-invalid",
+    "wds-continuity-loss",
+    "send-failed",
+    "socket-close-failed",
+)
+IMS_LINK_LIVENESS_INVALID_FAILED_CHECKS = (
+    "internal-contract",
+    "action-origin",
+    "interface-ready",
+    "source-ready",
+    "socket-ready",
+    "packet-ready",
+    "action-deadline",
+    "interface-revalidate",
+    "source-revalidate",
+    "entry-wds-drain",
+    "entry-wds-continuity",
+    "packet-reserve",
+    "packet-send",
+    "socket-close",
+    "terminal-progress",
+)
+IMS_LINK_LIVENESS_INVALID_REASON_BY_CHECK = {
+    "internal-contract": "internal-contract",
+    "action-origin": "clock-invalid",
+    "interface-ready": "interface-not-ready",
+    "source-ready": "source-not-ready",
+    "socket-ready": "socket-not-ready",
+    "packet-ready": "packet-not-ready",
+    "action-deadline": "deadline-missed",
+    "interface-revalidate": "interface-not-ready",
+    "source-revalidate": "source-not-ready",
+    "entry-wds-drain": "wds-drain-invalid",
+    "entry-wds-continuity": "wds-continuity-loss",
+    "packet-reserve": "internal-contract",
+    "packet-send": "send-failed",
+    "socket-close": "socket-close-failed",
+    "terminal-progress": "internal-contract",
+}
 
 # @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
 # — the cursor advances over both wire transactions and local reservations;
@@ -1114,6 +1296,25 @@ V19_OUTPUT_ORDER = (
 )
 V23_OUTPUT_ORDER = V19_OUTPUT_ORDER
 V25_OUTPUT_ORDER = V23_OUTPUT_ORDER
+V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS = (
+    "ims_link_liveness_reserve_rs_strategy",
+    "ims_link_liveness_send_rs_strategy",
+    "ims_link_liveness_terminal",
+    "ims_link_liveness_slot",
+    "ims_link_liveness_deadline_met",
+    "ims_link_liveness_entry_wds_drains",
+    "ims_link_liveness_packets_reserved",
+    "ims_link_liveness_packets_sent",
+    "ims_link_liveness_send_successes",
+)
+_V26_IMS_LINK_LIVENESS_OUTPUT_INDEX = (
+    V25_OUTPUT_ORDER.index("nas_legacy_registration_one") + 1
+)
+V26_OUTPUT_ORDER = (
+    *V25_OUTPUT_ORDER[:_V26_IMS_LINK_LIVENESS_OUTPUT_INDEX],
+    *V26_IMS_LINK_LIVENESS_OUTPUT_FIELDS,
+    *V25_OUTPUT_ORDER[_V26_IMS_LINK_LIVENESS_OUTPUT_INDEX:],
+)
 
 QMI_CALL_DONE_KEYS = (
     "imss_primary",
@@ -1201,6 +1402,15 @@ QMI_CELLULAR_DONE_V19_KEYS = (
         QMI_CELLULAR_DONE_FIXED_KEYS.index("dms") + 1 :
     ],
 )
+QMI_CELLULAR_DONE_V26_KEYS = (
+    *QMI_CELLULAR_DONE_V19_KEYS[
+        : QMI_CELLULAR_DONE_V19_KEYS.index("nas_action_status") + 1
+    ],
+    "ims_link_liveness_status",
+    *QMI_CELLULAR_DONE_V19_KEYS[
+        QMI_CELLULAR_DONE_V19_KEYS.index("nas_action_status") + 1 :
+    ],
+)
 IMS_UPSTREAM_KEYS = (
     "imss_primary",
     "imss_secondary",
@@ -1227,6 +1437,9 @@ class ErrorCode(str, Enum):
     MODE_CONTRACT = "mode_contract"
     EXPERIMENT_CONTRACT = "experiment_contract"
     FINAL_OBSERVATION_STRATEGY_CONTRACT = "final_observation_strategy_contract"
+    IMS_LINK_LIVENESS_SHAPE = "ims_link_liveness_shape"
+    IMS_LINK_LIVENESS_ORDER = "ims_link_liveness_order"
+    IMS_LINK_LIVENESS_INVALID = "ims_link_liveness_invalid"
     NAS_AUTO_REGISTER_SHAPE = "nas_auto_register_shape"
     NAS_AUTO_REGISTER_ORDER = "nas_auto_register_order"
     NAS_AUTO_REGISTER_INVALID = "nas_auto_register_invalid"
@@ -1326,6 +1539,7 @@ class V19ProjectionError(ReduceError):
             ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
             ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
             ErrorCode.CELLULAR_DONE_INVALID,
+            ErrorCode.IMS_LINK_LIVENESS_INVALID,
         }:
             raise TypeError("v19 projection error requires a v19 invalid code")
         if not fields or any(
@@ -1376,6 +1590,19 @@ PUBLIC_V23_CODE_ONLY_ERROR_CODES = PUBLIC_V19_CODE_ONLY_ERROR_CODES
 PUBLIC_V23_STRUCTURED_ERROR_CODES = PUBLIC_V19_STRUCTURED_ERROR_CODES
 PUBLIC_V25_CODE_ONLY_ERROR_CODES = PUBLIC_V23_CODE_ONLY_ERROR_CODES
 PUBLIC_V25_STRUCTURED_ERROR_CODES = PUBLIC_V23_STRUCTURED_ERROR_CODES
+PUBLIC_V26_CODE_ONLY_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V25_CODE_ONLY_ERROR_CODES,
+        ErrorCode.IMS_LINK_LIVENESS_SHAPE,
+        ErrorCode.IMS_LINK_LIVENESS_ORDER,
+    }
+)
+PUBLIC_V26_STRUCTURED_ERROR_CODES = frozenset(
+    {
+        *PUBLIC_V25_STRUCTURED_ERROR_CODES,
+        ErrorCode.IMS_LINK_LIVENESS_INVALID,
+    }
+)
 
 
 class ContinuityError(ReduceError):
@@ -6759,8 +6986,7 @@ V25_CELLULAR_DONE_INVALID_FIELD_COUNT = 18
 V25_CELLULAR_DONE_INVALID_CARDINALITY = (
     V23_CELLULAR_DONE_INVALID_CARDINALITY
 )
-V25_CELLULAR_DONE_INVALID_PROJECTION = CELLULAR_DONE_INVALID_PROJECTION
-NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
+V25_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
     V25_CELLULAR_DONE_INVALID_MARKER_PREFIX
     + rb"strategy=(poll-nas-tail-24|reserve-nas-tail-24) "
     rb"failed_gate=(dms|pre-window|post-general-wds|cellular-fixed) "
@@ -6772,6 +6998,54 @@ NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
     rb"readiness_slots_completed=(0|2) "
     rb"dms_success=([01]) imsa_pre_window_status=(0|3) "
     rb"post_general_wds_success=([01]) nas_action_status=(0|3) "
+    rb"nas_continuity_status=(0|2|3|4) "
+    rb"nas_readiness_status=(0|2) nas_serving_observation=([01]) "
+    rb"nas_legacy_registration_one=([01]) "
+    rb"expected_nas_legacy_registration_one=([01]) "
+    rb"cellular_fixed_failure=(none|syshealth)"
+)
+V26_CELLULAR_DONE_INVALID_MARKER_PREFIX = (
+    V25_CELLULAR_DONE_INVALID_MARKER_PREFIX
+)
+V26_CELLULAR_DONE_INVALID_MARKER_FAMILY = (
+    V25_CELLULAR_DONE_INVALID_MARKER_FAMILY
+)
+V26_CELLULAR_DONE_INVALID_FIELD_NAMES = (
+    *V25_CELLULAR_DONE_INVALID_FIELD_NAMES[
+        : V25_CELLULAR_DONE_INVALID_FIELD_NAMES.index("nas_action_status") + 1
+    ],
+    "ims_link_liveness_status",
+    *V25_CELLULAR_DONE_INVALID_FIELD_NAMES[
+        V25_CELLULAR_DONE_INVALID_FIELD_NAMES.index("nas_action_status") + 1 :
+    ],
+)
+V26_CELLULAR_DONE_INVALID_FAILED_GATES = frozenset(
+    {*V25_CELLULAR_DONE_INVALID_FAILED_GATES, "ims-link-liveness"}
+)
+V26_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS = (
+    V25_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS
+)
+V26_CELLULAR_DONE_INVALID_FIELD_ORDER = (
+    "cellular-done-invalid-19-field-order-v3"
+)
+V26_CELLULAR_DONE_INVALID_FIELD_COUNT = 19
+V26_CELLULAR_DONE_INVALID_CARDINALITY = (
+    V25_CELLULAR_DONE_INVALID_CARDINALITY
+)
+V26_CELLULAR_DONE_INVALID_PROJECTION = CELLULAR_DONE_INVALID_PROJECTION
+V26_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
+    V26_CELLULAR_DONE_INVALID_MARKER_PREFIX
+    + rb"strategy=(reserve-nas-tail-24) "
+    rb"failed_gate=(dms|pre-window|post-general-wds|ims-link-liveness|cellular-fixed) "
+    rb"pre_window_entry_blocker=(not-reached|ims-wds-prefix|dfs-policy-prefix|post-dfs-settings|none) "
+    rb"action_state=(before-prefix|liveness-prepare|liveness-slot4|cutoff) "
+    rb"action_slots_completed=(0|4|7) "
+    rb"continuity_state=(before-entry|terminal) "
+    rb"continuity_result=(absent|survived|target-disconnected|non-target) "
+    rb"readiness_slots_completed=(0|2) "
+    rb"dms_success=([01]) imsa_pre_window_status=(0|3) "
+    rb"post_general_wds_success=([01]) nas_action_status=([0-3]) "
+    rb"ims_link_liveness_status=([0-3]) "
     rb"nas_continuity_status=(0|2|3|4) "
     rb"nas_readiness_status=(0|2) nas_serving_observation=([01]) "
     rb"nas_legacy_registration_one=([01]) "
@@ -6830,7 +7104,7 @@ def _v19_done_numeric_domains_reachable(
 def _parse_v25_cellular_done_invalid_marker(
     body: bytes,
 ) -> tuple[tuple[str, object], ...]:
-    match = NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE.fullmatch(body)
+    match = V25_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE.fullmatch(body)
     if match is None:
         raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
     values: tuple[object, ...] = (
@@ -6846,6 +7120,27 @@ def _parse_v25_cellular_done_invalid_marker(
         match.group(18).decode("ascii"),
     )
     return _v19_failure_fields(V25_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
+
+
+def _parse_v26_cellular_done_invalid_marker(
+    body: bytes,
+) -> tuple[tuple[str, object], ...]:
+    match = V26_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+    values: tuple[object, ...] = (
+        match.group(1).decode("ascii"),
+        match.group(2).decode("ascii"),
+        match.group(3).decode("ascii"),
+        match.group(4).decode("ascii"),
+        int(match.group(5)),
+        match.group(6).decode("ascii"),
+        match.group(7).decode("ascii"),
+        int(match.group(8)),
+        *(int(match.group(index)) for index in range(9, 19)),
+        match.group(19).decode("ascii"),
+    )
+    return _v19_failure_fields(V26_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
 
 
 def _v25_cellular_done_marker_matches_fsm(
@@ -7106,10 +7401,426 @@ def _v25_cellular_done_invalid_fields(
     return marker_fields
 
 
+def _v26_cellular_done_marker_matches_fsm(
+    fields: tuple[tuple[str, object], ...],
+    nas_strategy: str,
+    action_state: str,
+    action_slots: int,
+    continuity_state: str,
+    continuity: dict[str, int | str] | None,
+    readiness_slots: int,
+    readiness_terminal: bool,
+    legacy_one: int,
+    ims_link_liveness_state: str,
+    ims_link_liveness_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ),
+) -> bool:
+    marker = dict(fields)
+    gate = marker["failed_gate"]
+    if gate != "ims-link-liveness":
+        expected_status = 0 if gate == "cellular-fixed" else 3
+        legacy_fields = tuple(
+            (name, value)
+            for name, value in fields
+            if name != "ims_link_liveness_status"
+        )
+        return (
+            marker["ims_link_liveness_status"] == expected_status
+            and ims_link_liveness_state
+            == ("terminal" if expected_status == 0 else "before")
+            and _v25_cellular_done_marker_matches_fsm(
+                legacy_fields,
+                nas_strategy,
+                action_state,
+                action_slots,
+                continuity_state,
+                continuity,
+                readiness_slots,
+                readiness_terminal,
+                legacy_one,
+            )
+        )
+    if ims_link_liveness_invalid_fields is None:
+        return False
+    invalid = dict(ims_link_liveness_invalid_fields)
+    boundary = invalid["boundary"]
+    expected_action_state, expected_action_slots, expected_parser_state = {
+        "prepare": ("liveness-prepare", 0, "active"),
+        "slot-idle": ("liveness-slot4", 4, "active"),
+    }[str(boundary)]
+    status = int(invalid["liveness_status"])
+    return (
+        nas_strategy == RESERVE_NAS_TAIL_STRATEGY
+        and marker["strategy"] == nas_strategy
+        and ims_link_liveness_state == "invalid"
+        and action_state == expected_parser_state
+        and action_slots == expected_action_slots
+        and continuity_state == "before-entry"
+        and continuity is None
+        and readiness_slots == 0
+        and not readiness_terminal
+        and legacy_one == 0
+        and tuple(
+            marker[name]
+            for name in V26_CELLULAR_DONE_INVALID_FIELD_NAMES[1:]
+        )
+        == (
+            "ims-link-liveness",
+            "none",
+            expected_action_state,
+            expected_action_slots,
+            "before-entry",
+            "absent",
+            0,
+            1,
+            0,
+            1,
+            status,
+            status,
+            4,
+            2,
+            0,
+            0,
+            0,
+            "none",
+        )
+    )
+
+
+def _v26_cellular_done_invalid_fields(
+    marker_fields: tuple[tuple[str, object], ...] | None,
+    nas_strategy: str,
+    action_state: str,
+    action_slots: int,
+    continuity_state: str,
+    continuity: dict[str, int | str] | None,
+    readiness_slots: int,
+    readiness_terminal: bool,
+    legacy_one: int,
+    ims_link_liveness_state: str,
+    ims_link_liveness_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ),
+    cellular: dict[str, int],
+    call: dict[str, int],
+) -> tuple[tuple[str, object], ...] | None:
+    liveness_status = cellular["ims_link_liveness_status"]
+    legacy_cellular = {
+        name: value
+        for name, value in cellular.items()
+        if name != "ims_link_liveness_status"
+    }
+    if ims_link_liveness_state != "invalid":
+        legacy_marker = (
+            tuple(
+                (name, value)
+                for name, value in marker_fields
+                if name != "ims_link_liveness_status"
+            )
+            if marker_fields is not None
+            else None
+        )
+        result = _v25_cellular_done_invalid_fields(
+            legacy_marker,
+            nas_strategy,
+            action_state,
+            action_slots,
+            continuity_state,
+            continuity,
+            readiness_slots,
+            readiness_terminal,
+            legacy_one,
+            legacy_cellular,
+            call,
+        )
+        expected_status = 0 if action_state == "cutoff" else 3
+        if liveness_status != expected_status:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        return marker_fields if result is not None else None
+
+    if (
+        marker_fields is None
+        or ims_link_liveness_invalid_fields is None
+        or not _v26_cellular_done_marker_matches_fsm(
+            marker_fields,
+            nas_strategy,
+            action_state,
+            action_slots,
+            continuity_state,
+            continuity,
+            readiness_slots,
+            readiness_terminal,
+            legacy_one,
+            ims_link_liveness_state,
+            ims_link_liveness_invalid_fields,
+        )
+    ):
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+    _v19_done_numeric_domains_reachable(legacy_cellular, call)
+    if any(
+        cellular[key] != call[key]
+        for key in (
+            "nas_action_status",
+            "nas_continuity_status",
+            "nas_readiness_status",
+        )
+    ) or any(
+        call[key] != expected
+        for key, expected in {
+            "dfs_socket_prepare": 1,
+            "dfs_sockets": 1,
+            "prerequisites_ok": 0,
+            "imsa_status": 2,
+            "dial_authorization": 1,
+            "outgoing_call": 1,
+            "incoming_call": 1,
+        }.items()
+    ):
+        raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+    generic_failures = tuple(
+        key
+        for key in _V19_CELLULAR_DONE_GENERIC_KEYS
+        if legacy_cellular[key] != 0
+    )
+    if (
+        any(call[key] != 0 for key in IMS_UPSTREAM_KEYS)
+        or generic_failures not in {(), ("syshealth",)}
+        or legacy_cellular["dms"] != 0
+        or legacy_cellular["wds"] != 0
+        or legacy_cellular["nas_serving_observation"] != 0
+        or legacy_cellular["nas_legacy_registration_one"] != 0
+        or liveness_status
+        != dict(ims_link_liveness_invalid_fields)["liveness_status"]
+    ):
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+    return marker_fields
+
+
+def _parse_v26_ims_link_liveness_terminal(
+    body: bytes, expected_strategy: str
+) -> dict[str, int | str]:
+    match = IMS_LINK_LIVENESS_TERMINAL_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    fields: dict[str, int | str] = {
+        "strategy": match.group(1).decode("ascii"),
+        "slot": int(match.group(2)),
+        "boundary": match.group(3).decode("ascii"),
+        "result": match.group(4).decode("ascii"),
+        "liveness_status": int(match.group(5)),
+        "nas_requests_sent": int(match.group(6)),
+        "nas_responses": int(match.group(7)),
+        "nas_transactions_reserved": int(match.group(8)),
+        "nas_slots_completed": int(match.group(9)),
+        "nas_drain_checkpoints": int(match.group(10)),
+        "nas_next_transaction": int(match.group(11)),
+        "ims_wds_next_transaction": int(match.group(12)),
+        "imsa_next_transaction": int(match.group(13)),
+        "first_connected_age_ms": int(match.group(14)),
+        "action_origin_offset_ms": int(match.group(15)),
+        "action_deadline_ms": int(match.group(16)),
+        "deadline_met": int(match.group(17)),
+        "interface_ready": int(match.group(18)),
+        "source_ready": int(match.group(19)),
+        "socket_ready": int(match.group(20)),
+        "packet_ready": int(match.group(21)),
+        "entry_wds_drains": int(match.group(22)),
+        "packet_reserved": int(match.group(23)),
+        "packet_sent": int(match.group(24)),
+        "send_successes": int(match.group(25)),
+    }
+    contract = IMS_LINK_LIVENESS_STRATEGIES[expected_strategy]
+    if (
+        fields["strategy"] != expected_strategy
+        or fields["slot"] != 4
+        or fields["boundary"] != "slot-idle"
+        or fields["result"] != "complete"
+        or fields["liveness_status"] != 0
+        or tuple(
+            fields[name]
+            for name in (
+                "nas_requests_sent",
+                "nas_responses",
+                "nas_transactions_reserved",
+                "nas_slots_completed",
+                "nas_drain_checkpoints",
+                "nas_next_transaction",
+                "ims_wds_next_transaction",
+                "imsa_next_transaction",
+            )
+        ) != (5, 5, 17, 4, 10, 23, 8, 3)
+        or fields["first_connected_age_ms"] != 110000
+        or not 37000 <= int(fields["action_origin_offset_ms"]) <= 44900
+        or fields["action_deadline_ms"] != 100
+        or fields["deadline_met"] != 1
+        or fields["interface_ready"] != 1
+        or fields["source_ready"] != 1
+        or fields["socket_ready"] != 1
+        or fields["packet_ready"] != 1
+        or fields["entry_wds_drains"] != 1
+        or fields["packet_reserved"] != contract["reserve"]
+        or fields["packet_sent"] != contract["send"]
+        or fields["send_successes"] != contract["send_successes"]
+    ):
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+    return fields
+
+
+def _parse_v26_ims_link_liveness_wds_invalid(body: bytes) -> str:
+    """Classify the sole raw predecessor required by the two WDS rows."""
+    match = IMS_WDS_LIVENESS_CONTINUITY_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    status = match.group(1).decode("ascii")
+    flags = tuple(int(match.group(index)) for index in range(2, 8))
+    cause = tuple(
+        match.group(index).decode("ascii") for index in range(8, 13)
+    )
+    semantic = _final_continuity_has_semantic_failure(status, flags)
+    infrastructure = flags[4] == 1 or flags[5] == 1
+    if (
+        (flags[2] and status in {"none", "connected"})
+        or not _continuity_cause_state_reachable(status, *cause)
+        or not (semantic or infrastructure)
+    ):
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+    return "infrastructure" if infrastructure else "semantic"
+
+
+def _parse_v26_ims_link_liveness_invalid(
+    body: bytes, expected_strategy: str
+) -> tuple[tuple[str, object], ...]:
+    match = IMS_LINK_LIVENESS_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    values: tuple[object, ...] = (
+        match.group(1).decode("ascii"),
+        int(match.group(2)),
+        match.group(3).decode("ascii"),
+        match.group(4).decode("ascii"),
+        match.group(5).decode("ascii"),
+        *(int(match.group(index)) for index in range(6, 15)),
+        int(match.group(15)),
+        int(match.group(16)),
+        int(match.group(17)),
+        *(int(match.group(index)) for index in range(18, 27)),
+    )
+    fields = dict(_v19_failure_fields(IMS_LINK_LIVENESS_FIELD_NAMES, values))
+    check = str(fields["failed_check"])
+    if check not in IMS_LINK_LIVENESS_INVALID_REASON_BY_CHECK:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+    boundary = str(fields["boundary"])
+    status = 2 if check == "entry-wds-continuity" else 1
+    progress = {
+        "prepare": (5, 5, 0, 0, 0, 6, 8, 3),
+        "slot-idle": (5, 5, 17, 4, 10, 23, 8, 3),
+    }[boundary]
+    offset = int(fields["action_origin_offset_ms"])
+    ready = tuple(
+        int(fields[name])
+        for name in (
+            "deadline_met",
+            "interface_ready",
+            "source_ready",
+            "socket_ready",
+            "packet_ready",
+            "entry_wds_drains",
+            "packet_reserved",
+            "packet_sent",
+            "send_successes",
+        )
+    )
+    zero = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+    prepare_prefixes = {
+        "interface-ready": zero,
+        "source-ready": (0, 1, 0, 0, 0, 0, 0, 0, 0),
+        "socket-ready": (0, 1, 1, 0, 0, 0, 0, 0, 0),
+        "packet-ready": (0, 1, 1, 1, 0, 0, 0, 0, 0),
+    }
+    pre_action = (0, 1, 1, 1, 1, 0, 0, 0, 0)
+    post_drain = (0, 1, 1, 1, 1, 1, 0, 0, 0)
+    arm = IMS_LINK_LIVENESS_STRATEGIES[expected_strategy]
+    post_action = (
+        0, 1, 1, 1, 1, 1,
+        arm["reserve"], arm["send"], arm["send_successes"],
+    )
+    closed = (
+        1, 1, 1, 1, 1, 1,
+        arm["reserve"], arm["send"], arm["send_successes"],
+    )
+    valid_offset = 37000 <= offset <= 44900
+    reachable = False
+    if boundary == "prepare":
+        if check == "action-origin":
+            reachable = offset == 0 and ready == zero
+        elif check in prepare_prefixes:
+            reachable = valid_offset and ready == prepare_prefixes[check]
+        elif check == "internal-contract":
+            reachable = valid_offset and ready == zero
+    elif boundary == "slot-idle" and valid_offset:
+        if check == "action-deadline":
+            reachable = ready in {pre_action, post_drain, post_action}
+        elif check in {
+            "interface-revalidate",
+            "source-revalidate",
+            "entry-wds-drain",
+            "entry-wds-continuity",
+        }:
+            reachable = ready == pre_action
+        elif check == "packet-reserve":
+            reachable = (
+                expected_strategy == RESERVE_LATE_IMS_RS_STRATEGY
+                and ready == post_drain
+            )
+        elif check == "packet-send":
+            reachable = (
+                expected_strategy == SEND_LATE_IMS_RS_STRATEGY
+                and ready == post_drain
+            )
+        elif check == "socket-close":
+            reachable = ready == closed
+        elif check == "terminal-progress":
+            reachable = ready in {pre_action, post_drain, closed}
+    if (
+        fields["strategy"] != expected_strategy
+        or fields["slot"] != {"prepare": -1, "slot-idle": 4}[boundary]
+        or fields["reason"] != IMS_LINK_LIVENESS_INVALID_REASON_BY_CHECK[check]
+        or fields["liveness_status"] != status
+        or tuple(
+            fields[name]
+            for name in (
+                "nas_requests_sent",
+                "nas_responses",
+                "nas_transactions_reserved",
+                "nas_slots_completed",
+                "nas_drain_checkpoints",
+                "nas_next_transaction",
+                "ims_wds_next_transaction",
+                "imsa_next_transaction",
+            )
+        )
+        != progress
+        or fields["first_connected_age_ms"] != 110000
+        or fields["action_deadline_ms"] != 100
+        or not reachable
+    ):
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+    return _v19_failure_fields(
+        IMS_LINK_LIVENESS_FIELD_NAMES,
+        tuple(fields[name] for name in IMS_LINK_LIVENESS_FIELD_NAMES),
+    )
+
+
 def _prepare_v19_stream(
-    source: BinaryIO, nas_strategy: str
+    source: BinaryIO,
+    nas_strategy: str,
+    ims_link_liveness_strategy: str | None = None,
 ) -> tuple[io.BytesIO, io.BytesIO | None, dict[str, int], dict[str, int | str]]:
     contract = NAS_STRATEGIES[nas_strategy]
+    v26 = ims_link_liveness_strategy is not None
+    if v26 and ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
     transformed: list[bytes] = []
     consumed = 0
     action_state = "before-prefix"
@@ -7142,6 +7853,17 @@ def _prepare_v19_stream(
     ) = None
     pending_cellular_fields: dict[str, int] | None = None
     payload_done_seen = False
+    ims_link_liveness_state = "before" if v26 else "not-applicable"
+    ims_link_liveness_terminal_pending = False
+    ims_link_liveness_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ) = None
+    ims_link_liveness_invalid_done = False
+    ims_link_liveness_wds_invalid: str | None = None
+    ims_link_liveness_invalid_voice_gate_seen = False
+    ims_link_liveness_invalid_buffered_result_seen = False
+    ims_link_liveness_invalid_wlan0_absent_seen = False
+    ims_link_liveness_predecessor: str | None = None
     projection = {
         "nas_tail_poll24_strategy": contract["poll"],
         "nas_tail_reserve24_strategy": contract["reserve"],
@@ -7169,6 +7891,27 @@ def _prepare_v19_stream(
         "nas_auto_register_final_transaction": 0,
         "nas_legacy_registration_one": 0,
     }
+    if v26:
+        liveness_contract = IMS_LINK_LIVENESS_STRATEGIES[
+            str(ims_link_liveness_strategy)
+        ]
+        projection.update(
+            {
+                "ims_link_liveness_reserve_rs_strategy": liveness_contract[
+                    "reserve"
+                ],
+                "ims_link_liveness_send_rs_strategy": liveness_contract[
+                    "send"
+                ],
+                "ims_link_liveness_terminal": 0,
+                "ims_link_liveness_slot": 0,
+                "ims_link_liveness_deadline_met": 0,
+                "ims_link_liveness_entry_wds_drains": 0,
+                "ims_link_liveness_packets_reserved": 0,
+                "ims_link_liveness_packets_sent": 0,
+                "ims_link_liveness_send_successes": 0,
+            }
+        )
 
     while True:
         line = source.readline(MAX_LINE_BYTES + 1)
@@ -7181,6 +7924,8 @@ def _prepare_v19_stream(
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
         body = _exact_record_body(line)
         if body is None:
+            if line.startswith(b"ims_link_liveness "):
+                raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
             if line.startswith(b"nas_auto_register_readiness "):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_READINESS_SHAPE)
             if line.startswith(b"nas_auto_register_continuity "):
@@ -7188,6 +7933,58 @@ def _prepare_v19_stream(
             if line.startswith(b"nas_auto_register "):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
+
+        previous_ims_link_liveness_predecessor = (
+            ims_link_liveness_predecessor
+        )
+        ims_link_liveness_predecessor = None
+
+        if payload_done_seen and v26:
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+        if ims_link_liveness_terminal_pending and not body.startswith(
+            b"nas_auto_register phase=slot "
+        ):
+            raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+
+        if (
+            ims_link_liveness_wds_invalid is not None
+            and not body.startswith(b"ims_link_liveness phase=invalid ")
+        ):
+            raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+
+        # The action failure is retained until the producer's exact common
+        # no-dial gate, joined cellular marker/done pair, payload completion,
+        # and EOF have all arrived.  Do not let an otherwise ignored producer
+        # line enter a structured receipt through this held path.
+        if v26 and ims_link_liveness_state == "invalid":
+            if not ims_link_liveness_invalid_voice_gate_seen:
+                if body != V26_INVALID_VOICE_DIAL_GATE:
+                    raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+                ims_link_liveness_invalid_voice_gate_seen = True
+                continue
+            if (
+                not cellular_invalid_marker_seen
+                and not body.startswith(b"nas_auto_register_cellular_done ")
+            ):
+                raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+            if (
+                ims_link_liveness_invalid_done
+            ):
+                if not ims_link_liveness_invalid_buffered_result_seen:
+                    if body != V26_INVALID_BUFFERED_RESULT:
+                        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+                    ims_link_liveness_invalid_buffered_result_seen = True
+                    continue
+                if not ims_link_liveness_invalid_wlan0_absent_seen:
+                    if body != V26_INVALID_WLAN0_ABSENT:
+                        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+                    ims_link_liveness_invalid_wlan0_absent_seen = True
+                    continue
+                if not payload_done_seen and not body.startswith(
+                    b"EXPOSE payload event=payload_done"
+                ):
+                    raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
 
         if (
             pending_cellular_invalid_fields is not None
@@ -7217,24 +8014,146 @@ def _prepare_v19_stream(
         if body.startswith(b"legacy_nas_terminal "):
             raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
 
+        if body.startswith(
+            b"ims_wds result=connection-continuity-invalid "
+            b"phase=nas-auto-register-liveness "
+        ):
+            if (
+                not v26
+                or ims_link_liveness_state != "before"
+                or ims_link_liveness_wds_invalid is not None
+                or action_state != "active"
+                or action_slots != 4
+                or continuity_state != "before-entry"
+                or previous_ims_link_liveness_predecessor != "slot-idle"
+            ):
+                raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+            ims_link_liveness_wds_invalid = (
+                _parse_v26_ims_link_liveness_wds_invalid(body)
+            )
+            ims_link_liveness_predecessor = "wds"
+            continue
+
+        if body.startswith(b"ims_link_liveness phase=terminal "):
+            if (
+                not v26
+                or ims_link_liveness_strategy is None
+                or ims_link_liveness_state != "before"
+                or action_state != "active"
+                or action_slots != 4
+                or previous_ims_link_liveness_predecessor != "slot-idle"
+            ):
+                raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+            fields = _parse_v26_ims_link_liveness_terminal(
+                body, ims_link_liveness_strategy
+            )
+            ims_link_liveness_state = "terminal"
+            ims_link_liveness_terminal_pending = True
+            projection.update(
+                {
+                    "ims_link_liveness_terminal": 1,
+                    "ims_link_liveness_slot": int(fields["slot"]),
+                    "ims_link_liveness_deadline_met": int(
+                        fields["deadline_met"]
+                    ),
+                    "ims_link_liveness_entry_wds_drains": int(
+                        fields["entry_wds_drains"]
+                    ),
+                    "ims_link_liveness_packets_reserved": int(
+                        fields["packet_reserved"]
+                    ),
+                    "ims_link_liveness_packets_sent": int(
+                        fields["packet_sent"]
+                    ),
+                    "ims_link_liveness_send_successes": int(
+                        fields["send_successes"]
+                    ),
+                }
+            )
+            continue
+
+        if body.startswith(b"ims_link_liveness phase=invalid "):
+            if (
+                not v26
+                or ims_link_liveness_strategy is None
+                or ims_link_liveness_state != "before"
+                or ims_link_liveness_invalid_fields is not None
+                or continuity_state != "before-entry"
+            ):
+                raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+            fields = _parse_v26_ims_link_liveness_invalid(
+                body, ims_link_liveness_strategy
+            )
+            invalid = dict(fields)
+            boundary = invalid["boundary"]
+            check = invalid["failed_check"]
+            expected_wds = {
+                "entry-wds-drain": "infrastructure",
+                "entry-wds-continuity": "semantic",
+            }.get(str(check))
+            if (
+                (boundary == "prepare" and (
+                    action_state != "active" or action_slots != 0
+                ))
+                or (boundary == "slot-idle" and (
+                    action_state != "active" or action_slots != 4
+                ))
+                or previous_ims_link_liveness_predecessor
+                != (
+                    "prepare"
+                    if boundary == "prepare"
+                    else "wds" if expected_wds is not None else "slot-idle"
+                )
+                or ims_link_liveness_wds_invalid != expected_wds
+            ):
+                raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+            ims_link_liveness_wds_invalid = None
+            ims_link_liveness_state = "invalid"
+            ims_link_liveness_invalid_fields = fields
+            _require_v19_upstream_success(transformed)
+            continue
+
+        if body.startswith(b"ims_link_liveness "):
+            raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+
         if body.startswith(b"nas_auto_register_cellular_done "):
-            fields = _parse_v25_cellular_done_invalid_marker(body)
+            fields = (
+                _parse_v26_cellular_done_invalid_marker(body)
+                if v26
+                else _parse_v25_cellular_done_invalid_marker(body)
+            )
             if (
                 cellular_invalid_marker_seen
                 or pending_cellular_invalid_fields is not None
                 or pending_cellular_fields is not None
                 or cellular_done_seen
                 or call_done_seen
-                or not _v25_cellular_done_marker_matches_fsm(
-                    fields,
-                    nas_strategy,
-                    action_state,
-                    action_slots,
-                    continuity_state,
-                    continuity,
-                    readiness_slots,
-                    readiness_terminal,
-                    legacy_one,
+                or not (
+                    _v26_cellular_done_marker_matches_fsm(
+                        fields,
+                        nas_strategy,
+                        action_state,
+                        action_slots,
+                        continuity_state,
+                        continuity,
+                        readiness_slots,
+                        readiness_terminal,
+                        legacy_one,
+                        ims_link_liveness_state,
+                        ims_link_liveness_invalid_fields,
+                    )
+                    if v26
+                    else _v25_cellular_done_marker_matches_fsm(
+                        fields,
+                        nas_strategy,
+                        action_state,
+                        action_slots,
+                        continuity_state,
+                        continuity,
+                        readiness_slots,
+                        readiness_terminal,
+                        legacy_one,
+                    )
                 )
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
@@ -7326,6 +8245,8 @@ def _prepare_v19_stream(
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
             action_state = "active"
+            if v26:
+                ims_link_liveness_predecessor = "prepare"
             projection["nas_auto_register_entry"] = 1
             projection["nas_auto_register_entry_wds_drains"] = 1
             projection["nas_auto_register_entry_imsa_drains"] = 1
@@ -7396,9 +8317,21 @@ def _prepare_v19_stream(
                     and observed_legacy_one != 0
                 )
                 or (legacy_one == 1 and observed_legacy_one != 1)
+                or (
+                    v26
+                    and (
+                        (slot < 4 and ims_link_liveness_state != "before")
+                        or (slot == 4 and not ims_link_liveness_terminal_pending)
+                        or (slot > 4 and ims_link_liveness_state != "terminal")
+                    )
+                )
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            if slot == 4 and v26:
+                ims_link_liveness_terminal_pending = False
             action_slots += 1
+            if v26 and slot == 3:
+                ims_link_liveness_predecessor = "slot-idle"
             action_indications = indications
             legacy_one = observed_legacy_one
             projection["nas_auto_register_slot_records"] = action_slots
@@ -7437,6 +8370,7 @@ def _prepare_v19_stream(
                 or responses != contract["total_responses"]
                 or reserved != contract["total_reserved"]
                 or indications < action_indications
+                or (v26 and ims_link_liveness_state != "terminal")
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
             action_indications = indications
@@ -7788,7 +8722,7 @@ def _prepare_v19_stream(
             fields = _parse_fixed_int_record(
                 body,
                 b"qmi_cellular_done ",
-                QMI_CELLULAR_DONE_V19_KEYS,
+                QMI_CELLULAR_DONE_V26_KEYS if v26 else QMI_CELLULAR_DONE_V19_KEYS,
                 canonical_decimal=True,
             )
             if fields is None:
@@ -7799,6 +8733,18 @@ def _prepare_v19_stream(
                 or call_done_seen
             ):
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            if v26:
+                expected_liveness_status = {
+                    "before": 3,
+                    "terminal": 0,
+                    "invalid": (
+                        int(dict(ims_link_liveness_invalid_fields)["liveness_status"])
+                        if ims_link_liveness_invalid_fields is not None
+                        else -1
+                    ),
+                }.get(ims_link_liveness_state, -1)
+                if fields["ims_link_liveness_status"] != expected_liveness_status:
+                    raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
             # qmi_call_done is the first public record that carries the PRE
             # status.  Hold this exact parsed record for one adjacent line so
             # a no-action producer path can name its first failed gate.
@@ -7817,20 +8763,45 @@ def _prepare_v19_stream(
                 raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             if pending_cellular_fields is None:
                 raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
-            cellular_invalid = _v25_cellular_done_invalid_fields(
-                pending_cellular_invalid_fields,
-                nas_strategy,
-                action_state,
-                action_slots,
-                continuity_state,
-                continuity,
-                readiness_slots,
-                readiness_terminal,
-                legacy_one,
-                pending_cellular_fields,
-                call_fields,
+            cellular_invalid = (
+                _v26_cellular_done_invalid_fields(
+                    pending_cellular_invalid_fields,
+                    nas_strategy,
+                    action_state,
+                    action_slots,
+                    continuity_state,
+                    continuity,
+                    readiness_slots,
+                    readiness_terminal,
+                    legacy_one,
+                    ims_link_liveness_state,
+                    ims_link_liveness_invalid_fields,
+                    pending_cellular_fields,
+                    call_fields,
+                )
+                if v26
+                else _v25_cellular_done_invalid_fields(
+                    pending_cellular_invalid_fields,
+                    nas_strategy,
+                    action_state,
+                    action_slots,
+                    continuity_state,
+                    continuity,
+                    readiness_slots,
+                    readiness_terminal,
+                    legacy_one,
+                    pending_cellular_fields,
+                    call_fields,
+                )
             )
             if cellular_invalid is not None:
+                if v26 and ims_link_liveness_state == "invalid":
+                    pending_cellular_invalid_fields = None
+                    pending_cellular_fields = None
+                    cellular_done_seen = True
+                    call_done_seen = True
+                    ims_link_liveness_invalid_done = True
+                    continue
                 raise V19ProjectionError(
                     ErrorCode.CELLULAR_DONE_INVALID, cellular_invalid
                 )
@@ -7845,6 +8816,7 @@ def _prepare_v19_stream(
                     "nas_action_status",
                     "nas_continuity_status",
                     "nas_readiness_status",
+                    "ims_link_liveness_status",
                 }
             }
             transformed.append(
@@ -7905,6 +8877,31 @@ def _prepare_v19_stream(
 
         transformed.append(body + b"\n")
 
+    if v26 and ims_link_liveness_state == "invalid":
+        if (
+            ims_link_liveness_invalid_fields is None
+            or not ims_link_liveness_invalid_done
+            or not ims_link_liveness_invalid_voice_gate_seen
+            or not ims_link_liveness_invalid_buffered_result_seen
+            or not ims_link_liveness_invalid_wlan0_absent_seen
+            or not cellular_invalid_marker_seen
+            or not cellular_done_seen
+            or not call_done_seen
+            or not payload_done_seen
+            or pending_cellular_invalid_fields is not None
+            or pending_cellular_fields is not None
+            or continuity_state != "before-entry"
+            or continuity is not None
+            or readiness_slots != 0
+            or readiness_terminal
+            or ims_link_liveness_wds_invalid is not None
+        ):
+            raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_ORDER)
+        raise V19ProjectionError(
+            ErrorCode.IMS_LINK_LIVENESS_INVALID,
+            ims_link_liveness_invalid_fields,
+        )
+
     if (
         action_state != "cutoff"
         or continuity_state != "terminal"
@@ -7913,6 +8910,8 @@ def _prepare_v19_stream(
         or private_final_end is None
         or not cellular_done_seen
         or not call_done_seen
+        or (v26 and ims_link_liveness_state != "terminal")
+        or ims_link_liveness_terminal_pending
         or (
             continuity["result"] == "survived"
             and (readiness_slots != 2 or not readiness_terminal)
@@ -8019,28 +9018,13 @@ def _prepare_v19_stream(
     return actual, synthetic, projection, continuity
 
 
-def reduce_stream(
-    source: BinaryIO,
-    expected_experiment: str | None = None,
-    expected_strategy: str | None = None,
-    expected_host_contract: str | None = None,
-    expected_cellular_done_invalid_projection: str | None = None,
+def _finish_v19_projection(
+    actual: io.BytesIO,
+    synthetic: io.BytesIO | None,
+    projection: dict[str, int],
+    continuity: dict[str, int | str],
+    output_order: tuple[str, ...],
 ) -> bytes:
-    """Reduce only the exact v25 PRE-entry-blocker contract."""
-    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
-        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
-    if expected_strategy not in NAS_STRATEGIES:
-        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
-    if expected_host_contract != HOST_REDUCTION_CONTRACT:
-        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
-    if (
-        expected_cellular_done_invalid_projection
-        != CELLULAR_DONE_INVALID_PROJECTION
-    ):
-        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
-    actual, synthetic, projection, continuity = _prepare_v19_stream(
-        source, expected_strategy
-    )
     if synthetic is None:
         try:
             core = _reduce_v18_stream(
@@ -8117,20 +9101,83 @@ def reduce_stream(
             }
         )
     return "".join(
-        f"{name}={values[name]}\n" for name in V25_OUTPUT_ORDER
+        f"{name}={values[name]}\n" for name in output_order
     ).encode("ascii")
+
+
+def _reduce_v25_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+) -> bytes:
+    """Retain the sealed v25 adapter for private regression fixtures."""
+    if expected_experiment != _V25_FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_strategy not in NAS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != V25_CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(source, expected_strategy), V25_OUTPUT_ORDER
+    )
+
+
+def reduce_stream(
+    source: BinaryIO,
+    expected_experiment: str | None = None,
+    expected_nas_tail_strategy: str | None = None,
+    expected_ims_link_liveness_strategy: str | None = None,
+    expected_host_contract: str | None = None,
+    expected_cellular_done_invalid_projection: str | None = None,
+    expected_ims_link_liveness_projection: str | None = None,
+) -> bytes:
+    """Reduce only the exact v26 C0+110 s IMS-link-liveness contract."""
+    if expected_experiment != FINAL_OBSERVATION_EXPERIMENT:
+        raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
+    if expected_nas_tail_strategy != RESERVE_NAS_TAIL_STRATEGY:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES:
+        raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+    if expected_host_contract != HOST_REDUCTION_CONTRACT:
+        raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
+    if (
+        expected_cellular_done_invalid_projection
+        != CELLULAR_DONE_INVALID_PROJECTION
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if expected_ims_link_liveness_projection != IMS_LINK_LIVENESS_PROJECTION:
+        raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
+    return _finish_v19_projection(
+        *_prepare_v19_stream(
+            source,
+            expected_nas_tail_strategy,
+            expected_ims_link_liveness_strategy,
+        ),
+        V26_OUTPUT_ORDER,
+    )
 
 
 def main() -> int:
     try:
-        if len(sys.argv) != 5 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
+        if len(sys.argv) != 7 or sys.argv[1] != FINAL_OBSERVATION_EXPERIMENT:
             raise ReduceError(ErrorCode.EXPERIMENT_CONTRACT)
-        if sys.argv[2] not in NAS_STRATEGIES:
+        if sys.argv[2] != RESERVE_NAS_TAIL_STRATEGY:
             raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
-        if sys.argv[3] != HOST_REDUCTION_CONTRACT:
+        if sys.argv[3] not in IMS_LINK_LIVENESS_STRATEGIES:
+            raise ReduceError(ErrorCode.FINAL_OBSERVATION_STRATEGY_CONTRACT)
+        if sys.argv[4] != HOST_REDUCTION_CONTRACT:
             raise ReduceError(ErrorCode.NAS_PRIMARY_PROJECTION_INVALID)
-        if sys.argv[4] != CELLULAR_DONE_INVALID_PROJECTION:
+        if sys.argv[5] != CELLULAR_DONE_INVALID_PROJECTION:
             raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+        if sys.argv[6] != IMS_LINK_LIVENESS_PROJECTION:
+            raise ReduceError(ErrorCode.IMS_LINK_LIVENESS_SHAPE)
         sys.stdout.buffer.write(
             reduce_stream(
                 sys.stdin.buffer,
@@ -8138,6 +9185,8 @@ def main() -> int:
                 sys.argv[2],
                 sys.argv[3],
                 sys.argv[4],
+                sys.argv[5],
+                sys.argv[6],
             )
         )
         sys.stdout.buffer.flush()
@@ -8153,13 +9202,14 @@ def main() -> int:
                 ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
                 ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
                 ErrorCode.CELLULAR_DONE_INVALID,
+                ErrorCode.IMS_LINK_LIVENESS_INVALID,
             }
             and isinstance(error, V19ProjectionError)
         )
-        if error.code in PUBLIC_V25_STRUCTURED_ERROR_CODES and not structured:
+        if error.code in PUBLIC_V26_STRUCTURED_ERROR_CODES and not structured:
             error = ReduceError(ErrorCode.INTERNAL)
         elif error.code not in (
-            PUBLIC_V25_CODE_ONLY_ERROR_CODES | PUBLIC_V25_STRUCTURED_ERROR_CODES
+            PUBLIC_V26_CODE_ONLY_ERROR_CODES | PUBLIC_V26_STRUCTURED_ERROR_CODES
         ):
             error = ReduceError(ErrorCode.INTERNAL)
         detail = f" {error.detail}" if structured else ""

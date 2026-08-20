@@ -38,14 +38,17 @@ BUILTIN_INITRAMFS_MANIFEST="$RUN_ROOT/builtin-initramfs.manifest"
 ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
-EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only}"
-# @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
-# — transaction 6 and both surrounding windows are fixed; the sole arm
-# selector controls whether transactions 7 through 30 are polled or reserved.
+EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only}"
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# NAS transactions 6 through 30 are fixed local reservations; the sole arm
+# selector controls one late Router Solicitation package.
 EXPECTED_NAS_STRATEGY_LEGACY="${EXPECTED_NAS_STRATEGY:-}"
-EXPECTED_NAS_TAIL_STRATEGY="${EXPECTED_NAS_TAIL_STRATEGY:-}"
+EXPECTED_NAS_TAIL_STRATEGY_LEGACY="${EXPECTED_NAS_TAIL_STRATEGY:-}"
+EXPECTED_NAS_TAIL_STRATEGY="reserve-nas-tail-24"
+EXPECTED_IMS_LINK_LIVENESS_STRATEGY="${EXPECTED_IMS_LINK_LIVENESS_STRATEGY:-}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v8"
-CELLULAR_DONE_INVALID_PROJECTION="producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2"
+CELLULAR_DONE_INVALID_PROJECTION="producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3"
+IMS_LINK_LIVENESS_PROJECTION="producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -351,6 +354,7 @@ persist_failure_receipt() {
         "$stock_state" "$ACM_EXIT_STATUS" "$REDUCER_EXIT_STATUS" \
         "$REDUCER_STATUS_VALIDATION" "$CHILD_OUTCOME" \
         "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_TAIL_STRATEGY" \
+        "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
         "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_STOCK_KERNEL_SHA256" \
         "${image_sha_before:-${ADMITTED_BOOT_SHA256:-absent}}" \
@@ -373,9 +377,11 @@ OUTPUTS = {
 HASH = re.compile(r"(?:[0-9a-f]{64}|absent)")
 STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 EXIT_STATUS = re.compile(r"(?:absent|0|[1-9][0-9]{0,2})")
-EXPERIMENT = "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
-NAS_TAIL_STRATEGIES = {
-    "poll-nas-tail-24", "reserve-nas-tail-24",
+EXPERIMENT = "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
+NAS_TAIL_STRATEGIES = {"reserve-nas-tail-24"}
+IMS_LINK_LIVENESS_STRATEGIES = {
+    "reserve-late-ims-rs-once": (1, 0, 0),
+    "send-late-ims-rs-once": (0, 1, 1),
 }
 REDUCER_STATUS_VALIDATIONS = {"not-checked", "empty", "closed", "invalid"}
 CHILD_OUTCOMES = {
@@ -399,13 +405,14 @@ CODE_ONLY_REDUCER_CODES = {
     "nas_auto_register_readiness_shape", "nas_auto_register_readiness_order",
     "imsa_pre_window_shape", "imsa_pre_window_order",
     "cellular_done_shape", "call_done_shape",
+    "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
     "imsa_pre_window_invalid", "nas_auto_register_invalid",
     "nas_auto_register_continuity_invalid",
     "nas_auto_register_readiness_invalid",
-    "cellular_done_invalid",
+    "cellular_done_invalid", "ims_link_liveness_invalid",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 V19_DETAIL_FIELDS = {
@@ -415,10 +422,23 @@ V19_DETAIL_FIELDS = {
         "continuity_state", "continuity_result",
         "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
-        "nas_action_status", "nas_continuity_status",
+        "nas_action_status", "ims_link_liveness_status",
+        "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
         "expected_nas_legacy_registration_one", "cellular_fixed_failure",
+    ),
+    "ims_link_liveness_invalid": (
+        "strategy", "slot", "boundary", "reason", "failed_check",
+        "liveness_status", "nas_requests_sent", "nas_responses",
+        "nas_transactions_reserved", "nas_slots_completed",
+        "nas_drain_checkpoints", "nas_next_transaction",
+        "ims_wds_next_transaction", "imsa_next_transaction",
+        "first_connected_age_ms", "action_origin_offset_ms",
+        "action_deadline_ms", "deadline_met", "interface_ready",
+        "source_ready", "socket_ready", "packet_ready",
+        "entry_wds_drains", "packet_reserved", "packet_sent",
+        "send_successes",
     ),
     "nas_auto_register_invalid": (
         "strategy", "slot", "boundary", "reason", "failed_check",
@@ -505,16 +525,12 @@ def v23_action_invalid_detail_reachable(values):
         strategy not in NAS_TAIL_STRATEGIES
         or int(values["ims_wds_next_transaction"]) != 8
         or int(values["imsa_next_transaction"]) != 3
-        or legacy_one not in {0, 1}
+        or legacy_one != 0
         or not 0 <= indications <= 64
         or (reason == "indication-cap" and indications != 64)
     ):
         return False
-    contract = {
-        "poll-nas-tail-24": (True, 1, 29),
-        "reserve-nas-tail-24": (False, 25, 5),
-    }[strategy]
-    poll_tail, total_reserved, total_sent = contract
+    poll_tail, total_reserved, total_sent = (False, 25, 5)
     receive_reasons = {
         "transport", "response-status", "response-shape", "serving-state",
         "deadline", "unexpected-response", "unexpected-packet-type",
@@ -531,7 +547,7 @@ def v23_action_invalid_detail_reachable(values):
         return (
             slot == 7 and boundary == "owner-close"
             and reason == "transaction" and status == 1
-            and (strategy != "reserve-nas-tail-24" or legacy_one == 0)
+            and legacy_one == 0
             and sent <= 29 and responses <= 29 and reserved <= 25
             and completed <= 7 and drains <= 15
             and 1 <= transaction <= 31
@@ -783,13 +799,127 @@ def v23_action_invalid_detail_reachable(values):
     return False
 
 
-# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — admit only the v25
-# marker-joined first-gate/source-blocker projection, never raw QMI.
-def v25_cellular_done_invalid_detail_reachable(values):
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# close the public C0+110 liveness-invalid projection over exact source stages.
+def v26_ims_link_liveness_invalid_detail_reachable(values):
+    integer_names = (
+        "slot", "liveness_status", "nas_requests_sent", "nas_responses",
+        "nas_transactions_reserved", "nas_slots_completed",
+        "nas_drain_checkpoints", "nas_next_transaction",
+        "ims_wds_next_transaction", "imsa_next_transaction",
+        "first_connected_age_ms", "action_origin_offset_ms",
+        "action_deadline_ms", "deadline_met", "interface_ready",
+        "source_ready", "socket_ready", "packet_ready",
+        "entry_wds_drains", "packet_reserved", "packet_sent",
+        "send_successes",
+    )
+    parsed = {}
+    for name in integer_names:
+        raw = values.get(name, "")
+        pattern = r"-1|0|[1-9][0-9]*" if name == "slot" else r"0|[1-9][0-9]*"
+        if re.fullmatch(pattern, raw) is None:
+            return False
+        parsed[name] = int(raw)
+    strategy = values.get("strategy")
+    boundary = values.get("boundary")
+    check = values.get("failed_check")
+    reason_by_check = {
+        "internal-contract": "internal-contract",
+        "action-origin": "clock-invalid",
+        "interface-ready": "interface-not-ready",
+        "source-ready": "source-not-ready",
+        "socket-ready": "socket-not-ready",
+        "packet-ready": "packet-not-ready",
+        "action-deadline": "deadline-missed",
+        "interface-revalidate": "interface-not-ready",
+        "source-revalidate": "source-not-ready",
+        "entry-wds-drain": "wds-drain-invalid",
+        "entry-wds-continuity": "wds-continuity-loss",
+        "packet-reserve": "internal-contract",
+        "packet-send": "send-failed",
+        "socket-close": "socket-close-failed",
+        "terminal-progress": "internal-contract",
+    }
+    if (
+        strategy not in IMS_LINK_LIVENESS_STRATEGIES
+        or boundary not in {"prepare", "slot-idle"}
+        or check not in reason_by_check
+        or values.get("reason") != reason_by_check[check]
+        or parsed["slot"] != {"prepare": -1, "slot-idle": 4}[boundary]
+        or parsed["liveness_status"]
+            != (2 if check == "entry-wds-continuity" else 1)
+        or parsed["first_connected_age_ms"] != 110000
+        or parsed["action_deadline_ms"] != 100
+    ):
+        return False
+    progress = tuple(
+        parsed[name]
+        for name in (
+            "nas_requests_sent", "nas_responses", "nas_transactions_reserved",
+            "nas_slots_completed", "nas_drain_checkpoints",
+            "nas_next_transaction", "ims_wds_next_transaction",
+            "imsa_next_transaction",
+        )
+    )
+    if progress != {
+        "prepare": (5, 5, 0, 0, 0, 6, 8, 3),
+        "slot-idle": (5, 5, 17, 4, 10, 23, 8, 3),
+    }[boundary]:
+        return False
+    ready = tuple(
+        parsed[name]
+        for name in (
+            "deadline_met", "interface_ready", "source_ready", "socket_ready",
+            "packet_ready", "entry_wds_drains", "packet_reserved",
+            "packet_sent", "send_successes",
+        )
+    )
+    zero = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+    valid_offset = 37000 <= parsed["action_origin_offset_ms"] <= 44900
+    if boundary == "prepare":
+        if check == "action-origin":
+            return parsed["action_origin_offset_ms"] == 0 and ready == zero
+        prefixes = {
+            "internal-contract": zero,
+            "interface-ready": zero,
+            "source-ready": (0, 1, 0, 0, 0, 0, 0, 0, 0),
+            "socket-ready": (0, 1, 1, 0, 0, 0, 0, 0, 0),
+            "packet-ready": (0, 1, 1, 1, 0, 0, 0, 0, 0),
+        }
+        return valid_offset and check in prefixes and ready == prefixes[check]
+    if not valid_offset:
+        return False
+    arm = IMS_LINK_LIVENESS_STRATEGIES[strategy]
+    pre_action = (0, 1, 1, 1, 1, 0, 0, 0, 0)
+    post_drain = (0, 1, 1, 1, 1, 1, 0, 0, 0)
+    post_action = (0, 1, 1, 1, 1, 1, *arm)
+    closed = (1, 1, 1, 1, 1, 1, *arm)
+    if check == "action-deadline":
+        return ready in {pre_action, post_drain, post_action}
+    if check in {
+        "interface-revalidate", "source-revalidate", "entry-wds-drain",
+        "entry-wds-continuity",
+    }:
+        return ready == pre_action
+    if check == "packet-reserve":
+        return strategy == "reserve-late-ims-rs-once" and ready == post_drain
+    if check == "packet-send":
+        return strategy == "send-late-ims-rs-once" and ready == post_drain
+    if check == "socket-close":
+        return ready == closed
+    if check == "terminal-progress":
+        return ready in {pre_action, post_drain, closed}
+    return False
+
+
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# join the producer's first failed gate, PRE blocker, and liveness status.
+def v26_cellular_done_invalid_detail_reachable(values):
     integer_names = (
         "action_slots_completed", "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
-        "nas_action_status", "nas_continuity_status",
+        "nas_action_status", "ims_link_liveness_status",
+        "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
         "expected_nas_legacy_registration_one",
@@ -823,13 +953,14 @@ def v25_cellular_done_invalid_detail_reachable(values):
     no_action = (
         action_state, parsed["action_slots_completed"],
         continuity_state, result, parsed["readiness_slots_completed"],
-        parsed["nas_action_status"], parsed["nas_continuity_status"],
+        parsed["nas_action_status"], parsed["ims_link_liveness_status"],
+        parsed["nas_continuity_status"],
         parsed["nas_readiness_status"], parsed["nas_serving_observation"],
         parsed["nas_legacy_registration_one"],
         parsed["expected_nas_legacy_registration_one"],
     ) == (
         "before-prefix", 0, "before-entry", "absent", 0,
-        3, 4, 2, 1, 0, 0,
+        3, 3, 4, 2, 1, 0, 0,
     )
     if failed_gate in {"dms", "pre-window", "post-general-wds"}:
         expected_prefix = {
@@ -861,15 +992,12 @@ def v25_cellular_done_invalid_detail_reachable(values):
             action_state, parsed["action_slots_completed"], continuity_state,
             parsed["dms_success"], parsed["imsa_pre_window_status"],
             parsed["post_general_wds_success"], parsed["nas_action_status"],
+            parsed["ims_link_liveness_status"],
             parsed["nas_serving_observation"],
-        ) != ("cutoff", 7, "terminal", 1, 0, 1, 0, 0)
+        ) != ("cutoff", 7, "terminal", 1, 0, 1, 0, 0, 0)
         or parsed["nas_legacy_registration_one"]
             != parsed["expected_nas_legacy_registration_one"]
-        or parsed["expected_nas_legacy_registration_one"] not in {0, 1}
-        or (
-            strategy == "reserve-nas-tail-24"
-            and parsed["expected_nas_legacy_registration_one"] != 0
-        )
+        or parsed["expected_nas_legacy_registration_one"] != 0
     ):
         return False
     terminal = {
@@ -1399,10 +1527,13 @@ def v23_pre_invalid_detail_reachable(values, shape):
     return False
 
 
-def closed_reducer_status(value, selected_strategy):
+def closed_reducer_status(value, selected_nas_strategy, selected_liveness_strategy):
     if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
         return False
-    if selected_strategy not in NAS_TAIL_STRATEGIES:
+    if (
+        selected_nas_strategy not in NAS_TAIL_STRATEGIES
+        or selected_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
+    ):
         return False
     tokens = value[:-1].decode("ascii").split(" ")
     code = tokens[5].removeprefix("code=")
@@ -1429,14 +1560,22 @@ def closed_reducer_status(value, selected_strategy):
         return (
             tuple(fields) == expected
             and bool(fields)
-            and field_values.get("strategy") == selected_strategy
+            and field_values.get("strategy") == (
+                selected_liveness_strategy
+                if code == "ims_link_liveness_invalid"
+                else selected_nas_strategy
+            )
             and (
                 code != "nas_auto_register_invalid"
                 or v23_action_invalid_detail_reachable(field_values)
             )
             and (
                 code != "cellular_done_invalid"
-                or v25_cellular_done_invalid_detail_reachable(field_values)
+                or v26_cellular_done_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "ims_link_liveness_invalid"
+                or v26_ims_link_liveness_invalid_detail_reachable(field_values)
             )
             and (
                 code != "nas_auto_register_continuity_invalid"
@@ -1656,6 +1795,7 @@ try:
      evidence_root_id, primary_status, final_status,
      restore_required, stock_state, acm_exit_status, reducer_exit_status,
      reducer_status_validation, child_outcome, experiment, nas_tail_strategy,
+     ims_link_liveness_strategy,
      admission_sha, stock_kernel_sha, image_sha, identity_sha, runner_sha,
      reducer_sha) = sys.argv[1:]
     if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
@@ -1682,6 +1822,7 @@ try:
             or child_outcome not in CHILD_OUTCOMES
             or experiment != EXPERIMENT
             or nas_tail_strategy not in NAS_TAIL_STRATEGIES
+            or ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
             or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
             or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
             or any(HASH.fullmatch(value) is None for value in (
@@ -1745,7 +1886,8 @@ try:
                 elif (
                     len(observed_reducer_status) <= 4096
                     and closed_reducer_status(
-                        observed_reducer_status, nas_tail_strategy
+                        observed_reducer_status, nas_tail_strategy,
+                        ims_link_liveness_strategy,
                     )
                     and observed_summary == b""
                 ):
@@ -1779,7 +1921,7 @@ try:
                             or reducer_status_validation != "closed"):
                         fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v7",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v8",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
@@ -1789,6 +1931,19 @@ try:
                     f"child_outcome={child_outcome}",
                     f"experiment={experiment}",
                     f"nas_tail_strategy={nas_tail_strategy}",
+                    f"ims_link_liveness_strategy={ims_link_liveness_strategy}",
+                    "ims_link_liveness_packets_reserved="
+                    + str(IMS_LINK_LIVENESS_STRATEGIES[
+                        ims_link_liveness_strategy
+                    ][0]),
+                    "ims_link_liveness_packets_sent="
+                    + str(IMS_LINK_LIVENESS_STRATEGIES[
+                        ims_link_liveness_strategy
+                    ][1]),
+                    "ims_link_liveness_send_successes="
+                    + str(IMS_LINK_LIVENESS_STRATEGIES[
+                        ims_link_liveness_strategy
+                    ][2]),
                     f"admission_sha256={admission_sha}",
                     f"expected_stock_kernel_sha256={stock_kernel_sha}",
                     f"image_sha256={image_sha}",
@@ -1962,6 +2117,7 @@ trap 'exit 143' TERM HUP
 verify_admission() {
     "${PYTHON_LAUNCH[@]}" - "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_TAIL_STRATEGY" \
+        "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
         "$ADMISSION" \
         boot_image "$BOOT_IMAGE" \
         build_identity "$BUILD_IDENTITY" \
@@ -2035,7 +2191,8 @@ def strict_object(pairs):
     return result
 
 try:
-    expected_sha, experiment, nas_tail_strategy, admission_path, *role_args = sys.argv[1:]
+    (expected_sha, experiment, nas_tail_strategy, ims_link_liveness_strategy,
+     admission_path, *role_args) = sys.argv[1:]
     if len(role_args) % 2 or len(expected_sha) != 64:
         fail()
     paths = dict(zip(role_args[0::2], role_args[1::2]))
@@ -2053,35 +2210,33 @@ try:
         ) + "\n"
     ).encode("ascii")
     if canonical != raw or set(document) != {
-            "experiment", "files", "host_reduction", "nas_tail_strategy", "safety",
+            "experiment", "files", "host_reduction",
+            "ims_link_liveness_strategy", "nas_tail_strategy", "safety",
             "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v25"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v26"
         or experiment
-        != "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only"
+        != "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only"
         or document["experiment"] != experiment
-        or document["nas_tail_strategy"] != nas_tail_strategy
+        or nas_tail_strategy != "reserve-nas-tail-24"
+        or document["nas_tail_strategy"] != "reserve-nas-tail-24"
+        or document["ims_link_liveness_strategy"]
+            != ims_link_liveness_strategy
     ):
         fail()
     arm = {
-        "poll-nas-tail-24": {
-            "nas_action_strategy": "poll-nas-tail-24",
-            "nas_tail_transactions_reserved": 1,
-            "nas_tail_requests": 24,
-            "nas_tail_responses": 24,
-            "nas_total_requests_sent": 29,
-            "nas_total_responses": 29,
+        "reserve-late-ims-rs-once": {
+            "ims_link_liveness_packets_reserved": 1,
+            "ims_link_liveness_packets_sent": 0,
+            "ims_link_liveness_send_successes": 0,
         },
-        "reserve-nas-tail-24": {
-            "nas_action_strategy": "reserve-nas-tail-24",
-            "nas_tail_transactions_reserved": 25,
-            "nas_tail_requests": 0,
-            "nas_tail_responses": 0,
-            "nas_total_requests_sent": 5,
-            "nas_total_responses": 5,
+        "send-late-ims-rs-once": {
+            "ims_link_liveness_packets_reserved": 0,
+            "ims_link_liveness_packets_sent": 1,
+            "ims_link_liveness_send_successes": 1,
         },
-    }.get(nas_tail_strategy)
+    }.get(ims_link_liveness_strategy)
     if arm is None:
         fail()
     expected_host_reduction = {
@@ -2102,7 +2257,9 @@ try:
             "bootstrap_nas_primary_projection":
                 "first-required-substep-qmi-error-class-detail-closed-v8",
             "cellular_done_invalid_projection":
-                "producer-marker-joined-closed-first-gate-pre-entry-blocker-no-raw-v2",
+                "producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3",
+            "ims_link_liveness_projection":
+                "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1",
             "producer_wire_delta": 1,
             "raw_retention": "forbidden",
         }
@@ -2124,7 +2281,7 @@ try:
         "target": "diagnostic-none",
         "target_credit": "none",
         "nas_action_terminal_failure_projection":
-            "closed-first-gate-pre-entry-blocker-no-raw-v2",
+            "closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3",
         "nas_action_terminal_failure_causal_behavior_delta": 0,
         "nas_action_terminal_failure_report_line_delta": 1,
         "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -2132,8 +2289,8 @@ try:
         "nas_action_terminal_failure_marker_family":
             "nas-auto-register-cellular-done-invalid-v1",
         "nas_action_terminal_failure_field_order":
-            "cellular-done-invalid-18-field-order-v2",
-        "nas_action_terminal_failure_field_count": 18,
+            "cellular-done-invalid-19-field-order-v3",
+        "nas_action_terminal_failure_field_count": 19,
         "nas_action_terminal_failure_emission_cardinality":
             "exactly-one-on-projected-failure-otherwise-zero",
         "pre_window_entry_blocker_projection":
@@ -2161,13 +2318,15 @@ try:
         "imsa_pre_window_final_transaction": 3,
         "post_pre_delay_ms": 8000,
         "post_pre_delay_deadline_offset_ms": 68000,
-        "nas_tail_causal_target":
-            "strict-persistent-ims-wds-disconnect-within-111s-v1",
+        "nas_tail_common_role":
+            "fixed-reserve-no-send-supporting-schedule-v1",
         "nas_tail_projection":
-            "whole-24-query-request-response-pump-package-v1",
+            "fixed-reserve-transaction-6-through-30-no-send-v1",
         "nas_tail_fixed_transaction_6_reserved": 1,
-        "nas_tail_pair_request_wire_delta": 24,
-        "nas_tail_pair_response_wire_delta": 24,
+        "nas_tail_fixed_transactions_7_30_reserved": 24,
+        "nas_tail_reserved_transaction_count": 25,
+        "nas_tail_pair_request_wire_delta": 0,
+        "nas_tail_pair_response_wire_delta": 0,
         "nas_tail_cursor_delta": 0,
         "nas_tail_schedule_delta": 0,
         "nas_tail_receive_pump_delta": 0,
@@ -2189,20 +2348,60 @@ try:
         "nas_tail_initial_transaction": 7,
         "nas_tail_final_transaction": 30,
         "nas_action_final_transaction": 31,
-        "nas_tail_serving_requests": 6,
-        "nas_tail_aux_requests": 18,
-        "nas_tail_query_count": 24,
-        "nas_tail_groups": 6,
-        "nas_tail_message_order": "0x0024-0x004d-0x004f-0x0031-v1",
+        "nas_tail_reserved_tuple_count": 24,
+        "nas_tail_reserved_groups": 6,
+        "nas_tail_reserved_tuple_order": "0x0024-0x004d-0x004f-0x0031-v1",
         "nas_tail_reserve_response_policy": "type2-invalid-v1",
         "nas_tail_reserve_legacy_registration_one": 0,
-        "nas_tail_poll_legacy_registration_one":
-            "informational-closed-boolean-v1",
         "nas_action_entry_ims_wds_drain_count": 1,
         "nas_action_entry_imsa_drain_count": 1,
         "nas_action_owner_close_offset_ms": 63000,
         "nas_action_ims_wds_imsa_receive_contract":
             "clean-entry-unread-through-tail-cutoff-v1",
+        "ims_link_liveness_causal_target":
+            "strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-fixed-final-cutoff-v1",
+        "ims_link_liveness_treatment":
+            "one-additional-late-kernel-accepted-icmpv6-router-solicitation-package-v1",
+        "ims_link_liveness_packet_contract":
+            "icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1",
+        "ims_link_liveness_transport_contract":
+            "raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1",
+        "ims_link_liveness_prior_rs_contract":
+            "ordinary-kernel-link-up-rs-common-not-first-traffic-v1",
+        "ims_link_liveness_source_contract":
+            "one-usable-nontentative-link-local-transient-no-retention-v1",
+        "ims_link_liveness_socket_contract":
+            "common-raw-icmpv6-preparation-no-send-v1",
+        "ims_link_liveness_checksum_contract":
+            "built-kernel-icmpv6-pseudoheader-offset2-v1",
+        "ims_link_liveness_kernel_raw_icmpv6_source_sha256":
+            "f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce",
+        "ims_link_liveness_kernel_addrconf_source_sha256":
+            "07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16",
+        "ims_link_liveness_kernel_ipv6_header_source_sha256":
+            "669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737",
+        "ims_link_liveness_route_contract":
+            "scoped-ff02-no-route-mutation-v1",
+        "ims_link_liveness_response_contract":
+            "no-application-receive-no-ra-credit-v1",
+        "ims_link_liveness_first_connected_age_ms": 110000,
+        "ims_link_liveness_action_origin_offset_min_ms": 37000,
+        "ims_link_liveness_action_origin_offset_max_ms": 44900,
+        "ims_link_liveness_action_deadline_ms": 100,
+        "ims_link_liveness_nas_slot": 4,
+        "ims_link_liveness_terminal": 1,
+        "ims_link_liveness_deadline_met": 1,
+        "ims_link_liveness_entry_wds_drains": 1,
+        "ims_link_liveness_packet_submission_delta": 1,
+        "ims_link_liveness_qmi_wire_delta": 0,
+        "ims_link_liveness_nas_wire_delta": 0,
+        "ims_link_liveness_schedule_delta": 0,
+        "ims_link_liveness_nas_receive_pump_delta": 0,
+        "ims_link_liveness_owner_lifetime_delta": 0,
+        "ims_link_liveness_final_observer_delta": 0,
+        "ims_link_liveness_entry_wds_drain_delta": 0,
+        "ims_link_liveness_application_receive_delta": 0,
+        "ims_link_liveness_raw_retention": "none",
         "continuity_primary_endpoint":
             "persistent-strict-disconnected-anywhere-through-final-v1",
         "continuity_primary_endpoint_boundary_match_required": 0,
@@ -2228,6 +2427,12 @@ try:
         "payload_done_public_physical_lines": 81,
         "payload_done_private_v18_physical_lines": 80,
         "payload_done_normalization": "public-v19-to-private-v18-v1",
+        "nas_action_strategy": "reserve-nas-tail-24",
+        "nas_tail_transactions_reserved": 25,
+        "nas_tail_requests": 0,
+        "nas_tail_responses": 0,
+        "nas_total_requests_sent": 5,
+        "nas_total_responses": 5,
         **arm,
     }
     safety = document["safety"]
@@ -2269,7 +2474,8 @@ try:
             admitted_verifier,
         )
         admitted_verifier["_validate_document"](
-            document, experiment, nas_tail_strategy, rooted_snapshots
+            document, experiment, ims_link_liveness_strategy,
+            rooted_snapshots
         )
     except BaseException:
         fail()
@@ -2282,6 +2488,10 @@ try:
     print(
         "cellular_done_invalid_projection="
         + document["host_reduction"]["cellular_done_invalid_projection"]
+    )
+    print(
+        "ims_link_liveness_projection="
+        + document["host_reduction"]["ims_link_liveness_projection"]
     )
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):
     fail()
@@ -2366,7 +2576,8 @@ capture_acm() {
 
 classify_reducer_status() {
     "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$EVIDENCE_ROOT_ID" \
-        "$EXPECTED_NAS_TAIL_STRATEGY" <<'PY'
+        "$EXPECTED_NAS_TAIL_STRATEGY" \
+        "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" <<'PY'
 import os
 import re
 import stat
@@ -2376,8 +2587,10 @@ CLOSED = re.compile(
     rb"native IMS diagnostic reduction failed code=[a-z0-9_]+"
     rb"(?: [a-z][a-z0-9_]*=(?:-?[0-9]+|[a-z0-9][a-z0-9-]*))*\n"
 )
-NAS_TAIL_STRATEGIES = {
-    "poll-nas-tail-24", "reserve-nas-tail-24",
+NAS_TAIL_STRATEGIES = {"reserve-nas-tail-24"}
+IMS_LINK_LIVENESS_STRATEGIES = {
+    "reserve-late-ims-rs-once": (1, 0, 0),
+    "send-late-ims-rs-once": (0, 1, 1),
 }
 # This duplicate verifier intentionally carries the same explicit public-v19
 # code-only/structured partition as failure-receipt publication.
@@ -2390,13 +2603,14 @@ CODE_ONLY_REDUCER_CODES = {
     "nas_auto_register_readiness_shape", "nas_auto_register_readiness_order",
     "imsa_pre_window_shape", "imsa_pre_window_order",
     "cellular_done_shape", "call_done_shape",
+    "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
     "imsa_pre_window_invalid", "nas_auto_register_invalid",
     "nas_auto_register_continuity_invalid",
     "nas_auto_register_readiness_invalid",
-    "cellular_done_invalid",
+    "cellular_done_invalid", "ims_link_liveness_invalid",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 V19_DETAIL_FIELDS = {
@@ -2406,10 +2620,23 @@ V19_DETAIL_FIELDS = {
         "continuity_state", "continuity_result",
         "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
-        "nas_action_status", "nas_continuity_status",
+        "nas_action_status", "ims_link_liveness_status",
+        "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
         "expected_nas_legacy_registration_one", "cellular_fixed_failure",
+    ),
+    "ims_link_liveness_invalid": (
+        "strategy", "slot", "boundary", "reason", "failed_check",
+        "liveness_status", "nas_requests_sent", "nas_responses",
+        "nas_transactions_reserved", "nas_slots_completed",
+        "nas_drain_checkpoints", "nas_next_transaction",
+        "ims_wds_next_transaction", "imsa_next_transaction",
+        "first_connected_age_ms", "action_origin_offset_ms",
+        "action_deadline_ms", "deadline_met", "interface_ready",
+        "source_ready", "socket_ready", "packet_ready",
+        "entry_wds_drains", "packet_reserved", "packet_sent",
+        "send_successes",
     ),
     "nas_auto_register_invalid": (
         "strategy", "slot", "boundary", "reason", "failed_check",
@@ -2496,16 +2723,12 @@ def v23_action_invalid_detail_reachable(values):
         strategy not in NAS_TAIL_STRATEGIES
         or int(values["ims_wds_next_transaction"]) != 8
         or int(values["imsa_next_transaction"]) != 3
-        or legacy_one not in {0, 1}
+        or legacy_one != 0
         or not 0 <= indications <= 64
         or (reason == "indication-cap" and indications != 64)
     ):
         return False
-    contract = {
-        "poll-nas-tail-24": (True, 1, 29),
-        "reserve-nas-tail-24": (False, 25, 5),
-    }[strategy]
-    poll_tail, total_reserved, total_sent = contract
+    poll_tail, total_reserved, total_sent = (False, 25, 5)
     receive_reasons = {
         "transport", "response-status", "response-shape", "serving-state",
         "deadline", "unexpected-response", "unexpected-packet-type",
@@ -2522,7 +2745,7 @@ def v23_action_invalid_detail_reachable(values):
         return (
             slot == 7 and boundary == "owner-close"
             and reason == "transaction" and status == 1
-            and (strategy != "reserve-nas-tail-24" or legacy_one == 0)
+            and legacy_one == 0
             and sent <= 29 and responses <= 29 and reserved <= 25
             and completed <= 7 and drains <= 15
             and 1 <= transaction <= 31
@@ -2774,13 +2997,127 @@ def v23_action_invalid_detail_reachable(values):
     return False
 
 
-# @ref LLP 0157#v25-closed-pre-entry-blocker-projection — admit only the v25
-# marker-joined first-gate/source-blocker projection, never raw QMI.
-def v25_cellular_done_invalid_detail_reachable(values):
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# close the public C0+110 liveness-invalid projection over exact source stages.
+def v26_ims_link_liveness_invalid_detail_reachable(values):
+    integer_names = (
+        "slot", "liveness_status", "nas_requests_sent", "nas_responses",
+        "nas_transactions_reserved", "nas_slots_completed",
+        "nas_drain_checkpoints", "nas_next_transaction",
+        "ims_wds_next_transaction", "imsa_next_transaction",
+        "first_connected_age_ms", "action_origin_offset_ms",
+        "action_deadline_ms", "deadline_met", "interface_ready",
+        "source_ready", "socket_ready", "packet_ready",
+        "entry_wds_drains", "packet_reserved", "packet_sent",
+        "send_successes",
+    )
+    parsed = {}
+    for name in integer_names:
+        raw = values.get(name, "")
+        pattern = r"-1|0|[1-9][0-9]*" if name == "slot" else r"0|[1-9][0-9]*"
+        if re.fullmatch(pattern, raw) is None:
+            return False
+        parsed[name] = int(raw)
+    strategy = values.get("strategy")
+    boundary = values.get("boundary")
+    check = values.get("failed_check")
+    reason_by_check = {
+        "internal-contract": "internal-contract",
+        "action-origin": "clock-invalid",
+        "interface-ready": "interface-not-ready",
+        "source-ready": "source-not-ready",
+        "socket-ready": "socket-not-ready",
+        "packet-ready": "packet-not-ready",
+        "action-deadline": "deadline-missed",
+        "interface-revalidate": "interface-not-ready",
+        "source-revalidate": "source-not-ready",
+        "entry-wds-drain": "wds-drain-invalid",
+        "entry-wds-continuity": "wds-continuity-loss",
+        "packet-reserve": "internal-contract",
+        "packet-send": "send-failed",
+        "socket-close": "socket-close-failed",
+        "terminal-progress": "internal-contract",
+    }
+    if (
+        strategy not in IMS_LINK_LIVENESS_STRATEGIES
+        or boundary not in {"prepare", "slot-idle"}
+        or check not in reason_by_check
+        or values.get("reason") != reason_by_check[check]
+        or parsed["slot"] != {"prepare": -1, "slot-idle": 4}[boundary]
+        or parsed["liveness_status"]
+            != (2 if check == "entry-wds-continuity" else 1)
+        or parsed["first_connected_age_ms"] != 110000
+        or parsed["action_deadline_ms"] != 100
+    ):
+        return False
+    progress = tuple(
+        parsed[name]
+        for name in (
+            "nas_requests_sent", "nas_responses", "nas_transactions_reserved",
+            "nas_slots_completed", "nas_drain_checkpoints",
+            "nas_next_transaction", "ims_wds_next_transaction",
+            "imsa_next_transaction",
+        )
+    )
+    if progress != {
+        "prepare": (5, 5, 0, 0, 0, 6, 8, 3),
+        "slot-idle": (5, 5, 17, 4, 10, 23, 8, 3),
+    }[boundary]:
+        return False
+    ready = tuple(
+        parsed[name]
+        for name in (
+            "deadline_met", "interface_ready", "source_ready", "socket_ready",
+            "packet_ready", "entry_wds_drains", "packet_reserved",
+            "packet_sent", "send_successes",
+        )
+    )
+    zero = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+    valid_offset = 37000 <= parsed["action_origin_offset_ms"] <= 44900
+    if boundary == "prepare":
+        if check == "action-origin":
+            return parsed["action_origin_offset_ms"] == 0 and ready == zero
+        prefixes = {
+            "internal-contract": zero,
+            "interface-ready": zero,
+            "source-ready": (0, 1, 0, 0, 0, 0, 0, 0, 0),
+            "socket-ready": (0, 1, 1, 0, 0, 0, 0, 0, 0),
+            "packet-ready": (0, 1, 1, 1, 0, 0, 0, 0, 0),
+        }
+        return valid_offset and check in prefixes and ready == prefixes[check]
+    if not valid_offset:
+        return False
+    arm = IMS_LINK_LIVENESS_STRATEGIES[strategy]
+    pre_action = (0, 1, 1, 1, 1, 0, 0, 0, 0)
+    post_drain = (0, 1, 1, 1, 1, 1, 0, 0, 0)
+    post_action = (0, 1, 1, 1, 1, 1, *arm)
+    closed = (1, 1, 1, 1, 1, 1, *arm)
+    if check == "action-deadline":
+        return ready in {pre_action, post_drain, post_action}
+    if check in {
+        "interface-revalidate", "source-revalidate", "entry-wds-drain",
+        "entry-wds-continuity",
+    }:
+        return ready == pre_action
+    if check == "packet-reserve":
+        return strategy == "reserve-late-ims-rs-once" and ready == post_drain
+    if check == "packet-send":
+        return strategy == "send-late-ims-rs-once" and ready == post_drain
+    if check == "socket-close":
+        return ready == closed
+    if check == "terminal-progress":
+        return ready in {pre_action, post_drain, closed}
+    return False
+
+
+# @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
+# join the producer's first failed gate, PRE blocker, and liveness status.
+def v26_cellular_done_invalid_detail_reachable(values):
     integer_names = (
         "action_slots_completed", "readiness_slots_completed", "dms_success",
         "imsa_pre_window_status", "post_general_wds_success",
-        "nas_action_status", "nas_continuity_status",
+        "nas_action_status", "ims_link_liveness_status",
+        "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
         "expected_nas_legacy_registration_one",
@@ -2814,13 +3151,14 @@ def v25_cellular_done_invalid_detail_reachable(values):
     no_action = (
         action_state, parsed["action_slots_completed"],
         continuity_state, result, parsed["readiness_slots_completed"],
-        parsed["nas_action_status"], parsed["nas_continuity_status"],
+        parsed["nas_action_status"], parsed["ims_link_liveness_status"],
+        parsed["nas_continuity_status"],
         parsed["nas_readiness_status"], parsed["nas_serving_observation"],
         parsed["nas_legacy_registration_one"],
         parsed["expected_nas_legacy_registration_one"],
     ) == (
         "before-prefix", 0, "before-entry", "absent", 0,
-        3, 4, 2, 1, 0, 0,
+        3, 3, 4, 2, 1, 0, 0,
     )
     if failed_gate in {"dms", "pre-window", "post-general-wds"}:
         expected_prefix = {
@@ -2852,15 +3190,12 @@ def v25_cellular_done_invalid_detail_reachable(values):
             action_state, parsed["action_slots_completed"], continuity_state,
             parsed["dms_success"], parsed["imsa_pre_window_status"],
             parsed["post_general_wds_success"], parsed["nas_action_status"],
+            parsed["ims_link_liveness_status"],
             parsed["nas_serving_observation"],
-        ) != ("cutoff", 7, "terminal", 1, 0, 1, 0, 0)
+        ) != ("cutoff", 7, "terminal", 1, 0, 1, 0, 0, 0)
         or parsed["nas_legacy_registration_one"]
             != parsed["expected_nas_legacy_registration_one"]
-        or parsed["expected_nas_legacy_registration_one"] not in {0, 1}
-        or (
-            strategy == "reserve-nas-tail-24"
-            and parsed["expected_nas_legacy_registration_one"] != 0
-        )
+        or parsed["expected_nas_legacy_registration_one"] != 0
     ):
         return False
     terminal = {
@@ -3390,10 +3725,13 @@ def v23_pre_invalid_detail_reachable(values, shape):
     return False
 
 
-def closed_reducer_status(value, selected_strategy):
+def closed_reducer_status(value, selected_nas_strategy, selected_liveness_strategy):
     if CLOSED.fullmatch(value) is None:
         return False
-    if selected_strategy not in NAS_TAIL_STRATEGIES:
+    if (
+        selected_nas_strategy not in NAS_TAIL_STRATEGIES
+        or selected_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
+    ):
         return False
     tokens = value[:-1].decode("ascii").split(" ")
     code = tokens[5].removeprefix("code=")
@@ -3420,14 +3758,22 @@ def closed_reducer_status(value, selected_strategy):
         return (
             tuple(fields) == expected
             and bool(fields)
-            and field_values.get("strategy") == selected_strategy
+            and field_values.get("strategy") == (
+                selected_liveness_strategy
+                if code == "ims_link_liveness_invalid"
+                else selected_nas_strategy
+            )
             and (
                 code != "nas_auto_register_invalid"
                 or v23_action_invalid_detail_reachable(field_values)
             )
             and (
                 code != "cellular_done_invalid"
-                or v25_cellular_done_invalid_detail_reachable(field_values)
+                or v26_cellular_done_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "ims_link_liveness_invalid"
+                or v26_ims_link_liveness_invalid_detail_reachable(field_values)
             )
             and (
                 code != "nas_auto_register_continuity_invalid"
@@ -3494,8 +3840,12 @@ def read_regular(directory_fd, name, limit):
         os.close(fd)
 
 try:
-    evidence_root, evidence_root_id, selected_strategy = sys.argv[1:]
-    if selected_strategy not in NAS_TAIL_STRATEGIES:
+    (evidence_root, evidence_root_id, selected_nas_strategy,
+     selected_liveness_strategy) = sys.argv[1:]
+    if (
+        selected_nas_strategy not in NAS_TAIL_STRATEGIES
+        or selected_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
+    ):
         raise RuntimeError
     flags = (os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
              | getattr(os, "O_NOFOLLOW", 0))
@@ -3510,7 +3860,9 @@ try:
         status = read_regular(directory_fd, "reducer-status.txt", 4096)
         if not status:
             result = "empty"
-        elif closed_reducer_status(status, selected_strategy):
+        elif closed_reducer_status(
+            status, selected_nas_strategy, selected_liveness_strategy
+        ):
             summary = read_regular(directory_fd, "ims-summary.txt", 128 * 1024)
             result = "closed" if not summary else "invalid"
         else:
@@ -3610,6 +3962,15 @@ expected = (
     "nas_auto_register_owner_closed",
     "nas_auto_register_final_transaction",
     "nas_legacy_registration_one",
+    "ims_link_liveness_reserve_rs_strategy",
+    "ims_link_liveness_send_rs_strategy",
+    "ims_link_liveness_terminal",
+    "ims_link_liveness_slot",
+    "ims_link_liveness_deadline_met",
+    "ims_link_liveness_entry_wds_drains",
+    "ims_link_liveness_packets_reserved",
+    "ims_link_liveness_packets_sent",
+    "ims_link_liveness_send_successes",
     "imsa_final_paired_strategy",
     "imsa_final_quiet_strategy",
     "imsa_final_entry",
@@ -3750,13 +4111,26 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 [ "$EXPECTED_EXPERIMENT" = \
-    "ims-owner-quiet-pre-nas-omit-register-tail-query-63s-quiet-final-read-only" ] ||
+    "ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only" ] ||
     die "EXPECTED_EXPERIMENT is invalid"
 [ -z "$EXPECTED_NAS_STRATEGY_LEGACY" ] ||
     die "EXPECTED_NAS_STRATEGY is a rejected v22 selector"
-case "$EXPECTED_NAS_TAIL_STRATEGY" in
-    poll-nas-tail-24|reserve-nas-tail-24) ;;
-    *) die "EXPECTED_NAS_TAIL_STRATEGY is invalid" ;;
+[ -z "$EXPECTED_NAS_TAIL_STRATEGY_LEGACY" ] ||
+    die "EXPECTED_NAS_TAIL_STRATEGY is a rejected v23-v25 selector"
+[ "$EXPECTED_NAS_TAIL_STRATEGY" = reserve-nas-tail-24 ] ||
+    die "internal NAS tail strategy changed"
+case "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" in
+    reserve-late-ims-rs-once)
+        expected_liveness_packets_reserved=1
+        expected_liveness_packets_sent=0
+        expected_liveness_send_successes=0
+        ;;
+    send-late-ims-rs-once)
+        expected_liveness_packets_reserved=0
+        expected_liveness_packets_sent=1
+        expected_liveness_send_successes=1
+        ;;
+    *) die "EXPECTED_IMS_LINK_LIVENESS_STRATEGY is invalid" ;;
 esac
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
@@ -3786,7 +4160,7 @@ for artifact in "$BOOT_IMAGE" "$BUILD_IDENTITY" "$INTEGRATION_INPUTS" \
 done
 admission_values="$(verify_admission)" || die "diagnostic artifact admission failed"
 mapfile -t admission_lines <<<"$admission_values"
-[ "${#admission_lines[@]}" -eq 6 ] || die "diagnostic admission output changed"
+[ "${#admission_lines[@]}" -eq 7 ] || die "diagnostic admission output changed"
 [[ "${admission_lines[0]}" =~ ^boot_image=([0-9a-f]{64})$ ]] ||
     die "diagnostic boot admission is malformed"
 ADMITTED_BOOT_SHA256="${BASH_REMATCH[1]}"
@@ -3807,20 +4181,28 @@ ADMITTED_HOST_REDUCTION_CONTRACT="${admission_lines[4]#*=}"
         "cellular_done_invalid_projection=$CELLULAR_DONE_INVALID_PROJECTION" ] ||
     die "diagnostic cellular-done projection admission is malformed"
 ADMITTED_CELLULAR_DONE_INVALID_PROJECTION="${admission_lines[5]#*=}"
+[ "${admission_lines[6]}" = \
+        "ims_link_liveness_projection=$IMS_LINK_LIVENESS_PROJECTION" ] ||
+    die "diagnostic admission IMS-link-liveness projection changed"
+ADMITTED_IMS_LINK_LIVENESS_PROJECTION="${admission_lines[6]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 grep -Fqx "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected NAS-tail strategy"
+grep -Fqx \
+    "ims_link_liveness_strategy=$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
+    "$BUILD_IDENTITY" ||
+    die "build identity does not match the selected IMS-link-liveness strategy"
 for identity_contract in \
         "target=diagnostic-none" \
-        "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-no-raw-v2" \
+        "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3" \
         "nas_action_terminal_failure_causal_behavior_delta=0" \
         "nas_action_terminal_failure_report_line_delta=1" \
         "nas_action_terminal_failure_success_report_line_delta=0" \
         "nas_action_terminal_failure_qmi_wire_delta=0" \
         "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1" \
-        "nas_action_terminal_failure_field_order=cellular-done-invalid-18-field-order-v2" \
-        "nas_action_terminal_failure_field_count=18" \
+        "nas_action_terminal_failure_field_order=cellular-done-invalid-19-field-order-v3" \
+        "nas_action_terminal_failure_field_count=19" \
         "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero" \
         "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1" \
         "pre_window_entry_blocker_field=pre_window_entry_blocker" \
@@ -3839,11 +4221,13 @@ for identity_contract in \
         "imsa_pre_window_response_successes=0" \
         "imsa_pre_window_final_transaction=3" \
         "nas_action_strategy=$EXPECTED_NAS_TAIL_STRATEGY" \
-        "nas_tail_causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1" \
-        "nas_tail_projection=whole-24-query-request-response-pump-package-v1" \
+        "nas_tail_common_role=fixed-reserve-no-send-supporting-schedule-v1" \
+        "nas_tail_projection=fixed-reserve-transaction-6-through-30-no-send-v1" \
         "nas_tail_fixed_transaction_6_reserved=1" \
-        "nas_tail_pair_request_wire_delta=24" \
-        "nas_tail_pair_response_wire_delta=24" \
+        "nas_tail_fixed_transactions_7_30_reserved=24" \
+        "nas_tail_reserved_transaction_count=25" \
+        "nas_tail_pair_request_wire_delta=0" \
+        "nas_tail_pair_response_wire_delta=0" \
         "nas_tail_cursor_delta=0" \
         "nas_tail_schedule_delta=0" \
         "nas_tail_receive_pump_delta=0" \
@@ -3865,18 +4249,46 @@ for identity_contract in \
         "nas_tail_initial_transaction=7" \
         "nas_tail_final_transaction=30" \
         "nas_action_final_transaction=31" \
-        "nas_tail_serving_requests=6" \
-        "nas_tail_aux_requests=18" \
-        "nas_tail_query_count=24" \
-        "nas_tail_groups=6" \
-        "nas_tail_message_order=0x0024-0x004d-0x004f-0x0031-v1" \
+        "nas_tail_reserved_tuple_count=24" \
+        "nas_tail_reserved_groups=6" \
+        "nas_tail_reserved_tuple_order=0x0024-0x004d-0x004f-0x0031-v1" \
         "nas_tail_reserve_response_policy=type2-invalid-v1" \
         "nas_tail_reserve_legacy_registration_one=0" \
-        "nas_tail_poll_legacy_registration_one=informational-closed-boolean-v1" \
         "nas_action_entry_ims_wds_drain_count=1" \
         "nas_action_entry_imsa_drain_count=1" \
         "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1" \
         "nas_action_owner_close_offset_ms=63000" \
+        "ims_link_liveness_causal_target=strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-fixed-final-cutoff-v1" \
+        "ims_link_liveness_treatment=one-additional-late-kernel-accepted-icmpv6-router-solicitation-package-v1" \
+        "ims_link_liveness_packet_contract=icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1" \
+        "ims_link_liveness_transport_contract=raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1" \
+        "ims_link_liveness_prior_rs_contract=ordinary-kernel-link-up-rs-common-not-first-traffic-v1" \
+        "ims_link_liveness_source_contract=one-usable-nontentative-link-local-transient-no-retention-v1" \
+        "ims_link_liveness_socket_contract=common-raw-icmpv6-preparation-no-send-v1" \
+        "ims_link_liveness_checksum_contract=built-kernel-icmpv6-pseudoheader-offset2-v1" \
+        "ims_link_liveness_kernel_raw_icmpv6_source_sha256=f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce" \
+        "ims_link_liveness_kernel_addrconf_source_sha256=07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16" \
+        "ims_link_liveness_kernel_ipv6_header_source_sha256=669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737" \
+        "ims_link_liveness_route_contract=scoped-ff02-no-route-mutation-v1" \
+        "ims_link_liveness_response_contract=no-application-receive-no-ra-credit-v1" \
+        "ims_link_liveness_first_connected_age_ms=110000" \
+        "ims_link_liveness_action_origin_offset_min_ms=37000" \
+        "ims_link_liveness_action_origin_offset_max_ms=44900" \
+        "ims_link_liveness_action_deadline_ms=100" \
+        "ims_link_liveness_nas_slot=4" \
+        "ims_link_liveness_terminal=1" \
+        "ims_link_liveness_deadline_met=1" \
+        "ims_link_liveness_entry_wds_drains=1" \
+        "ims_link_liveness_packet_submission_delta=1" \
+        "ims_link_liveness_qmi_wire_delta=0" \
+        "ims_link_liveness_nas_wire_delta=0" \
+        "ims_link_liveness_schedule_delta=0" \
+        "ims_link_liveness_nas_receive_pump_delta=0" \
+        "ims_link_liveness_owner_lifetime_delta=0" \
+        "ims_link_liveness_final_observer_delta=0" \
+        "ims_link_liveness_entry_wds_drain_delta=0" \
+        "ims_link_liveness_application_receive_delta=0" \
+        "ims_link_liveness_raw_retention=none" \
         "continuity_primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1" \
         "continuity_primary_endpoint_boundary_match_required=0" \
         "continuity_event_time=host-consumption-secondary" \
@@ -3902,22 +4314,14 @@ for identity_contract in \
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
         die "build identity does not match the closed diagnostic contract"
 done
-case "$EXPECTED_NAS_TAIL_STRATEGY" in
-    poll-nas-tail-24)
-        arm_identity="nas_tail_transactions_reserved=1
-nas_tail_requests=24
-nas_tail_responses=24
-nas_total_requests_sent=29
-nas_total_responses=29"
-        ;;
-    reserve-nas-tail-24)
-        arm_identity="nas_tail_transactions_reserved=25
+arm_identity="nas_tail_transactions_reserved=25
 nas_tail_requests=0
 nas_tail_responses=0
 nas_total_requests_sent=5
-nas_total_responses=5"
-        ;;
-esac
+nas_total_responses=5
+ims_link_liveness_packets_reserved=$expected_liveness_packets_reserved
+ims_link_liveness_packets_sent=$expected_liveness_packets_sent
+ims_link_liveness_send_successes=$expected_liveness_send_successes"
 while IFS= read -r identity_contract; do
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
         die "build identity NAS cardinality does not match the selected arm"
@@ -3990,7 +4394,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     die "N-CLEAR stock kernel differs from its external admission"
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-launch-v7"
+    echo "schema=nclear-rung17b-ims-diagnostic-launch-v8"
     echo "timestamp_utc=$STAMP"
     echo "serial=$SERIAL"
     echo "usb_port=$USB_PORT"
@@ -4000,6 +4404,10 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     echo "slot=$SLOT_SUFFIX"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY"
+    echo "ims_link_liveness_strategy=$EXPECTED_IMS_LINK_LIVENESS_STRATEGY"
+    echo "ims_link_liveness_packets_reserved=$expected_liveness_packets_reserved"
+    echo "ims_link_liveness_packets_sent=$expected_liveness_packets_sent"
+    echo "ims_link_liveness_send_successes=$expected_liveness_send_successes"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "image_stat=$image_stat_before"
@@ -4043,8 +4451,10 @@ DEFERRED_CHILD_SIGNAL=0
 trap 'defer_child_signal 130' INT
 trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
-    "$EXPECTED_NAS_TAIL_STRATEGY" "$ADMITTED_HOST_REDUCTION_CONTRACT" \
+    "$EXPECTED_NAS_TAIL_STRATEGY" "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
+    "$ADMITTED_HOST_REDUCTION_CONTRACT" \
     "$ADMITTED_CELLULAR_DONE_INVALID_PROJECTION" \
+    "$ADMITTED_IMS_LINK_LIVENESS_PROJECTION" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -4186,16 +4596,31 @@ nas_serving_observation_success="$(summary_value nas_serving_observation_success
     die "common NAS action schedule is not exact"
 [ "$nas_indications" -le 64 ] ||
     die "NAS indication projection exceeds its receive cap"
-case "$EXPECTED_NAS_TAIL_STRATEGY:$nas_tail_poll24_strategy:$nas_tail_reserve24_strategy:$nas_action_requests:$nas_action_responses:$nas_tail_transactions_reserved:$nas_tail_requests:$nas_tail_responses:$nas_total_requests:$nas_total_responses:$nas_legacy_registration_one" in
-    poll-nas-tail-24:1:0:0:0:1:24:24:29:29:0|\
-    poll-nas-tail-24:1:0:0:0:1:24:24:29:29:1) ;;
-    reserve-nas-tail-24:0:1:0:0:25:0:0:5:5:0) ;;
-    *) die "NAS wire/reservation cardinality does not match admission" ;;
-esac
+[ "$EXPECTED_NAS_TAIL_STRATEGY:$nas_tail_poll24_strategy:$nas_tail_reserve24_strategy:$nas_action_requests:$nas_action_responses:$nas_tail_transactions_reserved:$nas_tail_requests:$nas_tail_responses:$nas_total_requests:$nas_total_responses:$nas_legacy_registration_one" = \
+        "reserve-nas-tail-24:0:1:0:0:25:0:0:5:5:0" ] ||
+    die "fixed reserve-only NAS schedule does not match admission"
 case "$nas_legacy_registration_one" in
     0) nas_legacy_registration_boolean=false ;;
     1) nas_legacy_registration_boolean=true ;;
     *) die "legacy NAS registration is outside its closed boolean domain" ;;
+esac
+
+liveness_reserve_strategy="$(summary_value ims_link_liveness_reserve_rs_strategy)"
+liveness_send_strategy="$(summary_value ims_link_liveness_send_rs_strategy)"
+liveness_terminal="$(summary_value ims_link_liveness_terminal)"
+liveness_slot="$(summary_value ims_link_liveness_slot)"
+liveness_deadline_met="$(summary_value ims_link_liveness_deadline_met)"
+liveness_entry_wds_drains="$(summary_value ims_link_liveness_entry_wds_drains)"
+liveness_packets_reserved="$(summary_value ims_link_liveness_packets_reserved)"
+liveness_packets_sent="$(summary_value ims_link_liveness_packets_sent)"
+liveness_send_successes="$(summary_value ims_link_liveness_send_successes)"
+[ "$liveness_terminal:$liveness_slot:$liveness_deadline_met:$liveness_entry_wds_drains" = \
+        "1:4:1:1" ] ||
+    die "IMS-link-liveness terminal schedule is not exact"
+case "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY:$liveness_reserve_strategy:$liveness_send_strategy:$liveness_packets_reserved:$liveness_packets_sent:$liveness_send_successes" in
+    reserve-late-ims-rs-once:1:0:1:0:0|\
+    send-late-ims-rs-once:0:1:0:1:1) ;;
+    *) die "IMS-link-liveness cardinality does not match admission" ;;
 esac
 
 paired_strategy="$(summary_value imsa_final_paired_strategy)"
@@ -4322,15 +4747,16 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v10"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v11"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY"
+    echo "ims_link_liveness_strategy=$EXPECTED_IMS_LINK_LIVENESS_STRATEGY"
     echo "call_placed=false"
     echo "credit=false"
     echo "target=diagnostic-none"
-    echo "causal_target=strict-persistent-ims-wds-disconnect-within-111s-v1"
-    echo "causal_projection=whole-24-query-request-response-pump-package-v1"
+    echo "causal_target=strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-fixed-final-cutoff-v1"
+    echo "causal_projection=producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
     echo "primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
@@ -4349,6 +4775,13 @@ trap '' INT TERM HUP
     echo "nas_owner_closed=$nas_owner_closed"
     echo "nas_final_transaction=$nas_final_transaction"
     echo "nas_legacy_registration_one=$nas_legacy_registration_boolean"
+    echo "ims_link_liveness_terminal=$liveness_terminal"
+    echo "ims_link_liveness_slot=$liveness_slot"
+    echo "ims_link_liveness_deadline_met=$liveness_deadline_met"
+    echo "ims_link_liveness_entry_wds_drains=$liveness_entry_wds_drains"
+    echo "ims_link_liveness_packets_reserved=$liveness_packets_reserved"
+    echo "ims_link_liveness_packets_sent=$liveness_packets_sent"
+    echo "ims_link_liveness_send_successes=$liveness_send_successes"
     echo "continuity_survived=$continuity_survived"
     echo "primary_disconnect=$primary_disconnect"
     echo "non_target_semantic=$non_target_semantic"

@@ -5,7 +5,7 @@
 **Systems:** Product, Input, Graphics, Audio, Haptics, Power, Storage, Networking, Telephony, Cellular, Device Support
 **Author:** Charlie Cheever / Claude
 **Date:** 2026-08-04
-**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v24 ACM returned-transport repair, its closed pre-treatment poll failure, and the v25 closed PRE-entry-blocker projection)
+**Revised:** 2026-08-20 (risk-retirement rungs added; rung 10 candidate 317 false positive retired and candidate 318 staged for attended Linux-freeze acceptance; rungs 11, 13, 15, 16, and 17 complete; N-CLEAR no-dial IMS baseline and stock-shaped WDS schedule discriminators advanced through the v25 matched NAS-tail result and the v26 C0-plus-110-second IMS-link-liveness discriminator)
 **Related:** LLP 0002, LLP 0003, LLP 0007, LLP 0014, LLP 0017, LLP 0019, LLP 0021, LLP 0034, LLP 0040, LLP 0066, LLP 0068, LLP 0104, LLP 0107, LLP 0113, LLP 0120, LLP 0122, LLP 0133, LLP 0136, LLP 0137, LLP 0141, LLP 0144, LLP 0151, LLP 0155, LLP 0156, LLP 0162, docs/nothing-rootfs-target-decision.md, docs/nothing-sensor-driver-map.md, docs/exact-drm-pixel-runs/20260805T011407Z-n-silver-exact-on-nothing-phone.md, docs/exact-drm-pixel-runs/20260806T212451Z-n-silver-real-touch-into-exact.md
 
 ## Summary
@@ -3674,6 +3674,379 @@ PRE-entry failure names the blocker but is still invalid treatment evidence:
 it stops the pair and holds reserve. Only a valid poll disconnect or survival
 with exact-stock restoration may release its exact v25 reserve mate. There is
 no unchanged retry, v24/v25 pairing, call, dial, or rung credit.
+
+###### Images 159 and 160 outcomes
+
+The fresh v25 poll control ran once from
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-159-v25-poll-nas-tail-24/runs/20260820T085837Z.nclear-ims.ntMgHO`.
+Its canonical admission and boot-image SHA-256 values are, respectively,
+`9482e331302e1486deaac3c2c8d2f3a79aaf8359fc0bce6e45ff28a3b37b49ed`
+and
+`7ac5c38bcb34cc4f6d9773c7db42b62585d91ff05687565ce8cf5c09f6526516`.
+Its summary, result, launch receipt, fastboot receipt, and `LATEST` SHA-256
+values are:
+
+```text
+summary=2bf95f5c06b484a965bb1dc3ba69b3a5bf134dc9743885f5c0ee0c85f5463fad
+result=182a02d699977aca9281cd38b9046ac16fa4299e774d7adc17e773d22e47f01f
+launch=caf7f354bfa47935c9be1aa18b7101357de6914f05c937dc45e7ad74c7bfc38c
+fastboot=8c33163ce8030866bb34a8ff7870b6da229d30c4b4d36b30117c0dc9734aeabd
+LATEST=28d5ca5db11e0a7c7c7680abb5aae8788120432f39b98e0737b2191b0637d9ee
+```
+
+It is a valid `primary-disconnect-observed` result: the poll tail submitted
+and received 24 requests, total NAS requests and responses were 29/29, one
+transaction was reserved, the first durable disconnect boundary was
+`slot-start` (public boundary code 2), the final observation consumed three
+slots and six WDS drains, and its final-age bucket code was 4. Dial, target
+credit, and raw retention remained zero/none, and exact stock restoration was
+durably proved.
+
+The released v25 reserve mate then ran once from
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-160-v25-reserve-nas-tail-24/runs/20260820T091119Z.nclear-ims.CZtZ7C`.
+Its canonical admission and boot-image SHA-256 values are, respectively,
+`648485f2915d24377a90e4ca4ab1736b7c740e4bc6b2c115e566b41c8acd1e7f`
+and
+`2b329af02a19ebb780b894c0787e81222d4a595fa0ec1eb43132fa3bee69bb31`.
+Its durable hashes are:
+
+```text
+summary=fde879dd62784abdbde7e9916f9549b5b6e04088ffe3e2dba375e5168ecbadf4
+result=9ca4582ae47af8dcf7278f7b9d2740690797f9dcc943f8dc7015e3c2c9894b31
+launch=d86534f814da213a7ab67c4eb9d7db42bbb0ec53f21760b1b0955f9931a51448
+fastboot=3bf4d576b83f483e15e5c536bd2866afad09421ebd118c5a61a1c94ae4b18b2f
+LATEST=80f155881347e170f618dc38272657f542d821b22ed5d1b9bee8a7c8377c7654
+```
+
+It is also a valid `primary-disconnect-observed` result: the tail submitted
+and received no requests, total NAS requests and responses remained 5/5, all
+25 action/tail transactions were locally reserved, the first durable
+disconnect boundary was `slot-post-subslots` (public boundary code 3), the
+final observation consumed two slots and five WDS drains, and its final-age
+bucket code was 3. It likewise retained no raw data, made no dial, earned no
+credit, and durably proved exact stock restoration.
+
+The sole admitted pair axis was the 24-request/24-response tail package versus
+24 matched local reservations. The permitted conclusion is correspondingly
+narrow: active tail polling was not necessary for the strict IMS-WDS
+disconnect within this fixed observation horizon. The pair does **not** prove
+that polling and reservation are behaviorally equivalent, that their
+disconnect times are equal, that the close or final observer is neutral, or
+why either bearer disconnected. It supplies no IMS readiness, call, audio, or
+rung-17b credit.
+
+##### v26 C0 plus110 late IMS Router Solicitation discriminator
+
+The next fresh matched pair holds the entire v25 NAS-tail axis on its reserve
+arm and asks one smaller data-plane question: does one additional,
+kernel-accepted IPv6 Router Solicitation at a fixed connected-bearer age alter
+the persistent strict IMS-WDS endpoint? Admission schema
+`nclear-rung17b-ims-diagnostic-admission-v26` admits only experiment
+`ims-owner-quiet-pre-nas-reserve-tail-late-ims-rs-110s-quiet-final-read-only`,
+fixed NAS strategy `reserve-nas-tail-24`, and one top-level
+`ims_link_liveness_strategy`:
+
+- `reserve-late-ims-rs-once` is the no-send control;
+- `send-late-ims-rs-once` submits one exact Router Solicitation.
+
+The public selector is `--ims-link-liveness-strategy`; the builder and runner
+receive it only as
+`RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY` and
+`EXPECTED_IMS_LINK_LIVENESS_STRATEGY`. V26 rejects the historical
+`--nas-tail-strategy`, `RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY`, and
+`EXPECTED_NAS_TAIL_STRATEGY` selector surfaces rather than treating them as
+aliases. Internally, both images still bind `reserve-nas-tail-24` exactly.
+
+Both builds define
+`EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE`, exactly one of
+`EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE` or
+`EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE`, and the
+common `EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE`,
+`EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24`, and
+`EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER` guards. The existing
+compile-time-disabled call path and `DIAGNOSTIC-NO-DIAL` sentinel remain
+mandatory. No runtime selector chooses whether the packet is sent.
+
+###### Immutable timing and schedule
+
+Let `C0` be the monotonic timestamp of the first accepted connected IMS-WDS
+indication, retained only in producer memory, and let `A0` be the existing NAS
+action origin. The pulse is exactly
+
+```text
+P = C0 + 110000 ms
+37000 ms <= P - A0 <= 44900 ms
+```
+
+The bounds place `P` in zero-based NAS slot 4 after its request deadline at
+`A0+36900 ms` and receive cutoff at `A0+37000 ms`, and before slot 5 at
+`A0+45000 ms`, with 100 ms maximum completion lateness. The implementation
+splits only that already-idle wait. At the pulse the common path revalidates
+the interface and source, performs one bounded clean IMS-WDS drain, executes
+the compile-time reserve/send action, closes the common socket, and resumes
+the unchanged `A0+45000 ms` deadline. The terminal record precedes the
+existing slot-4 NAS slot record.
+
+The exact successful pulse progress is NAS requests/responses 5/5,
+transactions reserved 17, slots completed 4, drain checkpoints 10, next NAS
+transaction 23, next IMS-WDS transaction 8, and next IMSA transaction 3. The
+unchanged reserve-tail cutoff is 5/5/25, seven slots, 15 drains, and next NAS
+transaction 31. Both arms retain seven 9-second NAS slots, the common owner
+close at `A0+63000 ms`, the 33-drain quiet final observer, every QMI request,
+receive pump, and owner lifetime.
+
+The fixed `+110000 ms` age is deliberate. It precedes the public `24plus`
+bearer-age censor boundary by at least 10 seconds and the schedule-derived
+v18/v22/v25 disconnect consumptions, approximately 139--150 seconds after
+`C0`, by approximately 29--40 seconds. A `+120000 ms` pulse would collide
+with that censor boundary and could race a prequeued loss. A final-observer
+relative origin would itself move with earlier schedule consumption and is
+therefore not the selected clock.
+
+###### Link, source, socket, and packet prerequisites
+
+The producer emits `nas_auto_register phase=entry` before preparing the common
+liveness socket. Preparation sends nothing. It requires `rmnet_data1` to be
+up with a stable nonzero ifindex and exactly one usable, non-tentative IPv6
+link-local source. The inventory is read transiently from
+`/proc/net/if_inet6`, must contain exactly one global entry matching the
+connected IMS-WDS address/prefix already held by the producer and exactly one
+usable link-local entry carrying that proc file's scope value `0x20`, and
+selects the latter as the packet source. No source address, ifindex, packet,
+errno, response, or raw timestamp reaches public evidence.
+
+Both arms create the same nonblocking, close-on-exec raw ICMPv6 socket, bind it
+to `rmnet_data1`, select the same multicast interface, set multicast hop limit
+255, disable multicast loopback, and prepare the same eight-byte packet:
+ICMPv6 type 133, code 0, checksum bytes zero, reserved word zero, and no
+options. The destination is scoped `ff02::2`; `IPV6_PKTINFO` supplies the
+exact source address and ifindex. The send arm makes exactly one
+`sendmsg(MSG_DONTWAIT|MSG_NOSIGNAL)` call. The reserve arm statically excludes
+the send helper and records one local reservation. The built kernel fills the
+ICMPv6 pseudo-header checksum at raw-socket offset 2. Neither arm mutates a
+route, performs an application receive, or credits a Router Advertisement.
+Ordinary kernel Router Solicitations caused by bringing the link up are common
+history, so the treatment is one *additional late* packet, not the first IMS
+packet.
+
+Before the final production link, the builder preprocesses the exact
+production translation unit with the selected arm's actual flags. Fixed-token
+counts for the liveness dispatch helper, single-send wrapper, and exact
+`return (int)sendmsg(` call must be 0/0/0 in reserve and 2/2/1 in send; the
+unpreprocessed source contains the call exactly once. It then compiles the
+same translation unit and requires its undefined `sendmsg` symbol count to be
+zero in reserve and one in send. The established final
+`-static -Os -s` compile/link remains unchanged. Thus a reserve image cannot
+silently retain a callable send path merely because its runtime branch is not
+taken.
+
+The clean IMS-WDS drain immediately before the action is part of the treatment
+boundary. Queued malformed/infrastructure data yields status 1; a valid queued
+semantic continuity loss yields status 2. Either is pre-treatment-invalid,
+closes both owners, and cannot be interpreted as an arm endpoint. Earlier
+failures carry status 3 in the 19-field cellular-done marker because the
+liveness action was not attempted.
+
+The packet ABI is machine-bound, not documentary folklore. At fixed base
+kernel commit `3637f4904cf55eb3e7eccb9d747d754a4e199740`, the builder hashes
+the exact committed blobs before creating an output:
+
+```text
+net/ipv6/raw.c=f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce
+net/ipv6/addrconf.c=07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16
+include/net/ipv6.h=669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737
+```
+
+`raw.c` supplies the offset-2 checksum behavior; `addrconf.c` prints
+`ifp->scope` in `/proc/net/if_inet6`; `ipv6.h` defines
+`IPV6_ADDR_LINKLOCAL=0x0020U`. Admission requires the build identity's fixed
+base commit, joins the kernel manifest's `kernel_source_commit` to that same
+value, requires a canonical nonzero `kernel_source_archive_sha256`, and binds
+the three blob digests as exact typed safety/identity facts. The admitted boot
+image and kernel-manifest roles transitively close the built-image relation.
+
+###### Closed evidence grammar
+
+The successful raw record starts `ims_link_liveness phase=terminal` and has
+exactly these ordered fields:
+
+```text
+strategy slot boundary result liveness_status
+nas_requests_sent nas_responses nas_transactions_reserved
+nas_slots_completed nas_drain_checkpoints nas_next_transaction
+ims_wds_next_transaction imsa_next_transaction first_connected_age_ms
+action_origin_offset_ms action_deadline_ms deadline_met interface_ready
+source_ready socket_ready packet_ready entry_wds_drains packet_reserved
+packet_sent send_successes
+```
+
+It must be slot 4, boundary `slot-idle`, result `complete`, status 0, exact
+successful progress 5/5/17/4/10/23/8/3, age 110000, deadline 100, offset in
+37000--44900, all readiness/deadline/drain bits one, and arm cardinality
+`1/0/0` for reserve or `0/1/1` for send.
+
+An invalid raw record starts `ims_link_liveness phase=invalid` and replaces
+`result` with ordered `reason failed_check`, yielding this exact 26-field
+detail tuple:
+
+```text
+strategy slot boundary reason failed_check liveness_status
+nas_requests_sent nas_responses nas_transactions_reserved
+nas_slots_completed nas_drain_checkpoints nas_next_transaction
+ims_wds_next_transaction imsa_next_transaction first_connected_age_ms
+action_origin_offset_ms action_deadline_ms deadline_met interface_ready
+source_ready socket_ready packet_ready entry_wds_drains packet_reserved
+packet_sent send_successes
+```
+
+Its boundary is `prepare` with slot -1 and progress 5/5/0/0/0/6/8/3, or
+`slot-idle` with slot 4 and progress 5/5/17/4/10/23/8/3. The closed reason
+domain is `internal-contract|interface-not-ready|source-not-ready|socket-not-ready|packet-not-ready|clock-invalid|deadline-missed|wds-drain-invalid|wds-continuity-loss|send-failed|socket-close-failed`.
+The closed failed-check domain is
+`internal-contract|action-origin|interface-ready|source-ready|socket-ready|packet-ready|action-deadline|interface-revalidate|source-revalidate|entry-wds-drain|entry-wds-continuity|packet-reserve|packet-send|socket-close|terminal-progress`.
+Reason/check mapping, readiness-prefix progress, the three reachable
+slot-idle deadline positions (before drain, after drain, and after action),
+arm-specific reserve/send failures, and the preceding WDS semantic record are
+all validated as a finite source-reachable union. A prepare failure is after
+the NAS entry record and therefore has active NAS state with zero completed
+slots; it is not a prefix-only state.
+
+After a liveness invalid record the reducer requires, with no unrecognized
+intervening line: exact `voice_dial_gate prerequisites_ok=0`; the joined
+19-field cellular marker; `qmi_cellular_done`; `qmi_call_done`; exact ACM
+wrapper line
+`EXPOSE payload event=payload_qmi_cellular_buffered_result status=1 signal=0 timed_out=0 group_quiescent=yes replay=exact retired_at_start=yes`;
+exact optional-stat line
+`EXPOSE payload event=payload_stat_optional_missing label=wlan0_absent_after_qmi path=/sys/class/net/wlan0`;
+`payload_done`; and EOF. No NAS-invalid record follows a liveness failure.
+The cellular marker contains `ims_link_liveness_status` immediately after
+`nas_action_status`, making its order
+`cellular-done-invalid-19-field-order-v3`; the public reducer never emits that
+raw marker as a standalone `cellular_done_invalid` detail for the
+`ims-link-liveness` gate. It emits only the closed
+`ims_link_liveness_invalid` 26-field detail. The numeric status map is
+complete 0, infrastructure-invalid 1, pretreatment-semantic-loss 2, and
+not-attempted 3.
+
+The successful reducer output has exactly 114 ordered fields. Immediately
+after `nas_legacy_registration_one` it inserts:
+
+```text
+ims_link_liveness_reserve_rs_strategy
+ims_link_liveness_send_rs_strategy
+ims_link_liveness_terminal
+ims_link_liveness_slot
+ims_link_liveness_deadline_met
+ims_link_liveness_entry_wds_drains
+ims_link_liveness_packets_reserved
+ims_link_liveness_packets_sent
+ims_link_liveness_send_successes
+```
+
+The remaining 105 fields retain their v25 relative order. The reducer CLI
+arguments after the executable are, exactly: experiment, fixed NAS strategy,
+liveness strategy, bootstrap projection
+`first-required-substep-qmi-error-class-detail-closed-v8`, cellular projection
+`producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-no-raw-v3`,
+and liveness projection
+`producer-c0-plus110-slot4-single-rs-no-raw-closed-v1`. Launch, failure, and
+result schemas advance to v8, v8, and v11 respectively; the repaired ACM
+capture projection remains v9 and child-status arbitration remains v3.
+
+The principal new exact safety facts are:
+
+```text
+nas_tail_common_role=fixed-reserve-no-send-supporting-schedule-v1
+nas_tail_projection=fixed-reserve-transaction-6-through-30-no-send-v1
+nas_tail_fixed_transaction_6_reserved=1
+nas_tail_fixed_transactions_7_30_reserved=24
+nas_tail_reserved_transaction_count=25
+nas_tail_pair_request_wire_delta=0
+nas_tail_pair_response_wire_delta=0
+nas_tail_reserved_tuple_count=24
+nas_tail_reserved_groups=6
+nas_tail_reserved_tuple_order=0x0024-0x004d-0x004f-0x0031-v1
+ims_link_liveness_causal_target=strict-persistent-ims-wds-disconnect-after-c0-plus110s-through-fixed-final-cutoff-v1
+ims_link_liveness_treatment=one-additional-late-kernel-accepted-icmpv6-router-solicitation-package-v1
+ims_link_liveness_packet_contract=icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1
+ims_link_liveness_transport_contract=raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1
+ims_link_liveness_prior_rs_contract=ordinary-kernel-link-up-rs-common-not-first-traffic-v1
+ims_link_liveness_source_contract=one-usable-nontentative-link-local-transient-no-retention-v1
+ims_link_liveness_socket_contract=common-raw-icmpv6-preparation-no-send-v1
+ims_link_liveness_checksum_contract=built-kernel-icmpv6-pseudoheader-offset2-v1
+ims_link_liveness_route_contract=scoped-ff02-no-route-mutation-v1
+ims_link_liveness_response_contract=no-application-receive-no-ra-credit-v1
+ims_link_liveness_first_connected_age_ms=110000
+ims_link_liveness_action_origin_offset_min_ms=37000
+ims_link_liveness_action_origin_offset_max_ms=44900
+ims_link_liveness_action_deadline_ms=100
+ims_link_liveness_nas_slot=4
+ims_link_liveness_terminal=1
+ims_link_liveness_deadline_met=1
+ims_link_liveness_entry_wds_drains=1
+ims_link_liveness_packet_submission_delta=1
+ims_link_liveness_qmi_wire_delta=0
+ims_link_liveness_nas_wire_delta=0
+ims_link_liveness_schedule_delta=0
+ims_link_liveness_nas_receive_pump_delta=0
+ims_link_liveness_owner_lifetime_delta=0
+ims_link_liveness_final_observer_delta=0
+ims_link_liveness_entry_wds_drain_delta=0
+ims_link_liveness_application_receive_delta=0
+ims_link_liveness_raw_retention=none
+```
+
+The arm facts are exactly `ims_link_liveness_packets_reserved=1`,
+`ims_link_liveness_packets_sent=0`, and
+`ims_link_liveness_send_successes=0` for reserve, versus 0/1/1 for send. The
+NAS wire, cursor, receive-pump, schedule, owner-lifetime, final-observer, and
+raw-retention deltas remain zero. Historical v25 poll-only claims are absent;
+they are not silently inherited by this fixed-reserve experiment.
+
+###### Fresh-pair release and interpretation
+
+Image 161 is the `reserve-late-ims-rs-once` control and Image 162 is the
+`send-late-ims-rs-once` mate. Both must be built, admitted, privately sealed,
+and independently audited before either run. Image 161 runs first. Only a
+valid target disconnect or survival plus durable exact-stock restoration
+releases Image 162. A non-target semantic outcome or any infrastructure,
+grammar, admission, capture, sealing, or restoration failure stops the pair;
+there is no retry, cross-version pair, or substitution of Images 159/160.
+
+| Image 161 reserve result | Image 162 send result | Permitted interpretation |
+| --- | --- | --- |
+| target disconnect | survival | within this matched horizon, the one additional late RS changed the endpoint in the liveness-preserving direction; continue static prerequisite work without claiming general sufficiency |
+| target disconnect | target disconnect | the one additional late RS was not sufficient to preserve the endpoint and was not necessary for the observed disconnect; a common age, schedule, or other mechanism remains |
+| survival | target disconnect | direction opposite the liveness hypothesis; retain only the matched adverse association and stop before any call work |
+| survival | survival | the control already survived, so the packet is not shown necessary within this horizon |
+| either valid semantic arm | non-target | inconclusive; stop |
+| either arm invalid or stock restoration unproved | not run/ignore | invalid pair; stop without retry |
+
+This pair may establish only the effect of one exact late Router Solicitation
+under the frozen no-dial schedule. It cannot establish Router Advertisement
+receipt, route installation, SIP registration, IMS readiness, a callable
+state, voice/media behavior, general network equivalence, or rung credit. No
+call is permitted until continuity and readiness independently pass.
+
+The v26 source/doc overlay is exactly these eleven paths; changing any other
+file reopens the matched-pair audit:
+
+```text
+src/phase0/nothing-builtin-init/payload/expose-qmi-cellular.c
+src/phase0/nothing-builtin-init/payload/expose-qmi-wds-wire.h
+tools/rung17b/test_qmi_wds_wire.c
+tools/rung17b/reduce_nclear_native_ims.py
+tools/rung17b/test_reduce_nclear_native_ims.py
+tools/rung17b/nclear_ims_admission.py
+tools/rung17b/test_nclear_ims_admission.py
+scripts/build-nothing-phone-nclear-rung17-cellular-probe-from-acm163.sh
+scripts/run-n-clear-rung17b-ims-diagnostic.sh
+tools/rung17b/test_nclear_ims_diagnostic.py
+llp/0157-visceral-checkpoint-ladder.plan.md
+```
+
+This section specifies a future diagnostic pair. It authorizes no build,
+transfer, boot, device access, dial, call, or rung credit by itself.
 
 ### 17c. SMS
 

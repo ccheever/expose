@@ -17,6 +17,7 @@
 #include <limits.h>
 #include <net/if.h>
 #include <net/route.h>
+#include <linux/if_addr.h>
 #include <linux/if_link.h>
 #include <linux/netlink.h>
 #include <linux/qrtr.h>
@@ -148,6 +149,33 @@
          defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) || \
          defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT))
 #error "v25 PRE-entry blocker projection requires exactly one v23 tail strategy"
+#endif
+#if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE)) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE)
+#error "a v26 IMS link-liveness strategy requires the common liveness package"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE)
+#error "v26 IMS link-liveness strategies are mutually exclusive"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE) && \
+        ((!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE) && \
+          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE)) || \
+         (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE) && \
+          defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE)))
+#error "the common v26 IMS link-liveness package requires exactly one strategy"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE) && \
+        (!defined(EXPOSE_RUNG17B_PUBLIC_TEST_DIAL) || \
+         !defined(EXPOSE_RUNG17B_BOOTSTRAP_DIAGNOSTIC_ONLY) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_SEND_ONCE) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_OMIT))
+#error "v26 IMS link liveness requires the fixed reserve-tail no-dial v25 package"
 #endif
 
 #ifndef AF_QIPCRTR
@@ -8898,12 +8926,51 @@ compiled_nas_auto_register_strategy(void) {
 #endif
 }
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+struct ims_link_liveness_runtime {
+    int fd;
+    unsigned int ifindex;
+    struct in6_addr source;
+    uint8_t packet[EXPOSE_QMI_IMS_LINK_LIVENESS_PACKET_SIZE];
+    size_t packet_length;
+    int64_t pulse_ms;
+    uint32_t action_origin_offset_ms;
+    struct expose_qmi_ims_link_liveness_progress progress;
+};
+
+static struct ims_link_liveness_runtime ims_link_liveness_runtime = {
+    .fd = -1,
+};
+
+static enum expose_qmi_ims_link_liveness_strategy
+compiled_ims_link_liveness_strategy(void) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE
+    return EXPOSE_QMI_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE;
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE)
+    return EXPOSE_QMI_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE;
+#else
+#error "the common IMS link-liveness package has no compiled strategy"
+#endif
+}
+
+static void close_ims_link_liveness_socket_quiet(void) {
+    if (ims_link_liveness_runtime.fd >= 0) {
+        int fd = ims_link_liveness_runtime.fd;
+
+        ims_link_liveness_runtime.fd = -1;
+        (void)close(fd);
+    }
+}
+#endif
+
 /* This formatter is stdout-only.  Its caller passes a projection produced by
  * the pure wire-header classifier; no raw status, identifier, packet, errno,
  * timing, or counter can enter the record.
  *
  * @ref LLP 0157#images-155-and-156-results-and-v23-nas-tail-query-discriminator
- * — report the closed branch after teardown without widening the raw family.
+ * — retain the historical closed grammar when the v26 guard is absent.
+ * @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+ * — the guarded projection adds only the terminal liveness status.
  */
 static void report_nas_auto_register_cellular_done_invalid(
         const struct expose_qmi_nas_auto_register_cellular_done_projection
@@ -8939,7 +9006,22 @@ static void report_nas_auto_register_cellular_done_invalid(
             continuity_state == NULL || continuity_result == NULL ||
             fixed_failure == NULL)
         return;
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+    printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
+        " strategy=%s failed_gate=%s pre_window_entry_blocker=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u ims_link_liveness_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
+        strategy, failed_gate, pre_window_entry_blocker, action_state,
+        projection->action_slots_completed, continuity_state,
+        continuity_result, projection->readiness_slots_completed,
+        projection->dms_success, projection->imsa_pre_window_status,
+        projection->post_general_wds_success,
+        projection->nas_action_status,
+        projection->ims_link_liveness_status,
+        projection->nas_continuity_status,
+        projection->nas_readiness_status,
+        projection->nas_serving_observation,
+        projection->nas_legacy_registration_one,
+        projection->expected_nas_legacy_registration_one, fixed_failure);
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER)
     printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
         " strategy=%s failed_gate=%s pre_window_entry_blocker=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
         strategy, failed_gate, pre_window_entry_blocker, action_state,
@@ -9206,6 +9288,9 @@ static int report_nas_auto_register_invalid(
     if (progress == NULL || strategy_name == NULL || boundary_name == NULL ||
             reason_name == NULL || failed_check_name == NULL)
         return EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_INFRASTRUCTURE_INVALID;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+    close_ims_link_liveness_socket_quiet();
+#endif
     close_nas_auto_register_owner(client, progress);
     printf("nas_auto_register phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s action_window_status=%u nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=%u nas_drain_checkpoints=%u nas_indications_consumed=%u nas_legacy_registration_one=%u nas_next_transaction=%u owner_closed=%u ims_wds_drains=%u imsa_drain_checkpoints=%u ims_wds_next_transaction=%u imsa_next_transaction=%u\n",
         strategy_name, slot, boundary_name, reason_name, failed_check_name,
@@ -9218,6 +9303,310 @@ static int report_nas_auto_register_invalid(
         progress->ims_wds_next_transaction, progress->imsa_next_transaction);
     return (int)status;
 }
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+static int ims_link_liveness_interface_ready(unsigned int expected_ifindex,
+        unsigned int *ifindex) {
+    struct ifreq request;
+    unsigned int current_ifindex;
+    int fd;
+    int result = -1;
+
+    if (ifindex == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    current_ifindex = if_nametoindex(CELLULAR_IMS_INTERFACE);
+    if (current_ifindex == 0u ||
+            (expected_ifindex != 0u && current_ifindex != expected_ifindex)) {
+        errno = ENODEV;
+        return -1;
+    }
+    fd = socket(AF_INET6, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return -1;
+    memset(&request, 0, sizeof(request));
+    snprintf(request.ifr_name, sizeof(request.ifr_name), "%s",
+        CELLULAR_IMS_INTERFACE);
+    if (ioctl(fd, SIOCGIFFLAGS, &request) == 0 &&
+            (request.ifr_flags & IFF_UP) != 0)
+        result = 0;
+    else if (errno == 0)
+        errno = ENETDOWN;
+    if (close(fd) != 0 && result == 0) result = -1;
+    if (result == 0) *ifindex = current_ifindex;
+    return result;
+}
+
+static int ims_link_liveness_source_ready(unsigned int ifindex,
+        const struct in6_addr *expected_source, struct in6_addr *source) {
+    char line[256];
+    struct expose_qmi_ims_link_liveness_proc_ipv6_inventory inventory = { 0 };
+    FILE *file;
+    int fd;
+    int result = -1;
+
+    if (ifindex == 0u || source == NULL ||
+            (wds_ipv6.present & (1u << 0)) == 0u) {
+        errno = EINVAL;
+        return -1;
+    }
+    fd = open("/proc/net/if_inet6", O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    file = fdopen(fd, "r");
+    if (file == NULL) {
+        int saved = errno;
+
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    while (fgets(line, sizeof(line), file) != NULL) {
+        struct expose_qmi_ims_link_liveness_proc_ipv6_entry entry;
+
+        if (expose_qmi_ims_link_liveness_parse_proc_ipv6_line(line,
+                &entry) != 0 ||
+                expose_qmi_ims_link_liveness_proc_ipv6_inventory_add(&entry,
+                    ifindex, CELLULAR_IMS_INTERFACE,
+                    wds_ipv6.address.s6_addr, wds_ipv6.prefix_length,
+                    &inventory) != 0) {
+            errno = EPROTO;
+            goto out;
+        }
+    }
+    if (ferror(file) != 0) goto out;
+    /* Built Image160 pins net/ipv6/addrconf.c at
+     * 07873f2cab9081e0ffe8368367354432d9162e378cbcb5be2037a252f868bb16
+     * (if6_seq_show prints ifp->scope) and include/net/ipv6.h at
+     * 669cb9519f49760b7f90b27dd18b2e0de00996badeb4f25c0336b83ee96c1737
+     * (IPV6_ADDR_LINKLOCAL=0x0020U).  This proc scope is intentionally not an
+     * RT_SCOPE_* value.
+     * @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+     * — pin one usable source without retaining or reporting its address. */
+    if (!expose_qmi_ims_link_liveness_proc_ipv6_inventory_is_exact(
+            &inventory,
+            expected_source == NULL ? NULL : expected_source->s6_addr)) {
+        errno = EADDRNOTAVAIL;
+        goto out;
+    }
+    memcpy(source->s6_addr, inventory.selected_source,
+        sizeof(source->s6_addr));
+    result = 0;
+
+out:
+    if (fclose(file) != 0 && result == 0) result = -1;
+    return result;
+}
+
+static int prepare_ims_link_liveness_socket(
+        struct ims_link_liveness_runtime *runtime,
+        enum expose_qmi_ims_link_liveness_invalid_reason *reason,
+        enum expose_qmi_ims_link_liveness_failed_check *failed_check) {
+    int multicast_if;
+    int multicast_hops = EXPOSE_QMI_IMS_LINK_LIVENESS_MULTICAST_HOPS;
+    int multicast_loop = 0;
+
+    if (runtime == NULL || reason == NULL || failed_check == NULL ||
+            runtime->fd >= 0) {
+        if (reason != NULL)
+            *reason = EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERNAL_CONTRACT;
+        if (failed_check != NULL)
+            *failed_check =
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_INTERNAL_CONTRACT;
+        errno = EINVAL;
+        return -1;
+    }
+    if (ims_link_liveness_interface_ready(0u, &runtime->ifindex) != 0) {
+        *reason = EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERFACE_NOT_READY;
+        *failed_check = EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_INTERFACE_READY;
+        return -1;
+    }
+    runtime->progress.interface_ready = 1u;
+    if (ims_link_liveness_source_ready(runtime->ifindex, NULL,
+            &runtime->source) != 0) {
+        *reason = EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_SOURCE_NOT_READY;
+        *failed_check = EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_SOURCE_READY;
+        return -1;
+    }
+    runtime->progress.source_ready = 1u;
+    runtime->fd = socket(AF_INET6,
+        SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, IPPROTO_ICMPV6);
+    multicast_if = (int)runtime->ifindex;
+    if (runtime->fd < 0 ||
+            setsockopt(runtime->fd, SOL_SOCKET, SO_BINDTODEVICE,
+                CELLULAR_IMS_INTERFACE, sizeof(CELLULAR_IMS_INTERFACE)) != 0 ||
+            setsockopt(runtime->fd, IPPROTO_IPV6, IPV6_MULTICAST_IF,
+                &multicast_if, sizeof(multicast_if)) != 0 ||
+            setsockopt(runtime->fd, IPPROTO_IPV6, IPV6_MULTICAST_HOPS,
+                &multicast_hops, sizeof(multicast_hops)) != 0 ||
+            setsockopt(runtime->fd, IPPROTO_IPV6, IPV6_MULTICAST_LOOP,
+                &multicast_loop, sizeof(multicast_loop)) != 0) {
+        *reason = EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_SOCKET_NOT_READY;
+        *failed_check = EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_SOCKET_READY;
+        return -1;
+    }
+    runtime->progress.socket_ready = 1u;
+    if (expose_qmi_ims_link_liveness_build_router_solicitation(
+            runtime->packet, sizeof(runtime->packet),
+            &runtime->packet_length) != 0 ||
+            runtime->packet_length !=
+                EXPOSE_QMI_IMS_LINK_LIVENESS_PACKET_SIZE) {
+        *reason = EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_PACKET_NOT_READY;
+        *failed_check = EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_PACKET_READY;
+        return -1;
+    }
+    runtime->progress.packet_ready = 1u;
+    return 0;
+}
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE
+static int send_ims_link_liveness_router_solicitation(void *context) {
+    const struct ims_link_liveness_runtime *runtime = context;
+    static const struct in6_addr all_routers = {
+        .s6_addr = { 0xffu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u,
+                     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x02u },
+    };
+    struct sockaddr_in6 destination = {
+        .sin6_family = AF_INET6,
+    };
+    struct iovec vector;
+    union {
+        struct cmsghdr alignment;
+        uint8_t bytes[CMSG_SPACE(sizeof(struct in6_pktinfo))];
+    } control;
+    struct msghdr message;
+    struct cmsghdr *control_message;
+    struct in6_pktinfo *packet_info;
+
+    if (runtime == NULL || runtime->fd < 0 || runtime->ifindex == 0u ||
+            runtime->packet_length !=
+                EXPOSE_QMI_IMS_LINK_LIVENESS_PACKET_SIZE) {
+        errno = EINVAL;
+        return -1;
+    }
+    destination.sin6_addr = all_routers;
+    destination.sin6_scope_id = runtime->ifindex;
+    vector.iov_base = (void *)runtime->packet;
+    vector.iov_len = runtime->packet_length;
+    memset(&control, 0, sizeof(control));
+    memset(&message, 0, sizeof(message));
+    message.msg_name = &destination;
+    message.msg_namelen = sizeof(destination);
+    message.msg_iov = &vector;
+    message.msg_iovlen = 1u;
+    message.msg_control = control.bytes;
+    message.msg_controllen = sizeof(control.bytes);
+    control_message = CMSG_FIRSTHDR(&message);
+    if (control_message == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    control_message->cmsg_level = IPPROTO_IPV6;
+    control_message->cmsg_type = IPV6_PKTINFO;
+    control_message->cmsg_len = CMSG_LEN(sizeof(*packet_info));
+    packet_info = (struct in6_pktinfo *)CMSG_DATA(control_message);
+    memset(packet_info, 0, sizeof(*packet_info));
+    packet_info->ipi6_addr = runtime->source;
+    packet_info->ipi6_ifindex = runtime->ifindex;
+
+    /* Built Image160's pinned net/ipv6/raw.c
+     * f792d79c359210913f36838a84bb36b8067830096d37a8e2bbb29c454e7699ce
+     * initializes ICMPv6 raw sockets with checksum offset 2 and writes the
+     * IPv6 pseudo-header checksum before ip6_push_pending_frames.  Keep the
+     * user packet's checksum bytes zero and make exactly one nonblocking
+     * sendmsg call. */
+    {
+        int64_t now = monotonic_milliseconds();
+
+        if (now < runtime->pulse_ms || now > runtime->pulse_ms +
+                (int64_t)EXPOSE_QMI_IMS_LINK_LIVENESS_ACTION_DEADLINE_MS) {
+            errno = ETIMEDOUT;
+            return -2;
+        }
+    }
+    return (int)sendmsg(runtime->fd, &message, MSG_DONTWAIT | MSG_NOSIGNAL);
+}
+#endif
+
+static int report_ims_link_liveness_invalid(
+        struct qmi_client *nas_client,
+        struct expose_qmi_nas_auto_register_progress *nas_progress,
+        enum expose_qmi_ims_link_liveness_boundary boundary,
+        enum expose_qmi_ims_link_liveness_invalid_reason reason,
+        enum expose_qmi_ims_link_liveness_failed_check failed_check,
+        unsigned int status, unsigned int *liveness_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            action_state,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            *cellular_action_state) {
+    enum expose_qmi_ims_link_liveness_strategy strategy =
+        compiled_ims_link_liveness_strategy();
+    const char *strategy_name =
+        expose_qmi_ims_link_liveness_strategy_name(strategy);
+    const char *boundary_name =
+        expose_qmi_ims_link_liveness_boundary_name(boundary);
+    const char *reason_name =
+        expose_qmi_ims_link_liveness_invalid_reason_name(reason);
+    const char *failed_check_name =
+        expose_qmi_ims_link_liveness_failed_check_name(failed_check);
+    int slot = boundary == EXPOSE_QMI_IMS_LINK_LIVENESS_BOUNDARY_PREPARE ?
+        -1 : boundary == EXPOSE_QMI_IMS_LINK_LIVENESS_BOUNDARY_SLOT_IDLE ?
+        (int)EXPOSE_QMI_IMS_LINK_LIVENESS_NAS_SLOT : INT_MIN;
+
+    if (nas_progress == NULL || liveness_status == NULL ||
+            cellular_action_state == NULL || strategy_name == NULL ||
+            boundary_name == NULL || reason_name == NULL ||
+            failed_check_name == NULL || slot == INT_MIN ||
+            action_state != (boundary ==
+                    EXPOSE_QMI_IMS_LINK_LIVENESS_BOUNDARY_PREPARE ?
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_PREPARE :
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_SLOT4) ||
+            (status != EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID &&
+             status !=
+                EXPOSE_QMI_IMS_LINK_LIVENESS_PRETREATMENT_SEMANTIC_LOSS))
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_INFRASTRUCTURE_INVALID;
+    if (!expose_qmi_ims_link_liveness_nas_progress_is_exact(boundary,
+            nas_progress) ||
+            !expose_qmi_ims_link_liveness_invalid_tuple_is_exact(strategy,
+                boundary, reason, failed_check, status,
+                ims_link_liveness_runtime.action_origin_offset_ms,
+                &ims_link_liveness_runtime.progress)) {
+        close_ims_link_liveness_socket_quiet();
+        close_nas_auto_register_owner(nas_client, nas_progress);
+        *liveness_status =
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID;
+        *cellular_action_state = action_state;
+        return EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_INFRASTRUCTURE_INVALID;
+    }
+    close_ims_link_liveness_socket_quiet();
+    close_nas_auto_register_owner(nas_client, nas_progress);
+    *liveness_status = status;
+    *cellular_action_state = action_state;
+    printf("ims_link_liveness phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s liveness_status=%u nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=%u nas_drain_checkpoints=%u nas_next_transaction=%u ims_wds_next_transaction=%u imsa_next_transaction=%u first_connected_age_ms=110000 action_origin_offset_ms=%u action_deadline_ms=100 deadline_met=%u interface_ready=%u source_ready=%u socket_ready=%u packet_ready=%u entry_wds_drains=%u packet_reserved=%u packet_sent=%u send_successes=%u\n",
+        strategy_name, slot, boundary_name, reason_name, failed_check_name,
+        status,
+        nas_progress->nas_requests_sent, nas_progress->nas_responses,
+        nas_progress->nas_transactions_reserved,
+        nas_progress->nas_slots_completed,
+        nas_progress->nas_drain_checkpoints,
+        nas_progress->nas_next_transaction,
+        nas_progress->ims_wds_next_transaction,
+        nas_progress->imsa_next_transaction,
+        ims_link_liveness_runtime.action_origin_offset_ms,
+        ims_link_liveness_runtime.progress.deadline_met,
+        ims_link_liveness_runtime.progress.interface_ready,
+        ims_link_liveness_runtime.progress.source_ready,
+        ims_link_liveness_runtime.progress.socket_ready,
+        ims_link_liveness_runtime.progress.packet_ready,
+        ims_link_liveness_runtime.progress.entry_wds_drains,
+        ims_link_liveness_runtime.progress.packet_reserved,
+        ims_link_liveness_runtime.progress.packet_sent,
+        ims_link_liveness_runtime.progress.send_successes);
+    return status ==
+            EXPOSE_QMI_IMS_LINK_LIVENESS_PRETREATMENT_SEMANTIC_LOSS ?
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_PRETREATMENT_SEMANTIC_LOSS :
+        EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_INFRASTRUCTURE_INVALID;
+}
+#endif
 
 static enum expose_qmi_nas_auto_register_invalid_reason
 nas_auto_register_receive_invalid_reason(
@@ -9281,11 +9670,191 @@ static int send_and_receive_nas_auto_register_request(
     return 0;
 }
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+/* @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+ * — split only slot 4's idle wait around the immutable connected-age pulse. */
+static int run_ims_link_liveness_slot4_action(
+        struct qmi_client *nas_client,
+        struct expose_qmi_nas_auto_register_progress *nas_progress,
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation,
+        unsigned int *liveness_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            *cellular_action_state) {
+    const enum expose_qmi_ims_link_liveness_strategy strategy =
+        compiled_ims_link_liveness_strategy();
+    const char *strategy_name =
+        expose_qmi_ims_link_liveness_strategy_name(strategy);
+    struct in6_addr revalidated_source;
+    unsigned int revalidated_ifindex = 0u;
+    int64_t now;
+    int wds_drain;
+
+#define EXPOSE_IMS_LIVENESS_P_INVALID(reason_value, check_value, status_value) \
+    report_ims_link_liveness_invalid(nas_client, nas_progress, \
+        EXPOSE_QMI_IMS_LINK_LIVENESS_BOUNDARY_SLOT_IDLE, (reason_value), \
+        (check_value), (status_value), liveness_status, \
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_SLOT4, \
+        cellular_action_state)
+
+    if (strategy_name == NULL || nas_client == NULL || nas_progress == NULL ||
+            ims_wds_client == NULL || observation == NULL ||
+            liveness_status == NULL || cellular_action_state == NULL ||
+            ims_link_liveness_runtime.fd < 0 ||
+            !expose_qmi_ims_link_liveness_nas_progress_is_exact(
+                EXPOSE_QMI_IMS_LINK_LIVENESS_BOUNDARY_SLOT_IDLE,
+                nas_progress))
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_TERMINAL_PROGRESS,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    if (wait_until_nas_auto_register_deadline(
+            ims_link_liveness_runtime.pulse_ms) != 0)
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ACTION_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    now = monotonic_milliseconds();
+    if (now < ims_link_liveness_runtime.pulse_ms || now >
+            ims_link_liveness_runtime.pulse_ms +
+                (int64_t)EXPOSE_QMI_IMS_LINK_LIVENESS_ACTION_DEADLINE_MS)
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ACTION_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    if (ims_link_liveness_interface_ready(
+            ims_link_liveness_runtime.ifindex,
+            &revalidated_ifindex) != 0 || revalidated_ifindex !=
+                ims_link_liveness_runtime.ifindex)
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERFACE_NOT_READY,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_INTERFACE_REVALIDATE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    if (ims_link_liveness_source_ready(revalidated_ifindex,
+            &ims_link_liveness_runtime.source,
+            &revalidated_source) != 0)
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_SOURCE_NOT_READY,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_SOURCE_REVALIDATE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    wds_drain = qmi_drain_observed_indications_nowait(ims_wds_client,
+        observe_ims_wds_connected_indication, observation);
+    if (wds_drain != 0 || observation->failed) {
+        unsigned int semantic_loss = wds_drain == 0 &&
+            observation->malformed_seen == 0u;
+
+        (void)report_ims_wds_continuity_invalid(observation,
+            "nas-auto-register-liveness", 4, "slot-idle", wds_drain);
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            semantic_loss != 0u ?
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_WDS_CONTINUITY :
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_WDS_DRAIN,
+            semantic_loss != 0u ?
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ENTRY_WDS_CONTINUITY :
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ENTRY_WDS_DRAIN,
+            semantic_loss != 0u ?
+                EXPOSE_QMI_IMS_LINK_LIVENESS_PRETREATMENT_SEMANTIC_LOSS :
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    }
+    ims_link_liveness_runtime.progress.entry_wds_drains = 1u;
+    now = monotonic_milliseconds();
+    if (now < ims_link_liveness_runtime.pulse_ms || now >
+            ims_link_liveness_runtime.pulse_ms +
+                (int64_t)EXPOSE_QMI_IMS_LINK_LIVENESS_ACTION_DEADLINE_MS)
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ACTION_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    switch (strategy) {
+    case EXPOSE_QMI_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE:
+        if (expose_qmi_ims_link_liveness_strategy_sends(strategy) != 0 ||
+                !expose_qmi_ims_link_liveness_packet_is_exact(
+                    ims_link_liveness_runtime.packet,
+                    ims_link_liveness_runtime.packet_length))
+            return EXPOSE_IMS_LIVENESS_P_INVALID(
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERNAL_CONTRACT,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_PACKET_RESERVE,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+        ims_link_liveness_runtime.progress.packet_reserved = 1u;
+        break;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE
+    case EXPOSE_QMI_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE: {
+        int send_result = expose_qmi_ims_link_liveness_strategy_sends(
+                strategy) == 1 ?
+            expose_qmi_ims_link_liveness_send_exact_packet_once(
+                ims_link_liveness_runtime.packet,
+                ims_link_liveness_runtime.packet_length,
+                send_ims_link_liveness_router_solicitation,
+                &ims_link_liveness_runtime) : -1;
+
+        if (send_result == -2)
+            return EXPOSE_IMS_LIVENESS_P_INVALID(
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_DEADLINE,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ACTION_DEADLINE,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+        if (send_result != (int)EXPOSE_QMI_IMS_LINK_LIVENESS_PACKET_SIZE)
+            return EXPOSE_IMS_LIVENESS_P_INVALID(
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_SEND,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_PACKET_SEND,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+        ims_link_liveness_runtime.progress.packet_sent = 1u;
+        ims_link_liveness_runtime.progress.send_successes = 1u;
+        break;
+    }
+#endif
+    default:
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_TERMINAL_PROGRESS,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    }
+    now = monotonic_milliseconds();
+    if (now < ims_link_liveness_runtime.pulse_ms || now >
+            ims_link_liveness_runtime.pulse_ms +
+                (int64_t)EXPOSE_QMI_IMS_LINK_LIVENESS_ACTION_DEADLINE_MS)
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ACTION_DEADLINE,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    ims_link_liveness_runtime.progress.deadline_met = 1u;
+    {
+        int fd = ims_link_liveness_runtime.fd;
+
+        ims_link_liveness_runtime.fd = -1;
+        if (close(fd) != 0)
+            return EXPOSE_IMS_LIVENESS_P_INVALID(
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_SOCKET_CLOSE,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_SOCKET_CLOSE,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    }
+    if (!expose_qmi_ims_link_liveness_progress_is_exact(strategy,
+            &ims_link_liveness_runtime.progress))
+        return EXPOSE_IMS_LIVENESS_P_INVALID(
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_TERMINAL_PROGRESS,
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID);
+    *liveness_status = EXPOSE_QMI_IMS_LINK_LIVENESS_COMPLETE;
+    printf("ims_link_liveness phase=terminal strategy=%s slot=4 boundary=slot-idle result=complete liveness_status=0 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=17 nas_slots_completed=4 nas_drain_checkpoints=10 nas_next_transaction=23 ims_wds_next_transaction=8 imsa_next_transaction=3 first_connected_age_ms=110000 action_origin_offset_ms=%u action_deadline_ms=100 deadline_met=1 interface_ready=1 source_ready=1 socket_ready=1 packet_ready=1 entry_wds_drains=1 packet_reserved=%u packet_sent=%u send_successes=%u\n",
+        strategy_name, ims_link_liveness_runtime.action_origin_offset_ms,
+        ims_link_liveness_runtime.progress.packet_reserved,
+        ims_link_liveness_runtime.progress.packet_sent,
+        ims_link_liveness_runtime.progress.send_successes);
+#undef EXPOSE_IMS_LIVENESS_P_INVALID
+    return 0;
+}
+#endif
+
 static int run_nas_auto_register_package(
         struct qmi_client *imsa_client, struct qmi_client *ims_wds_client,
         struct expose_qmi_wds_connected_observation *observation,
         unsigned int *nas_serving_observation,
-        unsigned int *nas_legacy_registration_one) {
+        unsigned int *nas_legacy_registration_one
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+        , unsigned int *ims_link_liveness_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            *cellular_action_state
+#endif
+        ) {
     static const uint8_t secondary_subscription_tlv[] = {
         0x01u, 0x01u, 0x00u, 0x01u,
     };
@@ -9322,7 +9891,12 @@ static int run_nas_auto_register_package(
             imsa_client == NULL ||
             ims_wds_client == NULL || observation == NULL ||
             nas_serving_observation == NULL ||
-            nas_legacy_registration_one == NULL || imsa_client->fd < 0 ||
+            nas_legacy_registration_one == NULL ||
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+            ims_link_liveness_status == NULL ||
+            cellular_action_state == NULL ||
+#endif
+            imsa_client->fd < 0 ||
             ims_wds_client->fd < 0 || imsa_client->transaction !=
                 EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION ||
             ims_wds_client->transaction !=
@@ -9334,6 +9908,16 @@ static int run_nas_auto_register_package(
             EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_OPEN,
             EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_INTERNAL_CONTRACT,
             EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_INTERNAL_CONTRACT, &progress);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+    if (ims_link_liveness_runtime.fd >= 0)
+        return report_nas_auto_register_invalid(&client, strategy, -1,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_OPEN,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_INTERNAL_CONTRACT, &progress);
+    memset(&ims_link_liveness_runtime, 0,
+        sizeof(ims_link_liveness_runtime));
+    ims_link_liveness_runtime.fd = -1;
+#endif
     if (client_open(&client, 3u) != 0)
         return report_nas_auto_register_invalid(&client, strategy, -1,
             EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_PREFIX_OPEN,
@@ -9469,6 +10053,44 @@ static int run_nas_auto_register_package(
             EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_ORIGIN_CLOCK, &progress);
     printf("nas_auto_register phase=entry strategy=%s slots=7 slot_ms=9000 request_window_ms=900 rx_cutoff_ms=1000 tail_cutoff_ms=63000 horizon_ms=111000 nas_receive_cap=64 ims_wds_drains=1 imsa_drain_checkpoints=1 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=0 nas_indications_consumed=%u nas_next_transaction=6 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
         strategy_name, progress.nas_indications_consumed);
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+    {
+        enum expose_qmi_ims_link_liveness_invalid_reason liveness_reason =
+            EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_INTERNAL_CONTRACT;
+        enum expose_qmi_ims_link_liveness_failed_check liveness_check =
+            EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_INTERNAL_CONTRACT;
+
+#define EXPOSE_IMS_LIVENESS_PREP_INVALID(reason_value, check_value) \
+    report_ims_link_liveness_invalid(&client, &progress, \
+        EXPOSE_QMI_IMS_LINK_LIVENESS_BOUNDARY_PREPARE, (reason_value), \
+        (check_value), \
+        EXPOSE_QMI_IMS_LINK_LIVENESS_INFRASTRUCTURE_INVALID, \
+        ims_link_liveness_status, \
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_LIVENESS_PREPARE, \
+        cellular_action_state)
+
+        if (observation->first_connected_ms_present != 1u ||
+                observation->first_connected_ms < 0 ||
+                observation->seen != 1u || observation->failed ||
+                observation->current_connected != 1u ||
+                expose_qmi_ims_link_liveness_action_origin_offset(
+                    observation->first_connected_ms, origin_ms,
+                    &ims_link_liveness_runtime.action_origin_offset_ms) != 0)
+            return EXPOSE_IMS_LIVENESS_PREP_INVALID(
+                EXPOSE_QMI_IMS_LINK_LIVENESS_INVALID_CLOCK,
+                EXPOSE_QMI_IMS_LINK_LIVENESS_CHECK_ACTION_ORIGIN);
+        ims_link_liveness_runtime.pulse_ms =
+            observation->first_connected_ms +
+            (int64_t)EXPOSE_QMI_IMS_LINK_LIVENESS_FIRST_CONNECTED_AGE_MS;
+        if (prepare_ims_link_liveness_socket(
+                &ims_link_liveness_runtime, &liveness_reason,
+                &liveness_check) != 0)
+            return EXPOSE_IMS_LIVENESS_PREP_INVALID(liveness_reason,
+                liveness_check);
+#undef EXPOSE_IMS_LIVENESS_PREP_INVALID
+    }
+#endif
 
     /* Each slot has one shared response window and one receive-only boundary
      * closure.  V23 reserves transaction 6 in both arms, then either sends and
@@ -9636,6 +10258,17 @@ static int run_nas_auto_register_package(
                 nas_auto_register_receive_invalid_reason(receive_result),
                 EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_RX_CUTOFF_RX, &progress);
         progress.nas_drain_checkpoints++;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+        /* @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+         * — act after the existing slot-4 RX cutoff, then resume its deadline. */
+        if (slot == EXPOSE_QMI_IMS_LINK_LIVENESS_NAS_SLOT) {
+            int liveness_result = run_ims_link_liveness_slot4_action(
+                &client, &progress, ims_wds_client, observation,
+                ims_link_liveness_status, cellular_action_state);
+
+            if (liveness_result != 0) return liveness_result;
+        }
+#endif
         if (wait_until_nas_auto_register_deadline(slot_end_ms) != 0)
             return report_nas_auto_register_invalid(&client, strategy,
                 (int)slot, EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_END,
@@ -11211,6 +11844,13 @@ int main(void) {
         EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED;
     int nas_readiness_status =
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+    unsigned int ims_link_liveness_status =
+        EXPOSE_QMI_IMS_LINK_LIVENESS_NOT_ATTEMPTED;
+    enum expose_qmi_nas_auto_register_cellular_done_action_state
+        ims_link_liveness_cellular_action_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX;
+#endif
     unsigned int nas_registration_ready = 0u;
     unsigned int nas_voice_ready_wwan = 0u;
     struct expose_qmi_nas_auto_register_cellular_done_projection
@@ -11537,7 +12177,12 @@ int main(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
         (nas_action_status = run_nas_auto_register_package(&imsa_secondary,
             &ims_wds_client, &ims_wds_connected,
-            &nas_serving_observation, &nas_legacy_registration_one))
+            &nas_serving_observation, &nas_legacy_registration_one
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+            , &ims_link_liveness_status,
+            &ims_link_liveness_cellular_action_state
+#endif
+            ))
 #else
         query_nas(&nas_serving_observation,
             &nas_legacy_registration_one)
@@ -11558,6 +12203,17 @@ int main(void) {
      * — an earlier causal no-action gate wins over any later teardown failure.
      */
     cellular_done_projection_present =
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+        expose_qmi_nas_auto_register_cellular_done_liveness_invalid(
+            dms, imsa_pre_window_status, wds, nas_action_status,
+            (int)ims_link_liveness_status,
+            ims_link_liveness_cellular_action_state,
+            nas_continuity_status, nas_readiness_status,
+            nas_serving_observation, nas_legacy_registration_one,
+            &cellular_done_projection);
+    if (cellular_done_projection_present == 0u)
+        cellular_done_projection_present =
+#endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER
         expose_qmi_nas_auto_register_cellular_done_no_action_with_entry_blocker(
             dms, imsa_pre_window_status, wds, nas_action_status,
@@ -11597,6 +12253,15 @@ int main(void) {
         imsa_pre_window_status ==
             EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE &&
         dfs_socket_prepare == 1 && dfs_sockets == 1 &&
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+        /* A failed or unattempted late-liveness treatment is itself a failed
+         * voice prerequisite.  This makes the intervening gate record agree
+         * with the terminal liveness projection before teardown begins.
+         * @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator
+         * — no liveness failure may remain dial-eligible. */
+        expose_qmi_ims_link_liveness_voice_gate_complete(
+            nas_action_status, ims_link_liveness_status) &&
+#endif
 #else
         imsa_pre_sockets == 0 &&
         dfs_socket_prepare == 0 && dfs_sockets == 0 &&
@@ -11861,6 +12526,18 @@ int main(void) {
     if (cellular_done_projection_present != 0u)
         report_nas_auto_register_cellular_done_invalid(
             &cellular_done_projection);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE
+    printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_action_status=%d ims_link_liveness_status=%u nas_continuity_status=%d nas_readiness_status=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
+        pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync,
+        voice_global_init, voice_primary_init, voice_secondary_init,
+        nas_primary_init, nas_secondary_init, wds_primary_init,
+        wds_secondary_init, dsd_primary_init, dsd_secondary_init,
+        uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
+        syshealth, dms, nas_action_status, ims_link_liveness_status,
+        nas_continuity_status, nas_readiness_status,
+        nas_serving_observation, nas_legacy_registration_one, wds, ui_config,
+        ui_proof);
+#else
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_action_status=%d nas_continuity_status=%d nas_readiness_status=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync,
         voice_global_init, voice_primary_init, voice_secondary_init,
@@ -11870,6 +12547,7 @@ int main(void) {
         syshealth, dms, nas_action_status, nas_continuity_status,
         nas_readiness_status, nas_serving_observation,
         nas_legacy_registration_one, wds, ui_config, ui_proof);
+#endif
 #else
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync, voice_global_init,
