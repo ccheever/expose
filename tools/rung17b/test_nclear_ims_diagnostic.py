@@ -23,9 +23,15 @@ from tools.rung17b.test_reduce_nclear_native_ims import (
     v19_action_invalid_marker,
     v19_action_invalid_stream,
     v19_continuity_invalid_stream,
+    v19_no_action_stream,
     v19_readiness_invalid_marker,
     v19_readiness_invalid_stream,
+    v19_replace_done_fields,
     v19_stream,
+    v22_cellular_done_invalid_marker,
+    v22_insert_cellular_done_marker,
+    v22_replace_marker_field,
+    v22_terminal_cellular_fixed_stream,
 )
 
 
@@ -44,7 +50,7 @@ PAYLOAD = (
 EXPERIMENT = (
     "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
 )
-HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v5"
+HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v7"
 STRATEGIES = (
     "send-nas-auto-register-once",
     "omit-nas-auto-register",
@@ -73,6 +79,14 @@ READINESS_INVALID_FIELDS = (
     "readiness_status", "slots_completed", "registration_requests",
     "voice_requests", "response_successes", "registration_ready",
     "voice_ready_wwan", "imsa_next_transaction",
+)
+CELLULAR_DONE_INVALID_FIELDS = (
+    "strategy", "failed_gate", "action_state", "action_slots_completed",
+    "continuity_state", "continuity_result", "readiness_slots_completed",
+    "dms_success", "imsa_pre_window_status", "post_general_wds_success",
+    "nas_action_status", "nas_continuity_status", "nas_readiness_status",
+    "nas_serving_observation", "nas_legacy_registration_one",
+    "expected_nas_legacy_registration_one", "cellular_fixed_failure",
 )
 PRE_INVALID_FIELDS = (
     "strategy", "slot", "boundary", "reason", "failed_check",
@@ -109,6 +123,29 @@ def action_invalid_overrides(**changes: object) -> dict[str, str]:
         "imsa_drain_checkpoints": 0,
         "ims_wds_next_transaction": 8,
         "imsa_next_transaction": 3,
+    }
+    values.update(changes)
+    return {name: str(value) for name, value in values.items()}
+
+
+def cellular_done_invalid_overrides(**changes: object) -> dict[str, str]:
+    values: dict[str, object] = {
+        "failed_gate": "dms",
+        "action_state": "before-prefix",
+        "action_slots_completed": 0,
+        "continuity_state": "before-entry",
+        "continuity_result": "absent",
+        "readiness_slots_completed": 0,
+        "dms_success": 0,
+        "imsa_pre_window_status": 3,
+        "post_general_wds_success": 0,
+        "nas_action_status": 3,
+        "nas_continuity_status": 4,
+        "nas_readiness_status": 2,
+        "nas_serving_observation": 1,
+        "nas_legacy_registration_one": 0,
+        "expected_nas_legacy_registration_one": 0,
+        "cellular_fixed_failure": "none",
     }
     values.update(changes)
     return {name: str(value) for name, value in values.items()}
@@ -274,8 +311,12 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     stderr=subprocess.PIPE,
                 )
                 self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(
+            hashlib.sha256(BUILDER.read_bytes()).hexdigest(),
+            "0b59a5de991e3c4c7168e77ecf746e3dabfa62883968358cc4a81e69afdc05fd",
+        )
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v20",
+            "nclear-rung17b-ims-diagnostic-admission-v22",
             EXPERIMENT,
             HOST_CONTRACT,
             "EXPECTED_NAS_STRATEGY",
@@ -286,9 +327,68 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             self.assertIn(token, self.runner + ADMISSION.read_text())
         self.assertNotIn("EXPECTED_PRE_STRATEGY", self.runner)
         self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v3", self.runner)
+        self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v5", self.runner)
         self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v4", self.runner)
+        self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v6", self.runner)
         self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v19", self.runner)
+        self.assertNotIn("nclear-rung17b-ims-diagnostic-admission-v21", self.runner)
         self.assertEqual(reducer.HOST_REDUCTION_CONTRACT, HOST_CONTRACT)
+        self.assertEqual(
+            admission.HOST_REDUCTION["cellular_done_invalid_projection"],
+            "producer-marker-joined-closed-first-gate-no-raw-v1",
+        )
+        self.assertNotIn("cellular_done_invalid_projection", admission.COMMON_SAFETY)
+        self.assertNotIn("cellular_done_invalid_projection", self.builder)
+        self.assertIn(
+            '"cellular_done_invalid_projection":\n'
+            '                "producer-marker-joined-closed-first-gate-no-raw-v1"',
+            self.runner,
+        )
+        marker_facts = {
+            "nas_action_terminal_failure_projection":
+                "closed-first-gate-no-raw-v1",
+            "nas_action_terminal_failure_causal_behavior_delta": 0,
+            "nas_action_terminal_failure_report_line_delta": 1,
+            "nas_action_terminal_failure_success_report_line_delta": 0,
+            "nas_action_terminal_failure_qmi_wire_delta": 0,
+            "nas_action_terminal_failure_marker_family":
+                "nas-auto-register-cellular-done-invalid-v1",
+            "nas_action_terminal_failure_field_order":
+                "cellular-done-invalid-17-field-order-v1",
+            "nas_action_terminal_failure_field_count": 17,
+            "nas_action_terminal_failure_emission_cardinality":
+                "exactly-one-on-projected-failure-otherwise-zero",
+        }
+        for key, value in marker_facts.items():
+            with self.subTest(marker_fact=key):
+                self.assertEqual(admission.COMMON_SAFETY[key], value)
+                emitted = f"{key}={value}"
+                self.assertIn(f'echo "{emitted}"', self.builder)
+                self.assertIn(f'"{key}=', self.runner)
+        self.assertEqual(
+            reducer.V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+            b"nas_auto_register_cellular_done phase=invalid ",
+        )
+        self.assertEqual(
+            reducer.V22_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            marker_facts["nas_action_terminal_failure_marker_family"],
+        )
+        self.assertEqual(
+            reducer.V22_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            marker_facts["nas_action_terminal_failure_field_order"],
+        )
+        self.assertEqual(
+            reducer.V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            marker_facts["nas_action_terminal_failure_field_count"],
+        )
+        self.assertEqual(
+            reducer.V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            len(reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES),
+        )
+        self.assertEqual(
+            reducer.V22_CELLULAR_DONE_INVALID_CARDINALITY,
+            marker_facts["nas_action_terminal_failure_emission_cardinality"],
+        )
         for key, value in (
             ("payload_done_public_physical_lines", 81),
             ("payload_done_private_v18_physical_lines", 80),
@@ -379,6 +479,14 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_HORIZON_MS 111000u",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP 64u",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RECEIVE_CAP 64u",
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER \\",
+            '"nas_auto_register_cellular_done phase=invalid"',
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY \\",
+            '"nas-auto-register-cellular-done-invalid-v1"',
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \\",
+            '"cellular-done-invalid-17-field-order-v1"',
+            "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_CARDINALITY \\",
+            '"exactly-one-on-projected-failure-otherwise-zero"',
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_TREATMENT_TRANSACTION 6u",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_COMMON_TAIL_FIRST_TRANSACTION 7u",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_FINAL_TRANSACTION 31u",
@@ -397,6 +505,9 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             "nas_auto_register_continuity phase=terminal",
             "continuity_status=%u",
             "nas_action_status=%d nas_continuity_status=%d nas_readiness_status=%d",
+            "EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER",
+            "expose_qmi_nas_auto_register_cellular_done_no_action",
+            "expose_qmi_nas_auto_register_cellular_done_syshealth",
         ):
             self.assertIn(literal, self.producer)
         self.assertRegex(
@@ -407,6 +518,63 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 r"client\.transaction\+\+;",
                 re.DOTALL,
             ),
+        )
+        snapshot = self.producer.index(
+            "cellular_done_projection_present =\n"
+            "        expose_qmi_nas_auto_register_cellular_done_no_action"
+        )
+        teardown = self.producer.index(
+            "if (retained_wds_client.fd >= 0)", snapshot
+        )
+        syshealth_stop = self.producer.index(
+            "syshealth = stop_syshealth_server(syshealth_pid);", teardown
+        )
+        saved_precedence = self.producer.index(
+            "if (cellular_done_projection_present == 0u &&", syshealth_stop
+        )
+        report = self.producer.index(
+            "report_nas_auto_register_cellular_done_invalid(\n"
+            "            &cellular_done_projection);",
+            saved_precedence,
+        )
+        cellular_done = self.producer.index(
+            'printf("qmi_cellular_done ', report
+        )
+        call_done = self.producer.index('printf("qmi_call_done ', cellular_done)
+        self.assertLess(
+            snapshot,
+            teardown,
+        )
+        self.assertLess(teardown, syshealth_stop)
+        self.assertLess(syshealth_stop, saved_precedence)
+        self.assertLess(saved_precedence, report)
+        self.assertLess(report, cellular_done)
+        self.assertLess(cellular_done, call_done)
+        self.assertIn(
+            "if (cellular_done_projection_present != 0u)\n"
+            "        report_nas_auto_register_cellular_done_invalid(\n"
+            "            &cellular_done_projection);\n"
+            "    printf(\"qmi_cellular_done ",
+            self.producer,
+        )
+        self.assertEqual(
+            len(re.findall(
+                r"report_nas_auto_register_cellular_done_invalid\(\n"
+                r"\s*&cellular_done_projection\);",
+                self.producer,
+            )),
+            1,
+        )
+        marker_format = re.search(
+            r"printf\(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER\n"
+            r'\s+" (?P<fields>[^"\\]*(?:\\.[^"\\]*)*)\\n",',
+            self.producer,
+        )
+        self.assertIsNotNone(marker_format)
+        assert marker_format is not None
+        self.assertEqual(
+            tuple(re.findall(r"([a-z_]+)=%[su]", marker_format.group("fields"))),
+            CELLULAR_DONE_INVALID_FIELDS,
         )
 
     def test_payload_is_fixed_v19_no_dial_recipe(self) -> None:
@@ -1139,12 +1307,127 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     v19_continuity_invalid_stream(strategy, "final-entry", 0),
                 ),
                 ("readiness", readiness),
+                (
+                    "cellular-dms",
+                    v19_no_action_stream(
+                        strategy, dms=1, pre_status=3, wds=1
+                    ),
+                ),
+                (
+                    "cellular-pre-window",
+                    v19_no_action_stream(
+                        strategy, dms=0, pre_status=3, wds=1
+                    ),
+                ),
+                (
+                    "cellular-post-general-wds",
+                    v19_no_action_stream(
+                        strategy, dms=0, pre_status=0, wds=1
+                    ),
+                ),
+                (
+                    "cellular-fixed",
+                    v22_terminal_cellular_fixed_stream(
+                        strategy,
+                        result="survived",
+                        boundary="final-cutoff",
+                        slot=16,
+                    ),
+                ),
             )
             for label, source in sources:
                 with self.subTest(strategy=strategy, label=label):
                     status = self.reducer_failure(source, strategy)
                     self.assertEqual(self.classify_status(status), "closed")
                     self.assertTrue(self.failure_receipt_classifies(status))
+
+    def test_v22_producer_marker_join_cardinality_and_precedence(self) -> None:
+        def joined(lines: list[bytes]) -> bytes:
+            return b"\n".join(lines) + b"\n"
+
+        def error_code(source: bytes, strategy: str) -> tuple[str, bytes]:
+            status = self.reducer_failure(source, strategy)
+            match = re.search(rb"(?:^| )code=([^ \n]+)", status)
+            self.assertIsNotNone(match, status)
+            assert match is not None
+            return match.group(1).decode("ascii"), status
+
+        for strategy in STRATEGIES:
+            valid = v19_no_action_stream(
+                strategy, dms=1, pre_status=3, wds=1
+            )
+            lines = valid.splitlines()
+            marker_indexes = [
+                index for index, line in enumerate(lines)
+                if line.startswith(reducer.V22_CELLULAR_DONE_INVALID_MARKER_PREFIX)
+            ]
+            self.assertEqual(len(marker_indexes), 1)
+            marker_index = marker_indexes[0]
+            self.assertTrue(lines[marker_index + 1].startswith(b"qmi_cellular_done "))
+            self.assertTrue(lines[marker_index + 2].startswith(b"qmi_call_done "))
+            with self.subTest(strategy=strategy, case="joined"):
+                code, status = error_code(valid, strategy)
+                self.assertEqual(code, "cellular_done_invalid")
+                self.assertEqual(self.classify_status(status), "closed")
+                self.assertTrue(self.failure_receipt_classifies(status))
+
+            marker = lines[marker_index]
+            without_marker = joined(lines[:marker_index] + lines[marker_index + 1:])
+            duplicate = joined(
+                lines[:marker_index] + [marker, marker] + lines[marker_index + 1:]
+            )
+            moved_lines = lines[:marker_index] + lines[marker_index + 1:]
+            moved_cellular = next(
+                index for index, line in enumerate(moved_lines)
+                if line.startswith(b"qmi_cellular_done ")
+            )
+            moved_lines.insert(moved_cellular - 1, marker)
+            misordered = joined(moved_lines)
+            wrong_strategy = v22_replace_marker_field(
+                valid,
+                "strategy",
+                STRATEGIES[1] if strategy == STRATEGIES[0] else STRATEGIES[0],
+            )
+            mismatched = v22_replace_marker_field(valid, "dms_success", "1")
+            noncanonical = v22_replace_marker_field(
+                valid, "action_slots_completed", "00"
+            )
+            reordered_lines = list(lines)
+            tokens = reordered_lines[marker_index].split(b" ")
+            tokens[3], tokens[4] = tokens[4], tokens[3]
+            reordered_lines[marker_index] = b" ".join(tokens)
+            malformed_order = joined(reordered_lines)
+            success_with_marker = v22_insert_cellular_done_marker(
+                v19_stream(strategy),
+                v22_cellular_done_invalid_marker(strategy, "dms"),
+            )
+            for label, source, expected in (
+                ("missing", without_marker, "nas_auto_register_order"),
+                ("duplicate", duplicate, "nas_auto_register_order"),
+                ("misordered", misordered, "nas_auto_register_order"),
+                ("wrong-strategy", wrong_strategy, "nas_auto_register_order"),
+                ("value-mismatch", mismatched, "nas_auto_register_order"),
+                ("marker-on-success", success_with_marker,
+                 "nas_auto_register_order"),
+                ("noncanonical", noncanonical, "nas_auto_register_shape"),
+                ("field-order", malformed_order, "nas_auto_register_shape"),
+            ):
+                with self.subTest(strategy=strategy, case=label):
+                    code, status = error_code(source, strategy)
+                    self.assertEqual(code, expected)
+                    self.assertEqual(self.classify_status(status), "closed")
+                    self.assertTrue(self.failure_receipt_classifies(status))
+
+            late_syshealth = v19_replace_done_fields(
+                valid, cellular={"syshealth": 1}
+            )
+            with self.subTest(strategy=strategy, case="saved-no-action-wins"):
+                code, status = error_code(late_syshealth, strategy)
+                self.assertEqual(code, "cellular_done_invalid")
+                self.assertIn(b" failed_gate=dms ", status)
+                self.assertIn(b" cellular_fixed_failure=none\n", status)
+                self.assertEqual(self.classify_status(status), "closed")
+                self.assertTrue(self.failure_receipt_classifies(status))
 
     def test_runner_code_only_allowlist_is_emitter_backed_and_structured_is_bare_rejected(self) -> None:
         body = embedded_python(self.runner, "classify_reducer_status")
@@ -1161,10 +1444,14 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
             code.value for code in reducer.ErrorCode
         } - structured - code_only
         self.assertEqual(len(code_only), 17)
-        self.assertEqual(len(structured), 4)
+        self.assertEqual(len(structured), 5)
         self.assertEqual(namespace["CODE_ONLY_REDUCER_CODES"], code_only)
         self.assertEqual(namespace["STRUCTURED_REDUCER_CODES"], structured)
         self.assertEqual(namespace["REDUCER_CODES"], code_only | structured)
+        self.assertEqual(
+            namespace["V19_DETAIL_FIELDS"]["cellular_done_invalid"],
+            reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+        )
         receipt_body = embedded_python(self.runner, "persist_failure_receipt")
         receipt_declarations = receipt_body[:receipt_body.index("\ndef fail():")]
         receipt_namespace: dict[str, object] = {}
@@ -1174,6 +1461,10 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
         )
         self.assertEqual(
             receipt_namespace["STRUCTURED_REDUCER_CODES"], structured
+        )
+        self.assertEqual(
+            receipt_namespace["V19_DETAIL_FIELDS"]["cellular_done_invalid"],
+            reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
 
         source = REDUCER.read_text(encoding="utf-8")
@@ -1204,6 +1495,266 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 bare = self.status_record(code, (), "0")
                 self.assertEqual(self.classify_status(bare), "invalid")
                 self.assertFalse(self.failure_receipt_classifies(bare))
+
+    def test_cellular_done_invalid_is_exact_and_reachable_in_both_runner_classifiers(self) -> None:
+        classify_body = embedded_python(self.runner, "classify_reducer_status")
+        receipt_body = embedded_python(self.runner, "persist_failure_receipt")
+        helper_start = "def v19_cellular_done_invalid_detail_reachable(values):"
+        helper_end = "\ndef closed_reducer_status"
+        self.assertEqual(
+            classify_body[
+                classify_body.index(helper_start):classify_body.index(helper_end)
+            ],
+            receipt_body[
+                receipt_body.index(helper_start):receipt_body.index(helper_end)
+            ],
+        )
+        self.assertEqual(
+            CELLULAR_DONE_INVALID_FIELDS,
+            reducer.V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+        )
+
+        def assert_pair(overrides: dict[str, str], accepted: bool) -> None:
+            record = self.status_record(
+                "cellular_done_invalid",
+                CELLULAR_DONE_INVALID_FIELDS,
+                STRATEGIES[0],
+                overrides,
+            )
+            self.assertEqual(
+                self.classify_status(record), "closed" if accepted else "invalid"
+            )
+            self.assertEqual(self.failure_receipt_classifies(record), accepted)
+
+        gate_cases = {
+            "dms": {},
+            "pre-window": {
+                "dms_success": 1,
+            },
+            "post-general-wds": {
+                "dms_success": 1, "imsa_pre_window_status": 0,
+            },
+            "cellular-fixed": {
+                "action_state": "cutoff", "action_slots_completed": 7,
+                "continuity_state": "terminal",
+                "continuity_result": "survived",
+                "readiness_slots_completed": 2,
+                "dms_success": 1, "imsa_pre_window_status": 0,
+                "post_general_wds_success": 1, "nas_action_status": 0,
+                "nas_continuity_status": 0, "nas_readiness_status": 0,
+                "nas_serving_observation": 0,
+                "cellular_fixed_failure": "syshealth",
+            },
+        }
+        self.assertEqual(
+            set(gate_cases), set(reducer.V19_CELLULAR_DONE_INVALID_FAILED_GATES)
+        )
+        for gate, changes in gate_cases.items():
+            for strategy in STRATEGIES:
+                with self.subTest(valid_gate=gate, strategy=strategy):
+                    values = cellular_done_invalid_overrides(
+                        strategy=strategy, failed_gate=gate, **changes
+                    )
+                    assert_pair(values, True)
+                    values["failed_gate"] = (
+                        "dms" if gate != "dms" else "pre-window"
+                    )
+                    assert_pair(values, False)
+
+        progress_cases = (
+            {"continuity_result": "survived", "nas_continuity_status": 0,
+             "readiness_slots_completed": 2, "nas_readiness_status": 0},
+            {"continuity_result": "target-disconnected",
+             "nas_continuity_status": 2, "readiness_slots_completed": 0,
+             "nas_readiness_status": 2},
+            {"continuity_result": "non-target", "nas_continuity_status": 3,
+             "readiness_slots_completed": 0, "nas_readiness_status": 2,
+             "nas_legacy_registration_one": 1,
+             "expected_nas_legacy_registration_one": 1},
+        )
+        for index, changes in enumerate(progress_cases):
+            with self.subTest(valid_progress=index):
+                assert_pair(
+                    cellular_done_invalid_overrides(
+                        failed_gate="cellular-fixed",
+                        action_state="cutoff", action_slots_completed=7,
+                        continuity_state="terminal", dms_success=1,
+                        imsa_pre_window_status=0,
+                        post_general_wds_success=1, nas_action_status=0,
+                        nas_serving_observation=0,
+                        cellular_fixed_failure="syshealth", **changes,
+                    ),
+                    True,
+                )
+
+        invalid_progress = (
+            {"action_state": "cutoff", "action_slots_completed": 7,
+             "continuity_state": "terminal", "continuity_result": "survived",
+             "readiness_slots_completed": 2},
+            {"action_state": "prefix"},
+            {"action_slots_completed": 1},
+            {"continuity_state": "active"},
+            {"continuity_result": "survived"},
+            {"readiness_slots_completed": 1},
+            {"nas_action_status": 0},
+            {"nas_continuity_status": 0},
+            {"nas_readiness_status": 0},
+            {"nas_serving_observation": 0},
+            {"nas_legacy_registration_one": 1},
+            {"expected_nas_legacy_registration_one": 1},
+            {"dms_success": 1},
+            {"imsa_pre_window_status": 0},
+            {"post_general_wds_success": 1},
+        )
+        for index, changes in enumerate(invalid_progress):
+            with self.subTest(invalid_progress=index):
+                assert_pair(cellular_done_invalid_overrides(**changes), False)
+
+        terminal_base = cellular_done_invalid_overrides(
+            failed_gate="cellular-fixed", action_state="cutoff",
+            action_slots_completed=7, continuity_state="terminal",
+            continuity_result="survived", readiness_slots_completed=2,
+            dms_success=1, imsa_pre_window_status=0,
+            post_general_wds_success=1, nas_action_status=0,
+            nas_continuity_status=0, nas_readiness_status=0,
+            nas_serving_observation=0,
+            cellular_fixed_failure="syshealth",
+        )
+        terminal_mutations = {
+            "partial-action": {"action_state": "active"},
+            "short-action": {"action_slots_completed": "6"},
+            "active-continuity": {"continuity_state": "active"},
+            "absent-result": {"continuity_result": "absent"},
+            "bad-dms": {"dms_success": "0"},
+            "bad-pre": {"imsa_pre_window_status": "3"},
+            "bad-wds": {"post_general_wds_success": "0"},
+            "bad-action-status": {"nas_action_status": "1"},
+            "survival-continuity": {"nas_continuity_status": "2"},
+            "survival-readiness-slots": {"readiness_slots_completed": "1"},
+            "survival-readiness-status": {"nas_readiness_status": "2"},
+            "serving": {"nas_serving_observation": "1"},
+            "legacy-join": {"nas_legacy_registration_one": "1"},
+            "unknown-expected-legacy": {
+                "expected_nas_legacy_registration_one": "2"
+            },
+        }
+        for label, changes in terminal_mutations.items():
+            with self.subTest(terminal_mutation=label):
+                assert_pair({**terminal_base, **changes}, False)
+
+        invalid_domains = {
+            "strategy": "wrong-arm",
+            "failed_gate": "raw-qmi",
+            "action_state": "done",
+            "action_slots_completed": 8,
+            "continuity_state": "done",
+            "continuity_result": "infrastructure-invalid",
+            "readiness_slots_completed": 3,
+            "dms_success": 2,
+            "imsa_pre_window_status": 4,
+            "post_general_wds_success": -1,
+            "nas_action_status": 4,
+            "nas_continuity_status": 5,
+            "nas_readiness_status": 3,
+            "nas_serving_observation": 2,
+            "nas_legacy_registration_one": 2,
+            "expected_nas_legacy_registration_one": -1,
+            "cellular_fixed_failure": "raw-field",
+        }
+        for field, value in invalid_domains.items():
+            with self.subTest(invalid_field=field):
+                assert_pair(
+                    cellular_done_invalid_overrides(**{field: value}), False
+                )
+        for field in (
+            "action_slots_completed", "readiness_slots_completed",
+            "dms_success", "imsa_pre_window_status",
+            "post_general_wds_success", "nas_action_status",
+            "nas_continuity_status", "nas_readiness_status",
+            "nas_serving_observation", "nas_legacy_registration_one",
+            "expected_nas_legacy_registration_one",
+        ):
+            with self.subTest(noncanonical_integer=field):
+                assert_pair(
+                    cellular_done_invalid_overrides(**{field: "00"}), False
+                )
+
+        for failed_gate in (
+            "action-status", "continuity-status", "readiness-status",
+            "serving-observation", "legacy-join",
+        ):
+            with self.subTest(unreachable_failed_gate=failed_gate):
+                assert_pair(
+                    cellular_done_invalid_overrides(failed_gate=failed_gate),
+                    False,
+                )
+        for field in (
+            "imsa_pre_window_status", "nas_action_status",
+            "nas_continuity_status", "nas_readiness_status",
+            "nas_serving_observation", "nas_legacy_registration_one",
+        ):
+            with self.subTest(sentinel_rejected=field):
+                assert_pair(
+                    cellular_done_invalid_overrides(**{field: -1}), False
+                )
+
+        fixed_failures = tuple(
+            reducer.V19_CELLULAR_DONE_INVALID_FIXED_FAILURES
+        )
+        self.assertEqual(set(fixed_failures), {"none", "syshealth"})
+        for gate, prefix in (
+            ("dms", {}),
+            ("pre-window", {"dms_success": 1}),
+            (
+                "post-general-wds",
+                {"dms_success": 1, "imsa_pre_window_status": 0},
+            ),
+        ):
+            for fixed_failure in fixed_failures:
+                with self.subTest(
+                    early_gate=gate, fixed_failure=fixed_failure
+                ):
+                    assert_pair(
+                        cellular_done_invalid_overrides(
+                            failed_gate=gate,
+                            cellular_fixed_failure=fixed_failure,
+                            **prefix,
+                        ),
+                        fixed_failure == "none",
+                    )
+        for fixed_failure in set(fixed_failures) - {"syshealth"}:
+            with self.subTest(terminal_fixed_rejected=fixed_failure):
+                assert_pair(
+                    cellular_done_invalid_overrides(
+                        failed_gate="cellular-fixed", action_state="cutoff",
+                        action_slots_completed=7, continuity_state="terminal",
+                        continuity_result="survived",
+                        readiness_slots_completed=2, dms_success=1,
+                        imsa_pre_window_status=0,
+                        post_general_wds_success=1, nas_action_status=0,
+                        nas_continuity_status=0, nas_readiness_status=0,
+                        nas_serving_observation=0,
+                        cellular_fixed_failure=fixed_failure,
+                    ),
+                    False,
+                )
+
+        reordered = list(CELLULAR_DONE_INVALID_FIELDS)
+        reordered[1], reordered[2] = reordered[2], reordered[1]
+        record = self.status_record(
+            "cellular_done_invalid", tuple(reordered), STRATEGIES[0],
+            cellular_done_invalid_overrides(),
+        )
+        self.assertEqual(self.classify_status(record), "invalid")
+        self.assertFalse(self.failure_receipt_classifies(record))
+        extra = self.status_record(
+            "cellular_done_invalid",
+            CELLULAR_DONE_INVALID_FIELDS + ("raw_qmi",),
+            STRATEGIES[0],
+            cellular_done_invalid_overrides(raw_qmi="secret"),
+        )
+        self.assertEqual(self.classify_status(extra), "invalid")
+        self.assertFalse(self.failure_receipt_classifies(extra))
 
     def test_failure_receipt_v6_is_private_restoration_proved_and_nas_bound(self) -> None:
         body = embedded_python(self.runner, "persist_failure_receipt")
@@ -1364,9 +1915,35 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
     def test_runner_rejects_old_or_mutated_payload_normalization_contract(self) -> None:
         mutations = (
             (
+                "admission-v21",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v21"
+                ),
+            ),
+            (
+                "admission-v20",
+                lambda document: document.__setitem__(
+                    "schema", "nclear-rung17b-ims-diagnostic-admission-v20"
+                ),
+            ),
+            (
                 "admission-v19",
                 lambda document: document.__setitem__(
                     "schema", "nclear-rung17b-ims-diagnostic-admission-v19"
+                ),
+            ),
+            (
+                "host-reduction-closed-v6",
+                lambda document: document["host_reduction"].__setitem__(
+                    "bootstrap_nas_primary_projection",
+                    "first-required-substep-qmi-error-class-detail-closed-v6",
+                ),
+            ),
+            (
+                "host-reduction-closed-v5",
+                lambda document: document["host_reduction"].__setitem__(
+                    "bootstrap_nas_primary_projection",
+                    "first-required-substep-qmi-error-class-detail-closed-v5",
                 ),
             ),
             (
@@ -1374,6 +1951,26 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                 lambda document: document["host_reduction"].__setitem__(
                     "bootstrap_nas_primary_projection",
                     "first-required-substep-qmi-error-class-detail-closed-v4",
+                ),
+            ),
+            (
+                "missing-cellular-done-invalid-projection",
+                lambda document: document["host_reduction"].pop(
+                    "cellular_done_invalid_projection"
+                ),
+            ),
+            (
+                "v21-cellular-done-invalid-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "cellular_done_invalid_projection",
+                    "closed-first-failed-gate-no-raw-v1",
+                ),
+            ),
+            (
+                "mutated-cellular-done-invalid-projection",
+                lambda document: document["host_reduction"].__setitem__(
+                    "cellular_done_invalid_projection",
+                    "producer-marker-joined-closed-first-gate-no-raw-v2",
                 ),
             ),
             (
@@ -1395,6 +1992,39 @@ class NclearImsDiagnosticV19Test(unittest.TestCase):
                     "public-v19-to-private-v18-v2",
                 ),
             ),
+        )
+        marker_facts: dict[str, object] = {
+            "nas_action_terminal_failure_projection":
+                "closed-first-gate-no-raw-v1",
+            "nas_action_terminal_failure_causal_behavior_delta": 0,
+            "nas_action_terminal_failure_report_line_delta": 1,
+            "nas_action_terminal_failure_success_report_line_delta": 0,
+            "nas_action_terminal_failure_qmi_wire_delta": 0,
+            "nas_action_terminal_failure_marker_family":
+                "nas-auto-register-cellular-done-invalid-v1",
+            "nas_action_terminal_failure_field_order":
+                "cellular-done-invalid-17-field-order-v1",
+            "nas_action_terminal_failure_field_count": 17,
+            "nas_action_terminal_failure_emission_cardinality":
+                "exactly-one-on-projected-failure-otherwise-zero",
+        }
+        mutations += tuple(
+            (
+                f"missing-{key}",
+                lambda document, key=key: document["safety"].pop(key),
+            )
+            for key in marker_facts
+        )
+        mutations += tuple(
+            (
+                f"mutated-{key}",
+                lambda document, key=key, value=value:
+                    document["safety"].__setitem__(
+                        key,
+                        value + 1 if type(value) is int else value + "-changed",
+                    ),
+            )
+            for key, value in marker_facts.items()
         )
         for label, mutate in mutations:
             with self.subTest(mutation=label):

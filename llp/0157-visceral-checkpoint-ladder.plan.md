@@ -3098,6 +3098,187 @@ fresh omit mate. The Image 151 failure does not release Image 152, and this
 repair note itself authorizes no build, transfer, boot, retry, call, or rung
 credit.
 
+#### Images 153 and 154 results and abandoned v21 host projection
+
+Image 153's sole v20 send-arm run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-153-send-nas-auto-register-once/runs/20260820T001535Z.nclear-ims.lIGy6H`.
+Its canonical admission SHA-256 is
+`6aaf218a1feff31895987acb993c5d62f92fc9b389ab940d134aac04c5720b3b`
+and its boot SHA-256 is
+`240b1eac57d1efba429dbf173e1a55b0e3eabc1ef3df2945ee839096b552cbec`.
+The closed result-v9 receipt is a valid `primary-disconnect-observed` send
+outcome, with all 105 reduced fields present, the complete common schedule,
+no call or credit, and exact-stock restoration proved. It validly released
+the already audited v20 omit mate for one run. It remains descriptive
+send-arm evidence only until a valid matched omit result exists.
+
+Image 154's sole v20 omit-arm run is
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-154-omit-nas-auto-register/runs/20260820T002911Z.nclear-ims.ZfTVPt`.
+Its canonical admission SHA-256 is
+`b8f0a91a92a608ff80da1ff62e3cedefbb8cc50db2ae14158fbdc7b616b94ce2`
+and its boot SHA-256 is
+`f6eaa457fb3c3bdca903cb68df0a8e3e9018b2cbb148426362935f0f17313863`.
+The primary reducer exited 1 with the fieldless closed error
+`cellular_done_shape`; the public summary was empty, the auxiliary ACM exit
+was 13, and the durable failure-v6 receipt proves exact-stock restoration.
+That closes device safety, but not the experiment. Image 154 has no admitted
+omit-arm semantic outcome. The Image 153/154 pair is therefore unclosed and
+supports no causal, necessity, non-necessity, registration, readiness, call,
+audio, or rung claim. Image 154 must not be retried under v20.
+
+The admitted producer contains no send/omit terminal-format difference.
+Instead, public v20 `cellular_done_shape` collapses several exact parsed
+terminal failures together with true record-shape failure. In particular, a
+source-reachable prerequisite stop can leave the NAS action, continuity, and
+readiness states not attempted, force the post-general WDS result nonzero,
+and still emit the unconditional cellular-done record. A malformed completed
+record or a completed record whose NAS status, serving observation, or legacy
+latch fails its join produces the same fieldless public code. Because raw
+modem output was correctly not retained, the historical Image 154 receipt
+cannot select among those cases and must never be reinterpreted.
+
+The proposed v21/closed-v6 host-only repair was never frozen, built, sealed,
+transferred, or run. Adversarial source replay showed that proving the new
+detail from old terminal records required a second host implementation of the
+producer's bootstrap state machine: generic cofailure priority, NAS/owner
+ordering, intermediate owner credit, passive-connect and DFS precursors, and
+teardown-time syshealth mutation all affected reachability. Candidate reducers
+both laundered missing prefixes and rejected producer-reachable prefixes. V21
+is therefore superseded, not an admissible capsule schema, and none of its
+candidate bytes or inferences may reinterpret Image 154.
+
+#### V22 producer terminal-failure projection and fresh pair
+
+The closed repair advances canonical admission to
+`nclear-rung17b-ims-diagnostic-admission-v22` and public host reduction to
+`first-required-substep-qmi-error-class-detail-closed-v7`. It retains the v19
+experiment, strategies, request axis and schedule, 105-field success output,
+launch-v6, failure-v6, and result-v9 schemas. The public error partition also
+remains 17 fieldless code-only families plus five mandatory structured
+families. V21, v20, closed-v6, closed-v5, a missing fact, an extra fact, or a
+mutated fact fails admission.
+
+V22 moves the causal classification to the producer branch that owns it. The
+exact producer marker starts with:
+
+```text
+nas_auto_register_cellular_done phase=invalid
+```
+
+After that prefix it emits the following 17 fields in this exact order:
+
+An unparseable public `qmi_cellular_done` record remains the fieldless
+code-only `cellular_done_shape`. Once that record parses exactly, the reducer
+holds it for the immediately adjacent exact `qmi_call_done` record and emits
+the mandatory structured `cellular_done_invalid` family for the first failed
+gate. Its fields are exact and ordered:
+
+```text
+strategy failed_gate action_state action_slots_completed continuity_state
+continuity_result readiness_slots_completed dms_success
+imsa_pre_window_status post_general_wds_success nas_action_status
+nas_continuity_status nas_readiness_status nas_serving_observation
+nas_legacy_registration_one expected_nas_legacy_registration_one
+cellular_fixed_failure
+```
+
+The marker family is `nas-auto-register-cellular-done-invalid-v1`; its field
+order is `cellular-done-invalid-17-field-order-v1`; and its cardinality is
+`exactly-one-on-projected-failure-otherwise-zero`. It is absent from every
+successful run and from failures already represented by the separate PRE,
+action, continuity, or readiness invalid families. It reports no raw modem
+value, packet, QMI error, identifier, timestamp, subscriber field, or
+counterpart field.
+
+The only projected first gates are the source-reachable `dms`,
+`pre-window`, `post-general-wds`, and `cellular-fixed`. A genuine action,
+continuity, or readiness failure already emits its earlier structured family;
+serving and legacy values are emitted from the same admitted progress state.
+Consequently `action-status`, `continuity-status`, `readiness-status`,
+`serving-observation`, and `legacy-join` are not members of this public
+family. A stream that reaches cellular completion with one of those
+contradictions, partial action progress, active-but-unterminated continuity,
+or mismatched adjacent call statuses fails under the existing fieldless
+shape/order partition.
+
+The first three gates have one exact no-action tuple: action
+`before-prefix/0/status3`, continuity `before-entry/absent/status4`, readiness
+`slots0/status2`, serving observation 1, and observed/expected legacy latch
+0/0. Their `(dms_success, imsa_pre_window_status,
+post_general_wds_success)` triples are, respectively, `(0,3,0)`, `(1,3,0)`,
+and `(1,0,0)`. The adjacent call record must repeat the three NAS statuses,
+carry `imsa_status=2`, and retain its fixed no-call suffix. The
+`cellular-fixed` gate instead requires completed action `cutoff/7/status0`,
+successful DMS/PRE/general WDS, serving 0, an exact observed/expected Boolean
+legacy join, and terminal continuity. Survival is
+`continuity_status=0/readiness_slots=2/readiness_status=0`; target disconnect
+is `2/0/2`; non-target is `3/0/2`. The adjacent call result must be the exact
+corresponding 4, 5, or 6. Only a teardown-time `syshealth` failure can first
+fail the otherwise completed cellular fixed tuple.
+
+All integers are canonical and nonnegative; no sentinel or arbitrary status
+is admitted. The first three no-action gates require
+`cellular_fixed_failure=none`. Immediately after the action call is skipped,
+the producer snapshots one of those gates: failed DMS is `dms`; otherwise an
+incomplete PRE is `pre-window`; otherwise failed general WDS is
+`post-general-wds`. It defers the sole report until every modem client and the
+syshealth child have been torn down, then emits it immediately before
+`qmi_cellular_done` and its paired `qmi_call_done`. The saved no-action gate
+wins over any later syshealth result. Generic cofailures do not cross the
+projection. Only when no no-action projection was saved may a completed
+semantic terminal become `cellular-fixed`, with exactly
+`cellular_fixed_failure=syshealth`, the sole fixed field that can first change
+during teardown after that terminal.
+
+The reducer must join exactly one marker to the exact terminal cellular and
+call records and then emit the same mandatory structured
+`cellular_done_invalid` receipt. It does not reconstruct or synthesize that
+marker from the raw bootstrap prefix. The admission `host_reduction` object
+and rooted runner bind
+`cellular_done_invalid_projection=producer-marker-joined-closed-first-gate-no-raw-v1`.
+An unparseable cellular-done record remains the fieldless code-only
+`cellular_done_shape`; a missing, duplicate, misplaced, mismatched, or
+impossible marker fails closed under the existing shape/order partition. A
+bare `cellular_done_invalid`, a detailed `cellular_done_shape`, an unknown
+enum, or a noncanonical integer cannot enter a durable failure receipt.
+
+Producer safety, build identity, noncredit metadata, admission, and the rooted
+runner bind these typed facts exactly:
+
+```text
+nas_action_terminal_failure_projection=closed-first-gate-no-raw-v1
+nas_action_terminal_failure_causal_behavior_delta=0
+nas_action_terminal_failure_report_line_delta=1
+nas_action_terminal_failure_success_report_line_delta=0
+nas_action_terminal_failure_qmi_wire_delta=0
+nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1
+nas_action_terminal_failure_field_order=cellular-done-invalid-17-field-order-v1
+nas_action_terminal_failure_field_count=17
+nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero
+```
+
+The causal-behavior fact is deliberately scoped. The producer emits the line
+only after every modem client and the syshealth child have been torn down, so
+it cannot delay teardown or change an owner lifetime. It can add only
+post-teardown stdout, process-exit, and terminal-summary latency on an already
+projected-invalid path; v22 therefore makes no absolute process-exit timing
+claim. It adds no QMI request, response, receive pump, QRTR socket action,
+sleep, transaction, call action, or success-path report line. The existing
+send/omit wire delta remains only NAS transaction 6.
+
+The changed producer grammar forbids reuse of the Image 153/154 boots, QMI
+binaries, build identities, integration manifests, kernel manifests, or
+builtin-initramfs manifests. A fresh matched v22 send/omit boot pair must be
+built from one audited source commit with the exact arm selectors, then
+canonically admitted, independently audited, and sealed. The send arm runs
+first. Only a valid, restoration-proved v22 send result releases its already
+sealed v22 omit mate under the existing result table; every infrastructure,
+restoration, shape, order, marker-join, or admission failure holds omit. Only
+two valid results from that exact v22 pair admit a causal comparison. The v20
+runs remain historical; v21 candidate bytes are abandoned; neither may be
+reduced, admitted, or paired across the contract boundary. This repair note
+itself authorizes no build, seal, transfer, boot, retry, call, or rung credit.
+
 ### 17c. SMS
 
 Send one SMS through the native telephony service and receive an independently

@@ -8870,6 +8870,52 @@ compiled_nas_auto_register_strategy(void) {
 #endif
 }
 
+/* This formatter is stdout-only.  Its caller passes a projection produced by
+ * the pure wire-header classifier; no raw status, identifier, packet, errno,
+ * timing, or counter can enter the record.
+ *
+ * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+ * report the closed branch after teardown with zero QMI-wire or action-terminal
+ * causal-behavior delta. */
+static void report_nas_auto_register_cellular_done_invalid(
+        const struct expose_qmi_nas_auto_register_cellular_done_projection
+            *projection) {
+    const char *strategy = expose_qmi_nas_auto_register_strategy_name(
+        compiled_nas_auto_register_strategy());
+    const char *failed_gate =
+        expose_qmi_nas_auto_register_cellular_done_gate_name(
+            projection->failed_gate);
+    const char *action_state =
+        expose_qmi_nas_auto_register_cellular_done_action_state_name(
+            projection->action_state);
+    const char *continuity_state =
+        expose_qmi_nas_auto_register_cellular_done_continuity_state_name(
+            projection->continuity_state);
+    const char *continuity_result =
+        expose_qmi_nas_auto_register_cellular_done_continuity_result_name(
+            projection->continuity_result);
+    const char *fixed_failure =
+        expose_qmi_nas_auto_register_cellular_done_fixed_failure_name(
+            projection->cellular_fixed_failure);
+
+    if (strategy == NULL || failed_gate == NULL || action_state == NULL ||
+            continuity_state == NULL || continuity_result == NULL ||
+            fixed_failure == NULL)
+        return;
+    printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
+        " strategy=%s failed_gate=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
+        strategy, failed_gate, action_state,
+        projection->action_slots_completed, continuity_state,
+        continuity_result, projection->readiness_slots_completed,
+        projection->dms_success, projection->imsa_pre_window_status,
+        projection->post_general_wds_success,
+        projection->nas_action_status, projection->nas_continuity_status,
+        projection->nas_readiness_status,
+        projection->nas_serving_observation,
+        projection->nas_legacy_registration_one,
+        projection->expected_nas_legacy_registration_one, fixed_failure);
+}
+
 static int64_t nas_auto_register_deadline(int64_t origin_ms,
         uint32_t offset_ms) {
     if (origin_ms < 0 || origin_ms > INT64_MAX - (int64_t)offset_ms) {
@@ -11095,6 +11141,10 @@ int main(void) {
         EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED;
     unsigned int nas_registration_ready = 0u;
     unsigned int nas_voice_ready_wwan = 0u;
+    struct expose_qmi_nas_auto_register_cellular_done_projection
+        cellular_done_projection = { 0 };
+    unsigned int cellular_done_projection_present = 0u;
+    unsigned int syshealth_stop_attempted = 0u;
 #endif
     int wds;
     int ui_config;
@@ -11428,6 +11478,19 @@ int main(void) {
      * in v16 and cannot regain admission authority through the old scalar. */
     (void)nas;
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    /* Snapshot the actual no-action branch now, but defer its sole stdout
+     * record until every modem owner and syshealth child has been joined.  The
+     * snapshot is pure and cannot perturb the remaining lifetime or schedule.
+     * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+     * an earlier causal no-action gate wins over any later teardown failure. */
+    cellular_done_projection_present =
+        expose_qmi_nas_auto_register_cellular_done_no_action(dms,
+            imsa_pre_window_status, wds, nas_action_status,
+            nas_continuity_status, nas_readiness_status,
+            nas_serving_observation, nas_legacy_registration_one,
+            &cellular_done_projection);
+#endif
 #ifdef EXPOSE_RUNG17B_PUBLIC_TEST_DIAL
     /* Never place a call after a failed bootstrap step. IMSA remains the
      * authoritative readiness query, while the legacy NAS result is excluded
@@ -11683,10 +11746,35 @@ int main(void) {
     if (dsd_primary.fd >= 0) close(dsd_primary.fd);
     if (dsd_secondary.fd >= 0) close(dsd_secondary.fd);
     if (uim_primary.fd >= 0) close(uim_primary.fd);
-    if (syshealth == 0)
+    if (syshealth == 0) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+        syshealth_stop_attempted = 1u;
+#endif
         syshealth = stop_syshealth_server(syshealth_pid);
+    }
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_FIXED_WINDOW
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE
+    if (cellular_done_projection_present == 0u &&
+            expose_qmi_nas_auto_register_cellular_done_syshealth(
+                syshealth_stop_attempted, syshealth,
+                pdc_primary_init == 0 && pdc_secondary_init == 0 &&
+                    pdc_qms_init == 0 && time_sync == 0 &&
+                    voice_global_init == 0 && voice_primary_init == 0 &&
+                    voice_secondary_init == 0 && nas_primary_init == 0 &&
+                    nas_secondary_init == 0 && wds_primary_init == 0 &&
+                    wds_secondary_init == 0 && dsd_primary_init == 0 &&
+                    dsd_secondary_init == 0 && uim_primary_init == 0 &&
+                    uim == 0 && provisioning == 0 && dpm == 0 && wda == 0 &&
+                    ipa == 0 && ipa_filter == 0 && dms == 0 && wds == 0 &&
+                    ui_config == 0 && ui_proof == 0,
+                dms, imsa_pre_window_status, wds, nas_action_status,
+                nas_continuity_status, nas_readiness_status,
+                nas_serving_observation, nas_legacy_registration_one,
+                imsa_status, &cellular_done_projection))
+        cellular_done_projection_present = 1u;
+    if (cellular_done_projection_present != 0u)
+        report_nas_auto_register_cellular_done_invalid(
+            &cellular_done_projection);
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_action_status=%d nas_continuity_status=%d nas_readiness_status=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync,
         voice_global_init, voice_primary_init, voice_secondary_init,

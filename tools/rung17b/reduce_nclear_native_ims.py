@@ -183,7 +183,7 @@ _V18_HOST_REDUCTION_CONTRACT = (
     "first-required-substep-qmi-error-class-detail-closed-v3"
 )
 HOST_REDUCTION_CONTRACT = (
-    "first-required-substep-qmi-error-class-detail-closed-v5"
+    "first-required-substep-qmi-error-class-detail-closed-v7"
 )
 NAS_STRATEGIES = {
     "send-nas-auto-register-once": {
@@ -1278,6 +1278,7 @@ class ErrorCode(str, Enum):
     CALL_DONE_SHAPE = "call_done_shape"
     CALL_DONE_ORDER = "call_done_order"
     CELLULAR_DONE_SHAPE = "cellular_done_shape"
+    CELLULAR_DONE_INVALID = "cellular_done_invalid"
     CELLULAR_DONE_ORDER = "cellular_done_order"
     PAYLOAD_DONE_SHAPE = "payload_done_shape"
     PAYLOAD_DONE_FAILURES = "payload_done_failures"
@@ -1306,6 +1307,7 @@ class V19ProjectionError(ReduceError):
             ErrorCode.NAS_AUTO_REGISTER_INVALID,
             ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
             ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+            ErrorCode.CELLULAR_DONE_INVALID,
         }:
             raise TypeError("v19 projection error requires a v19 invalid code")
         if not fields or any(
@@ -1349,6 +1351,7 @@ PUBLIC_V19_STRUCTURED_ERROR_CODES = frozenset(
         ErrorCode.NAS_AUTO_REGISTER_INVALID,
         ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
         ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+        ErrorCode.CELLULAR_DONE_INVALID,
     }
 )
 
@@ -1957,6 +1960,8 @@ def _parse_fixed_int_record(
     prefix: bytes,
     keys: tuple[str, ...],
     suffix: tuple[bytes, ...] = (),
+    *,
+    canonical_decimal: bool = False,
 ) -> dict[str, int] | None:
     """Parse one exact, ordered, bounded native status record."""
     if not tail.startswith(prefix):
@@ -1970,7 +1975,12 @@ def _parse_fixed_int_record(
         if not piece.startswith(expected):
             return None
         raw = piece[len(expected) :]
-        if re.fullmatch(rb"-?[0-9]{1,10}", raw) is None:
+        decimal_pattern = (
+            rb"(?:0|-?[1-9][0-9]{0,9})"
+            if canonical_decimal
+            else rb"-?[0-9]{1,10}"
+        )
+        if re.fullmatch(decimal_pattern, raw) is None:
             return None
         value = int(raw)
         if not INT32_MIN <= value <= INT32_MAX:
@@ -2497,6 +2507,7 @@ class NasPrimaryProjection:
         self.primary_bind_success: bool | None = None
         self.secondary_bind_success: bool | None = None
         self.secondary_failure = False
+        self.secondary_lookup_failed = False
         self.full_index = 0
         self.primary_failure: (
             tuple[str, str, str | None, str | None] | None
@@ -2613,6 +2624,7 @@ class NasPrimaryProjection:
                 self.state = "before-secondary-bind"
             else:
                 self.secondary_bind_success = False
+                self.secondary_lookup_failed = True
                 self._latch_secondary("lookup-failed")
                 self._after_secondary_bind()
             return
@@ -6600,6 +6612,388 @@ def _v19_failure_fields(
     return tuple(zip(names, values))
 
 
+_V19_CELLULAR_DONE_GENERIC_KEYS = tuple(
+    key
+    for key in QMI_CELLULAR_DONE_FIXED_KEYS
+    if key
+    not in {
+        "dms",
+        "nas_serving_observation",
+        "nas_legacy_registration_one",
+        "wds",
+    }
+)
+V19_CELLULAR_DONE_INVALID_FIELD_NAMES = (
+    "strategy",
+    "failed_gate",
+    "action_state",
+    "action_slots_completed",
+    "continuity_state",
+    "continuity_result",
+    "readiness_slots_completed",
+    "dms_success",
+    "imsa_pre_window_status",
+    "post_general_wds_success",
+    "nas_action_status",
+    "nas_continuity_status",
+    "nas_readiness_status",
+    "nas_serving_observation",
+    "nas_legacy_registration_one",
+    "expected_nas_legacy_registration_one",
+    "cellular_fixed_failure",
+)
+V19_CELLULAR_DONE_INVALID_FAILED_GATES = frozenset(
+    {
+        "dms",
+        "pre-window",
+        "post-general-wds",
+        "cellular-fixed",
+    }
+)
+V19_CELLULAR_DONE_INVALID_ACTION_STATES = frozenset(
+    {"before-prefix", "cutoff"}
+)
+V19_CELLULAR_DONE_INVALID_CONTINUITY_STATES = frozenset(
+    {"before-entry", "terminal"}
+)
+V19_CELLULAR_DONE_INVALID_CONTINUITY_RESULTS = frozenset(
+    {"absent", "survived", "target-disconnected", "non-target"}
+)
+V19_CELLULAR_DONE_INVALID_FIXED_FAILURES = ("none", "syshealth")
+V22_CELLULAR_DONE_INVALID_MARKER_PREFIX = (
+    b"nas_auto_register_cellular_done phase=invalid "
+)
+V22_CELLULAR_DONE_INVALID_MARKER_FAMILY = (
+    "nas-auto-register-cellular-done-invalid-v1"
+)
+V22_CELLULAR_DONE_INVALID_FIELD_NAMES = (
+    V19_CELLULAR_DONE_INVALID_FIELD_NAMES
+)
+V22_CELLULAR_DONE_INVALID_FAILED_GATES = (
+    V19_CELLULAR_DONE_INVALID_FAILED_GATES
+)
+V22_CELLULAR_DONE_INVALID_FIELD_ORDER = (
+    "cellular-done-invalid-17-field-order-v1"
+)
+V22_CELLULAR_DONE_INVALID_FIELD_COUNT = 17
+V22_CELLULAR_DONE_INVALID_CARDINALITY = (
+    "exactly-one-on-projected-failure-otherwise-zero"
+)
+NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE = re.compile(
+    V22_CELLULAR_DONE_INVALID_MARKER_PREFIX
+    + rb"strategy=(send-nas-auto-register-once|omit-nas-auto-register) "
+    rb"failed_gate=(dms|pre-window|post-general-wds|cellular-fixed) "
+    rb"action_state=(before-prefix|cutoff) "
+    rb"action_slots_completed=(0|7) "
+    rb"continuity_state=(before-entry|terminal) "
+    rb"continuity_result=(absent|survived|target-disconnected|non-target) "
+    rb"readiness_slots_completed=(0|2) "
+    rb"dms_success=([01]) imsa_pre_window_status=(0|3) "
+    rb"post_general_wds_success=([01]) nas_action_status=(0|3) "
+    rb"nas_continuity_status=(0|2|3|4) "
+    rb"nas_readiness_status=(0|2) nas_serving_observation=([01]) "
+    rb"nas_legacy_registration_one=([01]) "
+    rb"expected_nas_legacy_registration_one=([01]) "
+    rb"cellular_fixed_failure=(none|syshealth)"
+)
+_V19_CALL_SIGNED_STATUS_KEYS = frozenset(
+    {
+        "imss_primary",
+        "imss_secondary",
+        "imsa_init",
+        "dfs_watch",
+        "dsd_ims",
+        "dfs_policy",
+    }
+)
+_V19_CALL_BOOLEAN_STATUS_KEYS = frozenset(
+    {
+        "imss_rebind",
+        "dsd_secondary_rebind",
+        "admin_wds",
+        "dsd_primary_rebind",
+        "ims_control",
+        "ims_qos",
+        "ims_wds",
+        "ims_link_observer",
+        "wds_policy",
+    }
+)
+
+
+def _v19_done_numeric_domains_reachable(
+    cellular: dict[str, int], call: dict[str, int]
+) -> None:
+    if (
+        any(
+            cellular[key] not in {-1, 0, 1}
+            for key in (*_V19_CELLULAR_DONE_GENERIC_KEYS, "dms", "wds")
+            if key != "syshealth"
+        )
+        or cellular["syshealth"] not in {0, 1}
+        or cellular["ui_config"] != 0
+        or cellular["ui_proof"] != 0
+    ):
+        raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
+    if any(
+        call[key] not in {-1, 0, 1}
+        for key in _V19_CALL_SIGNED_STATUS_KEYS
+    ) or any(
+        call[key] not in {0, 1}
+        for key in _V19_CALL_BOOLEAN_STATUS_KEYS
+    ):
+        raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+
+
+def _parse_v22_cellular_done_invalid_marker(
+    body: bytes,
+) -> tuple[tuple[str, object], ...]:
+    match = NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_RE.fullmatch(body)
+    if match is None:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_SHAPE)
+    values: tuple[object, ...] = (
+        match.group(1).decode("ascii"),
+        match.group(2).decode("ascii"),
+        match.group(3).decode("ascii"),
+        int(match.group(4)),
+        match.group(5).decode("ascii"),
+        match.group(6).decode("ascii"),
+        int(match.group(7)),
+        *(int(match.group(index)) for index in range(8, 17)),
+        match.group(17).decode("ascii"),
+    )
+    return _v19_failure_fields(V19_CELLULAR_DONE_INVALID_FIELD_NAMES, values)
+
+
+def _v22_cellular_done_marker_matches_fsm(
+    fields: tuple[tuple[str, object], ...],
+    nas_strategy: str,
+    action_state: str,
+    action_slots: int,
+    continuity_state: str,
+    continuity: dict[str, int | str] | None,
+    readiness_slots: int,
+    readiness_terminal: bool,
+    legacy_one: int,
+) -> bool:
+    marker = dict(fields)
+    if marker["strategy"] != nas_strategy:
+        return False
+    gate = marker["failed_gate"]
+    if gate in {"dms", "pre-window", "post-general-wds"}:
+        triplet = {
+            "dms": (0, 3, 0),
+            "pre-window": (1, 3, 0),
+            "post-general-wds": (1, 0, 0),
+        }[str(gate)]
+        return (
+            action_state == "before-prefix"
+            and action_slots == 0
+            and continuity_state == "before-entry"
+            and continuity is None
+            and readiness_slots == 0
+            and not readiness_terminal
+            and legacy_one == 0
+            and tuple(marker[name] for name in (
+                "action_state",
+                "action_slots_completed",
+                "continuity_state",
+                "continuity_result",
+                "readiness_slots_completed",
+            )) == ("before-prefix", 0, "before-entry", "absent", 0)
+            and tuple(marker[name] for name in (
+                "dms_success",
+                "imsa_pre_window_status",
+                "post_general_wds_success",
+            )) == triplet
+            and tuple(marker[name] for name in (
+                "nas_action_status",
+                "nas_continuity_status",
+                "nas_readiness_status",
+                "nas_serving_observation",
+                "nas_legacy_registration_one",
+                "expected_nas_legacy_registration_one",
+                "cellular_fixed_failure",
+            )) == (3, 4, 2, 1, 0, 0, "none")
+        )
+    if gate != "cellular-fixed" or continuity is None:
+        return False
+    result = str(continuity["result"])
+    expected_continuity, expected_readiness = {
+        "survived": (0, 0),
+        "target-disconnected": (2, 2),
+        "non-target": (3, 2),
+    }[result]
+    expected_readiness_slots = 2 if result == "survived" else 0
+    return (
+        action_state == "cutoff"
+        and action_slots == 7
+        and continuity_state == "terminal"
+        and readiness_slots == expected_readiness_slots
+        and readiness_terminal == (result == "survived")
+        and tuple(marker[name] for name in (
+            "action_state",
+            "action_slots_completed",
+            "continuity_state",
+            "continuity_result",
+            "readiness_slots_completed",
+            "dms_success",
+            "imsa_pre_window_status",
+            "post_general_wds_success",
+            "nas_action_status",
+            "nas_continuity_status",
+            "nas_readiness_status",
+            "nas_serving_observation",
+            "nas_legacy_registration_one",
+            "expected_nas_legacy_registration_one",
+            "cellular_fixed_failure",
+        )) == (
+            "cutoff", 7, "terminal", result, expected_readiness_slots,
+            1, 0, 1, 0, expected_continuity, expected_readiness, 0,
+            legacy_one, legacy_one, "syshealth",
+        )
+    )
+
+
+def _v19_cellular_done_invalid_fields(
+    marker_fields: tuple[tuple[str, object], ...] | None,
+    nas_strategy: str,
+    action_state: str,
+    action_slots: int,
+    continuity_state: str,
+    continuity: dict[str, int | str] | None,
+    readiness_slots: int,
+    readiness_terminal: bool,
+    legacy_one: int,
+    cellular: dict[str, int],
+    call: dict[str, int],
+) -> tuple[tuple[str, object], ...] | None:
+    """Join one authoritative producer marker to its exact done pair."""
+    _v19_done_numeric_domains_reachable(cellular, call)
+    if any(
+        cellular[key] != call[key]
+        for key in (
+            "nas_action_status",
+            "nas_continuity_status",
+            "nas_readiness_status",
+        )
+    ) or any(
+        call[key] != expected
+        for key, expected in {
+            "dfs_socket_prepare": 1,
+            "dfs_sockets": 1,
+            "prerequisites_ok": 0,
+            "dial_authorization": 1,
+            "outgoing_call": 1,
+            "incoming_call": 1,
+        }.items()
+    ):
+        raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+
+    failed_gate: str
+    fixed_failure = "none"
+    generic_failures = tuple(
+        key
+        for key in _V19_CELLULAR_DONE_GENERIC_KEYS
+        if cellular[key] != 0
+    )
+    if action_state == "before-prefix":
+        pre_status = call["imsa_pre_window_status"]
+        if (
+            action_slots != 0
+            or continuity_state != "before-entry"
+            or continuity is not None
+            or readiness_slots != 0
+            or readiness_terminal
+            or legacy_one != 0
+            or cellular["nas_action_status"] != 3
+            or cellular["nas_continuity_status"] != 4
+            or cellular["nas_readiness_status"] != 2
+            or cellular["nas_serving_observation"] != 1
+            or cellular["nas_legacy_registration_one"] != 0
+            or call["imsa_status"] != 2
+            or cellular["wds"] == 0
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        if cellular["dms"] != 0:
+            if pre_status != 3 or cellular["wds"] != 1:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            failed_gate = "dms"
+        elif pre_status == 3:
+            if cellular["wds"] != 1:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            failed_gate = "pre-window"
+        elif pre_status == 0:
+            failed_gate = "post-general-wds"
+        else:
+            raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+        result = "absent"
+    elif action_state == "cutoff":
+        if (
+            action_slots != 7
+            or continuity_state != "terminal"
+            or continuity is None
+            or call["imsa_pre_window_status"] != 0
+            or cellular["dms"] != 0
+            or cellular["wds"] != 0
+            or any(call[key] != 0 for key in IMS_UPSTREAM_KEYS)
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        result = str(continuity["result"])
+        expected_continuity, expected_readiness, expected_imsa = {
+            "survived": (0, 0, 4),
+            "target-disconnected": (2, 2, 5),
+            "non-target": (3, 2, 6),
+        }[result]
+        if (
+            cellular["nas_action_status"] != 0
+            or cellular["nas_continuity_status"] != expected_continuity
+            or cellular["nas_readiness_status"] != expected_readiness
+            or cellular["nas_serving_observation"] != 0
+            or cellular["nas_legacy_registration_one"] != legacy_one
+            or call["imsa_status"] != expected_imsa
+            or (
+                result == "survived"
+                and (readiness_slots != 2 or not readiness_terminal)
+            )
+            or (
+                result != "survived"
+                and (readiness_slots != 0 or readiness_terminal)
+            )
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        if not generic_failures:
+            if marker_fields is not None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            return None
+        if generic_failures != ("syshealth",):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        failed_gate = "cellular-fixed"
+        fixed_failure = "syshealth"
+    else:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+    # @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair
+    # — publish only a closed marker/done join, never inferred raw context.
+    expected_fields = _v19_failure_fields(
+        V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+        (
+            nas_strategy, failed_gate, action_state, action_slots,
+            continuity_state, result, readiness_slots,
+            int(cellular["dms"] == 0), call["imsa_pre_window_status"],
+            int(cellular["wds"] == 0), cellular["nas_action_status"],
+            cellular["nas_continuity_status"],
+            cellular["nas_readiness_status"],
+            cellular["nas_serving_observation"],
+            cellular["nas_legacy_registration_one"], legacy_one,
+            fixed_failure,
+        ),
+    )
+    if marker_fields is None or marker_fields != expected_fields:
+        raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+    return marker_fields
+
+
 def _prepare_v19_stream(
     source: BinaryIO, nas_strategy: str
 ) -> tuple[io.BytesIO, io.BytesIO | None, dict[str, int], dict[str, int | str]]:
@@ -6630,6 +7024,11 @@ def _prepare_v19_stream(
     readiness_terminal = False
     call_done_seen = False
     cellular_done_seen = False
+    cellular_invalid_marker_seen = False
+    pending_cellular_invalid_fields: (
+        tuple[tuple[str, object], ...] | None
+    ) = None
+    pending_cellular_fields: dict[str, int] | None = None
     payload_done_seen = False
     projection = {
         "nas_auto_register_send_strategy": contract["send"],
@@ -6679,6 +7078,17 @@ def _prepare_v19_stream(
             raise ReduceError(ErrorCode.INPUT_LINE_BOUND)
 
         if (
+            pending_cellular_invalid_fields is not None
+            and pending_cellular_fields is None
+            and not body.startswith(b"qmi_cellular_done ")
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+        if pending_cellular_fields is not None and not body.startswith(
+            b"qmi_call_done "
+        ):
+            raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+        if (
             continuity_wds is not None
             and not final_invalid_seen
             and not body.startswith(
@@ -6694,6 +7104,31 @@ def _prepare_v19_stream(
 
         if body.startswith(b"legacy_nas_terminal "):
             raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+
+        if body.startswith(b"nas_auto_register_cellular_done "):
+            fields = _parse_v22_cellular_done_invalid_marker(body)
+            if (
+                cellular_invalid_marker_seen
+                or pending_cellular_invalid_fields is not None
+                or pending_cellular_fields is not None
+                or cellular_done_seen
+                or call_done_seen
+                or not _v22_cellular_done_marker_matches_fsm(
+                    fields,
+                    nas_strategy,
+                    action_state,
+                    action_slots,
+                    continuity_state,
+                    continuity,
+                    readiness_slots,
+                    readiness_terminal,
+                    legacy_one,
+                )
+            ):
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            cellular_invalid_marker_seen = True
+            pending_cellular_invalid_fields = fields
+            continue
 
         if body.startswith(b"imsa_pre_window phase=invalid "):
             if action_state != "before-prefix" or continuity_state != "before-entry":
@@ -7211,28 +7646,60 @@ def _prepare_v19_stream(
 
         if body.startswith(b"qmi_cellular_done "):
             fields = _parse_fixed_int_record(
-                body, b"qmi_cellular_done ", QMI_CELLULAR_DONE_V19_KEYS
+                body,
+                b"qmi_cellular_done ",
+                QMI_CELLULAR_DONE_V19_KEYS,
+                canonical_decimal=True,
             )
-            if fields is None or continuity is None:
+            if fields is None:
                 raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
-            result = str(continuity["result"])
-            continuity_status = {
-                "survived": 0,
-                "target-disconnected": 2,
-                "non-target": 3,
-            }[result]
-            readiness_status = 0 if result == "survived" else 2
             if (
-                fields["nas_action_status"] != 0
-                or fields["nas_continuity_status"] != continuity_status
-                or fields["nas_readiness_status"] != readiness_status
-                or fields["nas_serving_observation"] != 0
-                or fields["nas_legacy_registration_one"] != legacy_one
+                pending_cellular_fields is not None
+                or cellular_done_seen
+                or call_done_seen
             ):
-                raise ReduceError(ErrorCode.CELLULAR_DONE_SHAPE)
-            old_fields = {
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            # qmi_call_done is the first public record that carries the PRE
+            # status.  Hold this exact parsed record for one adjacent line so
+            # a no-action producer path can name its first failed gate.
+            pending_cellular_fields = fields
+            continue
+
+        if body.startswith(b"qmi_call_done "):
+            call_fields = _parse_fixed_int_record(
+                body,
+                b"qmi_call_done ",
+                QMI_CALL_DONE_V19_KEYS,
+                (b"android_stack=false", b"target=diagnostic-none"),
+                canonical_decimal=True,
+            )
+            if call_fields is None:
+                raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
+            if pending_cellular_fields is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            cellular_invalid = _v19_cellular_done_invalid_fields(
+                pending_cellular_invalid_fields,
+                nas_strategy,
+                action_state,
+                action_slots,
+                continuity_state,
+                continuity,
+                readiness_slots,
+                readiness_terminal,
+                legacy_one,
+                pending_cellular_fields,
+                call_fields,
+            )
+            if cellular_invalid is not None:
+                raise V19ProjectionError(
+                    ErrorCode.CELLULAR_DONE_INVALID, cellular_invalid
+                )
+            pending_cellular_invalid_fields = None
+            if continuity is None:
+                raise ReduceError(ErrorCode.NAS_AUTO_REGISTER_ORDER)
+            old_cellular_fields = {
                 key: value
-                for key, value in fields.items()
+                for key, value in pending_cellular_fields.items()
                 if key
                 not in {
                     "nas_action_status",
@@ -7242,22 +7709,13 @@ def _prepare_v19_stream(
             }
             transformed.append(
                 _render_fixed_int_record(
-                    b"qmi_cellular_done ", QMI_CELLULAR_DONE_FIXED_KEYS,
-                    old_fields,
+                    b"qmi_cellular_done ",
+                    QMI_CELLULAR_DONE_FIXED_KEYS,
+                    old_cellular_fields,
                 )
             )
+            pending_cellular_fields = None
             cellular_done_seen = True
-            continue
-
-        if body.startswith(b"qmi_call_done "):
-            fields = _parse_fixed_int_record(
-                body,
-                b"qmi_call_done ",
-                QMI_CALL_DONE_V19_KEYS,
-                (b"android_stack=false", b"target=diagnostic-none"),
-            )
-            if fields is None or continuity is None:
-                raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             result = str(continuity["result"])
             expected = {
                 "survived": (0, 0, 4),
@@ -7265,15 +7723,15 @@ def _prepare_v19_stream(
                 "non-target": (3, 2, 6),
             }[result]
             if (
-                fields["nas_action_status"] != 0
-                or fields["nas_continuity_status"] != expected[0]
-                or fields["nas_readiness_status"] != expected[1]
-                or fields["imsa_status"] != expected[2]
+                call_fields["nas_action_status"] != 0
+                or call_fields["nas_continuity_status"] != expected[0]
+                or call_fields["nas_readiness_status"] != expected[1]
+                or call_fields["imsa_status"] != expected[2]
             ):
                 raise ReduceError(ErrorCode.CALL_DONE_SHAPE)
             old_fields = {
                 key: value
-                for key, value in fields.items()
+                for key, value in call_fields.items()
                 if key
                 not in {
                     "nas_action_status",
@@ -7542,6 +8000,7 @@ def main() -> int:
                 ErrorCode.NAS_AUTO_REGISTER_INVALID,
                 ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
                 ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+                ErrorCode.CELLULAR_DONE_INVALID,
             }
             and isinstance(error, V19ProjectionError)
         )

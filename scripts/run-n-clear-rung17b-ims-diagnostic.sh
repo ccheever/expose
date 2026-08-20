@@ -43,7 +43,7 @@ EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-auto-registe
 # repaired quiet PRE and final window are fixed; the sole arm selector controls
 # whether the transaction-6 automatic-register package is sent or reserved.
 EXPECTED_NAS_STRATEGY="${EXPECTED_NAS_STRATEGY:-}"
-HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v5"
+HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v7"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -397,9 +397,20 @@ STRUCTURED_REDUCER_CODES = {
     "imsa_pre_window_invalid", "nas_auto_register_invalid",
     "nas_auto_register_continuity_invalid",
     "nas_auto_register_readiness_invalid",
+    "cellular_done_invalid",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 V19_DETAIL_FIELDS = {
+    "cellular_done_invalid": (
+        "strategy", "failed_gate", "action_state", "action_slots_completed",
+        "continuity_state", "continuity_result",
+        "readiness_slots_completed", "dms_success",
+        "imsa_pre_window_status", "post_general_wds_success",
+        "nas_action_status", "nas_continuity_status",
+        "nas_readiness_status", "nas_serving_observation",
+        "nas_legacy_registration_one",
+        "expected_nas_legacy_registration_one", "cellular_fixed_failure",
+    ),
     "nas_auto_register_invalid": (
         "strategy", "slot", "boundary", "reason", "failed_check",
         "action_window_status", "nas_requests_sent", "nas_responses",
@@ -738,6 +749,90 @@ def v19_action_invalid_detail_reachable(values):
         )
     return False
 
+
+# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+# admit only the reducer's producer-marker-joined closed projection, never raw QMI.
+def v19_cellular_done_invalid_detail_reachable(values):
+    integer_names = (
+        "action_slots_completed", "readiness_slots_completed", "dms_success",
+        "imsa_pre_window_status", "post_general_wds_success",
+        "nas_action_status", "nas_continuity_status",
+        "nas_readiness_status", "nas_serving_observation",
+        "nas_legacy_registration_one",
+        "expected_nas_legacy_registration_one",
+    )
+    parsed = {}
+    for name in integer_names:
+        raw = values.get(name, "")
+        if re.fullmatch(r"0|[1-9][0-9]*", raw) is None:
+            return False
+        parsed[name] = int(raw)
+    strategy = values.get("strategy")
+    failed_gate = values.get("failed_gate")
+    action_state = values.get("action_state")
+    continuity_state = values.get("continuity_state")
+    result = values.get("continuity_result")
+    fixed_failure = values.get("cellular_fixed_failure")
+    fixed_failures = {"none", "syshealth"}
+    if (
+        strategy not in NAS_STRATEGIES
+        or failed_gate not in {
+            "dms", "pre-window", "post-general-wds", "cellular-fixed",
+        }
+        or fixed_failure not in fixed_failures
+    ):
+        return False
+    no_action = (
+        action_state, parsed["action_slots_completed"],
+        continuity_state, result, parsed["readiness_slots_completed"],
+        parsed["nas_action_status"], parsed["nas_continuity_status"],
+        parsed["nas_readiness_status"], parsed["nas_serving_observation"],
+        parsed["nas_legacy_registration_one"],
+        parsed["expected_nas_legacy_registration_one"],
+    ) == (
+        "before-prefix", 0, "before-entry", "absent", 0,
+        3, 4, 2, 1, 0, 0,
+    )
+    if failed_gate in {"dms", "pre-window", "post-general-wds"}:
+        expected_prefix = {
+            "dms": (0, 3, 0),
+            "pre-window": (1, 3, 0),
+            "post-general-wds": (1, 0, 0),
+        }[failed_gate]
+        observed_prefix = (
+            parsed["dms_success"], parsed["imsa_pre_window_status"],
+            parsed["post_general_wds_success"],
+        )
+        return (
+            no_action and observed_prefix == expected_prefix
+            and fixed_failure == "none"
+        )
+    if (
+        failed_gate != "cellular-fixed"
+        or fixed_failure != "syshealth"
+        or (
+            action_state, parsed["action_slots_completed"], continuity_state,
+            parsed["dms_success"], parsed["imsa_pre_window_status"],
+            parsed["post_general_wds_success"], parsed["nas_action_status"],
+            parsed["nas_serving_observation"],
+        ) != ("cutoff", 7, "terminal", 1, 0, 1, 0, 0)
+        or parsed["nas_legacy_registration_one"]
+            != parsed["expected_nas_legacy_registration_one"]
+        or parsed["expected_nas_legacy_registration_one"] not in {0, 1}
+    ):
+        return False
+    terminal = {
+        "survived": (0, 2, 0),
+        "target-disconnected": (2, 0, 2),
+        "non-target": (3, 0, 2),
+    }.get(result)
+    return terminal == (
+        parsed["nas_continuity_status"],
+        parsed["readiness_slots_completed"],
+        parsed["nas_readiness_status"],
+    )
+
+
 def closed_reducer_status(value):
     if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
         return False
@@ -770,6 +865,10 @@ def closed_reducer_status(value):
             and (
                 code != "nas_auto_register_invalid"
                 or v19_action_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "cellular_done_invalid"
+                or v19_cellular_done_invalid_detail_reachable(field_values)
             )
         )
     if code == "imsa_pre_window_invalid":
@@ -1386,7 +1485,7 @@ try:
             "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v20"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v22"
         or experiment
         != "ims-owner-quiet-pre-nas-auto-register-once-63s-tail-quiet-final-read-only"
         or document["experiment"] != experiment
@@ -1414,7 +1513,9 @@ try:
     if (
         document["host_reduction"] != {
             "bootstrap_nas_primary_projection":
-                "first-required-substep-qmi-error-class-detail-closed-v5",
+                "first-required-substep-qmi-error-class-detail-closed-v7",
+            "cellular_done_invalid_projection":
+                "producer-marker-joined-closed-first-gate-no-raw-v1",
             "producer_wire_delta": 1,
             "raw_retention": "forbidden",
         }
@@ -1427,6 +1528,19 @@ try:
         "dial_literal": "invalid-diagnostic-sentinel",
         "target": "diagnostic-none",
         "target_credit": "none",
+        "nas_action_terminal_failure_projection":
+            "closed-first-gate-no-raw-v1",
+        "nas_action_terminal_failure_causal_behavior_delta": 0,
+        "nas_action_terminal_failure_report_line_delta": 1,
+        "nas_action_terminal_failure_success_report_line_delta": 0,
+        "nas_action_terminal_failure_qmi_wire_delta": 0,
+        "nas_action_terminal_failure_marker_family":
+            "nas-auto-register-cellular-done-invalid-v1",
+        "nas_action_terminal_failure_field_order":
+            "cellular-done-invalid-17-field-order-v1",
+        "nas_action_terminal_failure_field_count": 17,
+        "nas_action_terminal_failure_emission_cardinality":
+            "exactly-one-on-projected-failure-otherwise-zero",
         "producer_behavior_delta_from_v18": 1,
         "qmi_tx_schedule_delta_from_v18": 1,
         "imsa_pre_window_strategy": "quiet-imsa-rx-60x1s",
@@ -1646,9 +1760,20 @@ STRUCTURED_REDUCER_CODES = {
     "imsa_pre_window_invalid", "nas_auto_register_invalid",
     "nas_auto_register_continuity_invalid",
     "nas_auto_register_readiness_invalid",
+    "cellular_done_invalid",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 V19_DETAIL_FIELDS = {
+    "cellular_done_invalid": (
+        "strategy", "failed_gate", "action_state", "action_slots_completed",
+        "continuity_state", "continuity_result",
+        "readiness_slots_completed", "dms_success",
+        "imsa_pre_window_status", "post_general_wds_success",
+        "nas_action_status", "nas_continuity_status",
+        "nas_readiness_status", "nas_serving_observation",
+        "nas_legacy_registration_one",
+        "expected_nas_legacy_registration_one", "cellular_fixed_failure",
+    ),
     "nas_auto_register_invalid": (
         "strategy", "slot", "boundary", "reason", "failed_check",
         "action_window_status", "nas_requests_sent", "nas_responses",
@@ -1988,6 +2113,89 @@ def v19_action_invalid_detail_reachable(values):
     return False
 
 
+# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+# admit only the reducer's producer-marker-joined closed projection, never raw QMI.
+def v19_cellular_done_invalid_detail_reachable(values):
+    integer_names = (
+        "action_slots_completed", "readiness_slots_completed", "dms_success",
+        "imsa_pre_window_status", "post_general_wds_success",
+        "nas_action_status", "nas_continuity_status",
+        "nas_readiness_status", "nas_serving_observation",
+        "nas_legacy_registration_one",
+        "expected_nas_legacy_registration_one",
+    )
+    parsed = {}
+    for name in integer_names:
+        raw = values.get(name, "")
+        if re.fullmatch(r"0|[1-9][0-9]*", raw) is None:
+            return False
+        parsed[name] = int(raw)
+    strategy = values.get("strategy")
+    failed_gate = values.get("failed_gate")
+    action_state = values.get("action_state")
+    continuity_state = values.get("continuity_state")
+    result = values.get("continuity_result")
+    fixed_failure = values.get("cellular_fixed_failure")
+    fixed_failures = {"none", "syshealth"}
+    if (
+        strategy not in NAS_STRATEGIES
+        or failed_gate not in {
+            "dms", "pre-window", "post-general-wds", "cellular-fixed",
+        }
+        or fixed_failure not in fixed_failures
+    ):
+        return False
+    no_action = (
+        action_state, parsed["action_slots_completed"],
+        continuity_state, result, parsed["readiness_slots_completed"],
+        parsed["nas_action_status"], parsed["nas_continuity_status"],
+        parsed["nas_readiness_status"], parsed["nas_serving_observation"],
+        parsed["nas_legacy_registration_one"],
+        parsed["expected_nas_legacy_registration_one"],
+    ) == (
+        "before-prefix", 0, "before-entry", "absent", 0,
+        3, 4, 2, 1, 0, 0,
+    )
+    if failed_gate in {"dms", "pre-window", "post-general-wds"}:
+        expected_prefix = {
+            "dms": (0, 3, 0),
+            "pre-window": (1, 3, 0),
+            "post-general-wds": (1, 0, 0),
+        }[failed_gate]
+        observed_prefix = (
+            parsed["dms_success"], parsed["imsa_pre_window_status"],
+            parsed["post_general_wds_success"],
+        )
+        return (
+            no_action and observed_prefix == expected_prefix
+            and fixed_failure == "none"
+        )
+    if (
+        failed_gate != "cellular-fixed"
+        or fixed_failure != "syshealth"
+        or (
+            action_state, parsed["action_slots_completed"], continuity_state,
+            parsed["dms_success"], parsed["imsa_pre_window_status"],
+            parsed["post_general_wds_success"], parsed["nas_action_status"],
+            parsed["nas_serving_observation"],
+        ) != ("cutoff", 7, "terminal", 1, 0, 1, 0, 0)
+        or parsed["nas_legacy_registration_one"]
+            != parsed["expected_nas_legacy_registration_one"]
+        or parsed["expected_nas_legacy_registration_one"] not in {0, 1}
+    ):
+        return False
+    terminal = {
+        "survived": (0, 2, 0),
+        "target-disconnected": (2, 0, 2),
+        "non-target": (3, 0, 2),
+    }.get(result)
+    return terminal == (
+        parsed["nas_continuity_status"],
+        parsed["readiness_slots_completed"],
+        parsed["nas_readiness_status"],
+    )
+
+
 def closed_reducer_status(value):
     if CLOSED.fullmatch(value) is None:
         return False
@@ -2020,6 +2228,10 @@ def closed_reducer_status(value):
             and (
                 code != "nas_auto_register_invalid"
                 or v19_action_invalid_detail_reachable(field_values)
+            )
+            and (
+                code != "cellular_done_invalid"
+                or v19_cellular_done_invalid_detail_reachable(field_values)
             )
         )
     if code == "imsa_pre_window_invalid":
@@ -2393,6 +2605,15 @@ grep -Fqx "nas_strategy=$EXPECTED_NAS_STRATEGY" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected NAS strategy"
 for identity_contract in \
         "target=diagnostic-none" \
+        "nas_action_terminal_failure_projection=closed-first-gate-no-raw-v1" \
+        "nas_action_terminal_failure_causal_behavior_delta=0" \
+        "nas_action_terminal_failure_report_line_delta=1" \
+        "nas_action_terminal_failure_success_report_line_delta=0" \
+        "nas_action_terminal_failure_qmi_wire_delta=0" \
+        "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1" \
+        "nas_action_terminal_failure_field_order=cellular-done-invalid-17-field-order-v1" \
+        "nas_action_terminal_failure_field_count=17" \
+        "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero" \
         "producer_behavior_delta_from_v18=1" \
         "qmi_tx_schedule_delta_from_v18=1" \
         "imsa_pre_window_strategy=quiet-imsa-rx-60x1s" \

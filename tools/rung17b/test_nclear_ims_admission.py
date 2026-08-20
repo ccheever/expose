@@ -273,7 +273,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v20",
+                        "nclear-rung17b-ims-diagnostic-admission-v22",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(document["nas_strategy"], nas_strategy)
@@ -282,7 +282,19 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         document["host_reduction"][
                             "bootstrap_nas_primary_projection"
                         ],
-                        "first-required-substep-qmi-error-class-detail-closed-v5",
+                        "first-required-substep-qmi-error-class-detail-closed-v7",
+                    )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "cellular_done_invalid_projection"
+                        ],
+                        "producer-marker-joined-closed-first-gate-no-raw-v1",
+                    )
+                    self.assertIs(
+                        type(document["host_reduction"][
+                            "cellular_done_invalid_projection"
+                        ]),
+                        str,
                     )
                     self.assertIs(
                         type(document["host_reduction"]["producer_wire_delta"]),
@@ -313,8 +325,38 @@ class NclearImsAdmissionTest(unittest.TestCase):
         )
         self.assertEqual(send["nas_action_total_requests_sent"], 30)
         self.assertEqual(omit["nas_action_total_requests_sent"], 29)
+        self.assertNotIn("cellular_done_invalid_projection", send)
+        self.assertNotIn("cellular_done_invalid_projection", omit)
+        self.assertEqual(
+            admission.HOST_REDUCTION["cellular_done_invalid_projection"],
+            "producer-marker-joined-closed-first-gate-no-raw-v1",
+        )
+        self.assertIs(
+            type(admission.HOST_REDUCTION["cellular_done_invalid_projection"]),
+            str,
+        )
         self.assertEqual(send["nas_action_pair_wire_delta"], 1)
         self.assertEqual(omit["nas_action_pair_wire_delta"], 1)
+        marker_facts = {
+            "nas_action_terminal_failure_projection":
+                "closed-first-gate-no-raw-v1",
+            "nas_action_terminal_failure_causal_behavior_delta": 0,
+            "nas_action_terminal_failure_report_line_delta": 1,
+            "nas_action_terminal_failure_success_report_line_delta": 0,
+            "nas_action_terminal_failure_qmi_wire_delta": 0,
+            "nas_action_terminal_failure_marker_family":
+                "nas-auto-register-cellular-done-invalid-v1",
+            "nas_action_terminal_failure_field_order":
+                "cellular-done-invalid-17-field-order-v1",
+            "nas_action_terminal_failure_field_count": 17,
+            "nas_action_terminal_failure_emission_cardinality":
+                "exactly-one-on-projected-failure-otherwise-zero",
+        }
+        for values in (send, omit):
+            for key, value in marker_facts.items():
+                with self.subTest(marker_fact=key):
+                    self.assertEqual(values[key], value)
+                    self.assertIs(type(values[key]), type(value))
         self.assertNotIn("qmi_tx_wire_delta_from_v18", send)
         self.assertEqual(send["imsa_pre_window_strategy"], "quiet-imsa-rx-60x1s")
         self.assertEqual(
@@ -430,6 +472,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v21",
+                "nclear-rung17b-ims-diagnostic-admission-v20",
                 "nclear-rung17b-ims-diagnostic-admission-v19",
                 "nclear-rung17b-ims-diagnostic-admission-v18",
                 "nclear-rung17b-ims-diagnostic-admission-v17",
@@ -458,6 +502,40 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         "extra-host-field",
                         lambda document: document["host_reduction"].__setitem__(
                             "unexpected", 0
+                        ),
+                    ),
+                    (
+                        "missing-cellular-done-invalid-projection",
+                        lambda document: document["host_reduction"].pop(
+                            "cellular_done_invalid_projection"
+                        ),
+                    ),
+                    (
+                        "v21-cellular-done-invalid-projection",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "cellular_done_invalid_projection",
+                            "closed-first-failed-gate-no-raw-v1",
+                        ),
+                    ),
+                    (
+                        "mutated-cellular-done-invalid-projection",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "cellular_done_invalid_projection",
+                            "producer-marker-joined-closed-first-gate-no-raw-v2",
+                        ),
+                    ),
+                    (
+                        "closed-v6-host-contract",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "bootstrap_nas_primary_projection",
+                            "first-required-substep-qmi-error-class-detail-closed-v6",
+                        ),
+                    ),
+                    (
+                        "closed-v5-host-contract",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "bootstrap_nas_primary_projection",
+                            "first-required-substep-qmi-error-class-detail-closed-v5",
                         ),
                     ),
                     (

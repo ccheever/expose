@@ -18,7 +18,7 @@ import stat
 import sys
 
 
-SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v20"
+SCHEMA = "nclear-rung17b-ims-diagnostic-admission-v22"
 BUILTIN_INITRAMFS_MTIME_EPOCH = "1755302689"
 BUILTIN_INITRAMFS_ENTRY_COUNT = 207
 BUILTIN_INITRAMFS_REGULAR_FILE_COUNT = 197
@@ -59,9 +59,15 @@ NAS_STRATEGIES = {
         "nas_action_total_requests_sent": 29,
     },
 }
+# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+# v22 joins one closed report-only producer failure marker to the terminal
+# records; its changed producer grammar requires fresh arm-specific boots.
 HOST_REDUCTION = {
     "bootstrap_nas_primary_projection": (
-        "first-required-substep-qmi-error-class-detail-closed-v5"
+        "first-required-substep-qmi-error-class-detail-closed-v7"
+    ),
+    "cellular_done_invalid_projection": (
+        "producer-marker-joined-closed-first-gate-no-raw-v1"
     ),
     "producer_wire_delta": 1,
     "raw_retention": "forbidden",
@@ -71,6 +77,23 @@ COMMON_SAFETY = {
     "cellular_ui_publication": "disabled-diagnostic",
     "dial_literal": "invalid-diagnostic-sentinel",
     "target": "diagnostic-none",
+    "nas_action_terminal_failure_projection": (
+        "closed-first-gate-no-raw-v1"
+    ),
+    "nas_action_terminal_failure_causal_behavior_delta": 0,
+    "nas_action_terminal_failure_report_line_delta": 1,
+    "nas_action_terminal_failure_success_report_line_delta": 0,
+    "nas_action_terminal_failure_qmi_wire_delta": 0,
+    "nas_action_terminal_failure_marker_family": (
+        "nas-auto-register-cellular-done-invalid-v1"
+    ),
+    "nas_action_terminal_failure_field_order": (
+        "cellular-done-invalid-17-field-order-v1"
+    ),
+    "nas_action_terminal_failure_field_count": 17,
+    "nas_action_terminal_failure_emission_cardinality": (
+        "exactly-one-on-projected-failure-otherwise-zero"
+    ),
     "producer_behavior_delta_from_v18": 1,
     "qmi_tx_schedule_delta_from_v18": 1,
     "imsa_rx_indication_contract": (
@@ -227,8 +250,8 @@ COMMON_SAFETY = {
     "pdc_qms_contract": "bootstrap-vs-call-admission-v1",
     "runner_child_status_contract": "closed-reducer-primary-v3",
     # @ref LLP 0157#v19-nas-automatic-registration-package-discriminator —
-    # v20 admits the public 81-line recipe only when the reducer seals its
-    # exact normalization to the historical private-v18 80-line replay.
+    # v20 and later admit the public 81-line recipe only when the reducer
+    # seals its exact normalization to the historical private-v18 80-line replay.
     "payload_done_public_physical_lines": 81,
     "payload_done_private_v18_physical_lines": 80,
     "payload_done_normalization": "public-v19-to-private-v18-v1",

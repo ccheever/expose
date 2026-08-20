@@ -44,6 +44,21 @@ from tools.rung17b.reduce_nclear_native_ims import V19_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import (
+    V19_CELLULAR_DONE_INVALID_ACTION_STATES,
+    V19_CELLULAR_DONE_INVALID_CONTINUITY_RESULTS,
+    V19_CELLULAR_DONE_INVALID_CONTINUITY_STATES,
+    V19_CELLULAR_DONE_INVALID_FAILED_GATES,
+    V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+    V19_CELLULAR_DONE_INVALID_FIXED_FAILURES,
+    V22_CELLULAR_DONE_INVALID_CARDINALITY,
+    V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
+    V22_CELLULAR_DONE_INVALID_FAILED_GATES,
+    V22_CELLULAR_DONE_INVALID_FIELD_NAMES,
+    V22_CELLULAR_DONE_INVALID_FIELD_ORDER,
+    V22_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+    V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
     _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
@@ -7566,7 +7581,17 @@ def v19_stream(
             lines.append(V19_PAYLOAD_DONE)
             continue
         lines.append(line)
-    return b"\n".join(lines) + b"\n"
+    nas_lines = [
+        line
+        for line in lines
+        if line.startswith((b"bootstrap_nas", b"bootstrap domain=nas"))
+    ]
+    non_nas_lines = [
+        line
+        for line in lines
+        if not line.startswith((b"bootstrap_nas", b"bootstrap domain=nas"))
+    ]
+    return b"\n".join(inject_nas_trace(non_nas_lines, nas_lines)) + b"\n"
 
 
 def reduced_v19(source: bytes, strategy: str) -> dict[str, int]:
@@ -7579,6 +7604,260 @@ def reduced_v19(source: bytes, strategy: str) -> dict[str, int]:
             line.split("=", 1) for line in output.decode("ascii").splitlines()
         )
     }
+
+
+def v19_replace_done_fields(
+    source: bytes,
+    *,
+    cellular: dict[str, int] | None = None,
+    call: dict[str, int] | None = None,
+) -> bytes:
+    """Replace named integers without weakening the ordered record grammar."""
+    replacements = {
+        b"qmi_cellular_done ": cellular or {},
+        b"qmi_call_done ": call or {},
+    }
+    seen = {prefix: 0 for prefix in replacements}
+    lines: list[bytes] = []
+    for line in source.splitlines():
+        for prefix, fields in replacements.items():
+            if not line.startswith(prefix):
+                continue
+            seen[prefix] += 1
+            pieces = line.split(b" ")
+            available = {
+                piece.split(b"=", 1)[0].decode("ascii")
+                for piece in pieces[1:]
+                if b"=" in piece
+            }
+            if not set(fields).issubset(available):
+                raise AssertionError("requested done field is absent")
+            pieces = [
+                (
+                    f"{key}={fields[key]}".encode("ascii")
+                    if key in fields
+                    else piece
+                )
+                for piece in pieces
+                for key in [
+                    piece.split(b"=", 1)[0].decode("ascii")
+                    if b"=" in piece
+                    else ""
+                ]
+            ]
+            line = b" ".join(pieces)
+            break
+        lines.append(line)
+    for prefix, fields in replacements.items():
+        if fields and seen[prefix] != 1:
+            raise AssertionError("test stream must contain one done record")
+    return b"\n".join(lines) + b"\n"
+
+
+def v19_replace_done_raw_decimal(
+    source: bytes, prefix: bytes, key: str, raw: bytes
+) -> bytes:
+    """Replace one done integer with an intentionally unparsed spelling."""
+    seen = 0
+    expected = key.encode("ascii") + b"="
+    lines: list[bytes] = []
+    for line in source.splitlines():
+        if line.startswith(prefix):
+            pieces = line.split(b" ")
+            matches = [
+                index
+                for index, piece in enumerate(pieces)
+                if piece.startswith(expected)
+            ]
+            if len(matches) != 1:
+                raise AssertionError("requested done field is not unique")
+            pieces[matches[0]] = expected + raw
+            line = b" ".join(pieces)
+            seen += 1
+        lines.append(line)
+    if seen != 1:
+        raise AssertionError("test stream must contain one done record")
+    return b"\n".join(lines) + b"\n"
+
+
+def v22_cellular_done_invalid_marker(
+    strategy: str,
+    failed_gate: str,
+    *,
+    result: str = "absent",
+    legacy_one: int = 0,
+) -> bytes:
+    if failed_gate in {"dms", "pre-window", "post-general-wds"}:
+        dms_success, pre_status, wds_success = {
+            "dms": (0, 3, 0),
+            "pre-window": (1, 3, 0),
+            "post-general-wds": (1, 0, 0),
+        }[failed_gate]
+        values = (
+            "before-prefix", 0, "before-entry", "absent", 0,
+            dms_success, pre_status, wds_success, 3, 4, 2, 1, 0, 0,
+            "none",
+        )
+    elif failed_gate == "cellular-fixed":
+        continuity_status, readiness_status = {
+            "survived": (0, 0),
+            "target-disconnected": (2, 2),
+            "non-target": (3, 2),
+        }[result]
+        values = (
+            "cutoff", 7, "terminal", result,
+            2 if result == "survived" else 0,
+            1, 0, 1, 0, continuity_status, readiness_status, 0,
+            legacy_one, legacy_one, "syshealth",
+        )
+    else:
+        raise AssertionError("test gate is not closed")
+    return (
+        V22_CELLULAR_DONE_INVALID_MARKER_PREFIX
+        + (
+            f"strategy={strategy} failed_gate={failed_gate} "
+            "action_state={} action_slots_completed={} "
+            "continuity_state={} continuity_result={} "
+            "readiness_slots_completed={} dms_success={} "
+            "imsa_pre_window_status={} post_general_wds_success={} "
+            "nas_action_status={} nas_continuity_status={} "
+            "nas_readiness_status={} nas_serving_observation={} "
+            "nas_legacy_registration_one={} "
+            "expected_nas_legacy_registration_one={} "
+            "cellular_fixed_failure={}"
+        ).format(*values).encode("ascii")
+    )
+
+
+def v22_insert_cellular_done_marker(source: bytes, marker: bytes) -> bytes:
+    cellular = next(
+        line
+        for line in source.splitlines()
+        if line.startswith(b"qmi_cellular_done ")
+    )
+    return source.replace(cellular + b"\n", marker + b"\n" + cellular + b"\n", 1)
+
+
+def v22_replace_marker_field(source: bytes, name: str, value: str) -> bytes:
+    prefix = name.encode("ascii") + b"="
+    lines: list[bytes] = []
+    replaced = 0
+    for line in source.splitlines():
+        if line.startswith(V22_CELLULAR_DONE_INVALID_MARKER_PREFIX):
+            pieces = line.split(b" ")
+            matches = [
+                index
+                for index, piece in enumerate(pieces)
+                if piece.startswith(prefix)
+            ]
+            if len(matches) != 1:
+                raise AssertionError("marker test field is not unique")
+            pieces[matches[0]] = prefix + value.encode("ascii")
+            line = b" ".join(pieces)
+            replaced += 1
+        lines.append(line)
+    if replaced != 1:
+        raise AssertionError("test stream must contain one producer marker")
+    return b"\n".join(lines) + b"\n"
+
+
+def v22_terminal_cellular_fixed_stream(
+    strategy: str,
+    *,
+    result: str,
+    boundary: str,
+    slot: int,
+    legacy_one_from_slot: int | None = None,
+) -> bytes:
+    legacy_one = int(legacy_one_from_slot is not None)
+    source = v19_replace_done_fields(
+        v19_stream(
+            strategy,
+            result=result,
+            boundary=boundary,
+            slot=slot,
+            legacy_one_from_slot=legacy_one_from_slot,
+        ),
+        cellular={"syshealth": 1},
+    )
+    return v22_insert_cellular_done_marker(
+        source,
+        v22_cellular_done_invalid_marker(
+            strategy,
+            "cellular-fixed",
+            result=result,
+            legacy_one=legacy_one,
+        ),
+    )
+
+
+def v19_no_action_stream(
+    strategy: str,
+    *,
+    dms: int = 0,
+    pre_status: int = 0,
+    wds: int = 0,
+) -> bytes:
+    """Build an exact public no-action done pair from producer defaults."""
+    clean = v19_stream(strategy).splitlines()
+    done = [
+        line
+        for line in clean
+        if line.startswith(b"qmi_cellular_done ")
+        or line.startswith(b"qmi_call_done ")
+        or line.startswith(b"EXPOSE payload event=payload_done ")
+    ]
+    if pre_status == 3:
+        lines = [*BEGIN_MODE.rstrip(b"\n").splitlines(), *nas_bootstrap_lines(), *done]
+    else:
+        lines = [
+            line
+            for line in clean
+            if not line.startswith(b"nas_auto_register")
+            and not line.startswith(b"ims_final_observation ")
+        ]
+    source = b"\n".join(lines) + b"\n"
+    failed_chain = {
+        "dsd_secondary_rebind": 1,
+        "admin_wds": 1,
+        "dsd_primary_rebind": 1,
+        "dsd_ims": 1,
+        "ims_control": 1,
+        "ims_qos": 1,
+        "ims_wds": 1,
+        "ims_link_observer": 1,
+        "wds_policy": 1,
+        "dfs_policy": 1,
+    } if pre_status == 3 else {}
+    source = v19_replace_done_fields(
+        source,
+        cellular={
+            "dms": dms,
+            "ipa_filter": int(pre_status == 3),
+            "nas_action_status": 3,
+            "nas_continuity_status": 4,
+            "nas_readiness_status": 2,
+            "nas_serving_observation": 1,
+            "nas_legacy_registration_one": 0,
+            "wds": wds,
+        },
+        call={
+            **failed_chain,
+            "imsa_pre_window_status": pre_status,
+            "nas_action_status": 3,
+            "nas_continuity_status": 4,
+            "nas_readiness_status": 2,
+            "imsa_status": 2,
+        },
+    )
+    failed_gate = (
+        "dms"
+        if dms != 0
+        else ("pre-window" if pre_status == 3 else "post-general-wds")
+    )
+    return v22_insert_cellular_done_marker(
+        source, v22_cellular_done_invalid_marker(strategy, failed_gate)
+    )
 
 
 def v19_action_invalid_marker(
@@ -7825,10 +8104,47 @@ class NativeImsReducerV19Test(unittest.TestCase):
         self.assertEqual(raised.exception.code, code)
         return raised.exception
 
+    def assert_v19_cellular_invalid(
+        self,
+        source: bytes,
+        strategy: str,
+        failed_gate: str,
+    ) -> dict[str, str]:
+        error = self.assert_v19_error(
+            source, strategy, ErrorCode.CELLULAR_DONE_INVALID
+        )
+        self.assertIsInstance(error, V19ProjectionError)
+        tokens = error.detail.split()
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in tokens),
+            V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+        )
+        fields = dict(token.split("=", 1) for token in tokens)
+        self.assertEqual(fields["strategy"], strategy)
+        self.assertEqual(fields["failed_gate"], failed_gate)
+        self.assertIn(
+            fields["action_state"], V19_CELLULAR_DONE_INVALID_ACTION_STATES
+        )
+        self.assertIn(
+            fields["continuity_state"],
+            V19_CELLULAR_DONE_INVALID_CONTINUITY_STATES,
+        )
+        self.assertIn(
+            fields["continuity_result"],
+            V19_CELLULAR_DONE_INVALID_CONTINUITY_RESULTS,
+        )
+        self.assertIn(
+            fields["cellular_fixed_failure"],
+            V19_CELLULAR_DONE_INVALID_FIXED_FAILURES,
+        )
+        self.assertNotIn("qmi_error", error.detail)
+        self.assertNotIn("errno", error.detail)
+        return fields
+
     def test_v19_payload_done_matches_recipe_and_normalizes_exactly_once(self) -> None:
         self.assertEqual(
             V19_HOST_REDUCTION_CONTRACT,
-            "first-required-substep-qmi-error-class-detail-closed-v5",
+            "first-required-substep-qmi-error-class-detail-closed-v7",
         )
         self.assertEqual(len(V19_PAYLOAD.read_bytes().splitlines()), 81)
         self.assertEqual(
@@ -7907,10 +8223,10 @@ class NativeImsReducerV19Test(unittest.TestCase):
             self.assert_v19_error(
                 b"\n".join(reordered) + b"\n",
                 strategy,
-                ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_ORDER,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
             )
 
-    def test_both_arms_project_exact_closed_v5_order_and_wire_cardinality(self) -> None:
+    def test_both_arms_project_exact_closed_v7_order_and_wire_cardinality(self) -> None:
         for strategy, contract in NAS_STRATEGIES.items():
             for registration_ready, voice_ready in ((0, 0), (1, 1)):
                 with self.subTest(
@@ -8937,13 +9253,23 @@ class NativeImsReducerV19Test(unittest.TestCase):
     def test_done_status_joins_mixed_schema_and_exact_line_endings(self) -> None:
         for strategy in NAS_STRATEGIES:
             clean = v19_stream(strategy)
-            for old, new, code in (
-                (b"nas_action_status=0", b"nas_action_status=1", ErrorCode.CELLULAR_DONE_SHAPE),
-                (b"nas_continuity_status=0", b"nas_continuity_status=2", ErrorCode.CELLULAR_DONE_SHAPE),
-                (b"nas_readiness_status=0", b"nas_readiness_status=2", ErrorCode.CELLULAR_DONE_SHAPE),
+            for old, new in (
+                (b"nas_action_status=0", b"nas_action_status=1"),
+                (
+                    b"nas_continuity_status=0",
+                    b"nas_continuity_status=2",
+                ),
+                (
+                    b"nas_readiness_status=0",
+                    b"nas_readiness_status=2",
+                ),
             ):
                 with self.subTest(strategy=strategy, join=old):
-                    self.assert_v19_error(clean.replace(old, new, 1), strategy, code)
+                    self.assert_v19_error(
+                        clean.replace(old, new, 1),
+                        strategy,
+                        ErrorCode.CALL_DONE_SHAPE,
+                    )
             mixed = clean.replace(
                 v19_action_lines(strategy)[0] + b"\n",
                 b"legacy_nas_terminal phase=serving outcome=success attempts=7 "
@@ -8963,6 +9289,800 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 strategy,
                 ErrorCode.INPUT_LINE_BOUND,
             )
+
+    def test_all_terminal_outcomes_and_latches_keep_exact_105_success_fields(self) -> None:
+        outcomes = (
+            ("survived", "final-cutoff", 16),
+            ("target-disconnected", "final-entry", 0),
+            ("non-target", "slot-post-subslots", 7),
+        )
+        for strategy in NAS_STRATEGIES:
+            for result, boundary, slot in outcomes:
+                for legacy_one in (0, 1):
+                    with self.subTest(
+                        strategy=strategy,
+                        result=result,
+                        legacy_one=legacy_one,
+                    ):
+                        source = v19_stream(
+                            strategy,
+                            result=result,
+                            boundary=boundary,
+                            slot=slot,
+                            legacy_one_from_slot=(1 if legacy_one else None),
+                        )
+                        output = reduce_v19_stream(
+                            BytesIO(source),
+                            V19_EXPERIMENT,
+                            strategy,
+                            V19_HOST_REDUCTION_CONTRACT,
+                        )
+                        self.assertEqual(len(output.splitlines()), 105)
+                        self.assertEqual(
+                            tuple(
+                                line.split(b"=", 1)[0].decode("ascii")
+                                for line in output.splitlines()
+                            ),
+                            V19_OUTPUT_ORDER,
+                        )
+                        values = reduced_v19(source, strategy)
+                        self.assertEqual(
+                            values["nas_auto_register_continuity_survived"],
+                            int(result == "survived"),
+                        )
+                        self.assertEqual(
+                            values["nas_auto_register_primary_disconnect"],
+                            int(result == "target-disconnected"),
+                        )
+                        self.assertEqual(
+                            values["nas_auto_register_non_target_semantic"],
+                            int(result == "non-target"),
+                        )
+                        self.assertEqual(
+                            values["nas_legacy_registration_one"],
+                            legacy_one,
+                        )
+
+    def test_real_no_action_done_tuples_name_the_first_closed_gate(self) -> None:
+        cases = (
+            (
+                "dms",
+                {"dms": 1, "pre_status": 3, "wds": 1},
+                {"dms_success": "0", "imsa_pre_window_status": "3"},
+            ),
+            (
+                "pre-window",
+                {"dms": 0, "pre_status": 3, "wds": 1},
+                {"dms_success": "1", "imsa_pre_window_status": "3"},
+            ),
+            (
+                "post-general-wds",
+                {"dms": 0, "pre_status": 0, "wds": 1},
+                {"dms_success": "1", "post_general_wds_success": "0"},
+            ),
+        )
+        for strategy in NAS_STRATEGIES:
+            for gate, arguments, expected in cases:
+                with self.subTest(strategy=strategy, gate=gate):
+                    source = v19_no_action_stream(strategy, **arguments)
+                    if arguments["pre_status"] == 3:
+                        self.assertNotIn(b"imsa_pre_window phase=", source)
+                    fields = self.assert_v19_cellular_invalid(
+                        source, strategy, gate
+                    )
+                    self.assertEqual(fields["action_state"], "before-prefix")
+                    self.assertEqual(fields["action_slots_completed"], "0")
+                    self.assertEqual(
+                        fields["continuity_state"], "before-entry"
+                    )
+                    self.assertEqual(fields["continuity_result"], "absent")
+                    self.assertEqual(fields["readiness_slots_completed"], "0")
+                    self.assertEqual(fields["nas_action_status"], "3")
+                    self.assertEqual(fields["nas_continuity_status"], "4")
+                    self.assertEqual(fields["nas_readiness_status"], "2")
+                    self.assertEqual(fields["nas_serving_observation"], "1")
+                    self.assertEqual(fields["nas_legacy_registration_one"], "0")
+                    self.assertEqual(
+                        fields["expected_nas_legacy_registration_one"], "0"
+                    )
+                    self.assertEqual(fields["cellular_fixed_failure"], "none")
+                    for name, value in expected.items():
+                        self.assertEqual(fields[name], value)
+
+    def test_only_four_reachable_gates_and_two_fixed_tokens_are_public(self) -> None:
+        self.assertEqual(
+            V19_CELLULAR_DONE_INVALID_FAILED_GATES,
+            frozenset(
+                {"dms", "pre-window", "post-general-wds", "cellular-fixed"}
+            ),
+        )
+        self.assertEqual(
+            V19_CELLULAR_DONE_INVALID_ACTION_STATES,
+            frozenset({"before-prefix", "cutoff"}),
+        )
+        self.assertEqual(
+            V19_CELLULAR_DONE_INVALID_CONTINUITY_STATES,
+            frozenset({"before-entry", "terminal"}),
+        )
+        self.assertEqual(
+            V19_CELLULAR_DONE_INVALID_FIXED_FAILURES,
+            ("none", "syshealth"),
+        )
+        for strategy in NAS_STRATEGIES:
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "final-entry", 0),
+                ("non-target", "slot-start", 4),
+            ):
+                with self.subTest(strategy=strategy, result=result):
+                    fields = self.assert_v19_cellular_invalid(
+                        v22_terminal_cellular_fixed_stream(
+                            strategy,
+                            result=result,
+                            boundary=boundary,
+                            slot=slot,
+                        ),
+                        strategy,
+                        "cellular-fixed",
+                    )
+                    self.assertEqual(
+                        fields["cellular_fixed_failure"], "syshealth"
+                    )
+                    self.assertEqual(fields["action_state"], "cutoff")
+                    self.assertEqual(fields["continuity_state"], "terminal")
+                    self.assertEqual(fields["continuity_result"], result)
+
+            for key in (
+                "pdc_primary",
+                "pdc_secondary",
+                "pdc_qms",
+                "time_sync",
+                "voice_global",
+                "voice_primary",
+                "voice_secondary",
+                "nas_primary",
+                "nas_secondary",
+                "wds_primary",
+                "wds_secondary",
+                "dsd_primary",
+                "dsd_secondary",
+                "uim_primary",
+                "uim",
+                "provisioning",
+                "dpm",
+                "wda",
+                "ipa",
+                "ipa_filter",
+                "ui_config",
+                "ui_proof",
+            ):
+                with self.subTest(strategy=strategy, impossible_fixed=key):
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            v19_stream(strategy), cellular={key: 1}
+                        ),
+                        strategy,
+                        (
+                            ErrorCode.CELLULAR_DONE_SHAPE
+                            if key in {"ui_config", "ui_proof"}
+                            else ErrorCode.NAS_AUTO_REGISTER_ORDER
+                        ),
+                    )
+
+    def test_impossible_done_joins_and_call_tail_are_code_only(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy)
+            for key, value in (
+                ("nas_action_status", 1),
+                ("nas_continuity_status", 2),
+                ("nas_readiness_status", 2),
+            ):
+                with self.subTest(strategy=strategy, mirror=key):
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            clean, cellular={key: value}
+                        ),
+                        strategy,
+                        ErrorCode.CALL_DONE_SHAPE,
+                    )
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            clean,
+                            cellular={key: value},
+                            call={key: value},
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+            for key, value in (
+                ("nas_serving_observation", 1),
+                ("nas_legacy_registration_one", 1),
+                ("dms", 1),
+                ("wds", 1),
+            ):
+                with self.subTest(strategy=strategy, terminal=key):
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            clean, cellular={key: value}
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+            for key, value in (
+                ("dfs_socket_prepare", 0),
+                ("dfs_sockets", 0),
+                ("prerequisites_ok", 1),
+                ("dial_authorization", 0),
+                ("outgoing_call", 0),
+                ("incoming_call", 0),
+            ):
+                with self.subTest(strategy=strategy, call_tail=key):
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            clean, call={key: value}
+                        ),
+                        strategy,
+                        ErrorCode.CALL_DONE_SHAPE,
+                    )
+    def test_v22_marker_exports_adjacency_and_cardinality_are_exact(self) -> None:
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+            b"nas_auto_register_cellular_done phase=invalid ",
+        )
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            "nas-auto-register-cellular-done-invalid-v1",
+        )
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            "cellular-done-invalid-17-field-order-v1",
+        )
+        self.assertEqual(V22_CELLULAR_DONE_INVALID_FIELD_COUNT, 17)
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            V19_CELLULAR_DONE_INVALID_FIELD_NAMES,
+        )
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_FAILED_GATES,
+            V19_CELLULAR_DONE_INVALID_FAILED_GATES,
+        )
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            len(V19_CELLULAR_DONE_INVALID_FIELD_NAMES),
+        )
+        self.assertEqual(
+            V22_CELLULAR_DONE_INVALID_CARDINALITY,
+            "exactly-one-on-projected-failure-otherwise-zero",
+        )
+        for strategy in NAS_STRATEGIES:
+            source = v19_no_action_stream(
+                strategy, dms=1, pre_status=3, wds=1
+            )
+            lines = source.splitlines()
+            marker_index = next(
+                index
+                for index, line in enumerate(lines)
+                if line.startswith(V22_CELLULAR_DONE_INVALID_MARKER_PREFIX)
+            )
+            self.assertTrue(lines[marker_index + 1].startswith(
+                b"qmi_cellular_done "
+            ))
+            self.assertTrue(lines[marker_index + 2].startswith(
+                b"qmi_call_done "
+            ))
+            late_syshealth = self.assert_v19_cellular_invalid(
+                v19_replace_done_fields(
+                    source, cellular={"syshealth": 1}
+                ),
+                strategy,
+                "dms",
+            )
+            self.assertEqual(
+                late_syshealth["cellular_fixed_failure"], "none"
+            )
+            marker = lines[marker_index]
+            cellular = lines[marker_index + 1]
+            call = lines[marker_index + 2]
+            without_marker = b"\n".join(
+                (*lines[:marker_index], *lines[marker_index + 1 :])
+            ) + b"\n"
+            duplicate = source.replace(
+                marker + b"\n", marker + b"\n" + marker + b"\n", 1
+            )
+            interposed = source.replace(
+                marker + b"\n" + cellular + b"\n",
+                marker + b"\nqmi_cellular_mode hidden=1\n" + cellular + b"\n",
+                1,
+            )
+            marker_after_cellular = source.replace(
+                marker + b"\n" + cellular + b"\n" + call + b"\n",
+                cellular + b"\n" + marker + b"\n" + call + b"\n",
+                1,
+            )
+            for name, damaged in (
+                ("missing", without_marker),
+                ("duplicate", duplicate),
+                ("interposed", interposed),
+                ("after-cellular", marker_after_cellular),
+            ):
+                with self.subTest(strategy=strategy, damage=name):
+                    self.assert_v19_error(
+                        damaged, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+                    )
+            clean = v19_stream(strategy)
+            self.assertNotIn(V22_CELLULAR_DONE_INVALID_MARKER_PREFIX, clean)
+            self.assertEqual(len(reduced_v19(clean, strategy)), 105)
+            terminal_missing = v19_replace_done_fields(
+                clean, cellular={"syshealth": 1}
+            )
+            self.assert_v19_error(
+                terminal_missing,
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+
+    def test_v22_marker_all_17_fields_and_grammar_are_exact(self) -> None:
+        alternatives = {
+            "strategy": "omit-nas-auto-register",
+            "failed_gate": "pre-window",
+            "action_state": "cutoff",
+            "action_slots_completed": "7",
+            "continuity_state": "terminal",
+            "continuity_result": "survived",
+            "readiness_slots_completed": "2",
+            "dms_success": "1",
+            "imsa_pre_window_status": "0",
+            "post_general_wds_success": "1",
+            "nas_action_status": "0",
+            "nas_continuity_status": "0",
+            "nas_readiness_status": "0",
+            "nas_serving_observation": "0",
+            "nas_legacy_registration_one": "1",
+            "expected_nas_legacy_registration_one": "1",
+            "cellular_fixed_failure": "syshealth",
+        }
+        for strategy in NAS_STRATEGIES:
+            alternatives["strategy"] = next(
+                other for other in NAS_STRATEGIES if other != strategy
+            )
+            source = v19_no_action_stream(
+                strategy, dms=1, pre_status=3, wds=1
+            )
+            for field in V19_CELLULAR_DONE_INVALID_FIELD_NAMES:
+                with self.subTest(strategy=strategy, field=field):
+                    self.assert_v19_error(
+                        v22_replace_marker_field(
+                            source, field, alternatives[field]
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+            marker = next(
+                line
+                for line in source.splitlines()
+                if line.startswith(V22_CELLULAR_DONE_INVALID_MARKER_PREFIX)
+            )
+            malformed_markers = (
+                marker.replace(
+                    b"action_slots_completed=0",
+                    b"action_slots_completed=00",
+                    1,
+                ),
+                marker.replace(b" failed_gate=dms", b"", 1),
+                marker + b" failed_gate=dms",
+                marker.replace(
+                    b"failed_gate=dms action_state=before-prefix",
+                    b"action_state=before-prefix failed_gate=dms",
+                    1,
+                ),
+            )
+            for index, malformed in enumerate(malformed_markers):
+                with self.subTest(strategy=strategy, malformed=index):
+                    self.assert_v19_error(
+                        source.replace(marker, malformed, 1),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+                    )
+
+    def test_v22_terminal_marker_covers_both_latches_and_all_outcomes(self) -> None:
+        outcomes = (
+            ("survived", "final-cutoff", 16),
+            ("target-disconnected", "final-entry", 0),
+            ("non-target", "slot-start", 4),
+        )
+        for strategy in NAS_STRATEGIES:
+            for result, boundary, slot in outcomes:
+                for legacy_one in (0, 1):
+                    with self.subTest(
+                        strategy=strategy,
+                        result=result,
+                        legacy_one=legacy_one,
+                    ):
+                        source = v22_terminal_cellular_fixed_stream(
+                            strategy,
+                            result=result,
+                            boundary=boundary,
+                            slot=slot,
+                            legacy_one_from_slot=(1 if legacy_one else None),
+                        )
+                        fields = self.assert_v19_cellular_invalid(
+                            source, strategy, "cellular-fixed"
+                        )
+                        self.assertEqual(fields["continuity_result"], result)
+                        self.assertEqual(
+                            fields["nas_legacy_registration_one"],
+                            str(legacy_one),
+                        )
+                        self.assertEqual(
+                            fields["expected_nas_legacy_registration_one"],
+                            str(legacy_one),
+                        )
+
+    def test_v22_marker_is_absent_from_earlier_structured_failures(self) -> None:
+        pre_marker = v17_pre_invalid(
+            QUIET_PRE_STRATEGY,
+            -1,
+            "entry",
+            "internal-contract",
+            "internal-contract",
+            (0, 0, 0, 0, 0, 0, 0, 3),
+        )
+        for strategy in NAS_STRATEGIES:
+            action_marker = v19_action_invalid_marker(
+                strategy,
+                slot=-1,
+                boundary="prefix-open",
+                reason="lookup",
+                failed_check="prefix-open",
+                transaction=1,
+                owner_closed=0,
+            )
+            readiness_marker = v19_readiness_invalid_marker(
+                strategy,
+                slot=0,
+                boundary="registration-request",
+                reason="transport",
+                failed_check="request-send",
+                completed=0,
+                registration_requests=0,
+                voice_requests=0,
+                responses=0,
+                registration_ready=0,
+                voice_ready=0,
+                transaction=3,
+            )
+            cases = (
+                (
+                    SOLE_THROUGH_POST_DFS + pre_marker + b"\n",
+                    pre_marker,
+                ),
+                (
+                    v19_action_invalid_stream(strategy, action_marker),
+                    action_marker,
+                ),
+                (
+                    v19_continuity_invalid_stream(
+                        strategy, "final-entry", 0
+                    ),
+                    next(
+                        line
+                        for line in v19_continuity_invalid_stream(
+                            strategy, "final-entry", 0
+                        ).splitlines()
+                        if line.startswith(
+                            b"nas_auto_register_continuity phase=invalid "
+                        )
+                    ),
+                ),
+                (
+                    v19_readiness_invalid_stream(
+                        strategy, readiness_marker, completed_slots=0
+                    ),
+                    readiness_marker,
+                ),
+            )
+            forged = v22_cellular_done_invalid_marker(
+                strategy, "pre-window"
+            )
+            for source, terminal in cases:
+                self.assertNotIn(
+                    V22_CELLULAR_DONE_INVALID_MARKER_PREFIX, source
+                )
+                self.assert_v19_error(
+                    source.replace(
+                        terminal,
+                        forged + b"\n" + terminal,
+                        1,
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                )
+
+    def test_every_done_numeric_domain_rejects_out_of_range_values(self) -> None:
+        cellular_signed = (
+            "pdc_primary", "pdc_secondary", "pdc_qms", "time_sync",
+            "voice_global", "voice_primary", "voice_secondary",
+            "nas_primary", "nas_secondary", "wds_primary", "wds_secondary",
+            "dsd_primary", "dsd_secondary", "uim_primary", "uim",
+            "provisioning", "dpm", "wda", "ipa", "ipa_filter", "dms",
+            "wds",
+        )
+        call_signed = (
+            "imss_primary", "imss_secondary", "imsa_init", "dfs_watch",
+            "dsd_ims", "dfs_policy",
+        )
+        call_boolean = (
+            "imss_rebind", "dsd_secondary_rebind", "admin_wds",
+            "dsd_primary_rebind", "ims_control", "ims_qos", "ims_wds",
+            "ims_link_observer", "wds_policy",
+        )
+        for strategy in NAS_STRATEGIES:
+            source = v19_no_action_stream(
+                strategy, dms=0, pre_status=0, wds=1
+            )
+            for key in cellular_signed:
+                for value in (-2, 2):
+                    with self.subTest(
+                        strategy=strategy, cellular=key, value=value
+                    ):
+                        self.assert_v19_error(
+                            v19_replace_done_fields(
+                                source, cellular={key: value}
+                            ),
+                            strategy,
+                            ErrorCode.CELLULAR_DONE_SHAPE,
+                        )
+            for key, values in (
+                ("syshealth", (-1, 2)),
+                ("ui_config", (-1, 1)),
+                ("ui_proof", (-1, 1)),
+            ):
+                for value in values:
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            source, cellular={key: value}
+                        ),
+                        strategy,
+                        ErrorCode.CELLULAR_DONE_SHAPE,
+                    )
+            for keys, values in (
+                (call_signed, (-2, 2)),
+                (call_boolean, (-1, 2)),
+            ):
+                for key in keys:
+                    for value in values:
+                        with self.subTest(
+                            strategy=strategy, call=key, value=value
+                        ):
+                            self.assert_v19_error(
+                                v19_replace_done_fields(
+                                    source, call={key: value}
+                                ),
+                                strategy,
+                                ErrorCode.CALL_DONE_SHAPE,
+                            )
+
+    def test_public_done_decimals_are_canonical_for_both_records(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            source = v19_no_action_stream(
+                strategy, dms=1, pre_status=3, wds=1
+            )
+            for prefix, key, code in (
+                (b"qmi_cellular_done ", "pdc_primary", ErrorCode.CELLULAR_DONE_SHAPE),
+                (b"qmi_call_done ", "imss_primary", ErrorCode.CALL_DONE_SHAPE),
+            ):
+                for raw in (b"00", b"01", b"-0", b"+1"):
+                    with self.subTest(
+                        strategy=strategy,
+                        record=prefix,
+                        raw=raw,
+                    ):
+                        self.assert_v19_error(
+                            v19_replace_done_raw_decimal(
+                                source, prefix, key, raw
+                            ),
+                            strategy,
+                            code,
+                        )
+
+    def test_v22_marker_done_pair_direct_joins_are_exact(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            dms = v19_no_action_stream(
+                strategy, dms=1, pre_status=3, wds=1
+            )
+            direct_mismatches = (
+                ({"dms": 0}, {}),
+                ({}, {"imsa_pre_window_status": 0}),
+                ({"wds": 0}, {}),
+                ({"nas_serving_observation": 0}, {}),
+                ({"nas_legacy_registration_one": 1}, {}),
+                ({}, {"imsa_status": 0}),
+            )
+            for cellular, call in direct_mismatches:
+                with self.subTest(
+                    strategy=strategy, cellular=cellular, call=call
+                ):
+                    self.assert_v19_error(
+                        v19_replace_done_fields(
+                            dms, cellular=cellular, call=call
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+            for key, alternate in (
+                ("nas_action_status", 0),
+                ("nas_continuity_status", 0),
+                ("nas_readiness_status", 0),
+            ):
+                self.assert_v19_error(
+                    v19_replace_done_fields(
+                        dms,
+                        cellular={key: alternate},
+                        call={key: alternate},
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                )
+            terminal = v22_terminal_cellular_fixed_stream(
+                strategy,
+                result="survived",
+                boundary="final-cutoff",
+                slot=16,
+            )
+            self.assert_v19_error(
+                v19_replace_done_fields(
+                    terminal, cellular={"syshealth": 0}
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+
+    def test_missing_continuity_and_done_record_failures_do_not_collapse(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            clean = v19_stream(strategy)
+            missing = b"\n".join(
+                line
+                for line in clean.splitlines()
+                if not line.startswith(b"nas_auto_register_continuity ")
+                and not line.startswith(b"nas_auto_register_readiness ")
+                and not line.startswith(b"ims_final_observation ")
+            ) + b"\n"
+            missing = v19_replace_done_fields(
+                missing,
+                cellular={
+                    "nas_continuity_status": 4,
+                    "nas_readiness_status": 2,
+                },
+                call={
+                    "nas_continuity_status": 4,
+                    "nas_readiness_status": 2,
+                    "imsa_status": 2,
+                },
+            )
+            self.assert_v19_error(
+                missing, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+
+            cellular = next(
+                line
+                for line in clean.splitlines()
+                if line.startswith(b"qmi_cellular_done ")
+            )
+            call = next(
+                line
+                for line in clean.splitlines()
+                if line.startswith(b"qmi_call_done ")
+            )
+            malformed = clean.replace(b" pdc_primary=0", b"", 1)
+            error = self.assert_v19_error(
+                malformed, strategy, ErrorCode.CELLULAR_DONE_SHAPE
+            )
+            self.assertNotIsInstance(error, V19ProjectionError)
+            duplicate = clean.replace(
+                cellular + b"\n", cellular + b"\n" + cellular + b"\n", 1
+            )
+            self.assert_v19_error(
+                duplicate, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            reversed_pair = clean.replace(
+                cellular + b"\n" + call + b"\n",
+                call + b"\n" + cellular + b"\n",
+                1,
+            )
+            self.assert_v19_error(
+                reversed_pair, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            interposed = clean.replace(
+                cellular + b"\n",
+                cellular + b"\nqmi_cellular_mode hidden=1\n",
+                1,
+            )
+            self.assert_v19_error(
+                interposed, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+            no_prefix = b"\n".join(
+                (
+                    *(
+                        line
+                        for line in v19_no_action_stream(
+                            strategy, dms=0, pre_status=3, wds=1
+                        ).splitlines()
+                        if line.startswith(b"qmi_cellular_done ")
+                        or line.startswith(b"qmi_call_done ")
+                    ),
+                )
+            ) + b"\n"
+            self.assert_v19_error(
+                no_prefix, strategy, ErrorCode.NAS_AUTO_REGISTER_ORDER
+            )
+
+            cli_error = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    str(REDUCER),
+                    V19_EXPERIMENT,
+                    strategy,
+                    V19_HOST_REDUCTION_CONTRACT,
+                ],
+                input=v19_no_action_stream(
+                    strategy, dms=0, pre_status=0, wds=1
+                ),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(cli_error.returncode, 1)
+            self.assertEqual(cli_error.stdout, b"")
+            self.assertTrue(
+                cli_error.stderr.startswith(
+                    b"native IMS diagnostic reduction failed "
+                    b"code=cellular_done_invalid "
+                    b"strategy=" + strategy.encode("ascii") + b" "
+                    b"failed_gate=post-general-wds "
+                ),
+                cli_error.stderr,
+            )
+            self.assertNotIn(cellular, cli_error.stderr)
+
+            parse_error = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    str(REDUCER),
+                    V19_EXPERIMENT,
+                    strategy,
+                    V19_HOST_REDUCTION_CONTRACT,
+                ],
+                input=malformed,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(
+                parse_error.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=cellular_done_shape\n",
+            )
+
+    def test_closed_v5_and_v6_public_contracts_are_rejected_before_parsing(self) -> None:
+        for strategy in NAS_STRATEGIES:
+            for version in ("v5", "v6"):
+                with self.subTest(strategy=strategy, version=version):
+                    with self.assertRaises(ReduceError) as raised:
+                        reduce_v19_stream(
+                            BytesIO(v19_stream(strategy)),
+                            V19_EXPERIMENT,
+                            strategy,
+                            "first-required-substep-qmi-error-class-detail-closed-"
+                            + version,
+                        )
+                    self.assertEqual(
+                        raised.exception.code,
+                        ErrorCode.NAS_PRIMARY_PROJECTION_INVALID,
+                    )
 
     def test_public_failure_partition_pre_receipt_and_private_adapter_seal(self) -> None:
         self.assertEqual(
@@ -8985,6 +10105,7 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 "imsa_pre_window_invalid", "nas_auto_register_invalid",
                 "nas_auto_register_continuity_invalid",
                 "nas_auto_register_readiness_invalid",
+                "cellular_done_invalid",
             },
         )
         self.assertTrue(

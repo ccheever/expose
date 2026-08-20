@@ -57,6 +57,14 @@
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_REQUEST_WINDOW_MS 900u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_RECEIVE_CAP 64u
 #define EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_FINAL_TRANSACTION 5u
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER \
+    "nas_auto_register_cellular_done phase=invalid"
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY \
+    "nas-auto-register-cellular-done-invalid-v1"
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \
+    "cellular-done-invalid-17-field-order-v1"
+#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_CARDINALITY \
+    "exactly-one-on-projected-failure-otherwise-zero"
 
 enum expose_qmi_nas_auto_register_strategy {
     EXPOSE_QMI_NAS_AUTO_REGISTER_SEND_ONCE = 0,
@@ -166,6 +174,64 @@ enum expose_qmi_nas_auto_register_readiness_status {
     EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE = 0,
     EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_INFRASTRUCTURE_INVALID,
     EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+};
+
+/* The v22 producer reports only the same closed 17-field failure projection
+ * consumed by the host.  These enums cannot carry raw QMI results, errno,
+ * packet content, identifiers, timing, or counters.
+ *
+ * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+ * classify the actual producer branch instead of reconstructing it on host. */
+enum expose_qmi_nas_auto_register_cellular_done_gate {
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NONE = 0,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_DMS,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_PRE_WINDOW,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_POST_GENERAL_WDS,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED,
+};
+
+enum expose_qmi_nas_auto_register_cellular_done_action_state {
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX = 0,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_CUTOFF,
+};
+
+enum expose_qmi_nas_auto_register_cellular_done_continuity_state {
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_BEFORE_ENTRY = 0,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_TERMINAL,
+};
+
+enum expose_qmi_nas_auto_register_cellular_done_continuity_result {
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_ABSENT = 0,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_SURVIVED,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_TARGET_DISCONNECTED,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_NON_TARGET,
+};
+
+enum expose_qmi_nas_auto_register_cellular_done_fixed_failure {
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_NONE = 0,
+    EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_SYSHEALTH,
+};
+
+struct expose_qmi_nas_auto_register_cellular_done_projection {
+    enum expose_qmi_nas_auto_register_cellular_done_gate failed_gate;
+    enum expose_qmi_nas_auto_register_cellular_done_action_state action_state;
+    unsigned int action_slots_completed;
+    enum expose_qmi_nas_auto_register_cellular_done_continuity_state
+        continuity_state;
+    enum expose_qmi_nas_auto_register_cellular_done_continuity_result
+        continuity_result;
+    unsigned int readiness_slots_completed;
+    unsigned int dms_success;
+    unsigned int imsa_pre_window_status;
+    unsigned int post_general_wds_success;
+    unsigned int nas_action_status;
+    unsigned int nas_continuity_status;
+    unsigned int nas_readiness_status;
+    unsigned int nas_serving_observation;
+    unsigned int nas_legacy_registration_one;
+    unsigned int expected_nas_legacy_registration_one;
+    enum expose_qmi_nas_auto_register_cellular_done_fixed_failure
+        cellular_fixed_failure;
 };
 
 enum expose_qmi_nas_auto_register_readiness_boundary {
@@ -1382,6 +1448,235 @@ static inline const char *expose_qmi_nas_auto_register_continuity_result_name(
         return "non-target";
     default: return NULL;
     }
+}
+
+static inline const char *
+expose_qmi_nas_auto_register_cellular_done_gate_name(
+        enum expose_qmi_nas_auto_register_cellular_done_gate gate) {
+    switch (gate) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_DMS: return "dms";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_PRE_WINDOW:
+        return "pre-window";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_POST_GENERAL_WDS:
+        return "post-general-wds";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED:
+        return "cellular-fixed";
+    default: return NULL;
+    }
+}
+
+static inline const char *
+expose_qmi_nas_auto_register_cellular_done_action_state_name(
+        enum expose_qmi_nas_auto_register_cellular_done_action_state state) {
+    switch (state) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX:
+        return "before-prefix";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_CUTOFF:
+        return "cutoff";
+    default: return NULL;
+    }
+}
+
+static inline const char *
+expose_qmi_nas_auto_register_cellular_done_continuity_state_name(
+        enum expose_qmi_nas_auto_register_cellular_done_continuity_state
+            state) {
+    switch (state) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_BEFORE_ENTRY:
+        return "before-entry";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_TERMINAL:
+        return "terminal";
+    default: return NULL;
+    }
+}
+
+static inline const char *
+expose_qmi_nas_auto_register_cellular_done_continuity_result_name(
+        enum expose_qmi_nas_auto_register_cellular_done_continuity_result
+            result) {
+    switch (result) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_ABSENT:
+        return "absent";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_SURVIVED:
+        return "survived";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_TARGET_DISCONNECTED:
+        return "target-disconnected";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_NON_TARGET:
+        return "non-target";
+    default: return NULL;
+    }
+}
+
+static inline const char *
+expose_qmi_nas_auto_register_cellular_done_fixed_failure_name(
+        enum expose_qmi_nas_auto_register_cellular_done_fixed_failure
+            failure) {
+    switch (failure) {
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_NONE:
+        return "none";
+    case EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_SYSHEALTH:
+        return "syshealth";
+    default: return NULL;
+    }
+}
+
+/* This pure classifier runs only after the producer has either completed or
+ * skipped the NAS action branch.  It changes no descriptor, transaction,
+ * deadline, receive loop, or decision; success authorizes one stdout record.
+ *
+ * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+ * bind the no-action marker to the branch that actually prevented entry. */
+static inline int expose_qmi_nas_auto_register_cellular_done_no_action(
+        int dms_status, int imsa_pre_window_status, int wds_status,
+        int nas_action_status, int nas_continuity_status,
+        int nas_readiness_status, unsigned int nas_serving_observation,
+        unsigned int nas_legacy_registration_one,
+        struct expose_qmi_nas_auto_register_cellular_done_projection
+            *projection) {
+    enum expose_qmi_nas_auto_register_cellular_done_gate gate;
+    unsigned int dms_success;
+
+    if (projection == NULL ||
+            nas_action_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_NOT_ATTEMPTED ||
+            nas_continuity_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED ||
+            nas_readiness_status !=
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED ||
+            nas_serving_observation != 1u ||
+            nas_legacy_registration_one != 0u)
+        return 0;
+    if ((dms_status == -1 || dms_status == 1) &&
+            imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED &&
+            wds_status == 1) {
+        gate = EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_DMS;
+        dms_success = 0u;
+    } else if (dms_status == 0 &&
+            imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_NOT_ATTEMPTED &&
+            wds_status == 1) {
+        gate = EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_PRE_WINDOW;
+        dms_success = 1u;
+    } else if (dms_status == 0 &&
+            imsa_pre_window_status ==
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE &&
+            (wds_status == -1 || wds_status == 1)) {
+        gate =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_POST_GENERAL_WDS;
+        dms_success = 1u;
+    } else {
+        return 0;
+    }
+    *projection =
+        (struct expose_qmi_nas_auto_register_cellular_done_projection) {
+        .failed_gate = gate,
+        .action_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX,
+        .action_slots_completed = 0u,
+        .continuity_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_BEFORE_ENTRY,
+        .continuity_result =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_ABSENT,
+        .readiness_slots_completed = 0u,
+        .dms_success = dms_success,
+        .imsa_pre_window_status = (unsigned int)imsa_pre_window_status,
+        .post_general_wds_success = 0u,
+        .nas_action_status = (unsigned int)nas_action_status,
+        .nas_continuity_status = (unsigned int)nas_continuity_status,
+        .nas_readiness_status = (unsigned int)nas_readiness_status,
+        .nas_serving_observation = nas_serving_observation,
+        .nas_legacy_registration_one = nas_legacy_registration_one,
+        .expected_nas_legacy_registration_one = 0u,
+        .cellular_fixed_failure =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_NONE,
+    };
+    return 1;
+}
+
+/* A terminal fixed failure is source-reachable only when syshealth started,
+ * its stop was attempted and failed, every other cellular field stayed fixed,
+ * and the already-completed action/continuity/readiness tuple is exact.
+ *
+ * @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair —
+ * distinguish the sole late fixed failure at its producer observation point. */
+static inline int expose_qmi_nas_auto_register_cellular_done_syshealth(
+        unsigned int syshealth_stop_attempted, int syshealth_status,
+        unsigned int other_cellular_fixed_ok, int dms_status,
+        int imsa_pre_window_status, int wds_status, int nas_action_status,
+        int nas_continuity_status, int nas_readiness_status,
+        unsigned int nas_serving_observation,
+        unsigned int nas_legacy_registration_one, int imsa_status,
+        struct expose_qmi_nas_auto_register_cellular_done_projection
+            *projection) {
+    enum expose_qmi_nas_auto_register_cellular_done_continuity_result result;
+    unsigned int readiness_slots_completed;
+
+    if (projection == NULL || syshealth_stop_attempted != 1u ||
+            syshealth_status != 1 || other_cellular_fixed_ok != 1u ||
+            dms_status != 0 ||
+            imsa_pre_window_status !=
+                EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE ||
+            wds_status != 0 ||
+            nas_action_status != EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE ||
+            nas_serving_observation != 0u ||
+            nas_legacy_registration_one > 1u)
+        return 0;
+    if (nas_continuity_status ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED &&
+            nas_readiness_status ==
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_COMPLETE &&
+            imsa_status ==
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE) {
+        result =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_SURVIVED;
+        readiness_slots_completed =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_SLOTS;
+    } else if (nas_continuity_status ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED &&
+            nas_readiness_status ==
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED &&
+            imsa_status ==
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_TARGET_DISCONNECTED_COMPLETE) {
+        result = EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_TARGET_DISCONNECTED;
+        readiness_slots_completed = 0u;
+    } else if (nas_continuity_status ==
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET &&
+            nas_readiness_status ==
+                EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED &&
+            imsa_status ==
+                EXPOSE_QMI_WDS_FINAL_OBSERVATION_NON_TARGET_COMPLETE) {
+        result =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_RESULT_NON_TARGET;
+        readiness_slots_completed = 0u;
+    } else {
+        return 0;
+    }
+    *projection =
+        (struct expose_qmi_nas_auto_register_cellular_done_projection) {
+        .failed_gate =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_CELLULAR_FIXED,
+        .action_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_CUTOFF,
+        .action_slots_completed = EXPOSE_QMI_NAS_AUTO_REGISTER_SLOTS,
+        .continuity_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_CONTINUITY_TERMINAL,
+        .continuity_result = result,
+        .readiness_slots_completed = readiness_slots_completed,
+        .dms_success = 1u,
+        .imsa_pre_window_status = EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE,
+        .post_general_wds_success = 1u,
+        .nas_action_status = (unsigned int)nas_action_status,
+        .nas_continuity_status = (unsigned int)nas_continuity_status,
+        .nas_readiness_status = (unsigned int)nas_readiness_status,
+        .nas_serving_observation = nas_serving_observation,
+        .nas_legacy_registration_one = nas_legacy_registration_one,
+        .expected_nas_legacy_registration_one =
+            nas_legacy_registration_one,
+        .cellular_fixed_failure =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_FIXED_SYSHEALTH,
+    };
+    return 1;
 }
 
 static inline const char *expose_qmi_nas_auto_register_final_boundary_name(

@@ -263,8 +263,9 @@ case "$RUNG17B_DIAGNOSTIC_NAS_STRATEGY" in
         ;;
 esac
 
-# @ref LLP 0157#v19-nas-automatic-registration-package-discriminator — keep
-# the image identity and embedded noncredit metadata on one typed contract.
+# @ref LLP 0157#v22-producer-terminal-failure-projection-and-fresh-pair — keep
+# the report-only producer marker, image identity, and embedded noncredit
+# metadata on one typed contract.
 emit_v19_diagnostic_contract() {
     echo "nas_strategy=$RUNG17B_DIAGNOSTIC_NAS_STRATEGY"
     echo "call_action=compile-time-disabled"
@@ -272,6 +273,15 @@ emit_v19_diagnostic_contract() {
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
     echo "dial_literal=invalid-diagnostic-sentinel"
     echo "target=diagnostic-none"
+    echo "nas_action_terminal_failure_projection=closed-first-gate-no-raw-v1"
+    echo "nas_action_terminal_failure_causal_behavior_delta=0"
+    echo "nas_action_terminal_failure_report_line_delta=1"
+    echo "nas_action_terminal_failure_success_report_line_delta=0"
+    echo "nas_action_terminal_failure_qmi_wire_delta=0"
+    echo "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1"
+    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-17-field-order-v1"
+    echo "nas_action_terminal_failure_field_count=17"
+    echo "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero"
     echo "producer_behavior_delta_from_v18=1"
     echo "qmi_tx_schedule_delta_from_v18=1"
     echo "imsa_rx_indication_contract=registration-0x0023-service-0x0024-v1"
