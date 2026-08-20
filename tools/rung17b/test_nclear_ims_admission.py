@@ -57,7 +57,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self,
         root: Path,
         experiment: str = admission.EXPERIMENT,
-        nas_owner_lifetime_strategy: str = "close-nas-owner-at-cutoff",
+        ims_wds_second_start_strategy: str = (
+            "reserve-second-same-owner-ims-wds-start"
+        ),
     ) -> argparse.Namespace:
         paths = {role: root / role for role in admission.ROLES}
         contents = {
@@ -80,14 +82,16 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     *(
                         f"{key}={value}"
                         for key, value in admission._safety_values(
-                            nas_owner_lifetime_strategy
+                            ims_wds_second_start_strategy
                         ).items()
                     ),
                     f"nas_tail_strategy={admission.NAS_TAIL_STRATEGY}",
                     "ims_link_liveness_strategy="
                     + admission.IMS_LINK_LIVENESS_STRATEGY,
                     "nas_owner_lifetime_strategy="
-                    + nas_owner_lifetime_strategy,
+                    + admission.NAS_OWNER_LIFETIME_STRATEGY,
+                    "ims_wds_second_start_strategy="
+                    + ims_wds_second_start_strategy,
                     "builtin_initramfs_mtime_epoch=1755302689",
                     "builtin_initramfs_entry_count=207",
                     "builtin_initramfs_regular_file_count=197",
@@ -256,7 +260,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
         arguments = argparse.Namespace(
             command="create",
             experiment=experiment,
-            nas_owner_lifetime_strategy=nas_owner_lifetime_strategy,
+            ims_wds_second_start_strategy=ims_wds_second_start_strategy,
             output=str(root / "admission.json"),
             input=str(root / "admission.json"),
             expected_sha256="",
@@ -266,14 +270,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
         return arguments
 
     def test_create_and_verify_each_strategy_binds_every_role(self) -> None:
-        for nas_owner_lifetime_strategy, expected_arm in (
-            admission.NAS_OWNER_LIFETIME_STRATEGIES.items()
+        for ims_wds_second_start_strategy, expected_arm in (
+            admission.IMS_WDS_SECOND_START_STRATEGIES.items()
         ):
-            with self.subTest(nas_owner_lifetime_strategy=nas_owner_lifetime_strategy):
+            with self.subTest(
+                ims_wds_second_start_strategy=ims_wds_second_start_strategy
+            ):
                 with tempfile.TemporaryDirectory() as temporary:
                     arguments = self.fixture(
                         Path(temporary),
-                        nas_owner_lifetime_strategy=nas_owner_lifetime_strategy,
+                        ims_wds_second_start_strategy=(
+                            ims_wds_second_start_strategy
+                        ),
                     )
                     admission.create(arguments)
                     raw = Path(arguments.output).read_bytes()
@@ -284,7 +292,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     self.assertEqual(document["schema"], admission.SCHEMA)
                     self.assertEqual(
                         document["schema"],
-                        "nclear-rung17b-ims-diagnostic-admission-v29",
+                        "nclear-rung17b-ims-diagnostic-admission-v30",
                     )
                     self.assertEqual(document["experiment"], admission.EXPERIMENT)
                     self.assertEqual(
@@ -296,7 +304,11 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     )
                     self.assertEqual(
                         document["nas_owner_lifetime_strategy"],
-                        nas_owner_lifetime_strategy,
+                        admission.NAS_OWNER_LIFETIME_STRATEGY,
+                    )
+                    self.assertEqual(
+                        document["ims_wds_second_start_strategy"],
+                        ims_wds_second_start_strategy,
                     )
                     self.assertEqual(document["host_reduction"], admission.HOST_REDUCTION)
                     self.assertEqual(
@@ -316,7 +328,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
                             "cellular_done_invalid_projection"
                         ],
                         "producer-marker-joined-closed-first-gate-pre-entry-"
-                        "blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4",
+                        "blocker-ims-link-liveness-nas-owner-lifetime-"
+                        "ims-wds-second-start-no-raw-v5",
                     )
                     self.assertEqual(
                         document["host_reduction"][
@@ -343,6 +356,12 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         ],
                         admission.NAS_OWNER_LIFETIME_PROJECTION,
                     )
+                    self.assertEqual(
+                        document["host_reduction"][
+                            "ims_wds_second_start_projection"
+                        ],
+                        admission.IMS_WDS_SECOND_START_PROJECTION,
+                    )
                     self.assertIs(
                         type(document["host_reduction"][
                             "cellular_done_invalid_projection"
@@ -351,7 +370,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     )
                     self.assertEqual(
                         document["host_reduction"]["producer_total_wire_delta"],
-                        "not-claimed-owner-release-timing-is-treatment-v1",
+                        "not-claimed-second-start-request-is-treatment-v1",
                     )
                     self.assertEqual(set(document["files"]), set(admission.ROLES))
                     for key, value in expected_arm.items():
@@ -363,30 +382,41 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.verify(arguments)
 
-    def test_owner_lifetime_axis_and_common_schedule_are_exact_and_typed(self) -> None:
-        close = admission._safety_values("close-nas-owner-at-cutoff")
-        retain = admission._safety_values("retain-nas-owner-through-continuity")
+    def test_second_start_axis_and_common_schedule_are_exact_and_typed(self) -> None:
+        close = admission._safety_values(
+            "reserve-second-same-owner-ims-wds-start"
+        )
+        retain = admission._safety_values(
+            "send-second-same-owner-ims-wds-start-once"
+        )
         differing = {key for key in close if close[key] != retain[key]}
         self.assertEqual(
             differing,
             {
-                "nas_owner_lifetime_close_at_cutoff_strategy",
-                "nas_owner_lifetime_retain_through_continuity_strategy",
-                "nas_owner_lifetime_owner_closed_at_cutoff",
-                "nas_owner_lifetime_owner_retained_at_cutoff",
-                "nas_owner_lifetime_owner_released_after_continuity",
+                "ims_wds_second_start_reserve_strategy",
+                "ims_wds_second_start_send_strategy",
+                "ims_wds_second_start_transactions_reserved",
+                "ims_wds_second_start_requests_sent",
+                "ims_wds_second_start_response_successes",
+                "ims_wds_second_start_accepted",
             },
         )
         self.assertEqual(
-            {key: close[key] for key in admission.NAS_OWNER_LIFETIME_STRATEGY_KEYS},
-            admission.NAS_OWNER_LIFETIME_STRATEGIES[
-                "close-nas-owner-at-cutoff"
+            {
+                key: close[key]
+                for key in admission.IMS_WDS_SECOND_START_STRATEGY_KEYS
+            },
+            admission.IMS_WDS_SECOND_START_STRATEGIES[
+                "reserve-second-same-owner-ims-wds-start"
             ],
         )
         self.assertEqual(
-            {key: retain[key] for key in admission.NAS_OWNER_LIFETIME_STRATEGY_KEYS},
-            admission.NAS_OWNER_LIFETIME_STRATEGIES[
-                "retain-nas-owner-through-continuity"
+            {
+                key: retain[key]
+                for key in admission.IMS_WDS_SECOND_START_STRATEGY_KEYS
+            },
+            admission.IMS_WDS_SECOND_START_STRATEGIES[
+                "send-second-same-owner-ims-wds-start-once"
             ],
         )
         for values in (close, retain):
@@ -402,7 +432,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertEqual(
             admission.HOST_REDUCTION["cellular_done_invalid_projection"],
             "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
-            "ims-link-liveness-nas-owner-lifetime-no-raw-v4",
+            "ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-"
+            "no-raw-v5",
         )
         self.assertIs(
             type(admission.HOST_REDUCTION["cellular_done_invalid_projection"]),
@@ -431,6 +462,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
             admission.HOST_REDUCTION["nas_owner_lifetime_projection"],
             admission.NAS_OWNER_LIFETIME_PROJECTION,
         )
+        self.assertEqual(
+            admission.HOST_REDUCTION["ims_wds_second_start_projection"],
+            admission.IMS_WDS_SECOND_START_PROJECTION,
+        )
         causal_facts = {
             "pdc_target_selector_contract":
                 "compile-time-minus1-call-admission-blocked-v1",
@@ -448,12 +483,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_tail_receive_pump_delta": 0,
             "nas_tail_final_qmi_wire_delta": 0,
             "nas_tail_raw_retention": "none",
-            "nas_owner_lifetime_causal_target":
-                "strict-persistent-ims-wds-disconnect-after-a0-plus63000-"
-                "through-fixed-final-continuity-v1",
-            "nas_owner_lifetime_treatment":
-                "retain-already-bound-secondary-nas-owner-through-"
-                "continuity-v1",
+            "nas_owner_lifetime_second_start_role":
+                "fixed-close-at-cutoff-after-second-start-treatment-v1",
             "nas_owner_lifetime_action_offset_ms": 63000,
             "nas_owner_lifetime_action_deadline_ms": 100,
             "nas_owner_lifetime_entry_wds_drains": 1,
@@ -468,18 +499,17 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_owner_lifetime_readiness_role":
                 "post-primary-conditional-after-common-owner-release-v1",
             "nas_owner_lifetime_total_close_call_delta": 0,
-            "nas_owner_lifetime_close_boundary_delta": 1,
+            "nas_owner_lifetime_close_boundary_delta": 0,
             "nas_owner_lifetime_status_contract":
                 "complete0-infrastructure-invalid1-pretreatment-semantic-"
                 "loss2-not-attempted3-v1",
             "nas_owner_lifetime_status_field_position":
                 "after-ims-link-liveness-status-v1",
-            "nas_owner_lifetime_private_queue_contract":
-                "unread-unpumped-unprojected-kernel-qrtr-queue-part-of-"
-                "treatment-v1",
+            "nas_owner_lifetime_second_start_queue_role":
+                "fixed-unread-unpumped-private-until-common-cutoff-v1",
             "nas_owner_lifetime_raw_retention": "none",
             "ims_link_liveness_causal_target":
-                "fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1",
+                "fixed-reserve-no-send-supporting-second-start-schedule-v1",
             "ims_link_liveness_treatment":
                 "packet-reservation-no-send-common-v1",
             "ims_link_liveness_packet_contract":
@@ -511,12 +541,59 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "ims_link_liveness_nas_wire_delta": 0,
             "ims_link_liveness_schedule_delta": 0,
             "ims_link_liveness_nas_receive_pump_delta": 0,
-            "ims_link_liveness_owner_lifetime_role":
-                "fixed-common-before-owner-treatment-v1",
-            "ims_link_liveness_final_observer_delta": 0,
+            "ims_link_liveness_second_start_role":
+                "fixed-common-before-second-start-treatment-v1",
+            "ims_link_liveness_final_observer_role":
+                "fixed-common-primary-endpoint-observer-after-second-start-v1",
             "ims_link_liveness_entry_wds_drain_delta": 0,
             "ims_link_liveness_application_receive_delta": 0,
             "ims_link_liveness_raw_retention": "none",
+            "ims_wds_second_start_causal_target":
+                "strict-persistent-ims-wds-disconnect-after-action-terminal-"
+                "through-fixed-final-continuity-v1",
+            "ims_wds_second_start_treatment":
+                "accepted-second-same-owner-ims-wds-start-once-v1",
+            "ims_wds_second_start_action_offset_ms": 46000,
+            "ims_wds_second_start_send_deadline_ms": 100,
+            "ims_wds_second_start_response_window_ms": 900,
+            "ims_wds_second_start_action_deadline_ms": 1000,
+            "ims_wds_second_start_nas_slot": 5,
+            "ims_wds_second_start_entry_wds_drains": 1,
+            "ims_wds_second_start_exit_wds_drains": 1,
+            "ims_wds_second_start_wds_drains": 2,
+            "ims_wds_second_start_drains_required_clean": 1,
+            "ims_wds_second_start_mux_id": 2,
+            "ims_wds_second_start_subscription_id": 2,
+            "ims_wds_second_start_ip_family": 6,
+            "ims_wds_second_start_message_id": "0x0020",
+            "ims_wds_second_start_transaction": 8,
+            "ims_wds_second_start_next_transaction": 9,
+            "ims_wds_second_start_request_tlv_order":
+                "0x19-family6-0x31-profile3gpp1-0x32-profile3gpp2-ff-"
+                "0x35-call-type1-v1",
+            "ims_wds_second_start_accepted_response_contract":
+                "qmi-result0-exact-sole-nonzero-handle-value-discarded-v1",
+            "ims_wds_second_start_no_effect_contract":
+                "invalid-not-accepted-v1",
+            "ims_wds_second_start_transition_contract":
+                "clean-pre-window-post-wds-no-continuity-transition-v1",
+            "ims_wds_second_start_owner_delta": 0,
+            "ims_wds_second_start_new_client_delta": 0,
+            "ims_wds_second_start_stop_request_delta": 0,
+            "ims_wds_second_start_link_configuration_delta": 0,
+            "ims_wds_second_start_nas_request_delta": 0,
+            "ims_wds_second_start_imsa_request_delta": 0,
+            "ims_wds_second_start_router_solicitation_delta": 0,
+            "ims_wds_second_start_explicit_request_delta": 1,
+            "ims_wds_second_start_explicit_response_delta": 1,
+            "ims_wds_second_start_reservation_delta": -1,
+            "ims_wds_second_start_transaction_delta": 0,
+            "ims_wds_second_start_status_contract":
+                "complete0-infrastructure-invalid1-semantic-continuity-"
+                "loss-invalid2-not-attempted3-v1",
+            "ims_wds_second_start_status_field_position":
+                "after-nas-owner-lifetime-status-v1",
+            "ims_wds_second_start_raw_retention": "none",
         }
         for values in (close, retain):
             for key, value in causal_facts.items():
@@ -533,12 +610,13 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 "nas_owner_lifetime_final_observer_delta",
                 "nas_owner_lifetime_readiness_delta",
                 "ims_link_liveness_owner_lifetime_delta",
+                "ims_link_liveness_final_observer_delta",
             ):
                 self.assertNotIn(stale_key, values)
         marker_facts = {
             "nas_action_terminal_failure_projection":
                 "closed-first-gate-pre-entry-blocker-ims-link-liveness-"
-                "nas-owner-lifetime-no-raw-v4",
+                "nas-owner-lifetime-ims-wds-second-start-no-raw-v5",
             "nas_action_terminal_failure_causal_behavior_delta": 0,
             "nas_action_terminal_failure_report_line_delta": 1,
             "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -546,8 +624,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_action_terminal_failure_marker_family":
                 "nas-auto-register-cellular-done-invalid-v1",
             "nas_action_terminal_failure_field_order":
-                "cellular-done-invalid-20-field-order-v4",
-            "nas_action_terminal_failure_field_count": 20,
+                "cellular-done-invalid-21-field-order-v5",
+            "nas_action_terminal_failure_field_count": 21,
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
             "pre_window_entry_blocker_projection":
@@ -578,7 +656,8 @@ class NclearImsAdmissionTest(unittest.TestCase):
         )
         self.assertEqual(
             close["continuity_primary_endpoint"],
-            "persistent-strict-disconnected-anywhere-through-final-v1",
+            "persistent-strict-disconnected-after-second-start-terminal-"
+            "through-final-v1",
         )
         self.assertEqual(close["nas_action_slots"], 7)
         self.assertEqual(close["nas_action_slot_ms"], 9000)
@@ -640,8 +719,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
             admission._safety_values("poll-nas-tail-24")
         with self.assertRaises(admission.AdmissionError):
             admission._safety_values("reserve-late-ims-rs-once")
+        with self.assertRaises(admission.AdmissionError):
+            admission._safety_values("close-nas-owner-at-cutoff")
 
-    def test_v29_host_only_projections_are_exact_and_typed(self) -> None:
+    def test_v30_host_only_projections_are_exact_and_typed(self) -> None:
         expected: dict[str, object] = {
             "acm_capture_completion_projection":
                 "returned-transport-after-acm-closed-v9",
@@ -663,11 +744,15 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "nas_owner_lifetime_projection":
                 "producer-a0-plus63000-clean-wds-close-vs-retain-through-"
                 "continuity-no-raw-closed-v1",
-            "producer_explicit_qmi_request_delta": 0,
+            "ims_wds_second_start_projection":
+                "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-"
+                "two-drains-no-raw-closed-v1",
+            "producer_explicit_qmi_request_delta": 1,
+            "producer_explicit_qmi_response_delta": 1,
             "producer_application_packet_delta": 0,
-            "producer_owner_close_boundary_delta": 1,
+            "producer_owner_close_boundary_delta": 0,
             "producer_total_wire_delta":
-                "not-claimed-owner-release-timing-is-treatment-v1",
+                "not-claimed-second-start-request-is-treatment-v1",
         }
         self.assertEqual(
             {
@@ -748,7 +833,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             path = Path(arguments.output)
             original = path.read_bytes()
             expected = admission._safety_values(
-                arguments.nas_owner_lifetime_strategy
+                arguments.ims_wds_second_start_strategy
             )
             for key, value in expected.items():
                 replacements = [
@@ -790,15 +875,18 @@ class NclearImsAdmissionTest(unittest.TestCase):
             path = Path(arguments.output)
             original = path.read_bytes()
             arguments.expected_sha256 = hashlib.sha256(original).hexdigest()
-            arguments.nas_owner_lifetime_strategy = (
-                "retain-nas-owner-through-continuity"
+            arguments.ims_wds_second_start_strategy = (
+                "send-second-same-owner-ims-wds-start-once"
             )
             with self.assertRaises(admission.AdmissionError):
                 admission.verify(arguments)
-            arguments.nas_owner_lifetime_strategy = "close-nas-owner-at-cutoff"
+            arguments.ims_wds_second_start_strategy = (
+                "reserve-second-same-owner-ims-wds-start"
+            )
 
             mutations = []
             for schema in (
+                "nclear-rung17b-ims-diagnostic-admission-v29",
                 "nclear-rung17b-ims-diagnostic-admission-v28",
                 "nclear-rung17b-ims-diagnostic-admission-v27",
                 "nclear-rung17b-ims-diagnostic-admission-v26",
@@ -827,10 +915,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         ),
                     ),
                     (
-                        "renamed-strategy",
+                        "renamed-second-start-strategy",
                         lambda document: document.__setitem__(
                             "strategy",
-                            document.pop("nas_owner_lifetime_strategy"),
+                            document.pop("ims_wds_second_start_strategy"),
                         ),
                     ),
                     (
@@ -841,10 +929,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         ),
                     ),
                     (
-                        "old-owner-strategy",
+                        "stale-selectable-owner-strategy",
                         lambda document: document.__setitem__(
                             "nas_owner_lifetime_strategy",
-                            "close-owner-after-liveness",
+                            "retain-nas-owner-through-continuity",
                         ),
                     ),
                     (
@@ -900,6 +988,19 @@ class NclearImsAdmissionTest(unittest.TestCase):
                         "old-owner-lifetime-projection",
                         lambda document: document["host_reduction"].__setitem__(
                             "nas_owner_lifetime_projection",
+                            "code-only-no-raw-v0",
+                        ),
+                    ),
+                    (
+                        "missing-second-start-projection",
+                        lambda document: document["host_reduction"].pop(
+                            "ims_wds_second_start_projection"
+                        ),
+                    ),
+                    (
+                        "old-second-start-projection",
+                        lambda document: document["host_reduction"].__setitem__(
+                            "ims_wds_second_start_projection",
                             "code-only-no-raw-v0",
                         ),
                     ),
@@ -967,6 +1068,11 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 "nas_owner_lifetime_final_observer_delta",
                 "nas_owner_lifetime_readiness_delta",
                 "ims_link_liveness_owner_lifetime_delta",
+                "ims_link_liveness_owner_lifetime_role",
+                "ims_link_liveness_final_observer_delta",
+                "nas_owner_lifetime_causal_target",
+                "nas_owner_lifetime_treatment",
+                "nas_owner_lifetime_private_queue_contract",
             ):
                 mutations.append(
                     (
@@ -1063,9 +1169,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
                     with self.assertRaises(admission.AdmissionError):
                         admission.create(arguments)
 
-    def test_builder_uses_one_v29_contract_for_identity_and_noncredit(self) -> None:
+    def test_builder_uses_one_v30_contract_for_identity_and_noncredit(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
-        start = text.index("emit_v29_diagnostic_contract() {")
+        start = text.index("emit_v30_diagnostic_contract() {")
         end = text.index("\n}", start)
         block = text[start:end]
         pairs = {}
@@ -1091,6 +1197,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
         self.assertEqual(
             pairs["nas_owner_lifetime_strategy"],
             "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY",
+        )
+        self.assertEqual(
+            pairs["ims_wds_second_start_strategy"],
+            "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY",
         )
         self.assertEqual(
             pairs["nas_action_strategy"],
@@ -1150,6 +1260,33 @@ class NclearImsAdmissionTest(unittest.TestCase):
             ),
         ):
             self.assertEqual(pairs[key], value)
+        for key, value in (
+            (
+                "ims_wds_second_start_reserve_strategy",
+                "$diagnostic_ims_wds_second_start_reserve_strategy",
+            ),
+            (
+                "ims_wds_second_start_send_strategy",
+                "$diagnostic_ims_wds_second_start_send_strategy",
+            ),
+            (
+                "ims_wds_second_start_transactions_reserved",
+                "$diagnostic_ims_wds_second_start_transactions_reserved",
+            ),
+            (
+                "ims_wds_second_start_requests_sent",
+                "$diagnostic_ims_wds_second_start_requests_sent",
+            ),
+            (
+                "ims_wds_second_start_response_successes",
+                "$diagnostic_ims_wds_second_start_response_successes",
+            ),
+            (
+                "ims_wds_second_start_accepted",
+                "$diagnostic_ims_wds_second_start_accepted",
+            ),
+        ):
+            self.assertEqual(pairs[key], value)
         self.assertEqual(
             pairs["diagnostic_experiment"], "$diagnostic_experiment"
         )
@@ -1161,7 +1298,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             pairs["payload_done_normalization"],
             "public-v19-to-private-v18-v1",
         )
-        self.assertEqual(text.count("emit_v29_diagnostic_contract"), 3)
+        self.assertEqual(text.count("emit_v30_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", text)
         self.assertIn("then ($field.value | tonumber)", text)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", text)
@@ -1188,7 +1325,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
                 )
                 self.assertIn(digest, text)
 
-    def test_builder_selector_surface_is_closed_v29(self) -> None:
+    def test_builder_selector_surface_is_closed_v30(self) -> None:
         text = BUILDER.read_text(encoding="utf-8")
         for token in (
             "RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY",
@@ -1199,7 +1336,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY",
             "--nas-owner-lifetime-strategy",
             "close-nas-owner-at-cutoff",
-            "retain-nas-owner-through-continuity",
+            "RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY",
+            "--ims-wds-second-start-strategy",
+            "reserve-second-same-owner-ims-wds-start",
+            "send-second-same-owner-ims-wds-start-once",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
@@ -1207,7 +1347,9 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
             "nas_tail_fixed_request_wire_delta=0",
             "nas_tail_fixed_response_wire_delta=0",
@@ -1235,6 +1377,10 @@ class NclearImsAdmissionTest(unittest.TestCase):
             "-DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_SEND_LATE_RS_ONCE=1",
             text,
         )
+        self.assertNotIn(
+            "-DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1",
+            text,
+        )
         self.assertEqual(
             text.count(
                 "-DEXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER=1"
@@ -1242,7 +1388,7 @@ class NclearImsAdmissionTest(unittest.TestCase):
             2,
         )
         self.assertIn(
-            "the v29 IMS diagnostic fixes the quiet PRE internally", text
+            "the v30 IMS diagnostic fixes the quiet PRE internally", text
         )
 
 

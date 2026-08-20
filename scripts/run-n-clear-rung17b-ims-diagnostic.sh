@@ -38,24 +38,27 @@ BUILTIN_INITRAMFS_MANIFEST="$RUN_ROOT/builtin-initramfs.manifest"
 ADMISSION="$RUN_ROOT/diagnostic-admission.json"
 EXPECTED_ADMISSION_SHA256="${EXPECTED_ADMISSION_SHA256:-}"
 EXPECTED_STOCK_KERNEL_SHA256="${EXPECTED_STOCK_KERNEL_SHA256:-}"
-EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-nas-owner-lifetime-quiet-final-read-only}"
-# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — NAS
-# transactions 6 through 30 and the reserve/no-send liveness package are fixed;
-# the sole arm selector controls the NAS owner close boundary.
+EXPECTED_EXPERIMENT="${EXPECTED_EXPERIMENT:-ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only}"
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — NAS reservations, liveness, and close-at-cutoff owner lifetime are fixed;
+# the sole arm selector controls transaction-8 reserve versus send.
 EXPECTED_NAS_STRATEGY_LEGACY="${EXPECTED_NAS_STRATEGY:-}"
 EXPECTED_NAS_TAIL_STRATEGY_LEGACY="${EXPECTED_NAS_TAIL_STRATEGY:-}"
 EXPECTED_NAS_TAIL_STRATEGY="reserve-nas-tail-24"
 EXPECTED_IMS_LINK_LIVENESS_STRATEGY_LEGACY="${EXPECTED_IMS_LINK_LIVENESS_STRATEGY:-}"
 EXPECTED_IMS_LINK_LIVENESS_STRATEGY="reserve-late-ims-rs-once"
-EXPECTED_NAS_OWNER_LIFETIME_STRATEGY="${EXPECTED_NAS_OWNER_LIFETIME_STRATEGY:-}"
+EXPECTED_NAS_OWNER_LIFETIME_STRATEGY_LEGACY="${EXPECTED_NAS_OWNER_LIFETIME_STRATEGY:-}"
+EXPECTED_NAS_OWNER_LIFETIME_STRATEGY="close-nas-owner-at-cutoff"
+EXPECTED_IMS_WDS_SECOND_START_STRATEGY="${EXPECTED_IMS_WDS_SECOND_START_STRATEGY:-}"
 HOST_REDUCTION_CONTRACT="first-required-substep-qmi-error-class-detail-closed-v8"
-CELLULAR_DONE_INVALID_PROJECTION="producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4"
+CELLULAR_DONE_INVALID_PROJECTION="producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5"
 IMS_LINK_LIVENESS_PROJECTION="producer-c0-plus110-slot4-single-rs-no-raw-closed-v1"
 NAS_AUTO_REGISTER_ORDER_PROJECTION="closed-checkpoint-subordinate-error-code-no-raw-v1"
 # @ref LLP 0157#v28-closed-pid1-payload-completion-tail-projection — PID1
 # emits a closed parent tail after the payload child's terminal line.
 STAGE0_PAYLOAD_COMPLETION_PROJECTION="pid1-exit-snapshot-control-done-consecutive-ticks-through10-eof-no-raw-v1"
 NAS_OWNER_LIFETIME_PROJECTION="producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-no-raw-closed-v1"
+IMS_WDS_SECOND_START_PROJECTION="same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-no-raw-closed-v1"
 LOCK_PATH="/home/ccheever/n-clear-phone.lock"
 PYTHON_BIN="/usr/bin/python3"
 PYTHON_LAUNCH=(
@@ -363,6 +366,7 @@ persist_failure_receipt() {
         "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_TAIL_STRATEGY" \
         "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
         "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \
+        "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" \
         "$EXPECTED_ADMISSION_SHA256" \
         "$EXPECTED_STOCK_KERNEL_SHA256" \
         "${image_sha_before:-${ADMITTED_BOOT_SHA256:-absent}}" \
@@ -387,7 +391,8 @@ STAMP = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 EXIT_STATUS = re.compile(r"(?:absent|0|[1-9][0-9]{0,2})")
 EXPERIMENT = (
     "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
-    "nas-owner-lifetime-quiet-final-read-only"
+    "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-"
+    "final-read-only"
 )
 NAS_TAIL_STRATEGIES = {"reserve-nas-tail-24"}
 IMS_LINK_LIVENESS_STRATEGIES = {
@@ -395,7 +400,10 @@ IMS_LINK_LIVENESS_STRATEGIES = {
 }
 NAS_OWNER_LIFETIME_STRATEGIES = {
     "close-nas-owner-at-cutoff": (1, 0, 1, 1, 1, 1, 0, 0, 1),
-    "retain-nas-owner-through-continuity": (0, 1, 1, 1, 1, 0, 1, 1, 1),
+}
+IMS_WDS_SECOND_START_STRATEGIES = {
+    "reserve-second-same-owner-ims-wds-start": (1, 0, 1, 1, 2, 1, 0, 0, 0),
+    "send-second-same-owner-ims-wds-start-once": (0, 1, 1, 1, 2, 0, 1, 1, 1),
 }
 REDUCER_STATUS_VALIDATIONS = {"not-checked", "empty", "closed", "invalid"}
 CHILD_OUTCOMES = {
@@ -420,6 +428,7 @@ CODE_ONLY_REDUCER_CODES = {
     "cellular_done_shape", "call_done_shape",
     "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_owner_lifetime_shape", "nas_owner_lifetime_order",
+    "ims_wds_second_start_shape", "ims_wds_second_start_order",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
@@ -429,6 +438,7 @@ STRUCTURED_REDUCER_CODES = {
     "nas_auto_register_readiness_invalid",
     "cellular_done_invalid", "ims_link_liveness_invalid",
     "stage0_payload_completion_invalid", "nas_owner_lifetime_invalid",
+    "ims_wds_second_start_invalid",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 # @ref LLP 0157#v27-closed-nas-order-checkpoint-projection — Public NAS
@@ -547,10 +557,46 @@ V29_NAS_OWNER_LIFETIME_ALLOWED = {
         ),
     }),
 }
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — accept only the producer's strategy-reachable closed failure triples.
+V30_IMS_WDS_SECOND_START_ALLOWED = {
+    "reserve-second-same-owner-ims-wds-start": frozenset({
+        ("action-entry", "internal-contract", "action-entry"),
+        ("action-entry", "clock-invalid", "action-origin"),
+        ("action-entry", "deadline-missed", "send-deadline"),
+        ("action-entry", "wds-drain-invalid", "entry-wds-drain"),
+        ("action-entry", "wds-continuity-loss", "entry-wds-continuity"),
+        ("action-entry", "internal-contract", "start-reserve"),
+        ("action-window", "wds-pump-invalid", "action-window-rx"),
+        ("action-window", "wds-continuity-loss", "action-window-continuity"),
+        ("action-terminal", "wds-drain-invalid", "exit-wds-drain"),
+        ("action-terminal", "wds-continuity-loss", "exit-wds-continuity"),
+        ("action-terminal", "deadline-missed", "action-deadline"),
+    }),
+    "send-second-same-owner-ims-wds-start-once": frozenset({
+        ("action-entry", "internal-contract", "action-entry"),
+        ("action-entry", "clock-invalid", "action-origin"),
+        ("action-entry", "deadline-missed", "send-deadline"),
+        ("action-entry", "wds-drain-invalid", "entry-wds-drain"),
+        ("action-entry", "wds-continuity-loss", "entry-wds-continuity"),
+        ("action-entry", "internal-contract", "start-request"),
+        ("action-entry", "start-send-failed", "start-send"),
+        ("action-window", "wds-pump-invalid", "action-window-rx"),
+        ("action-window", "wds-continuity-loss", "action-window-continuity"),
+        ("action-window", "deadline-missed", "start-response-deadline"),
+        ("action-window", "start-response-invalid", "start-response"),
+        ("action-window", "start-rejected", "start-result"),
+        ("action-window", "start-response-invalid", "start-handle"),
+        ("action-terminal", "wds-drain-invalid", "exit-wds-drain"),
+        ("action-terminal", "wds-continuity-loss", "exit-wds-continuity"),
+        ("action-terminal", "deadline-missed", "action-deadline"),
+    }),
+}
 V19_DETAIL_FIELDS = {
     "nas_auto_register_order": ("checkpoint", "subordinate_code"),
     "stage0_payload_completion_invalid": ("checkpoint", "reason"),
     "nas_owner_lifetime_invalid": ("boundary", "reason", "failed_check"),
+    "ims_wds_second_start_invalid": ("boundary", "reason", "failed_check"),
     "cellular_done_invalid": (
         "strategy", "failed_gate", "pre_window_entry_blocker",
         "action_state", "action_slots_completed",
@@ -559,6 +605,7 @@ V19_DETAIL_FIELDS = {
         "imsa_pre_window_status", "post_general_wds_success",
         "nas_action_status", "ims_link_liveness_status",
         "nas_owner_lifetime_status",
+        "ims_wds_second_start_status",
         "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
@@ -659,7 +706,7 @@ def v23_action_invalid_detail_reachable(values):
     failed_check = values.get("failed_check")
     if (
         strategy not in NAS_TAIL_STRATEGIES
-        or int(values["ims_wds_next_transaction"]) != 8
+        or int(values["ims_wds_next_transaction"]) not in {8, 9}
         or int(values["imsa_next_transaction"]) != 3
         or legacy_one != 0
         or not 0 <= indications <= 64
@@ -935,6 +982,70 @@ def v23_action_invalid_detail_reachable(values):
     return False
 
 
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — join the public NAS failure tuple to the tx8 -> tx9 action boundary.
+def v30_action_invalid_wds_cursor_reachable(values):
+    slot = int(values["slot"])
+    boundary = values["boundary"]
+    failed_check = values["failed_check"]
+    observed = int(values["ims_wds_next_transaction"])
+    slot5_post_action = (
+        slot == 5
+        and boundary == "slot-end"
+        and failed_check in {"slot-end-deadline", "transaction"}
+    )
+    if observed == 8:
+        return slot < 5 or (slot == 5 and not slot5_post_action)
+    if observed == 9:
+        return slot > 5 or slot5_post_action
+    return False
+
+
+def v30_defensive_nas_progress_guard_reachable(values):
+    """Project either negated exact-progress guard after owner close."""
+    maxima = {
+        "action_window_status": 2,
+        "nas_requests_sent": 29,
+        "nas_responses": 29,
+        "nas_transactions_reserved": 25,
+        "nas_slots_completed": 7,
+        "nas_drain_checkpoints": 15,
+        "nas_indications_consumed": 64,
+        "nas_legacy_registration_one": 1,
+        "nas_next_transaction": 31,
+        "owner_closed": 1,
+        "ims_wds_drains": 1,
+        "imsa_drain_checkpoints": 1,
+        "ims_wds_next_transaction": 9,
+        "imsa_next_transaction": 3,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in maxima.items()
+    }
+    if any(value is None for value in parsed.values()):
+        return False
+    common = (
+        values.get("reason") == "transaction"
+        and values.get("failed_check") == "transaction"
+        and parsed["action_window_status"] == 1
+        and parsed["owner_closed"] == 1
+        and 1 <= parsed["nas_next_transaction"] <= 31
+        and parsed["ims_wds_next_transaction"] in {8, 9}
+        and parsed["imsa_next_transaction"] == 3
+    )
+    return common and (
+        (
+            values.get("slot") == "5"
+            and values.get("boundary") == "rx-cutoff"
+        )
+        or (
+            values.get("slot") == "7"
+            and values.get("boundary") == "window-end"
+        )
+    )
+
+
 # @ref LLP 0157#v26-c0-plus110-late-ims-router-solicitation-discriminator —
 # close the public C0+110 liveness-invalid projection over exact source stages.
 def v26_ims_link_liveness_invalid_detail_reachable(values):
@@ -1056,6 +1167,7 @@ def v26_cellular_done_invalid_detail_reachable(values):
         "imsa_pre_window_status", "post_general_wds_success",
         "nas_action_status", "ims_link_liveness_status",
         "nas_owner_lifetime_status",
+        "ims_wds_second_start_status",
         "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
@@ -1092,13 +1204,14 @@ def v26_cellular_done_invalid_detail_reachable(values):
         continuity_state, result, parsed["readiness_slots_completed"],
         parsed["nas_action_status"], parsed["ims_link_liveness_status"],
         parsed["nas_owner_lifetime_status"],
+        parsed["ims_wds_second_start_status"],
         parsed["nas_continuity_status"],
         parsed["nas_readiness_status"], parsed["nas_serving_observation"],
         parsed["nas_legacy_registration_one"],
         parsed["expected_nas_legacy_registration_one"],
     ) == (
         "before-prefix", 0, "before-entry", "absent", 0,
-        3, 3, 3, 4, 2, 1, 0, 0,
+        3, 3, 3, 3, 4, 2, 1, 0, 0,
     )
     if failed_gate in {"dms", "pre-window", "post-general-wds"}:
         expected_prefix = {
@@ -1132,8 +1245,9 @@ def v26_cellular_done_invalid_detail_reachable(values):
             parsed["post_general_wds_success"], parsed["nas_action_status"],
             parsed["ims_link_liveness_status"],
             parsed["nas_owner_lifetime_status"],
+            parsed["ims_wds_second_start_status"],
             parsed["nas_serving_observation"],
-        ) != ("owner-release", 7, "terminal", 1, 0, 1, 0, 0, 0, 0)
+        ) != ("owner-release", 7, "terminal", 1, 0, 1, 0, 0, 0, 0, 0)
         or parsed["nas_legacy_registration_one"]
             != parsed["expected_nas_legacy_registration_one"]
         or parsed["expected_nas_legacy_registration_one"] != 0
@@ -1247,7 +1361,7 @@ def v23_continuity_invalid_detail_reachable(values):
         "malformed": 1,
         "drain": 1,
         "nas_next_transaction": 31,
-        "ims_wds_next_transaction": 8,
+        "ims_wds_next_transaction": 9,
         "imsa_next_transaction": 3,
     }
     parsed = {
@@ -1297,7 +1411,7 @@ def v23_continuity_invalid_detail_reachable(values):
         values.get("result") != "infrastructure-invalid"
         or parsed["continuity_status"] != 1
         or parsed["nas_next_transaction"] != 31
-        or parsed["ims_wds_next_transaction"] != 8
+        or parsed["ims_wds_next_transaction"] != 9
         or parsed["imsa_next_transaction"] != 3
         or status not in {"none", "connected", *nonconnected}
         or not _continuity_cause_reachable(status, *cause)
@@ -1668,7 +1782,7 @@ def v23_pre_invalid_detail_reachable(values, shape):
 
 def closed_reducer_status(
     value, selected_nas_strategy, selected_liveness_strategy,
-    selected_owner_strategy,
+    selected_owner_strategy, selected_second_start_strategy,
 ):
     if CLOSED_REDUCER_STATUS.fullmatch(value) is None:
         return False
@@ -1676,6 +1790,8 @@ def closed_reducer_status(
         selected_nas_strategy not in NAS_TAIL_STRATEGIES
         or selected_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
         or selected_owner_strategy not in NAS_OWNER_LIFETIME_STRATEGIES
+        or selected_second_start_strategy
+            not in IMS_WDS_SECOND_START_STRATEGIES
     ):
         return False
     tokens = value[:-1].decode("ascii").split(" ")
@@ -1728,6 +1844,18 @@ def closed_reducer_status(
                 )
                 in V29_NAS_OWNER_LIFETIME_ALLOWED[selected_owner_strategy]
             )
+        if code == "ims_wds_second_start_invalid":
+            return (
+                tuple(fields) == expected
+                and (
+                    field_values.get("boundary"),
+                    field_values.get("reason"),
+                    field_values.get("failed_check"),
+                )
+                in V30_IMS_WDS_SECOND_START_ALLOWED[
+                    selected_second_start_strategy
+                ]
+            )
         return (
             tuple(fields) == expected
             and bool(fields)
@@ -1738,7 +1866,15 @@ def closed_reducer_status(
             )
             and (
                 code != "nas_auto_register_invalid"
-                or v23_action_invalid_detail_reachable(field_values)
+                or (
+                    v30_defensive_nas_progress_guard_reachable(field_values)
+                    or (
+                        v23_action_invalid_detail_reachable(field_values)
+                        and v30_action_invalid_wds_cursor_reachable(
+                            field_values
+                        )
+                    )
+                )
             )
             and (
                 code != "cellular_done_invalid"
@@ -1967,6 +2103,7 @@ try:
      restore_required, stock_state, acm_exit_status, reducer_exit_status,
      reducer_status_validation, child_outcome, experiment, nas_tail_strategy,
      ims_link_liveness_strategy, nas_owner_lifetime_strategy,
+     ims_wds_second_start_strategy,
      admission_sha, stock_kernel_sha, image_sha, identity_sha, runner_sha,
      reducer_sha) = sys.argv[1:]
     if (not os.path.isabs(evidence_root) or not os.path.isabs(run_root)
@@ -1995,6 +2132,8 @@ try:
             or nas_tail_strategy not in NAS_TAIL_STRATEGIES
             or ims_link_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
             or nas_owner_lifetime_strategy not in NAS_OWNER_LIFETIME_STRATEGIES
+            or ims_wds_second_start_strategy
+                not in IMS_WDS_SECOND_START_STRATEGIES
             or re.fullmatch(r"[0-9a-f]{64}", admission_sha) is None
             or re.fullmatch(r"[0-9a-f]{64}", stock_kernel_sha) is None
             or any(HASH.fullmatch(value) is None for value in (
@@ -2061,6 +2200,7 @@ try:
                         observed_reducer_status, nas_tail_strategy,
                         ims_link_liveness_strategy,
                         nas_owner_lifetime_strategy,
+                        ims_wds_second_start_strategy,
                     )
                     and observed_summary == b""
                 ):
@@ -2094,7 +2234,7 @@ try:
                             or reducer_status_validation != "closed"):
                         fail()
                 lines = (
-                    "schema=nclear-rung17b-ims-diagnostic-failure-v9",
+                    "schema=nclear-rung17b-ims-diagnostic-failure-v10",
                     f"timestamp_utc={stamp}",
                     f"primary_exit_status={primary_status}",
                     f"final_exit_status={final_status}",
@@ -2153,6 +2293,44 @@ try:
                     "expected_nas_owner_lifetime_total_close_calls="
                     + str(NAS_OWNER_LIFETIME_STRATEGIES[
                         nas_owner_lifetime_strategy
+                    ][8]),
+                    "ims_wds_second_start_strategy="
+                    + ims_wds_second_start_strategy,
+                    "expected_ims_wds_second_start_reserve_strategy="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][0]),
+                    "expected_ims_wds_second_start_send_strategy="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][1]),
+                    "expected_ims_wds_second_start_terminal="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][2]),
+                    "expected_ims_wds_second_start_deadline_met="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][3]),
+                    "expected_ims_wds_second_start_wds_drains="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][4]),
+                    "expected_ims_wds_second_start_transactions_reserved="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][5]),
+                    "expected_ims_wds_second_start_requests_sent="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][6]),
+                    "expected_ims_wds_second_start_response_successes="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
+                    ][7]),
+                    "expected_ims_wds_second_start_accepted="
+                    + str(IMS_WDS_SECOND_START_STRATEGIES[
+                        ims_wds_second_start_strategy
                     ][8]),
                     f"admission_sha256={admission_sha}",
                     f"expected_stock_kernel_sha256={stock_kernel_sha}",
@@ -2329,6 +2507,7 @@ verify_admission() {
         "$EXPECTED_EXPERIMENT" "$EXPECTED_NAS_TAIL_STRATEGY" \
         "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
         "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \
+        "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" \
         "$ADMISSION" \
         boot_image "$BOOT_IMAGE" \
         build_identity "$BUILD_IDENTITY" \
@@ -2403,7 +2582,8 @@ def strict_object(pairs):
 
 try:
     (expected_sha, experiment, nas_tail_strategy, ims_link_liveness_strategy,
-     nas_owner_lifetime_strategy, admission_path, *role_args) = sys.argv[1:]
+     nas_owner_lifetime_strategy, ims_wds_second_start_strategy,
+     admission_path, *role_args) = sys.argv[1:]
     if len(role_args) % 2 or len(expected_sha) != 64:
         fail()
     paths = dict(zip(role_args[0::2], role_args[1::2]))
@@ -2422,13 +2602,14 @@ try:
     ).encode("ascii")
     if canonical != raw or set(document) != {
             "experiment", "files", "host_reduction",
-            "ims_link_liveness_strategy", "nas_owner_lifetime_strategy",
+            "ims_link_liveness_strategy", "ims_wds_second_start_strategy",
+            "nas_owner_lifetime_strategy",
             "nas_tail_strategy", "safety", "schema"}:
         fail()
     if (
-        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v29"
+        document["schema"] != "nclear-rung17b-ims-diagnostic-admission-v30"
         or experiment
-        != "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-nas-owner-lifetime-quiet-final-read-only"
+        != "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only"
         or document["experiment"] != experiment
         or nas_tail_strategy != "reserve-nas-tail-24"
         or document["nas_tail_strategy"] != "reserve-nas-tail-24"
@@ -2438,10 +2619,39 @@ try:
             != "reserve-late-ims-rs-once"
         or document["nas_owner_lifetime_strategy"]
             != nas_owner_lifetime_strategy
+        or document["nas_owner_lifetime_strategy"]
+            != "close-nas-owner-at-cutoff"
+        or document["ims_wds_second_start_strategy"]
+            != ims_wds_second_start_strategy
     ):
         fail()
     arm = {
-        "close-nas-owner-at-cutoff": {
+        "reserve-second-same-owner-ims-wds-start": {
+            "ims_wds_second_start_reserve_strategy": 1,
+            "ims_wds_second_start_send_strategy": 0,
+            "ims_wds_second_start_terminal": 1,
+            "ims_wds_second_start_deadline_met": 1,
+            "ims_wds_second_start_wds_drains": 2,
+            "ims_wds_second_start_transactions_reserved": 1,
+            "ims_wds_second_start_requests_sent": 0,
+            "ims_wds_second_start_response_successes": 0,
+            "ims_wds_second_start_accepted": 0,
+        },
+        "send-second-same-owner-ims-wds-start-once": {
+            "ims_wds_second_start_reserve_strategy": 0,
+            "ims_wds_second_start_send_strategy": 1,
+            "ims_wds_second_start_terminal": 1,
+            "ims_wds_second_start_deadline_met": 1,
+            "ims_wds_second_start_wds_drains": 2,
+            "ims_wds_second_start_transactions_reserved": 0,
+            "ims_wds_second_start_requests_sent": 1,
+            "ims_wds_second_start_response_successes": 1,
+            "ims_wds_second_start_accepted": 1,
+        },
+    }.get(ims_wds_second_start_strategy)
+    if arm is None:
+        fail()
+    fixed_owner = {
             "nas_owner_lifetime_close_at_cutoff_strategy": 1,
             "nas_owner_lifetime_retain_through_continuity_strategy": 0,
             "nas_owner_lifetime_cutoff_terminal": 1,
@@ -2451,21 +2661,7 @@ try:
             "nas_owner_lifetime_owner_retained_at_cutoff": 0,
             "nas_owner_lifetime_owner_released_after_continuity": 0,
             "nas_owner_lifetime_total_close_calls": 1,
-        },
-        "retain-nas-owner-through-continuity": {
-            "nas_owner_lifetime_close_at_cutoff_strategy": 0,
-            "nas_owner_lifetime_retain_through_continuity_strategy": 1,
-            "nas_owner_lifetime_cutoff_terminal": 1,
-            "nas_owner_lifetime_deadline_met": 1,
-            "nas_owner_lifetime_entry_wds_drains": 1,
-            "nas_owner_lifetime_owner_closed_at_cutoff": 0,
-            "nas_owner_lifetime_owner_retained_at_cutoff": 1,
-            "nas_owner_lifetime_owner_released_after_continuity": 1,
-            "nas_owner_lifetime_total_close_calls": 1,
-        },
-    }.get(nas_owner_lifetime_strategy)
-    if arm is None:
-        fail()
+    }
     expected_host_reduction = {
             "acm_capture_completion_default_deadline_seconds": 600,
             "acm_capture_completion_deadline_range_seconds": "240-600",
@@ -2484,7 +2680,7 @@ try:
             "bootstrap_nas_primary_projection":
                 "first-required-substep-qmi-error-class-detail-closed-v8",
             "cellular_done_invalid_projection":
-                "producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4",
+                "producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5",
             "ims_link_liveness_projection":
                 "producer-c0-plus110-slot4-single-rs-no-raw-closed-v1",
             "nas_auto_register_order_projection":
@@ -2493,11 +2689,14 @@ try:
                 "pid1-exit-snapshot-control-done-consecutive-ticks-through10-eof-no-raw-v1",
             "nas_owner_lifetime_projection":
                 "producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-no-raw-closed-v1",
-            "producer_explicit_qmi_request_delta": 0,
+            "ims_wds_second_start_projection":
+                "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-no-raw-closed-v1",
+            "producer_explicit_qmi_request_delta": 1,
+            "producer_explicit_qmi_response_delta": 1,
             "producer_application_packet_delta": 0,
-            "producer_owner_close_boundary_delta": 1,
+            "producer_owner_close_boundary_delta": 0,
             "producer_total_wire_delta":
-                "not-claimed-owner-release-timing-is-treatment-v1",
+                "not-claimed-second-start-request-is-treatment-v1",
             "raw_retention": "forbidden",
         }
     host_reduction = document["host_reduction"]
@@ -2518,7 +2717,7 @@ try:
         "target": "diagnostic-none",
         "target_credit": "none",
         "nas_action_terminal_failure_projection":
-            "closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4",
+            "closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5",
         "nas_action_terminal_failure_causal_behavior_delta": 0,
         "nas_action_terminal_failure_report_line_delta": 1,
         "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -2526,8 +2725,8 @@ try:
         "nas_action_terminal_failure_marker_family":
             "nas-auto-register-cellular-done-invalid-v1",
         "nas_action_terminal_failure_field_order":
-            "cellular-done-invalid-20-field-order-v4",
-        "nas_action_terminal_failure_field_count": 20,
+            "cellular-done-invalid-21-field-order-v5",
+        "nas_action_terminal_failure_field_count": 21,
         "nas_action_terminal_failure_emission_cardinality":
             "exactly-one-on-projected-failure-otherwise-zero",
         "pre_window_entry_blocker_projection":
@@ -2593,10 +2792,8 @@ try:
         "nas_action_entry_imsa_drain_count": 1,
         "nas_action_ims_wds_imsa_receive_contract":
             "clean-entry-unread-through-tail-cutoff-v1",
-        "nas_owner_lifetime_causal_target":
-            "strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-fixed-final-continuity-v1",
-        "nas_owner_lifetime_treatment":
-            "retain-already-bound-secondary-nas-owner-through-continuity-v1",
+        "nas_owner_lifetime_second_start_role":
+            "fixed-close-at-cutoff-after-second-start-treatment-v1",
         "nas_owner_lifetime_action_offset_ms": 63000,
         "nas_owner_lifetime_action_deadline_ms": 100,
         "nas_owner_lifetime_entry_wds_drains": 1,
@@ -2611,16 +2808,16 @@ try:
         "nas_owner_lifetime_readiness_role":
             "post-primary-conditional-after-common-owner-release-v1",
         "nas_owner_lifetime_total_close_call_delta": 0,
-        "nas_owner_lifetime_close_boundary_delta": 1,
+        "nas_owner_lifetime_close_boundary_delta": 0,
         "nas_owner_lifetime_status_contract":
             "complete0-infrastructure-invalid1-pretreatment-semantic-loss2-not-attempted3-v1",
         "nas_owner_lifetime_status_field_position":
             "after-ims-link-liveness-status-v1",
-        "nas_owner_lifetime_private_queue_contract":
-            "unread-unpumped-unprojected-kernel-qrtr-queue-part-of-treatment-v1",
+        "nas_owner_lifetime_second_start_queue_role":
+            "fixed-unread-unpumped-private-until-common-cutoff-v1",
         "nas_owner_lifetime_raw_retention": "none",
         "ims_link_liveness_causal_target":
-            "fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1",
+            "fixed-reserve-no-send-supporting-second-start-schedule-v1",
         "ims_link_liveness_treatment":
             "packet-reservation-no-send-common-v1",
         "ims_link_liveness_packet_contract":
@@ -2658,14 +2855,56 @@ try:
         "ims_link_liveness_nas_wire_delta": 0,
         "ims_link_liveness_schedule_delta": 0,
         "ims_link_liveness_nas_receive_pump_delta": 0,
-        "ims_link_liveness_owner_lifetime_role":
-            "fixed-common-before-owner-treatment-v1",
-        "ims_link_liveness_final_observer_delta": 0,
+        "ims_link_liveness_second_start_role":
+            "fixed-common-before-second-start-treatment-v1",
+        "ims_link_liveness_final_observer_role":
+            "fixed-common-primary-endpoint-observer-after-second-start-v1",
         "ims_link_liveness_entry_wds_drain_delta": 0,
         "ims_link_liveness_application_receive_delta": 0,
         "ims_link_liveness_raw_retention": "none",
+        "ims_wds_second_start_causal_target":
+            "strict-persistent-ims-wds-disconnect-after-action-terminal-through-fixed-final-continuity-v1",
+        "ims_wds_second_start_treatment":
+            "accepted-second-same-owner-ims-wds-start-once-v1",
+        "ims_wds_second_start_action_offset_ms": 46000,
+        "ims_wds_second_start_send_deadline_ms": 100,
+        "ims_wds_second_start_response_window_ms": 900,
+        "ims_wds_second_start_action_deadline_ms": 1000,
+        "ims_wds_second_start_nas_slot": 5,
+        "ims_wds_second_start_entry_wds_drains": 1,
+        "ims_wds_second_start_exit_wds_drains": 1,
+        "ims_wds_second_start_drains_required_clean": 1,
+        "ims_wds_second_start_mux_id": 2,
+        "ims_wds_second_start_subscription_id": 2,
+        "ims_wds_second_start_ip_family": 6,
+        "ims_wds_second_start_message_id": "0x0020",
+        "ims_wds_second_start_transaction": 8,
+        "ims_wds_second_start_next_transaction": 9,
+        "ims_wds_second_start_request_tlv_order":
+            "0x19-family6-0x31-profile3gpp1-0x32-profile3gpp2-ff-0x35-call-type1-v1",
+        "ims_wds_second_start_accepted_response_contract":
+            "qmi-result0-exact-sole-nonzero-handle-value-discarded-v1",
+        "ims_wds_second_start_no_effect_contract": "invalid-not-accepted-v1",
+        "ims_wds_second_start_transition_contract":
+            "clean-pre-window-post-wds-no-continuity-transition-v1",
+        "ims_wds_second_start_owner_delta": 0,
+        "ims_wds_second_start_new_client_delta": 0,
+        "ims_wds_second_start_stop_request_delta": 0,
+        "ims_wds_second_start_link_configuration_delta": 0,
+        "ims_wds_second_start_nas_request_delta": 0,
+        "ims_wds_second_start_imsa_request_delta": 0,
+        "ims_wds_second_start_router_solicitation_delta": 0,
+        "ims_wds_second_start_explicit_request_delta": 1,
+        "ims_wds_second_start_explicit_response_delta": 1,
+        "ims_wds_second_start_reservation_delta": -1,
+        "ims_wds_second_start_transaction_delta": 0,
+        "ims_wds_second_start_status_contract":
+            "complete0-infrastructure-invalid1-semantic-continuity-loss-invalid2-not-attempted3-v1",
+        "ims_wds_second_start_status_field_position":
+            "after-nas-owner-lifetime-status-v1",
+        "ims_wds_second_start_raw_retention": "none",
         "continuity_primary_endpoint":
-            "persistent-strict-disconnected-anywhere-through-final-v1",
+            "persistent-strict-disconnected-after-second-start-terminal-through-final-v1",
         "continuity_primary_endpoint_boundary_match_required": 0,
         "continuity_event_time": "host-consumption-secondary",
         "nas_continuity_status_contract":
@@ -2690,13 +2929,15 @@ try:
             "compile-time-minus1-call-admission-blocked-v1",
         "runner_child_status_contract": "closed-reducer-primary-v3",
         "runner_launch_receipt_schema":
-            "nclear-rung17b-ims-diagnostic-launch-v9",
+            "nclear-rung17b-ims-diagnostic-launch-v10",
         "runner_failure_receipt_schema":
-            "nclear-rung17b-ims-diagnostic-failure-v9",
+            "nclear-rung17b-ims-diagnostic-failure-v10",
         "runner_result_receipt_schema":
-            "nclear-rung17b-ims-diagnostic-result-v12",
-        "runner_success_summary_field_count": 123,
+            "nclear-rung17b-ims-diagnostic-result-v13",
+        "runner_success_summary_field_count": 132,
         "nas_owner_lifetime_receipt_projection":
+            "launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1",
+        "ims_wds_second_start_receipt_projection":
             "launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1",
         "payload_done_public_physical_lines": 81,
         "payload_done_private_v18_physical_lines": 80,
@@ -2710,6 +2951,7 @@ try:
         "ims_link_liveness_packets_reserved": 1,
         "ims_link_liveness_packets_sent": 0,
         "ims_link_liveness_send_successes": 0,
+        **fixed_owner,
         **arm,
     }
     safety = document["safety"]
@@ -2751,7 +2993,7 @@ try:
             admitted_verifier,
         )
         admitted_verifier["_validate_document"](
-            document, experiment, nas_owner_lifetime_strategy,
+            document, experiment, ims_wds_second_start_strategy,
             rooted_snapshots
         )
     except BaseException:
@@ -2781,6 +3023,10 @@ try:
     print(
         "nas_owner_lifetime_projection="
         + document["host_reduction"]["nas_owner_lifetime_projection"]
+    )
+    print(
+        "ims_wds_second_start_projection="
+        + document["host_reduction"]["ims_wds_second_start_projection"]
     )
 except (OSError, UnicodeError, ValueError, TypeError, KeyError):
     fail()
@@ -2867,7 +3113,8 @@ classify_reducer_status() {
     "${PYTHON_LAUNCH[@]}" - "$EVIDENCE_ROOT" "$EVIDENCE_ROOT_ID" \
         "$EXPECTED_NAS_TAIL_STRATEGY" \
         "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
-        "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" <<'PY'
+        "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \
+        "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" <<'PY'
 import os
 import re
 import stat
@@ -2883,7 +3130,10 @@ IMS_LINK_LIVENESS_STRATEGIES = {
 }
 NAS_OWNER_LIFETIME_STRATEGIES = {
     "close-nas-owner-at-cutoff": (1, 0, 1, 1, 1, 1, 0, 0, 1),
-    "retain-nas-owner-through-continuity": (0, 1, 1, 1, 1, 0, 1, 1, 1),
+}
+IMS_WDS_SECOND_START_STRATEGIES = {
+    "reserve-second-same-owner-ims-wds-start": (1, 0, 1, 1, 2, 1, 0, 0, 0),
+    "send-second-same-owner-ims-wds-start-once": (0, 1, 1, 1, 2, 0, 1, 1, 1),
 }
 # This duplicate verifier intentionally carries the same explicit public-v19
 # code-only/structured partition as failure-receipt publication.
@@ -2897,6 +3147,7 @@ CODE_ONLY_REDUCER_CODES = {
     "cellular_done_shape", "call_done_shape",
     "ims_link_liveness_shape", "ims_link_liveness_order",
     "nas_owner_lifetime_shape", "nas_owner_lifetime_order",
+    "ims_wds_second_start_shape", "ims_wds_second_start_order",
     "nas_primary_projection_invalid", "io", "internal",
 }
 STRUCTURED_REDUCER_CODES = {
@@ -2906,6 +3157,7 @@ STRUCTURED_REDUCER_CODES = {
     "nas_auto_register_readiness_invalid",
     "cellular_done_invalid", "ims_link_liveness_invalid",
     "stage0_payload_completion_invalid", "nas_owner_lifetime_invalid",
+    "ims_wds_second_start_invalid",
 }
 REDUCER_CODES = CODE_ONLY_REDUCER_CODES | STRUCTURED_REDUCER_CODES
 # @ref LLP 0157#v27-closed-nas-order-checkpoint-projection — Public NAS
@@ -3024,10 +3276,46 @@ V29_NAS_OWNER_LIFETIME_ALLOWED = {
         ),
     }),
 }
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — accept only the producer's strategy-reachable closed failure triples.
+V30_IMS_WDS_SECOND_START_ALLOWED = {
+    "reserve-second-same-owner-ims-wds-start": frozenset({
+        ("action-entry", "internal-contract", "action-entry"),
+        ("action-entry", "clock-invalid", "action-origin"),
+        ("action-entry", "deadline-missed", "send-deadline"),
+        ("action-entry", "wds-drain-invalid", "entry-wds-drain"),
+        ("action-entry", "wds-continuity-loss", "entry-wds-continuity"),
+        ("action-entry", "internal-contract", "start-reserve"),
+        ("action-window", "wds-pump-invalid", "action-window-rx"),
+        ("action-window", "wds-continuity-loss", "action-window-continuity"),
+        ("action-terminal", "wds-drain-invalid", "exit-wds-drain"),
+        ("action-terminal", "wds-continuity-loss", "exit-wds-continuity"),
+        ("action-terminal", "deadline-missed", "action-deadline"),
+    }),
+    "send-second-same-owner-ims-wds-start-once": frozenset({
+        ("action-entry", "internal-contract", "action-entry"),
+        ("action-entry", "clock-invalid", "action-origin"),
+        ("action-entry", "deadline-missed", "send-deadline"),
+        ("action-entry", "wds-drain-invalid", "entry-wds-drain"),
+        ("action-entry", "wds-continuity-loss", "entry-wds-continuity"),
+        ("action-entry", "internal-contract", "start-request"),
+        ("action-entry", "start-send-failed", "start-send"),
+        ("action-window", "wds-pump-invalid", "action-window-rx"),
+        ("action-window", "wds-continuity-loss", "action-window-continuity"),
+        ("action-window", "deadline-missed", "start-response-deadline"),
+        ("action-window", "start-response-invalid", "start-response"),
+        ("action-window", "start-rejected", "start-result"),
+        ("action-window", "start-response-invalid", "start-handle"),
+        ("action-terminal", "wds-drain-invalid", "exit-wds-drain"),
+        ("action-terminal", "wds-continuity-loss", "exit-wds-continuity"),
+        ("action-terminal", "deadline-missed", "action-deadline"),
+    }),
+}
 V19_DETAIL_FIELDS = {
     "nas_auto_register_order": ("checkpoint", "subordinate_code"),
     "stage0_payload_completion_invalid": ("checkpoint", "reason"),
     "nas_owner_lifetime_invalid": ("boundary", "reason", "failed_check"),
+    "ims_wds_second_start_invalid": ("boundary", "reason", "failed_check"),
     "cellular_done_invalid": (
         "strategy", "failed_gate", "pre_window_entry_blocker",
         "action_state", "action_slots_completed",
@@ -3036,6 +3324,7 @@ V19_DETAIL_FIELDS = {
         "imsa_pre_window_status", "post_general_wds_success",
         "nas_action_status", "ims_link_liveness_status",
         "nas_owner_lifetime_status",
+        "ims_wds_second_start_status",
         "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
@@ -3136,7 +3425,7 @@ def v23_action_invalid_detail_reachable(values):
     failed_check = values.get("failed_check")
     if (
         strategy not in NAS_TAIL_STRATEGIES
-        or int(values["ims_wds_next_transaction"]) != 8
+        or int(values["ims_wds_next_transaction"]) not in {8, 9}
         or int(values["imsa_next_transaction"]) != 3
         or legacy_one != 0
         or not 0 <= indications <= 64
@@ -3533,6 +3822,7 @@ def v26_cellular_done_invalid_detail_reachable(values):
         "imsa_pre_window_status", "post_general_wds_success",
         "nas_action_status", "ims_link_liveness_status",
         "nas_owner_lifetime_status",
+        "ims_wds_second_start_status",
         "nas_continuity_status",
         "nas_readiness_status", "nas_serving_observation",
         "nas_legacy_registration_one",
@@ -3569,13 +3859,14 @@ def v26_cellular_done_invalid_detail_reachable(values):
         continuity_state, result, parsed["readiness_slots_completed"],
         parsed["nas_action_status"], parsed["ims_link_liveness_status"],
         parsed["nas_owner_lifetime_status"],
+        parsed["ims_wds_second_start_status"],
         parsed["nas_continuity_status"],
         parsed["nas_readiness_status"], parsed["nas_serving_observation"],
         parsed["nas_legacy_registration_one"],
         parsed["expected_nas_legacy_registration_one"],
     ) == (
         "before-prefix", 0, "before-entry", "absent", 0,
-        3, 3, 3, 4, 2, 1, 0, 0,
+        3, 3, 3, 3, 4, 2, 1, 0, 0,
     )
     if failed_gate in {"dms", "pre-window", "post-general-wds"}:
         expected_prefix = {
@@ -3609,8 +3900,9 @@ def v26_cellular_done_invalid_detail_reachable(values):
             parsed["post_general_wds_success"], parsed["nas_action_status"],
             parsed["ims_link_liveness_status"],
             parsed["nas_owner_lifetime_status"],
+            parsed["ims_wds_second_start_status"],
             parsed["nas_serving_observation"],
-        ) != ("owner-release", 7, "terminal", 1, 0, 1, 0, 0, 0, 0)
+        ) != ("owner-release", 7, "terminal", 1, 0, 1, 0, 0, 0, 0, 0)
         or parsed["nas_legacy_registration_one"]
             != parsed["expected_nas_legacy_registration_one"]
         or parsed["expected_nas_legacy_registration_one"] != 0
@@ -3724,7 +4016,7 @@ def v23_continuity_invalid_detail_reachable(values):
         "malformed": 1,
         "drain": 1,
         "nas_next_transaction": 31,
-        "ims_wds_next_transaction": 8,
+        "ims_wds_next_transaction": 9,
         "imsa_next_transaction": 3,
     }
     parsed = {
@@ -3774,7 +4066,7 @@ def v23_continuity_invalid_detail_reachable(values):
         values.get("result") != "infrastructure-invalid"
         or parsed["continuity_status"] != 1
         or parsed["nas_next_transaction"] != 31
-        or parsed["ims_wds_next_transaction"] != 8
+        or parsed["ims_wds_next_transaction"] != 9
         or parsed["imsa_next_transaction"] != 3
         or status not in {"none", "connected", *nonconnected}
         or not _continuity_cause_reachable(status, *cause)
@@ -4143,9 +4435,73 @@ def v23_pre_invalid_detail_reachable(values, shape):
     return False
 
 
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — join the public NAS failure tuple to the tx8 -> tx9 action boundary.
+def v30_action_invalid_wds_cursor_reachable(values):
+    slot = int(values["slot"])
+    boundary = values["boundary"]
+    failed_check = values["failed_check"]
+    observed = int(values["ims_wds_next_transaction"])
+    slot5_post_action = (
+        slot == 5
+        and boundary == "slot-end"
+        and failed_check in {"slot-end-deadline", "transaction"}
+    )
+    if observed == 8:
+        return slot < 5 or (slot == 5 and not slot5_post_action)
+    if observed == 9:
+        return slot > 5 or slot5_post_action
+    return False
+
+
+def v30_defensive_nas_progress_guard_reachable(values):
+    """Project either negated exact-progress guard after owner close."""
+    maxima = {
+        "action_window_status": 2,
+        "nas_requests_sent": 29,
+        "nas_responses": 29,
+        "nas_transactions_reserved": 25,
+        "nas_slots_completed": 7,
+        "nas_drain_checkpoints": 15,
+        "nas_indications_consumed": 64,
+        "nas_legacy_registration_one": 1,
+        "nas_next_transaction": 31,
+        "owner_closed": 1,
+        "ims_wds_drains": 1,
+        "imsa_drain_checkpoints": 1,
+        "ims_wds_next_transaction": 9,
+        "imsa_next_transaction": 3,
+    }
+    parsed = {
+        name: _closed_uint(values.get(name, ""), maximum)
+        for name, maximum in maxima.items()
+    }
+    if any(value is None for value in parsed.values()):
+        return False
+    common = (
+        values.get("reason") == "transaction"
+        and values.get("failed_check") == "transaction"
+        and parsed["action_window_status"] == 1
+        and parsed["owner_closed"] == 1
+        and 1 <= parsed["nas_next_transaction"] <= 31
+        and parsed["ims_wds_next_transaction"] in {8, 9}
+        and parsed["imsa_next_transaction"] == 3
+    )
+    return common and (
+        (
+            values.get("slot") == "5"
+            and values.get("boundary") == "rx-cutoff"
+        )
+        or (
+            values.get("slot") == "7"
+            and values.get("boundary") == "window-end"
+        )
+    )
+
+
 def closed_reducer_status(
     value, selected_nas_strategy, selected_liveness_strategy,
-    selected_owner_strategy,
+    selected_owner_strategy, selected_second_start_strategy,
 ):
     if CLOSED.fullmatch(value) is None:
         return False
@@ -4153,6 +4509,8 @@ def closed_reducer_status(
         selected_nas_strategy not in NAS_TAIL_STRATEGIES
         or selected_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
         or selected_owner_strategy not in NAS_OWNER_LIFETIME_STRATEGIES
+        or selected_second_start_strategy
+            not in IMS_WDS_SECOND_START_STRATEGIES
     ):
         return False
     tokens = value[:-1].decode("ascii").split(" ")
@@ -4205,6 +4563,18 @@ def closed_reducer_status(
                 )
                 in V29_NAS_OWNER_LIFETIME_ALLOWED[selected_owner_strategy]
             )
+        if code == "ims_wds_second_start_invalid":
+            return (
+                tuple(fields) == expected
+                and (
+                    field_values.get("boundary"),
+                    field_values.get("reason"),
+                    field_values.get("failed_check"),
+                )
+                in V30_IMS_WDS_SECOND_START_ALLOWED[
+                    selected_second_start_strategy
+                ]
+            )
         return (
             tuple(fields) == expected
             and bool(fields)
@@ -4215,7 +4585,15 @@ def closed_reducer_status(
             )
             and (
                 code != "nas_auto_register_invalid"
-                or v23_action_invalid_detail_reachable(field_values)
+                or (
+                    v30_defensive_nas_progress_guard_reachable(field_values)
+                    or (
+                        v23_action_invalid_detail_reachable(field_values)
+                        and v30_action_invalid_wds_cursor_reachable(
+                            field_values
+                        )
+                    )
+                )
             )
             and (
                 code != "cellular_done_invalid"
@@ -4291,11 +4669,14 @@ def read_regular(directory_fd, name, limit):
 
 try:
     (evidence_root, evidence_root_id, selected_nas_strategy,
-     selected_liveness_strategy, selected_owner_strategy) = sys.argv[1:]
+     selected_liveness_strategy, selected_owner_strategy,
+     selected_second_start_strategy) = sys.argv[1:]
     if (
         selected_nas_strategy not in NAS_TAIL_STRATEGIES
         or selected_liveness_strategy not in IMS_LINK_LIVENESS_STRATEGIES
         or selected_owner_strategy not in NAS_OWNER_LIFETIME_STRATEGIES
+        or selected_second_start_strategy
+            not in IMS_WDS_SECOND_START_STRATEGIES
     ):
         raise RuntimeError
     flags = (os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0)
@@ -4314,6 +4695,7 @@ try:
         elif closed_reducer_status(
             status, selected_nas_strategy, selected_liveness_strategy,
             selected_owner_strategy,
+            selected_second_start_strategy,
         ):
             summary = read_regular(directory_fd, "ims-summary.txt", 128 * 1024)
             result = "closed" if not summary else "invalid"
@@ -4432,6 +4814,15 @@ expected = (
     "nas_owner_lifetime_owner_retained_at_cutoff",
     "nas_owner_lifetime_owner_released_after_continuity",
     "nas_owner_lifetime_total_close_calls",
+    "ims_wds_second_start_reserve_strategy",
+    "ims_wds_second_start_send_strategy",
+    "ims_wds_second_start_terminal",
+    "ims_wds_second_start_deadline_met",
+    "ims_wds_second_start_wds_drains",
+    "ims_wds_second_start_transactions_reserved",
+    "ims_wds_second_start_requests_sent",
+    "ims_wds_second_start_response_successes",
+    "ims_wds_second_start_accepted",
     "imsa_final_paired_strategy",
     "imsa_final_quiet_strategy",
     "imsa_final_entry",
@@ -4572,7 +4963,7 @@ if [ "$MODE" = "--execute-unattended-no-dial" ]; then
         die "set the externally reviewed EXPECTED_STOCK_KERNEL_SHA256"
 fi
 [ "$EXPECTED_EXPERIMENT" = \
-    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-nas-owner-lifetime-quiet-final-read-only" ] ||
+    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only" ] ||
     die "EXPECTED_EXPERIMENT is invalid"
 [ -z "$EXPECTED_NAS_STRATEGY_LEGACY" ] ||
     die "EXPECTED_NAS_STRATEGY is a rejected v22 selector"
@@ -4587,14 +4978,19 @@ fi
 expected_liveness_packets_reserved=1
 expected_liveness_packets_sent=0
 expected_liveness_send_successes=0
-case "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" in
-    close-nas-owner-at-cutoff)
-        expected_owner_tuple="1:0:1:1:1:1:0:0:1"
+[ -z "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY_LEGACY" ] ||
+    die "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY is a rejected v29 selector"
+[ "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" = close-nas-owner-at-cutoff ] ||
+    die "internal NAS-owner-lifetime strategy changed"
+expected_owner_tuple="1:0:1:1:1:1:0:0:1"
+case "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" in
+    reserve-second-same-owner-ims-wds-start)
+        expected_second_start_tuple="1:0:1:1:2:1:0:0:0"
         ;;
-    retain-nas-owner-through-continuity)
-        expected_owner_tuple="0:1:1:1:1:0:1:1:1"
+    send-second-same-owner-ims-wds-start-once)
+        expected_second_start_tuple="0:1:1:1:2:0:1:1:1"
         ;;
-    *) die "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY is invalid" ;;
+    *) die "EXPECTED_IMS_WDS_SECOND_START_STRATEGY is invalid" ;;
 esac
 if [ "$MODE" = "--execute-unattended-no-dial" ]; then
     [[ "$RUN_ROOT" =~ ^/home/ccheever/n-clear-rung17b-ims-diagnostic(-[A-Za-z0-9._-]+)?$ ]] ||
@@ -4624,7 +5020,7 @@ for artifact in "$BOOT_IMAGE" "$BUILD_IDENTITY" "$INTEGRATION_INPUTS" \
 done
 admission_values="$(verify_admission)" || die "diagnostic artifact admission failed"
 mapfile -t admission_lines <<<"$admission_values"
-[ "${#admission_lines[@]}" -eq 10 ] || die "diagnostic admission output changed"
+[ "${#admission_lines[@]}" -eq 11 ] || die "diagnostic admission output changed"
 [[ "${admission_lines[0]}" =~ ^boot_image=([0-9a-f]{64})$ ]] ||
     die "diagnostic boot admission is malformed"
 ADMITTED_BOOT_SHA256="${BASH_REMATCH[1]}"
@@ -4661,6 +5057,10 @@ ADMITTED_STAGE0_PAYLOAD_COMPLETION_PROJECTION="${admission_lines[8]#*=}"
         "nas_owner_lifetime_projection=$NAS_OWNER_LIFETIME_PROJECTION" ] ||
     die "diagnostic admission NAS-owner-lifetime projection changed"
 ADMITTED_NAS_OWNER_LIFETIME_PROJECTION="${admission_lines[9]#*=}"
+[ "${admission_lines[10]}" = \
+        "ims_wds_second_start_projection=$IMS_WDS_SECOND_START_PROJECTION" ] ||
+    die "diagnostic admission IMS-WDS second-Start projection changed"
+ADMITTED_IMS_WDS_SECOND_START_PROJECTION="${admission_lines[10]#*=}"
 grep -Fqx "diagnostic_experiment=$EXPECTED_EXPERIMENT" "$BUILD_IDENTITY" ||
     die "build identity does not match the selected experiment"
 grep -Fqx "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY" "$BUILD_IDENTITY" ||
@@ -4673,16 +5073,20 @@ grep -Fqx \
     "nas_owner_lifetime_strategy=$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \
     "$BUILD_IDENTITY" ||
     die "build identity does not match the selected NAS-owner-lifetime strategy"
+grep -Fqx \
+    "ims_wds_second_start_strategy=$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" \
+    "$BUILD_IDENTITY" ||
+    die "build identity does not match the selected IMS-WDS second-Start strategy"
 for identity_contract in \
         "target=diagnostic-none" \
-        "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4" \
+        "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5" \
         "nas_action_terminal_failure_causal_behavior_delta=0" \
         "nas_action_terminal_failure_report_line_delta=1" \
         "nas_action_terminal_failure_success_report_line_delta=0" \
         "nas_action_terminal_failure_qmi_wire_delta=0" \
         "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1" \
-        "nas_action_terminal_failure_field_order=cellular-done-invalid-20-field-order-v4" \
-        "nas_action_terminal_failure_field_count=20" \
+        "nas_action_terminal_failure_field_order=cellular-done-invalid-21-field-order-v5" \
+        "nas_action_terminal_failure_field_count=21" \
         "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero" \
         "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1" \
         "pre_window_entry_blocker_field=pre_window_entry_blocker" \
@@ -4736,8 +5140,7 @@ for identity_contract in \
         "nas_action_entry_ims_wds_drain_count=1" \
         "nas_action_entry_imsa_drain_count=1" \
         "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1" \
-        "nas_owner_lifetime_causal_target=strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-fixed-final-continuity-v1" \
-        "nas_owner_lifetime_treatment=retain-already-bound-secondary-nas-owner-through-continuity-v1" \
+        "nas_owner_lifetime_second_start_role=fixed-close-at-cutoff-after-second-start-treatment-v1" \
         "nas_owner_lifetime_action_offset_ms=63000" \
         "nas_owner_lifetime_action_deadline_ms=100" \
         "nas_owner_lifetime_entry_wds_drains=1" \
@@ -4750,12 +5153,12 @@ for identity_contract in \
         "nas_owner_lifetime_final_observer_role=fixed-common-primary-endpoint-observer-v1" \
         "nas_owner_lifetime_readiness_role=post-primary-conditional-after-common-owner-release-v1" \
         "nas_owner_lifetime_total_close_call_delta=0" \
-        "nas_owner_lifetime_close_boundary_delta=1" \
+        "nas_owner_lifetime_close_boundary_delta=0" \
         "nas_owner_lifetime_status_contract=complete0-infrastructure-invalid1-pretreatment-semantic-loss2-not-attempted3-v1" \
         "nas_owner_lifetime_status_field_position=after-ims-link-liveness-status-v1" \
-        "nas_owner_lifetime_private_queue_contract=unread-unpumped-unprojected-kernel-qrtr-queue-part-of-treatment-v1" \
+        "nas_owner_lifetime_second_start_queue_role=fixed-unread-unpumped-private-until-common-cutoff-v1" \
         "nas_owner_lifetime_raw_retention=none" \
-        "ims_link_liveness_causal_target=fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1" \
+        "ims_link_liveness_causal_target=fixed-reserve-no-send-supporting-second-start-schedule-v1" \
         "ims_link_liveness_treatment=packet-reservation-no-send-common-v1" \
         "ims_link_liveness_packet_contract=icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1" \
         "ims_link_liveness_transport_contract=raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1" \
@@ -4781,12 +5184,46 @@ for identity_contract in \
         "ims_link_liveness_nas_wire_delta=0" \
         "ims_link_liveness_schedule_delta=0" \
         "ims_link_liveness_nas_receive_pump_delta=0" \
-        "ims_link_liveness_owner_lifetime_role=fixed-common-before-owner-treatment-v1" \
-        "ims_link_liveness_final_observer_delta=0" \
+        "ims_link_liveness_second_start_role=fixed-common-before-second-start-treatment-v1" \
+        "ims_link_liveness_final_observer_role=fixed-common-primary-endpoint-observer-after-second-start-v1" \
         "ims_link_liveness_entry_wds_drain_delta=0" \
         "ims_link_liveness_application_receive_delta=0" \
         "ims_link_liveness_raw_retention=none" \
-        "continuity_primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1" \
+        "ims_wds_second_start_causal_target=strict-persistent-ims-wds-disconnect-after-action-terminal-through-fixed-final-continuity-v1" \
+        "ims_wds_second_start_treatment=accepted-second-same-owner-ims-wds-start-once-v1" \
+        "ims_wds_second_start_action_offset_ms=46000" \
+        "ims_wds_second_start_send_deadline_ms=100" \
+        "ims_wds_second_start_response_window_ms=900" \
+        "ims_wds_second_start_action_deadline_ms=1000" \
+        "ims_wds_second_start_nas_slot=5" \
+        "ims_wds_second_start_entry_wds_drains=1" \
+        "ims_wds_second_start_exit_wds_drains=1" \
+        "ims_wds_second_start_drains_required_clean=1" \
+        "ims_wds_second_start_mux_id=2" \
+        "ims_wds_second_start_subscription_id=2" \
+        "ims_wds_second_start_ip_family=6" \
+        "ims_wds_second_start_message_id=0x0020" \
+        "ims_wds_second_start_transaction=8" \
+        "ims_wds_second_start_next_transaction=9" \
+        "ims_wds_second_start_request_tlv_order=0x19-family6-0x31-profile3gpp1-0x32-profile3gpp2-ff-0x35-call-type1-v1" \
+        "ims_wds_second_start_accepted_response_contract=qmi-result0-exact-sole-nonzero-handle-value-discarded-v1" \
+        "ims_wds_second_start_no_effect_contract=invalid-not-accepted-v1" \
+        "ims_wds_second_start_transition_contract=clean-pre-window-post-wds-no-continuity-transition-v1" \
+        "ims_wds_second_start_owner_delta=0" \
+        "ims_wds_second_start_new_client_delta=0" \
+        "ims_wds_second_start_stop_request_delta=0" \
+        "ims_wds_second_start_link_configuration_delta=0" \
+        "ims_wds_second_start_nas_request_delta=0" \
+        "ims_wds_second_start_imsa_request_delta=0" \
+        "ims_wds_second_start_router_solicitation_delta=0" \
+        "ims_wds_second_start_explicit_request_delta=1" \
+        "ims_wds_second_start_explicit_response_delta=1" \
+        "ims_wds_second_start_reservation_delta=-1" \
+        "ims_wds_second_start_transaction_delta=0" \
+        "ims_wds_second_start_status_contract=complete0-infrastructure-invalid1-semantic-continuity-loss-invalid2-not-attempted3-v1" \
+        "ims_wds_second_start_status_field_position=after-nas-owner-lifetime-status-v1" \
+        "ims_wds_second_start_raw_retention=none" \
+        "continuity_primary_endpoint=persistent-strict-disconnected-after-second-start-terminal-through-final-v1" \
         "continuity_primary_endpoint_boundary_match_required=0" \
         "continuity_event_time=host-consumption-secondary" \
         "nas_continuity_status_contract=survived0-target-disconnected2-non-target3-v1" \
@@ -4806,11 +5243,12 @@ for identity_contract in \
         "pdc_qms_contract=bootstrap-vs-call-admission-v1" \
         "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1" \
         "runner_child_status_contract=closed-reducer-primary-v3" \
-        "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v9" \
-        "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v9" \
-        "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v12" \
-        "runner_success_summary_field_count=123" \
+        "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v10" \
+        "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v10" \
+        "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v13" \
+        "runner_success_summary_field_count=132" \
         "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1" \
+        "ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1" \
         "payload_done_public_physical_lines=81" \
         "payload_done_private_v18_physical_lines=80" \
         "payload_done_normalization=public-v19-to-private-v18-v1"; do
@@ -4823,6 +5261,13 @@ IFS=: read -r expected_owner_close_strategy \
     expected_owner_closed_at_cutoff expected_owner_retained_at_cutoff \
     expected_owner_released_after_continuity expected_owner_total_close_calls \
     <<<"$expected_owner_tuple"
+IFS=: read -r expected_second_start_reserve_strategy \
+    expected_second_start_send_strategy expected_second_start_terminal \
+    expected_second_start_deadline_met expected_second_start_wds_drains \
+    expected_second_start_transactions_reserved \
+    expected_second_start_requests_sent \
+    expected_second_start_response_successes expected_second_start_accepted \
+    <<<"$expected_second_start_tuple"
 arm_identity="nas_tail_transactions_reserved=25
 nas_tail_requests=0
 nas_tail_responses=0
@@ -4838,7 +5283,16 @@ nas_owner_lifetime_deadline_met=$expected_owner_deadline_met
 nas_owner_lifetime_owner_closed_at_cutoff=$expected_owner_closed_at_cutoff
 nas_owner_lifetime_owner_retained_at_cutoff=$expected_owner_retained_at_cutoff
 nas_owner_lifetime_owner_released_after_continuity=$expected_owner_released_after_continuity
-nas_owner_lifetime_total_close_calls=$expected_owner_total_close_calls"
+nas_owner_lifetime_total_close_calls=$expected_owner_total_close_calls
+ims_wds_second_start_reserve_strategy=$expected_second_start_reserve_strategy
+ims_wds_second_start_send_strategy=$expected_second_start_send_strategy
+ims_wds_second_start_terminal=$expected_second_start_terminal
+ims_wds_second_start_deadline_met=$expected_second_start_deadline_met
+ims_wds_second_start_wds_drains=$expected_second_start_wds_drains
+ims_wds_second_start_transactions_reserved=$expected_second_start_transactions_reserved
+ims_wds_second_start_requests_sent=$expected_second_start_requests_sent
+ims_wds_second_start_response_successes=$expected_second_start_response_successes
+ims_wds_second_start_accepted=$expected_second_start_accepted"
 while IFS= read -r identity_contract; do
     grep -Fqx "$identity_contract" "$BUILD_IDENTITY" ||
         die "build identity NAS cardinality does not match the selected arm"
@@ -4911,7 +5365,7 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     die "N-CLEAR stock kernel differs from its external admission"
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-launch-v9"
+    echo "schema=nclear-rung17b-ims-diagnostic-launch-v10"
     echo "timestamp_utc=$STAMP"
     echo "serial=$SERIAL"
     echo "usb_port=$USB_PORT"
@@ -4935,6 +5389,16 @@ stock_kernel_sha="$(printf '%s' "$stock_kernel_before" | sha256sum | awk '{ prin
     echo "expected_nas_owner_lifetime_owner_retained_at_cutoff=$expected_owner_retained_at_cutoff"
     echo "expected_nas_owner_lifetime_owner_released_after_continuity=$expected_owner_released_after_continuity"
     echo "expected_nas_owner_lifetime_total_close_calls=$expected_owner_total_close_calls"
+    echo "ims_wds_second_start_strategy=$EXPECTED_IMS_WDS_SECOND_START_STRATEGY"
+    echo "expected_ims_wds_second_start_reserve_strategy=$expected_second_start_reserve_strategy"
+    echo "expected_ims_wds_second_start_send_strategy=$expected_second_start_send_strategy"
+    echo "expected_ims_wds_second_start_terminal=$expected_second_start_terminal"
+    echo "expected_ims_wds_second_start_deadline_met=$expected_second_start_deadline_met"
+    echo "expected_ims_wds_second_start_wds_drains=$expected_second_start_wds_drains"
+    echo "expected_ims_wds_second_start_transactions_reserved=$expected_second_start_transactions_reserved"
+    echo "expected_ims_wds_second_start_requests_sent=$expected_second_start_requests_sent"
+    echo "expected_ims_wds_second_start_response_successes=$expected_second_start_response_successes"
+    echo "expected_ims_wds_second_start_accepted=$expected_second_start_accepted"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "image_stat=$image_stat_before"
@@ -4980,12 +5444,14 @@ trap 'defer_child_signal 143' TERM HUP
 "${PYTHON_LAUNCH[@]}" "$REDUCER_SNAPSHOT" "$EXPECTED_EXPERIMENT" \
     "$EXPECTED_NAS_TAIL_STRATEGY" "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \
     "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \
+    "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" \
     "$ADMITTED_HOST_REDUCTION_CONTRACT" \
     "$ADMITTED_CELLULAR_DONE_INVALID_PROJECTION" \
     "$ADMITTED_IMS_LINK_LIVENESS_PROJECTION" \
     "$ADMITTED_NAS_AUTO_REGISTER_ORDER_PROJECTION" \
     "$ADMITTED_STAGE0_PAYLOAD_COMPLETION_PROJECTION" \
     "$ADMITTED_NAS_OWNER_LIFETIME_PROJECTION" \
+    "$ADMITTED_IMS_WDS_SECOND_START_PROJECTION" \
     <"$FIFO_PATH" >"$EVIDENCE_ROOT/ims-summary.txt" \
     2>"$EVIDENCE_ROOT/reducer-status.txt" &
 REDUCER_PID=$!
@@ -5167,6 +5633,19 @@ owner_total_close_calls="$(summary_value nas_owner_lifetime_total_close_calls)"
 [ "$nas_owner_closed" = "$owner_closed_at_cutoff" ] ||
     die "NAS cutoff owner state does not match owner-lifetime projection"
 
+second_start_reserve_strategy="$(summary_value ims_wds_second_start_reserve_strategy)"
+second_start_send_strategy="$(summary_value ims_wds_second_start_send_strategy)"
+second_start_terminal="$(summary_value ims_wds_second_start_terminal)"
+second_start_deadline_met="$(summary_value ims_wds_second_start_deadline_met)"
+second_start_wds_drains="$(summary_value ims_wds_second_start_wds_drains)"
+second_start_transactions_reserved="$(summary_value ims_wds_second_start_transactions_reserved)"
+second_start_requests_sent="$(summary_value ims_wds_second_start_requests_sent)"
+second_start_response_successes="$(summary_value ims_wds_second_start_response_successes)"
+second_start_accepted="$(summary_value ims_wds_second_start_accepted)"
+[ "$second_start_reserve_strategy:$second_start_send_strategy:$second_start_terminal:$second_start_deadline_met:$second_start_wds_drains:$second_start_transactions_reserved:$second_start_requests_sent:$second_start_response_successes:$second_start_accepted" = \
+        "$expected_second_start_tuple" ] ||
+    die "IMS-WDS second-Start projection does not match admission"
+
 paired_strategy="$(summary_value imsa_final_paired_strategy)"
 quiet_strategy="$(summary_value imsa_final_quiet_strategy)"
 final_entry="$(summary_value imsa_final_entry)"
@@ -5291,18 +5770,19 @@ stock_identity_matches || die "final exact-stock identity was not proved"
 trap '' INT TERM HUP
 
 {
-    echo "schema=nclear-rung17b-ims-diagnostic-result-v12"
+    echo "schema=nclear-rung17b-ims-diagnostic-result-v13"
     echo "result=$result"
     echo "experiment=$EXPECTED_EXPERIMENT"
     echo "nas_tail_strategy=$EXPECTED_NAS_TAIL_STRATEGY"
     echo "ims_link_liveness_strategy=$EXPECTED_IMS_LINK_LIVENESS_STRATEGY"
     echo "nas_owner_lifetime_strategy=$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY"
+    echo "ims_wds_second_start_strategy=$EXPECTED_IMS_WDS_SECOND_START_STRATEGY"
     echo "call_placed=false"
     echo "credit=false"
     echo "target=diagnostic-none"
-    echo "causal_target=strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-fixed-final-continuity-v1"
-    echo "causal_projection=$NAS_OWNER_LIFETIME_PROJECTION"
-    echo "primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1"
+    echo "causal_target=strict-persistent-ims-wds-disconnect-after-action-terminal-through-fixed-final-continuity-v1"
+    echo "causal_projection=$IMS_WDS_SECOND_START_PROJECTION"
+    echo "primary_endpoint=persistent-strict-disconnected-after-second-start-terminal-through-final-v1"
     echo "admission_sha256=$admission_sha"
     echo "image_sha256=$image_sha_before"
     echo "build_identity_sha256=$build_identity_sha"
@@ -5337,6 +5817,16 @@ trap '' INT TERM HUP
     echo "nas_owner_lifetime_owner_retained_at_cutoff=$owner_retained_at_cutoff"
     echo "nas_owner_lifetime_owner_released_after_continuity=$owner_released_after_continuity"
     echo "nas_owner_lifetime_total_close_calls=$owner_total_close_calls"
+    echo "ims_wds_second_start_status=0"
+    echo "ims_wds_second_start_reserve_strategy=$second_start_reserve_strategy"
+    echo "ims_wds_second_start_send_strategy=$second_start_send_strategy"
+    echo "ims_wds_second_start_terminal=$second_start_terminal"
+    echo "ims_wds_second_start_deadline_met=$second_start_deadline_met"
+    echo "ims_wds_second_start_wds_drains=$second_start_wds_drains"
+    echo "ims_wds_second_start_transactions_reserved=$second_start_transactions_reserved"
+    echo "ims_wds_second_start_requests_sent=$second_start_requests_sent"
+    echo "ims_wds_second_start_response_successes=$second_start_response_successes"
+    echo "ims_wds_second_start_accepted=$second_start_accepted"
     echo "continuity_survived=$continuity_survived"
     echo "primary_disconnect=$primary_disconnect"
     echo "non_target_semantic=$non_target_semantic"

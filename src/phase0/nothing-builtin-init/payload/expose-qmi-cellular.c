@@ -201,6 +201,30 @@
          defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_POLL24))
 #error "v29 NAS owner lifetime requires fixed reserve-tail and reserve-late-RS support"
 #endif
+#if (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) || \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)) && \
+        !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE)
+#error "a v30 IMS WDS second-Start strategy requires the common package"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) && \
+        defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)
+#error "v30 IMS WDS second-Start strategies are mutually exclusive"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE) && \
+        ((!defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) && \
+          !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)) || \
+         (defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE) && \
+          defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)))
+#error "the common v30 IMS WDS second-Start package requires exactly one strategy"
+#endif
+#if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE) && \
+        (!defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF) || \
+         defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE) || \
+         !defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24))
+#error "v30 requires fixed reserve-tail, reserve-late-RS, and close-at-cutoff support"
+#endif
 
 #ifndef AF_QIPCRTR
 #define AF_QIPCRTR 42
@@ -8991,6 +9015,28 @@ static void close_ims_link_liveness_socket_quiet(void) {
 }
 #endif
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+struct ims_wds_second_start_runtime {
+    unsigned int status;
+    struct expose_qmi_ims_wds_second_start_progress progress;
+};
+
+static struct ims_wds_second_start_runtime ims_wds_second_start_runtime = {
+    .status = EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED,
+};
+
+static enum expose_qmi_ims_wds_second_start_strategy
+compiled_ims_wds_second_start_strategy(void) {
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE
+    return EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE;
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE)
+    return EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE;
+#else
+#error "the common IMS WDS second-Start package has no compiled strategy"
+#endif
+}
+#endif
+
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
 struct nas_owner_lifetime_runtime {
     struct qmi_client retained_client;
@@ -9091,9 +9137,10 @@ static int report_nas_owner_lifetime_invalid(
             EXPOSE_QMI_NAS_OWNER_LIFETIME_BOUNDARY_CUTOFF_ACTION ?
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_CUTOFF :
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_RELEASE;
-    printf("nas_owner_lifetime phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s owner_lifetime_status=%u nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=25 nas_slots_completed=7 nas_drain_checkpoints=15 nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3 action_origin_age_ms=63000 action_deadline_ms=100 deadline_met=%u entry_wds_drains=%u owner_closed_at_cutoff=%u owner_retained_at_cutoff=%u owner_released_after_continuity=%u total_close_calls=%u\n",
+    printf("nas_owner_lifetime phase=invalid strategy=%s slot=%d boundary=%s reason=%s failed_check=%s owner_lifetime_status=%u nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=25 nas_slots_completed=7 nas_drain_checkpoints=15 nas_next_transaction=31 ims_wds_next_transaction=%u imsa_next_transaction=3 action_origin_age_ms=63000 action_deadline_ms=100 deadline_met=%u entry_wds_drains=%u owner_closed_at_cutoff=%u owner_retained_at_cutoff=%u owner_released_after_continuity=%u total_close_calls=%u\n",
         strategy_name, slot, boundary_name, reason_name, failed_check_name,
-        status, nas_owner_lifetime_runtime.progress.deadline_met,
+        status, EXPOSE_QMI_IMS_WDS_POST_NAS_ACTION_TRANSACTION,
+        nas_owner_lifetime_runtime.progress.deadline_met,
         nas_owner_lifetime_runtime.progress.entry_wds_drains,
         nas_owner_lifetime_runtime.progress.owner_closed_at_cutoff,
         nas_owner_lifetime_runtime.progress.owner_retained_at_cutoff,
@@ -9113,6 +9160,8 @@ static int report_nas_owner_lifetime_invalid(
  * — the v26 projection adds only the terminal liveness status.
  * @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — the
  * outer v29 projection inserts the owner-lifetime status after liveness.
+ * @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+ * — the v30 projection adds the accepted second-Start status only.
  */
 static void report_nas_auto_register_cellular_done_invalid(
         const struct expose_qmi_nas_auto_register_cellular_done_projection
@@ -9148,7 +9197,24 @@ static void report_nas_auto_register_cellular_done_invalid(
             continuity_state == NULL || continuity_result == NULL ||
             fixed_failure == NULL)
         return;
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
+        " strategy=%s failed_gate=%s pre_window_entry_blocker=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u ims_link_liveness_status=%u nas_owner_lifetime_status=%u ims_wds_second_start_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
+        strategy, failed_gate, pre_window_entry_blocker, action_state,
+        projection->action_slots_completed, continuity_state,
+        continuity_result, projection->readiness_slots_completed,
+        projection->dms_success, projection->imsa_pre_window_status,
+        projection->post_general_wds_success,
+        projection->nas_action_status,
+        projection->ims_link_liveness_status,
+        projection->nas_owner_lifetime_status,
+        projection->ims_wds_second_start_status,
+        projection->nas_continuity_status,
+        projection->nas_readiness_status,
+        projection->nas_serving_observation,
+        projection->nas_legacy_registration_one,
+        projection->expected_nas_legacy_registration_one, fixed_failure);
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE)
     printf(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_MARKER
         " strategy=%s failed_gate=%s pre_window_entry_blocker=%s action_state=%s action_slots_completed=%u continuity_state=%s continuity_result=%s readiness_slots_completed=%u dms_success=%u imsa_pre_window_status=%u post_general_wds_success=%u nas_action_status=%u ims_link_liveness_status=%u nas_owner_lifetime_status=%u nas_continuity_status=%u nas_readiness_status=%u nas_serving_observation=%u nas_legacy_registration_one=%u expected_nas_legacy_registration_one=%u cellular_fixed_failure=%s\n",
         strategy, failed_gate, pre_window_entry_blocker, action_state,
@@ -10002,6 +10068,517 @@ static int run_ims_link_liveness_slot4_action(
 }
 #endif
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+enum ims_wds_second_start_receive_result {
+    IMS_WDS_SECOND_START_RECEIVE_OK = 0,
+    IMS_WDS_SECOND_START_RECEIVE_EMPTY,
+    IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID,
+    IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS,
+    IMS_WDS_SECOND_START_RECEIVE_RESPONSE_DEADLINE,
+    IMS_WDS_SECOND_START_RECEIVE_RESPONSE_INVALID,
+    IMS_WDS_SECOND_START_RECEIVE_RESPONSE_REJECTED,
+    IMS_WDS_SECOND_START_RECEIVE_RESPONSE_HANDLE,
+};
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE
+static int build_ims_wds_second_start_request(uint8_t *tlvs,
+        size_t capacity, size_t *tlv_length) {
+    uint8_t family = 6u;
+    uint8_t profile_3gpp = 1u;
+    uint8_t profile_3gpp2 = 0xffu;
+    uint8_t call_type = 1u;
+
+    if (tlvs == NULL || tlv_length == NULL || capacity <
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REQUEST_SIZE)
+        return -1;
+    *tlv_length = 0u;
+    if (append_tlv(tlvs, capacity, tlv_length, 0x19u, &family,
+                sizeof(family)) != 0 ||
+            append_tlv(tlvs, capacity, tlv_length, 0x31u, &profile_3gpp,
+                sizeof(profile_3gpp)) != 0 ||
+            append_tlv(tlvs, capacity, tlv_length, 0x32u, &profile_3gpp2,
+                sizeof(profile_3gpp2)) != 0 ||
+            append_tlv(tlvs, capacity, tlv_length, 0x35u, &call_type,
+                sizeof(call_type)) != 0 ||
+            !expose_qmi_ims_wds_second_start_request_is_exact(tlvs,
+                *tlv_length))
+        return -1;
+    return 0;
+}
+#endif
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE
+static int reserve_ims_wds_second_start_transaction(
+        struct qmi_client *client) {
+    if (client == NULL || client->fd < 0 || client->transaction !=
+            EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION ||
+            expose_qmi_ims_wds_second_start_strategy_sends(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE) != 0 ||
+            EXPOSE_QMI_IMS_WDS_SECOND_START_REQUEST_SIZE != 16u)
+        return -1;
+    client->transaction++;
+    return client->transaction ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TERMINAL_TRANSACTION ? 0 : -1;
+}
+#endif
+
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE
+static int send_ims_wds_second_start_request_once(struct qmi_client *client,
+        const uint8_t *tlvs, size_t tlv_length) {
+    uint16_t transaction = 0u;
+    int result;
+
+    if (client == NULL || client->fd < 0 || client->transaction !=
+            EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION ||
+            !expose_qmi_ims_wds_second_start_request_is_exact(tlvs,
+                tlv_length))
+        return -2;
+    result = qmi_send_request_hardened_nowait(client,
+        EXPOSE_QMI_WDS_START_NETWORK, tlvs, tlv_length, &transaction);
+    if (result != 0) {
+        if (client->transaction ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION)
+            client->transaction++;
+        return -1;
+    }
+    return transaction == EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION &&
+        client->transaction ==
+            EXPOSE_QMI_IMS_WDS_SECOND_START_TERMINAL_TRANSACTION ? 0 : -2;
+}
+#endif
+
+static enum ims_wds_second_start_receive_result
+consume_ims_wds_second_start_packet_nowait(struct qmi_client *client,
+        unsigned int expect_response, unsigned int *response_seen,
+        unsigned int *indications_seen,
+        struct expose_qmi_wds_connected_observation *observation) {
+    uint8_t packet[8192];
+    struct sockaddr_qrtr sender;
+    socklen_t sender_length = sizeof(sender);
+    struct qmi_header *header;
+    ssize_t length;
+
+    if (client == NULL || client->fd < 0 || expect_response > 1u ||
+            response_seen == NULL || indications_seen == NULL ||
+            observation == NULL)
+        return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+    for (;;) {
+        memset(&sender, 0, sizeof(sender));
+        sender_length = sizeof(sender);
+        length = recvfrom(client->fd, packet, sizeof(packet),
+            MSG_DONTWAIT | MSG_TRUNC, (struct sockaddr *)&sender,
+            &sender_length);
+        if (length >= 0) break;
+        if (errno == EINTR && !qmi_stop_requested) continue;
+        if (errno == EAGAIN || errno == EWOULDBLOCK)
+            return IMS_WDS_SECOND_START_RECEIVE_EMPTY;
+        return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+    }
+    if (sender_length < sizeof(sender) || sender.sq_family != AF_QIPCRTR ||
+            sender.sq_node != client->node || sender.sq_port != client->port ||
+            (size_t)length > sizeof(packet) ||
+            expose_qmi_wire_validate(packet, (size_t)length) != 0)
+        return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+    header = (struct qmi_header *)packet;
+    if (header->type == 4u) {
+        if (*indications_seen >=
+                EXPOSE_QMI_IMS_WDS_SECOND_START_RECEIVE_CAP ||
+                get_le16(&header->message) !=
+                    EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS ||
+                observe_ims_wds_connected_indication(
+                    get_le16(&header->message), packet, (size_t)length,
+                    observation) != 0)
+            return observation->failed &&
+                    observation->malformed_seen == 0u ?
+                IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS :
+                IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+        (*indications_seen)++;
+        if (observation->failed)
+            return observation->malformed_seen == 0u ?
+                IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS :
+                IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+        return IMS_WDS_SECOND_START_RECEIVE_OK;
+    }
+    if (header->type != 2u || expect_response == 0u ||
+            *response_seen != 0u || get_le16(&header->transaction) !=
+                EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION ||
+            get_le16(&header->message) != EXPOSE_QMI_WDS_START_NETWORK)
+        return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+    switch (expose_qmi_ims_wds_second_start_response(packet,
+            (size_t)length,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION)) {
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_ACCEPTED:
+        *response_seen = 1u;
+        ims_wds_second_start_runtime.progress.response_successes = 1u;
+        ims_wds_second_start_runtime.progress.accepted = 1u;
+        return IMS_WDS_SECOND_START_RECEIVE_OK;
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED:
+        return IMS_WDS_SECOND_START_RECEIVE_RESPONSE_REJECTED;
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE:
+        return IMS_WDS_SECOND_START_RECEIVE_RESPONSE_HANDLE;
+    case EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE:
+    default:
+        return IMS_WDS_SECOND_START_RECEIVE_RESPONSE_INVALID;
+    }
+}
+
+static enum ims_wds_second_start_receive_result
+pump_ims_wds_second_start_action_window(struct qmi_client *client,
+        unsigned int expect_response, unsigned int *response_seen,
+        unsigned int *indications_seen, int64_t deadline_ms,
+        struct expose_qmi_wds_connected_observation *observation) {
+    for (;;) {
+        struct pollfd pollfd = { .fd = client == NULL ? -1 : client->fd,
+            .events = POLLIN };
+        int64_t now = monotonic_milliseconds();
+        int64_t remaining;
+        unsigned int response_seen_before;
+        int ready;
+        int credit_result;
+        enum ims_wds_second_start_receive_result result;
+
+        if (client == NULL || response_seen == NULL ||
+                indications_seen == NULL || observation == NULL || now < 0)
+            return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+        if (now >= deadline_ms)
+            return expect_response != 0u && *response_seen == 0u ?
+                IMS_WDS_SECOND_START_RECEIVE_RESPONSE_DEADLINE :
+                IMS_WDS_SECOND_START_RECEIVE_OK;
+        remaining = deadline_ms - now;
+        ready = poll(&pollfd, 1,
+            remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR && !qmi_stop_requested) continue;
+            return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+        }
+        if (ready == 0) continue;
+        if ((pollfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 ||
+                (pollfd.revents & POLLIN) == 0)
+            return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+        response_seen_before = *response_seen;
+        result = consume_ims_wds_second_start_packet_nowait(client,
+            expect_response, response_seen, indications_seen, observation);
+        if (result == IMS_WDS_SECOND_START_RECEIVE_EMPTY) continue;
+        if (result != IMS_WDS_SECOND_START_RECEIVE_OK) return result;
+        if (response_seen_before == 0u && *response_seen == 1u) {
+            now = monotonic_milliseconds();
+            credit_result =
+                expose_qmi_ims_wds_second_start_finalize_response_credit(
+                    now, deadline_ms, response_seen,
+                    &ims_wds_second_start_runtime.progress);
+            if (credit_result < 0)
+                return IMS_WDS_SECOND_START_RECEIVE_PUMP_INVALID;
+            if (credit_result == 0)
+                return IMS_WDS_SECOND_START_RECEIVE_RESPONSE_DEADLINE;
+        }
+    }
+}
+
+static enum ims_wds_second_start_receive_result
+drain_ims_wds_second_start_nowait(struct qmi_client *client,
+        unsigned int expect_response, unsigned int *response_seen,
+        unsigned int *indications_seen,
+        struct expose_qmi_wds_connected_observation *observation) {
+    for (;;) {
+        enum ims_wds_second_start_receive_result result =
+            consume_ims_wds_second_start_packet_nowait(client,
+                expect_response, response_seen, indications_seen,
+                observation);
+
+        if (result == IMS_WDS_SECOND_START_RECEIVE_EMPTY)
+            return IMS_WDS_SECOND_START_RECEIVE_OK;
+        if (result != IMS_WDS_SECOND_START_RECEIVE_OK) return result;
+    }
+}
+
+static int report_ims_wds_second_start_invalid(
+        const struct expose_qmi_nas_auto_register_progress *nas_progress,
+        enum expose_qmi_ims_wds_second_start_boundary boundary,
+        enum expose_qmi_ims_wds_second_start_invalid_reason reason,
+        enum expose_qmi_ims_wds_second_start_failed_check failed_check,
+        unsigned int status, unsigned int *second_start_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            *cellular_action_state) {
+    enum expose_qmi_ims_wds_second_start_strategy strategy =
+        compiled_ims_wds_second_start_strategy();
+    const char *strategy_name =
+        expose_qmi_ims_wds_second_start_strategy_name(strategy);
+    const char *boundary_name =
+        expose_qmi_ims_wds_second_start_boundary_name(boundary);
+    const char *reason_name =
+        expose_qmi_ims_wds_second_start_invalid_reason_name(reason);
+    const char *failed_check_name =
+        expose_qmi_ims_wds_second_start_failed_check_name(failed_check);
+    uint16_t ims_wds_next_transaction = nas_progress == NULL ? 0u :
+        nas_progress->ims_wds_next_transaction;
+
+    if (strategy_name == NULL || boundary_name == NULL ||
+            reason_name == NULL || failed_check_name == NULL ||
+            !expose_qmi_ims_wds_second_start_nas_progress_is_exact(
+                ims_wds_next_transaction, nas_progress) ||
+            !expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(strategy,
+                boundary, reason, failed_check, status,
+                ims_wds_next_transaction,
+                &ims_wds_second_start_runtime.progress))
+        return EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID;
+    ims_wds_second_start_runtime.status = status;
+    if (second_start_status != NULL) *second_start_status = status;
+    if (cellular_action_state != NULL)
+        *cellular_action_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_IMS_WDS_SECOND_START;
+    printf("ims_wds_second_start phase=invalid strategy=%s slot=5 boundary=%s reason=%s failed_check=%s second_start_status=%u nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=21 nas_slots_completed=5 nas_drain_checkpoints=12 nas_next_transaction=27 ims_wds_next_transaction=%u imsa_next_transaction=3 action_origin_offset_ms=46000 send_deadline_ms=100 response_window_ms=900 action_deadline_ms=1000 deadline_met=%u wds_drains=%u transactions_reserved=%u requests_sent=%u response_successes=%u accepted=%u\n",
+        strategy_name, boundary_name, reason_name, failed_check_name, status,
+        ims_wds_next_transaction,
+        ims_wds_second_start_runtime.progress.deadline_met,
+        ims_wds_second_start_runtime.progress.wds_drains,
+        ims_wds_second_start_runtime.progress.transactions_reserved,
+        ims_wds_second_start_runtime.progress.requests_sent,
+        ims_wds_second_start_runtime.progress.response_successes,
+        ims_wds_second_start_runtime.progress.accepted);
+    return (int)status;
+}
+
+static int run_ims_wds_second_start_slot5_action(
+        struct expose_qmi_nas_auto_register_progress *nas_progress,
+        struct qmi_client *ims_wds_client,
+        struct expose_qmi_wds_connected_observation *observation,
+        int64_t action_origin_ms, unsigned int *second_start_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            *cellular_action_state) {
+    const enum expose_qmi_ims_wds_second_start_strategy strategy =
+        compiled_ims_wds_second_start_strategy();
+    const char *strategy_name =
+        expose_qmi_ims_wds_second_start_strategy_name(strategy);
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE
+    uint8_t tlvs[EXPOSE_QMI_IMS_WDS_SECOND_START_REQUEST_SIZE];
+    size_t tlv_length = 0u;
+#endif
+    unsigned int response_seen = 0u;
+    unsigned int indications_seen = 0u;
+    int64_t action_ms;
+    int64_t response_window_end_ms;
+    int64_t now;
+    enum ims_wds_second_start_receive_result receive_result;
+
+#define EXPOSE_SECOND_START_INVALID(boundary_value, reason_value, check_value, status_value) \
+    report_ims_wds_second_start_invalid(nas_progress, (boundary_value), \
+        (reason_value), (check_value), (status_value), second_start_status, \
+        cellular_action_state)
+
+    if (strategy_name == NULL || nas_progress == NULL ||
+            ims_wds_client == NULL || ims_wds_client->fd < 0 ||
+            observation == NULL || second_start_status == NULL ||
+            cellular_action_state == NULL ||
+            ims_wds_second_start_runtime.status !=
+                EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED ||
+            !expose_qmi_ims_wds_second_start_nas_progress_is_exact(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION, nas_progress) ||
+            ims_wds_client->transaction !=
+                EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION ||
+            !expose_qmi_ims_wds_second_start_progress_matches(
+                &ims_wds_second_start_runtime.progress,
+                0u, 0u, 0u, 0u, 0u, 0u))
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    action_ms = nas_auto_register_deadline(action_origin_ms,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_ACTION_AGE_MS);
+    response_window_end_ms = nas_auto_register_deadline(action_origin_ms,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_ACTION_AGE_MS +
+            EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WINDOW_MS);
+    if (action_ms < 0 || response_window_end_ms < 0)
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_CLOCK,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ORIGIN,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    if (wait_until_nas_auto_register_deadline(action_ms) != 0)
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_SEND_DEADLINE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    receive_result = drain_ims_wds_second_start_nowait(ims_wds_client, 0u,
+        &response_seen, &indications_seen, observation);
+    if (receive_result != IMS_WDS_SECOND_START_RECEIVE_OK) {
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS)
+            (void)report_ims_wds_continuity_invalid(observation,
+                "ims-wds-second-start", 5, "action-entry", 0);
+        else
+            (void)report_ims_wds_continuity_invalid(observation,
+                "ims-wds-second-start", 5, "action-entry", 1);
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS) {
+            ims_wds_second_start_runtime.progress.wds_drains = 1u;
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ENTRY_WDS_CONTINUITY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_SEMANTIC_CONTINUITY_LOSS_INVALID);
+        }
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_DRAIN,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ENTRY_WDS_DRAIN,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    }
+    ims_wds_second_start_runtime.progress.wds_drains = 1u;
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE
+    now = monotonic_milliseconds();
+    if (now < action_ms || now > action_ms +
+            (int64_t)EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_DEADLINE_MS)
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_SEND_DEADLINE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    if (reserve_ims_wds_second_start_transaction(ims_wds_client) != 0)
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESERVE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    ims_wds_second_start_runtime.progress.transactions_reserved = 1u;
+#else
+    {
+        int send_result;
+
+        if (build_ims_wds_second_start_request(tlvs, sizeof(tlvs),
+                &tlv_length) != 0)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_REQUEST,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        now = monotonic_milliseconds();
+        if (now < action_ms || now > action_ms +
+                (int64_t)EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_DEADLINE_MS)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_SEND_DEADLINE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        send_result = send_ims_wds_second_start_request_once(
+            ims_wds_client, tlvs, tlv_length);
+
+        if (send_result == -2)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_REQUEST,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        if (send_result != 0) {
+            nas_progress->ims_wds_next_transaction =
+                ims_wds_client->transaction;
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_SEND,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_SEND,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        }
+        ims_wds_second_start_runtime.progress.requests_sent = 1u;
+    }
+#endif
+    nas_progress->ims_wds_next_transaction = ims_wds_client->transaction;
+    receive_result = pump_ims_wds_second_start_action_window(ims_wds_client,
+        strategy == EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE ? 1u : 0u,
+        &response_seen, &indications_seen, response_window_end_ms,
+        observation);
+    if (receive_result != IMS_WDS_SECOND_START_RECEIVE_OK) {
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS) {
+            (void)report_ims_wds_continuity_invalid(observation,
+                "ims-wds-second-start", 5, "action-window", 0);
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_WINDOW_CONTINUITY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_SEMANTIC_CONTINUITY_LOSS_INVALID);
+        }
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_RESPONSE_DEADLINE)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESPONSE_DEADLINE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_RESPONSE_REJECTED)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_REJECTED,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESULT,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_RESPONSE_HANDLE)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_RESPONSE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_HANDLE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_RESPONSE_INVALID)
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_RESPONSE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESPONSE,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_PUMP,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_WINDOW_RX,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    }
+    receive_result = drain_ims_wds_second_start_nowait(ims_wds_client,
+        strategy == EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE ? 1u : 0u,
+        &response_seen, &indications_seen, observation);
+    if (receive_result != IMS_WDS_SECOND_START_RECEIVE_OK) {
+        if (receive_result ==
+                IMS_WDS_SECOND_START_RECEIVE_CONTINUITY_LOSS) {
+            ims_wds_second_start_runtime.progress.wds_drains = 2u;
+            (void)report_ims_wds_continuity_invalid(observation,
+                "ims-wds-second-start", 5, "action-terminal", 0);
+            return EXPOSE_SECOND_START_INVALID(
+                EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_EXIT_WDS_CONTINUITY,
+                EXPOSE_QMI_IMS_WDS_SECOND_START_SEMANTIC_CONTINUITY_LOSS_INVALID);
+        } else
+            (void)report_ims_wds_continuity_invalid(observation,
+                "ims-wds-second-start", 5, "action-terminal", 1);
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_DRAIN,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_EXIT_WDS_DRAIN,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    }
+    ims_wds_second_start_runtime.progress.wds_drains = 2u;
+    now = monotonic_milliseconds();
+    if (now < action_ms || now > action_ms +
+            (int64_t)EXPOSE_QMI_IMS_WDS_SECOND_START_ACTION_DEADLINE_MS)
+        return EXPOSE_SECOND_START_INVALID(
+            EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_DEADLINE,
+            EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    ims_wds_second_start_runtime.progress.deadline_met = 1u;
+    ims_wds_second_start_runtime.status =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_COMPLETE;
+    *second_start_status = ims_wds_second_start_runtime.status;
+    printf("ims_wds_second_start phase=terminal strategy=%s slot=5 boundary=action-terminal result=complete second_start_status=0 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=21 nas_slots_completed=5 nas_drain_checkpoints=12 nas_next_transaction=27 ims_wds_next_transaction=9 imsa_next_transaction=3 action_origin_offset_ms=46000 send_deadline_ms=100 response_window_ms=900 action_deadline_ms=1000 deadline_met=1 wds_drains=2 transactions_reserved=%u requests_sent=%u response_successes=%u accepted=%u\n",
+        strategy_name,
+        ims_wds_second_start_runtime.progress.transactions_reserved,
+        ims_wds_second_start_runtime.progress.requests_sent,
+        ims_wds_second_start_runtime.progress.response_successes,
+        ims_wds_second_start_runtime.progress.accepted);
+#undef EXPOSE_SECOND_START_INVALID
+    return 0;
+}
+#endif
+
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
 static int finish_nas_owner_lifetime_cutoff_invalid(
         struct qmi_client *client,
@@ -10148,8 +10725,8 @@ static int run_nas_owner_lifetime_cutoff_action(
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_CUTOFF;
     *owner_lifetime_status = nas_owner_lifetime_runtime.status;
     *cellular_action_state = nas_owner_lifetime_runtime.action_state;
-    printf("nas_owner_lifetime phase=cutoff-terminal strategy=%s slot=7 boundary=cutoff-action result=complete cutoff_status=0 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=25 nas_slots_completed=7 nas_drain_checkpoints=15 nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3 action_origin_age_ms=63000 action_deadline_ms=100 deadline_met=1 entry_wds_drains=1 owner_closed_at_cutoff=%u owner_retained_at_cutoff=%u\n",
-        strategy_name,
+    printf("nas_owner_lifetime phase=cutoff-terminal strategy=%s slot=7 boundary=cutoff-action result=complete cutoff_status=0 nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=25 nas_slots_completed=7 nas_drain_checkpoints=15 nas_next_transaction=31 ims_wds_next_transaction=%u imsa_next_transaction=3 action_origin_age_ms=63000 action_deadline_ms=100 deadline_met=1 entry_wds_drains=1 owner_closed_at_cutoff=%u owner_retained_at_cutoff=%u\n",
+        strategy_name, EXPOSE_QMI_IMS_WDS_POST_NAS_ACTION_TRANSACTION,
         nas_owner_lifetime_runtime.progress.owner_closed_at_cutoff,
         nas_owner_lifetime_runtime.progress.owner_retained_at_cutoff);
 #undef EXPOSE_NAS_OWNER_CUTOFF_INVALID
@@ -10235,6 +10812,11 @@ static int run_nas_auto_register_package(
         enum expose_qmi_nas_auto_register_cellular_done_action_state
             *nas_owner_lifetime_cellular_action_state
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+        , unsigned int *ims_wds_second_start_status,
+        enum expose_qmi_nas_auto_register_cellular_done_action_state
+            *ims_wds_second_start_cellular_action_state
+#endif
         ) {
     static const uint8_t secondary_subscription_tlv[] = {
         0x01u, 0x01u, 0x00u, 0x01u,
@@ -10281,6 +10863,10 @@ static int run_nas_auto_register_package(
             nas_owner_lifetime_status == NULL ||
             nas_owner_lifetime_cellular_action_state == NULL ||
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+            ims_wds_second_start_status == NULL ||
+            ims_wds_second_start_cellular_action_state == NULL ||
+#endif
             imsa_client->fd < 0 ||
             ims_wds_client->fd < 0 || imsa_client->transaction !=
                 EXPOSE_QMI_IMSA_PRE_WINDOW_INITIAL_TRANSACTION ||
@@ -10316,6 +10902,12 @@ static int run_nas_auto_register_package(
         EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED;
     nas_owner_lifetime_runtime.action_state =
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX;
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    memset(&ims_wds_second_start_runtime, 0,
+        sizeof(ims_wds_second_start_runtime));
+    ims_wds_second_start_runtime.status =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED;
 #endif
     if (client_open(&client, 3u) != 0)
         return report_nas_auto_register_invalid(&client, strategy, -1,
@@ -10490,7 +11082,6 @@ static int run_nas_auto_register_package(
 #undef EXPOSE_IMS_LIVENESS_PREP_INVALID
     }
 #endif
-
     /* Each slot has one shared response window and one receive-only boundary
      * closure.  V23 reserves transaction 6 in both arms, then either sends and
      * requires all transactions 7..30 or validates and reserves all 24 without
@@ -10668,6 +11259,28 @@ static int run_nas_auto_register_package(
             if (liveness_result != 0) return liveness_result;
         }
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+        /* @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+         * — split only slot 5 after its RX cutoff and close the fixed action
+         * receive window before resuming the inherited NAS schedule. */
+        if (slot == EXPOSE_QMI_IMS_WDS_SECOND_START_NAS_SLOT) {
+            int second_start_result;
+
+            if (!expose_qmi_ims_wds_second_start_nas_progress_is_exact(
+                    EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION, &progress))
+                return report_nas_auto_register_invalid(&client, strategy,
+                    (int)slot,
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_RX_CUTOFF,
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
+                    EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION,
+                    &progress);
+            second_start_result = run_ims_wds_second_start_slot5_action(
+                &progress, ims_wds_client, observation, origin_ms,
+                ims_wds_second_start_status,
+                ims_wds_second_start_cellular_action_state);
+            if (second_start_result != 0) return second_start_result;
+        }
+#endif
         if (wait_until_nas_auto_register_deadline(slot_end_ms) != 0)
             return report_nas_auto_register_invalid(&client, strategy,
                 (int)slot, EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_SLOT_END,
@@ -10684,14 +11297,15 @@ static int run_nas_auto_register_package(
                 EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_TRANSACTION, &progress);
         *nas_legacy_registration_one =
             progress.nas_legacy_registration_one;
-        printf("nas_auto_register phase=slot strategy=%s slot=%u boundary=slot-end request_sent=%u response_successes=%u transaction_reserved=%u nas_legacy_registration_one=%u nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=%u nas_drain_checkpoints=%u nas_indications_consumed=%u nas_next_transaction=%u ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+        printf("nas_auto_register phase=slot strategy=%s slot=%u boundary=slot-end request_sent=%u response_successes=%u transaction_reserved=%u nas_legacy_registration_one=%u nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=%u nas_drain_checkpoints=%u nas_indications_consumed=%u nas_next_transaction=%u ims_wds_next_transaction=%u imsa_next_transaction=3\n",
             strategy_name, slot, request_sent, response_successes,
             transaction_reserved, progress.nas_legacy_registration_one,
             progress.nas_requests_sent, progress.nas_responses,
             progress.nas_transactions_reserved,
             progress.nas_slots_completed, progress.nas_drain_checkpoints,
             progress.nas_indications_consumed,
-            progress.nas_next_transaction);
+            progress.nas_next_transaction,
+            progress.ims_wds_next_transaction);
     }
     receive_result = drain_nas_auto_register_nowait(&client, &progress);
     if (receive_result != NAS_AUTO_REGISTER_RECEIVE_OK)
@@ -10718,10 +11332,10 @@ static int run_nas_auto_register_package(
         if (owner_result != 0)
             return owner_result;
     }
-    printf("nas_auto_register phase=cutoff strategy=%s slot=7 boundary=window-end result=complete action_window_status=0 nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=7 nas_drain_checkpoints=15 nas_indications_consumed=%u nas_next_transaction=31 owner_closed=%u ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+    printf("nas_auto_register phase=cutoff strategy=%s slot=7 boundary=window-end result=complete action_window_status=0 nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=7 nas_drain_checkpoints=15 nas_indications_consumed=%u nas_next_transaction=31 owner_closed=%u ims_wds_next_transaction=%u imsa_next_transaction=3\n",
         strategy_name, progress.nas_requests_sent, progress.nas_responses,
         progress.nas_transactions_reserved, progress.nas_indications_consumed,
-        progress.owner_closed);
+        progress.owner_closed, progress.ims_wds_next_transaction);
 #else
     close_nas_auto_register_owner(&client, &progress);
     if (!expose_qmi_nas_auto_register_progress_is_exact(strategy, 1u,
@@ -10730,10 +11344,11 @@ static int run_nas_auto_register_package(
             EXPOSE_QMI_NAS_AUTO_REGISTER_BOUNDARY_OWNER_CLOSE,
             EXPOSE_QMI_NAS_AUTO_REGISTER_INVALID_TRANSACTION,
             EXPOSE_QMI_NAS_AUTO_REGISTER_CHECK_OWNER_CLOSE, &progress);
-    printf("nas_auto_register phase=cutoff strategy=%s slot=7 boundary=window-end result=complete action_window_status=0 nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=7 nas_drain_checkpoints=15 nas_indications_consumed=%u nas_next_transaction=31 owner_closed=1 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+    printf("nas_auto_register phase=cutoff strategy=%s slot=7 boundary=window-end result=complete action_window_status=0 nas_requests_sent=%u nas_responses=%u nas_transactions_reserved=%u nas_slots_completed=7 nas_drain_checkpoints=15 nas_indications_consumed=%u nas_next_transaction=31 owner_closed=1 ims_wds_next_transaction=%u imsa_next_transaction=3\n",
         strategy_name, progress.nas_requests_sent, progress.nas_responses,
         progress.nas_transactions_reserved,
-        progress.nas_indications_consumed);
+        progress.nas_indications_consumed,
+        progress.ims_wds_next_transaction);
 #endif
     return EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE;
 }
@@ -10853,7 +11468,7 @@ static int report_imsa_final_observation_invalid_with_check(
                     status !=
                     EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NON_TARGET))
                 return 2;
-            printf("nas_auto_register_continuity phase=terminal strategy=%s boundary=%s result=%s continuity_status=%u final_slots_completed=%u final_wds_drains=%u status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=0 drain=0 cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+            printf("nas_auto_register_continuity phase=terminal strategy=%s boundary=%s result=%s continuity_status=%u final_slots_completed=%u final_wds_drains=%u status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=0 drain=0 cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s nas_next_transaction=31 ims_wds_next_transaction=%u imsa_next_transaction=3\n",
                 nas_strategy_name, nas_boundary_name, result, status,
                 slots_completed, continuity_drains,
                 ims_wds_continuity_status(observation),
@@ -10861,13 +11476,14 @@ static int report_imsa_final_observation_invalid_with_check(
                 observation->wrong_family_seen,
                 observation->recovered_after_transition,
                 observation->current_connected, cause_shape, basic_end,
-                verbose_type, verbose_end, bearer_age, final_age);
+                verbose_type, verbose_end, bearer_age, final_age,
+                ims_wds_next_transaction);
             return status ==
                     EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_TARGET_DISCONNECTED ?
                 EXPOSE_QMI_WDS_FINAL_OBSERVATION_TARGET_DISCONNECTED_COMPLETE :
                 EXPOSE_QMI_WDS_FINAL_OBSERVATION_NON_TARGET_COMPLETE;
         }
-        printf("nas_auto_register_continuity phase=invalid strategy=%s boundary=%s result=infrastructure-invalid continuity_status=1 final_slots_completed=%u final_wds_drains=%u status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+        printf("nas_auto_register_continuity phase=invalid strategy=%s boundary=%s result=infrastructure-invalid continuity_status=1 final_slots_completed=%u final_wds_drains=%u status=%s reconfiguration=%u wrong_family=%u recovered=%u current_connected=%u malformed=%u drain=%u cause_shape=%s basic_end=%s verbose_type=%s verbose_end=%s bearer_age_5s_bucket=%s final_age_3s_bucket=%s nas_next_transaction=31 ims_wds_next_transaction=%u imsa_next_transaction=3\n",
             nas_strategy_name, nas_boundary_name, slots_completed,
             continuity_drains, ims_wds_continuity_status(observation),
             observation->reconfiguration_seen,
@@ -10876,7 +11492,7 @@ static int report_imsa_final_observation_invalid_with_check(
             observation->current_connected, observation->malformed_seen,
             reason == EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_WDS_DRAIN,
             cause_shape, basic_end, verbose_type, verbose_end, bearer_age,
-            final_age);
+            final_age, ims_wds_next_transaction);
     }
 #endif
     return 2;
@@ -11022,11 +11638,12 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
             0u, wds_drains, 0u, 0u, ims_wds_client->transaction);
 #if defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUERY) || \
         defined(EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET)
-    printf("ims_final_observation phase=entry strategy=%s pre_strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 ims_wds_next_transaction=8 imsa_next_transaction=%u final_age_3s_bucket=absent\n",
-        strategy_name, pre_strategy_name, initial_imsa_transaction);
+    printf("ims_final_observation phase=entry strategy=%s pre_strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 ims_wds_next_transaction=%u imsa_next_transaction=%u final_age_3s_bucket=absent\n",
+        strategy_name, pre_strategy_name, initial_wds_transaction,
+        initial_imsa_transaction);
 #else
-    printf("ims_final_observation phase=entry strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 pre_samples=60 ims_wds_next_transaction=8 imsa_next_transaction=%u final_age_3s_bucket=absent\n",
-        strategy_name, initial_imsa_transaction);
+    printf("ims_final_observation phase=entry strategy=%s slots=16 slot_ms=3000 subslot_ms=1000 request_deadline_ms=900 max_late_ms=100 window_ms=48000 scheduled_wds_drains=33 pre_samples=60 ims_wds_next_transaction=%u imsa_next_transaction=%u final_age_3s_bucket=absent\n",
+        strategy_name, initial_wds_transaction, initial_imsa_transaction);
 #endif
 
     for (slot = 0u; slot < EXPOSE_QMI_WDS_FINAL_OBSERVATION_SLOTS; slot++) {
@@ -11340,9 +11957,10 @@ static int run_imsa_fixed_final_observation(struct qmi_client *imsa_client,
             EXPOSE_QMI_WDS_FINAL_OBSERVATION_INVALID_TRANSACTION, observation,
             slots_completed, wds_drains, registration_requests,
             voice_requests, ims_wds_client->transaction);
-    printf("ims_final_observation phase=terminal strategy=%s pre_strategy=%s slot=16 boundary=window-end result=complete final_window_status=0 completion_code=%d slots_completed=16 wds_drains=33 imsa_registration_requests=%u imsa_voice_requests=%u ready_samples=%u ims_wds_next_transaction=8 imsa_next_transaction=%u imsa_transaction_delta=%u final_age_3s_bucket=absent\n",
+    printf("ims_final_observation phase=terminal strategy=%s pre_strategy=%s slot=16 boundary=window-end result=complete final_window_status=0 completion_code=%d slots_completed=16 wds_drains=33 imsa_registration_requests=%u imsa_voice_requests=%u ready_samples=%u ims_wds_next_transaction=%u imsa_next_transaction=%u imsa_transaction_delta=%u final_age_3s_bucket=absent\n",
         strategy_name, pre_strategy_name, completion_code,
         registration_requests, voice_requests, ready_samples,
+        initial_wds_transaction,
         imsa_client->transaction, expected_imsa_delta);
     return completion_code;
 }
@@ -12281,6 +12899,13 @@ int main(void) {
         nas_owner_lifetime_cellular_action_state =
             EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX;
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    unsigned int ims_wds_second_start_status =
+        EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED;
+    enum expose_qmi_nas_auto_register_cellular_done_action_state
+        ims_wds_second_start_cellular_action_state =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_BEFORE_PREFIX;
+#endif
     unsigned int nas_registration_ready = 0u;
     unsigned int nas_voice_ready_wwan = 0u;
     struct expose_qmi_nas_auto_register_cellular_done_projection
@@ -12616,6 +13241,10 @@ int main(void) {
             , &nas_owner_lifetime_status,
             &nas_owner_lifetime_cellular_action_state
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+            , &ims_wds_second_start_status,
+            &ims_wds_second_start_cellular_action_state
+#endif
             ))
 #else
         query_nas(&nas_serving_observation,
@@ -12637,6 +13266,18 @@ int main(void) {
      * — an earlier causal no-action gate wins over any later teardown failure.
      */
     cellular_done_projection_present =
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+        expose_qmi_nas_auto_register_cellular_done_second_start_invalid(
+            dms, imsa_pre_window_status, wds, nas_action_status,
+            (int)ims_link_liveness_status,
+            (int)nas_owner_lifetime_status,
+            (int)ims_wds_second_start_status,
+            nas_continuity_status, nas_readiness_status,
+            nas_serving_observation, nas_legacy_registration_one,
+            &cellular_done_projection);
+    if (cellular_done_projection_present == 0u)
+        cellular_done_projection_present =
+#endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
         expose_qmi_nas_auto_register_cellular_done_owner_lifetime_invalid(
             dms, imsa_pre_window_status, wds, nas_action_status,
@@ -12707,6 +13348,13 @@ int main(void) {
          * — no liveness failure may remain dial-eligible. */
         expose_qmi_ims_link_liveness_voice_gate_complete(
             nas_action_status, ims_link_liveness_status) &&
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+        ims_wds_second_start_status ==
+            EXPOSE_QMI_IMS_WDS_SECOND_START_COMPLETE &&
+        expose_qmi_ims_wds_second_start_progress_is_exact(
+            compiled_ims_wds_second_start_strategy(),
+            &ims_wds_second_start_runtime.progress) &&
 #endif
 #else
         imsa_pre_sockets == 0 &&
@@ -12786,6 +13434,13 @@ int main(void) {
                 nas_owner_lifetime_status ==
                     EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+            && ims_wds_second_start_status ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_COMPLETE &&
+                expose_qmi_ims_wds_second_start_progress_is_exact(
+                    compiled_ims_wds_second_start_strategy(),
+                    &ims_wds_second_start_runtime.progress)
+#endif
 #endif
             ,
         .entry_imsa_fd_ok = imsa_secondary.fd >= 0,
@@ -12793,7 +13448,8 @@ int main(void) {
         .entry_imsa_transaction_exact = imsa_secondary.transaction ==
             (compiled_imsa_pre_window_strategy() ==
                 EXPOSE_QMI_IMSA_PRE_WINDOW_QUERY_REGISTRATION ? 63u : 3u),
-        .entry_ims_wds_transaction_8 = ims_wds_client.transaction == 8u,
+        .entry_ims_wds_transaction_8 = ims_wds_client.transaction ==
+            EXPOSE_QMI_IMS_WDS_POST_NAS_ACTION_TRANSACTION,
         .entry_observer_seen = ims_wds_connected.seen == 1u,
         .entry_observer_no_transition =
             ims_wds_connected.transition_seen == 0u,
@@ -12821,9 +13477,10 @@ int main(void) {
                 EXPOSE_QMI_NAS_AUTO_REGISTER_ACTION_COMPLETE) {
             imsa_status = 2;
         } else {
-            printf("nas_auto_register_continuity phase=entry strategy=%s boundary=final-entry result=begin nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+            printf("nas_auto_register_continuity phase=entry strategy=%s boundary=final-entry result=begin nas_next_transaction=31 ims_wds_next_transaction=%u imsa_next_transaction=3\n",
                 expose_qmi_nas_auto_register_strategy_name(
-                    compiled_nas_auto_register_strategy()));
+                    compiled_nas_auto_register_strategy()),
+                EXPOSE_QMI_IMS_WDS_POST_NAS_ACTION_TRANSACTION);
 #endif
         imsa_status = run_imsa_fixed_final_observation(&imsa_secondary,
             &ims_wds_client, &ims_wds_connected,
@@ -12833,9 +13490,10 @@ int main(void) {
                     EXPOSE_QMI_WDS_FINAL_OBSERVATION_QUIET_COMPLETE) {
                 nas_continuity_status =
                     EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED;
-                printf("nas_auto_register_continuity phase=terminal strategy=%s boundary=final-cutoff result=survived continuity_status=0 final_slots_completed=16 final_wds_drains=33 status=connected reconfiguration=0 wrong_family=0 recovered=0 current_connected=1 malformed=0 drain=0 cause_shape=none basic_end=absent verbose_type=absent verbose_end=absent bearer_age_5s_bucket=absent final_age_3s_bucket=absent nas_next_transaction=31 ims_wds_next_transaction=8 imsa_next_transaction=3\n",
+                printf("nas_auto_register_continuity phase=terminal strategy=%s boundary=final-cutoff result=survived continuity_status=0 final_slots_completed=16 final_wds_drains=33 status=connected reconfiguration=0 wrong_family=0 recovered=0 current_connected=1 malformed=0 drain=0 cause_shape=none basic_end=absent verbose_type=absent verbose_end=absent bearer_age_5s_bucket=absent final_age_3s_bucket=absent nas_next_transaction=31 ims_wds_next_transaction=%u imsa_next_transaction=3\n",
                     expose_qmi_nas_auto_register_strategy_name(
-                        compiled_nas_auto_register_strategy()));
+                        compiled_nas_auto_register_strategy()),
+                    EXPOSE_QMI_IMS_WDS_POST_NAS_ACTION_TRANSACTION);
             } else if (imsa_status ==
                     EXPOSE_QMI_WDS_FINAL_OBSERVATION_TARGET_DISCONNECTED_COMPLETE) {
                 nas_continuity_status =
@@ -13012,7 +13670,19 @@ int main(void) {
     if (cellular_done_projection_present != 0u)
         report_nas_auto_register_cellular_done_invalid(
             &cellular_done_projection);
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_action_status=%d ims_link_liveness_status=%u nas_owner_lifetime_status=%u ims_wds_second_start_status=%u nas_continuity_status=%d nas_readiness_status=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
+        pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync,
+        voice_global_init, voice_primary_init, voice_secondary_init,
+        nas_primary_init, nas_secondary_init, wds_primary_init,
+        wds_secondary_init, dsd_primary_init, dsd_secondary_init,
+        uim_primary_init, uim, provisioning, dpm, wda, ipa, ipa_filter,
+        syshealth, dms, nas_action_status, ims_link_liveness_status,
+        nas_owner_lifetime_status, ims_wds_second_start_status,
+        nas_continuity_status, nas_readiness_status,
+        nas_serving_observation, nas_legacy_registration_one, wds, ui_config,
+        ui_proof);
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE)
     printf("qmi_cellular_done pdc_primary=%d pdc_secondary=%d pdc_qms=%d time_sync=%d voice_global=%d voice_primary=%d voice_secondary=%d nas_primary=%d nas_secondary=%d wds_primary=%d wds_secondary=%d dsd_primary=%d dsd_secondary=%d uim_primary=%d uim=%d provisioning=%d dpm=%d wda=%d ipa=%d ipa_filter=%d syshealth=%d dms=%d nas_action_status=%d ims_link_liveness_status=%u nas_owner_lifetime_status=%u nas_continuity_status=%d nas_readiness_status=%d nas_serving_observation=%u nas_legacy_registration_one=%u wds=%d ui_config=%d ui_proof=%d\n",
         pdc_primary_init, pdc_secondary_init, pdc_qms_init, time_sync,
         voice_global_init, voice_primary_init, voice_secondary_init,
@@ -13140,6 +13810,15 @@ int main(void) {
             !expose_qmi_nas_owner_lifetime_release_is_exact(
                 compiled_nas_owner_lifetime_strategy(),
                 &nas_owner_lifetime_runtime.progress) ||
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+            ims_wds_second_start_status !=
+                EXPOSE_QMI_IMS_WDS_SECOND_START_COMPLETE ||
+            !expose_qmi_ims_wds_second_start_progress_is_exact(
+                compiled_ims_wds_second_start_strategy(),
+                &ims_wds_second_start_runtime.progress) ||
+            ims_wds_client.transaction !=
+                EXPOSE_QMI_IMS_WDS_SECOND_START_TERMINAL_TRANSACTION ||
 #endif
             !((nas_continuity_status ==
                     EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_SURVIVED &&

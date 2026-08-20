@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from io import BytesIO
 import hashlib
 import json
@@ -53,6 +54,17 @@ from tools.rung17b.test_reduce_nclear_native_ims import (
     v29_readiness_invalid_stream,
     v29_relocate_syshealth_child_records,
     v29_stream,
+    V30_SECOND_START_INVALID_CASES,
+    reduced_v30,
+    v30_cellular_done_invalid_marker,
+    v30_ims_wds_second_start_invalid,
+    v30_ims_wds_second_start_terminal,
+    v30_invalid_stream,
+    v30_nas_action_invalid_marker,
+    v30_nas_action_invalid_stream,
+    v30_second_start_invalid_rows,
+    v30_stream,
+    with_v30_successful_second_start,
     with_v28_pid1_completion,
     with_v29_clean_syshealth,
 )
@@ -72,11 +84,20 @@ PAYLOAD = (
 )
 EXPERIMENT = (
     "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
+    "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-"
+    "final-read-only"
+)
+V29_EXPERIMENT = (
+    "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
     "nas-owner-lifetime-quiet-final-read-only"
 )
 NAS_STRATEGY = "reserve-nas-tail-24"
 HOST_CONTRACT = "first-required-substep-qmi-error-class-detail-closed-v8"
 CELLULAR_DONE_INVALID_PROJECTION = (
+    "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
+    "ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5"
+)
+V29_CELLULAR_DONE_INVALID_PROJECTION = (
     "producer-marker-joined-closed-first-gate-pre-entry-blocker-"
     "ims-link-liveness-nas-owner-lifetime-no-raw-v4"
 )
@@ -94,6 +115,10 @@ NAS_OWNER_LIFETIME_PROJECTION = (
     "producer-a0-plus63000-clean-wds-close-vs-retain-through-continuity-"
     "no-raw-closed-v1"
 )
+IMS_WDS_SECOND_START_PROJECTION = (
+    "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-"
+    "no-raw-closed-v1"
+)
 STRATEGIES = (
     "close-nas-owner-at-cutoff",
     "retain-nas-owner-through-continuity",
@@ -102,6 +127,10 @@ IMS_LINK_LIVENESS_STRATEGIES = (
     "reserve-late-ims-rs-once",
 )
 NAS_OWNER_LIFETIME_STRATEGIES = STRATEGIES
+SECOND_START_STRATEGIES = (
+    "reserve-second-same-owner-ims-wds-start",
+    "send-second-same-owner-ims-wds-start-once",
+)
 V29_OWNER_INVALID_COMMON = (
     ("cutoff-action", "internal-contract", "terminal-progress"),
     ("cutoff-action", "clock-invalid", "action-origin"),
@@ -162,6 +191,7 @@ CELLULAR_DONE_INVALID_FIELDS = (
     "dms_success", "imsa_pre_window_status", "post_general_wds_success",
     "nas_action_status", "ims_link_liveness_status",
     "nas_owner_lifetime_status",
+    "ims_wds_second_start_status",
     "nas_continuity_status", "nas_readiness_status",
     "nas_serving_observation", "nas_legacy_registration_one",
     "expected_nas_legacy_registration_one", "cellular_fixed_failure",
@@ -221,6 +251,7 @@ def cellular_done_invalid_overrides(**changes: object) -> dict[str, str]:
         "nas_action_status": 3,
         "ims_link_liveness_status": 3,
         "nas_owner_lifetime_status": 3,
+        "ims_wds_second_start_status": 3,
         "nas_continuity_status": 4,
         "nas_readiness_status": 2,
         "nas_serving_observation": 1,
@@ -253,7 +284,7 @@ def continuity_invalid_overrides(**changes: object) -> dict[str, str]:
         "bearer_age_5s_bucket": "absent",
         "final_age_3s_bucket": "absent",
         "nas_next_transaction": 31,
-        "ims_wds_next_transaction": 8,
+        "ims_wds_next_transaction": 9,
         "imsa_next_transaction": 3,
     }
     values.update(changes)
@@ -409,11 +440,65 @@ def v26_upgrade_source(
 
 def reduced(strategy: str, **kwargs: object) -> bytes:
     selected_liveness = liveness_strategy(strategy)
-    return reducer.reduce_stream(
+    return reducer._reduce_v29_stream(
         BytesIO(v26_source(strategy, **kwargs)),
-        EXPERIMENT,
+        V29_EXPERIMENT,
         NAS_STRATEGY,
         selected_liveness,
+        strategy,
+        HOST_CONTRACT,
+        V29_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+    )
+
+
+def reduced_current(strategy: str, **kwargs: object) -> bytes:
+    registration_ready = int(kwargs.pop("registration_ready", 1))
+    voice_ready = int(kwargs.pop("voice_ready", 1))
+    source = v30_stream(strategy, **kwargs)
+    replacements = {
+        b"nas_auto_register_readiness phase=slot strategy=reserve-nas-tail-24 "
+        b"slot=0 boundary=slot-end query=registration response_success=1 "
+        b"registration_ready=1 voice_ready_wwan=0": (
+            b"nas_auto_register_readiness phase=slot "
+            b"strategy=reserve-nas-tail-24 slot=0 boundary=slot-end "
+            b"query=registration response_success=1 registration_ready="
+            + str(registration_ready).encode("ascii")
+            + b" voice_ready_wwan=0"
+        ),
+        b"nas_auto_register_readiness phase=slot strategy=reserve-nas-tail-24 "
+        b"slot=1 boundary=slot-end query=voice response_success=1 "
+        b"registration_ready=1 voice_ready_wwan=1": (
+            b"nas_auto_register_readiness phase=slot "
+            b"strategy=reserve-nas-tail-24 slot=1 boundary=slot-end "
+            b"query=voice response_success=1 registration_ready="
+            + str(registration_ready).encode("ascii")
+            + b" voice_ready_wwan=" + str(voice_ready).encode("ascii")
+        ),
+        b"nas_auto_register_readiness phase=terminal "
+        b"strategy=reserve-nas-tail-24 result=complete readiness_status=0 "
+        b"slots_completed=2 registration_requests=1 voice_requests=1 "
+        b"response_successes=2 registration_ready=1 voice_ready_wwan=1": (
+            b"nas_auto_register_readiness phase=terminal "
+            b"strategy=reserve-nas-tail-24 result=complete readiness_status=0 "
+            b"slots_completed=2 registration_requests=1 voice_requests=1 "
+            b"response_successes=2 registration_ready="
+            + str(registration_ready).encode("ascii")
+            + b" voice_ready_wwan=" + str(voice_ready).encode("ascii")
+        ),
+    }
+    for old, new in replacements.items():
+        if old in source:
+            source = source.replace(old, new, 1)
+    return reducer.reduce_stream(
+        BytesIO(source),
+        EXPERIMENT,
+        NAS_STRATEGY,
+        IMS_LINK_LIVENESS_STRATEGIES[0],
+        STRATEGIES[0],
         strategy,
         HOST_CONTRACT,
         CELLULAR_DONE_INVALID_PROJECTION,
@@ -421,6 +506,7 @@ def reduced(strategy: str, **kwargs: object) -> bytes:
         NAS_AUTO_REGISTER_ORDER_PROJECTION,
         STAGE0_PAYLOAD_COMPLETION_PROJECTION,
         NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
     )
 
 
@@ -457,12 +543,14 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 'EVIDENCE_ROOT="$1"',
                 f'EXPECTED_NAS_TAIL_STRATEGY="{NAS_STRATEGY}"',
                 f'EXPECTED_IMS_LINK_LIVENESS_STRATEGY="{IMS_LINK_LIVENESS_STRATEGIES[0]}"',
-                'EXPECTED_NAS_OWNER_LIFETIME_STRATEGY="$2"',
-                'case "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" in',
-                '  close-nas-owner-at-cutoff) '
-                'expected_owner_tuple="1:0:1:1:1:1:0:0:1" ;;',
-                '  retain-nas-owner-through-continuity) '
-                'expected_owner_tuple="0:1:1:1:1:0:1:1:1" ;;',
+                'EXPECTED_NAS_OWNER_LIFETIME_STRATEGY="close-nas-owner-at-cutoff"',
+                'expected_owner_tuple="1:0:1:1:1:1:0:0:1"',
+                'EXPECTED_IMS_WDS_SECOND_START_STRATEGY="$2"',
+                'case "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" in',
+                '  reserve-second-same-owner-ims-wds-start) '
+                'expected_second_start_tuple="1:0:1:1:2:1:0:0:0" ;;',
+                '  send-second-same-owner-ims-wds-start-once) '
+                'expected_second_start_tuple="0:1:1:1:2:0:1:1:1" ;;',
                 '  *) exit 98 ;;',
                 'esac',
                 "PYTHON_LAUNCH=(/usr/bin/env -i LC_ALL=C PATH=/usr/bin:/bin "
@@ -527,11 +615,17 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         status: bytes,
         summary: bytes = b"",
         selected_strategy: str | None = None,
+        selected_second_start_strategy: str | None = None,
     ) -> str:
         if selected_strategy is None:
             selected_strategy = STRATEGIES[0]
         elif selected_strategy in IMS_LINK_LIVENESS_STRATEGIES:
             selected_strategy = STRATEGIES[0]
+        elif selected_strategy in SECOND_START_STRATEGIES:
+            selected_second_start_strategy = selected_strategy
+            selected_strategy = STRATEGIES[0]
+        if selected_second_start_strategy is None:
+            selected_second_start_strategy = SECOND_START_STRATEGIES[0]
         body = embedded_python(self.runner, "classify_reducer_status")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -554,6 +648,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     NAS_STRATEGY,
                     IMS_LINK_LIVENESS_STRATEGIES[0],
                     selected_strategy,
+                    selected_second_start_strategy,
                 ],
                 check=False,
                 text=True,
@@ -564,6 +659,29 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             return completed.stdout.strip()
 
     def reducer_failure(self, source: bytes, strategy: str) -> bytes:
+        if strategy not in SECOND_START_STRATEGIES:
+            try:
+                reducer._reduce_v29_stream(
+                    BytesIO(source), V29_EXPERIMENT, NAS_STRATEGY,
+                    IMS_LINK_LIVENESS_STRATEGIES[0], strategy,
+                    HOST_CONTRACT, V29_CELLULAR_DONE_INVALID_PROJECTION,
+                    IMS_LINK_LIVENESS_PROJECTION,
+                    NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                    STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                    NAS_OWNER_LIFETIME_PROJECTION,
+                )
+            except reducer.ReduceError as error:
+                detail = (
+                    " " + error.detail
+                    if error.code in reducer.PUBLIC_V29_STRUCTURED_ERROR_CODES
+                    and hasattr(error, "detail")
+                    else ""
+                )
+                return (
+                    "native IMS diagnostic reduction failed code="
+                    + error.code.value + detail + "\n"
+                ).encode("ascii")
+            self.fail("v29 failure fixture unexpectedly reduced")
         completed = subprocess.run(
             [
                 sys.executable,
@@ -574,6 +692,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 EXPERIMENT,
                 NAS_STRATEGY,
                 IMS_LINK_LIVENESS_STRATEGIES[0],
+                STRATEGIES[0],
                 strategy,
                 HOST_CONTRACT,
                 CELLULAR_DONE_INVALID_PROJECTION,
@@ -581,6 +700,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 NAS_AUTO_REGISTER_ORDER_PROJECTION,
                 STAGE0_PAYLOAD_COMPLETION_PROJECTION,
                 NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
             ],
             input=source,
             check=False,
@@ -594,12 +714,18 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         return completed.stderr
 
     def failure_receipt_classifies(
-        self, status: bytes, selected_strategy: str | None = None
+        self, status: bytes, selected_strategy: str | None = None,
+        selected_second_start_strategy: str | None = None,
     ) -> bool:
         if selected_strategy is None:
             selected_strategy = STRATEGIES[0]
         elif selected_strategy in IMS_LINK_LIVENESS_STRATEGIES:
             selected_strategy = STRATEGIES[0]
+        elif selected_strategy in SECOND_START_STRATEGIES:
+            selected_second_start_strategy = selected_strategy
+            selected_strategy = STRATEGIES[0]
+        if selected_second_start_strategy is None:
+            selected_second_start_strategy = SECOND_START_STRATEGIES[0]
         body = embedded_python(self.runner, "persist_failure_receipt")
         declarations = body[:body.index("\ndef fail():")]
         namespace: dict[str, object] = {}
@@ -608,6 +734,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             namespace["closed_reducer_status"](
                 status, NAS_STRATEGY, IMS_LINK_LIVENESS_STRATEGIES[0],
                 selected_strategy,
+                selected_second_start_strategy,
             )
         )
 
@@ -643,13 +770,13 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(stage0_source_default=forbidden):
                 self.assertNotIn(forbidden, self.builder)
         for token in (
-            "nclear-rung17b-ims-diagnostic-admission-v29",
+            "nclear-rung17b-ims-diagnostic-admission-v30",
             EXPERIMENT,
             HOST_CONTRACT,
             "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY",
-            "nclear-rung17b-ims-diagnostic-launch-v9",
-            "nclear-rung17b-ims-diagnostic-failure-v9",
-            "nclear-rung17b-ims-diagnostic-result-v12",
+            "nclear-rung17b-ims-diagnostic-launch-v10",
+            "nclear-rung17b-ims-diagnostic-failure-v10",
+            "nclear-rung17b-ims-diagnostic-result-v13",
             "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1",
         ):
             self.assertIn(token, self.runner + ADMISSION.read_text())
@@ -660,9 +787,28 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "nas_owner_lifetime_final_observer_delta",
             "nas_owner_lifetime_readiness_delta",
             "ims_link_liveness_owner_lifetime_delta",
+            "ims_link_liveness_owner_lifetime_role",
+            "ims_link_liveness_final_observer_delta",
+            "nas_owner_lifetime_private_queue_contract",
         ):
             self.assertNotIn(stale_fact, self.builder + self.runner)
             self.assertNotIn(stale_fact, admission.COMMON_SAFETY)
+        observer_role = (
+            "fixed-common-primary-endpoint-observer-after-second-start-v1"
+        )
+        self.assertEqual(
+            admission.COMMON_SAFETY[
+                "ims_link_liveness_final_observer_role"
+            ],
+            observer_role,
+        )
+        self.assertIn(
+            "ims_link_liveness_final_observer_role=" + observer_role,
+            self.builder,
+        )
+        self.assertIn(
+            '"ims_link_liveness_final_observer_role":', self.runner
+        )
         self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v3", self.runner)
         self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v5", self.runner)
         self.assertNotIn("first-required-substep-qmi-error-class-detail-closed-v4", self.runner)
@@ -689,6 +835,10 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(
             reducer.NAS_OWNER_LIFETIME_PROJECTION,
             NAS_OWNER_LIFETIME_PROJECTION,
+        )
+        self.assertEqual(
+            reducer.IMS_WDS_SECOND_START_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
         )
         self.assertEqual(
             admission.COMMON_SAFETY["runner_child_status_contract"],
@@ -751,6 +901,10 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             admission.HOST_REDUCTION["nas_owner_lifetime_projection"],
             NAS_OWNER_LIFETIME_PROJECTION,
         )
+        self.assertEqual(
+            admission.HOST_REDUCTION["ims_wds_second_start_projection"],
+            IMS_WDS_SECOND_START_PROJECTION,
+        )
         self.assertNotIn(
             "nas_auto_register_order_projection", admission.COMMON_SAFETY
         )
@@ -767,16 +921,20 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "nas_owner_lifetime_projection", admission.COMMON_SAFETY
         )
         self.assertNotIn("nas_owner_lifetime_projection", self.builder)
+        self.assertNotIn(
+            "ims_wds_second_start_projection", admission.COMMON_SAFETY
+        )
+        self.assertNotIn("ims_wds_second_start_projection", self.builder)
         self.assertNotIn("cellular_done_invalid_projection", admission.COMMON_SAFETY)
         self.assertNotIn("cellular_done_invalid_projection", self.builder)
         self.assertIn(
             '"cellular_done_invalid_projection":\n'
-            '                "producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4"',
+            '                "producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5"',
             self.runner,
         )
         marker_facts = {
             "nas_action_terminal_failure_projection":
-                "closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4",
+                "closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5",
             "nas_action_terminal_failure_causal_behavior_delta": 0,
             "nas_action_terminal_failure_report_line_delta": 1,
             "nas_action_terminal_failure_success_report_line_delta": 0,
@@ -784,8 +942,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "nas_action_terminal_failure_marker_family":
                 "nas-auto-register-cellular-done-invalid-v1",
             "nas_action_terminal_failure_field_order":
-                "cellular-done-invalid-20-field-order-v4",
-            "nas_action_terminal_failure_field_count": 20,
+                "cellular-done-invalid-21-field-order-v5",
+            "nas_action_terminal_failure_field_count": 21,
             "nas_action_terminal_failure_emission_cardinality":
                 "exactly-one-on-projected-failure-otherwise-zero",
             "pre_window_entry_blocker_projection":
@@ -809,27 +967,27 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(f'echo "{emitted}"', self.builder)
                 self.assertIn(f'"{key}=', self.runner)
         self.assertEqual(
-            reducer.V29_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+            reducer.V30_CELLULAR_DONE_INVALID_MARKER_PREFIX,
             b"nas_auto_register_cellular_done phase=invalid ",
         )
         self.assertEqual(
-            reducer.V29_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            reducer.V30_CELLULAR_DONE_INVALID_MARKER_FAMILY,
             marker_facts["nas_action_terminal_failure_marker_family"],
         )
         self.assertEqual(
-            reducer.V29_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            reducer.V30_CELLULAR_DONE_INVALID_FIELD_ORDER,
             marker_facts["nas_action_terminal_failure_field_order"],
         )
         self.assertEqual(
-            reducer.V29_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            reducer.V30_CELLULAR_DONE_INVALID_FIELD_COUNT,
             marker_facts["nas_action_terminal_failure_field_count"],
         )
         self.assertEqual(
-            reducer.V29_CELLULAR_DONE_INVALID_FIELD_COUNT,
-            len(reducer.V29_CELLULAR_DONE_INVALID_FIELD_NAMES),
+            reducer.V30_CELLULAR_DONE_INVALID_FIELD_COUNT,
+            len(reducer.V30_CELLULAR_DONE_INVALID_FIELD_NAMES),
         )
         self.assertEqual(
-            reducer.V29_CELLULAR_DONE_INVALID_CARDINALITY,
+            reducer.V30_CELLULAR_DONE_INVALID_CARDINALITY,
             marker_facts["nas_action_terminal_failure_emission_cardinality"],
         )
         for key, value in (
@@ -843,10 +1001,10 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(f'"{key}": {python_value}', self.runner)
                 self.assertIn(f'"{key}={value}"', self.runner)
 
-    def test_builder_selector_is_exactly_once_and_cli_only_for_v29(self) -> None:
+    def test_builder_selector_is_exactly_once_and_cli_only_for_v30(self) -> None:
         for token in (
-            "--nas-owner-lifetime-strategy",
-            "diagnostic_nas_owner_lifetime_strategy_argument_count",
+            "--ims-wds-second-start-strategy",
+            "diagnostic_ims_wds_second_start_strategy_argument_count",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_AUTO_REGISTER_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_TAIL_RESERVE24=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMSA_PRE_WINDOW_QUIET=1",
@@ -854,37 +1012,47 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1",
             "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1",
-            "EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1",
+            "EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1",
         ):
             self.assertIn(token, self.builder)
         cases = (
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"}, (),
-                "requires --nas-owner-lifetime-strategy",
+                "requires --ims-wds-second-start-strategy",
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
-                ("--nas-owner-lifetime-strategy", "bad"),
-                "--nas-owner-lifetime-strategy is invalid",
+                ("--ims-wds-second-start-strategy", "bad"),
+                "--ims-wds-second-start-strategy is invalid",
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
                 (
-                    "--nas-owner-lifetime-strategy", STRATEGIES[0],
-                    "--nas-owner-lifetime-strategy", STRATEGIES[0],
+                    "--ims-wds-second-start-strategy",
+                    SECOND_START_STRATEGIES[0],
+                    "--ims-wds-second-start-strategy",
+                    SECOND_START_STRATEGIES[0],
                 ),
                 "exactly once",
             ),
             (
                 {
                     "RUNG17B_IMS_DIAGNOSTIC": "1",
-                    "RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY":
-                        STRATEGIES[1],
+                    "RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY":
+                        SECOND_START_STRATEGIES[1],
                 },
                 (
-                    "--nas-owner-lifetime-strategy", STRATEGIES[0],
+                    "--ims-wds-second-start-strategy",
+                    SECOND_START_STRATEGIES[0],
                 ),
                 "conflicts with the inherited selector",
+            ),
+            (
+                {"RUNG17B_IMS_DIAGNOSTIC": "1"},
+                ("--nas-owner-lifetime-strategy", STRATEGIES[0]),
+                "rejected v29 selector",
             ),
             (
                 {"RUNG17B_IMS_DIAGNOSTIC": "1"},
@@ -909,7 +1077,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertIn(expected, completed.stderr)
 
     def test_builder_identity_and_noncredit_share_admission_contract(self) -> None:
-        start = self.builder.index("emit_v29_diagnostic_contract() {")
+        start = self.builder.index("emit_v30_diagnostic_contract() {")
         end = self.builder.index("\n}", start)
         block = self.builder[start:end]
         emitted: dict[str, str] = {}
@@ -923,11 +1091,11 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         for key, value in admission.COMMON_SAFETY.items():
             with self.subTest(key=key):
                 self.assertEqual(emitted[key], str(value))
-        self.assertEqual(self.builder.count("emit_v29_diagnostic_contract"), 3)
+        self.assertEqual(self.builder.count("emit_v30_diagnostic_contract"), 3)
         self.assertIn("jq -Rn 'reduce inputs as $line", self.builder)
         self.assertNotIn("qmi_tx_wire_delta_from_v18", self.builder)
 
-    def test_builder_proves_production_tu_liveness_branch_before_link(self) -> None:
+    def test_builder_proves_production_tu_v30_branches_before_link(self) -> None:
         for literal in (
             'AARCH64_NM="${AARCH64_NM:-aarch64-linux-gnu-nm}"',
             '"$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror',
@@ -942,9 +1110,20 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             '"close-nas-owner-at-cutoff": (2, 0, 0)',
             '"retain-nas-owner-through-continuity": (0, 2, 2)',
             '!= (2, 2, 2)',
+            'b"run_ims_wds_second_start_slot5_action"',
+            'b"pump_ims_wds_second_start_action_window"',
+            'b"reserve_ims_wds_second_start_transaction"',
+            'b"build_ims_wds_second_start_request"',
+            'b"send_ims_wds_second_start_request_once"',
+            'b"expose_qmi_ims_wds_second_start_request_is_exact"',
+            '"reserve-second-same-owner-ims-wds-start": (2, 2, 2, 0, 0, 1)',
+            '"send-second-same-owner-ims-wds-start-once": (2, 2, 0, 2, 2, 3)',
             '"$AARCH64_NM" -u "$qmi_cellular_object"',
+            '"$AARCH64_NM" -a "$qmi_cellular_object"',
+            '"expose_qmi_ims_wds_second_start_request_is_exact.exact"',
             'reserve-late-ims-rs-once:0)',
             'production QMI liveness sendmsg object contract changed',
+            'production QMI second-Start object contract changed',
         ):
             with self.subTest(literal=literal):
                 self.assertIn(literal, self.builder)
@@ -954,12 +1133,16 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         object_gate = self.builder.index(
             '"$AARCH64_NM" -u "$qmi_cellular_object"', preprocess
         )
+        second_start_object_gate = self.builder.index(
+            '"$AARCH64_NM" -a "$qmi_cellular_object"', object_gate
+        )
         final_link = self.builder.index(
             '"$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror',
-            object_gate,
+            second_start_object_gate,
         )
         self.assertLess(preprocess, object_gate)
-        self.assertLess(object_gate, final_link)
+        self.assertLess(object_gate, second_start_object_gate)
+        self.assertLess(second_start_object_gate, final_link)
 
     def test_producer_exact_wire_axis_schedule_and_markers(self) -> None:
         self.assertIn(
@@ -1009,7 +1192,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY \\",
             '"nas-auto-register-cellular-done-invalid-v1"',
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER \\",
-            '"cellular-done-invalid-20-field-order-v4"',
+            '"cellular-done-invalid-21-field-order-v5"',
             "#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_PRE_WINDOW_ENTRY_BLOCKER",
             "#define EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_CARDINALITY \\",
             '"exactly-one-on-projected-failure-otherwise-zero"',
@@ -1149,7 +1332,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 r"if \(cellular_done_projection_present != 0u\)\s+"
                 r"report_nas_auto_register_cellular_done_invalid\(\s*"
                 r"&cellular_done_projection\);\s*"
-                r"#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE\s*"
+                r"#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE\s*"
                 r'printf\("qmi_cellular_done ',
             ),
         )
@@ -1191,92 +1374,52 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             CELLULAR_DONE_INVALID_FIELDS,
         )
 
-    def test_v29_reducer_projection_arguments_are_separate_and_closed(self) -> None:
+    def test_v30_reducer_projection_arguments_are_separate_and_closed(self) -> None:
         invocation = (
             '"$EXPECTED_NAS_TAIL_STRATEGY" "$EXPECTED_IMS_LINK_LIVENESS_STRATEGY" \\\n'
             '    "$EXPECTED_NAS_OWNER_LIFETIME_STRATEGY" \\\n'
+            '    "$EXPECTED_IMS_WDS_SECOND_START_STRATEGY" \\\n'
             '    "$ADMITTED_HOST_REDUCTION_CONTRACT" \\\n'
             '    "$ADMITTED_CELLULAR_DONE_INVALID_PROJECTION" \\\n'
             '    "$ADMITTED_IMS_LINK_LIVENESS_PROJECTION" \\\n'
             '    "$ADMITTED_NAS_AUTO_REGISTER_ORDER_PROJECTION" \\\n'
             '    "$ADMITTED_STAGE0_PAYLOAD_COMPLETION_PROJECTION" \\\n'
             '    "$ADMITTED_NAS_OWNER_LIFETIME_PROJECTION" \\\n'
+            '    "$ADMITTED_IMS_WDS_SECOND_START_PROJECTION" \\\n'
         )
         self.assertIn(invocation, self.runner)
-        cases = (
-            (
-                (
-                    EXPERIMENT, NAS_STRATEGY,
-                    IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
-                    HOST_CONTRACT,
-                    CELLULAR_DONE_INVALID_PROJECTION,
-                    IMS_LINK_LIVENESS_PROJECTION,
-                    NAS_AUTO_REGISTER_ORDER_PROJECTION,
-                    STAGE0_PAYLOAD_COMPLETION_PROJECTION,
-                ),
-                "experiment_contract",
-            ),
-            (
-                (
-                    EXPERIMENT, NAS_STRATEGY,
-                    IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
-                    HOST_CONTRACT,
-                    "wrong-projection", IMS_LINK_LIVENESS_PROJECTION,
-                    NAS_AUTO_REGISTER_ORDER_PROJECTION,
-                    STAGE0_PAYLOAD_COMPLETION_PROJECTION,
-                    NAS_OWNER_LIFETIME_PROJECTION,
-                ),
-                "cellular_done_shape",
-            ),
-            (
-                (
-                    EXPERIMENT, NAS_STRATEGY,
-                    IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
-                    HOST_CONTRACT,
-                    CELLULAR_DONE_INVALID_PROJECTION, "wrong-projection",
-                    NAS_AUTO_REGISTER_ORDER_PROJECTION,
-                    STAGE0_PAYLOAD_COMPLETION_PROJECTION,
-                    NAS_OWNER_LIFETIME_PROJECTION,
-                ),
-                "ims_link_liveness_shape",
-            ),
-            (
-                (
-                    EXPERIMENT, NAS_STRATEGY,
-                    IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
-                    HOST_CONTRACT,
-                    CELLULAR_DONE_INVALID_PROJECTION,
-                    IMS_LINK_LIVENESS_PROJECTION, "wrong-projection",
-                    STAGE0_PAYLOAD_COMPLETION_PROJECTION,
-                    NAS_OWNER_LIFETIME_PROJECTION,
-                ),
-                "nas_primary_projection_invalid",
-            ),
-            (
-                (
-                    EXPERIMENT, NAS_STRATEGY,
-                    IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
-                    HOST_CONTRACT,
-                    CELLULAR_DONE_INVALID_PROJECTION,
-                    IMS_LINK_LIVENESS_PROJECTION,
-                    NAS_AUTO_REGISTER_ORDER_PROJECTION, "wrong-projection",
-                    NAS_OWNER_LIFETIME_PROJECTION,
-                ),
-                "nas_primary_projection_invalid",
-            ),
-            (
-                (
-                    EXPERIMENT, NAS_STRATEGY,
-                    IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
-                    HOST_CONTRACT, CELLULAR_DONE_INVALID_PROJECTION,
-                    IMS_LINK_LIVENESS_PROJECTION,
-                    NAS_AUTO_REGISTER_ORDER_PROJECTION,
-                    STAGE0_PAYLOAD_COMPLETION_PROJECTION,
-                    "wrong-projection",
-                ),
-                "nas_primary_projection_invalid",
-            ),
+        base = (
+            EXPERIMENT, NAS_STRATEGY, IMS_LINK_LIVENESS_STRATEGIES[0],
+            STRATEGIES[0], SECOND_START_STRATEGIES[0], HOST_CONTRACT,
+            CELLULAR_DONE_INVALID_PROJECTION, IMS_LINK_LIVENESS_PROJECTION,
+            NAS_AUTO_REGISTER_ORDER_PROJECTION,
+            STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+            NAS_OWNER_LIFETIME_PROJECTION, IMS_WDS_SECOND_START_PROJECTION,
         )
+        cases: list[tuple[tuple[str, ...], str]] = [
+            (base[:-1], "experiment_contract"),
+            (("wrong-experiment", *base[1:]), "experiment_contract"),
+            (
+                (base[0], "poll-nas-tail-24", *base[2:]),
+                "final_observation_strategy_contract",
+            ),
+            (
+                (*base[:4], "wrong-strategy", *base[5:]),
+                "final_observation_strategy_contract",
+            ),
+        ]
+        for index, code in {
+            5: "nas_primary_projection_invalid",
+            6: "cellular_done_shape",
+            7: "ims_link_liveness_shape",
+            8: "nas_primary_projection_invalid",
+            9: "nas_primary_projection_invalid",
+            10: "nas_primary_projection_invalid",
+            11: "nas_primary_projection_invalid",
+        }.items():
+            mutated = list(base)
+            mutated[index] = "wrong-projection"
+            cases.append((tuple(mutated), code))
         for arguments, expected_code in cases:
             with self.subTest(expected_code=expected_code):
                 completed = subprocess.run(
@@ -1296,7 +1439,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     ).encode("ascii"),
                 )
 
-    def test_v29_actual_success_wrapper_and_pid1_tail_preserve_projection(self) -> None:
+    def test_v30_actual_success_wrapper_and_pid1_tail_preserve_projection(self) -> None:
         private_prefixes = (
             b"rung17b_general_data result=connected ",
             b"voice_dial_gate prerequisites_ok=0",
@@ -1311,7 +1454,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             b"EXPOSE stage0 tick=",
             b"EXPOSE payload event=payload_enter ",
         )
-        for strategy in STRATEGIES:
+        for strategy in SECOND_START_STRATEGIES:
             baseline = None
             for first_tick in (1, 2, 3):
                 trigger_tick = first_tick - 1
@@ -1328,7 +1471,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     "EXPOSE payload event=payload_enter "
                     "script=/expose-rc argc=2\n"
                 ).encode("ascii")
-                source = wrapper_prefix + v29_stream(
+                source = wrapper_prefix + v30_stream(
                     strategy,
                     result="target-disconnected",
                     boundary="slot-post-subslots",
@@ -1340,23 +1483,25 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 ):
                     projected = reducer.reduce_stream(
                         BytesIO(source), EXPERIMENT, NAS_STRATEGY,
-                        IMS_LINK_LIVENESS_STRATEGIES[0], strategy,
+                        IMS_LINK_LIVENESS_STRATEGIES[0], STRATEGIES[0],
+                        strategy,
                         HOST_CONTRACT, CELLULAR_DONE_INVALID_PROJECTION,
                         IMS_LINK_LIVENESS_PROJECTION,
                         NAS_AUTO_REGISTER_ORDER_PROJECTION,
                         STAGE0_PAYLOAD_COMPLETION_PROJECTION,
                         NAS_OWNER_LIFETIME_PROJECTION,
+                        IMS_WDS_SECOND_START_PROJECTION,
                     )
                     if baseline is None:
                         baseline = projected
                     self.assertEqual(projected, baseline)
-                    self.assertEqual(projected.count(b"\n"), 123)
+                    self.assertEqual(projected.count(b"\n"), 132)
                     for private in private_prefixes:
                         self.assertNotIn(private, projected)
 
-    def test_v29_pid1_completion_tail_failures_are_closed_and_classified(self) -> None:
-        for strategy in STRATEGIES:
-            source = v29_stream(
+    def test_v30_pid1_completion_tail_failures_are_closed_and_classified(self) -> None:
+        for strategy in SECOND_START_STRATEGIES:
+            source = v30_stream(
                 strategy,
                 result="target-disconnected",
                 boundary="slot-post-subslots",
@@ -1549,7 +1694,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         b"code=nas_auto_register_continuity_order\n",
                     )
 
-    def test_reducer_emits_exact_v29_order_for_each_arm_and_outcome(self) -> None:
+    def test_reducer_emits_exact_v30_order_for_each_arm_and_outcome(self) -> None:
+        self.assertEqual(len(reducer.V30_OUTPUT_ORDER), 132)
         self.assertEqual(len(reducer.V29_OUTPUT_ORDER), 123)
         self.assertEqual(len(reducer.V28_OUTPUT_ORDER), 114)
         self.assertEqual(
@@ -1584,13 +1730,13 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 {"result": "non-target", "boundary": "slot-start", "slot": 4},
             ),
         )
-        for strategy in STRATEGIES:
+        for strategy in SECOND_START_STRATEGIES:
             for result, kwargs in outcomes:
                 with self.subTest(strategy=strategy, result=result):
-                    output = reduced(strategy, **kwargs)
+                    output = reduced_current(strategy, **kwargs)
                     rows = output.decode("ascii").splitlines()
                     keys = tuple(row.split("=", 1)[0] for row in rows)
-                    self.assertEqual(keys, reducer.V29_OUTPUT_ORDER)
+                    self.assertEqual(keys, reducer.V30_OUTPUT_ORDER)
                     self.assertNotIn("legacy_nas_terminal", keys)
                     self.assertNotIn("legacy_nas_attempts", keys)
                     values = dict(row.split("=", 1) for row in rows)
@@ -1614,7 +1760,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         expected_liveness["send"],
                     )
                     expected_owner = reducer.NAS_OWNER_LIFETIME_STRATEGIES[
-                        strategy
+                        STRATEGIES[0]
                     ]
                     self.assertEqual(
                         tuple(
@@ -1633,16 +1779,34 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                             1,
                         ),
                     )
+                    expected_second = reducer.IMS_WDS_SECOND_START_STRATEGIES[
+                        strategy
+                    ]
+                    self.assertEqual(
+                        tuple(
+                            int(values[name])
+                            for name in reducer.V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS
+                        ),
+                        (
+                            expected_second["reserve"],
+                            expected_second["send"],
+                            1, 1, 2,
+                            expected_second["reserve"],
+                            expected_second["send"],
+                            expected_second["response_successes"],
+                            expected_second["accepted"],
+                        ),
+                    )
 
     def test_runner_accepts_all_reduced_outcomes_and_readiness_booleans(self) -> None:
         cases = []
-        for strategy in STRATEGIES:
+        for strategy in SECOND_START_STRATEGIES:
             for registration_ready in (0, 1):
                 for voice_ready in (0, 1):
                     cases.append(
                         (
                             strategy,
-                            reduced(
+                            reduced_current(
                                 strategy,
                                 registration_ready=registration_ready,
                                 voice_ready=voice_ready,
@@ -1656,7 +1820,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 (
                     (
                         strategy,
-                        reduced(
+                        reduced_current(
                             strategy,
                             result="target-disconnected",
                             boundary="slot-post-subslots",
@@ -1668,7 +1832,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     ),
                     (
                         strategy,
-                        reduced(
+                        reduced_current(
                             strategy,
                             result="non-target",
                             boundary="slot-start",
@@ -1695,8 +1859,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 )
 
     def test_runner_rejects_reordered_mutated_and_cross_arm_summaries(self) -> None:
-        clean = reduced(STRATEGIES[0])
-        reserve_clean = reduced(STRATEGIES[1])
+        clean = reduced_current(SECOND_START_STRATEGIES[0])
+        reserve_clean = reduced_current(SECOND_START_STRATEGIES[1])
         rows = clean.splitlines(keepends=True)
         reordered = b"".join((rows[1], rows[0], *rows[2:]))
         mutated = clean.replace(
@@ -1728,14 +1892,14 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             1,
         )
         for label, summary, strategy in (
-            ("reordered", reordered, STRATEGIES[0]),
-            ("mutated", mutated, STRATEGIES[0]),
-            ("cross-arm", clean, STRATEGIES[1]),
-            ("reserve-latch", reserve_latch, STRATEGIES[1]),
-            ("leading-zero-unused", leading_zero_unused, STRATEGIES[0]),
-            ("leading-zero-range", leading_zero_range, STRATEGIES[0]),
-            ("leading-zero-exact", leading_zero_exact, STRATEGIES[0]),
-            ("unicode-digit", unicode_digit, STRATEGIES[0]),
+            ("reordered", reordered, SECOND_START_STRATEGIES[0]),
+            ("mutated", mutated, SECOND_START_STRATEGIES[0]),
+            ("cross-arm", clean, SECOND_START_STRATEGIES[1]),
+            ("reserve-latch", reserve_latch, SECOND_START_STRATEGIES[1]),
+            ("leading-zero-unused", leading_zero_unused, SECOND_START_STRATEGIES[0]),
+            ("leading-zero-range", leading_zero_range, SECOND_START_STRATEGIES[0]),
+            ("leading-zero-exact", leading_zero_exact, SECOND_START_STRATEGIES[0]),
+            ("unicode-digit", unicode_digit, SECOND_START_STRATEGIES[0]),
         ):
             with self.subTest(label=label):
                 completed = self.run_summary_contract(summary, strategy)
@@ -2120,7 +2284,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             ),
         )
         for label, fields, overrides in pre_valid:
-            for selected_strategy in STRATEGIES:
+            for selected_strategy in (STRATEGIES[0],):
                 with self.subTest(
                     pre_valid=label, selected_strategy=selected_strategy
                 ):
@@ -2274,7 +2438,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(code=record.split(b"code=", 1)[1].split(b" ", 1)[0]):
                 # These families bind the fixed NAS/PRE contract, so changing
                 # only the selected liveness arm must not reinterpret them.
-                for selected in STRATEGIES:
+                for selected in (STRATEGIES[0],):
                     self.assertEqual(
                         self.classify_status(
                             record, selected_strategy=selected
@@ -2294,7 +2458,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 ),
                 strategy,
             )
-            for selected_owner in STRATEGIES:
+            for selected_owner in (STRATEGIES[0],):
                 with self.subTest(
                     emitted_under=strategy, selected_owner=selected_owner
                 ):
@@ -2388,12 +2552,12 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     )
                     self.assertEqual(
                         self.classify_status(
-                            status, selected_strategy=strategy
+                            status, selected_strategy=STRATEGIES[0]
                         ),
                         "closed",
                     )
                     self.assertTrue(
-                        self.failure_receipt_classifies(status, strategy)
+                        self.failure_receipt_classifies(status, STRATEGIES[0])
                     )
                 representative.setdefault(boundary, status)
 
@@ -2466,6 +2630,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             strategy: str, overrides: dict[str, str]
         ) -> tuple[str, bool]:
             values = dict(overrides)
+            if int(values["slot"]) > 5:
+                values["ims_wds_next_transaction"] = "9"
             values["strategy"] = (
                 NAS_STRATEGY if strategy in STRATEGIES else strategy
             )
@@ -3144,14 +3310,24 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         ("code=" + expected_codes[label] + " ").encode("ascii"),
                         status,
                     )
+                    active_v30_shape = (
+                        strategy == STRATEGIES[0]
+                        and label
+                        not in {
+                            "continuity", "cellular-dms",
+                            "cellular-pre-window",
+                            "cellular-post-general-wds", "cellular-fixed",
+                        }
+                    )
                     self.assertEqual(
                         self.classify_status(
                             status, selected_strategy=strategy
                         ),
-                        "closed",
+                        "closed" if active_v30_shape else "invalid",
                     )
-                    self.assertTrue(
-                        self.failure_receipt_classifies(status, strategy)
+                    self.assertEqual(
+                        self.failure_receipt_classifies(status, strategy),
+                        active_v30_shape,
                     )
 
     def test_v29_actual_owner_invalid_rows_and_failure_precedence(self) -> None:
@@ -3187,10 +3363,11 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         self.classify_status(
                             status, selected_strategy=strategy
                         ),
-                        "closed",
+                        "closed" if strategy == STRATEGIES[0] else "invalid",
                     )
-                    self.assertTrue(
-                        self.failure_receipt_classifies(status, strategy)
+                    self.assertEqual(
+                        self.failure_receipt_classifies(status, strategy),
+                        strategy == STRATEGIES[0],
                     )
             self.assertEqual(
                 projected, set(V29_OWNER_INVALID_PROJECTED[strategy])
@@ -3209,6 +3386,15 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 continuity_status,
             )
             self.assertNotIn(b"code=nas_owner_lifetime_invalid ", continuity_status)
+            self.assertEqual(
+                self.classify_status(
+                    continuity_status, selected_strategy=strategy
+                ),
+                "invalid",
+            )
+            self.assertFalse(
+                self.failure_receipt_classifies(continuity_status, strategy)
+            )
         retain_release_close_failure = next(
             row
             for row in v29_owner_invalid_rows(STRATEGIES[1])
@@ -3240,9 +3426,9 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             self.classify_status(
                 superseding_status, selected_strategy=STRATEGIES[1]
             ),
-            "closed",
+            "invalid",
         )
-        self.assertTrue(
+        self.assertFalse(
             self.failure_receipt_classifies(
                 superseding_status, STRATEGIES[1]
             )
@@ -3252,21 +3438,21 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self,
     ) -> None:
         def reduce_source(source: bytes, strategy: str) -> bytes:
-            return reducer.reduce_stream(
+            return reducer._reduce_v29_stream(
                 BytesIO(source),
-                EXPERIMENT,
+                V29_EXPERIMENT,
                 NAS_STRATEGY,
                 IMS_LINK_LIVENESS_STRATEGIES[0],
                 strategy,
                 HOST_CONTRACT,
-                CELLULAR_DONE_INVALID_PROJECTION,
+                V29_CELLULAR_DONE_INVALID_PROJECTION,
                 IMS_LINK_LIVENESS_PROJECTION,
                 NAS_AUTO_REGISTER_ORDER_PROJECTION,
                 STAGE0_PAYLOAD_COMPLETION_PROJECTION,
                 NAS_OWNER_LIFETIME_PROJECTION,
             )
 
-        for strategy in STRATEGIES:
+        for strategy in (STRATEGIES[0],):
             clean = v29_stream(strategy)
             release = next(
                 line
@@ -3381,7 +3567,10 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.classify_status(
                     fixed_status, selected_strategy=strategy
                 ),
-                "closed",
+                "invalid",
+            )
+            self.assertFalse(
+                self.failure_receipt_classifies(fixed_status, strategy)
             )
             post_reap_child = fixed.replace(
                 fixed_lines[marker_index] + b"\n",
@@ -3433,9 +3622,9 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.classify_status(
                     fork_continuity_status, selected_strategy=strategy
                 ),
-                "closed",
+                "invalid",
             )
-            self.assertTrue(
+            self.assertFalse(
                 self.failure_receipt_classifies(
                     fork_continuity_status, strategy
                 )
@@ -3522,8 +3711,10 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(strategy=strategy, case="joined"):
                 code, status = error_code(valid, strategy)
                 self.assertEqual(code, "cellular_done_invalid")
-                self.assertEqual(self.classify_status(status), "closed")
-                self.assertTrue(self.failure_receipt_classifies(status))
+                # The historical v29 marker has 20 fields.  The active v30
+                # host must not reinterpret it as the 21-field v5 marker.
+                self.assertEqual(self.classify_status(status), "invalid")
+                self.assertFalse(self.failure_receipt_classifies(status))
 
             marker = lines[marker_index]
             without_marker = joined(lines[:marker_index] + lines[marker_index + 1:])
@@ -3591,8 +3782,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 self.assertEqual(code, "cellular_done_invalid")
                 self.assertIn(b" failed_gate=dms ", status)
                 self.assertIn(b" cellular_fixed_failure=none\n", status)
-                self.assertEqual(self.classify_status(status), "closed")
-                self.assertTrue(self.failure_receipt_classifies(status))
+                self.assertEqual(self.classify_status(status), "invalid")
+                self.assertFalse(self.failure_receipt_classifies(status))
 
     def test_runner_code_only_allowlist_is_emitter_backed_and_structured_is_bare_rejected(self) -> None:
         body = embedded_python(self.runner, "classify_reducer_status")
@@ -3600,22 +3791,22 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         namespace: dict[str, object] = {}
         exec(declarations, namespace)
         structured = {
-            code.value for code in reducer.PUBLIC_V29_STRUCTURED_ERROR_CODES
+            code.value for code in reducer.PUBLIC_V30_STRUCTURED_ERROR_CODES
         }
         code_only = {
-            code.value for code in reducer.PUBLIC_V29_CODE_ONLY_ERROR_CODES
+            code.value for code in reducer.PUBLIC_V30_CODE_ONLY_ERROR_CODES
         }
         unreachable = {
             code.value for code in reducer.ErrorCode
         } - structured - code_only
-        self.assertEqual(len(code_only), 20)
-        self.assertEqual(len(structured), 9)
+        self.assertEqual(len(code_only), 22)
+        self.assertEqual(len(structured), 10)
         self.assertEqual(namespace["CODE_ONLY_REDUCER_CODES"], code_only)
         self.assertEqual(namespace["STRUCTURED_REDUCER_CODES"], structured)
         self.assertEqual(namespace["REDUCER_CODES"], code_only | structured)
         self.assertEqual(
             namespace["V19_DETAIL_FIELDS"]["cellular_done_invalid"],
-            reducer.V29_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V30_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
         expected_nas_order = {
             checkpoint: frozenset(code.value for code in subordinate_codes)
@@ -3659,7 +3850,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         )
         self.assertEqual(
             receipt_namespace["V19_DETAIL_FIELDS"]["cellular_done_invalid"],
-            reducer.V29_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V30_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
         self.assertEqual(
             receipt_namespace["V27_NAS_AUTO_REGISTER_ORDER_ALLOWED"],
@@ -3691,6 +3882,58 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             receipt_namespace["V29_NAS_OWNER_LIFETIME_ALLOWED"],
             expected_owner_invalid,
         )
+        expected_second_start_invalid = {
+            strategy: frozenset(
+                row[:3] for row in v30_second_start_invalid_rows(strategy)
+            )
+            for strategy in SECOND_START_STRATEGIES
+        }
+        self.assertEqual(
+            {key: len(value) for key, value in expected_second_start_invalid.items()},
+            {
+                "reserve-second-same-owner-ims-wds-start": 11,
+                "send-second-same-owner-ims-wds-start-once": 16,
+            },
+        )
+        self.assertEqual(
+            namespace["V30_IMS_WDS_SECOND_START_ALLOWED"],
+            expected_second_start_invalid,
+        )
+        self.assertEqual(
+            receipt_namespace["V30_IMS_WDS_SECOND_START_ALLOWED"],
+            expected_second_start_invalid,
+        )
+        self.assertEqual(
+            namespace["V19_DETAIL_FIELDS"]["ims_wds_second_start_invalid"],
+            reducer.IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+        )
+        self.assertEqual(
+            receipt_namespace["V19_DETAIL_FIELDS"][
+                "ims_wds_second_start_invalid"
+            ],
+            reducer.IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+        )
+        self.assertEqual(
+            self.runner.count("V30_IMS_WDS_SECOND_START_ALLOWED = {"), 2
+        )
+        classifier_trees = tuple(
+            ast.parse(embedded_python(self.runner, function))
+            for function in ("classify_reducer_status", "persist_failure_receipt")
+        )
+        for function_name in (
+            "v23_action_invalid_detail_reachable",
+            "v30_action_invalid_wds_cursor_reachable",
+            "v30_defensive_nas_progress_guard_reachable",
+        ):
+            definitions = []
+            for tree in classifier_trees:
+                definition = next(
+                    node for node in tree.body
+                    if isinstance(node, ast.FunctionDef)
+                    and node.name == function_name
+                )
+                definitions.append(ast.dump(definition, include_attributes=False))
+            self.assertEqual(*definitions)
 
         source = REDUCER.read_text(encoding="utf-8")
         self.assertIn("return actual, synthetic, projection, continuity", source)
@@ -3721,6 +3964,387 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 bare = self.status_record(code, (), "0")
                 self.assertEqual(self.classify_status(bare), "invalid")
                 self.assertFalse(self.failure_receipt_classifies(bare))
+
+    def test_v30_second_start_invalid_union_is_exact_in_both_classifiers(
+        self,
+    ) -> None:
+        self.assertEqual(len(V30_SECOND_START_INVALID_CASES), 31)
+        projected = {
+            strategy: {
+                row[:3] for row in v30_second_start_invalid_rows(strategy)
+            }
+            for strategy in SECOND_START_STRATEGIES
+        }
+        self.assertEqual(
+            {strategy: len(rows) for strategy, rows in projected.items()},
+            {
+                SECOND_START_STRATEGIES[0]: 11,
+                SECOND_START_STRATEGIES[1]: 16,
+            },
+        )
+        for strategy in SECOND_START_STRATEGIES:
+            rows = v30_second_start_invalid_rows(strategy)
+            self.assertEqual(
+                len(rows), 12 if strategy == SECOND_START_STRATEGIES[0] else 19
+            )
+            for row in rows:
+                boundary, reason, failed_check, _status, _progress = row
+                source = v30_invalid_stream(strategy, row)
+                with self.subTest(strategy=strategy, row=row):
+                    if failed_check in {
+                        "entry-wds-drain", "entry-wds-continuity",
+                        "action-window-continuity", "exit-wds-drain",
+                        "exit-wds-continuity",
+                    }:
+                        invalid = v30_ims_wds_second_start_invalid(
+                            strategy, row
+                        )
+                        lines = source.splitlines()
+                        invalid_index = lines.index(invalid)
+                        self.assertTrue(
+                            lines[invalid_index - 1].startswith(
+                                b"ims_wds "
+                                b"result=connection-continuity-invalid "
+                                b"phase=ims-wds-second-start "
+                            )
+                        )
+                        if failed_check in {
+                            "entry-wds-drain", "exit-wds-drain"
+                        }:
+                            predecessor = lines[invalid_index - 1]
+                            missing = (
+                                b"\n".join(
+                                    (*lines[:invalid_index - 1],
+                                     *lines[invalid_index:])
+                                )
+                                + b"\n"
+                            )
+                            wrong = source.replace(
+                                predecessor,
+                                predecessor.replace(
+                                    b"status=connected",
+                                    b"status=disconnected",
+                                    1,
+                                ),
+                                1,
+                            )
+                            for damaged in (missing, wrong):
+                                damaged_status = self.reducer_failure(
+                                    damaged, strategy
+                                )
+                                self.assertEqual(
+                                    damaged_status,
+                                    b"native IMS diagnostic reduction failed "
+                                    b"code=ims_wds_second_start_order\n",
+                                )
+                    status = self.reducer_failure(source, strategy)
+                    expected = (
+                        "native IMS diagnostic reduction failed "
+                        "code=ims_wds_second_start_invalid "
+                        f"boundary={boundary} reason={reason} "
+                        f"failed_check={failed_check}\n"
+                    ).encode("ascii")
+                    self.assertEqual(status, expected)
+                    self.assertEqual(
+                        self.classify_status(
+                            status,
+                            selected_second_start_strategy=strategy,
+                        ),
+                        "closed",
+                    )
+                    self.assertTrue(
+                        self.failure_receipt_classifies(
+                            status,
+                            selected_second_start_strategy=strategy,
+                        )
+                    )
+
+        for strategy, other in (
+            (SECOND_START_STRATEGIES[0], SECOND_START_STRATEGIES[1]),
+            (SECOND_START_STRATEGIES[1], SECOND_START_STRATEGIES[0]),
+        ):
+            arm_only = next(iter(projected[strategy] - projected[other]))
+            boundary, reason, failed_check = arm_only
+            record = (
+                "native IMS diagnostic reduction failed "
+                "code=ims_wds_second_start_invalid "
+                f"boundary={boundary} reason={reason} "
+                f"failed_check={failed_check}\n"
+            ).encode("ascii")
+            with self.subTest(cross_arm=strategy):
+                self.assertEqual(
+                    self.classify_status(
+                        record, selected_second_start_strategy=other
+                    ),
+                    "invalid",
+                )
+                self.assertFalse(
+                    self.failure_receipt_classifies(
+                        record, selected_second_start_strategy=other
+                    )
+                )
+
+        rejected = (
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid reason=clock-invalid "
+            b"boundary=action-entry failed_check=action-origin\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid boundary=action-entry "
+            b"reason=unknown failed_check=action-origin\n",
+            b"native IMS diagnostic reduction failed "
+            b"code=ims_wds_second_start_invalid boundary=action-entry "
+            b"reason=clock-invalid failed_check=action-origin raw=secret\n",
+        )
+        for record in rejected:
+            for strategy in SECOND_START_STRATEGIES:
+                with self.subTest(rejected=record, strategy=strategy):
+                    self.assertEqual(
+                        self.classify_status(
+                            record,
+                            selected_second_start_strategy=strategy,
+                        ),
+                        "invalid",
+                    )
+                    self.assertFalse(
+                        self.failure_receipt_classifies(
+                            record,
+                            selected_second_start_strategy=strategy,
+                        )
+                    )
+
+    def test_v30_generic_nas_cursor_and_defensive_projection_match_both_classifiers(
+        self,
+    ) -> None:
+        bodies = tuple(
+            embedded_python(self.runner, function)
+            for function in ("classify_reducer_status", "persist_failure_receipt")
+        )
+        namespaces: list[dict[str, object]] = []
+        for body in bodies:
+            declarations = body[:body.index("\ndef closed_reducer_status")]
+            namespace: dict[str, object] = {}
+            exec(declarations, namespace)
+            namespaces.append(namespace)
+
+        phase_cases = (
+            (5, "rx-cutoff", "rx-cutoff-rx", 8),
+            (5, "slot-end", "slot-end-deadline", 9),
+            (5, "slot-end", "transaction", 9),
+            (6, "slot-start", "slot-start-clock", 9),
+            (7, "window-end", "window-end-rx", 9),
+        )
+        for namespace in namespaces:
+            cursor = namespace["v30_action_invalid_wds_cursor_reachable"]
+            assert callable(cursor)
+            for slot, boundary, failed_check, expected in phase_cases:
+                values = {
+                    "slot": str(slot), "boundary": boundary,
+                    "failed_check": failed_check,
+                    "ims_wds_next_transaction": str(expected),
+                }
+                self.assertTrue(cursor(values))
+                values["ims_wds_next_transaction"] = str(
+                    9 if expected == 8 else 8
+                )
+                self.assertFalse(cursor(values))
+
+        defensive_bases = (
+            action_invalid_overrides(
+                slot=5, boundary="rx-cutoff", reason="transaction",
+                failed_check="transaction", action_window_status=1,
+                nas_requests_sent=5, nas_responses=5,
+                nas_transactions_reserved=21, nas_slots_completed=5,
+                nas_drain_checkpoints=12, nas_indications_consumed=0,
+                nas_legacy_registration_one=0, nas_next_transaction=27,
+                owner_closed=1, ims_wds_drains=1,
+                imsa_drain_checkpoints=1, ims_wds_next_transaction=8,
+                imsa_next_transaction=3,
+            ),
+            action_invalid_overrides(
+                slot=7, boundary="window-end", reason="transaction",
+                failed_check="transaction", action_window_status=1,
+                nas_requests_sent=5, nas_responses=5,
+                nas_transactions_reserved=25, nas_slots_completed=7,
+                nas_drain_checkpoints=15, nas_indications_consumed=0,
+                nas_legacy_registration_one=0, nas_next_transaction=31,
+                owner_closed=1, ims_wds_drains=1,
+                imsa_drain_checkpoints=1, ims_wds_next_transaction=9,
+                imsa_next_transaction=3,
+            ),
+        )
+        in_domain = {
+            "nas_requests_sent": (0, 29),
+            "nas_responses": (0, 29),
+            "nas_transactions_reserved": (0, 25),
+            "nas_slots_completed": (0, 7),
+            "nas_drain_checkpoints": (0, 15),
+            "nas_indications_consumed": (0, 64),
+            "nas_legacy_registration_one": (0, 1),
+            "nas_next_transaction": (1, 31),
+            "ims_wds_drains": (0, 1),
+            "imsa_drain_checkpoints": (0, 1),
+            "ims_wds_next_transaction": (8, 9),
+        }
+        for namespace in namespaces:
+            defensive = namespace["v30_defensive_nas_progress_guard_reachable"]
+            assert callable(defensive)
+            for base in defensive_bases:
+                self.assertTrue(defensive(base))
+                for field, domain in in_domain.items():
+                    for value in domain:
+                        with self.subTest(
+                            helper="defensive", slot=base["slot"],
+                            field=field, value=value,
+                        ):
+                            self.assertTrue(
+                                defensive({**base, field: str(value)})
+                            )
+                self.assertFalse(defensive({**base, "owner_closed": "0"}))
+                self.assertFalse(defensive({**base, "reason": "deadline"}))
+                self.assertFalse(
+                    defensive({**base, "failed_check": "window-end-rx"})
+                )
+                self.assertFalse(
+                    defensive({**base, "action_window_status": "2"})
+                )
+                out_of_domain = {
+                    "nas_next_transaction": (0, 32),
+                    "ims_wds_next_transaction": (*range(0, 8), 10),
+                    "imsa_next_transaction": (0, 1, 2, 4),
+                }
+                for field, values in out_of_domain.items():
+                    for value in values:
+                        with self.subTest(
+                            helper="defensive-domain", slot=base["slot"],
+                            field=field, value=value,
+                        ):
+                            self.assertFalse(
+                                defensive({**base, field: str(value)})
+                            )
+
+        source_cases = (
+            (
+                "pre-action",
+                dict(
+                    slot=5, boundary="rx-cutoff", reason="wire-invalid",
+                    failed_check="rx-cutoff-rx", sent=5, responses=5,
+                    reserved=21, completed=5, drains=11, transaction=27,
+                    wds_drains=1, imsa_drains=1,
+                    ims_wds_next_transaction=8,
+                ),
+            ),
+            (
+                "post-action-slot5",
+                dict(
+                    slot=5, boundary="slot-end", reason="deadline",
+                    failed_check="slot-end-deadline", sent=5, responses=5,
+                    reserved=21, completed=5, drains=12, transaction=27,
+                    wds_drains=1, imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "slot6",
+                dict(
+                    slot=6, boundary="slot-start", reason="clock",
+                    failed_check="slot-start-clock", sent=5, responses=5,
+                    reserved=21, completed=6, drains=12, transaction=27,
+                    wds_drains=1, imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "window-end",
+                dict(
+                    slot=7, boundary="window-end", reason="wire-invalid",
+                    failed_check="window-end-rx", sent=5, responses=5,
+                    reserved=25, completed=7, drains=14, transaction=31,
+                    wds_drains=1, imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "pre-action",
+                dict(
+                    slot=5, boundary="rx-cutoff", reason="transaction",
+                    failed_check="transaction", sent=5, responses=5,
+                    reserved=21, completed=5, drains=12, transaction=27,
+                    wds_drains=1, imsa_drains=1,
+                    ims_wds_next_transaction=8,
+                ),
+            ),
+            (
+                "window-end",
+                dict(
+                    slot=7, boundary="window-end", reason="transaction",
+                    failed_check="transaction", sent=5, responses=5,
+                    reserved=25, completed=7, drains=15, transaction=31,
+                    wds_drains=1, imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+        )
+        for strategy in SECOND_START_STRATEGIES:
+            for phase, fields in source_cases:
+                marker = v30_nas_action_invalid_marker(**fields)
+                status = self.reducer_failure(
+                    v30_nas_action_invalid_stream(
+                        strategy, marker, phase=phase
+                    ),
+                    strategy,
+                )
+                with self.subTest(strategy=strategy, phase=phase, fields=fields):
+                    self.assertIn(
+                        b"code=nas_auto_register_invalid ", status
+                    )
+                    self.assertEqual(
+                        self.classify_status(
+                            status,
+                            selected_second_start_strategy=strategy,
+                        ),
+                        "closed",
+                    )
+                    self.assertTrue(
+                        self.failure_receipt_classifies(
+                            status,
+                            selected_second_start_strategy=strategy,
+                        )
+                    )
+                    for field, replacement in (
+                        (b"nas_next_transaction=", b"32"),
+                        (b"ims_wds_next_transaction=", b"10"),
+                        (b"imsa_next_transaction=", b"4"),
+                    ):
+                        mutated = re.sub(
+                            field + rb"[0-9]+", field + replacement,
+                            status, count=1,
+                        )
+                        self.assertEqual(
+                            self.classify_status(
+                                mutated,
+                                selected_second_start_strategy=strategy,
+                            ),
+                            "invalid",
+                        )
+                        self.assertFalse(
+                            self.failure_receipt_classifies(
+                                mutated,
+                                selected_second_start_strategy=strategy,
+                            )
+                        )
+
+        llp = (
+            ROOT / "llp/0157-visceral-checkpoint-ladder.plan.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "No out-of-domain defensive value enters\n"
+            "structured detail; within-domain actual progress remains visible "
+            "only in the\nexisting closed NAS-invalid field order.",
+            llp,
+        )
+        self.assertNotIn("No defensive value enters public detail.", llp)
 
     def test_v27_nas_order_checkpoint_projection_is_exact_in_both_classifiers(self) -> None:
         allowed = {
@@ -3860,10 +4484,11 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                     ).encode("ascii")
                     self.assertEqual(
                         self.classify_status(record, selected_strategy=strategy),
-                        "closed",
+                        "closed" if strategy == STRATEGIES[0] else "invalid",
                     )
-                    self.assertTrue(
-                        self.failure_receipt_classifies(record, strategy)
+                    self.assertEqual(
+                        self.failure_receipt_classifies(record, strategy),
+                        strategy == STRATEGIES[0],
                     )
 
         close_only = (
@@ -3937,17 +4562,30 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         receipt_body = embedded_python(self.runner, "persist_failure_receipt")
         helper_start = "def v23_action_invalid_detail_reachable(values):"
         helper_end = "\ndef closed_reducer_status"
-        self.assertEqual(
+        classify_helpers = ast.parse(
             classify_body[
                 classify_body.index(helper_start):classify_body.index(helper_end)
-            ],
+            ]
+        )
+        receipt_helpers = ast.parse(
             receipt_body[
                 receipt_body.index(helper_start):receipt_body.index(helper_end)
-            ],
+            ]
+        )
+        def helper_definitions(tree: ast.Module) -> dict[str, str]:
+            return {
+                node.name: ast.dump(node, include_attributes=False)
+                for node in tree.body
+                if isinstance(node, ast.FunctionDef)
+            }
+
+        self.assertEqual(
+            helper_definitions(classify_helpers),
+            helper_definitions(receipt_helpers),
         )
         self.assertEqual(
             CELLULAR_DONE_INVALID_FIELDS,
-            reducer.V29_CELLULAR_DONE_INVALID_FIELD_NAMES,
+            reducer.V30_CELLULAR_DONE_INVALID_FIELD_NAMES,
         )
 
         def assert_pair(overrides: dict[str, str], accepted: bool) -> None:
@@ -3982,6 +4620,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 "post_general_wds_success": 1, "nas_action_status": 0,
                 "ims_link_liveness_status": 0,
                 "nas_owner_lifetime_status": 0,
+                "ims_wds_second_start_status": 0,
                 "nas_continuity_status": 0, "nas_readiness_status": 0,
                 "nas_serving_observation": 0,
                 "cellular_fixed_failure": "syshealth",
@@ -3989,8 +4628,11 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         }
         self.assertEqual(
             set(gate_cases),
-            set(reducer.V29_CELLULAR_DONE_INVALID_FAILED_GATES)
-            - {"ims-link-liveness", "nas-owner-lifetime"},
+            set(reducer.V30_CELLULAR_DONE_INVALID_FAILED_GATES)
+            - {
+                "ims-link-liveness", "nas-owner-lifetime",
+                "ims-wds-second-start",
+            },
         )
         for gate, changes in gate_cases.items():
             for strategy in STRATEGIES:
@@ -4123,6 +4765,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         post_general_wds_success=1, nas_action_status=0,
                         ims_link_liveness_status=0,
                         nas_owner_lifetime_status=0,
+                        ims_wds_second_start_status=0,
                         nas_serving_observation=0,
                         cellular_fixed_failure="syshealth", **changes,
                     ),
@@ -4161,6 +4804,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             post_general_wds_success=1, nas_action_status=0,
             ims_link_liveness_status=0,
             nas_owner_lifetime_status=0,
+            ims_wds_second_start_status=0,
             nas_continuity_status=0, nas_readiness_status=0,
             nas_serving_observation=0,
             cellular_fixed_failure="syshealth",
@@ -4210,6 +4854,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "post_general_wds_success": -1,
             "nas_action_status": 4,
             "nas_owner_lifetime_status": 4,
+            "ims_wds_second_start_status": 4,
             "nas_continuity_status": 5,
             "nas_readiness_status": 3,
             "nas_serving_observation": 2,
@@ -4227,6 +4872,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             "dms_success", "imsa_pre_window_status",
             "post_general_wds_success", "nas_action_status",
             "nas_owner_lifetime_status",
+            "ims_wds_second_start_status",
             "nas_continuity_status", "nas_readiness_status",
             "nas_serving_observation", "nas_legacy_registration_one",
             "expected_nas_legacy_registration_one",
@@ -4248,6 +4894,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         for field in (
             "imsa_pre_window_status", "nas_action_status",
             "nas_owner_lifetime_status",
+            "ims_wds_second_start_status",
             "nas_continuity_status", "nas_readiness_status",
             "nas_serving_observation", "nas_legacy_registration_one",
         ):
@@ -4296,6 +4943,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         readiness_slots_completed=2, dms_success=1,
                         imsa_pre_window_status=0,
                         post_general_wds_success=1, nas_action_status=0,
+                        ims_wds_second_start_status=0,
                         nas_continuity_status=0, nas_readiness_status=0,
                         nas_serving_observation=0,
                         cellular_fixed_failure=fixed_failure,
@@ -4330,7 +4978,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         self.assertEqual(self.classify_status(extra), "invalid")
         self.assertFalse(self.failure_receipt_classifies(extra))
 
-    def test_failure_receipt_v9_is_private_restoration_proved_and_owner_bound(self) -> None:
+    def test_failure_receipt_v10_is_private_restoration_proved_and_axes_bound(self) -> None:
         body = embedded_python(self.runner, "persist_failure_receipt")
         with tempfile.TemporaryDirectory() as temporary:
             run_root = Path(temporary) / "run"
@@ -4362,6 +5010,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 NAS_STRATEGY,
                 IMS_LINK_LIVENESS_STRATEGIES[0],
                 STRATEGIES[0],
+                SECOND_START_STRATEGIES[0],
                 digest,
                 digest,
                 digest,
@@ -4383,7 +5032,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                 for row in receipt.read_text(encoding="ascii").splitlines()
             )
             self.assertEqual(
-                values["schema"], "nclear-rung17b-ims-diagnostic-failure-v9"
+                values["schema"], "nclear-rung17b-ims-diagnostic-failure-v10"
             )
             self.assertEqual(values["nas_tail_strategy"], NAS_STRATEGY)
             self.assertEqual(
@@ -4393,12 +5042,20 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             self.assertEqual(
                 values["nas_owner_lifetime_strategy"], STRATEGIES[0]
             )
-            expected_owner = admission.NAS_OWNER_LIFETIME_STRATEGIES[
-                STRATEGIES[0]
-            ]
+            expected_owner = admission.NAS_OWNER_LIFETIME_SAFETY
             for key, value in expected_owner.items():
                 self.assertEqual(values["expected_" + key], str(value))
             self.assertNotIn("nas_owner_lifetime_status", values)
+            self.assertEqual(
+                values["ims_wds_second_start_strategy"],
+                SECOND_START_STRATEGIES[0],
+            )
+            expected_second = admission.IMS_WDS_SECOND_START_STRATEGIES[
+                SECOND_START_STRATEGIES[0]
+            ]
+            for key, value in expected_second.items():
+                self.assertEqual(values["expected_" + key], str(value))
+            self.assertNotIn("ims_wds_second_start_status", values)
             self.assertEqual(values["stock_state"], "restored-and-proved")
             self.assertEqual(values["restore_required"], "true")
             self.assertEqual(os.stat(receipt).st_mode & 0o777, 0o600)
@@ -4446,6 +5103,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         NAS_STRATEGY,
                         IMS_LINK_LIVENESS_STRATEGIES[0],
                         STRATEGIES[0],
+                        SECOND_START_STRATEGIES[0],
                         digest,
                         digest,
                         digest,
@@ -4474,7 +5132,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         try:
             arguments = fixture.fixture(
                 root,
-                nas_owner_lifetime_strategy=strategy,
+                ims_wds_second_start_strategy=strategy,
             )
             names = {
                 "boot_image": "boot.img",
@@ -4518,8 +5176,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
         finally:
             fixture.tearDown()
 
-    def test_verify_artifacts_only_accepts_each_v29_arm_and_rejects_old_selectors(self) -> None:
-        for strategy in STRATEGIES:
+    def test_verify_artifacts_only_accepts_each_v30_arm_and_rejects_old_selectors(self) -> None:
+        for strategy in SECOND_START_STRATEGIES:
             with self.subTest(strategy=strategy):
                 with tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
@@ -4530,7 +5188,7 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                             "RUN_ROOT": str(root),
                             "EXPECTED_ADMISSION_SHA256": admission_sha,
                             "EXPECTED_EXPERIMENT": EXPERIMENT,
-                            "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY": strategy,
+                            "EXPECTED_IMS_WDS_SECOND_START_STRATEGY": strategy,
                             "CAPTURE_SECONDS": "240",
                         }
                     )
@@ -4580,6 +5238,24 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                         stale_liveness.stderr,
                     )
                     environment.pop("EXPECTED_IMS_LINK_LIVENESS_STRATEGY")
+                    environment["EXPECTED_NAS_OWNER_LIFETIME_STRATEGY"] = (
+                        STRATEGIES[0]
+                    )
+                    stale_owner = subprocess.run(
+                        [self.bash, str(runner_path), "--verify-artifacts-only"],
+                        check=False,
+                        text=True,
+                        env=environment,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    self.assertNotEqual(stale_owner.returncode, 0)
+                    self.assertIn(
+                        "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY is a rejected "
+                        "v29 selector",
+                        stale_owner.stderr,
+                    )
+                    environment.pop("EXPECTED_NAS_OWNER_LIFETIME_STRATEGY")
                     environment["EXPECTED_NAS_STRATEGY"] = (
                         "send-nas-auto-register-once"
                     )
@@ -4619,7 +5295,9 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(role=role, replacement=new):
                 with tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
-                    runner_path, _ = self.stage_artifacts(root, STRATEGIES[0])
+                    runner_path, _ = self.stage_artifacts(
+                        root, SECOND_START_STRATEGIES[0]
+                    )
                     role_path = root / {
                         "kernel_manifest": "kernel-manifest.txt",
                         "build_identity": "rung17-build-identity.txt",
@@ -4645,8 +5323,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                             "RUN_ROOT": str(root),
                             "EXPECTED_ADMISSION_SHA256": admission_sha,
                             "EXPECTED_EXPERIMENT": EXPERIMENT,
-                            "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY":
-                                STRATEGIES[0],
+                            "EXPECTED_IMS_WDS_SECOND_START_STRATEGY":
+                                SECOND_START_STRATEGIES[0],
                             "CAPTURE_SECONDS": "240",
                         }
                     )
@@ -4865,7 +5543,9 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
             with self.subTest(mutation=label):
                 with tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
-                    runner_path, _ = self.stage_artifacts(root, STRATEGIES[0])
+                    runner_path, _ = self.stage_artifacts(
+                        root, SECOND_START_STRATEGIES[0]
+                    )
                     admission_path = root / "diagnostic-admission.json"
                     document = json.loads(admission_path.read_bytes())
                     mutate(document)
@@ -4879,8 +5559,8 @@ class NclearImsDiagnosticV29Test(unittest.TestCase):
                             "RUN_ROOT": str(root),
                             "EXPECTED_ADMISSION_SHA256": admission_sha,
                             "EXPECTED_EXPERIMENT": EXPERIMENT,
-                            "EXPECTED_NAS_OWNER_LIFETIME_STRATEGY":
-                                STRATEGIES[0],
+                            "EXPECTED_IMS_WDS_SECOND_START_STRATEGY":
+                                SECOND_START_STRATEGIES[0],
                             "CAPTURE_SECONDS": "240",
                         }
                     )

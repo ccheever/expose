@@ -4730,17 +4730,431 @@ releases Image 164:
 | Image 163 close result | Image 164 retain result | Permitted interpretation |
 | --- | --- | --- |
 | target disconnect | survival | retaining the extra NAS owner was sufficient to preserve this endpoint under this exact schedule; inspect the already sealed readiness result without claiming general sufficiency |
-| target disconnect | target disconnect | retention was not sufficient to preserve the endpoint and cutoff close was not necessary for the observed disconnect; advance to an explicit IMS-bearer lease/reacquisition discriminator |
+| target disconnect | target disconnect | retention was not sufficient to preserve the endpoint and cutoff close was not necessary for the observed disconnect; advance to the accepted second same-owner IMS WDS Start discriminator below |
 | survival | target disconnect | retention has an adverse matched association; stop before readiness or call work |
 | survival | survival | the close control already survived, so retention is not shown necessary within this horizon |
 | either valid semantic arm | non-target | descriptive only; no target causal claim |
 | either arm invalid or stock restoration unproved | not run/ignore | invalid pair; stop without retry or reinterpretation |
+
+###### Actual v29 pair outcome
+
+Image 163 ran the close control exactly once from
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-163-v29-close-nas-owner-at-cutoff/runs/20260820T181933Z.nclear-ims.Viw9bs`.
+Its admission SHA-256 was
+`92f930a9312470e837d380508db098c5b295ca1a49650082f7bbf9a18c763643`
+and its boot-image SHA-256 was
+`7e028a41ce663013932839fe486a4420c7ce1ee21ac9026d33ad1b4fc3d3cc5a`.
+Its durable public evidence was:
+
+```text
+launch=8ecf477ace35f5d306e94bcd8df93eefbd9508f79386f2e83337fc2efaaaabfe/1670
+fastboot=b96c0cb942edd712bf947b45e0ccab8767bd1af2da648b58140dbdf3e72adf00/164
+summary=34b337c0af05012ade681c16970e20f806042155635a0a61d79dabb889ef1878/4235
+result=f2a06738115bae12e7716f3cb63a77d2fbde5867d53f62ea3c76616ec8cc30c7/2943
+LATEST=c6b78cec9dd3253b2f6436e96b7784379732df3e15b194b479c7eae6ee3721bc/120
+```
+
+It ended `primary-disconnect-observed`, with boundary/status/final-age/final-
+slots/final-WDS-drains exactly `3/3/4/3/7`, owner status 0, the exact close
+tuple `1/0/1/1/1/1/0/0/1`, no call, no credit, no raw retention, and durable
+exact-stock restoration. That valid target endpoint released the sealed mate.
+
+Image 164 then ran the retain treatment exactly once from
+`/home/ccheever/n-clear-rung17b-ims-diagnostic-164-v29-retain-nas-owner-through-continuity/runs/20260820T183455Z.nclear-ims.apUzTX`.
+Its admission SHA-256 was
+`cb2fd3facaef7cf96028659968d3938267edfb362272fda136ea1a67f34b278d`
+and its boot-image SHA-256 was
+`f15e125763fc68b800cc2b0f2347cbfe7fcb4c63df88b9e1a90976dc4f804d2d`.
+Its durable public evidence was:
+
+```text
+launch=1f8507fc822c2f7e744833d453ccbb0b8bc3ffa10aa8d2262508674b2d62799e/1680
+fastboot=d44c88d726dc070b21092dc2297ac25b434bb0bb71813951db77622c8be0960d/164
+summary=9bbd124e479169d54dbebbdc30cdf81a54718e51a8a7cbf84a01f390a865bd10/4235
+result=9dda78a54c806eb71cdd83f15e3048bd9b206c852235379fd00d263fdb1748de/2953
+LATEST=9a5a66073dd82f80dc0cbf50ead923e69a51d8d4922ceafab0cf58c2e89c99f0/130
+```
+
+It also ended `primary-disconnect-observed`, with the identical endpoint tuple
+`3/3/4/3/7`, owner status 0, the exact retain tuple
+`0/1/1/1/1/0/1/1/1`, no call, no credit, no raw retention, and durable
+exact-stock restoration. `LATEST_FAILURE` was absent for both arms. The two
+123-field summaries share exactly 117 fields. The exact six treatment-field
+differences are legacy `nas_auto_register_owner_closed`, the two owner strategy
+bits, `owner_closed_at_cutoff`, `owner_retained_at_cutoff`, and
+`owner_released_after_continuity`; cutoff-terminal, deadline, entry drain, and
+total-close-call facts are common.
+
+This occupies the target-disconnect/target-disconnect row. Retaining the
+already-open diagnostic NAS owner through sealed continuity was not sufficient
+to preserve this endpoint, and cutoff close was not necessary for the observed
+disconnect under this exact one-run-per-arm schedule. This rules out only that
+bounded owner-lifetime treatment as a rescue. It does not establish general
+owner-lifetime equivalence, timing independence, a disconnect mechanism,
+registration or readiness behavior, callability, audio, or rung credit;
+readiness was downstream, conditional, and not reached.
 
 No row establishes general owner equivalence, the exact disconnect time or
 cause, IMS registration, readiness, callability, audio, or rung-17b credit.
 No call is permitted until continuity and readiness independently pass. This
 section specifies source and host contracts only; it authorizes no build,
 seal, transfer, boot, device access, retry, or call by itself.
+
+##### v30 A0+46000 accepted second same-owner IMS WDS Start discriminator
+
+The valid v29 target/target pair advances to the smallest explicit IMS-bearer
+action: reserve a second Start Network transaction locally, or send that exact
+second Start once through the already-open IMS WDS owner and require its
+response to be accepted. This is not a Stop/Start experiment and it does not
+claim lease refresh, renewal, recovery, or reacquisition. A `NO_EFFECT`
+response is invalid, not evidence that the treatment was accepted. Stop then
+Start remains a contingent later discriminator only if this smaller pair does
+not preserve the endpoint.
+
+The canonical schema is
+`nclear-rung17b-ims-diagnostic-admission-v30` and the only admitted experiment
+is
+`ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only`.
+V30 fixes all prior causal axes to `reserve-nas-tail-24`,
+`reserve-late-ims-rs-once`, and `close-nas-owner-at-cutoff`. Its sole public
+strategy selector is `ims_wds_second_start_strategy`, exactly one of:
+
+```text
+reserve-second-same-owner-ims-wds-start
+send-second-same-owner-ims-wds-start-once
+```
+
+The builder flag is `--ims-wds-second-start-strategy`, the inherited
+environment name is `RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY`, and
+the runner binds `EXPECTED_IMS_WDS_SECOND_START_STRATEGY`. The producer
+package is `EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE` with
+exactly one of suffixes `_RESERVE` and `_SEND_ONCE`. Stale public or inherited
+selectors for the fixed NAS-tail, IMS-link-liveness, or owner-lifetime axes are
+rejected. The targetless PDC compile contract remains in force, so both the
+voice gate and `qmi_call_done prerequisites_ok` remain the same exact zero.
+
+Let `A0` retain its v29 meaning. The action begins at `A0 + 46,000 ms`, after
+the slot-5 RX cutoff and before the existing slot-5 terminal record. Entry
+progress is exactly NAS requests/responses/reservations/completed-slots/drains/
+next-transaction `5/5/21/5/12/27`, IMS-WDS next transaction 8, and IMSA next
+transaction 3. One clean bounded WDS drain is required before the action. The
+send arm must submit by `P + 100 ms`, pumps the fixed response window through
+`P + 900 ms`, and both arms perform one clean post-action WDS drain and publish
+their terminal by `P + 1,000 ms`. Both then resume the unchanged slot schedule
+at `A0 + 54,000 ms` and perform the common v29 NAS-owner close at
+`A0 + 63,000 ms`.
+
+Both arms use the same retained IMS WDS owner: mux 2, subscription 2, IPv6
+family 6. The action transaction is 8 and both arms finish at cursor 9. The
+reserve arm advances transaction 8 locally without constructing or sending a
+request. The send arm constructs exactly message `0x0020` with this ordered
+four-TLV body:
+
+```text
+0x19=family6
+0x31=profile3gpp1
+0x32=profile3gpp2-ff
+0x35=call-type1
+```
+
+It sends that request once and accepts only QMI result 0 with exactly one
+nonzero packet-data handle. The handle value is validated and discarded. No
+owner, client, Stop request, link setting, NAS request, IMSA request, Router
+Solicitation, or application packet is added. The pair deltas are one explicit
+QMI request and response, minus one local transaction reservation, and zero
+final transaction delta. All pre-action, action-window, and post-action WDS
+observations must be clean and must contain no continuity transition. Any
+cleanly parsed transition before the second-Start terminal is structured
+semantic-invalid status 2 and cannot receive endpoint or release credit.
+
+The exact admitted host fact is:
+
+```text
+ims_wds_second_start_projection=same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-two-drains-no-raw-closed-v1
+```
+
+It is the reducer's twelfth and final user argument. The full order after the
+executable is experiment, fixed NAS strategy, fixed IMS-link-liveness
+strategy, fixed owner-lifetime strategy, selected second-Start strategy,
+bootstrap projection, cellular-done projection, liveness projection,
+NAS-order projection, PID1-tail projection, owner-lifetime projection, and
+second-Start projection. Thus public `argc` is 13. Missing v29 arity is an
+`experiment_contract` failure; a present wrong final projection is
+`nas_primary_projection_invalid`. Frozen v29 entry points remain available
+internally, but v29 admission, arity, markers, selectors, and receipts cannot
+be reinterpreted as v30.
+
+The exact success terminal record order is:
+
+```text
+ims_wds_second_start phase=terminal strategy slot boundary result second_start_status nas_requests_sent nas_responses nas_transactions_reserved nas_slots_completed nas_drain_checkpoints nas_next_transaction ims_wds_next_transaction imsa_next_transaction action_origin_offset_ms send_deadline_ms response_window_ms action_deadline_ms deadline_met wds_drains transactions_reserved requests_sent response_successes accepted
+```
+
+It has slot 5, boundary `action-terminal`, result `complete`, status 0, fixed
+NAS progress `5/5/21/5/12/27`, WDS/IMSA cursors `9/3`, timing
+`46000/100/900/1000`, deadline met 1, and two clean drains. The reserve tail is
+`transactions_reserved/requests_sent/response_successes/accepted=1/0/0/0`;
+the send tail is `0/1/1/1`. The nine corresponding success fields are inserted
+after the nine `nas_owner_lifetime_*` fields and before `imsa_final_*`:
+
+```text
+ims_wds_second_start_reserve_strategy
+ims_wds_second_start_send_strategy
+ims_wds_second_start_terminal
+ims_wds_second_start_deadline_met
+ims_wds_second_start_wds_drains
+ims_wds_second_start_transactions_reserved
+ims_wds_second_start_requests_sent
+ims_wds_second_start_response_successes
+ims_wds_second_start_accepted
+```
+
+The exact tuples are reserve `1/0/1/1/2/1/0/0/0` and send
+`0/1/1/1/2/0/1/1/1`. `accepted=1` means only that this exact second request
+received the closed accepted response above. It never means renewed,
+refreshed, preserved, or reacquired. `V30_OUTPUT_ORDER` contains exactly 132
+fields and preserves all 123 v29 meanings and positions.
+
+The status domain is complete 0, infrastructure-invalid 1,
+semantic-continuity-loss-invalid 2, and not-attempted 3. The cellular marker
+and `qmi_cellular_done` insert `ims_wds_second_start_status` immediately after
+`nas_owner_lifetime_status`. All pre-action failures carry second-Start status
+3. A dedicated second-Start failure uses gate and action state
+`ims-wds-second-start`, five completed action slots, owner status 3,
+continuity `before-entry/absent`, readiness zero, and second-Start status 1 or
+2. Later owner, continuity, readiness, and cellular-fixed paths require a
+successful terminal and second-Start status 0.
+
+The cellular projection advances to
+`producer-marker-joined-closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5`;
+the terminal projection is the same literal without the leading
+`producer-marker-joined-`. The family remains
+`nas-auto-register-cellular-done-invalid-v1`, the order literal is
+`cellular-done-invalid-21-field-order-v5`, and the exact 21 fields are:
+
+```text
+strategy failed_gate pre_window_entry_blocker action_state action_slots_completed continuity_state continuity_result readiness_slots_completed dms_success imsa_pre_window_status post_general_wds_success nas_action_status ims_link_liveness_status nas_owner_lifetime_status ims_wds_second_start_status nas_continuity_status nas_readiness_status nas_serving_observation nas_legacy_registration_one expected_nas_legacy_registration_one cellular_fixed_failure
+```
+
+Valid asynchronous syshealth-child records may still interleave any two
+synchronous parent records. Reducer order below is semantic parent order after
+validating and discarding that closed child grammar. The private WDS record
+required by every entry/exit drain or continuity failure is preserved across
+such interleaving. Missing, duplicate, arbitrary, wrong-state, or wrong-
+boundary predecessors fail closed. Once the parent has stopped and reaped the
+child, an optional cellular-fixed marker remains directly adjacent to
+`qmi_cellular_done`, and that record remains directly adjacent to
+`qmi_call_done`.
+
+The raw invalid record order is:
+
+```text
+ims_wds_second_start phase=invalid strategy slot boundary reason failed_check second_start_status nas_requests_sent nas_responses nas_transactions_reserved nas_slots_completed nas_drain_checkpoints nas_next_transaction ims_wds_next_transaction imsa_next_transaction action_origin_offset_ms send_deadline_ms response_window_ms action_deadline_ms deadline_met wds_drains transactions_reserved requests_sent response_successes accepted
+```
+
+All rows have slot 5, fixed NAS progress `5/5/21/5/12/27`, IMSA cursor 3,
+timing `46000/100/900/1000`, and deadline-met 0. In the table below the final
+tuple is `(ims_wds_next_transaction, wds_drains, transactions_reserved,
+requests_sent, response_successes, accepted)`. These exact 31 rows are the
+complete arm-expanded raw union: reserve has 12 and send has 19.
+
+| Arm | Boundary | Reason / failed check | Status | Final tuple |
+| --- | --- | --- | --- | --- |
+| reserve | `action-entry` | `internal-contract` / `action-entry` | 1 | `8/0/0/0/0/0` |
+| send | `action-entry` | `internal-contract` / `action-entry` | 1 | `8/0/0/0/0/0` |
+| reserve | `action-entry` | `clock-invalid` / `action-origin` | 1 | `8/0/0/0/0/0` |
+| send | `action-entry` | `clock-invalid` / `action-origin` | 1 | `8/0/0/0/0/0` |
+| reserve | `action-entry` | `deadline-missed` / `send-deadline` | 1 | `8/0/0/0/0/0` |
+| reserve | `action-entry` | `deadline-missed` / `send-deadline` | 1 | `8/1/0/0/0/0` |
+| send | `action-entry` | `deadline-missed` / `send-deadline` | 1 | `8/0/0/0/0/0` |
+| send | `action-entry` | `deadline-missed` / `send-deadline` | 1 | `8/1/0/0/0/0` |
+| reserve | `action-entry` | `wds-drain-invalid` / `entry-wds-drain` | 1 | `8/0/0/0/0/0` |
+| send | `action-entry` | `wds-drain-invalid` / `entry-wds-drain` | 1 | `8/0/0/0/0/0` |
+| reserve | `action-entry` | `wds-continuity-loss` / `entry-wds-continuity` | 2 | `8/1/0/0/0/0` |
+| send | `action-entry` | `wds-continuity-loss` / `entry-wds-continuity` | 2 | `8/1/0/0/0/0` |
+| reserve | `action-entry` | `internal-contract` / `start-reserve` | 1 | `8/1/0/0/0/0` |
+| reserve | `action-window` | `wds-pump-invalid` / `action-window-rx` | 1 | `9/1/1/0/0/0` |
+| reserve | `action-window` | `wds-continuity-loss` / `action-window-continuity` | 2 | `9/1/1/0/0/0` |
+| reserve | `action-terminal` | `wds-drain-invalid` / `exit-wds-drain` | 1 | `9/1/1/0/0/0` |
+| reserve | `action-terminal` | `wds-continuity-loss` / `exit-wds-continuity` | 2 | `9/2/1/0/0/0` |
+| reserve | `action-terminal` | `deadline-missed` / `action-deadline` | 1 | `9/2/1/0/0/0` |
+| send | `action-entry` | `internal-contract` / `start-request` | 1 | `8/1/0/0/0/0` |
+| send | `action-entry` | `start-send-failed` / `start-send` | 1 | `9/1/0/0/0/0` |
+| send | `action-window` | `wds-pump-invalid` / `action-window-rx` | 1 | `9/1/0/1/0/0` |
+| send | `action-window` | `wds-pump-invalid` / `action-window-rx` | 1 | `9/1/0/1/1/1` |
+| send | `action-window` | `wds-continuity-loss` / `action-window-continuity` | 2 | `9/1/0/1/0/0` |
+| send | `action-window` | `wds-continuity-loss` / `action-window-continuity` | 2 | `9/1/0/1/1/1` |
+| send | `action-window` | `deadline-missed` / `start-response-deadline` | 1 | `9/1/0/1/0/0` |
+| send | `action-window` | `start-response-invalid` / `start-response` | 1 | `9/1/0/1/0/0` |
+| send | `action-window` | `start-rejected` / `start-result` | 1 | `9/1/0/1/0/0` |
+| send | `action-window` | `start-response-invalid` / `start-handle` | 1 | `9/1/0/1/0/0` |
+| send | `action-terminal` | `wds-drain-invalid` / `exit-wds-drain` | 1 | `9/1/0/1/1/1` |
+| send | `action-terminal` | `wds-continuity-loss` / `exit-wds-continuity` | 2 | `9/2/0/1/1/1` |
+| send | `action-terminal` | `deadline-missed` / `action-deadline` | 1 | `9/2/0/1/1/1` |
+
+Every `wds-drain-invalid` and `wds-continuity-loss` row requires its exact
+private `ims_wds ... phase=ims-wds-second-start` predecessor in semantic
+parent order after discarding valid asynchronous syshealth-child records.
+That includes clean-observation transport, peer, and wire failures at both the
+entry and exit drains: the producer emits the closed infrastructure predecessor
+before the public invalid row even when the observation itself was not
+malformed. Semantic transitions use the corresponding continuity predecessor.
+A missing, duplicated, arbitrary, wrong-phase, wrong-boundary, or wrong-status
+predecessor is rejected. Its bounded transport detail is validated and then
+discarded.
+
+The dedicated public code is `ims_wds_second_start_invalid`; its ordered detail
+fields are exactly `boundary reason failed_check`. The finite public relation
+is the projection of the 31 raw rows above, not a Cartesian product. Reserve
+admits exactly 11 triples and send exactly 16:
+
+| Arm | Admitted public triples |
+| --- | --- |
+| reserve | `action-entry/internal-contract/action-entry`; `action-entry/clock-invalid/action-origin`; `action-entry/deadline-missed/send-deadline`; `action-entry/wds-drain-invalid/entry-wds-drain`; `action-entry/wds-continuity-loss/entry-wds-continuity`; `action-entry/internal-contract/start-reserve`; `action-window/wds-pump-invalid/action-window-rx`; `action-window/wds-continuity-loss/action-window-continuity`; `action-terminal/wds-drain-invalid/exit-wds-drain`; `action-terminal/wds-continuity-loss/exit-wds-continuity`; `action-terminal/deadline-missed/action-deadline` |
+| send | `action-entry/internal-contract/action-entry`; `action-entry/clock-invalid/action-origin`; `action-entry/deadline-missed/send-deadline`; `action-entry/wds-drain-invalid/entry-wds-drain`; `action-entry/wds-continuity-loss/entry-wds-continuity`; `action-entry/internal-contract/start-request`; `action-entry/start-send-failed/start-send`; `action-window/wds-pump-invalid/action-window-rx`; `action-window/wds-continuity-loss/action-window-continuity`; `action-window/deadline-missed/start-response-deadline`; `action-window/start-response-invalid/start-response`; `action-window/start-rejected/start-result`; `action-window/start-response-invalid/start-handle`; `action-terminal/wds-drain-invalid/exit-wds-drain`; `action-terminal/wds-continuity-loss/exit-wds-continuity`; `action-terminal/deadline-missed/action-deadline` |
+
+The same action changes the source-reachable IMS-WDS cursor in the generic NAS
+invalid family. V30 ordinary failures retain cursor 8 before the second-Start
+terminal, including slot 5 through `rx-cutoff`. After the exact terminal they
+require cursor 9: at credited slot 5 only `slot-end` deadline or transaction
+failure is reachable; all credited slot-6 phases and the slot-7 `window-end`
+phase are likewise cursor 9. V29 remains cursor 8 and is parsed through its own
+frozen grammar.
+
+Two defensive transaction guards have a deliberately narrower existential
+normalization. They require active action state, NAS status 1, reason and failed
+check `transaction/transaction`, emitted `owner_closed=1`, and exactly one of:
+
+```text
+second-Start before, credited slot 5, record slot 5/rx-cutoff
+second-Start terminal, credited slot 7, record slot 7/window-end
+```
+
+The slot-5 pre-close predicate is the exact tuple
+`5/5/21/5/12/legacy0/owner_closed0/WDS-drain1/IMSA-drain1/NAS27/WDS8/IMSA3`
+with indications at most 64. The slot-7 predicate is
+`5/5/25/7/15/legacy0/owner_closed0/WDS-drain1/IMSA-drain1/NAS31/WDS9/IMSA3`
+with the same indication bound. The reporter closes the owner and therefore
+normalizes only `owner_closed:=1`; every other bounded mismatch is printed
+unchanged. A nominal-looking printed row is reachable only as the image of the
+sole pre-close `owner_closed=1` mismatch, not through a broad nominal-row
+exception. The admitted schedule domains remain NAS cursor 1..31, WDS cursor
+8 or 9, and IMSA cursor 3. Values 32, 10, or 4 are shape failures, as are all
+other out-of-domain counters. No out-of-domain defensive value enters
+structured detail; within-domain actual progress remains visible only in the
+existing closed NAS-invalid field order.
+
+Receipts advance as one versioned join. Launch and failure use
+`nclear-rung17b-ims-diagnostic-launch-v10` and
+`nclear-rung17b-ims-diagnostic-failure-v10`. Each binds the selected
+`ims_wds_second_start_strategy` and these nine explicitly expected fields:
+
+```text
+expected_ims_wds_second_start_reserve_strategy
+expected_ims_wds_second_start_send_strategy
+expected_ims_wds_second_start_terminal
+expected_ims_wds_second_start_deadline_met
+expected_ims_wds_second_start_wds_drains
+expected_ims_wds_second_start_transactions_reserved
+expected_ims_wds_second_start_requests_sent
+expected_ims_wds_second_start_response_successes
+expected_ims_wds_second_start_accepted
+```
+
+Failure-v10 does not fabricate an observed status or tuple: the reducer code
+and exact closed detail remain the authoritative observation. Success uses
+`nclear-rung17b-ims-diagnostic-result-v13`; it binds the selected strategy,
+observed `ims_wds_second_start_status=0`, and the nine unprefixed observed
+summary fields, then joins every value to the launch expectations. Old receipt
+schemas and cross-version field sets are rejected. The exact typed relation is
+`ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1`.
+
+The v30-specific and corrected fixed-axis safety facts are:
+
+```text
+ims_link_liveness_second_start_role=fixed-common-before-second-start-treatment-v1
+ims_link_liveness_final_observer_role=fixed-common-primary-endpoint-observer-after-second-start-v1
+ims_wds_second_start_causal_target=strict-persistent-ims-wds-disconnect-after-action-terminal-through-fixed-final-continuity-v1
+ims_wds_second_start_treatment=accepted-second-same-owner-ims-wds-start-once-v1
+ims_wds_second_start_action_offset_ms=46000
+ims_wds_second_start_send_deadline_ms=100
+ims_wds_second_start_response_window_ms=900
+ims_wds_second_start_action_deadline_ms=1000
+ims_wds_second_start_nas_slot=5
+ims_wds_second_start_entry_wds_drains=1
+ims_wds_second_start_exit_wds_drains=1
+ims_wds_second_start_drains_required_clean=1
+ims_wds_second_start_mux_id=2
+ims_wds_second_start_subscription_id=2
+ims_wds_second_start_ip_family=6
+ims_wds_second_start_message_id=0x0020
+ims_wds_second_start_transaction=8
+ims_wds_second_start_next_transaction=9
+ims_wds_second_start_request_tlv_order=0x19-family6-0x31-profile3gpp1-0x32-profile3gpp2-ff-0x35-call-type1-v1
+ims_wds_second_start_accepted_response_contract=qmi-result0-exact-sole-nonzero-handle-value-discarded-v1
+ims_wds_second_start_no_effect_contract=invalid-not-accepted-v1
+ims_wds_second_start_transition_contract=clean-pre-window-post-wds-no-continuity-transition-v1
+ims_wds_second_start_owner_delta=0
+ims_wds_second_start_new_client_delta=0
+ims_wds_second_start_stop_request_delta=0
+ims_wds_second_start_link_configuration_delta=0
+ims_wds_second_start_nas_request_delta=0
+ims_wds_second_start_imsa_request_delta=0
+ims_wds_second_start_router_solicitation_delta=0
+ims_wds_second_start_explicit_request_delta=1
+ims_wds_second_start_explicit_response_delta=1
+ims_wds_second_start_reservation_delta=-1
+ims_wds_second_start_transaction_delta=0
+ims_wds_second_start_status_contract=complete0-infrastructure-invalid1-semantic-continuity-loss-invalid2-not-attempted3-v1
+ims_wds_second_start_status_field_position=after-nas-owner-lifetime-status-v1
+ims_wds_second_start_raw_retention=none
+continuity_primary_endpoint=persistent-strict-disconnected-after-second-start-terminal-through-final-v1
+pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1
+runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v10
+runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v10
+runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v13
+runner_success_summary_field_count=132
+ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1
+```
+
+The role fact above is intentionally not a realized observer-progress delta.
+Divergent primary endpoints can end the fixed observer at different slots or
+drains. The stale v30 key `ims_link_liveness_final_observer_delta` is not
+admitted. Likewise, accepted means only the exact response shape above: no
+lease-refresh, renewal, preservation, or reacquisition claim is encoded.
+
+Images 165 and 166 are fresh producer builds, not host-only rewraps. The exact
+source slug is `nclear-source-ims-wds-second-start-v30-165`; its final and
+`.candidate` namespaces must both be absent before no-replace staging. Image
+165 is the reserve control and Image 166 is the send-once treatment. Their
+private capsule slugs are respectively:
+
+```text
+nclear-rung17b-ims-diagnostic-165-v30-reserve-second-same-owner-ims-wds-start
+nclear-rung17b-ims-diagnostic-166-v30-send-second-same-owner-ims-wds-start-once
+```
+
+The capsule contains the canonical admission document plus 12 direct artifact
+roles. Across the pair, `qmi_source`, `payload`, `builder`, `runner`, `reducer`,
+and `admission_tool` must be byte-identical; `boot_image`, `build_identity`,
+`integration_inputs`, `qmi_binary`, `kernel_manifest`, and
+`builtin_initramfs_manifest` are arm-derived and must join their own image.
+Both capsules must be privately sealed and independently cross-rejected before
+any transfer. Image 165 runs first. Only a valid target disconnect or survival
+plus durable exact-stock restoration releases Image 166:
+
+| Image 165 reserve result | Image 166 send result | Permitted interpretation |
+| --- | --- | --- |
+| target disconnect | survival | the exact accepted second Start was sufficient to preserve this endpoint under this schedule; do not call it reacquisition |
+| target disconnect | target disconnect | the accepted second Start was not sufficient; Stop-then-Start may be designed as a fresh later discriminator |
+| survival | target disconnect | the sent action has an adverse matched association; stop before readiness or call work |
+| survival | survival | the reserve control already survived, so the sent action is not shown necessary within this horizon |
+| either valid semantic arm | non-target | descriptive only; no target causal claim |
+| either arm invalid, including `NO_EFFECT`, or stock restoration unproved | not run/ignore | invalid pair; stop without retry, reinterpretation, or treatment credit |
+
+This section specifies source, reducer, host, build, and release contracts only.
+It authorizes no build, seal, transfer, boot, device access, retry, or call by
+itself.
 
 ### 17c. SMS
 

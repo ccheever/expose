@@ -65,17 +65,19 @@ RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS="${RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS
 RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED="${RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED:-}"
 RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS="${RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS:-}"
-# V29 fixes the repaired quiet PRE, reserve-only NAS tail, and reserve/no-send
-# liveness package internally. Historical selectors are rejected instead of
-# creating a mixed image.
+# V30 fixes the repaired quiet PRE, reserve-only NAS tail, reserve/no-send
+# liveness package, and close-at-cutoff owner lifetime internally. Historical
+# selectors are rejected instead of creating a mixed image.
 RUNG17B_DIAGNOSTIC_PRE_STRATEGY="${RUNG17B_DIAGNOSTIC_PRE_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY="reserve-nas-tail-24"
 RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY:-}"
 RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY="reserve-late-ims-rs-once"
-RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY:-}"
-RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY="$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV"
+RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_LEGACY="${RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY="close-nas-owner-at-cutoff"
+RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV="${RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY:-}"
+RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY="$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV"
 # A nonempty inherited final selector is itself invalid; it must never
 # silently select or label v18's common final RX-only window.
 RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY="${RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY:-}"
@@ -141,24 +143,27 @@ require_git_blob_sha256() {
         die "SHA-256 mismatch for $commit:$path: expected $expected, got $actual"
 }
 
-# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — the NAS
-# owner lifetime axis has one externally reviewed selector. Require the
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — the second same-owner Start axis has one externally reviewed selector. Require the
 # admitted invocation to spell it exactly once; an inherited value may only
 # confirm it.
-diagnostic_nas_owner_lifetime_strategy_argument=""
-diagnostic_nas_owner_lifetime_strategy_argument_count=0
+diagnostic_ims_wds_second_start_strategy_argument=""
+diagnostic_ims_wds_second_start_strategy_argument_count=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --nas-owner-lifetime-strategy)
+        --ims-wds-second-start-strategy)
             [ "$#" -ge 2 ] ||
-                die "--nas-owner-lifetime-strategy requires a value"
-            diagnostic_nas_owner_lifetime_strategy_argument_count=$((
-                diagnostic_nas_owner_lifetime_strategy_argument_count + 1
+                die "--ims-wds-second-start-strategy requires a value"
+            diagnostic_ims_wds_second_start_strategy_argument_count=$((
+                diagnostic_ims_wds_second_start_strategy_argument_count + 1
             ))
-            [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 1 ] ||
-                die "--nas-owner-lifetime-strategy must be passed exactly once"
-            diagnostic_nas_owner_lifetime_strategy_argument="$2"
+            [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
+                die "--ims-wds-second-start-strategy must be passed exactly once"
+            diagnostic_ims_wds_second_start_strategy_argument="$2"
             shift 2
+            ;;
+        --nas-owner-lifetime-strategy)
+            die "--nas-owner-lifetime-strategy is a rejected v29 selector"
             ;;
         --ims-link-liveness-strategy)
             die "--ims-link-liveness-strategy is a rejected v26-v28 selector"
@@ -178,26 +183,29 @@ fi
 if [ -n "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY_LEGACY" ]; then
     die "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY is a rejected v26-v28 selector"
 fi
-if [ -n "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV" ] &&
-        [ "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV" != "$diagnostic_nas_owner_lifetime_strategy_argument" ]; then
-    die "--nas-owner-lifetime-strategy conflicts with the inherited selector"
+if [ -n "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_LEGACY" ]; then
+    die "RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY is a rejected v29 selector"
 fi
-if [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 1 ]; then
-    case "$diagnostic_nas_owner_lifetime_strategy_argument" in
-        close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) ;;
-        *) die "--nas-owner-lifetime-strategy is invalid" ;;
+if [ -n "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] &&
+        [ "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" != "$diagnostic_ims_wds_second_start_strategy_argument" ]; then
+    die "--ims-wds-second-start-strategy conflicts with the inherited selector"
+fi
+if [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ]; then
+    case "$diagnostic_ims_wds_second_start_strategy_argument" in
+        reserve-second-same-owner-ims-wds-start|send-second-same-owner-ims-wds-start-once) ;;
+        *) die "--ims-wds-second-start-strategy is invalid" ;;
     esac
-    RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY="$diagnostic_nas_owner_lifetime_strategy_argument"
+    RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY="$diagnostic_ims_wds_second_start_strategy_argument"
 fi
 case "$RUNG17B_IMS_DIAGNOSTIC" in
     1)
-        [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 1 ] ||
-            die "the v29 IMS diagnostic requires --nas-owner-lifetime-strategy exactly once"
+        [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 1 ] ||
+            die "the v30 IMS diagnostic requires --ims-wds-second-start-strategy exactly once"
         ;;
     "")
-        [ "$diagnostic_nas_owner_lifetime_strategy_argument_count" -eq 0 ] &&
-            [ -z "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY_ENV" ] ||
-            die "--nas-owner-lifetime-strategy is valid only in IMS diagnostic mode"
+        [ "$diagnostic_ims_wds_second_start_strategy_argument_count" -eq 0 ] &&
+            [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY_ENV" ] ||
+            die "--ims-wds-second-start-strategy is valid only in IMS diagnostic mode"
         ;;
     *) die "RUNG17B_IMS_DIAGNOSTIC must be empty or 1" ;;
 esac
@@ -251,9 +259,9 @@ diagnostic_hypothesis_count=0
 if [ "$diagnostic_hypothesis_count" -gt 1 ]; then
     die "diagnostic Current Settings hypotheses are mutually exclusive"
 fi
-# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — quiet PRE,
-# the full reserve-only NAS tail, reserve/no-send liveness package, and final
-# observation are fixed; only the NAS owner close boundary is selected.
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — quiet PRE, the reserve-only NAS tail, reserve/no-send liveness, and
+# close-at-cutoff owner lifetime are fixed; only transaction 8 is selected.
 case "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" in
     "") ;;
     *) die "RUNG17B_DIAGNOSTIC_PRE_STRATEGY is invalid" ;;
@@ -263,67 +271,79 @@ case "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" in
     *) die "RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY is invalid" ;;
 esac
 [ -z "$RUNG17B_DIAGNOSTIC_FINAL_OBSERVATION_STRATEGY" ] ||
-    die "the v29 IMS diagnostic rejects the inherited final-observation selector"
+    die "the v30 IMS diagnostic rejects the inherited final-observation selector"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ "$RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS" = "1" ] ||
-        die "the v29 IMS diagnostic requires the sole post-DFS owner schedule"
+        die "the v30 IMS diagnostic requires the sole post-DFS owner schedule"
     [ -z "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_POST_DFS_SETTINGS" ] &&
         [ -z "$RUNG17B_DIAGNOSTIC_IMS_OWNER_PASSIVE_CONNECTED" ] ||
-        die "the v29 IMS diagnostic rejects historical schedule selectors"
+        die "the v30 IMS diagnostic rejects historical schedule selectors"
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] ||
-        die "the v29 IMS diagnostic fixes the quiet PRE internally"
+        die "the v30 IMS diagnostic fixes the quiet PRE internally"
     case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
-        close-nas-owner-at-cutoff|retain-nas-owner-through-continuity) ;;
-        *) die "the v29 IMS diagnostic requires a NAS owner lifetime strategy" ;;
+        close-nas-owner-at-cutoff) ;;
+        *) die "the v30 IMS diagnostic fixes close-at-cutoff owner lifetime" ;;
+    esac
+    case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+        reserve-second-same-owner-ims-wds-start|send-second-same-owner-ims-wds-start-once) ;;
+        *) die "the v30 IMS diagnostic requires an IMS WDS second Start strategy" ;;
     esac
     [ -z "$QMI_TRACE_PATCH" ] ||
-        die "the v29 IMS diagnostic forbids an unadmitted QMI trace patch"
+        die "the v30 IMS diagnostic forbids an unadmitted QMI trace patch"
 else
     [ -z "$RUNG17B_DIAGNOSTIC_PRE_STRATEGY" ] &&
-        [ -z "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" ] ||
+        [ -z "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" ] ||
         die "diagnostic strategy selectors are valid only in IMS diagnostic mode"
 fi
-diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-nas-owner-lifetime-quiet-final-read-only"
+diagnostic_experiment="ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-quiet-final-read-only"
 diagnostic_ims_link_liveness_packets_reserved=1
 diagnostic_ims_link_liveness_packets_sent=0
 diagnostic_ims_link_liveness_send_successes=0
-diagnostic_nas_owner_lifetime_close_at_cutoff_strategy=0
+diagnostic_nas_owner_lifetime_close_at_cutoff_strategy=1
 diagnostic_nas_owner_lifetime_retain_through_continuity_strategy=0
-diagnostic_nas_owner_lifetime_owner_closed_at_cutoff=0
+diagnostic_nas_owner_lifetime_owner_closed_at_cutoff=1
 diagnostic_nas_owner_lifetime_owner_retained_at_cutoff=0
 diagnostic_nas_owner_lifetime_owner_released_after_continuity=0
-case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
-    close-nas-owner-at-cutoff)
-        diagnostic_nas_owner_lifetime_close_at_cutoff_strategy=1
-        diagnostic_nas_owner_lifetime_owner_closed_at_cutoff=1
+diagnostic_ims_wds_second_start_reserve_strategy=0
+diagnostic_ims_wds_second_start_send_strategy=0
+diagnostic_ims_wds_second_start_transactions_reserved=0
+diagnostic_ims_wds_second_start_requests_sent=0
+diagnostic_ims_wds_second_start_response_successes=0
+diagnostic_ims_wds_second_start_accepted=0
+case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+    reserve-second-same-owner-ims-wds-start)
+        diagnostic_ims_wds_second_start_reserve_strategy=1
+        diagnostic_ims_wds_second_start_transactions_reserved=1
         ;;
-    retain-nas-owner-through-continuity)
-        diagnostic_nas_owner_lifetime_retain_through_continuity_strategy=1
-        diagnostic_nas_owner_lifetime_owner_retained_at_cutoff=1
-        diagnostic_nas_owner_lifetime_owner_released_after_continuity=1
+    send-second-same-owner-ims-wds-start-once)
+        diagnostic_ims_wds_second_start_send_strategy=1
+        diagnostic_ims_wds_second_start_requests_sent=1
+        diagnostic_ims_wds_second_start_response_successes=1
+        diagnostic_ims_wds_second_start_accepted=1
         ;;
 esac
 
-# @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — publish
-# the fixed reserve/no-send schedule and owner-close axis on one typed contract.
-emit_v29_diagnostic_contract() {
+# @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+# — publish the fixed schedule and accepted-second-Start axis on one contract.
+emit_v30_diagnostic_contract() {
     echo "nas_tail_strategy=$RUNG17B_DIAGNOSTIC_NAS_TAIL_STRATEGY"
     echo "ims_link_liveness_strategy=$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY"
     echo "nas_owner_lifetime_strategy=$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY"
+    echo "ims_wds_second_start_strategy=$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY"
     echo "call_action=compile-time-disabled"
     echo "cellular_ui_publication=disabled-diagnostic"
     echo "diagnostic_purpose=ims-bootstrap-runtime-mutation-no-dial"
     echo "dial_literal=invalid-diagnostic-sentinel"
     echo "target=diagnostic-none"
-    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-no-raw-v4"
+    echo "nas_action_terminal_failure_projection=closed-first-gate-pre-entry-blocker-ims-link-liveness-nas-owner-lifetime-ims-wds-second-start-no-raw-v5"
     echo "nas_action_terminal_failure_causal_behavior_delta=0"
     echo "nas_action_terminal_failure_report_line_delta=1"
     echo "nas_action_terminal_failure_success_report_line_delta=0"
     echo "nas_action_terminal_failure_qmi_wire_delta=0"
     echo "nas_action_terminal_failure_marker_family=nas-auto-register-cellular-done-invalid-v1"
-    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-20-field-order-v4"
-    echo "nas_action_terminal_failure_field_count=20"
+    echo "nas_action_terminal_failure_field_order=cellular-done-invalid-21-field-order-v5"
+    echo "nas_action_terminal_failure_field_count=21"
     echo "nas_action_terminal_failure_emission_cardinality=exactly-one-on-projected-failure-otherwise-zero"
     echo "pre_window_entry_blocker_projection=first-blocking-prefix-closed-enum-v1"
     echo "pre_window_entry_blocker_field=pre_window_entry_blocker"
@@ -432,8 +452,7 @@ emit_v29_diagnostic_contract() {
     echo "nas_action_entry_imsa_drain_count=1"
     echo "nas_action_entry_drains_required_clean=1"
     echo "nas_action_ims_wds_imsa_receive_contract=clean-entry-unread-through-tail-cutoff-v1"
-    echo "nas_owner_lifetime_causal_target=strict-persistent-ims-wds-disconnect-after-a0-plus63000-through-fixed-final-continuity-v1"
-    echo "nas_owner_lifetime_treatment=retain-already-bound-secondary-nas-owner-through-continuity-v1"
+    echo "nas_owner_lifetime_second_start_role=fixed-close-at-cutoff-after-second-start-treatment-v1"
     echo "nas_owner_lifetime_action_offset_ms=63000"
     echo "nas_owner_lifetime_action_deadline_ms=100"
     echo "nas_owner_lifetime_entry_wds_drains=1"
@@ -446,12 +465,12 @@ emit_v29_diagnostic_contract() {
     echo "nas_owner_lifetime_final_observer_role=fixed-common-primary-endpoint-observer-v1"
     echo "nas_owner_lifetime_readiness_role=post-primary-conditional-after-common-owner-release-v1"
     echo "nas_owner_lifetime_total_close_call_delta=0"
-    echo "nas_owner_lifetime_close_boundary_delta=1"
+    echo "nas_owner_lifetime_close_boundary_delta=0"
     echo "nas_owner_lifetime_status_contract=complete0-infrastructure-invalid1-pretreatment-semantic-loss2-not-attempted3-v1"
     echo "nas_owner_lifetime_status_field_position=after-ims-link-liveness-status-v1"
-    echo "nas_owner_lifetime_private_queue_contract=unread-unpumped-unprojected-kernel-qrtr-queue-part-of-treatment-v1"
+    echo "nas_owner_lifetime_second_start_queue_role=fixed-unread-unpumped-private-until-common-cutoff-v1"
     echo "nas_owner_lifetime_raw_retention=none"
-    echo "ims_link_liveness_causal_target=fixed-reserve-no-send-supporting-owner-lifetime-schedule-v1"
+    echo "ims_link_liveness_causal_target=fixed-reserve-no-send-supporting-second-start-schedule-v1"
     echo "ims_link_liveness_treatment=packet-reservation-no-send-common-v1"
     echo "ims_link_liveness_packet_contract=icmpv6-type133-code0-reserved0-no-options-kernel-checksum-v1"
     echo "ims_link_liveness_transport_contract=raw-icmpv6-rmnet-data1-link-local-scoped-ff02-hoplimit255-v1"
@@ -477,12 +496,46 @@ emit_v29_diagnostic_contract() {
     echo "ims_link_liveness_nas_wire_delta=0"
     echo "ims_link_liveness_schedule_delta=0"
     echo "ims_link_liveness_nas_receive_pump_delta=0"
-    echo "ims_link_liveness_owner_lifetime_role=fixed-common-before-owner-treatment-v1"
-    echo "ims_link_liveness_final_observer_delta=0"
+    echo "ims_link_liveness_second_start_role=fixed-common-before-second-start-treatment-v1"
+    echo "ims_link_liveness_final_observer_role=fixed-common-primary-endpoint-observer-after-second-start-v1"
     echo "ims_link_liveness_entry_wds_drain_delta=0"
     echo "ims_link_liveness_application_receive_delta=0"
     echo "ims_link_liveness_raw_retention=none"
-    echo "continuity_primary_endpoint=persistent-strict-disconnected-anywhere-through-final-v1"
+    echo "ims_wds_second_start_causal_target=strict-persistent-ims-wds-disconnect-after-action-terminal-through-fixed-final-continuity-v1"
+    echo "ims_wds_second_start_treatment=accepted-second-same-owner-ims-wds-start-once-v1"
+    echo "ims_wds_second_start_action_offset_ms=46000"
+    echo "ims_wds_second_start_send_deadline_ms=100"
+    echo "ims_wds_second_start_response_window_ms=900"
+    echo "ims_wds_second_start_action_deadline_ms=1000"
+    echo "ims_wds_second_start_nas_slot=5"
+    echo "ims_wds_second_start_entry_wds_drains=1"
+    echo "ims_wds_second_start_exit_wds_drains=1"
+    echo "ims_wds_second_start_drains_required_clean=1"
+    echo "ims_wds_second_start_mux_id=2"
+    echo "ims_wds_second_start_subscription_id=2"
+    echo "ims_wds_second_start_ip_family=6"
+    echo "ims_wds_second_start_message_id=0x0020"
+    echo "ims_wds_second_start_transaction=8"
+    echo "ims_wds_second_start_next_transaction=9"
+    echo "ims_wds_second_start_request_tlv_order=0x19-family6-0x31-profile3gpp1-0x32-profile3gpp2-ff-0x35-call-type1-v1"
+    echo "ims_wds_second_start_accepted_response_contract=qmi-result0-exact-sole-nonzero-handle-value-discarded-v1"
+    echo "ims_wds_second_start_no_effect_contract=invalid-not-accepted-v1"
+    echo "ims_wds_second_start_transition_contract=clean-pre-window-post-wds-no-continuity-transition-v1"
+    echo "ims_wds_second_start_owner_delta=0"
+    echo "ims_wds_second_start_new_client_delta=0"
+    echo "ims_wds_second_start_stop_request_delta=0"
+    echo "ims_wds_second_start_link_configuration_delta=0"
+    echo "ims_wds_second_start_nas_request_delta=0"
+    echo "ims_wds_second_start_imsa_request_delta=0"
+    echo "ims_wds_second_start_router_solicitation_delta=0"
+    echo "ims_wds_second_start_explicit_request_delta=1"
+    echo "ims_wds_second_start_explicit_response_delta=1"
+    echo "ims_wds_second_start_reservation_delta=-1"
+    echo "ims_wds_second_start_transaction_delta=0"
+    echo "ims_wds_second_start_status_contract=complete0-infrastructure-invalid1-semantic-continuity-loss-invalid2-not-attempted3-v1"
+    echo "ims_wds_second_start_status_field_position=after-nas-owner-lifetime-status-v1"
+    echo "ims_wds_second_start_raw_retention=none"
+    echo "continuity_primary_endpoint=persistent-strict-disconnected-after-second-start-terminal-through-final-v1"
     echo "continuity_primary_endpoint_boundary_match_required=0"
     echo "continuity_event_time=host-consumption-secondary"
     echo "nas_continuity_status_contract=survived0-target-disconnected2-non-target3-v1"
@@ -533,11 +586,12 @@ emit_v29_diagnostic_contract() {
     echo "pdc_qms_contract=bootstrap-vs-call-admission-v1"
     echo "pdc_target_selector_contract=compile-time-minus1-call-admission-blocked-v1"
     echo "runner_child_status_contract=closed-reducer-primary-v3"
-    echo "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v9"
-    echo "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v9"
-    echo "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v12"
-    echo "runner_success_summary_field_count=123"
+    echo "runner_launch_receipt_schema=nclear-rung17b-ims-diagnostic-launch-v10"
+    echo "runner_failure_receipt_schema=nclear-rung17b-ims-diagnostic-failure-v10"
+    echo "runner_result_receipt_schema=nclear-rung17b-ims-diagnostic-result-v13"
+    echo "runner_success_summary_field_count=132"
     echo "nas_owner_lifetime_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
+    echo "ims_wds_second_start_receipt_projection=launch-failure-selected-strategy-expected-nine-success-observed-status-nine-v1"
     echo "payload_done_public_physical_lines=81"
     echo "payload_done_private_v18_physical_lines=80"
     echo "payload_done_normalization=public-v19-to-private-v18-v1"
@@ -567,6 +621,15 @@ emit_v29_diagnostic_contract() {
     echo "nas_owner_lifetime_owner_retained_at_cutoff=$diagnostic_nas_owner_lifetime_owner_retained_at_cutoff"
     echo "nas_owner_lifetime_owner_released_after_continuity=$diagnostic_nas_owner_lifetime_owner_released_after_continuity"
     echo "nas_owner_lifetime_total_close_calls=1"
+    echo "ims_wds_second_start_reserve_strategy=$diagnostic_ims_wds_second_start_reserve_strategy"
+    echo "ims_wds_second_start_send_strategy=$diagnostic_ims_wds_second_start_send_strategy"
+    echo "ims_wds_second_start_terminal=1"
+    echo "ims_wds_second_start_deadline_met=1"
+    echo "ims_wds_second_start_wds_drains=2"
+    echo "ims_wds_second_start_transactions_reserved=$diagnostic_ims_wds_second_start_transactions_reserved"
+    echo "ims_wds_second_start_requests_sent=$diagnostic_ims_wds_second_start_requests_sent"
+    echo "ims_wds_second_start_response_successes=$diagnostic_ims_wds_second_start_response_successes"
+    echo "ims_wds_second_start_accepted=$diagnostic_ims_wds_second_start_accepted"
     echo "diagnostic_experiment=$diagnostic_experiment"
 }
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ] &&
@@ -581,7 +644,7 @@ module_signing_cert_files=()
 module_signing_state_before=""
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     [ -n "$MODULE_SIGNING_CERTS_STATE_DIR" ] ||
-        die "the v29 IMS diagnostic requires a pinned module-signing state"
+        die "the v30 IMS diagnostic requires a pinned module-signing state"
     case "$MODULE_SIGNING_CERTS_STATE_DIR" in
         /*) ;;
         *) die "MODULE_SIGNING_CERTS_STATE_DIR must be absolute" ;;
@@ -755,16 +818,18 @@ qmi_wds_wire_cppflags=(
     -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
     -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
     -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
+    -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1
 )
-case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
-    close-nas-owner-at-cutoff)
+case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+    reserve-second-same-owner-ims-wds-start)
         qmi_wds_wire_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1
         )
         ;;
-    retain-nas-owner-through-continuity)
+    send-second-same-owner-ims-wds-start-once)
         qmi_wds_wire_cppflags+=(
-            -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1
+            -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1
         )
         ;;
 esac
@@ -897,6 +962,8 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_PACKAGE=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_RESERVE_LATE_RS_ONCE=1
         -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
+        -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE=1
     )
     if [ "$RUNG17B_DIAGNOSTIC_WDS_POLICY_SETTINGS" = "1" ]; then
         qmi_cellular_cppflags+=(
@@ -921,23 +988,23 @@ elif [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
             -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_OWNER_SOLE_POST_DFS_SETTINGS=1
         )
     fi
-    case "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" in
-        close-nas-owner-at-cutoff)
+    case "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" in
+        reserve-second-same-owner-ims-wds-start)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_RESERVE=1
             )
             ;;
-        retain-nas-owner-through-continuity)
+        send-second-same-owner-ims-wds-start-once)
             qmi_cellular_cppflags+=(
-                -DEXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_RETAIN_THROUGH_CONTINUITY=1
+                -DEXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_SEND_ONCE=1
             )
             ;;
     esac
 fi
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — prove
-    # that both owner-lifetime arms retain the fixed compile-time no-send
-    # liveness package on the exact production TU before final linking.
+    # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+    # — prove the fixed no-send liveness and close-at-cutoff owner branches,
+    # plus the selected second-Start arm, on the production TU before linking.
     qmi_cellular_preprocessed="$tmp_lifecycle_dir/expose-qmi-cellular.i"
     qmi_cellular_object="$tmp_lifecycle_dir/expose-qmi-cellular.o"
     "$AARCH64_CC" -E -P -Os -Wall -Wextra -Werror \
@@ -946,11 +1013,13 @@ if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
     python3 -B -I -S - "$qmi_cellular_preprocessed" \
         "$QMI_CELLULAR_SOURCE" \
         "$RUNG17B_DIAGNOSTIC_IMS_LINK_LIVENESS_STRATEGY" \
-        "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" <<'PYEOF' || \
-        die "production QMI liveness/owner branch preprocessing changed"
+        "$RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_STRATEGY" \
+        "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" <<'PYEOF' || \
+        die "production QMI liveness/owner/second-Start preprocessing changed"
 import sys
 
-preprocessed_path, source_path, liveness_strategy, owner_strategy = sys.argv[1:]
+(preprocessed_path, source_path, liveness_strategy, owner_strategy,
+ second_start_strategy) = sys.argv[1:]
 with open(preprocessed_path, "rb") as handle:
     source = handle.read()
 with open(source_path, "rb") as handle:
@@ -966,16 +1035,34 @@ owner_needles = (
     b"release_retained_nas_owner_after_continuity_once",
 )
 owner_counts = tuple(source.count(needle) for needle in owner_needles)
+second_start_needles = (
+    b"run_ims_wds_second_start_slot5_action",
+    b"pump_ims_wds_second_start_action_window",
+    b"reserve_ims_wds_second_start_transaction",
+    b"build_ims_wds_second_start_request",
+    b"send_ims_wds_second_start_request_once",
+    b"expose_qmi_ims_wds_second_start_request_is_exact",
+)
+second_start_counts = tuple(
+    source.count(needle) for needle in second_start_needles
+)
 expected_liveness = {"reserve-late-ims-rs-once": (0, 0, 0)}
 expected_owner = {
     "close-nas-owner-at-cutoff": (2, 0, 0),
     "retain-nas-owner-through-continuity": (0, 2, 2),
 }
+expected_second_start = {
+    "reserve-second-same-owner-ims-wds-start": (2, 2, 2, 0, 0, 1),
+    "send-second-same-owner-ims-wds-start-once": (2, 2, 0, 2, 2, 3),
+}
 if source_input.count(b"return (int)sendmsg(") != 1 or \
         tuple(source_input.count(needle) for needle in owner_needles) \
         != (2, 2, 2) or \
         liveness_counts != expected_liveness.get(liveness_strategy) or \
-        owner_counts != expected_owner.get(owner_strategy):
+        owner_counts != expected_owner.get(owner_strategy) or \
+        second_start_counts != expected_second_start.get(
+            second_start_strategy
+        ):
     raise SystemExit(1)
 PYEOF
     "$AARCH64_CC" -static -c -Os -Wall -Wextra -Werror \
@@ -989,6 +1076,45 @@ PYEOF
         reserve-late-ims-rs-once:0) ;;
         *) die "production QMI liveness sendmsg object contract changed" ;;
     esac
+    qmi_cellular_nm="$tmp_lifecycle_dir/expose-qmi-cellular.nm"
+    "$AARCH64_NM" -a "$qmi_cellular_object" >"$qmi_cellular_nm"
+    python3 -B -I -S - "$qmi_cellular_nm" \
+        "$RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_STRATEGY" <<'PYEOF' || \
+        die "production QMI second-Start object contract changed"
+import sys
+
+nm_path, strategy = sys.argv[1:]
+with open(nm_path, "r", encoding="ascii") as handle:
+    names = tuple(
+        line.split()[-1] for line in handle if line.split()
+    )
+
+def matches(needle):
+    return tuple(name for name in names if name == needle or name.startswith(
+        needle + "."
+    ))
+
+for common in (
+    "run_ims_wds_second_start_slot5_action",
+    "pump_ims_wds_second_start_action_window",
+):
+    if len(matches(common)) != 1:
+        raise SystemExit(1)
+arm_symbols = (
+    matches("build_ims_wds_second_start_request"),
+    matches("send_ims_wds_second_start_request_once"),
+    tuple(
+        name for name in names
+        if "expose_qmi_ims_wds_second_start_request_is_exact.exact" in name
+    ),
+)
+expected_present = strategy == "send-second-same-owner-ims-wds-start-once"
+if strategy not in {
+    "reserve-second-same-owner-ims-wds-start",
+    "send-second-same-owner-ims-wds-start-once",
+} or any(bool(symbols) != expected_present for symbols in arm_symbols):
+    raise SystemExit(1)
+PYEOF
     "$AARCH64_CC" -static -Os -s -Wall -Wextra -Werror \
         "${qmi_cellular_cppflags[@]}" \
         -o "$NEW_ROOT/expose-qmi-cellular" "$QMI_CELLULAR_SOURCE"
@@ -1093,7 +1219,7 @@ tqftpserv_binary_sha256="$(sha256sum "$NEW_ROOT/expose-tqftpserv" | awk '{ print
 {
     if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
         echo "variant=nclear-rung17b-ims-bootstrap-no-dial-diagnostic"
-        emit_v29_diagnostic_contract
+        emit_v30_diagnostic_contract
         echo "builtin_initramfs_mtime_epoch=$INITRAMFS_MTIME_EPOCH"
         echo "builtin_initramfs_entry_count=$INITRAMFS_ENTRY_COUNT"
         echo "builtin_initramfs_regular_file_count=$INITRAMFS_REGULAR_FILE_COUNT"
@@ -1238,10 +1364,10 @@ jq -cn \
         schema_version: 1
     }' >"$NEW_ROOT/expose-noncredit-image.json"
 if [ "$RUNG17B_IMS_DIAGNOSTIC" = "1" ]; then
-    # @ref LLP 0157#v29-a0-plus63000-nas-owner-lifetime-discriminator — derive
-    # embedded typed metadata from the exact v29 identity contract.
+    # @ref LLP 0157#v30-a0-plus46000-accepted-second-same-owner-ims-wds-start-discriminator
+    # — derive embedded typed metadata from the exact v30 identity contract.
     diagnostic_contract_json="$(
-        emit_v29_diagnostic_contract |
+        emit_v30_diagnostic_contract |
             jq -Rn 'reduce inputs as $line ({};
                 ($line | capture("^(?<key>[A-Za-z0-9_]+)=(?<value>.*)$")) as $field |
                 .[$field.key] = (

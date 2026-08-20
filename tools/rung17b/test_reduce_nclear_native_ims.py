@@ -18,7 +18,10 @@ from tools.rung17b.reduce_nclear_native_ims import (
     _V26_FINAL_OBSERVATION_EXPERIMENT as V26_EXPERIMENT,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
-    FINAL_OBSERVATION_EXPERIMENT as V29_EXPERIMENT,
+    _V29_FINAL_OBSERVATION_EXPERIMENT as V29_EXPERIMENT,
+)
+from tools.rung17b.reduce_nclear_native_ims import (
+    FINAL_OBSERVATION_EXPERIMENT as V30_EXPERIMENT,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     _V25_FINAL_OBSERVATION_EXPERIMENT as V19_EXPERIMENT,
@@ -26,11 +29,13 @@ from tools.rung17b.reduce_nclear_native_ims import (
 from tools.rung17b.reduce_nclear_native_ims import FINAL_OBSERVATION_FAILED_CHECKS
 from tools.rung17b.reduce_nclear_native_ims import FinalObservationError
 from tools.rung17b.reduce_nclear_native_ims import (
-    CELLULAR_DONE_INVALID_PROJECTION as V29_CELLULAR_DONE_INVALID_PROJECTION,
+    V29_CELLULAR_DONE_INVALID_PROJECTION,
+    CELLULAR_DONE_INVALID_PROJECTION as V30_CELLULAR_DONE_INVALID_PROJECTION,
     HOST_REDUCTION_CONTRACT as V19_HOST_REDUCTION_CONTRACT,
     IMS_LINK_LIVENESS_PROJECTION,
     NAS_AUTO_REGISTER_ORDER_PROJECTION,
     NAS_OWNER_LIFETIME_PROJECTION,
+    IMS_WDS_SECOND_START_PROJECTION,
     STAGE0_PAYLOAD_COMPLETION_PROJECTION,
     V26_CELLULAR_DONE_INVALID_PROJECTION as CELLULAR_DONE_INVALID_PROJECTION,
 )
@@ -55,6 +60,8 @@ from tools.rung17b.reduce_nclear_native_ims import (
     PUBLIC_V28_STRUCTURED_ERROR_CODES,
     PUBLIC_V29_CODE_ONLY_ERROR_CODES,
     PUBLIC_V29_STRUCTURED_ERROR_CODES,
+    PUBLIC_V30_CODE_ONLY_ERROR_CODES,
+    PUBLIC_V30_STRUCTURED_ERROR_CODES,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     PRE_COMPLETION_IMPOSSIBLE_FAILED_CHECKS,
@@ -80,10 +87,12 @@ from tools.rung17b.reduce_nclear_native_ims import V26_PAYLOAD_DONE
 from tools.rung17b.reduce_nclear_native_ims import V27_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V28_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V29_OUTPUT_ORDER
+from tools.rung17b.reduce_nclear_native_ims import V30_OUTPUT_ORDER
 from tools.rung17b.reduce_nclear_native_ims import V19ProjectionError
 from tools.rung17b.reduce_nclear_native_ims import NasAutoRegisterOrderError
 from tools.rung17b.reduce_nclear_native_ims import Stage0PayloadCompletionError
 from tools.rung17b.reduce_nclear_native_ims import NasOwnerLifetimeError
+from tools.rung17b.reduce_nclear_native_ims import ImsWdsSecondStartError
 from tools.rung17b.reduce_nclear_native_ims import (
     V19_CELLULAR_DONE_INVALID_ACTION_STATES,
     V19_CELLULAR_DONE_INVALID_CONTINUITY_RESULTS,
@@ -131,6 +140,14 @@ from tools.rung17b.reduce_nclear_native_ims import (
     V29_CELLULAR_DONE_INVALID_MARKER_FAMILY,
     V29_CELLULAR_DONE_INVALID_MARKER_PREFIX,
     V29_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
+    V30_CELLULAR_DONE_INVALID_CARDINALITY,
+    V30_CELLULAR_DONE_INVALID_FAILED_GATES,
+    V30_CELLULAR_DONE_INVALID_FIELD_COUNT,
+    V30_CELLULAR_DONE_INVALID_FIELD_NAMES,
+    V30_CELLULAR_DONE_INVALID_FIELD_ORDER,
+    V30_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+    V30_CELLULAR_DONE_INVALID_MARKER_PREFIX,
+    V30_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     IMS_LINK_LIVENESS_INVALID_BOUNDARIES,
@@ -161,6 +178,17 @@ from tools.rung17b.reduce_nclear_native_ims import (
     NAS_OWNER_LIFETIME_INVALID_FIELD_NAMES,
     V29_NAS_OWNER_LIFETIME_OUTPUT_FIELDS,
     QMI_CELLULAR_DONE_V29_KEYS,
+    QMI_CELLULAR_DONE_V30_KEYS,
+    RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY,
+    SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+    IMS_WDS_SECOND_START_STRATEGIES,
+    IMS_WDS_SECOND_START_INVALID_ALLOWLIST,
+    IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+    IMS_WDS_SECOND_START_INVALID_FIELD_NAMES,
+    IMS_WDS_SECOND_START_TERMINAL_FIELD_NAMES,
+    V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS,
+    _V30_IMS_WDS_SECOND_START_INVALID_ROWS,
+    _v30_defensive_nas_progress_guard_reachable,
 )
 from tools.rung17b.reduce_nclear_native_ims import (
     _V18_FINAL_OBSERVATION_EXPERIMENT as FINAL_OBSERVATION_EXPERIMENT,
@@ -176,7 +204,8 @@ from tools.rung17b.reduce_nclear_native_ims import _reduce_v25_stream
 from tools.rung17b.reduce_nclear_native_ims import _reduce_v26_stream
 from tools.rung17b.reduce_nclear_native_ims import _reduce_v27_stream
 from tools.rung17b.reduce_nclear_native_ims import _reduce_v28_stream
-from tools.rung17b.reduce_nclear_native_ims import reduce_stream as reduce_v29_stream
+from tools.rung17b.reduce_nclear_native_ims import _reduce_v29_stream as reduce_v29_stream
+from tools.rung17b.reduce_nclear_native_ims import reduce_stream as reduce_v30_stream
 
 
 REDUCER = Path(__file__).with_name("reduce_nclear_native_ims.py")
@@ -8099,6 +8128,165 @@ def v29_stream(
     return with_v29_clean_syshealth(source)
 
 
+def v30_ims_wds_second_start_terminal(strategy: str) -> bytes:
+    contract = IMS_WDS_SECOND_START_STRATEGIES[strategy]
+    return (
+        "ims_wds_second_start phase=terminal "
+        f"strategy={strategy} slot=5 boundary=action-terminal "
+        "result=complete second_start_status=0 nas_requests_sent=5 "
+        "nas_responses=5 nas_transactions_reserved=21 "
+        "nas_slots_completed=5 nas_drain_checkpoints=12 "
+        "nas_next_transaction=27 ims_wds_next_transaction=9 "
+        "imsa_next_transaction=3 action_origin_offset_ms=46000 "
+        "send_deadline_ms=100 response_window_ms=900 "
+        "action_deadline_ms=1000 deadline_met=1 wds_drains=2 "
+        f"transactions_reserved={contract['reserve']} "
+        f"requests_sent={contract['send']} "
+        f"response_successes={contract['response_successes']} "
+        f"accepted={contract['accepted']}"
+    ).encode("ascii")
+
+
+def v30_nas_action_invalid_marker(
+    *, ims_wds_next_transaction: int, **fields: object
+) -> bytes:
+    """Render the historical NAS failure grammar with v30's exact cursor."""
+    marker = v19_action_invalid_marker(
+        RESERVE_NAS_TAIL_STRATEGY, **fields
+    )
+    return marker.replace(
+        b"ims_wds_next_transaction=8",
+        f"ims_wds_next_transaction={ims_wds_next_transaction}".encode(
+            "ascii"
+        ),
+        1,
+    )
+
+
+def v30_nas_action_invalid_stream(
+    strategy: str, marker: bytes, *, phase: str
+) -> bytes:
+    """Cut one v30 stream at a source-reachable generic NAS failure site."""
+    lines = v30_stream(strategy).splitlines()
+    terminal = v30_ims_wds_second_start_terminal(strategy)
+    terminal_index = lines.index(terminal)
+    slot5_index = next(
+        index
+        for index, line in enumerate(lines)
+        if line.startswith(b"nas_auto_register phase=slot ")
+        and b" slot=5 " in line
+    )
+    slot6_index = next(
+        index
+        for index, line in enumerate(lines)
+        if line.startswith(b"nas_auto_register phase=slot ")
+        and b" slot=6 " in line
+    )
+    end = {
+        "pre-action": terminal_index,
+        "post-action-slot5": terminal_index + 1,
+        "slot6": slot5_index + 1,
+        "window-end": slot6_index + 1,
+    }[phase]
+    return b"\n".join((*lines[:end], marker)) + b"\n"
+
+
+def _v30_advance_wds_cursor_after_action(source: bytes) -> bytes:
+    """Advance only the source records emitted after the tx8 action."""
+    lines = source.splitlines()
+    advanced: list[bytes] = []
+    for line in lines:
+        post_action = (
+            (
+                line.startswith(b"nas_auto_register phase=slot ")
+                and (b" slot=5 " in line or b" slot=6 " in line)
+            )
+            or line.startswith(b"nas_owner_lifetime phase=cutoff-terminal ")
+            or line.startswith(b"nas_owner_lifetime phase=invalid ")
+            or line.startswith(b"nas_auto_register phase=cutoff ")
+            or line.startswith(b"nas_auto_register_continuity ")
+            or line.startswith(b"ims_final_observation ")
+        )
+        if post_action:
+            if line.count(b"ims_wds_next_transaction=8") != 1:
+                raise ValueError("v30 fixture expected one old WDS cursor")
+            line = line.replace(
+                b"ims_wds_next_transaction=8",
+                b"ims_wds_next_transaction=9",
+                1,
+            )
+        advanced.append(line)
+    return b"\n".join(advanced) + b"\n"
+
+
+def with_v30_second_start_status(source: bytes, status: int) -> bytes:
+    """Insert the v30 status immediately after the owner status joins."""
+    lines: list[bytes] = []
+    for line in source.splitlines():
+        if line.startswith(
+            (b"nas_auto_register_cellular_done ", b"qmi_cellular_done ")
+        ):
+            for owner_status in range(4):
+                old = (
+                    f"nas_owner_lifetime_status={owner_status} "
+                ).encode("ascii")
+                if old in line:
+                    line = line.replace(
+                        old,
+                        old
+                        + f"ims_wds_second_start_status={status} ".encode(
+                            "ascii"
+                        ),
+                        1,
+                    )
+                    break
+            else:
+                raise ValueError("v30 fixture marker/done lacks owner status")
+        lines.append(line)
+    return b"\n".join(lines) + b"\n"
+
+
+def with_v30_successful_second_start(source: bytes, strategy: str) -> bytes:
+    """Lift one source-valid v29 close-arm stream through v30's action."""
+    slot5 = next(
+        line
+        for line in source.splitlines()
+        if line.startswith(b"nas_auto_register phase=slot ")
+        and b" slot=5 " in line
+    )
+    source = source.replace(
+        slot5 + b"\n",
+        v30_ims_wds_second_start_terminal(strategy)
+        + b"\n"
+        + slot5
+        + b"\n",
+        1,
+    )
+    source = _v30_advance_wds_cursor_after_action(source)
+    return with_v30_second_start_status(source, 0)
+
+
+def v30_stream(
+    ims_wds_second_start_strategy: str,
+    *,
+    result: str = "survived",
+    boundary: str = "final-cutoff",
+    slot: int = 16,
+    first_tick: int = 1,
+) -> bytes:
+    """Render one source-accurate v30 success stream through PID1 EOF."""
+    return with_v30_successful_second_start(
+        v29_stream(
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+            result=result,
+            boundary=boundary,
+            slot=slot,
+            first_tick=first_tick,
+        ),
+        ims_wds_second_start_strategy,
+    )
+
+
 def reduced_v26(source: bytes, strategy: str) -> dict[str, int]:
     output = _reduce_v26_stream(
         BytesIO(source),
@@ -8176,6 +8364,251 @@ def reduced_v29(source: bytes, strategy: str) -> dict[str, int]:
             line.split("=", 1) for line in output.decode("ascii").splitlines()
         )
     }
+
+
+def reduced_v30(source: bytes, strategy: str) -> dict[str, int]:
+    output = reduce_v30_stream(
+        BytesIO(source),
+        V30_EXPERIMENT,
+        RESERVE_NAS_TAIL_STRATEGY,
+        RESERVE_LATE_IMS_RS_STRATEGY,
+        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+        strategy,
+        V19_HOST_REDUCTION_CONTRACT,
+        V30_CELLULAR_DONE_INVALID_PROJECTION,
+        IMS_LINK_LIVENESS_PROJECTION,
+        NAS_AUTO_REGISTER_ORDER_PROJECTION,
+        STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+        NAS_OWNER_LIFETIME_PROJECTION,
+        IMS_WDS_SECOND_START_PROJECTION,
+    )
+    return {
+        key: int(value)
+        for key, value in (
+            line.split("=", 1) for line in output.decode("ascii").splitlines()
+        )
+    }
+
+
+V30_SECOND_START_INVALID_CASES = (
+    *(
+        (
+            "action-entry", "internal-contract", "action-entry", 1,
+            (8, 0, 0, 0, 0, 0), strategy,
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES
+    ),
+    *(
+        (
+            "action-entry", "clock-invalid", "action-origin", 1,
+            (8, 0, 0, 0, 0, 0), strategy,
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES
+    ),
+    *(
+        (
+            "action-entry", "deadline-missed", "send-deadline", 1,
+            progress, strategy,
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES
+        for progress in ((8, 0, 0, 0, 0, 0), (8, 1, 0, 0, 0, 0))
+    ),
+    *(
+        (
+            "action-entry", "wds-drain-invalid", "entry-wds-drain", 1,
+            (8, 0, 0, 0, 0, 0), strategy,
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES
+    ),
+    *(
+        (
+            "action-entry", "wds-continuity-loss",
+            "entry-wds-continuity", 2, (8, 1, 0, 0, 0, 0), strategy,
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES
+    ),
+    (
+        "action-entry", "internal-contract", "start-reserve", 1,
+        (8, 1, 0, 0, 0, 0),
+        RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY,
+    ),
+    *(
+        (*case, RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY)
+        for case in (
+            ("action-window", "wds-pump-invalid", "action-window-rx", 1, (9, 1, 1, 0, 0, 0)),
+            ("action-window", "wds-continuity-loss", "action-window-continuity", 2, (9, 1, 1, 0, 0, 0)),
+            ("action-terminal", "wds-drain-invalid", "exit-wds-drain", 1, (9, 1, 1, 0, 0, 0)),
+            ("action-terminal", "wds-continuity-loss", "exit-wds-continuity", 2, (9, 2, 1, 0, 0, 0)),
+            ("action-terminal", "deadline-missed", "action-deadline", 1, (9, 2, 1, 0, 0, 0)),
+        )
+    ),
+    (
+        "action-entry", "internal-contract", "start-request", 1,
+        (8, 1, 0, 0, 0, 0),
+        SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+    ),
+    (
+        "action-entry", "start-send-failed", "start-send", 1,
+        (9, 1, 0, 0, 0, 0),
+        SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+    ),
+    *(
+        (
+            "action-window", reason, check, status, progress,
+            SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+        )
+        for reason, check, status in (
+            ("wds-pump-invalid", "action-window-rx", 1),
+            ("wds-continuity-loss", "action-window-continuity", 2),
+        )
+        for progress in ((9, 1, 0, 1, 0, 0), (9, 1, 0, 1, 1, 1))
+    ),
+    *(
+        (
+            "action-window", reason, check, 1, (9, 1, 0, 1, 0, 0),
+            SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+        )
+        for reason, check in (
+            ("deadline-missed", "start-response-deadline"),
+            ("start-response-invalid", "start-response"),
+            ("start-rejected", "start-result"),
+            ("start-response-invalid", "start-handle"),
+        )
+    ),
+    *(
+        (*case, SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY)
+        for case in (
+            ("action-terminal", "wds-drain-invalid", "exit-wds-drain", 1, (9, 1, 0, 1, 1, 1)),
+            ("action-terminal", "wds-continuity-loss", "exit-wds-continuity", 2, (9, 2, 0, 1, 1, 1)),
+            ("action-terminal", "deadline-missed", "action-deadline", 1, (9, 2, 0, 1, 1, 1)),
+        )
+    ),
+)
+
+
+def v30_second_start_invalid_rows(strategy: str):
+    return tuple(case[:-1] for case in V30_SECOND_START_INVALID_CASES if case[-1] == strategy)
+
+
+def v30_ims_wds_second_start_invalid(
+    strategy: str,
+    row: tuple[str, str, str, int, tuple[int, int, int, int, int, int]],
+) -> bytes:
+    boundary, reason, failed_check, status, progress = row
+    tx, drains, reserved, sent, successes, accepted = progress
+    return (
+        "ims_wds_second_start phase=invalid "
+        f"strategy={strategy} slot=5 boundary={boundary} reason={reason} "
+        f"failed_check={failed_check} second_start_status={status} "
+        "nas_requests_sent=5 nas_responses=5 nas_transactions_reserved=21 "
+        "nas_slots_completed=5 nas_drain_checkpoints=12 "
+        f"nas_next_transaction=27 ims_wds_next_transaction={tx} "
+        "imsa_next_transaction=3 action_origin_offset_ms=46000 "
+        "send_deadline_ms=100 response_window_ms=900 "
+        "action_deadline_ms=1000 deadline_met=0 "
+        f"wds_drains={drains} transactions_reserved={reserved} "
+        f"requests_sent={sent} response_successes={successes} "
+        f"accepted={accepted}"
+    ).encode("ascii")
+
+
+def v30_ims_wds_second_start_wds_invalid(
+    boundary: str, *, semantic: bool
+) -> bytes:
+    return v26_ims_link_liveness_wds_invalid(semantic=semantic).replace(
+        b"phase=nas-auto-register-liveness attempt=4 boundary=slot-idle",
+        (
+            "phase=ims-wds-second-start attempt=5 "
+            f"boundary={boundary}"
+        ).encode("ascii"),
+        1,
+    )
+
+
+def v30_cellular_done_invalid_marker(status: int) -> bytes:
+    return (
+        V30_CELLULAR_DONE_INVALID_MARKER_PREFIX
+        + (
+            "strategy=reserve-nas-tail-24 failed_gate=ims-wds-second-start "
+            "pre_window_entry_blocker=none "
+            "action_state=ims-wds-second-start "
+            "action_slots_completed=5 continuity_state=before-entry "
+            "continuity_result=absent readiness_slots_completed=0 "
+            "dms_success=1 imsa_pre_window_status=0 "
+            "post_general_wds_success=1 "
+            f"nas_action_status={status} ims_link_liveness_status=0 "
+            "nas_owner_lifetime_status=3 "
+            f"ims_wds_second_start_status={status} "
+            "nas_continuity_status=4 nas_readiness_status=2 "
+            "nas_serving_observation=0 nas_legacy_registration_one=0 "
+            "expected_nas_legacy_registration_one=0 "
+            "cellular_fixed_failure=none"
+        ).encode("ascii")
+    )
+
+
+def v30_invalid_stream(
+    strategy: str,
+    row: tuple[str, str, str, int, tuple[int, int, int, int, int, int]],
+    *,
+    first_tick: int = 1,
+) -> bytes:
+    boundary, _reason, failed_check, status, _progress = row
+    success = v30_stream(strategy, first_tick=first_tick)
+    lines = success.splitlines()
+    terminal = v30_ims_wds_second_start_terminal(strategy)
+    terminal_index = lines.index(terminal)
+    prefix = list(lines[:terminal_index])
+    if failed_check in {
+        "entry-wds-drain",
+        "entry-wds-continuity",
+        "action-window-continuity",
+        "exit-wds-drain",
+        "exit-wds-continuity",
+    }:
+        prefix.append(
+            v30_ims_wds_second_start_wds_invalid(
+                boundary,
+                semantic=failed_check
+                in {
+                    "entry-wds-continuity",
+                    "action-window-continuity",
+                    "exit-wds-continuity",
+                },
+            )
+        )
+    qmi = next(
+        line for line in lines if line.startswith(b"qmi_cellular_done ")
+    )
+    qmi = (
+        qmi.replace(b"nas_action_status=0", f"nas_action_status={status}".encode(), 1)
+        .replace(b"nas_owner_lifetime_status=0", b"nas_owner_lifetime_status=3", 1)
+        .replace(b"ims_wds_second_start_status=0", f"ims_wds_second_start_status={status}".encode(), 1)
+        .replace(b"nas_continuity_status=0", b"nas_continuity_status=4", 1)
+        .replace(b"nas_readiness_status=0", b"nas_readiness_status=2", 1)
+    )
+    call = next(line for line in lines if line.startswith(b"qmi_call_done "))
+    call = (
+        call.replace(b"nas_action_status=0", f"nas_action_status={status}".encode(), 1)
+        .replace(b"nas_continuity_status=0", b"nas_continuity_status=4", 1)
+        .replace(b"nas_readiness_status=0", b"nas_readiness_status=2", 1)
+        .replace(b"imsa_status=4", b"imsa_status=2", 1)
+    )
+    records = (
+        *prefix,
+        v30_ims_wds_second_start_invalid(strategy, row),
+        V29_SYSHEALTH_DONE_0,
+        V26_INVALID_VOICE_DIAL_GATE,
+        v30_cellular_done_invalid_marker(status),
+        qmi,
+        call,
+        V26_INVALID_BUFFERED_RESULT,
+        V26_INVALID_WLAN0_ABSENT,
+        V19_PAYLOAD_DONE,
+    )
+    return b"\n".join(records) + b"\n" + v28_pid1_completion_tail(
+        first_tick=first_tick
+    )
 
 
 V29_OWNER_INVALID_CASES = (
@@ -9590,6 +10023,57 @@ class NativeImsReducerV19Test(unittest.TestCase):
             "status=", "slot=", "requests", "responses", "reserved",
             "drains", "transaction", "age_ms=", "deadline_ms=", "closed",
             "retained", "released", "close_calls", "fd", "errno",
+        ):
+            self.assertNotIn(private, error.detail)
+        return error
+
+    def assert_v30_error(
+        self, source: bytes, strategy: str, code: ErrorCode
+    ) -> ReduceError:
+        with self.assertRaises(ReduceError) as raised:
+            reduce_v30_stream(
+                BytesIO(source),
+                V30_EXPERIMENT,
+                RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+            )
+        self.assertEqual(raised.exception.code, code)
+        return raised.exception
+
+    def assert_v30_second_start_invalid(
+        self,
+        source: bytes,
+        strategy: str,
+        boundary: str,
+        reason: str,
+        failed_check: str,
+    ) -> ImsWdsSecondStartError:
+        error = self.assert_v30_error(
+            source, strategy, ErrorCode.IMS_WDS_SECOND_START_INVALID
+        )
+        self.assertIsInstance(error, ImsWdsSecondStartError)
+        self.assertEqual(
+            error.detail,
+            f"boundary={boundary} reason={reason} "
+            f"failed_check={failed_check}",
+        )
+        self.assertEqual(
+            tuple(token.split("=", 1)[0] for token in error.detail.split()),
+            IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+        )
+        for private in (
+            "status=", "slot=", "requests", "responses", "reserved",
+            "drains", "transaction", "offset",
+            "accepted", "qmi", "errno", "packet",
         ):
             self.assertNotIn(private, error.detail)
         return error
@@ -15742,66 +16226,9 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 ErrorCode.NAS_OWNER_LIFETIME_ORDER,
             )
             self.assertNotIsInstance(old_error, NasOwnerLifetimeError)
-            argv = [
-                sys.executable,
-                "-B",
-                "-I",
-                "-S",
-                str(REDUCER),
-                V29_EXPERIMENT,
-                RESERVE_NAS_TAIL_STRATEGY,
-                RESERVE_LATE_IMS_RS_STRATEGY,
-                strategy,
-                V19_HOST_REDUCTION_CONTRACT,
-                V29_CELLULAR_DONE_INVALID_PROJECTION,
-                IMS_LINK_LIVENESS_PROJECTION,
-                NAS_AUTO_REGISTER_ORDER_PROJECTION,
-                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
-                NAS_OWNER_LIFETIME_PROJECTION,
-            ]
-            success = subprocess.run(
-                argv,
-                input=v29_stream(strategy),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-            self.assertEqual(success.returncode, 0)
-            self.assertEqual(success.stderr, b"")
             self.assertEqual(
-                tuple(
-                    line.split(b"=", 1)[0].decode("ascii")
-                    for line in success.stdout.splitlines()
-                ),
+                tuple(reduced_v29(v29_stream(strategy), strategy)),
                 V29_OUTPUT_ORDER,
-            )
-            missing = subprocess.run(
-                argv[:-1],
-                input=v29_stream(strategy),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-            self.assertEqual(missing.returncode, 1)
-            self.assertEqual(missing.stdout, b"")
-            self.assertEqual(
-                missing.stderr,
-                b"native IMS diagnostic reduction failed "
-                b"code=experiment_contract\n",
-            )
-            wrong = subprocess.run(
-                [*argv[:-1], "wrong-owner-projection"],
-                input=v29_stream(strategy),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                check=False,
-            )
-            self.assertEqual(wrong.returncode, 1)
-            self.assertEqual(wrong.stdout, b"")
-            self.assertEqual(
-                wrong.stderr,
-                b"native IMS diagnostic reduction failed "
-                b"code=nas_primary_projection_invalid\n",
             )
 
         strategy = RETAIN_NAS_OWNER_THROUGH_CONTINUITY_STRATEGY
@@ -15815,36 +16242,1441 @@ class NativeImsReducerV19Test(unittest.TestCase):
                 "continuity-release",
             )
         )
+        with self.assertRaises(NasOwnerLifetimeError) as raised:
+            reduced_v29(v29_invalid_stream(strategy, row), strategy)
+        detail = raised.exception.detail.encode("ascii")
+        self.assertEqual(
+            detail,
+            b"boundary=continuity-release reason=owner-close-failed "
+            b"failed_check=continuity-release",
+        )
+        for private in (
+            b"63000", b"100", b"requests", b"responses", b"fd",
+            b"errno", b"close_calls", b"status=",
+        ):
+            self.assertNotIn(private, detail)
+
+    def test_v30_contract_constants_marker_output_and_closed_sets(self) -> None:
+        self.assertEqual(
+            V30_EXPERIMENT,
+            "ims-owner-quiet-pre-nas-reserve-tail-reserve-late-ims-rs-110s-"
+            "close-nas-owner-at-cutoff-second-same-owner-ims-wds-start-"
+            "quiet-final-read-only",
+        )
+        self.assertEqual(
+            tuple(IMS_WDS_SECOND_START_STRATEGIES),
+            (
+                "reserve-second-same-owner-ims-wds-start",
+                "send-second-same-owner-ims-wds-start-once",
+            ),
+        )
+        self.assertEqual(
+            IMS_WDS_SECOND_START_PROJECTION,
+            "same-owner-tx8-reserve-vs-accepted-start-a0-plus46000-"
+            "two-drains-no-raw-closed-v1",
+        )
+        self.assertEqual(len(V30_OUTPUT_ORDER), 132)
+        self.assertEqual(len(set(V30_OUTPUT_ORDER)), 132)
+        self.assertEqual(
+            tuple(name for name in V30_OUTPUT_ORDER if name not in V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS),
+            V29_OUTPUT_ORDER,
+        )
+        insert = V30_OUTPUT_ORDER.index(
+            "ims_wds_second_start_reserve_strategy"
+        )
+        self.assertEqual(
+            V30_OUTPUT_ORDER[insert : insert + 9],
+            V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS,
+        )
+        self.assertEqual(
+            V30_OUTPUT_ORDER[insert - 1],
+            "nas_owner_lifetime_total_close_calls",
+        )
+        self.assertEqual(
+            V30_OUTPUT_ORDER[insert + 9], "imsa_final_paired_strategy"
+        )
+        self.assertEqual(V30_CELLULAR_DONE_INVALID_FIELD_COUNT, 21)
+        self.assertEqual(
+            V30_CELLULAR_DONE_INVALID_FIELD_ORDER,
+            "cellular-done-invalid-21-field-order-v5",
+        )
+        self.assertEqual(
+            len(V30_CELLULAR_DONE_INVALID_FIELD_NAMES), 21
+        )
+        self.assertEqual(
+            V30_CELLULAR_DONE_INVALID_MARKER_FAMILY,
+            "nas-auto-register-cellular-done-invalid-v1",
+        )
+        self.assertEqual(
+            V30_CELLULAR_DONE_INVALID_CARDINALITY,
+            "exactly-one-on-projected-failure-otherwise-zero",
+        )
+        self.assertEqual(
+            V30_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
+            V29_CELLULAR_DONE_INVALID_PRE_WINDOW_ENTRY_BLOCKERS,
+        )
+        self.assertIn(
+            "ims-wds-second-start", V30_CELLULAR_DONE_INVALID_FAILED_GATES
+        )
+        owner_index = QMI_CELLULAR_DONE_V30_KEYS.index(
+            "nas_owner_lifetime_status"
+        )
+        self.assertEqual(
+            QMI_CELLULAR_DONE_V30_KEYS[owner_index : owner_index + 3],
+            (
+                "nas_owner_lifetime_status",
+                "ims_wds_second_start_status",
+                "nas_continuity_status",
+            ),
+        )
+        self.assertEqual(
+            IMS_WDS_SECOND_START_INVALID_DETAIL_FIELDS,
+            ("boundary", "reason", "failed_check"),
+        )
+        self.assertIn(
+            ErrorCode.IMS_WDS_SECOND_START_INVALID,
+            PUBLIC_V30_STRUCTURED_ERROR_CODES,
+        )
+        self.assertIn(
+            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+            PUBLIC_V30_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertIn(
+            ErrorCode.IMS_WDS_SECOND_START_SHAPE,
+            PUBLIC_V30_CODE_ONLY_ERROR_CODES,
+        )
+        self.assertNotIn(
+            ErrorCode.IMS_WDS_SECOND_START_INVALID,
+            PUBLIC_V29_STRUCTURED_ERROR_CODES,
+        )
+
+    def test_v30_success_both_arms_all_outcomes_exact_132(self) -> None:
+        expected = {
+            RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY:
+                (1, 0, 1, 1, 2, 1, 0, 0, 0),
+            SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY:
+                (0, 1, 1, 1, 2, 0, 1, 1, 1),
+        }
+        outcomes = (
+            ("survived", "final-cutoff", 16),
+            ("target-disconnected", "slot-start", 3),
+            ("non-target", "slot-post-subslots", 2),
+        )
+        for strategy, expected_tuple in expected.items():
+            for result, boundary, slot in outcomes:
+                with self.subTest(strategy=strategy, result=result):
+                    source = v30_stream(
+                        strategy, result=result, boundary=boundary, slot=slot
+                    )
+                    reduced = reduced_v30(source, strategy)
+                    self.assertEqual(tuple(reduced), V30_OUTPUT_ORDER)
+                    self.assertEqual(
+                        tuple(
+                            reduced[name]
+                            for name in V30_IMS_WDS_SECOND_START_OUTPUT_FIELDS
+                        ),
+                        expected_tuple,
+                    )
+                    old = reduced_v29(
+                        v29_stream(
+                            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                            result=result,
+                            boundary=boundary,
+                            slot=slot,
+                        ),
+                        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                    )
+                    self.assertEqual(
+                        tuple(reduced[name] for name in V29_OUTPUT_ORDER),
+                        tuple(old[name] for name in V29_OUTPUT_ORDER),
+                    )
+                    self.assertEqual(
+                        source.count(
+                            v30_ims_wds_second_start_terminal(strategy) + b"\n"
+                        ),
+                        1,
+                    )
+
+    def test_v30_success_preserves_downstream_failure_precedence(self) -> None:
+        owner_rows = v29_owner_invalid_rows(
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY
+        )
+        selected_owner_rows = (
+            next(row for row in owner_rows if row[0] == "cutoff-action"),
+            next(
+                row
+                for row in owner_rows
+                if row[0] == "continuity-release"
+            ),
+        )
+        readiness_fields = dict(
+            slot=1,
+            boundary="voice-request",
+            reason="response-shape",
+            failed_check="request-response",
+            completed=1,
+            registration_requests=1,
+            voice_requests=1,
+            responses=1,
+            registration_ready=1,
+            voice_ready=0,
+            transaction=5,
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for row in selected_owner_rows:
+                with self.subTest(
+                    strategy=strategy,
+                    downstream="owner-invalid",
+                    boundary=row[0],
+                ):
+                    source = with_v30_successful_second_start(
+                        v29_invalid_stream(
+                            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY, row
+                        ),
+                        strategy,
+                    )
+                    error = self.assert_v30_error(
+                        source,
+                        strategy,
+                        ErrorCode.NAS_OWNER_LIFETIME_INVALID,
+                    )
+                    self.assertIsInstance(error, NasOwnerLifetimeError)
+                    self.assertEqual(
+                        error.detail,
+                        f"boundary={row[0]} reason={row[1]} "
+                        f"failed_check={row[2]}",
+                    )
+
+            with self.subTest(strategy=strategy, downstream="continuity"):
+                source = with_v30_successful_second_start(
+                    v29_continuity_invalid_release_success_stream(
+                        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY
+                    ),
+                    strategy,
+                )
+                error = self.assert_v30_error(
+                    source,
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_CONTINUITY_INVALID,
+                )
+                self.assertIsInstance(error, V19ProjectionError)
+                self.assertIn(
+                    "result=infrastructure-invalid", error.detail
+                )
+                self.assertIn(
+                    "ims_wds_next_transaction=9", error.detail
+                )
+
+            with self.subTest(strategy=strategy, downstream="readiness"):
+                source = with_v30_successful_second_start(
+                    v29_readiness_invalid_stream(
+                        CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                        v19_readiness_invalid_marker(
+                            RESERVE_NAS_TAIL_STRATEGY, **readiness_fields
+                        ),
+                        completed_slots=1,
+                    ),
+                    strategy,
+                )
+                error = self.assert_v30_error(
+                    source,
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_READINESS_INVALID,
+                )
+                self.assertIsInstance(error, V19ProjectionError)
+                self.assertIn("failed_check=request-response", error.detail)
+
+            for result, boundary, slot in (
+                ("survived", "final-cutoff", 16),
+                ("target-disconnected", "slot-start", 3),
+                ("non-target", "slot-post-subslots", 2),
+            ):
+                with self.subTest(
+                    strategy=strategy,
+                    downstream="cellular-fixed",
+                    result=result,
+                ):
+                    source = with_v30_successful_second_start(
+                        v29_cellular_fixed_stream(
+                            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                            result=result,
+                            boundary=boundary,
+                            slot=slot,
+                        ),
+                        strategy,
+                    )
+                    error = self.assert_v30_error(
+                        source, strategy, ErrorCode.CELLULAR_DONE_INVALID
+                    )
+                    self.assertIsInstance(error, V19ProjectionError)
+                    self.assertIn("failed_gate=cellular-fixed", error.detail)
+                    self.assertIn(
+                        "ims_wds_second_start_status=0", error.detail
+                    )
+                    self.assertIn(
+                        V26_INVALID_BUFFERED_RESULT, source.splitlines()
+                    )
+
+    def test_v30_upstream_failure_keeps_second_start_not_attempted(self) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            source = with_v30_second_start_status(
+                v29_liveness_invalid_stream(
+                    CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY,
+                    failed_check="source-ready",
+                ),
+                3,
+            )
+            with self.subTest(strategy=strategy, status=3):
+                error = self.assert_v30_error(
+                    source,
+                    strategy,
+                    ErrorCode.IMS_LINK_LIVENESS_INVALID,
+                )
+                self.assertIsInstance(error, V19ProjectionError)
+                self.assertIn("failed_check=source-ready", error.detail)
+            for wrong_status in (0, 1, 2):
+                damaged = source.replace(
+                    b"ims_wds_second_start_status=3",
+                    f"ims_wds_second_start_status={wrong_status}".encode(
+                        "ascii"
+                    ),
+                    1,
+                )
+                with self.subTest(
+                    strategy=strategy, wrong_status=wrong_status
+                ):
+                    self.assert_v30_error(
+                        damaged,
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                    )
+
+    def test_v30_syshealth_interleaves_preserve_second_start_obligations(self) -> None:
+        done_one = b"syshealth result=done handled=1 idle=1"
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            source = v30_stream(strategy)
+            terminal = v30_ims_wds_second_start_terminal(strategy)
+            slot5 = next(
+                line
+                for line in source.splitlines()
+                if line.startswith(b"nas_auto_register phase=slot ")
+                and b" slot=5 " in line
+            )
+            slot6 = next(
+                line
+                for line in source.splitlines()
+                if line.startswith(b"nas_auto_register phase=slot ")
+                and b" slot=6 " in line
+            )
+            interleaved = v29_relocate_syshealth_child_records(
+                source,
+                (
+                    (
+                        terminal,
+                        (
+                            V29_SYSHEALTH_PUBLISHED,
+                            V29_SYSHEALTH_REPLY_FAILED,
+                        ),
+                    ),
+                    (slot5, (V29_SYSHEALTH_ACKNOWLEDGED_1,)),
+                    (slot6, (done_one,)),
+                ),
+            )
+            with self.subTest(strategy=strategy, path="success"):
+                self.assertEqual(
+                    reduced_v30(interleaved, strategy),
+                    reduced_v30(source, strategy),
+                )
+            with self.subTest(strategy=strategy, path="after-terminal"):
+                damaged = interleaved.replace(
+                    done_one + b"\n",
+                    done_one
+                    + b"\n"
+                    + V29_SYSHEALTH_REPLY_FAILED
+                    + b"\n",
+                    1,
+                )
+                self.assert_v30_error(
+                    damaged,
+                    strategy,
+                    ErrorCode.NAS_OWNER_LIFETIME_ORDER,
+                )
+
+            row = next(
+                row
+                for row in v30_second_start_invalid_rows(strategy)
+                if row[:3]
+                == ("action-entry", "deadline-missed", "send-deadline")
+                and row[4][1] == 1
+            )
+            invalid = v30_invalid_stream(strategy, row)
+            invalid_record = v30_ims_wds_second_start_invalid(strategy, row)
+            invalid_interleaved = v29_relocate_syshealth_child_records(
+                invalid,
+                (
+                    (
+                        invalid_record,
+                        (
+                            V29_SYSHEALTH_PUBLISHED,
+                            V29_SYSHEALTH_REPLY_FAILED,
+                            V29_SYSHEALTH_ACKNOWLEDGED_1,
+                            done_one,
+                        ),
+                    ),
+                ),
+            )
+            with self.subTest(strategy=strategy, path="invalid"):
+                self.assert_v30_second_start_invalid(
+                    invalid_interleaved,
+                    strategy,
+                    row[0],
+                    row[1],
+                    row[2],
+                )
+
+    def test_v30_mixed_wds_cursor_boundary_and_terminal_are_exact(self) -> None:
+        other = {
+            RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY:
+                SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+            SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY:
+                RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY,
+        }
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            source = v30_stream(strategy)
+            lines = source.splitlines()
+            slots = {
+                int(line.split(b" slot=", 1)[1].split(b" ", 1)[0]): line
+                for line in lines
+                if line.startswith(b"nas_auto_register phase=slot ")
+            }
+            for slot in range(7):
+                self.assertIn(
+                    f"ims_wds_next_transaction={9 if slot >= 5 else 8}".encode(),
+                    slots[slot],
+                )
+            terminal = v30_ims_wds_second_start_terminal(strategy)
+            terminal_index = lines.index(terminal)
+            self.assertIn(b" slot=4 ", lines[terminal_index - 1])
+            self.assertIn(b" slot=5 ", lines[terminal_index + 1])
+
+            def closed(damaged: bytes, code: ErrorCode) -> None:
+                error = self.assert_v30_error(damaged, strategy, code)
+                self.assertNotIsInstance(error, ImsWdsSecondStartError)
+
+            for damaged, code in (
+                (source.replace(terminal + b"\n", b"", 1), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+                (source.replace(
+                    terminal + b"\n", (terminal + b"\n") * 2, 1
+                ), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+                (source.replace(
+                    terminal,
+                    terminal.replace(
+                        strategy.encode("ascii"),
+                        other[strategy].encode("ascii"),
+                        1,
+                    ),
+                    1,
+                ), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+                (source.replace(
+                    terminal,
+                    terminal.replace(b"action_origin_offset_ms=46000", b"action_origin_offset_ms=46001", 1),
+                    1,
+                ), ErrorCode.IMS_WDS_SECOND_START_SHAPE),
+                (source.replace(
+                    slots[4],
+                    slots[4].replace(b"ims_wds_next_transaction=8", b"ims_wds_next_transaction=9", 1),
+                    1,
+                ), ErrorCode.NAS_AUTO_REGISTER_ORDER),
+                (source.replace(
+                    slots[5],
+                    slots[5].replace(b"ims_wds_next_transaction=9", b"ims_wds_next_transaction=8", 1),
+                    1,
+                ), ErrorCode.NAS_AUTO_REGISTER_ORDER),
+            ):
+                with self.subTest(strategy=strategy, damaged=damaged[:32]):
+                    closed(damaged, code)
+
+    def test_v30_generic_nas_invalid_cursor_is_phase_closed(self) -> None:
+        cases = (
+            (
+                "pre-action",
+                dict(
+                    slot=5,
+                    boundary="rx-cutoff",
+                    reason="wire-invalid",
+                    failed_check="rx-cutoff-rx",
+                    sent=5,
+                    responses=5,
+                    reserved=21,
+                    completed=5,
+                    drains=11,
+                    transaction=27,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=8,
+                ),
+            ),
+            (
+                "post-action-slot5",
+                dict(
+                    slot=5,
+                    boundary="slot-end",
+                    reason="deadline",
+                    failed_check="slot-end-deadline",
+                    sent=5,
+                    responses=5,
+                    reserved=21,
+                    completed=5,
+                    drains=12,
+                    transaction=27,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "post-action-slot5",
+                dict(
+                    slot=5,
+                    boundary="slot-end",
+                    reason="transaction",
+                    failed_check="transaction",
+                    sent=5,
+                    responses=5,
+                    reserved=21,
+                    completed=6,
+                    drains=12,
+                    transaction=27,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "slot6",
+                dict(
+                    slot=6,
+                    boundary="slot-start",
+                    reason="clock",
+                    failed_check="slot-start-clock",
+                    sent=5,
+                    responses=5,
+                    reserved=21,
+                    completed=6,
+                    drains=12,
+                    transaction=27,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "slot6",
+                dict(
+                    slot=6,
+                    boundary="request-window",
+                    reason="transaction",
+                    failed_check="treatment-reserve",
+                    sent=5,
+                    responses=5,
+                    reserved=22,
+                    completed=6,
+                    drains=12,
+                    transaction=28,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "slot6",
+                dict(
+                    slot=6,
+                    boundary="rx-cutoff",
+                    reason="unexpected-response",
+                    failed_check="rx-cutoff-rx",
+                    sent=5,
+                    responses=5,
+                    reserved=25,
+                    completed=6,
+                    drains=13,
+                    transaction=31,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "window-end",
+                dict(
+                    slot=7,
+                    boundary="window-end",
+                    reason="wire-invalid",
+                    failed_check="window-end-rx",
+                    sent=5,
+                    responses=5,
+                    reserved=25,
+                    completed=7,
+                    drains=14,
+                    transaction=31,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+            (
+                "pre-action",
+                dict(
+                    slot=5,
+                    boundary="rx-cutoff",
+                    reason="transaction",
+                    failed_check="transaction",
+                    sent=5,
+                    responses=5,
+                    reserved=21,
+                    completed=5,
+                    drains=12,
+                    transaction=27,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=8,
+                ),
+            ),
+            (
+                "window-end",
+                dict(
+                    slot=7,
+                    boundary="window-end",
+                    reason="transaction",
+                    failed_check="transaction",
+                    sent=5,
+                    responses=5,
+                    reserved=25,
+                    completed=7,
+                    drains=15,
+                    transaction=31,
+                    wds_drains=1,
+                    imsa_drains=1,
+                    ims_wds_next_transaction=9,
+                ),
+            ),
+        )
+        all_boundaries = (
+            "prefix-open",
+            "prefix-bind-response",
+            "prefix-serving-response",
+            "prefix-system-response",
+            "prefix-signal-response",
+            "prefix-rf-band-response",
+            "entry-imsa-drain",
+            "entry-wds-drain",
+            "origin",
+            "slot-start",
+            "request-window",
+            "rx-cutoff",
+            "slot-end",
+            "window-end",
+            "owner-close",
+        )
+        reachable_callsites = set()
+        for state in ("before-prefix", "prefix", "active", "cutoff"):
+            for credited_slots in range(8):
+                for second_state in ("before", "terminal", "invalid"):
+                    for slot in range(-1, 8):
+                        for boundary in all_boundaries:
+                            values: tuple[int | str, ...] = (
+                                slot,
+                                boundary,
+                                "transaction",
+                                "transaction",
+                                1,
+                                5,
+                                5,
+                                21,
+                                5,
+                                12,
+                                0,
+                                0,
+                                27,
+                                1,
+                                1,
+                                1,
+                            )
+                            if _v30_defensive_nas_progress_guard_reachable(
+                                state,
+                                credited_slots,
+                                second_state,
+                                values,
+                            ):
+                                reachable_callsites.add(
+                                    (
+                                        state,
+                                        credited_slots,
+                                        second_state,
+                                        slot,
+                                        boundary,
+                                    )
+                                )
+        self.assertEqual(
+            reachable_callsites,
+            {
+                ("active", 5, "before", 5, "rx-cutoff"),
+                ("active", 7, "terminal", 7, "window-end"),
+            },
+        )
+        reducer_tree = ast.parse(REDUCER.read_text(encoding="utf-8"))
+        cursor_bypass_guards = [
+            node.test
+            for node in ast.walk(reducer_tree)
+            if isinstance(node, ast.If)
+            and "_v30_action_invalid_wds_cursor_reachable"
+            in ast.unparse(node.test)
+        ]
+        self.assertEqual(len(cursor_bypass_guards), 1)
+        expected_cursor_bypass = ast.parse(
+            "if strategy != nas_strategy "
+            "or not (historical_reachable or v30_defensive_guard) "
+            "or (v30 and not v30_defensive_guard and not "
+            "_v30_action_invalid_wds_cursor_reachable("
+            "action_state, action_slots, ims_wds_second_start_state, "
+            "raw_values, observed_wds_transaction)): pass"
+        ).body[0].test
+        self.assertEqual(
+            ast.dump(cursor_bypass_guards[0], include_attributes=False),
+            ast.dump(expected_cursor_bypass, include_attributes=False),
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            rendered: list[tuple[str, bytes, dict[str, object]]] = []
+            for phase, fields in cases:
+                marker = v30_nas_action_invalid_marker(**fields)
+                source = v30_nas_action_invalid_stream(
+                    strategy, marker, phase=phase
+                )
+                with self.subTest(
+                    strategy=strategy,
+                    phase=phase,
+                    failed_check=fields["failed_check"],
+                ):
+                    error = self.assert_v30_error(
+                        source,
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                    )
+                    self.assertIsInstance(error, V19ProjectionError)
+                    self.assertIn(
+                        "ims_wds_next_transaction="
+                        f"{fields['ims_wds_next_transaction']}",
+                        error.detail,
+                    )
+                rendered.append((phase, marker, fields))
+
+                wrong_cursor = marker.replace(
+                    (
+                        "ims_wds_next_transaction="
+                        f"{fields['ims_wds_next_transaction']}"
+                    ).encode("ascii"),
+                    (
+                        "ims_wds_next_transaction="
+                        f"{9 if fields['ims_wds_next_transaction'] == 8 else 8}"
+                    ).encode("ascii"),
+                    1,
+                )
+                wrong_cursor_source = v30_nas_action_invalid_stream(
+                    strategy, wrong_cursor, phase=phase
+                )
+                defensive_guard = (
+                    fields["reason"] == "transaction"
+                    and fields["failed_check"] == "transaction"
+                    and fields["boundary"] in {"rx-cutoff", "window-end"}
+                )
+                self.assert_v30_error(
+                    wrong_cursor_source,
+                    strategy,
+                    (
+                        ErrorCode.NAS_AUTO_REGISTER_INVALID
+                        if defensive_guard
+                        else ErrorCode.NAS_AUTO_REGISTER_ORDER
+                    ),
+                )
+
+            pre_fields = dict(rendered[0][2])
+            pre_fields["ims_wds_next_transaction"] = 9
+            self.assert_v30_error(
+                v30_nas_action_invalid_stream(
+                    strategy,
+                    v30_nas_action_invalid_marker(**pre_fields),
+                    phase="post-action-slot5",
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+
+            defensive_cases = cases[-2:]
+            detail_names = {
+                "sent": "nas_requests_sent",
+                "responses": "nas_responses",
+                "reserved": "nas_transactions_reserved",
+                "completed": "nas_slots_completed",
+                "drains": "nas_drain_checkpoints",
+                "indications": "nas_indications_consumed",
+                "legacy_one": "nas_legacy_registration_one",
+                "transaction": "nas_next_transaction",
+                "wds_drains": "ims_wds_drains",
+                "imsa_drains": "imsa_drain_checkpoints",
+                "ims_wds_next_transaction": "ims_wds_next_transaction",
+            }
+            for phase, fields in defensive_cases:
+                nominal = v30_nas_action_invalid_marker(**fields)
+                with self.subTest(
+                    strategy=strategy,
+                    phase=phase,
+                    defensive_nominal_owner_image=True,
+                ):
+                    error = self.assert_v30_error(
+                        v30_nas_action_invalid_stream(
+                            strategy, nominal, phase=phase
+                        ),
+                        strategy,
+                        ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                    )
+                    self.assertIsInstance(error, V19ProjectionError)
+                    self.assertIn("owner_closed=1", error.detail)
+
+                # The reporter overwrites only owner_closed.  Every other
+                # bounded one-coordinate pre-close mismatch therefore remains
+                # visible in the structured private detail instead of being
+                # normalized to the nominal progress tuple.
+                bounded_domains = {
+                    "sent": range(30),
+                    "responses": range(30),
+                    "reserved": range(26),
+                    "completed": range(8),
+                    "drains": range(16),
+                    "indications": range(65),
+                    "legacy_one": range(2),
+                    "transaction": range(1, 32),
+                    "wds_drains": range(2),
+                    "imsa_drains": range(2),
+                    "ims_wds_next_transaction": (8, 9),
+                }
+                for field, domain in bounded_domains.items():
+                    for value in domain:
+                        if value == fields.get(field, 0):
+                            continue
+                        actual = dict(fields)
+                        actual[field] = value
+                        with self.subTest(
+                            strategy=strategy,
+                            phase=phase,
+                            defensive_actual_field=field,
+                            value=value,
+                        ):
+                            error = self.assert_v30_error(
+                                v30_nas_action_invalid_stream(
+                                    strategy,
+                                    v30_nas_action_invalid_marker(**actual),
+                                    phase=phase,
+                                ),
+                                strategy,
+                                ErrorCode.NAS_AUTO_REGISTER_INVALID,
+                            )
+                            self.assertIsInstance(error, V19ProjectionError)
+                            self.assertIn(
+                                f"{detail_names[field]}={value}",
+                                error.detail,
+                            )
+
+                # An emitted owner_closed=0 has no preimage: the common
+                # reporter closes the owner before formatting either guard.
+                self.assert_v30_error(
+                    v30_nas_action_invalid_stream(
+                        strategy,
+                        nominal.replace(
+                            b"owner_closed=1", b"owner_closed=0", 1
+                        ),
+                        phase=phase,
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                )
+
+                classification_domains = {
+                    "slot": range(-1, 8),
+                    "boundary": all_boundaries,
+                    "reason": (
+                        "internal-contract",
+                        "lookup",
+                        "transport",
+                        "response-status",
+                        "response-shape",
+                        "serving-state",
+                        "imsa-drain",
+                        "wds-drain",
+                        "wds-continuity",
+                        "clock",
+                        "deadline",
+                        "unexpected-response",
+                        "unexpected-packet-type",
+                        "peer-mismatch",
+                        "packet-oversize",
+                        "wire-invalid",
+                        "indication-cap",
+                        "transaction",
+                        "owner-close",
+                    ),
+                    "failed_check": (
+                        "internal-contract",
+                        "prefix-open",
+                        "prefix-bind-send",
+                        "prefix-bind-response",
+                        "prefix-serving-send",
+                        "prefix-serving-response",
+                        "prefix-system-send",
+                        "prefix-system-response",
+                        "prefix-signal-send",
+                        "prefix-signal-response",
+                        "prefix-rf-band-send",
+                        "prefix-rf-band-response",
+                        "entry-imsa-drain",
+                        "entry-wds-drain",
+                        "entry-wds-continuity",
+                        "origin-clock",
+                        "slot-start-clock",
+                        "slot-start-deadline",
+                        "treatment-reserve",
+                        "request-send",
+                        "request-response",
+                        "request-window-rx",
+                        "request-window-deadline",
+                        "rx-cutoff-rx",
+                        "rx-cutoff-deadline",
+                        "slot-end-deadline",
+                        "transaction",
+                        "window-end-clock",
+                        "window-end-deadline",
+                        "window-end-rx",
+                        "owner-close",
+                    ),
+                    "status": (1, 2),
+                }
+                for field, domain in classification_domains.items():
+                    for value in domain:
+                        if value == fields.get(field, 1):
+                            continue
+                        damaged = dict(fields)
+                        damaged[field] = value
+                        with self.subTest(
+                            strategy=strategy,
+                            phase=phase,
+                            defensive_classification=field,
+                            value=value,
+                        ):
+                            self.assert_v30_error(
+                                v30_nas_action_invalid_stream(
+                                    strategy,
+                                    v30_nas_action_invalid_marker(**damaged),
+                                    phase=phase,
+                                ),
+                                strategy,
+                                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                            )
+
+                for wrong_phase in {
+                    "pre-action",
+                    "post-action-slot5",
+                    "slot6",
+                    "window-end",
+                } - {phase}:
+                    with self.subTest(
+                        strategy=strategy,
+                        phase=phase,
+                        defensive_wrong_state=wrong_phase,
+                    ):
+                        self.assert_v30_error(
+                            v30_nas_action_invalid_stream(
+                                strategy, nominal, phase=wrong_phase
+                            ),
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                        )
+
+                self.assert_v30_error(
+                    v30_nas_action_invalid_stream(
+                        strategy,
+                        nominal.replace(
+                            b"strategy=reserve-nas-tail-24",
+                            b"strategy=poll-nas-tail-24",
+                            1,
+                        ),
+                        phase=phase,
+                    ),
+                    strategy,
+                    ErrorCode.NAS_AUTO_REGISTER_ORDER,
+                )
+                # The existential projection does not widen the inherited
+                # schedule-derived privacy bounds.  In particular the
+                # producer's invariant-corruption probes 31->32, 9->10, and
+                # 3->4 remain code-only SHAPE rather than entering detail.
+                out_of_domain = (
+                    nominal.replace(
+                        b"nas_requests_sent=5",
+                        b"nas_requests_sent=30",
+                        1,
+                    ),
+                    nominal.replace(
+                        b"nas_responses=5", b"nas_responses=30", 1
+                    ),
+                    nominal.replace(
+                        f"nas_transactions_reserved={fields['reserved']}".encode(
+                            "ascii"
+                        ),
+                        b"nas_transactions_reserved=26",
+                        1,
+                    ),
+                    nominal.replace(
+                        f"nas_slots_completed={fields['completed']}".encode(
+                            "ascii"
+                        ),
+                        b"nas_slots_completed=8",
+                        1,
+                    ),
+                    nominal.replace(
+                        f"nas_drain_checkpoints={fields['drains']}".encode(
+                            "ascii"
+                        ),
+                        b"nas_drain_checkpoints=16",
+                        1,
+                    ),
+                    nominal.replace(
+                        b"nas_indications_consumed=0",
+                        b"nas_indications_consumed=65",
+                        1,
+                    ),
+                    nominal.replace(
+                        b"nas_legacy_registration_one=0",
+                        b"nas_legacy_registration_one=2",
+                        1,
+                    ),
+                    nominal.replace(
+                        f"nas_next_transaction={fields['transaction']}".encode(
+                            "ascii"
+                        ),
+                        b"nas_next_transaction=32",
+                        1,
+                    ),
+                    nominal.replace(
+                        b"ims_wds_drains=1", b"ims_wds_drains=2", 1
+                    ),
+                    nominal.replace(
+                        b"imsa_drain_checkpoints=1",
+                        b"imsa_drain_checkpoints=2",
+                        1,
+                    ),
+                    nominal.replace(
+                        f"ims_wds_next_transaction={fields['ims_wds_next_transaction']}".encode(
+                            "ascii"
+                        ),
+                        b"ims_wds_next_transaction=10",
+                        1,
+                    ),
+                    nominal.replace(
+                        b"imsa_next_transaction=3",
+                        b"imsa_next_transaction=4",
+                        1,
+                    ),
+                )
+                for damaged in out_of_domain:
+                    with self.subTest(
+                        strategy=strategy,
+                        phase=phase,
+                        defensive_out_of_domain=damaged,
+                    ):
+                        self.assert_v30_error(
+                            v30_nas_action_invalid_stream(
+                                strategy, damaged, phase=phase
+                            ),
+                            strategy,
+                            ErrorCode.NAS_AUTO_REGISTER_SHAPE,
+                        )
+            post_fields = dict(rendered[1][2])
+            post_fields["ims_wds_next_transaction"] = 8
+            self.assert_v30_error(
+                v30_nas_action_invalid_stream(
+                    strategy,
+                    v30_nas_action_invalid_marker(**post_fields),
+                    phase="pre-action",
+                ),
+                strategy,
+                ErrorCode.NAS_AUTO_REGISTER_ORDER,
+            )
+
+    def test_v30_invalid_exact_31_rows_and_closed_public_projection(self) -> None:
+        self.assertEqual(len(V30_SECOND_START_INVALID_CASES), 31)
+        self.assertEqual(
+            {
+                (strategy, *row)
+                for strategy in IMS_WDS_SECOND_START_STRATEGIES
+                for row in v30_second_start_invalid_rows(strategy)
+            },
+            _V30_IMS_WDS_SECOND_START_INVALID_ROWS,
+        )
+        self.assertEqual(
+            {
+                strategy: len(v30_second_start_invalid_rows(strategy))
+                for strategy in IMS_WDS_SECOND_START_STRATEGIES
+            },
+            {
+                RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY: 12,
+                SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY: 19,
+            },
+        )
+        expected_public = {
+            strategy: {
+                row[:3] for row in v30_second_start_invalid_rows(strategy)
+            }
+            for strategy in IMS_WDS_SECOND_START_STRATEGIES
+        }
+        self.assertEqual(
+            {strategy: len(rows) for strategy, rows in expected_public.items()},
+            {
+                RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY: 11,
+                SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY: 16,
+            },
+        )
+        allowlist = {
+            (boundary, reason, check)
+            for boundary, pairs in IMS_WDS_SECOND_START_INVALID_ALLOWLIST
+            for reason, check in pairs
+        }
+        self.assertEqual(
+            set().union(*expected_public.values()), allowlist
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for row in v30_second_start_invalid_rows(strategy):
+                with self.subTest(strategy=strategy, row=row):
+                    self.assert_v30_second_start_invalid(
+                        v30_invalid_stream(strategy, row),
+                        strategy,
+                        row[0],
+                        row[1],
+                        row[2],
+                    )
+
+    def test_v30_invalid_rows_predecessors_arm_and_progress_are_closed(self) -> None:
+        other = {
+            RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY:
+                SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY,
+            SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY:
+                RESERVE_SECOND_SAME_OWNER_IMS_WDS_START_STRATEGY,
+        }
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            for row in v30_second_start_invalid_rows(strategy):
+                source = v30_invalid_stream(strategy, row)
+                record = v30_ims_wds_second_start_invalid(strategy, row)
+                with self.subTest(strategy=strategy, row=row):
+                    wrong_arm = record.replace(
+                        strategy.encode("ascii"), other[strategy].encode("ascii"), 1
+                    )
+                    self.assert_v30_error(
+                        source.replace(record, wrong_arm, 1),
+                        strategy,
+                        ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                    )
+                    wrong_progress = record.replace(
+                        b"nas_drain_checkpoints=12",
+                        b"nas_drain_checkpoints=13",
+                        1,
+                    )
+                    self.assert_v30_error(
+                        source.replace(record, wrong_progress, 1),
+                        strategy,
+                        ErrorCode.IMS_WDS_SECOND_START_SHAPE,
+                    )
+                    wds = next(
+                        (
+                            line
+                            for line in source.splitlines()
+                            if line.startswith(
+                                b"ims_wds result=connection-continuity-invalid "
+                                b"phase=ims-wds-second-start "
+                            )
+                        ),
+                        None,
+                    )
+                    if wds is not None:
+                        self.assert_v30_error(
+                            source.replace(wds + b"\n", b"", 1),
+                            strategy,
+                            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                        )
+                        self.assert_v30_error(
+                            source.replace(
+                                wds + b"\n", (wds + b"\n") * 2, 1
+                            ),
+                            strategy,
+                            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                        )
+                        semantic = row[2] in {
+                            "entry-wds-continuity",
+                            "action-window-continuity",
+                            "exit-wds-continuity",
+                        }
+                        opposite = v30_ims_wds_second_start_wds_invalid(
+                            row[0], semantic=not semantic
+                        )
+                        self.assert_v30_error(
+                            source.replace(wds, opposite, 1),
+                            strategy,
+                            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                        )
+                        other_boundary = next(
+                            boundary
+                            for boundary in (
+                                "action-entry",
+                                "action-window",
+                                "action-terminal",
+                            )
+                            if boundary != row[0]
+                        )
+                        wrong_boundary = (
+                            v30_ims_wds_second_start_wds_invalid(
+                                other_boundary, semantic=semantic
+                            )
+                        )
+                        self.assert_v30_error(
+                            source.replace(wds, wrong_boundary, 1),
+                            strategy,
+                            ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                        )
+
+    def test_v30_clean_entry_and_exit_drain_failures_have_exact_predecessor(
+        self,
+    ) -> None:
+        # recvfrom transport, peer, and wire failures are private branches that
+        # converge on the same clean-observation/drain=1 predecessor.  Pin the
+        # source formatter's one closed projection at both synchronous sites;
+        # none of the private failure labels may enter structured detail.
+        sites = (
+            ("action-entry", "entry-wds-drain"),
+            ("action-terminal", "exit-wds-drain"),
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            rows = v30_second_start_invalid_rows(strategy)
+            for boundary, failed_check in sites:
+                row = next(
+                    row
+                    for row in rows
+                    if row[0] == boundary and row[2] == failed_check
+                )
+                source = v30_invalid_stream(strategy, row)
+                predecessor = v30_ims_wds_second_start_wds_invalid(
+                    boundary, semantic=False
+                )
+                self.assertIn(predecessor + b"\n", source)
+                self.assertIn(b"status=connected ", predecessor)
+                self.assertIn(
+                    b"current_connected=1 malformed=0 drain=1 ",
+                    predecessor,
+                )
+                self.assertIn(
+                    b"cause_shape=none basic_end=absent ", predecessor
+                )
+                for private_failure in ("transport", "peer", "wire"):
+                    with self.subTest(
+                        strategy=strategy,
+                        boundary=boundary,
+                        private_failure=private_failure,
+                    ):
+                        error = self.assert_v30_second_start_invalid(
+                            source,
+                            strategy,
+                            boundary,
+                            "wds-drain-invalid",
+                            failed_check,
+                        )
+                        self.assertNotIn(private_failure, error.detail)
+
+    def test_v30_invalid_status_progress_and_cursor_neighborhood_is_exact(self) -> None:
+        domains = (
+            (8, 9),
+            (0, 1, 2),
+            (0, 1),
+            (0, 1),
+            (0, 1),
+            (0, 1),
+        )
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            exact = set(v30_second_start_invalid_rows(strategy))
+            for row in exact:
+                source = v30_invalid_stream(strategy, row)
+                record = v30_ims_wds_second_start_invalid(strategy, row)
+                candidates = {
+                    (*row[:3], status, row[4])
+                    for status in (1, 2)
+                    if status != row[3]
+                }
+                for index, domain in enumerate(domains):
+                    for value in domain:
+                        if value == row[4][index]:
+                            continue
+                        progress = list(row[4])
+                        progress[index] = value
+                        candidates.add((*row[:4], tuple(progress)))
+                for candidate in candidates:
+                    candidate_record = v30_ims_wds_second_start_invalid(
+                        strategy, candidate
+                    )
+                    damaged = source.replace(
+                        record, candidate_record, 1
+                    )
+                    with self.subTest(
+                        strategy=strategy,
+                        row=row,
+                        candidate=candidate,
+                        admitted=candidate in exact,
+                    ):
+                        if candidate in exact:
+                            self.assert_v30_second_start_invalid(
+                                damaged,
+                                strategy,
+                                candidate[0],
+                                candidate[1],
+                                candidate[2],
+                            )
+                        else:
+                            self.assert_v30_error(
+                                damaged,
+                                strategy,
+                                ErrorCode.IMS_WDS_SECOND_START_ORDER,
+                            )
+
+    def test_v30_invalid_chain_marker_done_wrapper_and_pid1_are_exact(self) -> None:
+        row = next(
+            row
+            for row in v30_second_start_invalid_rows(
+                SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+            )
+            if row[:3]
+            == ("action-window", "start-rejected", "start-result")
+        )
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        source = v30_invalid_stream(strategy, row)
+        marker = v30_cellular_done_invalid_marker(1)
+        qmi = next(
+            line for line in source.splitlines() if line.startswith(b"qmi_cellular_done ")
+        )
+        call = next(
+            line for line in source.splitlines() if line.startswith(b"qmi_call_done ")
+        )
+        for label, damaged, code in (
+            ("gate-one", source.replace(V26_INVALID_VOICE_DIAL_GATE, b"voice_dial_gate prerequisites_ok=1", 1), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+            ("gate-missing", source.replace(V26_INVALID_VOICE_DIAL_GATE + b"\n", b"", 1), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+            ("marker-old20", source.replace(b"ims_wds_second_start_status=1 ", b"", 1), ErrorCode.NAS_AUTO_REGISTER_SHAPE),
+            ("marker-duplicate", source.replace(marker + b"\n", (marker + b"\n") * 2, 1), ErrorCode.NAS_AUTO_REGISTER_ORDER),
+            ("qmi-old", source.replace(b"ims_wds_second_start_status=1 ", b"", 2), ErrorCode.NAS_AUTO_REGISTER_SHAPE),
+            ("qmi-status", source.replace(qmi, qmi.replace(b"ims_wds_second_start_status=1", b"ims_wds_second_start_status=0", 1), 1), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+            ("call-order", source.replace(qmi + b"\n" + call + b"\n", call + b"\n" + qmi + b"\n", 1), ErrorCode.NAS_AUTO_REGISTER_ORDER),
+            ("buffered-status0", source.replace(V26_INVALID_BUFFERED_RESULT, V27_SUCCESS_BUFFERED_RESULT, 1), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+            ("wlan-missing", source.replace(V26_INVALID_WLAN0_ABSENT + b"\n", b"", 1), ErrorCode.IMS_WDS_SECOND_START_ORDER),
+            ("payload-duplicate", source.replace(V19_PAYLOAD_DONE + b"\n", (V19_PAYLOAD_DONE + b"\n") * 2, 1), ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID),
+            ("tail-missing", source.rsplit(b"EXPOSE stage0 tick=10 command=status|reboot|panic\n", 1)[0], ErrorCode.STAGE0_PAYLOAD_COMPLETION_INVALID),
+        ):
+            with self.subTest(label=label):
+                self.assertNotEqual(damaged, source)
+                error = self.assert_v30_error(damaged, strategy, code)
+                self.assertNotIsInstance(error, ImsWdsSecondStartError)
+
+    def test_v30_cross_version_cli_projection_and_structured_stderr(self) -> None:
+        for strategy in IMS_WDS_SECOND_START_STRATEGIES:
+            self.assert_v30_error(
+                v29_stream(CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY),
+                strategy,
+                ErrorCode.IMS_WDS_SECOND_START_ORDER,
+            )
+            with self.assertRaises(ReduceError):
+                reduced_v29(
+                    v30_stream(strategy), CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY
+                )
+            argv = [
+                sys.executable, "-B", "-I", "-S", str(REDUCER),
+                V30_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY,
+                RESERVE_LATE_IMS_RS_STRATEGY,
+                CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY, strategy,
+                V19_HOST_REDUCTION_CONTRACT,
+                V30_CELLULAR_DONE_INVALID_PROJECTION,
+                IMS_LINK_LIVENESS_PROJECTION,
+                NAS_AUTO_REGISTER_ORDER_PROJECTION,
+                STAGE0_PAYLOAD_COMPLETION_PROJECTION,
+                NAS_OWNER_LIFETIME_PROJECTION,
+                IMS_WDS_SECOND_START_PROJECTION,
+            ]
+            success = subprocess.run(
+                argv, input=v30_stream(strategy), stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(success.returncode, 0)
+            self.assertEqual(success.stderr, b"")
+            self.assertEqual(
+                tuple(
+                    line.split(b"=", 1)[0].decode("ascii")
+                    for line in success.stdout.splitlines()
+                ),
+                V30_OUTPUT_ORDER,
+            )
+            missing = subprocess.run(
+                argv[:-1], input=v30_stream(strategy), stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(missing.returncode, 1)
+            self.assertEqual(
+                missing.stderr,
+                b"native IMS diagnostic reduction failed code=experiment_contract\n",
+            )
+            wrong = subprocess.run(
+                [*argv[:-1], "wrong-second-start-projection"],
+                input=v30_stream(strategy), stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=False,
+            )
+            self.assertEqual(wrong.returncode, 1)
+            self.assertEqual(
+                wrong.stderr,
+                b"native IMS diagnostic reduction failed "
+                b"code=nas_primary_projection_invalid\n",
+            )
+
+        strategy = SEND_SECOND_SAME_OWNER_IMS_WDS_START_ONCE_STRATEGY
+        row = next(
+            row for row in v30_second_start_invalid_rows(strategy)
+            if row[:3] == ("action-window", "start-rejected", "start-result")
+        )
         argv = [
             sys.executable, "-B", "-I", "-S", str(REDUCER),
-            V29_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY,
-            RESERVE_LATE_IMS_RS_STRATEGY, strategy,
+            V30_EXPERIMENT, RESERVE_NAS_TAIL_STRATEGY,
+            RESERVE_LATE_IMS_RS_STRATEGY,
+            CLOSE_NAS_OWNER_AT_CUTOFF_STRATEGY, strategy,
             V19_HOST_REDUCTION_CONTRACT,
-            V29_CELLULAR_DONE_INVALID_PROJECTION,
+            V30_CELLULAR_DONE_INVALID_PROJECTION,
             IMS_LINK_LIVENESS_PROJECTION,
             NAS_AUTO_REGISTER_ORDER_PROJECTION,
             STAGE0_PAYLOAD_COMPLETION_PROJECTION,
             NAS_OWNER_LIFETIME_PROJECTION,
+            IMS_WDS_SECOND_START_PROJECTION,
         ]
         failed = subprocess.run(
-            argv,
-            input=v29_invalid_stream(strategy, row),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            check=False,
+            argv, input=v30_invalid_stream(strategy, row),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
         )
         self.assertEqual(failed.returncode, 1)
         self.assertEqual(failed.stdout, b"")
         self.assertEqual(
             failed.stderr,
             b"native IMS diagnostic reduction failed "
-            b"code=nas_owner_lifetime_invalid boundary=continuity-release "
-            b"reason=owner-close-failed "
-            b"failed_check=continuity-release\n",
+            b"code=ims_wds_second_start_invalid boundary=action-window "
+            b"reason=start-rejected failed_check=start-result\n",
         )
         for private in (
-            b"63000", b"100", b"requests", b"responses", b"fd",
-            b"errno", b"close_calls", b"status=",
+            b"46000", b"100", b"900", b"1000", b"handle", b"qmi",
+            b"status=", b"accepted", b"transaction", b"packet", b"errno",
         ):
             self.assertNotIn(private, failed.stderr)
 

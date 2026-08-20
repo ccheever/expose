@@ -2225,7 +2225,11 @@ static int test_nas_auto_register_cellular_done_projection(void) {
         "nas_auto_register_cellular_done phase=invalid") == 0);
     CHECK(strcmp(EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FAMILY,
         "nas-auto-register-cellular-done-invalid-v1") == 0);
-#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    CHECK(strcmp(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER,
+        "cellular-done-invalid-21-field-order-v5") == 0);
+#elif defined(EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE)
     CHECK(strcmp(
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_INVALID_FIELD_ORDER,
         "cellular-done-invalid-20-field-order-v4") == 0);
@@ -2266,6 +2270,11 @@ static int test_nas_auto_register_cellular_done_projection(void) {
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NAS_OWNER_LIFETIME),
         "nas-owner-lifetime") == 0);
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    CHECK(strcmp(expose_qmi_nas_auto_register_cellular_done_gate_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_IMS_WDS_SECOND_START),
+        "ims-wds-second-start") == 0);
+#endif
     CHECK(expose_qmi_nas_auto_register_cellular_done_gate_name(
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_NONE) == NULL);
     CHECK(strcmp(expose_qmi_nas_auto_register_cellular_done_action_state_name(
@@ -2289,6 +2298,11 @@ static int test_nas_auto_register_cellular_done_projection(void) {
     CHECK(strcmp(expose_qmi_nas_auto_register_cellular_done_action_state_name(
         EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_OWNER_RELEASE),
         "owner-release") == 0);
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    CHECK(strcmp(expose_qmi_nas_auto_register_cellular_done_action_state_name(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_IMS_WDS_SECOND_START),
+        "ims-wds-second-start") == 0);
 #endif
     CHECK(strcmp(
         expose_qmi_nas_auto_register_cellular_done_continuity_state_name(
@@ -2385,6 +2399,10 @@ static int test_nas_auto_register_cellular_done_projection(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
         CHECK(projection.nas_owner_lifetime_status ==
             EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED);
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+        CHECK(projection.ims_wds_second_start_status ==
+            EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED);
 #endif
         CHECK(projection.nas_continuity_status ==
             EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED);
@@ -2580,6 +2598,10 @@ static int test_nas_auto_register_cellular_done_projection(void) {
             CHECK(projection.nas_owner_lifetime_status ==
                 EXPOSE_QMI_NAS_OWNER_LIFETIME_COMPLETE);
 #endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+            CHECK(projection.ims_wds_second_start_status ==
+                EXPOSE_QMI_IMS_WDS_SECOND_START_COMPLETE);
+#endif
             CHECK(projection.nas_continuity_status ==
                 (unsigned int)terminal_cases[index].continuity_status);
             CHECK(projection.nas_readiness_status ==
@@ -2731,6 +2753,10 @@ static int test_nas_auto_register_cellular_done_projection(void) {
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
                 CHECK(projection.nas_owner_lifetime_status ==
                     EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED);
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+                CHECK(projection.ims_wds_second_start_status ==
+                    EXPOSE_QMI_IMS_WDS_SECOND_START_NOT_ATTEMPTED);
 #endif
                 CHECK(projection.nas_continuity_status ==
                     EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED);
@@ -4236,6 +4262,649 @@ static int test_ims_link_liveness_package(void) {
 }
 #endif
 
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+struct ims_wds_second_start_invalid_fixture {
+    enum expose_qmi_ims_wds_second_start_strategy strategy;
+    enum expose_qmi_ims_wds_second_start_boundary boundary;
+    enum expose_qmi_ims_wds_second_start_invalid_reason reason;
+    enum expose_qmi_ims_wds_second_start_failed_check failed_check;
+    unsigned int status;
+    uint16_t ims_wds_next_transaction;
+    struct expose_qmi_ims_wds_second_start_progress progress;
+};
+
+#define SECOND_START_FIXTURE(strategy_value, boundary_value, reason_value, \
+        check_value, status_value, transaction_value, drain, reserved, sent, \
+        responses, accepted_value) \
+    { (strategy_value), (boundary_value), (reason_value), (check_value), \
+      (status_value), (transaction_value), \
+      { 0u, (drain), (reserved), (sent), (responses), (accepted_value) } }
+
+#define SECOND_START_COMMON_ROWS(strategy_value) \
+    SECOND_START_FIXTURE(strategy_value, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ENTRY, 1u, 8u, \
+        0u, 0u, 0u, 0u, 0u), \
+    SECOND_START_FIXTURE(strategy_value, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_CLOCK, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ORIGIN, 1u, 8u, \
+        0u, 0u, 0u, 0u, 0u), \
+    SECOND_START_FIXTURE(strategy_value, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_SEND_DEADLINE, 1u, 8u, \
+        0u, 0u, 0u, 0u, 0u), \
+    SECOND_START_FIXTURE(strategy_value, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_DRAIN, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ENTRY_WDS_DRAIN, 1u, 8u, \
+        0u, 0u, 0u, 0u, 0u), \
+    SECOND_START_FIXTURE(strategy_value, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_SEND_DEADLINE, 1u, 8u, \
+        1u, 0u, 0u, 0u, 0u), \
+    SECOND_START_FIXTURE(strategy_value, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ENTRY_WDS_CONTINUITY, 2u, 8u, \
+        1u, 0u, 0u, 0u, 0u)
+
+static const struct ims_wds_second_start_invalid_fixture
+ims_wds_second_start_invalid_fixtures[] = {
+    SECOND_START_COMMON_ROWS(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESERVE, 1u, 8u,
+        1u, 0u, 0u, 0u, 0u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_PUMP,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_WINDOW_RX, 1u, 9u,
+        1u, 1u, 0u, 0u, 0u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_WINDOW_CONTINUITY,
+        2u, 9u, 1u, 1u, 0u, 0u, 0u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_DRAIN,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_EXIT_WDS_DRAIN, 1u, 9u,
+        1u, 1u, 0u, 0u, 0u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_EXIT_WDS_CONTINUITY, 2u, 9u,
+        2u, 1u, 0u, 0u, 0u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_DEADLINE, 1u, 9u,
+        2u, 1u, 0u, 0u, 0u),
+
+    SECOND_START_COMMON_ROWS(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_INTERNAL_CONTRACT,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_REQUEST, 1u, 8u,
+        1u, 0u, 0u, 0u, 0u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_SEND,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_SEND, 1u, 9u,
+        1u, 0u, 0u, 0u, 0u),
+#define SECOND_START_SEND_WINDOW_ROWS(reason_value, check_value, status_value) \
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW, \
+        reason_value, check_value, status_value, 9u, \
+        1u, 0u, 1u, 0u, 0u), \
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW, \
+        reason_value, check_value, status_value, 9u, \
+        1u, 0u, 1u, 1u, 1u)
+    SECOND_START_SEND_WINDOW_ROWS(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_PUMP,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_WINDOW_RX, 1u),
+    SECOND_START_SEND_WINDOW_ROWS(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_WINDOW_CONTINUITY, 2u),
+#undef SECOND_START_SEND_WINDOW_ROWS
+#define SECOND_START_SEND_RESPONSE_ROW(reason_value, check_value) \
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE, \
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_WINDOW, \
+        reason_value, check_value, 1u, 9u, 1u, 0u, 1u, 0u, 0u)
+    SECOND_START_SEND_RESPONSE_ROW(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESPONSE_DEADLINE),
+    SECOND_START_SEND_RESPONSE_ROW(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_RESPONSE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESPONSE),
+    SECOND_START_SEND_RESPONSE_ROW(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_REJECTED,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_RESULT),
+    SECOND_START_SEND_RESPONSE_ROW(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_START_RESPONSE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_START_HANDLE),
+#undef SECOND_START_SEND_RESPONSE_ROW
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_DRAIN,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_EXIT_WDS_DRAIN, 1u, 9u,
+        1u, 0u, 1u, 1u, 1u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_WDS_CONTINUITY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_EXIT_WDS_CONTINUITY, 2u, 9u,
+        2u, 0u, 1u, 1u, 1u),
+    SECOND_START_FIXTURE(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_TERMINAL,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_DEADLINE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_DEADLINE, 1u, 9u,
+        2u, 0u, 1u, 1u, 1u),
+};
+#undef SECOND_START_COMMON_ROWS
+#undef SECOND_START_FIXTURE
+
+static int ims_wds_second_start_fixture_expected(
+        enum expose_qmi_ims_wds_second_start_strategy strategy,
+        enum expose_qmi_ims_wds_second_start_boundary boundary,
+        enum expose_qmi_ims_wds_second_start_invalid_reason reason,
+        enum expose_qmi_ims_wds_second_start_failed_check failed_check,
+        unsigned int status, uint16_t ims_wds_next_transaction,
+        const struct expose_qmi_ims_wds_second_start_progress *progress) {
+    size_t index;
+
+    if (progress == NULL) return 0;
+    for (index = 0u; index < sizeof(ims_wds_second_start_invalid_fixtures) /
+            sizeof(ims_wds_second_start_invalid_fixtures[0]); index++) {
+        const struct ims_wds_second_start_invalid_fixture *fixture =
+            &ims_wds_second_start_invalid_fixtures[index];
+
+        if (fixture->strategy == strategy && fixture->boundary == boundary &&
+                fixture->reason == reason &&
+                fixture->failed_check == failed_check &&
+                fixture->status == status &&
+                fixture->ims_wds_next_transaction ==
+                    ims_wds_next_transaction &&
+                memcmp(&fixture->progress, progress,
+                    sizeof(*progress)) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static int test_ims_wds_second_start_package(void) {
+    static const uint8_t exact_request[] = {
+        0x19u, 0x01u, 0x00u, 0x06u,
+        0x31u, 0x01u, 0x00u, 0x01u,
+        0x32u, 0x01u, 0x00u, 0xffu,
+        0x35u, 0x01u, 0x00u, 0x01u,
+    };
+    static const char *const boundary_names[] = {
+        "action-entry", "action-window", "action-terminal",
+    };
+    static const char *const reason_names[] = {
+        "internal-contract", "clock-invalid", "deadline-missed",
+        "wds-drain-invalid", "wds-continuity-loss", "wds-pump-invalid",
+        "start-send-failed", "start-response-invalid", "start-rejected",
+    };
+    static const char *const check_names[] = {
+        "action-entry", "action-origin", "send-deadline",
+        "entry-wds-drain", "entry-wds-continuity", "start-reserve",
+        "start-request", "start-send", "action-window-rx",
+        "action-window-continuity", "start-response-deadline",
+        "start-response", "start-result", "start-handle",
+        "exit-wds-drain", "exit-wds-continuity", "action-deadline",
+    };
+    struct expose_qmi_nas_auto_register_progress nas_progress = {
+        .nas_requests_sent = 5u,
+        .nas_responses = 5u,
+        .nas_transactions_reserved = 21u,
+        .nas_slots_completed = 5u,
+        .nas_drain_checkpoints = 12u,
+        .nas_indications_consumed = 0u,
+        .nas_legacy_registration_one = 0u,
+        .owner_closed = 0u,
+        .ims_wds_drains = 1u,
+        .imsa_drain_checkpoints = 1u,
+        .nas_next_transaction = 27u,
+        .ims_wds_next_transaction = 8u,
+        .imsa_next_transaction = 3u,
+    };
+    const struct expose_qmi_ims_wds_second_start_progress reserve_terminal = {
+        1u, 2u, 1u, 0u, 0u, 0u,
+    };
+    const struct expose_qmi_ims_wds_second_start_progress send_terminal = {
+        1u, 2u, 0u, 1u, 1u, 1u,
+    };
+    struct expose_qmi_ims_wds_second_start_progress provisional_credit = {
+        0u, 1u, 0u, 1u, 1u, 1u,
+    };
+    struct expose_qmi_nas_auto_register_cellular_done_projection projection;
+    struct expose_qmi_nas_auto_register_progress post_action_progress;
+    uint8_t packet[128];
+    uint8_t mutated_request[sizeof(exact_request)];
+    uint8_t handle[4];
+    uint8_t error_status[4];
+    uint8_t success_status[4] = { 0u, 0u, 0u, 0u };
+    uint8_t unknown = 0u;
+    size_t packet_length;
+    size_t index;
+
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_ACTION_AGE_MS == 46000u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_DEADLINE_MS == 100u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WINDOW_MS == 900u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_ACTION_DEADLINE_MS == 1000u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_NAS_SLOT == 5u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION == 8u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_TERMINAL_TRANSACTION == 9u);
+    CHECK(EXPOSE_QMI_IMS_WDS_SECOND_START_REQUEST_SIZE ==
+        sizeof(exact_request));
+    CHECK(sizeof(ims_wds_second_start_invalid_fixtures) /
+        sizeof(ims_wds_second_start_invalid_fixtures[0]) == 31u);
+    CHECK(strcmp(expose_qmi_ims_wds_second_start_strategy_name(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE),
+        "reserve-second-same-owner-ims-wds-start") == 0);
+    CHECK(strcmp(expose_qmi_ims_wds_second_start_strategy_name(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE),
+        "send-second-same-owner-ims-wds-start-once") == 0);
+    CHECK(expose_qmi_ims_wds_second_start_strategy_sends(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_strategy_sends(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE) == 1);
+    CHECK(expose_qmi_ims_wds_second_start_strategy_name(
+        (enum expose_qmi_ims_wds_second_start_strategy)-1) == NULL);
+    CHECK(expose_qmi_ims_wds_second_start_strategy_sends(
+        (enum expose_qmi_ims_wds_second_start_strategy)2) == -1);
+    for (index = 0u; index < sizeof(boundary_names) /
+            sizeof(boundary_names[0]); index++)
+        CHECK(strcmp(expose_qmi_ims_wds_second_start_boundary_name(
+            (enum expose_qmi_ims_wds_second_start_boundary)index),
+            boundary_names[index]) == 0);
+    for (index = 0u; index < sizeof(reason_names) /
+            sizeof(reason_names[0]); index++)
+        CHECK(strcmp(expose_qmi_ims_wds_second_start_invalid_reason_name(
+            (enum expose_qmi_ims_wds_second_start_invalid_reason)index),
+            reason_names[index]) == 0);
+    for (index = 0u; index < sizeof(check_names) /
+            sizeof(check_names[0]); index++)
+        CHECK(strcmp(expose_qmi_ims_wds_second_start_failed_check_name(
+            (enum expose_qmi_ims_wds_second_start_failed_check)index),
+            check_names[index]) == 0);
+
+    CHECK(expose_qmi_ims_wds_second_start_request_is_exact(exact_request,
+        sizeof(exact_request)));
+    CHECK(!expose_qmi_ims_wds_second_start_request_is_exact(NULL,
+        sizeof(exact_request)));
+    CHECK(!expose_qmi_ims_wds_second_start_request_is_exact(exact_request,
+        sizeof(exact_request) - 1u));
+    for (index = 0u; index < sizeof(exact_request); index++) {
+        memcpy(mutated_request, exact_request, sizeof(exact_request));
+        mutated_request[index] ^= 0x01u;
+        CHECK(!expose_qmi_ims_wds_second_start_request_is_exact(
+            mutated_request, sizeof(mutated_request)));
+    }
+
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    put_le32(handle, 0x12345678u);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_ACCEPTED);
+    CHECK(expose_qmi_ims_wds_second_start_response(NULL, 0u,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    packet[1] = 9u;
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    packet[1] = 8u;
+    packet[0] = 4u;
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    packet[0] = 2u;
+    put_le16(packet + 3u, EXPOSE_QMI_WDS_GET_PACKET_SERVICE_STATUS);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    put_le16(packet + 3u, EXPOSE_QMI_WDS_START_NETWORK);
+    packet[5]++;
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    packet[5]--;
+    packet[8] = 0xffu;
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    packet[8] = 0x04u;
+
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x02u,
+        success_status, sizeof(success_status)) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    put_le32(handle, 0x12345678u);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, 3u) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x7fu,
+        &unknown, sizeof(unknown)) == 0);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_WIRE);
+
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    memset(handle, 0, sizeof(handle));
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_HANDLE);
+    put_le16(error_status, 1u);
+    put_le16(error_status + 2u, 26u);
+    CHECK(begin_qmi_success_response(packet, sizeof(packet), &packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION,
+        EXPOSE_QMI_WDS_START_NETWORK) == 0);
+    memcpy(packet + 10u, error_status, sizeof(error_status));
+    put_le32(handle, 0x12345678u);
+    CHECK(append_tlv(packet, sizeof(packet), &packet_length, 0x01u,
+        handle, sizeof(handle)) == 0);
+    CHECK(expose_qmi_ims_wds_second_start_response(packet, packet_length,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_TRANSACTION) ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESPONSE_REJECTED);
+
+    CHECK(expose_qmi_ims_wds_second_start_progress_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE, &reserve_terminal));
+    CHECK(expose_qmi_ims_wds_second_start_progress_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE, &send_terminal));
+    CHECK(!expose_qmi_ims_wds_second_start_progress_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE, &send_terminal));
+    CHECK(!expose_qmi_ims_wds_second_start_progress_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_SEND_ONCE, &reserve_terminal));
+    {
+        unsigned int response_seen = 1u;
+
+        CHECK(expose_qmi_ims_wds_second_start_finalize_response_credit(
+            999u, 1000u, &response_seen, &provisional_credit) == 1);
+        CHECK(response_seen == 1u &&
+            provisional_credit.response_successes == 1u &&
+            provisional_credit.accepted == 1u);
+        CHECK(expose_qmi_ims_wds_second_start_finalize_response_credit(
+            1000u, 1000u, &response_seen, &provisional_credit) == 1);
+        CHECK(expose_qmi_ims_wds_second_start_finalize_response_credit(
+            1001u, 1000u, &response_seen, &provisional_credit) == 0);
+        CHECK(response_seen == 0u &&
+            provisional_credit.response_successes == 0u &&
+            provisional_credit.accepted == 0u);
+        CHECK(expose_qmi_ims_wds_second_start_finalize_response_credit(
+            1000u, 1000u, &response_seen, &provisional_credit) == -1);
+    }
+    CHECK(expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u,
+        &nas_progress));
+    nas_progress.ims_wds_next_transaction = 9u;
+    CHECK(expose_qmi_ims_wds_second_start_nas_progress_is_exact(9u,
+        &nas_progress));
+    CHECK(!expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u,
+        &nas_progress));
+    nas_progress.ims_wds_next_transaction = 8u;
+    nas_progress.nas_drain_checkpoints = 13u;
+    CHECK(!expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u,
+        &nas_progress));
+    CHECK(expose_qmi_nas_auto_register_expected_progress(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24, 6u, 0u,
+        &post_action_progress) == 0);
+    CHECK(post_action_progress.ims_wds_next_transaction == 9u);
+    CHECK(expose_qmi_nas_auto_register_progress_is_exact(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24, 0u,
+        &post_action_progress));
+    CHECK(expose_qmi_nas_auto_register_expected_progress(
+        EXPOSE_QMI_NAS_AUTO_REGISTER_RESERVE_TAIL_24, 7u, 0u,
+        &post_action_progress) == 0);
+    CHECK(post_action_progress.ims_wds_next_transaction == 9u);
+
+    /* Both defensive transaction guards validate pre-close progress, whereas
+     * their generic reporter then maps owner_closed to one.  Pin that exact
+     * existential image: a sole owner_closed mismatch normalizes to the
+     * nominal printed row; every other one-coordinate mismatch remains
+     * visible after the close projection. */
+    {
+        struct expose_qmi_nas_auto_register_progress slot5 = {
+            5u, 5u, 21u, 5u, 12u, 0u, 0u, 0u, 1u, 1u,
+            27u, 8u, 3u,
+        };
+        struct expose_qmi_nas_auto_register_progress printed = slot5;
+        struct expose_qmi_nas_auto_register_progress changed;
+
+        CHECK(expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u,
+            &slot5));
+        printed.owner_closed = 1u;
+        changed = slot5;
+        changed.owner_closed = 1u;
+        CHECK(!expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u,
+            &changed));
+        changed.owner_closed = 1u;
+        CHECK(memcmp(&changed, &printed, sizeof(changed)) == 0);
+#define CHECK_SLOT5_VISIBLE(member) do { \
+    changed = slot5; \
+    changed.member++; \
+    CHECK(!expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u, \
+        &changed)); \
+    changed.owner_closed = 1u; \
+    CHECK(memcmp(&changed, &printed, sizeof(changed)) != 0); \
+} while (0)
+        CHECK_SLOT5_VISIBLE(nas_requests_sent);
+        CHECK_SLOT5_VISIBLE(nas_responses);
+        CHECK_SLOT5_VISIBLE(nas_transactions_reserved);
+        CHECK_SLOT5_VISIBLE(nas_slots_completed);
+        CHECK_SLOT5_VISIBLE(nas_drain_checkpoints);
+        changed = slot5;
+        changed.nas_indications_consumed =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP + 1u;
+        CHECK(!expose_qmi_ims_wds_second_start_nas_progress_is_exact(8u,
+            &changed));
+        changed.owner_closed = 1u;
+        CHECK(memcmp(&changed, &printed, sizeof(changed)) != 0);
+        CHECK_SLOT5_VISIBLE(nas_legacy_registration_one);
+        CHECK_SLOT5_VISIBLE(ims_wds_drains);
+        CHECK_SLOT5_VISIBLE(imsa_drain_checkpoints);
+        CHECK_SLOT5_VISIBLE(nas_next_transaction);
+        CHECK_SLOT5_VISIBLE(ims_wds_next_transaction);
+        CHECK_SLOT5_VISIBLE(imsa_next_transaction);
+#undef CHECK_SLOT5_VISIBLE
+    }
+    {
+        struct expose_qmi_nas_auto_register_progress slot7 = {
+            5u, 5u, 25u, 7u, 15u, 0u, 0u, 0u, 1u, 1u,
+            31u, 9u, 3u,
+        };
+        struct expose_qmi_nas_auto_register_progress printed = slot7;
+        struct expose_qmi_nas_auto_register_progress changed;
+
+        CHECK(expose_qmi_nas_owner_lifetime_nas_progress_is_exact(
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF,
+            0u, 0u, &slot7));
+        printed.owner_closed = 1u;
+        changed = slot7;
+        changed.owner_closed = 1u;
+        CHECK(!expose_qmi_nas_owner_lifetime_nas_progress_is_exact(
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF,
+            0u, 0u, &changed));
+        changed.owner_closed = 1u;
+        CHECK(memcmp(&changed, &printed, sizeof(changed)) == 0);
+#define CHECK_SLOT7_VISIBLE(member) do { \
+    changed = slot7; \
+    changed.member++; \
+    CHECK(!expose_qmi_nas_owner_lifetime_nas_progress_is_exact( \
+        EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF, 0u, 0u, &changed)); \
+    changed.owner_closed = 1u; \
+    CHECK(memcmp(&changed, &printed, sizeof(changed)) != 0); \
+} while (0)
+        CHECK_SLOT7_VISIBLE(nas_requests_sent);
+        CHECK_SLOT7_VISIBLE(nas_responses);
+        CHECK_SLOT7_VISIBLE(nas_transactions_reserved);
+        CHECK_SLOT7_VISIBLE(nas_slots_completed);
+        CHECK_SLOT7_VISIBLE(nas_drain_checkpoints);
+        changed = slot7;
+        changed.nas_indications_consumed =
+            EXPOSE_QMI_NAS_AUTO_REGISTER_RECEIVE_CAP + 1u;
+        CHECK(!expose_qmi_nas_owner_lifetime_nas_progress_is_exact(
+            EXPOSE_QMI_NAS_OWNER_LIFETIME_CLOSE_AT_CUTOFF,
+            0u, 0u, &changed));
+        changed.owner_closed = 1u;
+        CHECK(memcmp(&changed, &printed, sizeof(changed)) != 0);
+        CHECK_SLOT7_VISIBLE(nas_legacy_registration_one);
+        CHECK_SLOT7_VISIBLE(ims_wds_drains);
+        CHECK_SLOT7_VISIBLE(imsa_drain_checkpoints);
+        CHECK_SLOT7_VISIBLE(nas_next_transaction);
+        CHECK_SLOT7_VISIBLE(ims_wds_next_transaction);
+        CHECK_SLOT7_VISIBLE(imsa_next_transaction);
+#undef CHECK_SLOT7_VISIBLE
+    }
+
+    for (index = 0u; index < sizeof(ims_wds_second_start_invalid_fixtures) /
+            sizeof(ims_wds_second_start_invalid_fixtures[0]); index++) {
+        const struct ims_wds_second_start_invalid_fixture *fixture =
+            &ims_wds_second_start_invalid_fixtures[index];
+        struct expose_qmi_ims_wds_second_start_progress changed;
+        unsigned int *fields;
+        size_t field;
+
+        CHECK(expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
+            fixture->strategy, fixture->boundary, fixture->reason,
+            fixture->failed_check, fixture->status,
+            fixture->ims_wds_next_transaction, &fixture->progress));
+        for (field = 0u; field < sizeof(changed) / sizeof(unsigned int);
+                field++) {
+            changed = fixture->progress;
+            fields = (unsigned int *)&changed;
+            fields[field] += 2u;
+            CHECK(!expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
+                fixture->strategy, fixture->boundary, fixture->reason,
+                fixture->failed_check, fixture->status,
+                fixture->ims_wds_next_transaction, &changed));
+        }
+    }
+    for (index = 0u; index < sizeof(ims_wds_second_start_invalid_fixtures) /
+            sizeof(ims_wds_second_start_invalid_fixtures[0]); index++) {
+        const struct expose_qmi_ims_wds_second_start_progress *progress =
+            &ims_wds_second_start_invalid_fixtures[index].progress;
+        unsigned int strategy;
+        unsigned int boundary;
+        unsigned int reason;
+        unsigned int check;
+        unsigned int status;
+        uint16_t transaction;
+
+        for (strategy = 0u; strategy < 2u; strategy++)
+            for (boundary = 0u; boundary < 3u; boundary++)
+                for (reason = 0u; reason < 9u; reason++)
+                    for (check = 0u; check < 17u; check++)
+                        for (status = 0u; status < 4u; status++)
+                            for (transaction = 8u; transaction <= 9u;
+                                    transaction++) {
+                                int expected =
+                                    ims_wds_second_start_fixture_expected(
+                                        (enum expose_qmi_ims_wds_second_start_strategy)
+                                            strategy,
+                                        (enum expose_qmi_ims_wds_second_start_boundary)
+                                            boundary,
+                                        (enum expose_qmi_ims_wds_second_start_invalid_reason)
+                                            reason,
+                                        (enum expose_qmi_ims_wds_second_start_failed_check)
+                                            check,
+                                        status, transaction, progress);
+                                int actual =
+                                    expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
+                                        (enum expose_qmi_ims_wds_second_start_strategy)
+                                            strategy,
+                                        (enum expose_qmi_ims_wds_second_start_boundary)
+                                            boundary,
+                                        (enum expose_qmi_ims_wds_second_start_invalid_reason)
+                                            reason,
+                                        (enum expose_qmi_ims_wds_second_start_failed_check)
+                                            check,
+                                        status, transaction, progress);
+
+                                CHECK(actual == expected);
+                            }
+    }
+    CHECK(!expose_qmi_ims_wds_second_start_invalid_tuple_is_exact(
+        EXPOSE_QMI_IMS_WDS_SECOND_START_RESERVE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_BOUNDARY_ACTION_ENTRY,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INVALID_CLOCK,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_CHECK_ACTION_ORIGIN,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID, 8u, NULL));
+
+    CHECK(expose_qmi_nas_auto_register_cellular_done_second_start_invalid(
+        0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE, 0,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID,
+        EXPOSE_QMI_IMS_LINK_LIVENESS_COMPLETE,
+        EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+        0u, 0u, &projection));
+    CHECK(projection.failed_gate ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_GATE_IMS_WDS_SECOND_START);
+    CHECK(projection.action_state ==
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CELLULAR_DONE_ACTION_IMS_WDS_SECOND_START);
+    CHECK(projection.action_slots_completed == 5u);
+    CHECK(projection.ims_link_liveness_status ==
+        EXPOSE_QMI_IMS_LINK_LIVENESS_COMPLETE);
+    CHECK(projection.nas_owner_lifetime_status ==
+        EXPOSE_QMI_NAS_OWNER_LIFETIME_NOT_ATTEMPTED);
+    CHECK(projection.ims_wds_second_start_status ==
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID);
+    CHECK(!expose_qmi_nas_auto_register_cellular_done_second_start_invalid(
+        0, EXPOSE_QMI_IMSA_PRE_WINDOW_STATUS_COMPLETE, 0,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID,
+        EXPOSE_QMI_IMS_LINK_LIVENESS_COMPLETE,
+        EXPOSE_QMI_NAS_OWNER_LIFETIME_COMPLETE,
+        EXPOSE_QMI_IMS_WDS_SECOND_START_INFRASTRUCTURE_INVALID,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_CONTINUITY_NOT_ATTEMPTED,
+        EXPOSE_QMI_NAS_AUTO_REGISTER_READINESS_NOT_ATTEMPTED,
+        0u, 0u, &projection));
+    return 0;
+}
+#endif
+
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
 struct nas_owner_lifetime_invalid_fixture {
     enum expose_qmi_nas_owner_lifetime_strategy strategy;
@@ -4379,7 +5048,12 @@ static int test_nas_owner_lifetime_package(void) {
         .ims_wds_drains = 1u,
         .imsa_drain_checkpoints = 1u,
         .nas_next_transaction = 31u,
-        .ims_wds_next_transaction = 8u,
+        .ims_wds_next_transaction =
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+            EXPOSE_QMI_IMS_WDS_SECOND_START_TERMINAL_TRANSACTION,
+#else
+            8u,
+#endif
         .imsa_next_transaction = 3u,
     };
     const struct expose_qmi_nas_owner_lifetime_progress close_cutoff = {
@@ -4545,6 +5219,9 @@ int main(void) {
 #endif
 #ifdef EXPOSE_RUNG17B_DIAGNOSTIC_NAS_OWNER_LIFETIME_PACKAGE
     CHECK(test_nas_owner_lifetime_package() == 0);
+#endif
+#ifdef EXPOSE_RUNG17B_DIAGNOSTIC_IMS_WDS_SECOND_START_PACKAGE
+    CHECK(test_ims_wds_second_start_package() == 0);
 #endif
     puts("qmi_wds_wire_tests=PASS");
     return 0;
